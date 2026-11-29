@@ -376,6 +376,7 @@ function Def({ label, children }: { label: string; children: React.ReactNode }) 
 function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
   const [v, setV] = useState<StoredVideo | null | undefined>(undefined);
   const [url, setUrl] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
   const video = useRef<HTMLVideoElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
 
@@ -446,15 +447,29 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="relative overflow-hidden rounded-2xl bg-black">
-        <video ref={video} src={url} playsInline className={`aspect-[3/4] w-full object-contain sm:aspect-video ${v.mirrored ? "-scale-x-100" : ""}`} />
+        <video
+          ref={video}
+          src={url}
+          playsInline
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          className={`aspect-[3/4] w-full object-contain sm:aspect-video ${v.mirrored ? "-scale-x-100" : ""}`}
+        />
         <canvas ref={canvas} className={`pointer-events-none absolute inset-0 size-full ${v.mirrored ? "-scale-x-100" : ""}`} aria-hidden />
       </div>
       <div className="flex gap-2">
-        <Button tone="plain" onClick={() => void video.current?.play()}>
-          ▶
-        </Button>
-        <Button tone="plain" onClick={() => video.current?.pause()}>
-          ❚❚
+        <Button
+          tone="plain"
+          aria-label={playing ? "Pause" : "Play"}
+          onClick={() => {
+            const el = video.current;
+            if (!el) return;
+            if (el.paused) void el.play();
+            else el.pause();
+          }}
+        >
+          {playing ? "❚❚" : "▶"}
         </Button>
         <Button tone="plain" onClick={() => video.current && (video.current.currentTime = 0)}>
           ⟲

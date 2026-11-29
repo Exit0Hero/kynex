@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { EXERCISES, getExercise } from "../src/exercises/index.ts";
 import { ExerciseTracker, type TrackerEvent } from "../src/tracker.ts";
 import { run, wave } from "./synthetic.ts";
+import { LM } from "../src/landmarks.ts";
+import { HOLD_CUE } from "../src/tracker.ts";
 
 function feed(id: string, frames: ReturnType<typeof run>, opts = {}) {
   const def = getExercise(id);
@@ -220,4 +222,43 @@ test("only complete reps count toward the snapshot's full totals", () => {
   const { tr } = feed("squat", frames);
   const s = tr.snapshot();
   assert.ok(s.reps.full >= 1 && s.reps.full < s.reps.total, `full ${s.reps.full} of ${s.reps.total}`);
+});
+
+// Shrug: shoulders lift and hold for 1.1 s per cycle, after 2 s at rest.
+function shrugFrames(hipY: number, hipShiftX: number) {
+  const lift = (t: number) => {
+    if (t < 2000) return 0;
+    const u = (t - 2000) % 2500;
+    return u < 400 ? (u / 400) * 0.08 : u < 1500 ? 0.08 : u < 1900 ? ((1900 - u) / 400) * 0.08 : 0;
+  };
+  return run(2000 + 2500 * 3, () => ({})).map((f) => {
+    const image = f.image.map((p) => ({ ...p }));
+    for (const i of [LM.leftShoulder, LM.rightShoulder]) image[i]!.y -= lift(f.t);
+    for (const i of [LM.leftHip, LM.rightHip]) {
+      image[i]!.y = hipY;
+      image[i]!.x += hipShiftX;
+    }
+    return { ...f, image };
+  });
+}
+
+test("a rep with a form fault is not counted, and says why", () => {
+  // Hips in view and clearly to one side: every rep leans.
+  const { events, result } = feed("shoulder-shrug", shrugFrames(0.55, 0.2));
+  assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
+  assert.equal(result.reps.filter((r) => r.full).length, 0);
+  assert.ok(result.reps.every((r) => r.faults.includes("trunk-side-lean")));
+  const partial = events.find((e) => e.type === "partial");
+  assert.ok(partial && partial.type === "partial" && partial.cue.en !== HOLD_CUE.en, "asks for the rep again, not to hold longer");
+});
+
+test("a form rule is skipped when the body points it needs are off-screen (close-up shrug)", () => {
+  // Phone close to the face: hips below the picture. Their guessed positions must not give a lean fault.
+  const { events, result } = feed("shoulder-shrug", shrugFrames(1.1, 0.2));
+  assert.ok(!events.some((e) => e.type === "fault" && e.fault.id === "trunk-side-lean"), "no lean fault from hidden hips");
+  assert.ok(result.reps.filter((r) => r.full).length >= 2, `full ${result.reps.filter((r) => r.full).length}`);
+});
+
+test("every form rule lists the body points it needs", () => {
+  for (const e of EXERCISES) for (const f of e.faults) assert.ok(f.uses || f.measure, `${e.id}: ${f.id} has no uses`);
 });

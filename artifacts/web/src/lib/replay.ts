@@ -86,7 +86,10 @@ export function drawReplay(canvas: HTMLCanvasElement, frames: ReplayFrame[], joi
   if (pic) {
     const aw = picAspect;
     // Picture spans x 0..aw and y 0..1 in picture height units; mirror it when the camera faced the patient.
-    ctx.setTransform(mirror ? -scale : scale, 0, 0, scale, mirror ? w / 2 + (aw - cx) * scale : w / 2 - cx * scale, h / 2 - cy * scale);
+    // Same mapping as the skeleton below, times devicePixelRatio: the canvas is in device pixels.
+    const e = mirror ? w / 2 + (aw - cx) * scale : w / 2 - cx * scale;
+    const f = h / 2 - cy * scale;
+    ctx.setTransform((mirror ? -scale : scale) * dpr, 0, 0, scale * dpr, e * dpr, f * dpr);
     ctx.globalAlpha = 1;
     ctx.drawImage(pic, 0, 0, aw, 1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
