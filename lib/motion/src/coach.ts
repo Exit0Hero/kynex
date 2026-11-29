@@ -37,6 +37,8 @@ export interface CoachOptions {
 }
 
 const RANK: Record<CueKind, number> = { milestone: 3, count: 2, setup: 1, tip: 0 };
+/** A count line not spoken within this long is dropped. */
+const COUNT_MAX_WAIT_MS = 2500;
 
 const t = (en: string, hi: string): LocalisedText => ({ en, hi });
 const number = (n: number): LocalisedText => ({ en: String(n), hi: String(n) });
@@ -74,6 +76,8 @@ export class VoiceCoach {
     if (!cue || speaking) return null;
     this.pending = null;
     if (cue.kind === "tip" && now - cue.at > this.o.tipMaxWaitMs) return null;
+    // A rep number said late (after a longer line) is confusing: drop it.
+    if (cue.kind === "count" && now - cue.at > COUNT_MAX_WAIT_MS) return null;
     if (cue.kind === "tip") this.lastTipAt = now;
     if (cue.kind === "setup") this.lastSetupAt = now;
     this.lastSaid.set(cue.text.en, now);
@@ -109,7 +113,10 @@ export class VoiceCoach {
             e.cue === HOLD_CUE
               ? t("Hold the top a little longer", "ऊपर थोड़ा और रुकिए")
               : (cueOf(e.rep.faults) ?? t("Go a little further", "थोड़ा और आगे जाइए"));
-          this.offer("count", t(`Not complete. ${why.en}, and do that one again.`, `पूरा नहीं हुआ। ${why.hi}, और वह फिर से कीजिए।`), now);
+          const line = t(`Not complete. ${why.en}, and do that one again.`, `पूरा नहीं हुआ। ${why.hi}, और वह फिर से कीजिए।`);
+          // The same reason again soon after: the "redo" sound is enough, don't repeat the sentence.
+          if (now - (this.lastSaid.get(line.en) ?? -Infinity) < this.o.sameTipGapMs) break;
+          this.offer("count", line, now);
           break;
         }
         case "hold-complete":

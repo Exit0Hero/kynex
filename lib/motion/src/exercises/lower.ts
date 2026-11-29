@@ -36,6 +36,7 @@ export const sitToStand: ExerciseDefinition = {
   faults: [
     {
       id: "pushing-on-legs",
+      uses: req("Wrist", "Knee", "Hip"),
       message: t("Pushing up with the hands", "हाथों से धक्का देकर उठ रहे हैं"),
       cue: t("Try to stand without pushing on your legs", "पैरों पर हाथ से धक्का दिए बिना खड़े होने की कोशिश कीजिए"),
       severity: "minor",
@@ -74,6 +75,7 @@ export const squat: ExerciseDefinition = {
   faults: [
     {
       id: "knee-valgus",
+      uses: () => [LM.leftHip, LM.leftKnee, LM.leftAnkle, LM.rightAnkle, LM.rightKnee, LM.rightHip],
       message: t("Knees are falling inward", "घुटने अंदर की ओर जा रहे हैं"),
       cue: t("Push your knees out over your toes", "घुटनों को पैरों की उँगलियों के ऊपर बाहर रखिए"),
       severity: "major",
@@ -222,6 +224,7 @@ export const forwardLunge: ExerciseDefinition = {
   faults: [
     {
       id: "knee-past-toes",
+      uses: req("Hip", "Knee", "FootIndex"),
       message: t("Front knee is far past the toes", "आगे का घुटना उँगलियों से बहुत आगे है"),
       cue: t("Keep your front knee above your ankle", "आगे का घुटना टखने के ऊपर रखिए"),
       severity: "minor",
@@ -325,6 +328,7 @@ export const hamstringCurl: ExerciseDefinition = {
   faults: [
     {
       id: "thigh-swinging",
+      uses: req("Shoulder", "Hip", "Knee"),
       message: t("Thigh is moving forward", "जाँघ आगे जा रही है"),
       cue: t("Keep your thigh pointing down", "जाँघ नीचे की ओर सीधी रखिए"),
       severity: "minor",
@@ -416,6 +420,7 @@ export const plank: ExerciseDefinition = {
   faults: [
     {
       id: "hips-sagging",
+      uses: req("Shoulder", "Hip", "Ankle"),
       message: t("Hips are sagging", "कूल्हे नीचे झुक रहे हैं"),
       cue: t("Lift your hips a little", "कूल्हे थोड़ा ऊपर उठाइए"),
       severity: "major",
@@ -424,6 +429,7 @@ export const plank: ExerciseDefinition = {
     },
     {
       id: "hips-piking",
+      uses: req("Shoulder", "Hip", "Ankle"),
       message: t("Hips are too high", "कूल्हे बहुत ऊपर हैं"),
       cue: t("Lower your hips into a straight line", "कूल्हे नीचे लाकर सीधी रेखा बनाइए"),
       severity: "minor",

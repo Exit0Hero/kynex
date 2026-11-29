@@ -1,7 +1,7 @@
 import { facing, img, imgToCm, mid2, tilt, wld, wrap, yaw } from "../geometry.ts";
 import { LM } from "../landmarks.ts";
 import type { ExerciseDefinition, PoseFrame } from "../types.ts";
-import { armElevation, elbowBent, joint, leaningBack, reqBoth, t, trunkSideLean } from "./helpers.ts";
+import { armElevation, elbowBent, joint, leaningBack, req, reqBoth, t, trunkSideLean } from "./helpers.ts";
 
 const earsYaw = (f: PoseFrame) => yaw(wld(f, LM.leftEar), wld(f, LM.rightEar));
 const shouldersYaw = (f: PoseFrame) => yaw(wld(f, LM.leftShoulder), wld(f, LM.rightShoulder));
@@ -43,6 +43,7 @@ export const neckRotation: ExerciseDefinition = {
   faults: [
     {
       id: "shoulders-turning",
+      uses: () => [LM.leftShoulder, LM.rightShoulder],
       message: t("Shoulders are turning with the head", "सिर के साथ कंधे भी घूम रहे हैं"),
       cue: t("Keep your shoulders still, turn only your head", "कंधे स्थिर रखिए, केवल सिर घुमाइए"),
       severity: "minor",
@@ -88,6 +89,7 @@ export const neckSideBend: ExerciseDefinition = {
   faults: [
     {
       id: "shoulder-hike",
+      uses: () => [LM.leftShoulder, LM.rightShoulder],
       message: t("Shoulder is lifting", "कंधा ऊपर उठ रहा है"),
       cue: t("Keep your shoulders level", "कंधे बराबर रखिए"),
       severity: "minor",
@@ -96,6 +98,7 @@ export const neckSideBend: ExerciseDefinition = {
     },
     {
       id: "head-turning",
+      uses: () => [LM.leftEar, LM.nose, LM.rightEar],
       message: t("Head is turning instead of tilting", "सिर झुकने की बजाय घूम रहा है"),
       cue: t("Keep looking straight ahead", "सीधे सामने देखते रहिए"),
       severity: "minor",
@@ -145,6 +148,7 @@ export const chinTuck: ExerciseDefinition = {
   faults: [
     {
       id: "looking-down",
+      uses: () => [LM.leftEar, LM.nose, LM.rightEar],
       message: t("Chin is dropping down", "ठुड्डी नीचे झुक रही है"),
       cue: t("Keep your eyes level and slide straight back", "आँखें सीधी रखकर सीधा पीछे खिसकाइए"),
       severity: "minor",
@@ -235,6 +239,7 @@ export const elbowFlexion: ExerciseDefinition = {
   faults: [
     {
       id: "elbow-drifting",
+      uses: req("Hip", "Shoulder", "Elbow"),
       message: t("Upper arm is swinging", "ऊपरी बाँह हिल रही है"),
       cue: t("Keep your elbow by your side", "कोहनी बगल में रखिए"),
       severity: "minor",

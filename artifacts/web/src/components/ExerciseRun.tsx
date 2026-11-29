@@ -1,5 +1,5 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
-import { boxFor, ExerciseTracker, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import { boxFor, ExerciseTracker, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keyPoints } from "../lib/keypoints.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
@@ -13,6 +13,9 @@ import { isSpeaking, speak, stopSpeaking } from "../lib/voice.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
+
+/** Shortest gap between two spoken in-set lines, in ms. */
+const VOICE_GAP_MS = 4000;
 
 /** What one exercise produced, ready to save (the patient adds how it felt). */
 export interface RunOutput {
@@ -92,6 +95,15 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
   const say = useCallback((t: { en: string; hi: string }) => {
     if (live.current.voiceOn) speak(t, live.current.lang);
   }, []);
+
+  // In-set voice lines (form cues, coach tips) go through one gate: never over a line still playing,
+  // and at least VOICE_GAP_MS after the last one. A line that comes too soon is dropped (the text stays on screen).
+  const lastSpokenAt = useRef(-Infinity);
+  const sayInSet = (text: LocalisedText, now: number) => {
+    if (!live.current.voiceOn || isSpeaking() || now - lastSpokenAt.current < VOICE_GAP_MS) return;
+    lastSpokenAt.current = now;
+    speak(text, live.current.lang);
+  };
 
   const newTracker = useCallback(
     (side: Side | undefined) => {
@@ -196,6 +208,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
       const restS = item.restSeconds;
       setRestLeft(restS);
       setPhase("rest");
+      // Nothing left over from the set (e.g. the last number) is said after "Set done".
+      coach.current.clear();
       say(
         lastSet
           ? W(`Set done. Rest ${restS} seconds. Then the ${SIDE_WORD[rounds[r + 1]!].en}.`, `सेट पूरा। ${restS} सेकंड आराम। फिर ${SIDE_LABEL[rounds[r + 1]!].hi}।`)
@@ -216,6 +230,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
     setRound(nr);
     setSet(ns);
     setPhase("live");
+    // Counting starts again from 1 in every set, so the coach must announce 1, 2, 3… again.
+    coach.current.clear();
     say(lastSet ? W(`Now the ${SIDE_WORD[rounds[nr]!].en}. Begin.`, `अब ${SIDE_LABEL[rounds[nr]!].hi}। शुरू कीजिए।`) : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
@@ -275,7 +291,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
                 const joints = [...new Set(sides.flatMap((s) => e.fault.uses?.(s) ?? []))];
                 formFixOn.current = true;
                 setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.slice(), full: last === undefined });
-                if (live.current.voiceOn) speak(e.fault.cue, live.current.lang);
+                sayInSet(e.fault.cue, now);
               }
             }
             if (e.type === "placement") everPlacedRef.current ||= e.ok;
@@ -316,7 +332,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
         setSeen(false);
       }
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
-      if (cue && live.current.voiceOn) speak(cue.text, live.current.lang);
+      if (cue) sayInSet(cue.text, now);
       if (canvas.current) {
         const placed = tracker.current?.snapshot().placed ?? false;
         drawPose(canvas.current, video, frame, {

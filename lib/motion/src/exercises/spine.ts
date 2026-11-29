@@ -90,6 +90,7 @@ export const sideBend: ExerciseDefinition = {
     bothKneesBent(155),
     {
       id: "twisting",
+      uses: () => [LM.leftShoulder, LM.rightShoulder],
       message: t("Twisting instead of bending sideways", "बगल में झुकने की बजाय मुड़ रहे हैं"),
       cue: t("Bend straight to the side, don't twist", "सीधा बगल में झुकिए, मुड़िए मत"),
       severity: "minor",
@@ -133,6 +134,7 @@ export const trunkRotation: ExerciseDefinition = {
   faults: [
     {
       id: "hips-turning",
+      uses: () => [LM.leftHip, LM.rightHip],
       message: t("Hips are turning", "कूल्हे घूम रहे हैं"),
       cue: t("Keep your hips facing forward", "कूल्हे सामने की ओर रखिए"),
       severity: "minor",
@@ -217,6 +219,7 @@ export const birdDog: ExerciseDefinition = {
   faults: [
     {
       id: "back-not-flat",
+      uses: req("Shoulder", "Hip"),
       message: t("Back is not level", "पीठ सीधी नहीं है"),
       cue: t("Keep your back flat like a table", "पीठ मेज़ की तरह सीधी रखिए"),
       severity: "minor",
@@ -306,6 +309,7 @@ export const straightLegRaise: ExerciseDefinition = {
       severity: "major",
       phase: "active",
       test: (f, s) => (joint(f, s, "Hip", "Knee", "Ankle") ?? 180) < 160,
+      uses: req("Hip", "Knee", "Ankle"),
     },
   ],
   dose: { sets: 2, reps: 10, restSeconds: 45 },

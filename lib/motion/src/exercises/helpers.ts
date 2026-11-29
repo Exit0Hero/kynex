@@ -113,6 +113,7 @@ export const bothKneesBent = (minDeg = 155): FaultRule => ({
 
 export const trunkSideLean = (maxDeg = 10): FaultRule => ({
   id: "trunk-side-lean",
+  uses: () => [LM.leftShoulder, LM.rightShoulder, LM.rightHip, LM.leftHip],
   message: t("Body is leaning to the side", "शरीर एक तरफ़ झुक रहा है"),
   cue: t("Stay tall, don't lean", "सीधे खड़े रहिए, झुकिए मत"),
   severity: "minor",
@@ -122,6 +123,7 @@ export const trunkSideLean = (maxDeg = 10): FaultRule => ({
 
 export const leaningBack = (maxDeg = 12): FaultRule => ({
   id: "leaning-back",
+  uses: req("Shoulder", "Hip"),
   message: t("Leaning backwards", "पीछे की ओर झुक रहे हैं"),
   cue: t("Don't lean back, keep your ribs down", "पीछे मत झुकिए, पसलियाँ नीचे रखिए"),
   severity: "minor",
@@ -131,6 +133,7 @@ export const leaningBack = (maxDeg = 12): FaultRule => ({
 
 export const leaningForward = (maxDeg = 20): FaultRule => ({
   id: "leaning-forward",
+  uses: req("Shoulder", "Hip"),
   message: t("Leaning too far forward", "बहुत आगे झुक रहे हैं"),
   cue: t("Keep your chest up", "छाती ऊपर रखिए"),
   severity: "minor",

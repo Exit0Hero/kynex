@@ -97,3 +97,32 @@ test("nothing is spoken during a rep; one correction after a rep that had a prob
   assert.equal(c.take(1500, false)?.text.en, "3. Keep your elbow straight");
   assert.equal(VoiceCoach.soundFor({ type: "fault", side: "left", fault: elbow }), "form");
 });
+
+test("the same 'not complete' reason is said once, not after every rep", () => {
+  const c = new VoiceCoach();
+  const rep = { faults: [] as string[] } as RepRecord;
+  c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 0, () => 0);
+  assert.match(c.take(0, false)!.text.en, /Hold the top/);
+  c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 6000, () => 0);
+  assert.equal(c.take(6000, false), null, "repeat within 20 s is not spoken");
+  c.hear([{ type: "partial", rep, cue: PARTIAL_CUE }], 9000, () => 0);
+  assert.match(c.take(9000, false)!.text.en, /further/, "a different reason is still said");
+  c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 25000, () => 0);
+  assert.match(c.take(25000, false)!.text.en, /Hold the top/, "said again after 20 s");
+});
+
+test("a rep number that could not be said in time is dropped", () => {
+  const c = new VoiceCoach();
+  c.hear([{ type: "rep", rep: { faults: [] as string[] } as RepRecord }], 0, () => 10);
+  assert.equal(c.take(4000, false), null);
+});
+
+test("after clear() the next set is counted from 1 again", () => {
+  const c = new VoiceCoach();
+  const rep = { faults: [] as string[] } as RepRecord;
+  c.hear([{ type: "rep", rep }], 0, () => 10);
+  assert.equal(c.take(0, false)?.text.en, "10");
+  c.clear();
+  c.hear([{ type: "rep", rep }], 60000, () => 1);
+  assert.equal(c.take(60000, false)?.text.en, "1");
+});
