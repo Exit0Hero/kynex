@@ -209,7 +209,7 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
   }, [e, def, lang]);
 
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-soft">
+    <section className="flex flex-col gap-3 card p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-lg font-semibold">{e.exercise.name[lang]}</h3>

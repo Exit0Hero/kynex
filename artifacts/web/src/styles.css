@@ -1,38 +1,47 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
 
 /*
- * Kynex design tokens (carried over from the first build).
- * Palette: a softened take on QI Spine's navy (#003F63) and orange (#FF7800).
+ * Kynex design tokens, from the approved Mobile Screens v2 (2 Dec 2026).
+ * Orange #FF7800 is the brand action colour; it always carries dark ink text (white on orange is only 2.65:1).
+ * Navy #003F63 is the second colour; cream #F7F5EF is the page.
+ * "brand" = navy family, "accent" = orange family.
  */
 @theme {
-  --color-ink: #16222f;
-  --color-ink-soft: #475569;
-  --color-ink-faint: #8a97a8;
+  --color-ink: #0b2233;
+  --color-ink-soft: #5b6b78;
+  --color-ink-faint: #6b7a86;
 
-  --color-brand-50: #f0f6fa;
-  --color-brand-100: #dcebf4;
-  --color-brand-200: #b9d6e8;
-  --color-brand-500: #2f789f;
-  --color-brand-600: #1d6189;
-  --color-brand-700: #154e70;
-  --color-brand-800: #123f5a;
-  --color-brand-900: #0e3147;
+  --color-brand-50: #e6f0f8;
+  --color-brand-100: #dfedf8;
+  --color-brand-200: #c5dcec;
+  --color-brand-500: #00507d;
+  --color-brand-600: #004568;
+  --color-brand-700: #003f63;
+  --color-brand-800: #002f4b;
+  --color-brand-900: #0b2233;
 
-  --color-accent-50: #fff6ee;
-  --color-accent-500: #f2812e;
-  --color-accent-600: #d96a1c;
+  --color-accent-50: #fff1e3;
+  --color-accent-100: #ffe6cc;
+  --color-accent-200: #ffd9b5;
+  --color-accent-500: #ff7800;
+  --color-accent-600: #b84a00;
+  --color-accent-700: #8a3700;
 
-  --color-canvas: #f6f8fa;
-  --color-line: #e5eaf0;
+  --color-canvas: #f7f5ef;
+  --color-cream: #eceadf;
+  --color-line: #e8e4da;
+  --color-field: #e2ddd1;
 
-  --color-good: #2f9e73;
-  --color-good-soft: #e5f5ee;
-  --color-bad: #cf4b45;
-  --color-bad-soft: #fbe9e8;
+  --color-good: #0f7a4f;
+  --color-good-soft: #ddf1e6;
+  --color-bad: #c62828;
+  --color-bad-soft: #fbe1e1;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif;
 
-  --shadow-soft: 0 1px 2px rgb(16 34 51 / 0.04), 0 4px 16px -4px rgb(16 34 51 / 0.08);
+  --shadow-soft: 0 1px 2px rgb(11 34 51 / 0.04), 0 10px 28px -12px rgb(11 34 51 / 0.12);
+  --shadow-cta: 0 8px 22px -6px rgb(255 120 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 
 html {
@@ -41,5 +50,123 @@ html {
 }
 
 body {
-  @apply bg-canvas font-sans text-ink antialiased;
+  @apply font-sans text-ink antialiased;
+  letter-spacing: -0.005em;
+  background: radial-gradient(130% 55% at 100% 0%, #fff3e4 0%, transparent 60%), linear-gradient(180deg, #fbfaf6, #f4f1e9);
+  background-attachment: fixed;
+  min-height: 100dvh;
+}
+
+/* Primary action: orange pill, dark ink text. */
+@utility btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  background: var(--color-accent-500);
+  color: var(--color-ink);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  box-shadow: var(--shadow-cta);
+  &:disabled {
+    background: #e4e0d6;
+    color: #9aa3a9;
+    box-shadow: none;
+  }
+}
+
+/* Secondary action: white pill with a light border. */
+@utility btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-ink);
+  border: 1.5px solid var(--color-field);
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+
+/* Quiet text button under a main action. */
+@utility btn-ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.875rem;
+  font-weight: 600;
+  font-size: 0.97rem;
+  color: var(--color-ink-soft);
+}
+
+/* White card: 24px corners, warm hairline, soft shadow. */
+@utility card {
+  background: #fff;
+  border-radius: 1.5rem;
+  border: 1px solid #ece8de;
+  box-shadow: var(--shadow-soft);
+}
+
+/* Input box: white, 18px corners, orange focus ring. */
+@utility field {
+  background: #fff;
+  border: 1.5px solid var(--color-field);
+  border-radius: 1.125rem;
+  padding: 0.75rem 1rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  outline: none;
+  &::placeholder {
+    color: #a0a9b0;
+    font-weight: 400;
+  }
+  &:focus,
+  &:focus-within {
+    border-color: var(--color-accent-500);
+    box-shadow: 0 0 0 4px rgb(255 120 0 / 0.12);
+  }
+}
+
+/* Small uppercase label over a heading ("Step 1 of 4"). */
+@utility eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-faint);
+}
+
+/* Large screen heading. */
+@utility h-display {
+  font-size: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.13;
+}
+
+/* Navy hero card with an orange glow. */
+@utility card-navy {
+  border-radius: 1.5rem;
+  color: #f7f5ef;
+  background: radial-gradient(90% 120% at 100% 0%, rgb(255 120 0 / 0.32), transparent 52%), linear-gradient(150deg, #00507d, #003f63 55%, #002a44);
+}
+
+/* Orange tick box. */
+@utility tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 2px solid #c9c3b5;
+  background: #fff;
 }

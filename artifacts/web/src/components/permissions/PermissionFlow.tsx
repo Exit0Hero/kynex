@@ -54,7 +54,7 @@ export function PermissionFlow({ onDone }: { onDone: () => void }) {
         )}
         {!refused && (
           <>
-            <button type="button" disabled={busy} onClick={ask} className="w-full rounded-xl bg-brand-700 px-4 py-3 font-medium text-white disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={ask} className="w-full btn-primary">
               {busy ? "Asking…" : "Continue"}
             </button>
             <button type="button" disabled={busy} onClick={() => next(step.id, "off")} className="w-full rounded-xl px-4 py-3 font-medium text-ink-soft">
@@ -63,7 +63,7 @@ export function PermissionFlow({ onDone }: { onDone: () => void }) {
           </>
         )}
         {refused && (
-          <button type="button" onClick={() => next(step.id, notice.state)} className="w-full rounded-xl bg-brand-700 px-4 py-3 font-medium text-white">
+          <button type="button" onClick={() => next(step.id, notice.state)} className="w-full btn-primary">
             Continue
           </button>
         )}

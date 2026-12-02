@@ -6,8 +6,8 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "primary" | "accent" | "plain" | "danger" | "quiet" }) {
   const look = {
-    primary: "bg-brand-700 text-white hover:bg-brand-800",
-    accent: "bg-accent-500 text-white hover:bg-accent-600",
+    primary: "!rounded-full bg-accent-500 text-ink font-bold shadow-[var(--shadow-cta)] hover:bg-[#ff8a1f]",
+    accent: "!rounded-full bg-accent-500 text-ink font-bold hover:bg-[#ff8a1f]",
     plain: "border border-line bg-white text-ink hover:bg-canvas",
     danger: "border border-bad/30 bg-white text-bad hover:bg-bad-soft",
     quiet: "text-brand-700 underline underline-offset-2",

@@ -93,7 +93,7 @@ export function StatusPage() {
         </p>
       )}
 
-      <a href="/" className="rounded-2xl bg-brand-700 px-5 py-3 text-center font-medium text-white shadow-soft">
+      <a href="/" className="btn-primary">
         Go to sign in
       </a>
 

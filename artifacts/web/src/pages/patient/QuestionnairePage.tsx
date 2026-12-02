@@ -69,7 +69,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
         <p className="text-sm text-ink-soft">
           {en ? "Your answers are with your physio. They'll build your plan from them." : "आपके जवाब आपके फ़िज़ियो के पास हैं। वे इन्हीं से आपकी योजना बनाएँगे।"}
         </p>
-        <Link href="/" className="rounded-xl bg-brand-700 px-4 py-3 font-medium text-white">
+        <Link href="/" className="btn-primary">
           {en ? "Back to home" : "होम पर वापस"}
         </Link>
       </main>
@@ -110,7 +110,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
         </p>
       )}
 
-      <section className="flex flex-col gap-6 rounded-3xl bg-white p-6 shadow-soft">
+      <section className="flex flex-col gap-6 card p-6">
         {(screen ?? []).map((question) => (
           <QuestionBlock
             key={question.questionId}
@@ -135,7 +135,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
           {en ? "Back" : "पीछे"}
         </button>
         {!last ? (
-          <button type="button" onClick={() => setScreenIndex((i) => i + 1)} className="flex-1 rounded-xl bg-brand-700 px-4 py-3 font-medium text-white">
+          <button type="button" onClick={() => setScreenIndex((i) => i + 1)} className="flex-1 btn-primary">
             {en ? "Next" : "आगे"}
           </button>
         ) : (
@@ -143,7 +143,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
             type="button"
             onClick={finishNow}
             disabled={finish.isPending}
-            className="flex-1 rounded-xl bg-brand-700 px-4 py-3 font-medium text-white disabled:opacity-60"
+            className="flex-1 btn-primary"
           >
             {finish.isPending ? (en ? "Finishing…" : "पूरा हो रहा है…") : en ? "Finish" : "पूरा करें"}
           </button>

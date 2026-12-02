@@ -17,7 +17,7 @@ const tourDone = () => localStorage.getItem(TOUR_KEY) === "1";
 
 const SHELL = "mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10";
 const CARD = "flex flex-col gap-4 rounded-3xl bg-white p-6 text-center shadow-soft";
-const PRIMARY = "w-full rounded-xl bg-brand-700 px-4 py-3 font-medium text-white disabled:opacity-60";
+const PRIMARY = "w-full btn-primary";
 const SECONDARY = "w-full rounded-xl px-4 py-3 font-medium text-ink-soft";
 
 function PinOffer({ onDone }: { onDone: () => void }) {

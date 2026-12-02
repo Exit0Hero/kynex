@@ -2,15 +2,33 @@ import { getGetMeQueryKey, useSaveProfile } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useLang } from "../../lib/lang.ts";
+import { Icon, Step } from "../SignIn.tsx";
 
+/** Mobile Screens v2: Male / Female only. */
 const GENDERS = [
-  { value: "female", label: "Female" },
   { value: "male", label: "Male" },
-  { value: "other", label: "Other" },
-  { value: "prefer_not_to_say", label: "Prefer not to say" },
+  { value: "female", label: "Female" },
 ] as const;
 
 type Gender = (typeof GENDERS)[number]["value"];
+
+const LANGUAGES = [
+  { value: "en", label: "English", sub: "English" },
+  { value: "hi", label: "हिन्दी", sub: "Hindi" },
+] as const;
+
+const PIN = "M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z";
+const CHECK = "M5 12l5 5 9-10";
+
+/** Whole years between the date of birth and today. */
+function ageFrom(dateOfBirth: string): number | undefined {
+  const dob = new Date(dateOfBirth);
+  if (Number.isNaN(dob.getTime())) return undefined;
+  const now = new Date();
+  let age = now.getFullYear() - dob.getFullYear();
+  if (now.getMonth() < dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())) age--;
+  return age >= 0 && age < 130 ? age : undefined;
+}
 
 export function ProfilePage() {
   const queryClient = useQueryClient();
@@ -23,6 +41,7 @@ export function ProfilePage() {
   const [message, setMessage] = useState<string>();
   const save = useSaveProfile();
   const ready = name.trim() && dateOfBirth && gender && city.trim();
+  const age = ageFrom(dateOfBirth);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -43,70 +62,93 @@ export function ProfilePage() {
     }
   }
 
-  // w-full and min-w-0 keep the date picker inside the card on narrow phones.
-  const field = "block w-full min-w-0 appearance-none rounded-xl border border-line bg-white px-3 py-2.5 text-base font-normal outline-none focus:border-brand-500";
+  const label = "text-[12.5px] font-semibold text-ink-faint";
+  const input = "w-full min-w-0 appearance-none bg-transparent outline-none placeholder:font-normal placeholder:text-[#a0a9b0]";
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent-600">Your profile</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Tell us about you</h1>
-      </header>
-      <form onSubmit={submit} className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-soft">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Full name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required className={field} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Date of birth
-          <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required className={field} />
-        </label>
-        <fieldset className="flex flex-col gap-2 text-sm font-medium">
-          <legend className="mb-1">Gender</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {GENDERS.map((g) => (
-              <button
-                key={g.value}
-                type="button"
-                aria-pressed={gender === g.value}
-                onClick={() => setGender(g.value)}
-                className={`rounded-xl border px-3 py-2.5 text-left text-sm font-normal ${gender === g.value ? "border-brand-700 bg-brand-50" : "border-line"}`}
-              >
-                {g.label}
-              </button>
-            ))}
+    <form onSubmit={submit}>
+      <Step
+        footer={
+          <button type="submit" disabled={!ready || save.isPending} className="btn-primary">
+            {save.isPending ? "Saving…" : "Continue"}
+          </button>
+        }
+      >
+        <div className="eyebrow">Step 3 of 4</div>
+        <h1 className="h-display text-[28px]">Tell us about you</h1>
+        <div className="-mt-1 flex flex-col gap-2.5">
+          <label className="field flex flex-col py-2.5">
+            <span className={label}>Full name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required className={input} />
+          </label>
+          <label className="field flex flex-col py-2.5">
+            <span className={label}>Date of birth</span>
+            <span className="flex items-center gap-2">
+              <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required className={input} />
+              {age !== undefined && <span className="shrink-0 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{age} years</span>}
+            </span>
+          </label>
+          <div>
+            <div className="mb-1.5 ml-1 text-xs font-semibold text-ink-faint">Gender</div>
+            <div className="flex rounded-full bg-cream p-1">
+              {GENDERS.map((g) => (
+                <button
+                  key={g.value}
+                  type="button"
+                  aria-pressed={gender === g.value}
+                  onClick={() => setGender(g.value)}
+                  className={`flex-1 rounded-full px-3 py-2.5 text-[15px] font-semibold ${gender === g.value ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,.1)]" : "text-ink-soft"}`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </fieldset>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          City
-          <input value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} autoComplete="address-level2" required className={field} />
-        </label>
-        <fieldset className="flex flex-col gap-2 text-sm font-medium">
-          <legend className="mb-1">Language</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {(["en", "hi"] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                aria-pressed={language === l}
-                onClick={() => setLanguage(l)}
-                className={`rounded-xl border px-3 py-2.5 text-sm font-normal ${language === l ? "border-brand-700 bg-brand-50" : "border-line"}`}
-              >
-                {l === "en" ? "English" : "हिन्दी"}
-              </button>
-            ))}
+          <label className="field flex flex-col py-2.5">
+            <span className={label}>Where do you live?</span>
+            <span className="flex items-center gap-2">
+              <Icon d={PIN} size={18} className="shrink-0 text-accent-600" />
+              <input
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                maxLength={80}
+                autoComplete="address-level2"
+                required
+                placeholder="Your city"
+                className={input}
+              />
+            </span>
+          </label>
+          <div>
+            <div className="mb-1.5 ml-1 mt-1 text-xs font-semibold text-ink-faint">Language</div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {LANGUAGES.map((l) => (
+                <button
+                  key={l.value}
+                  type="button"
+                  aria-pressed={language === l.value}
+                  onClick={() => setLanguage(l.value)}
+                  className={`card flex items-center gap-2 px-4 py-3 text-left ${language === l.value ? "!border-2 !border-accent-500 !bg-[#FFF6EC]" : ""}`}
+                >
+                  <span className="flex-1">
+                    <span className="block text-[16.5px] font-semibold">{l.label}</span>
+                    <span className="block text-xs text-ink-faint">{l.sub}</span>
+                  </span>
+                  <span className={`grid size-6 place-items-center rounded-full border-2 ${language === l.value ? "border-accent-500 bg-accent-500 text-ink" : "border-[#C9C3B5]"}`}>
+                    {language === l.value && <Icon d={CHECK} size={14} className="[stroke-width:3]" />}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="ml-1 mt-2 text-xs text-ink-faint">You can change this any time in Settings.</p>
           </div>
-          <p className="text-xs font-normal text-ink-faint">More languages are coming soon.</p>
-        </fieldset>
+        </div>
         {message && (
-          <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
             {message}
           </p>
         )}
-        <button type="submit" disabled={!ready || save.isPending} className="rounded-xl bg-brand-700 px-4 py-3 font-medium text-white disabled:opacity-50">
-          {save.isPending ? "Saving…" : "Continue"}
-        </button>
-      </form>
-    </main>
+      </Step>
+    </form>
   );
 }

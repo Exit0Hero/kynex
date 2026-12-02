@@ -1,15 +1,19 @@
 import { getGetMeQueryKey, useAcceptConsent } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { Icon, Step } from "../SignIn.tsx";
 
-/** The three ticks. Wording lives here until the consent text is signed off by Legal (due 9 Dec). */
+/** The three ticks, Option A from Mobile Screens v2. Wording stays here until Legal signs it off (due 9 Dec). */
 const TICKS = [
-  { key: "terms", text: "I agree to the Kynex terms of use." },
-  { key: "healthDetails", text: "I'll give accurate health details." },
-  { key: "improveKynex", text: "Kynex may use my exercise videos and progress data to improve Kynex." },
+  { key: "terms", text: "I agree to the Terms, Privacy Policy and Communications Notice." },
+  { key: "healthDetails", text: "My health details are accurate and may be used to personalise my care." },
+  { key: "improveKynex", text: "Allow QI Spine to use my exercise videos and progress data to improve Kynex." },
 ] as const;
 
 type TickKey = (typeof TICKS)[number]["key"];
+
+const CHECK = "M5 12l5 5 9-10";
+const INFO = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5";
 
 export function ConsentPage() {
   const queryClient = useQueryClient();
@@ -35,35 +39,47 @@ export function ConsentPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent-600">Welcome to Kynex</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Before we start</h1>
-      </header>
-      <form onSubmit={submit} className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-soft">
-        {TICKS.map((t) => (
-          <label key={t.key} className="flex items-start gap-3 text-sm leading-relaxed">
-            <input
-              type="checkbox"
-              checked={ticked[t.key]}
-              onChange={(e) => setTicked((prev) => ({ ...prev, [t.key]: e.target.checked }))}
-              className="mt-1 size-5 shrink-0 accent-brand-700"
-            />
-            <span>{t.text}</span>
-          </label>
-        ))}
-        <p className="rounded-xl bg-canvas px-3 py-2 text-xs text-ink-soft">
-          Kynex supports the plan your physio sets. It doesn't replace medical advice.
-        </p>
+    <form onSubmit={submit}>
+      <Step
+        footer={
+          <button type="submit" disabled={!allTicked || accept.isPending} className="btn-primary">
+            {accept.isPending ? "Saving…" : "Continue"}
+          </button>
+        }
+      >
+        <div className="eyebrow">Step 2 of 4</div>
+        <h1 className="h-display">Before we begin</h1>
+        <div>
+          <div className="card divide-y divide-[#EFEBE2] px-4 py-1">
+            {TICKS.map((t) => (
+              <label key={t.key} className="flex cursor-pointer items-start gap-3 py-3 text-[15px] leading-snug">
+                <input
+                  type="checkbox"
+                  checked={ticked[t.key]}
+                  onChange={(e) => setTicked((prev) => ({ ...prev, [t.key]: e.target.checked }))}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`tick mt-px peer-focus-visible:ring-4 peer-focus-visible:ring-accent-500/20 ${ticked[t.key] ? "!border-accent-500 !bg-accent-500 text-ink" : ""}`}
+                >
+                  {ticked[t.key] && <Icon d={CHECK} size={16} className="[stroke-width:3]" />}
+                </span>
+                <span className="flex-1">{t.text}</span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-3 flex items-start gap-2 px-1 text-[12.5px] leading-snug text-ink-soft">
+            <Icon d={INFO} size={16} className="shrink-0 text-brand-700" />
+            Kynex gives guidance, not a diagnosis. In an emergency, call 108.
+          </p>
+        </div>
         {message && (
-          <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
             {message}
           </p>
         )}
-        <button type="submit" disabled={!allTicked || accept.isPending} className="rounded-xl bg-brand-700 px-4 py-3 font-medium text-white disabled:opacity-50">
-          {accept.isPending ? "Saving…" : "Continue"}
-        </button>
-      </form>
-    </main>
+      </Step>
+    </form>
   );
 }

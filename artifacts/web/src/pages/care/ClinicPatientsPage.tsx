@@ -72,7 +72,7 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
         <form onSubmit={addPatient} className="mt-2 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" maxLength={80} required className={field} />
           <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Mobile (+91)" inputMode="tel" required className={field} />
-          <button type="submit" disabled={add.isPending} className="rounded-xl bg-brand-700 px-4 py-2.5 font-medium text-white disabled:opacity-60">
+          <button type="submit" disabled={add.isPending} className="btn-primary">
             Add patient
           </button>
         </form>

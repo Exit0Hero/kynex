@@ -220,7 +220,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           </div>
           {!canSpeak() && <p className="text-sm text-accent-500">This browser can't speak; counts will show on screen only.</p>}
 
-          <button type="button" onClick={begin} className="rounded-2xl bg-accent-500 px-5 py-4 text-lg font-semibold text-white hover:bg-accent-600">
+          <button type="button" onClick={begin} className="rounded-2xl bg-accent-500 px-5 py-4 text-lg font-semibold text-ink hover:bg-[#ff8a1f]">
             {lang === "en" ? "Start camera" : "कैमरा शुरू करें"}
           </button>
           <p className="text-center text-xs text-brand-100">

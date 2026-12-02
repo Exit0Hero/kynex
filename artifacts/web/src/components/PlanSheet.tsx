@@ -36,7 +36,7 @@ export function PlanSheet() {
             ? "A few questions so your physio can plan exactly what you need. About 9 minutes; you can stop and come back."
             : "कुछ सवाल ताकि आपके फ़िज़ियो ठीक वही योजना बना सकें जो आपको चाहिए। लगभग 9 मिनट; बीच में रुककर बाद में लौट सकते हैं।"}
         </p>
-        <Link href="/questionnaire" className="rounded-xl bg-brand-700 px-4 py-3 text-center font-medium text-white">
+        <Link href="/questionnaire" className="btn-primary">
           {en ? "Start" : "शुरू करें"}
         </Link>
         <button

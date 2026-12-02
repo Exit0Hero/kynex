@@ -1,11 +1,13 @@
 import { getGetMeQueryKey, useRequestSignInCode, useSignIn, useVerifySignInCode } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 /** Phase 1 test accounts, listed so testers can pick one. Removed before real patients use Kynex. */
 const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
-/** Test patient numbers (no SMS is sent). The code is the TEST_SIGN_IN_CODE secret. */
+/** Test patient numbers (no SMS is sent). */
 const TEST_MOBILES = ["+919999900001", "+919999900002"];
+/** Phase 1 placeholder code for the test numbers (the server's PLACEHOLDER_TEST_CODE). Removed before go-live. */
+const TEST_CODE = "123456";
 
 const COUNTRY_CODE = "+91";
 
@@ -17,29 +19,99 @@ function toMobile(typed: string): string | undefined {
 }
 
 export function SignIn() {
-  const [mode, setMode] = useState<"patient" | "staff">("patient");
-  return mode === "patient" ? <PatientSignIn onStaff={() => setMode("staff")} /> : <StaffSignIn onPatient={() => setMode("patient")} />;
+  const [mode, setMode] = useState<"welcome" | "patient" | "staff">("welcome");
+  if (mode === "welcome") return <Welcome onStart={() => setMode("patient")} />;
+  if (mode === "staff") return <StaffSignIn onPatient={() => setMode("patient")} />;
+  return <PatientSignIn onBack={() => setMode("welcome")} onStaff={() => setMode("staff")} />;
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+export function Icon({ d, size = 22, className = "" }: { d: string; size?: number; className?: string }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10">
-      <header className="flex items-center gap-3">
-        <img src="/icon.svg" alt="" className="size-11 rounded-2xl shadow-soft" />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Kynex</h1>
-          <p className="text-sm text-ink-soft">Sign in to continue</p>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d={d} />
+    </svg>
+  );
+}
+export const BACK = "M15 5l-7 7 7 7";
+const LOCK = "M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3";
+const CLOCK = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2";
+
+function IndiaFlag() {
+  return (
+    <svg width="24" height="16" viewBox="0 0 22 15" aria-hidden="true" className="shrink-0 rounded-[3px] shadow-[0_0_0_1px_rgba(0,0,0,.08)]">
+      <rect width="22" height="5" fill="#FF9933" />
+      <rect y="5" width="22" height="5" fill="#fff" />
+      <rect y="10" width="22" height="5" fill="#138808" />
+      <circle cx="11" cy="7.5" r="1.8" fill="none" stroke="#000080" strokeWidth=".7" />
+    </svg>
+  );
+}
+
+/** First screen: dark, the 3D body glowing behind the promise (Mobile Screens v2, O1). */
+function Welcome({ onStart }: { onStart: () => void }) {
+  return (
+    <main className="relative min-h-dvh overflow-hidden bg-[#081620] text-[#EDEBE7]">
+      <div className="absolute inset-0 bg-[radial-gradient(110%_50%_at_100%_0%,rgba(255,138,31,.16),transparent_60%),linear-gradient(180deg,#0C1E2C,#081620)]" />
+      <img src="/art/hero34.webp" alt="" className="absolute left-1/2 top-4 h-[76dvh] max-w-none -translate-x-[20%] opacity-90 drop-shadow-[0_0_40px_rgba(255,138,31,.35)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,22,32,0)_30%,rgba(8,22,32,.85)_62%,#081620_78%)]" />
+      <div className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-end gap-5 px-6 pb-9">
+        <div className="flex items-center gap-2.5">
+          <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#FFB15C] to-accent-500 text-xl font-extrabold text-ink">K</div>
+          <div>
+            <div className="text-[22px] font-extrabold tracking-tight">Kynex</div>
+            <div className="-mt-0.5 text-xs font-semibold text-[#A9B7C3]">by QI Spine</div>
+          </div>
         </div>
-      </header>
-      {children}
-      <a href="/status" className="text-center text-xs text-ink-faint underline">
-        Platform status
-      </a>
+        <h1 className="h-display text-[36px]">
+          Your physio,
+          <br />
+          with you at every
+          <br />
+          exercise.
+        </h1>
+        <p className="text-base text-[#A9B7C3]">Guided by your camera. Checked by QI Spine experts. Built around the life you want back.</p>
+        <button type="button" onClick={onStart} className="btn-primary">
+          Get started
+        </button>
+        <p className="text-center text-xs text-[#A9B7C3]">
+          Already have an account?{" "}
+          <button type="button" onClick={onStart} className="font-bold text-[#FFB15C]">
+            Sign in
+          </button>
+        </p>
+      </div>
     </main>
   );
 }
 
-function PatientSignIn({ onStaff }: { onStaff: () => void }) {
+/** Light onboarding page: back button, content, and the main action at the bottom. */
+export function Step({ onBack, children, footer }: { onBack?: () => void; children: ReactNode; footer: ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-7 pt-4">
+      <div className="flex min-h-14 items-center">
+        {onBack && (
+          <button type="button" onClick={onBack} aria-label="Back" className="-ml-1 grid size-11 place-items-center rounded-full border border-line bg-white">
+            <Icon d={BACK} />
+          </button>
+        )}
+      </div>
+      <div className="mt-2 flex flex-col gap-5">{children}</div>
+      <div className="flex-1" />
+      <div className="mt-8 flex flex-col gap-3">{footer}</div>
+    </main>
+  );
+}
+
+function Alert({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
+      {message}
+    </p>
+  );
+}
+
+function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () => void }) {
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
   const [mobile, setMobile] = useState<string>();
@@ -50,7 +122,7 @@ function PatientSignIn({ onStaff }: { onStaff: () => void }) {
   const request = useRequestSignInCode();
   const verify = useVerifySignInCode();
 
-  // Counts down the 30 seconds before "Send again" is allowed.
+  // Counts down the 30 seconds before "Resend code" is allowed.
   useEffect(() => {
     if (wait <= 0) return;
     const t = setTimeout(() => setWait((w) => w - 1), 1000);
@@ -103,17 +175,41 @@ function PatientSignIn({ onStaff }: { onStaff: () => void }) {
     }
   }
 
-  const field = "rounded-xl border border-line px-3 py-2.5 text-base font-normal outline-none focus:border-brand-500";
-  const button = "rounded-xl bg-brand-700 px-4 py-3 font-medium text-white disabled:opacity-60";
-
-  return (
-    <Shell>
-      {!mobile ? (
-        <form onSubmit={askForCode} className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-soft">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Mobile number
-            <span className="flex gap-2">
-              <span className="flex items-center rounded-xl border border-line bg-canvas px-3 text-base font-normal text-ink-soft">{COUNTRY_CODE}</span>
+  if (!mobile) {
+    return (
+      <form onSubmit={askForCode}>
+        <Step
+          onBack={onBack}
+          footer={
+            <>
+              <button type="submit" disabled={request.isPending} className="btn-primary">
+                {request.isPending ? "Sending…" : "Send code"}
+              </button>
+              <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-faint">
+                <Icon d={LOCK} size={14} /> Your number is only used to sign in and reach you.
+              </p>
+              <button type="button" onClick={onStaff} className="btn-ghost text-sm underline underline-offset-2">
+                Clinic staff? Sign in with email
+              </button>
+            </>
+          }
+        >
+          <div className="eyebrow">Step 1 of 4</div>
+          <h1 className="h-display">
+            What&apos;s your
+            <br />
+            mobile number?
+          </h1>
+          <p className="text-ink-soft">We&apos;ll send you a 6-digit code to sign in. No password to remember.</p>
+          <div className="flex gap-2.5">
+            <div className="field flex w-[118px] shrink-0 flex-col py-2.5">
+              <span className="text-[12.5px] font-semibold text-ink-faint">Country</span>
+              <span className="flex items-center gap-2">
+                <IndiaFlag /> {COUNTRY_CODE}
+              </span>
+            </div>
+            <label className="field flex min-w-0 flex-1 flex-col py-2.5">
+              <span className="text-[12.5px] font-semibold text-ink-faint">Mobile number</span>
               <input
                 type="tel"
                 inputMode="tel"
@@ -122,79 +218,97 @@ function PatientSignIn({ onStaff }: { onStaff: () => void }) {
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 placeholder="98765 43210"
-                className={`${field} flex-1`}
+                className="w-full bg-transparent outline-none placeholder:font-normal placeholder:text-[#a0a9b0]"
               />
-            </span>
-          </label>
-          {message && (
-            <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
-              {message}
-            </p>
-          )}
-          <button type="submit" disabled={request.isPending} className={button}>
-            {request.isPending ? "Sending…" : "Send code"}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={checkCode} className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-soft">
-          <p className="text-sm">
-            We sent a 6-digit code to <span className="font-semibold">{sentTo}</span>.
-          </p>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Code
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              maxLength={6}
-              pattern="[0-9]{6}"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              className={`${field} text-center text-2xl tracking-[0.4em]`}
-            />
-          </label>
-          {message && (
-            <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
-              {message}
-            </p>
-          )}
-          <button type="submit" disabled={verify.isPending || code.length !== 6} className={button}>
-            {verify.isPending ? "Checking…" : "Sign in"}
-          </button>
-          <div className="flex items-center justify-between text-sm">
-            <button type="button" className="text-brand-700 underline" onClick={() => setMobile(undefined)}>
-              Change number
-            </button>
-            <button
-              type="button"
-              disabled={wait > 0 || request.isPending}
-              className="text-brand-700 underline disabled:text-ink-faint disabled:no-underline"
-              onClick={() => mobile && send(mobile)}
-            >
-              {wait > 0 ? `Send again in ${wait}s` : "Send again"}
-            </button>
+            </label>
           </div>
-        </form>
-      )}
+          <Alert message={message} />
+          <TestHint>
+            Use test number{" "}
+            <button type="button" className="font-bold text-accent-600 underline underline-offset-2" onClick={() => setTyped("99999 00001")}>
+              99999 00001
+            </button>{" "}
+            and code <b className="text-ink">{TEST_CODE}</b>.
+          </TestHint>
+        </Step>
+      </form>
+    );
+  }
 
-      <button type="button" onClick={onStaff} className="text-center text-sm text-ink-soft underline">
-        Clinic staff? Sign in with email
-      </button>
+  return (
+    <form onSubmit={checkCode}>
+      <Step
+        onBack={() => setMobile(undefined)}
+        footer={
+          <button type="submit" disabled={verify.isPending || code.length !== 6} className="btn-primary">
+            {verify.isPending ? "Checking…" : "Verify"}
+          </button>
+        }
+      >
+        <div className="eyebrow">Step 1 of 4</div>
+        <h1 className="h-display">Enter the code</h1>
+        <p className="text-ink-soft">
+          Sent to {sentTo} ·{" "}
+          <button type="button" className="font-bold text-accent-600" onClick={() => setMobile(undefined)}>
+            Change
+          </button>
+        </p>
+        <CodeBoxes value={code} onChange={setCode} />
+        <p className="flex items-center gap-2 text-sm text-ink-soft">
+          <Icon d={CLOCK} size={16} />
+          {wait > 0 ? (
+            <>Resend in 0:{String(wait).padStart(2, "0")}</>
+          ) : (
+            <button type="button" disabled={request.isPending} className="font-semibold text-accent-600 underline underline-offset-2" onClick={() => send(mobile)}>
+              Resend code
+            </button>
+          )}
+        </p>
+        <Alert message={message} />
+        {TEST_MOBILES.includes(mobile) && (
+          <TestHint>
+            Test code <b className="text-ink">{TEST_CODE}</b>
+          </TestHint>
+        )}
+      </Step>
+    </form>
+  );
+}
 
-      <details className="rounded-3xl border border-line bg-white/60 p-5 text-sm text-ink-soft">
-        <summary className="cursor-pointer font-medium text-ink">Test numbers (phase 1)</summary>
-        <p className="mt-2">These get no SMS. Use the test code shared with you.</p>
-        <ul className="mt-2 grid grid-cols-1 gap-1">
-          {TEST_MOBILES.map((n) => (
-            <li key={n}>
-              <button type="button" className="text-brand-700 underline" onClick={() => setTyped(n.slice(3))}>
-                {n}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </Shell>
+/** Six boxes; one invisible input on top takes typing, paste and SMS autofill. */
+function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="relative flex gap-2">
+      <span className="sr-only">6-digit code</span>
+      {Array.from({ length: 6 }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className={`field grid h-[62px] min-w-0 flex-1 place-items-center p-0 text-[26px] font-semibold ${i === Math.min(value.length, 5) ? "!border-accent-500 shadow-[0_0_0_4px_rgba(255,120,0,.12)]" : ""}`}
+        >
+          {value[i] ?? ""}
+        </span>
+      ))}
+      <input
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        autoFocus
+        maxLength={6}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        className="absolute inset-0 h-full w-full cursor-text opacity-0"
+      />
+    </label>
+  );
+}
+
+/** Phase 1 only: tells testers which number and code to use. */
+function TestHint({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-accent-200 bg-accent-50 px-4 py-3 text-sm text-ink-soft">
+      <span className="mr-1.5 rounded-full bg-accent-100 px-2 py-0.5 text-xs font-bold text-accent-700">Testing</span>
+      {children}
+    </p>
   );
 }
 
@@ -226,10 +340,24 @@ function StaffSignIn({ onPatient }: { onPatient: () => void }) {
   }
 
   return (
-    <Shell>
-      <form onSubmit={submit} className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-soft">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Email
+    <form onSubmit={submit}>
+      <Step
+        onBack={onPatient}
+        footer={
+          <>
+            <button type="submit" disabled={signIn.isPending} className="btn-primary">
+              {signIn.isPending ? "Signing in…" : "Sign in"}
+            </button>
+            <button type="button" onClick={onPatient} className="btn-ghost text-sm underline underline-offset-2">
+              Patient? Sign in with your mobile number
+            </button>
+          </>
+        }
+      >
+        <div className="eyebrow">Clinic staff</div>
+        <h1 className="h-display">Sign in with email</h1>
+        <label className="field flex flex-col py-2.5">
+          <span className="text-[12.5px] font-semibold text-ink-faint">Email</span>
           <input
             type="email"
             autoComplete="username"
@@ -237,47 +365,33 @@ function StaffSignIn({ onPatient }: { onPatient: () => void }) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-xl border border-line px-3 py-2.5 text-base font-normal outline-none focus:border-brand-500"
+            className="w-full bg-transparent outline-none"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Password
+        <label className="field flex flex-col py-2.5">
+          <span className="text-[12.5px] font-semibold text-ink-faint">Password</span>
           <input
             type="password"
             autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded-xl border border-line px-3 py-2.5 text-base font-normal outline-none focus:border-brand-500"
+            className="w-full bg-transparent outline-none"
           />
         </label>
-        {message && (
-          <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
-            {message}
-          </p>
-        )}
-        <button type="submit" disabled={signIn.isPending} className="rounded-xl bg-brand-700 px-4 py-3 font-medium text-white disabled:opacity-60">
-          {signIn.isPending ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
-
-      <button type="button" onClick={onPatient} className="text-center text-sm text-ink-soft underline">
-        Patient? Sign in with your mobile number
-      </button>
-
-      <details className="rounded-3xl border border-line bg-white/60 p-5 text-sm text-ink-soft">
-        <summary className="cursor-pointer font-medium text-ink">Staff test accounts (phase 1)</summary>
-        <p className="mt-2">All use the shared test password. Tap one to fill it in.</p>
-        <ul className="mt-2 grid grid-cols-1 gap-1">
-          {TEST_EMAILS.map((testEmail) => (
-            <li key={testEmail}>
-              <button type="button" className="text-brand-700 underline" onClick={() => setEmail(testEmail)}>
+        <Alert message={message} />
+        <TestHint>
+          Test accounts use the shared test password:{" "}
+          {TEST_EMAILS.map((testEmail, i) => (
+            <span key={testEmail}>
+              {i > 0 && ", "}
+              <button type="button" className="font-bold text-accent-600 underline underline-offset-2" onClick={() => setEmail(testEmail)}>
                 {testEmail}
               </button>
-            </li>
+            </span>
           ))}
-        </ul>
-      </details>
-    </Shell>
+        </TestHint>
+      </Step>
+    </form>
   );
 }

@@ -43,9 +43,13 @@ export function testMobileNumbers(): Set<string> {
   return new Set([...fromAccounts, ...extra]);
 }
 
-export function fixedTestCode(): string | undefined {
+/** Phase 1 placeholder: shown on the sign-in screen so testers can sign in. Remove before go-live. */
+export const PLACEHOLDER_TEST_CODE = "123456";
+
+/** TEST_SIGN_IN_CODE overrides the placeholder; test numbers only, never live numbers. */
+export function fixedTestCode(): string {
   const code = process.env.TEST_SIGN_IN_CODE?.trim();
-  return code && /^[0-9]{6}$/.test(code) ? code : undefined;
+  return code && /^[0-9]{6}$/.test(code) ? code : PLACEHOLDER_TEST_CODE;
 }
 
 /** Only the SHA-256 of the code is stored, salted with the row id so equal codes don't look alike. */
@@ -95,9 +99,7 @@ export async function issueCode(mobile: string): Promise<void> {
   const isTest = testMobileNumbers().has(mobile);
   let code: string;
   if (isTest) {
-    const fixed = fixedTestCode();
-    if (!fixed) throw new CodesNotReadyError("Test sign-in is not set up (TEST_SIGN_IN_CODE).");
-    code = fixed;
+    code = fixedTestCode();
   } else {
     code = randomInt(0, 1_000_000).toString().padStart(6, "0");
   }

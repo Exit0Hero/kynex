@@ -55,7 +55,7 @@ export function DoctorHome({ me }: { me: Me }) {
 
 export function PatientCard({ p }: { p: PatientRow }) {
   return (
-    <Link href={`/patients/${p.id}`} className="flex flex-col gap-2 rounded-3xl bg-white p-5 shadow-soft hover:ring-2 hover:ring-brand-200">
+    <Link href={`/patients/${p.id}`} className="flex flex-col gap-2 card p-5 hover:ring-2 hover:ring-brand-200">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-lg font-semibold">{p.displayName}</p>
