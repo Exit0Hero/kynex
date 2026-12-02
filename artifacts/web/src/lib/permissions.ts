@@ -90,8 +90,14 @@ export async function askBrowser(id: PermissionId): Promise<PermissionState> {
   return "off";
 }
 
-/** Whether the four pop-ups have been gone through on this device. */
+/** Phones and tablets have a touch screen; a computer doesn't, and has no contacts list. */
+export const isPhoneOrTablet = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+
+/** The permissions asked on this device: contacts only on phones and tablets. */
+export const permissionsAskedHere = () => PERMISSIONS.filter((p) => p.id !== "contacts" || isPhoneOrTablet());
+
+/** Whether the pop-ups have been gone through on this device (for the permissions asked here). */
 export function permissionsDone(): boolean {
   const saved = readPermissions();
-  return PERMISSIONS.every((p) => saved[p.id] !== undefined);
+  return permissionsAskedHere().every((p) => saved[p.id] !== undefined);
 }

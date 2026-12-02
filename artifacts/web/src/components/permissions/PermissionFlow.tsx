@@ -1,15 +1,12 @@
 import { useState } from "react";
-import { PERMISSIONS, askBrowser, savePermission, type PermissionId, type PermissionState } from "../../lib/permissions.ts";
-
-/** Phones and tablets have a touch screen; a computer doesn't, and has no contacts list. */
-const isPhoneOrTablet = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+import { askBrowser, permissionsAskedHere, savePermission, type PermissionId, type PermissionState } from "../../lib/permissions.ts";
 
 /**
  * One pop-up per permission, in order. Each one says why before the browser or phone asks.
  * Continue asks; Not now leaves the feature off (the same pop-up comes back when it's needed).
  */
 export function PermissionFlow({ onDone }: { onDone: () => void }) {
-  const steps = PERMISSIONS.filter((p) => p.id !== "contacts" || isPhoneOrTablet());
+  const steps = permissionsAskedHere();
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ id: PermissionId; state: PermissionState }>();

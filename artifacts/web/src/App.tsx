@@ -18,6 +18,7 @@ import { PatientHome } from "./pages/PatientHome.tsx";
 import { QuestionsPage } from "./pages/admin/QuestionsPage.tsx";
 import { ConsentPage } from "./pages/onboarding/ConsentPage.tsx";
 import { PermissionFlow } from "./components/permissions/PermissionFlow.tsx";
+import { SecuritySteps } from "./components/onboarding/SecuritySteps.tsx";
 import { permissionsDone } from "./lib/permissions.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
@@ -64,7 +65,15 @@ function SignedInArea() {
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage />;
   // After the questionnaire (or straight after the dashboard for centre patients): the four permission pop-ups.
-  if (patient && !user.onboarding.questionnaireNeeded) return <PermissionGate>{<PatientRoutes me={user} />}</PermissionGate>;
+  if (patient && !user.onboarding.questionnaireNeeded) {
+    return (
+      <PermissionGate>
+        <SecuritySteps>
+          <PatientRoutes me={user} />
+        </SecuritySteps>
+      </PermissionGate>
+    );
+  }
   return <PatientRoutes me={user} />;
 }
 
