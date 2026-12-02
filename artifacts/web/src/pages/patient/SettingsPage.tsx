@@ -1,4 +1,5 @@
 import type { Me } from "@kynex/api-client-react";
+import { Link } from "wouter";
 import { useState } from "react";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { Card, Shell } from "../../components/Shell.tsx";
@@ -17,6 +18,10 @@ export function SettingsPage({ me }: { me: Me }) {
   const en = lang === "en";
   return (
     <Shell me={me} title={en ? "Settings" : "सेटिंग्स"}>
+      <Card title={en ? "App permissions" : "ऐप की अनुमतियाँ"}>
+        <p className="mt-2 text-sm text-ink-soft">{en ? "Camera, microphone, contacts and notifications." : "कैमरा, माइक्रोफ़ोन, संपर्क और सूचनाएँ।"}</p>
+        <Link href="/permissions" className="mt-2 inline-block text-brand-700 underline">{en ? "See and change" : "देखें और बदलें"}</Link>
+      </Card>
       <Card title={en ? "Language" : "भाषा"}>
         <div className="mt-2">
           <LangSwitch />

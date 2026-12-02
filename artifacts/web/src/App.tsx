@@ -17,7 +17,11 @@ import { SessionPlayer } from "./pages/patient/SessionPlayer.tsx";
 import { PatientHome } from "./pages/PatientHome.tsx";
 import { QuestionsPage } from "./pages/admin/QuestionsPage.tsx";
 import { ConsentPage } from "./pages/onboarding/ConsentPage.tsx";
+import { PermissionFlow } from "./components/permissions/PermissionFlow.tsx";
+import { permissionsDone } from "./lib/permissions.ts";
+import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
+import { useState, type ReactNode } from "react";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
@@ -59,6 +63,20 @@ function SignedInArea() {
   // Signup steps for patients: consent, then the profile, then their home page.
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage />;
+  // After the questionnaire (or straight after the dashboard for centre patients): the four permission pop-ups.
+  if (patient && !user.onboarding.questionnaireNeeded) return <PermissionGate>{<PatientRoutes me={user} />}</PermissionGate>;
+  return <PatientRoutes me={user} />;
+}
+
+function PermissionGate({ children }: { children: ReactNode }) {
+  const [done, setDone] = useState(permissionsDone());
+  return done ? <>{children}</> : <PermissionFlow onDone={() => setDone(true)} />;
+}
+
+function PatientRoutes({ me }: { me: Me }) {
+  const user = me;
+  const staff = user.role === "clinician" || user.role === "admin";
+  const patient = user.role === "patient";
   return (
     <Switch>
       {staff && <Route path="/library">{<LibraryPage me={user} />}</Route>}
@@ -76,6 +94,7 @@ function SignedInArea() {
       {patient && <Route path="/reports/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}
       {patient && <Route path="/visits">{<PatientVisits me={user} />}</Route>}
       {patient && <Route path="/settings">{<SettingsPage me={user} />}</Route>}
+      {patient && <Route path="/permissions">{<PermissionsStatus me={user} />}</Route>}
       {patient && <Route path="/questionnaire">{<QuestionnairePage me={user} />}</Route>}
       <Route>
         <Home me={user} />
