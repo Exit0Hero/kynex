@@ -316,7 +316,7 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
                           type="button"
                           aria-pressed={open === i}
                           onClick={() => setOpen(open === i ? null : i)}
-                          className={`min-w-9 rounded-lg border px-2 py-1 text-sm font-semibold ${open === i ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-white"}`}
+                          className={`min-w-9 rounded-lg border px-2 py-1 text-sm font-semibold ${open === i ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
                         >
                           {n}
                         </button>

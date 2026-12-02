@@ -1,0 +1,65 @@
+ID,Order,Chapter no,Chapter,Screen (F3 group),Question (what Kynex says),Answer type,Options (separated by |),Min,Max,Unit,Required,Show only if,Safety action,Re-ask every,Note for physio / team,Active
+1.1,1,1,Hello,1,"Hi {first_name}, I'm Kynex. What brings you to us today?",Single choice,Back pain | Neck pain | Knee pain | Shoulder | Hip | After surgery | Something else,,,,Yes,,,,,Yes
+2.1,2,2,Where it hurts,2,Show me where it hurts. Tap every spot.,Body map,"All body areas, front, back and side views",,,,Yes,,,,Front and back views; rotate with a finger.,Yes
+2.2,3,2,Where it hurts,3,Which one bothers you the most?,Single choice (cards),Areas picked in 2.1,,,,Yes,,,,Sets the main area and the questions that follow.,Yes
+2.3,4,2,Where it hurts,3,How long has it been troubling you?,Single choice,Less than 2 weeks | 2 to 6 weeks | 6 weeks to 3 months | 3 to 12 months | More than a year,,,,Yes,,,,,Yes
+2.4,5,2,Where it hurts,4,How did it start?,Single choice,"Suddenly, after lifting or bending | After a fall or accident | Slowly, by itself | After surgery | During or after pregnancy | I'm not sure",,,,Yes,,,,,Yes
+2.5,6,2,Where it hurts,5,How much does it hurt right now?,Slider 0-10,,0,10,No pain to Worst imaginable,Yes,,,,,Yes
+2.6,7,2,Where it hurts,5,And at its worst in the last week?,Slider 0-10,,0,10,No pain to Worst imaginable,Yes,,,,,Yes
+2.7,8,2,Where it hurts,4,Does the pain travel anywhere?,Single choice,Stays in one place | Goes down my leg | Goes down my arm | Spreads across my back,,,,Yes,Main area is back or neck,,,Spine areas only.,Yes
+2.8,9,2,Where it hurts,6,"Any tingling, numbness or pins and needles?",Multiple choice,No | In my leg or foot | In my arm or hand | In both legs | Around my private parts or inner thighs,,,,Yes,,In both legs' or 'Around my private parts': safety alert,,The last two raise a safety alert.,Yes
+2.9,10,2,Where it hurts,7,What makes it worse?,Multiple choice,Sitting long | Standing long | Bending forward | Bending backward | Walking | Lifting | Getting out of bed | Coughing or sneezing | Stairs,,,,Yes,,,,,Yes
+2.10,11,2,Where it hurts,7,What makes it better?,Multiple choice,Rest | Moving around | Lying down | Heat | Medicines | Nothing helps,,,,Yes,,,,,Yes
+2.11,12,2,Where it hurts,8,When is it worst?,Single choice,"Morning, stiff | Through the day | Evening | At night | No pattern",,,,Yes,,,,,Yes
+3.1,13,3,Safety check,9,Have you recently had trouble controlling your bladder or bowels?,Yes / No toggle,Yes | No,,,,Yes,,"Yes: stop, urgent call from physio",,Yes stops the flow: urgent call.,Yes
+3.2,14,3,Safety check,9,"Numbness around your private parts, buttocks or inner thighs?",Yes / No toggle,Yes | No,,,,Yes,,"Yes: stop, urgent call from physio",,Yes stops the flow: urgent call.,Yes
+3.3,15,3,Safety check,9,"Is weakness in your legs getting worse, or are you tripping or dropping your foot?",Yes / No toggle,Yes | No,,,,Yes,,"Yes: stop, urgent call from physio",,Yes stops the flow: urgent call.,Yes
+3.4,16,3,Safety check,10,"Did this start after a serious fall, accident or injury?",Yes / No toggle,Yes | No,,,,Yes,,Yes: physio reviews before exercise,,Yes: physio reviews before exercise.,Yes
+3.5,17,3,Safety check,10,"Have you ever had cancer, or lost weight without trying recently?",Yes / No toggle,Yes | No,,,,Yes,,Yes: physio reviews before exercise,,Yes: physio reviews before exercise.,Yes
+3.6,18,3,Safety check,10,Do you have a fever or feel generally unwell along with the pain?,Yes / No toggle,Yes | No,,,,Yes,,,,,Yes
+3.7,19,3,Safety check,11,"Is the pain constant at night, even when you lie still?",Yes / No toggle,Yes | No,,,,Yes,,,,,Yes
+3.8,20,3,Safety check,11,"Any chest pain, breathlessness, or pain in the jaw or left arm?",Yes / No toggle,Yes | No,,,,Yes,,Yes: show call 112 now,,Yes: call 112 now.,Yes
+3.9,21,3,Safety check,11,Have you had surgery in the last 3 months?,Yes / No toggle,Yes | No,,,,Yes,,,,,Yes
+3.10,22,3,Safety check,11,"Are you pregnant, or have you had a baby in the last 12 months?",Yes / No toggle,Yes | No,,,,Yes,Gender = Female and age 16-50,,,Women only.,Yes
+4.1,23,4,Daily life,12,Sitting for 30 minutes,Single choice (5-point),No difficulty | A little hard | Quite hard | Very hard | I can't do it,,,,Yes,,,,"Kynex Function Check, 5 activities for the main area.",Yes
+4.2,24,4,Daily life,12,Bending to pick something off the floor,Single choice (5-point),No difficulty | A little hard | Quite hard | Very hard | I can't do it,,,,Yes,,,,,Yes
+4.3,25,4,Daily life,12,Getting out of bed,Single choice (5-point),No difficulty | A little hard | Quite hard | Very hard | I can't do it,,,,Yes,,,,,Yes
+4.4,26,4,Daily life,12,Walking for 15 minutes,Single choice (5-point),No difficulty | A little hard | Quite hard | Very hard | I can't do it,,,,Yes,,,,,Yes
+4.5,27,4,Daily life,12,Lifting a bucket of water,Single choice (5-point),No difficulty | A little hard | Quite hard | Very hard | I can't do it,,,,Yes,,,,,Yes
+4.6,28,4,Daily life,13,How has pain affected your work in the last week?,Single choice,Not at all | A little | I've missed hours | I've missed days | I can't work now,,,,Yes,,,,,Yes
+4.7,29,4,Daily life,13,How is your sleep?,Single choice,Fine | Pain wakes me sometimes | Pain wakes me most nights,,,,Yes,,,,,Yes
+4.8,30,4,Daily life,14,"Over the last 2 weeks, how often have you had little interest or pleasure in doing things?",Single choice,Not at all | Several days | More than half the days | Nearly every day,,,,Yes,,,,Mood check (PHQ-2).,Yes
+4.9,31,4,Daily life,14,"... felt down, depressed or hopeless?",Single choice,Not at all | Several days | More than half the days | Nearly every day,,,,Yes,,,,,Yes
+4.10,32,4,Daily life,15,"... felt nervous, anxious or on edge?",Single choice,Not at all | Several days | More than half the days | Nearly every day,,,,Yes,,,,Anxiety check (GAD-2).,Yes
+4.11,33,4,Daily life,15,... not been able to stop or control worrying?,Single choice,Not at all | Several days | More than half the days | Nearly every day,,,,Yes,,,,,Yes
+5.1,34,5,Your body,16,How tall are you?,Number: height,,120,220,cm or ft/in,Yes,,,,,Yes
+5.2,35,5,Your body,16,How much do you weigh?,Number: weight,,30,200,kg or lb,Yes,,,,BMI is worked out for the physio only.,Yes
+5.3,36,5,Your body,17,How active are you most days?,Single choice,Mostly sitting | On my feet a lot | Heavy physical work,,,,Yes,,,,,Yes
+5.4,37,5,Your body,17,What kind of work do you do?,Single choice (cards),Desk | Field work | Driving | Manual work | Homemaker | Student | Retired,,,,Yes,,,,,Yes
+5.5,38,5,Your body,17,How many hours do you sit in a day?,Single choice,Under 4 | 4 to 8 | Over 8,,,,Yes,,,,,Yes
+5.6,39,5,Your body,18,Do you lift or carry heavy things often?,Multiple choice,Children | Water or gas cylinders | At work | No,,,,Yes,,,,,Yes
+5.7,40,5,Your body,18,How many days a week do you exercise?,Single choice,None | 1 to 2 | 3 to 4 | 5 or more,,,,Yes,,,,,Yes
+5.8,41,5,Your body,19,How many steps do you walk a day?,Steps: link app or type,Link Google Fit | Link Apple Health | Enter a number,0,50000,steps,No,,,,Or type a rough number.,Yes
+5.9,42,5,Your body,19,Can you walk for 15 minutes without stopping?,Single choice,Yes | With difficulty | No,,,,Yes,,,,,Yes
+5.10,43,5,Your body,20,How many hours do you sleep a night?,Single choice,Under 5 | 5 to 7 | Over 7,,,,Yes,,,,,Yes
+5.11,44,5,Your body,20,"Do you smoke or use tobacco, including gutka?",Single choice,No | Yes | I quit,,,,Yes,,,,,Yes
+5.12,45,5,Your body,20,Do you drink alcohol?,Single choice,Never | Sometimes | Often,,,,Yes,,,,,Yes
+5.13,46,5,Your body,21,How stressed do you feel these days?,Slider 0-10,,0,10,Not at all to Extremely,Yes,,,,,Yes
+5.14,47,5,Your body,21,Are you afraid that moving will make your pain worse?,Slider 0-10,,0,10,Not at all to Very afraid,Yes,,,,,Yes
+5.15,48,5,Your body,22,Have you gone through menopause?,Single choice,No | Yes | Not sure,,,,Yes,Gender = Female and age over 45,,,Women over 45 only.,Yes
+5.16,49,5,Your body,23,"Any falls in the last 12 months, or trouble with balance?",Single choice,No | One fall | Two or more | I feel unsteady,,,,Yes,,,,,Yes
+5.17,50,5,Your body,23,Do you use a walking aid?,Single choice,No | A stick | A walker,,,,Yes,,,,,Yes
+5.18,51,5,Your body,23,Can you get down to the floor and back up?,Single choice,Yes | With help | No,,,,Yes,,,,,Yes
+5.19,52,5,Your body,24,What do you have at home?,Multiple choice,A chair | A mat | Resistance band | Weights | Stairs | None of these,,,,Yes,,,,The plan only uses what you have.,Yes
+6.1,53,6,Health story,25,Have you had any scans for this?,Multiple choice,X-ray | MRI | CT | None,,,,No,,,,Optional: add a photo of the report.,Yes
+6.2,54,6,Health story,25,Has a doctor suggested surgery or an injection for this?,Single choice,No | Injection | Surgery | Both,,,,Yes,,,,,Yes
+6.3,55,6,Health story,26,How likely do you think it is that you'll need surgery in the next year?,Slider 0-10,,0,10,Not likely to Certain,Yes,,,4 weeks,Surgery intent: re-asked every 4 weeks.,Yes
+6.4,56,6,Health story,27,"Have you had any major surgery, or do you have any of these?",Multiple choice,Major surgery | Joint replacement | Diabetes | High BP | Heart condition | Osteoporosis | Arthritis | Thyroid | None,,,,Yes,,,,Major surgery opens a short follow-up: what and when.,Yes
+6.5,57,6,Health story,28,What have you already tried?,Multiple choice,Painkillers | Physiotherapy | Yoga | Massage | Injections | Ayurveda | Rest | Nothing yet,,,,Yes,,,,,Yes
+6.6,58,6,Health story,28,Do you take any regular medicines?,Multiple choice,Painkillers | Blood thinners | Steroids | Other | None,,,,Yes,,,,Other: type or speak the name.,Yes
+7.1,59,7,Your goal,29,Now the best part. What's one thing you want to do again without pain?,Goal picker,Six goals for the patient's age group | Write my own,,,,Yes,,,,"Six goals for the patient's age group, plus 'Write my own'.",Yes
+7.2,60,7,Your goal,30,Name up to 3 activities that are hard for you right now.,"Text x3, each rated 0-10",,,,,Yes,,,4 weeks,Each rated 0 to 10; re-asked every 4 weeks.,Yes
+7.3,61,7,Your goal,31,How many days a week can you exercise?,Single choice,2 | 3 (recommended) | 4 | 5 | Every day,,,,Yes,,,,,Yes
+7.4,62,7,Your goal,31,What time suits you best?,Time of day,Morning | Afternoon | Evening,,,,Yes,,,,Sets the reminder.,Yes
+7.5,63,7,Your goal,32,Do you have a little space and something to stand your phone on?,Yes / No toggle,Yes | No,,,,Yes,,,,If no: a 10-second tip on using books or a chair.,Yes
+7.6,64,7,Your goal,32,How confident do you feel about exercising at home?,Slider 0-10,,0,10,Not at all to Very confident,Yes,,,,,Yes

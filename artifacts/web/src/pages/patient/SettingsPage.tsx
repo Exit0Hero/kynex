@@ -20,7 +20,7 @@ export function SettingsPage({ me }: { me: Me }) {
     <Shell me={me} title={en ? "Settings" : "सेटिंग्स"}>
       <Card title={en ? "App permissions" : "ऐप की अनुमतियाँ"}>
         <p className="mt-2 text-sm text-ink-soft">{en ? "Camera, microphone, contacts and notifications." : "कैमरा, माइक्रोफ़ोन, संपर्क और सूचनाएँ।"}</p>
-        <Link href="/permissions" className="mt-2 inline-block text-brand-700 underline">{en ? "See and change" : "देखें और बदलें"}</Link>
+        <Link href="/permissions" className="mt-2 inline-block font-semibold text-accent-600 underline underline-offset-2">{en ? "See and change" : "देखें और बदलें"}</Link>
       </Card>
       <Card title={en ? "Language" : "भाषा"}>
         <div className="mt-2">
@@ -60,7 +60,7 @@ export function SettingsPage({ me }: { me: Me }) {
                         role="radio"
                         aria-checked={on}
                         onClick={() => (update({ ...s, choice: { ...s.choice, [info.id]: i } }), playOption(info.id, i))}
-                        className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${on ? "bg-brand-700 text-white" : "border border-line bg-white"}`}
+                        className={`min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${on ? "border-accent-500 bg-accent-50 text-accent-700" : "border-field bg-white"}`}
                       >
                         {en ? "Tone" : "टोन"} {"ABC"[i]}
                         {DEFAULT_CHOICE[info.id] === i ? (en ? " (clinic's pick)" : " (क्लिनिक की पसंद)") : ""}

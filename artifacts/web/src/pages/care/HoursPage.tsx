@@ -82,7 +82,7 @@ function HoursEditor({ value }: { value: WeeklyHours }) {
             ),
           )}
           {!blocks.some((b) => b.weekday === d) && <span className="text-sm text-ink-faint">Not working</span>}
-          <button type="button" className="text-sm text-brand-700 underline" onClick={() => (setSaved(false), setBlocks((x) => [...x, { weekday: d, startMinute: 9 * 60, endMinute: 13 * 60 }]))}>
+          <button type="button" className="text-sm font-semibold text-accent-600 underline underline-offset-2" onClick={() => (setSaved(false), setBlocks((x) => [...x, { weekday: d, startMinute: 9 * 60, endMinute: 13 * 60 }]))}>
             + hours
           </button>
         </div>

@@ -64,7 +64,7 @@ export function AppointmentCard({ a, me, showPatient = false, onMove }: { a: App
       </div>
       {a.note && <p className="text-sm text-ink-soft">Note: {a.note}</p>}
       {a.meetingLink && live && (
-        <a href={a.meetingLink} target="_blank" rel="noreferrer noopener" className="text-sm font-medium text-brand-700 underline">
+        <a href={a.meetingLink} target="_blank" rel="noreferrer noopener" className="text-sm font-medium font-semibold text-accent-600 underline underline-offset-2">
           Open the video call link
         </a>
       )}
@@ -208,7 +208,7 @@ export function BookingForm({
                   setSlot(null);
                   setPreview(null);
                 }}
-                className={`rounded-xl border p-3 text-left ${type?.id === t.id ? "border-brand-700 bg-brand-50" : "border-line bg-white"}`}
+                className={`rounded-xl border p-3 text-left ${type?.id === t.id ? "border-accent-500 bg-accent-50" : "border-line bg-white"}`}
               >
                 <span className="block font-semibold">{t.name}</span>
                 <span className="text-sm text-ink-soft">
@@ -232,7 +232,7 @@ export function BookingForm({
                 setSlot(null);
                 setPreview(null);
               }}
-              className={`flex w-14 shrink-0 flex-col items-center rounded-xl border py-2 text-sm ${day === d ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-white"}`}
+              className={`flex w-14 shrink-0 flex-col items-center rounded-xl border py-2 text-sm ${day === d ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
             >
               <span className="text-xs">{WEEKDAYS.en[weekdayOf(d)]}</span>
               <span className="text-lg font-semibold">{Number(d.slice(8))}</span>
@@ -260,7 +260,7 @@ export function BookingForm({
                   setSlot(s.startsAt);
                   setPreview(null);
                 }}
-                className={`rounded-lg border py-2 text-sm font-medium ${slot === s.startsAt ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-white"}`}
+                className={`rounded-lg border py-2 text-sm font-medium ${slot === s.startsAt ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
               >
                 {timeText(s.startsAt)}
               </button>
@@ -294,7 +294,7 @@ export function BookingForm({
                         type="button"
                         aria-pressed={weekdays.includes(d)}
                         onClick={() => (setWeekdays((w) => (w.includes(d) ? w.filter((x) => x !== d) : [...w, d])), setPreview(null))}
-                        className={`rounded-lg border px-3 py-1.5 text-sm ${weekdays.includes(d) ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-white"}`}
+                        className={`rounded-lg border px-3 py-1.5 text-sm ${weekdays.includes(d) ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
                       >
                         {WEEKDAYS.en[d]}
                       </button>

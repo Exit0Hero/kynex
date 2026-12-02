@@ -313,7 +313,7 @@ export function ActivityList({ items }: { items: PatientOverview["activity"] }) 
               <span>{dateTimeText(a.createdAt)}</span>
               <Badge tone="plain">{a.area}</Badge>
               {a.sessionId && (
-                <Link href={`/sessions/${a.sessionId}`} className="text-brand-700 underline">
+                <Link href={`/sessions/${a.sessionId}`} className="font-semibold text-accent-600 underline underline-offset-2">
                   Open session
                 </Link>
               )}

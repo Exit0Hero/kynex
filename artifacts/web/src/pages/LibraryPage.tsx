@@ -46,7 +46,7 @@ export function LibraryPage({ me }: { me: Me }) {
         onChange={(e) => setSearch(e.target.value)}
         placeholder={t("search", lang)}
         aria-label={t("search", lang)}
-        className="rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-brand-500"
+        className="rounded-2xl border border-line bg-white px-4 py-3 text-base outline-none focus:border-accent-500"
       />
       <Chips
         label="Body area"
@@ -92,7 +92,7 @@ function ExerciseCard({ exercise: e, lang }: { exercise: ExerciseSummary; lang: 
   return (
     <Link
       href={`/library/${e.slug}`}
-      className={`flex h-full flex-col gap-2 rounded-3xl bg-white p-4 shadow-soft transition hover:ring-2 hover:ring-brand-200 ${e.hidden ? "opacity-60" : ""}`}
+      className={`flex h-full flex-col gap-2 card p-4 transition hover:ring-2 hover:ring-brand-200 ${e.hidden ? "opacity-60" : ""}`}
     >
       <div className="flex items-start justify-between gap-2">
         <h2 className="font-semibold">{e.name[lang]}</h2>
@@ -126,7 +126,7 @@ function Chips({
   all: string;
 }) {
   const chip = (active: boolean) =>
-    `shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium ${active ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-white text-ink-soft"}`;
+    `shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium ${active ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white text-ink-soft"}`;
   return (
     <div role="group" aria-label={groupLabel} className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <button type="button" aria-pressed={value === null} className={chip(value === null)} onClick={() => onChange(null)}>

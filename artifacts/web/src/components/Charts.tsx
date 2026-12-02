@@ -46,7 +46,7 @@ export function LineChart({
     <figure className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <figcaption className="text-sm font-semibold">{title}</figcaption>
-        <button type="button" className="text-xs text-brand-700 underline" onClick={() => setTable((v) => !v)}>
+        <button type="button" className="text-xs font-semibold text-accent-600 underline underline-offset-2" onClick={() => setTable((v) => !v)}>
           {table ? "Show chart" : "Show as table"}
         </button>
       </div>
@@ -156,7 +156,7 @@ export function RepChart({
         <figcaption className="text-sm font-semibold">
           Range reached in each rep{lowerIsBetter ? " (lower = deeper)" : ""}
         </figcaption>
-        <button type="button" className="text-xs text-brand-700 underline" onClick={() => setTable((v) => !v)}>
+        <button type="button" className="text-xs font-semibold text-accent-600 underline underline-offset-2" onClick={() => setTable((v) => !v)}>
           {table ? "Show chart" : "Show as table"}
         </button>
       </div>

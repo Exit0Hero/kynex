@@ -16,9 +16,9 @@ const TOUR_KEY = "kynex.tour.done";
 const tourDone = () => localStorage.getItem(TOUR_KEY) === "1";
 
 const SHELL = "mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10";
-const CARD = "flex flex-col gap-4 rounded-3xl bg-white p-6 text-center shadow-soft";
+const CARD = "flex flex-col items-stretch gap-4 text-center";
 const PRIMARY = "w-full btn-primary";
-const SECONDARY = "w-full rounded-xl px-4 py-3 font-medium text-ink-soft";
+const SECONDARY = "w-full btn-ghost";
 
 function PinOffer({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<"offer" | "setup" | "bio">("offer");
@@ -27,7 +27,7 @@ function PinOffer({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="text-xl font-semibold tracking-tight">Open Kynex with a PIN</h1>
+        <h1 className="h-display text-[27px]">Open Kynex with a PIN</h1>
         <p className="text-sm text-ink-soft">Set a 4-digit PIN so you can open the app quickly, without waiting for a code each time.</p>
         <button type="button" onClick={() => setStep("setup")} className={PRIMARY}>
           Set up a PIN
@@ -77,12 +77,12 @@ function PinSetup({ onSaved }: { onSaved: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="text-xl font-semibold tracking-tight">{confirm === undefined ? "Create a 4-digit PIN" : "Type the PIN again"}</h1>
+        <h1 className="h-display text-[27px]">{confirm === undefined ? "Create a 4-digit PIN" : "Type the PIN again"}</h1>
         <p className="text-sm text-ink-soft">Any four digits you'll remember. Only this phone or computer keeps it.</p>
         <PinDots value={current} />
         <Keypad onDigit={(d) => current.length < 4 && set(current + d)} onBack={() => set(current.slice(0, -1))} />
         {message && (
-          <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
             {message}
           </p>
         )}
@@ -106,7 +106,7 @@ function BiometricOffer({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="text-xl font-semibold tracking-tight">Use your fingerprint or face</h1>
+        <h1 className="h-display text-[27px]">Use your fingerprint or face</h1>
         <p className="text-sm text-ink-soft">Open Kynex with your fingerprint or face instead of typing the PIN. Your PIN still works.</p>
         <button
           type="button"
@@ -165,7 +165,7 @@ function PinLock({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="text-xl font-semibold tracking-tight">Enter your PIN</h1>
+        <h1 className="h-display text-[27px]">Enter your PIN</h1>
         <PinDots value={pin} />
         <Keypad
           onDigit={(d) => {
@@ -177,7 +177,7 @@ function PinLock({ onDone }: { onDone: () => void }) {
           onBack={() => setPinValue(pin.slice(0, -1))}
         />
         {message && (
-          <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
             {message}
           </p>
         )}
@@ -211,7 +211,7 @@ function Tour({ onDone }: { onDone: () => void }) {
         <p className="text-xs text-ink-faint">
           {i + 1} of {TOUR_STEPS.length}
         </p>
-        <h1 className="text-xl font-semibold tracking-tight">{step.title}</h1>
+        <h1 className="h-display text-[27px]">{step.title}</h1>
         <p className="text-sm text-ink-soft">{step.text}</p>
         <button type="button" onClick={() => (i >= TOUR_STEPS.length - 1 ? finish() : setI(i + 1))} className={PRIMARY}>
           {i >= TOUR_STEPS.length - 1 ? "Start" : "Next"}
@@ -228,7 +228,7 @@ function PinDots({ value }: { value: string }) {
   return (
     <div className="flex justify-center gap-3" aria-label={`${value.length} of 4 digits`}>
       {[0, 1, 2, 3].map((n) => (
-        <span key={n} className={`size-3.5 rounded-full ${n < value.length ? "bg-brand-700" : "bg-line"}`} />
+        <span key={n} className={`size-[18px] rounded-full ${n < value.length ? "bg-ink" : "border-2 border-[#C9C3B5]"}`} />
       ))}
     </div>
   );
@@ -237,7 +237,7 @@ function PinDots({ value }: { value: string }) {
 function Keypad({ onDigit, onBack }: { onDigit: (d: string) => void; onBack: () => void }) {
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
   return (
-    <div className="grid grid-cols-3 gap-3">
+    <div className="grid grid-cols-3 gap-x-3.5 gap-y-2.5">
       {keys.map((k, i) =>
         k === "" ? (
           <span key={i} />
@@ -247,7 +247,7 @@ function Keypad({ onDigit, onBack }: { onDigit: (d: string) => void; onBack: () 
             type="button"
             aria-label={k === "⌫" ? "Delete" : k}
             onClick={() => (k === "⌫" ? onBack() : onDigit(k))}
-            className="rounded-2xl border border-line bg-white py-4 text-2xl font-medium active:bg-brand-50"
+            className="h-16 rounded-[20px] bg-white text-[27px] font-medium shadow-[0_1px_2px_rgba(11,34,51,.06)] active:bg-accent-50"
           >
             {k}
           </button>

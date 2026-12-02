@@ -8,6 +8,7 @@ import {
 } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Ico } from "../../components/icons.tsx";
 import { Link, useLocation } from "wouter";
 import { QuestionInput } from "../../components/questionnaire/QuestionInput.tsx";
 import { ok, failed } from "../../lib/api.ts";
@@ -65,7 +66,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
   if (state.done) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{en ? "Thank you" : "धन्यवाद"}</h1>
+        <h1 className="h-display">{en ? "Thank you" : "धन्यवाद"}</h1>
         <p className="text-sm text-ink-soft">
           {en ? "Your answers are with your physio. They'll build your plan from them." : "आपके जवाब आपके फ़िज़ियो के पास हैं। वे इन्हीं से आपकी योजना बनाएँगे।"}
         </p>
@@ -79,20 +80,29 @@ export function QuestionnairePage({ me }: { me: Me }) {
   const screen = screens[Math.min(screenIndex, screens.length - 1)];
   const last = screenIndex >= screens.length - 1;
   const chapter = screen?.[0]?.chapter ?? "";
+  const chapterNos = [...new Set(state.questions.map((q) => q.chapterNo))].sort((a, b) => a - b);
+  const chapterCount = chapterNos.length;
+  const chapterPos = Math.max(1, chapterNos.indexOf(screen?.[0]?.chapterNo ?? chapterNos[0] ?? 1) + 1);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 px-5 py-6">
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 px-5 pb-8 pt-4">
       <header className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <Link href="/" className="text-sm text-brand-700 underline">
-            {en ? "Back to home" : "होम पर वापस"}
+        <div className="flex min-h-13 items-center justify-between gap-3">
+          <Link href="/" aria-label={en ? "Back to home" : "होम पर वापस"} className="grid size-10 place-items-center rounded-full border border-line bg-white">
+            <Ico name="back" size={20} />
           </Link>
-          <Link href="/" className="text-sm text-ink-soft underline">
-            {en ? "Save and finish later" : "सहेजें और बाद में पूरा करें"}
+          <div className="min-w-0 text-center">
+            <p className="eyebrow !text-[11px]">
+              {en ? `Chapter ${chapterPos} of ${chapterCount}` : `अध्याय ${chapterPos} / ${chapterCount}`}
+            </p>
+            <p className="truncate text-[15px] font-semibold tracking-tight">{chapter}</p>
+          </div>
+          <Link href="/" className="w-10 text-right text-xs font-semibold text-ink-soft">
+            {en ? "Save" : "सहेजें"}
           </Link>
         </div>
         <ChapterBar state={state} />
-        <p className="text-sm text-ink-soft">
+        <p className="text-center text-[13px] font-medium text-ink-soft">
           {state.progress.answered >= state.progress.total
             ? en
               ? "All questions answered."
@@ -101,7 +111,6 @@ export function QuestionnairePage({ me }: { me: Me }) {
               ? `Question ${state.progress.answered + 1} of ${state.progress.total} · about ${state.progress.minutesLeft} min left`
               : `प्रश्न ${state.progress.answered + 1} / ${state.progress.total} · लगभग ${state.progress.minutesLeft} मिनट बाकी`}
         </p>
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent-600">{chapter}</p>
       </header>
 
       {message && (
@@ -130,7 +139,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
           type="button"
           onClick={() => setScreenIndex((i) => Math.max(0, i - 1))}
           disabled={screenIndex === 0}
-          className="rounded-xl border border-line px-4 py-3 font-medium text-ink-soft disabled:opacity-40"
+          className="btn-secondary disabled:opacity-40"
         >
           {en ? "Back" : "पीछे"}
         </button>
@@ -170,8 +179,8 @@ function ChapterBar({ state }: { state: { questions: Question[]; answers: Record
       aria-valuenow={Math.round((state.questions.filter((q) => state.answers[q.questionId] !== undefined).length / Math.max(1, state.questions.length)) * 100)}
       className="flex gap-1.5">
       {chapters.map(([no, c]) => (
-        <div key={no} className="h-2 flex-1 overflow-hidden rounded-full bg-line">
-          <div className="h-full rounded-full bg-brand-700 transition-[width] duration-500" style={{ width: `${Math.round((c.answered / c.total) * 100)}%` }} />
+        <div key={no} className="h-[5px] flex-1 overflow-hidden rounded-full bg-[rgba(11,34,51,.1)]">
+          <div className="h-full rounded-full bg-accent-500 transition-[width] duration-500" style={{ width: `${Math.round((c.answered / c.total) * 100)}%` }} />
         </div>
       ))}
     </div>
@@ -195,7 +204,7 @@ function QuestionBlock({
 }) {
   return (
     <div className="flex flex-col gap-3" aria-busy={busy}>
-      <h2 className="text-lg font-semibold leading-snug">
+      <h2 className="text-[19px] font-bold leading-snug tracking-tight">
         {question.prompt.replace("{first_name}", firstName)}
         {question.required ? "" : <span className="ml-2 text-xs font-normal text-ink-faint">{lang === "en" ? "Optional" : "वैकल्पिक"}</span>}
       </h2>
@@ -215,11 +224,11 @@ function StopScreen({ kind }: { kind: string }) {
         <h2 className="text-xl font-semibold text-bad">{kind === "call_112" ? "Call 112 now" : "Please call your clinic"}</h2>
         <p className="text-sm">{explain}</p>
         {kind === "call_112" && (
-          <a href="tel:112" className="rounded-xl bg-bad px-4 py-3 text-center font-medium text-white">
+          <a href="tel:112" className="flex min-h-14 items-center justify-center rounded-full bg-bad px-6 font-bold text-white">
             Call 112
           </a>
         )}
-        <Link href="/" className="rounded-xl border border-line bg-white px-4 py-3 text-center font-medium text-ink-soft">
+        <Link href="/" className="btn-secondary">
           Back to home
         </Link>
       </section>

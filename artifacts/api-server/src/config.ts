@@ -16,5 +16,7 @@ export const config = {
   webRoot: path.resolve(here, "../../web"),
   /** SQL files that create and change the tables, applied in order at start-up. */
   migrationsFolder: path.resolve(here, "../../../lib/db/migrations"),
+  /** Copy of the Questions sheet, published at start-up when the database has none. */
+  questionsSeed: path.resolve(here, "../seed/questions.csv"),
   version: process.env.npm_package_version ?? "0.1.0",
 };

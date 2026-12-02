@@ -8,9 +8,9 @@ export function Button({
   const look = {
     primary: "!rounded-full bg-accent-500 text-ink font-bold shadow-[var(--shadow-cta)] hover:bg-[#ff8a1f]",
     accent: "!rounded-full bg-accent-500 text-ink font-bold hover:bg-[#ff8a1f]",
-    plain: "border border-line bg-white text-ink hover:bg-canvas",
-    danger: "border border-bad/30 bg-white text-bad hover:bg-bad-soft",
-    quiet: "text-brand-700 underline underline-offset-2",
+    plain: "!rounded-full border-[1.5px] border-field bg-white text-ink hover:bg-canvas",
+    danger: "!rounded-full border-[1.5px] border-[#F0C9C9] bg-white text-bad hover:bg-bad-soft",
+    quiet: "text-accent-600 font-semibold underline underline-offset-2",
   }[tone];
   return (
     <button
@@ -23,13 +23,13 @@ export function Button({
 
 export function Badge({ children, tone = "brand" }: { children: ReactNode; tone?: "brand" | "bad" | "good" | "warn" | "plain" }) {
   const look = {
-    brand: "bg-brand-50 text-brand-700",
+    brand: "bg-brand-100 text-brand-700",
     bad: "bg-bad-soft text-bad",
     good: "bg-good-soft text-good",
-    warn: "bg-accent-50 text-accent-600",
-    plain: "bg-canvas text-ink-soft",
+    warn: "bg-accent-100 text-[#A33F00]",
+    plain: "bg-cream text-ink-soft",
   }[tone];
-  return <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${look}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${look}`}>{children}</span>;
 }
 
 export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { key: T; label: string; count?: number }[]; onChange: (v: T) => void }) {
@@ -42,10 +42,10 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
           type="button"
           aria-selected={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${value === o.key ? "bg-brand-700 text-white" : "bg-white text-ink-soft shadow-soft"}`}
+          className={`min-h-11 shrink-0 rounded-full border-[1.5px] px-4 text-[14.5px] font-semibold ${value === o.key ? "border-accent-500 bg-accent-50 text-accent-700" : "border-field bg-white text-ink-soft"}`}
         >
           {o.label}
-          {o.count ? <span className={`ml-1.5 rounded-full px-1.5 text-xs ${value === o.key ? "bg-white/20" : "bg-bad-soft text-bad"}`}>{o.count}</span> : null}
+          {o.count ? <span className={`ml-1.5 rounded-full px-1.5 text-xs ${value === o.key ? "bg-accent-100" : "bg-bad-soft text-bad"}`}>{o.count}</span> : null}
         </button>
       ))}
     </div>
@@ -62,12 +62,12 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-export const inputCls = "rounded-xl border border-line bg-white px-3 py-2 text-base outline-none focus:border-brand-500";
+export const inputCls = "rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-base outline-none focus:border-accent-500 focus:shadow-[0_0_0_4px_rgba(255,120,0,.12)]";
 
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
+    <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
       {children}
     </p>
   );
@@ -75,7 +75,7 @@ export function ErrorText({ children }: { children: ReactNode }) {
 
 export function Notice({ children }: { children: ReactNode }) {
   return (
-    <p role="status" className="rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-800">
+    <p role="status" className="rounded-2xl bg-brand-100 px-4 py-3 text-sm font-medium text-brand-700">
       {children}
     </p>
   );
@@ -89,7 +89,7 @@ export function Loading() {
 export function PainScale({ value, onChange, lang = "en" }: { value: number | null; onChange: (v: number) => void; lang?: "en" | "hi" }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-11 gap-1">
+      <div className="grid grid-cols-11 gap-[3px]">
         {Array.from({ length: 11 }, (_, n) => (
           <button
             key={n}
@@ -97,15 +97,15 @@ export function PainScale({ value, onChange, lang = "en" }: { value: number | nu
             aria-pressed={value === n}
             aria-label={`${n} out of 10`}
             onClick={() => onChange(n)}
-            className={`aspect-square rounded-lg text-sm font-semibold ${value === n ? "bg-brand-700 text-white" : n >= 7 ? "bg-bad-soft text-bad" : n >= 4 ? "bg-accent-50 text-accent-600" : "bg-good-soft text-good"}`}
+            className={`h-11 rounded-xl text-[15px] font-bold ${value === n ? "bg-brand-700 text-white" : "border border-field bg-white text-ink"}`}
           >
             {n}
           </button>
         ))}
       </div>
       <div className="flex justify-between text-xs text-ink-faint">
-        <span>{lang === "en" ? "0 = no pain" : "0 = कोई दर्द नहीं"}</span>
-        <span>{lang === "en" ? "10 = worst pain" : "10 = सबसे ज़्यादा दर्द"}</span>
+        <span className="font-semibold">{lang === "en" ? "No pain" : "कोई दर्द नहीं"}</span>
+        <span className="font-semibold">{lang === "en" ? "Worst imaginable" : "सबसे ज़्यादा दर्द"}</span>
       </div>
     </div>
   );

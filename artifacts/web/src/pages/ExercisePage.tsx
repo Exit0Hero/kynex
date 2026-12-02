@@ -54,7 +54,7 @@ export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
 
       <Link
         href={`/library/${e.slug}/try`}
-        className="flex items-center justify-center gap-2 rounded-2xl bg-brand-700 px-5 py-4 text-lg font-semibold text-white shadow-soft hover:bg-brand-800"
+        className="btn-primary"
       >
         <span aria-hidden>●</span> {t("tryIt", lang)}
       </Link>

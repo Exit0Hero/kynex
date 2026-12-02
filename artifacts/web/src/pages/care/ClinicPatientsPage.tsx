@@ -54,7 +54,7 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
     }
   }
 
-  const field = "rounded-xl border border-line px-3 py-2.5 text-base font-normal outline-none focus:border-brand-500";
+  const field = "rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-base font-normal outline-none focus:border-accent-500";
 
   return (
     <Shell me={me} title="Clinic patients">

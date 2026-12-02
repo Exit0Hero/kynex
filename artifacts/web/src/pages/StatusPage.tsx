@@ -29,7 +29,7 @@ export function StatusPage() {
         </div>
       </header>
 
-      <section className={`rounded-3xl p-6 shadow-soft ${allOk ? "bg-brand-700 text-white" : "bg-white"}`}>
+      <section className={`p-6 ${allOk ? "card-navy" : "card"}`}>
         <p className={`text-sm font-medium ${allOk ? "text-white/70" : "text-ink-soft"}`}>Status</p>
         <p className="mt-1 text-2xl font-semibold">
           {health.isPending ? "Checking…" : allOk ? "Kynex is running" : "Something isn't connected"}
@@ -39,7 +39,7 @@ export function StatusPage() {
         </p>
       </section>
 
-      <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-white shadow-soft">
+      <ul className="divide-y divide-line overflow-hidden card">
         <Check
           ok={serverOk}
           pending={health.isPending}

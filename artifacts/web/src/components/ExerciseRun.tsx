@@ -514,7 +514,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
       </div>
       </div>
       <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
-        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-xl bg-white/10 px-4 py-3 text-sm font-medium">
+        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
           {voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}
         </button>
         <button type="button" onClick={() => void finish("stopped")} className="rounded-xl bg-bad px-6 py-3 font-semibold">
@@ -604,7 +604,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
   }, [holdLeft]);
 
   return (
-    <main className="fixed inset-0 z-20 flex flex-col bg-brand-900 text-white">
+    <main className="fixed inset-0 z-20 flex flex-col screen-dark">
       <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
         <p className="text-white/80">{def.name[lang]}</p>
         <div className="flex flex-wrap justify-center gap-1.5">
@@ -660,7 +660,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
         )}
       </div>
       <div className="flex items-center justify-between gap-3 p-4">
-        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-xl bg-white/10 px-4 py-3 text-sm font-medium">
+        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
           {voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}
         </button>
         <button type="button" onClick={() => done("stopped")} className="rounded-xl bg-bad px-6 py-3 font-semibold">

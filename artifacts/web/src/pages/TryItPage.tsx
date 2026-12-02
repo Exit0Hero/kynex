@@ -42,7 +42,7 @@ export function TryItPage({ slug }: { slug: string }) {
       <main className="grid min-h-dvh place-items-center p-6 text-center">
         <div>
           <p className="font-medium">No exercise with that name.</p>
-          <Link href="/library" className="mt-3 inline-block text-brand-700 underline">
+          <Link href="/library" className="mt-3 inline-block font-semibold text-accent-600 underline underline-offset-2">
             Back to the library
           </Link>
         </div>
@@ -176,16 +176,16 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
   /* ------------------------------- Setup -------------------------------- */
   if (phase === "setup") {
     return (
-      <main className="min-h-dvh bg-brand-900 text-white">
+      <main className="min-h-dvh screen-dark">
         <div className="mx-auto flex max-w-xl flex-col gap-5 px-5 py-6">
           <div className="flex items-center justify-between gap-3">
-            <Link href={`/library/${def.id}`} className="text-sm font-medium text-brand-100">
+            <Link href={`/library/${def.id}`} className="text-sm font-medium text-[#A9B7C3]">
               ← {def.name[lang]}
             </Link>
             <LangSwitch dark />
           </div>
           <h1 className="text-2xl font-semibold">{lang === "en" ? "Try it with camera" : "कैमरे के साथ आज़माइए"}</h1>
-          <ol className="list-decimal space-y-2 pl-5 text-brand-50">
+          <ol className="list-decimal space-y-2 pl-5 text-[#DCE3E9]">
             <li>{x.camera}</li>
             <li>{x.inView}</li>
             <li>{def.setup[lang]}</li>
@@ -220,10 +220,10 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           </div>
           {!canSpeak() && <p className="text-sm text-accent-500">This browser can't speak; counts will show on screen only.</p>}
 
-          <button type="button" onClick={begin} className="rounded-2xl bg-accent-500 px-5 py-4 text-lg font-semibold text-ink hover:bg-[#ff8a1f]">
+          <button type="button" onClick={begin} className="btn-primary">
             {lang === "en" ? "Start camera" : "कैमरा शुरू करें"}
           </button>
-          <p className="text-center text-xs text-brand-100">
+          <p className="text-center text-xs text-[#A9B7C3]">
             {lang === "en"
               ? "Practice only: nothing is saved. Video stays on this device."
               : "सिर्फ़ अभ्यास: कुछ भी सेव नहीं होता। वीडियो इसी डिवाइस पर रहता है।"}
@@ -239,7 +239,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
     const best = result ? Object.values(result.best)[0] : undefined;
     const faults = result ? Object.entries(result.faultCounts).filter(([, n]) => n > 0) : [];
     return (
-      <main className="min-h-dvh bg-brand-900 text-white">
+      <main className="min-h-dvh screen-dark">
         <div className="mx-auto flex max-w-xl flex-col gap-5 px-5 py-6">
           <h1 className="text-2xl font-semibold">{def.name[lang]}</h1>
           <div className="grid grid-cols-2 gap-3">
@@ -260,9 +260,9 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           <div className="rounded-3xl bg-white/10 p-4">
             <h2 className="font-semibold">{lang === "en" ? "Form tips during this try" : "इस बार के फ़ॉर्म सुझाव"}</h2>
             {faults.length === 0 ? (
-              <p className="mt-1 text-brand-100">{lang === "en" ? "None." : "कोई नहीं।"}</p>
+              <p className="mt-1 text-[#A9B7C3]">{lang === "en" ? "None." : "कोई नहीं।"}</p>
             ) : (
-              <ul className="mt-1 list-disc space-y-1 pl-5 text-brand-50">
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-[#DCE3E9]">
                 {faults.map(([id, n]) => (
                   <li key={id}>
                     {def.faults.find((f) => f.id === id)?.message[lang] ?? id} × {n}
@@ -271,15 +271,15 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
               </ul>
             )}
           </div>
-          <p className="text-xs text-brand-100">
+          <p className="text-xs text-[#A9B7C3]">
             {lang === "en"
               ? "Practice only: nothing was saved. The camera counts and gives tips; it doesn't confirm technique is correct."
               : "सिर्फ़ अभ्यास: कुछ सेव नहीं हुआ। कैमरा गिनती करता है और सुझाव देता है; यह तकनीक सही होने की पुष्टि नहीं करता।"}
           </p>
-          <button type="button" onClick={begin} className="rounded-2xl bg-accent-500 px-5 py-4 text-lg font-semibold hover:bg-accent-600">
+          <button type="button" onClick={begin} className="btn-primary">
             {lang === "en" ? "Try again" : "फिर से कीजिए"}
           </button>
-          <Link href={`/library/${def.id}`} className="text-center font-medium text-brand-100 underline">
+          <Link href={`/library/${def.id}`} className="text-center font-medium text-[#A9B7C3] underline">
             {lang === "en" ? "Back to the exercise" : "व्यायाम पर वापस"}
           </Link>
         </div>
@@ -413,9 +413,9 @@ function statusLine(
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-white/10 p-4">
+    <div className="card-dark p-4">
       <p className="text-3xl font-bold tabular-nums">{value}</p>
-      <p className="mt-1 text-sm text-brand-100">{label}</p>
+      <p className="mt-1 text-sm text-[#A9B7C3]">{label}</p>
     </div>
   );
 }

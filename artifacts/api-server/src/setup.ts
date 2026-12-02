@@ -2,6 +2,7 @@ import { getDb } from "@kynex/db";
 import { ensureTestAccounts } from "./auth/test-accounts.ts";
 import { config } from "./config.ts";
 import { syncExerciseLibrary } from "./library/sync.ts";
+import { ensureQuestions } from "./questions/publish.ts";
 
 /**
  * Brings the database up to date (new tables from lib/db/migrations), copies the camera
@@ -32,6 +33,9 @@ export async function prepareDatabase() {
     console.log(`Exercise library ready (${count} exercises).`);
   });
   await step("test accounts", () => ensureTestAccounts(process.env.DEMO_PASSWORD));
+  await step("questionnaire questions", async () => {
+    console.log(await ensureQuestions());
+  });
 
   if (failed.length) throw new Error(`Start-up steps failed: ${failed.join(", ")}`);
 }

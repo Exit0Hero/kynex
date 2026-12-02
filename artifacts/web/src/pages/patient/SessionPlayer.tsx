@@ -175,7 +175,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
   if (step.kind === "red-flag") {
     return (
       <Frame lang={lang}>
-        <h1 className="text-2xl font-semibold">{lang === "en" ? "Please don't exercise today" : "कृपया आज व्यायाम न करें"}</h1>
+        <h1 className="h-display text-[28px]">{lang === "en" ? "Please don't exercise today" : "कृपया आज व्यायाम न करें"}</h1>
         <p className="rounded-2xl bg-bad p-4 text-white">
           {lang === "en"
             ? "One of your answers can be a warning sign. Your clinic has been told. Please call the clinic before exercising again. If it feels urgent, go to the nearest emergency department."
@@ -212,11 +212,11 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
       const r = step.out.result;
       return (
         <Frame lang={lang} sessionId={sessionId}>
-          <p className="text-sm text-brand-100">
+          <p className="text-sm text-[#A9B7C3]">
             {lang === "en" ? `Exercise ${offset + step.index + 1} of ${total}` : `व्यायाम ${offset + step.index + 1} / ${total}`}
           </p>
-          <h1 className="text-2xl font-semibold">{def.name[lang]}</h1>
-          <p className="text-brand-50">
+          <h1 className="h-display text-[28px]">{def.name[lang]}</h1>
+          <p className="text-[#DCE3E9]">
             {def.kind === "reps"
               ? lang === "en"
                 ? `${r.repsFull} complete rep${r.repsFull === 1 ? "" : "s"}${r.repsPartial ? ` (${r.repsPartial} not complete, not counted)` : ""}.`
@@ -225,7 +225,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
                 ? `${r.holdsDone} hold${r.holdsDone === 1 ? "" : "s"} done.`
                 : `${r.holdsDone} होल्ड पूरे।`}
           </p>
-          <div className="flex flex-col gap-2 rounded-2xl bg-white/10 p-4">
+          <div className="flex flex-col gap-2 card-dark p-4">
             <p className="font-semibold">{lang === "en" ? "Anything to tell us? (optional)" : "कुछ बताना चाहेंगे? (वैकल्पिक)"}</p>
             <div className="flex flex-wrap gap-2">
               {FEEDBACK.map((f) => {
@@ -267,10 +267,10 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
               </button>
             ))}
           </div>
-          {busy && <p className="text-sm text-brand-100">{lang === "en" ? "Saving…" : "सेव हो रहा है…"}</p>}
+          {busy && <p className="text-sm text-[#A9B7C3]">{lang === "en" ? "Saving…" : "सेव हो रहा है…"}</p>}
           <ErrorText>{error}</ErrorText>
           {step.out.video && (
-            <p className="text-xs text-brand-100">
+            <p className="text-xs text-[#A9B7C3]">
               {lang === "en" ? "Your video is kept on this phone only. Kynex saves the counts and your movement (no picture)." : "आपका वीडियो सिर्फ़ इसी फ़ोन पर रहता है। Kynex केवल गिनती और आपकी गति (बिना तस्वीर) सेव करता है।"}
             </p>
           )}
@@ -281,9 +281,9 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
     const points = keyPoints(def, lang, item.holdSeconds ?? undefined);
     return (
       <Frame lang={lang} sessionId={sessionId} onStop={() => (setStoppedEarly(true), setStep({ kind: "after" }))}>
-        <p className="text-sm text-brand-100">{lang === "en" ? `Exercise ${offset + step.index + 1} of ${total}` : `व्यायाम ${offset + step.index + 1} / ${total}`}</p>
-        <h1 className="text-2xl font-semibold">{def.name[lang]}</h1>
-        <p className="rounded-2xl bg-white/10 p-3 font-medium">
+        <p className="text-sm text-[#A9B7C3]">{lang === "en" ? `Exercise ${offset + step.index + 1} of ${total}` : `व्यायाम ${offset + step.index + 1} / ${total}`}</p>
+        <h1 className="h-display text-[28px]">{def.name[lang]}</h1>
+        <p className="card-dark p-3 font-medium">
           {doseText({ sets: item.sets, reps: item.reps ?? undefined, holdSeconds: item.holdSeconds ?? undefined, restSeconds: item.restSeconds }, lang)}
           {def.laterality === "unilateral" ? (item.side === "both" ? (lang === "en" ? " · left, then right" : " · पहले बायाँ, फिर दायाँ") : ` · ${item.side === "left" ? (lang === "en" ? "left side" : "बायाँ") : lang === "en" ? "right side" : "दायाँ"}`) : ""}
         </p>
@@ -313,19 +313,19 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
             {lang === "en" ? "Where to put the phone" : "फ़ोन कहाँ रखें"}
           </h2>
           <p className="mt-1">{x.camera}</p>
-          <p className="mt-1 text-brand-50">{x.inView}</p>
+          <p className="mt-1 text-[#DCE3E9]">{x.inView}</p>
         </section>
 
         {/* STEPS: what to do. */}
         <section aria-labelledby="steps">
-          <h2 id="steps" className="text-sm font-extrabold uppercase tracking-wide text-brand-100">
+          <h2 id="steps" className="text-sm font-extrabold uppercase tracking-wide text-[#A9B7C3]">
             {lang === "en" ? "What to do" : "क्या करना है"}
           </h2>
           <ol className="mt-2 space-y-2">
             {[def.setup[lang], ...def.steps.map((s) => s[lang])].map((s, i) => (
               <li key={i} className="flex gap-3">
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-brand-900">{i + 1}</span>
-                <span className="pt-0.5 text-brand-50">{s}</span>
+                <span className="pt-0.5 text-[#DCE3E9]">{s}</span>
               </li>
             ))}
           </ol>
@@ -357,7 +357,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
             say(W("Starting the camera. Get inside the box.", "कैमरा शुरू हो रहा है। बॉक्स के अंदर आइए।"));
             setStep({ kind: "run", index: step.index, mode: "camera" });
           }}
-          className="rounded-2xl bg-accent-500 px-5 py-4 text-lg font-semibold"
+          className="btn-primary"
         >
           {lang === "en" ? "Start with the camera" : "कैमरे के साथ शुरू करें"}
         </button>
@@ -398,15 +398,15 @@ function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: n
   const all = RED_FLAG_QUESTIONS.every((q) => q.id in answers);
   return (
     <Frame lang={lang}>
-      <h1 className="text-2xl font-semibold">{lang === "en" ? "Before you start" : "शुरू करने से पहले"}</h1>
-      <div className="rounded-2xl bg-white p-4 text-ink">
+      <h1 className="h-display text-[28px]">{lang === "en" ? "Before you start" : "शुरू करने से पहले"}</h1>
+      <div className="card p-4 text-ink">
         <p className="mb-2 font-semibold">{lang === "en" ? "How much pain do you have right now?" : "अभी आपको कितना दर्द है?"}</p>
         <PainScale value={pain} onChange={setPain} lang={lang} />
       </div>
       <div className="flex flex-col gap-2">
         <p className="font-semibold">{lang === "en" ? "Since your last session, have you had…" : "पिछले सेशन के बाद, क्या आपको…"}</p>
         {RED_FLAG_QUESTIONS.map((q) => (
-          <div key={q.id} className="flex items-center justify-between gap-3 rounded-2xl bg-white/10 p-3">
+          <div key={q.id} className="flex items-center justify-between gap-3 card-dark p-3">
             <span className="text-sm">{q[lang]}</span>
             <span className="flex shrink-0 gap-1">
               {[false, true].map((v) => (
@@ -415,7 +415,7 @@ function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: n
                   type="button"
                   aria-pressed={answers[q.id] === v}
                   onClick={() => setAnswers((a) => ({ ...a, [q.id]: v }))}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${answers[q.id] === v ? (v ? "bg-bad text-white" : "bg-white text-brand-900") : "bg-white/10"}`}
+                  className={`min-h-10 rounded-full px-4 text-sm font-semibold ${answers[q.id] === v ? (v ? "bg-bad text-white" : "border border-[#FF8A1F] bg-[rgba(255,138,31,.18)] text-[#FFD2A6]") : "border border-white/15 bg-white/[.06]"}`}
                 >
                   {v ? (lang === "en" ? "Yes" : "हाँ") : lang === "en" ? "No" : "नहीं"}
                 </button>
@@ -426,13 +426,13 @@ function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: n
       </div>
       <ErrorText>{error}</ErrorText>
       {(pain === null || !all) && (
-        <p className="text-sm text-brand-100">{lang === "en" ? "Choose your pain score and answer every question to start." : "शुरू करने के लिए दर्द चुनिए और हर प्रश्न का उत्तर दीजिए।"}</p>
+        <p className="text-sm text-[#A9B7C3]">{lang === "en" ? "Choose your pain score and answer every question to start." : "शुरू करने के लिए दर्द चुनिए और हर प्रश्न का उत्तर दीजिए।"}</p>
       )}
       <button
         type="button"
         disabled={pain === null || !all || busy}
         onClick={() => onStart(pain!, RED_FLAG_QUESTIONS.filter((q) => answers[q.id]).map((q) => q.id))}
-        className="rounded-2xl bg-accent-500 px-5 py-4 text-lg font-semibold disabled:opacity-40"
+        className="btn-primary"
       >
         {lang === "en" ? "Start today's session" : "आज का सेशन शुरू करें"}
       </button>
@@ -445,12 +445,12 @@ function After({ lang, busy, error, onDone }: { lang: Lang; busy: boolean; error
   const [comment, setComment] = useState("");
   return (
     <Frame lang={lang}>
-      <h1 className="text-2xl font-semibold">{lang === "en" ? "Well done!" : "बहुत बढ़िया!"}</h1>
-      <div className="rounded-2xl bg-white p-4 text-ink">
+      <h1 className="h-display text-[28px]">{lang === "en" ? "Well done!" : "बहुत बढ़िया!"}</h1>
+      <div className="card p-4 text-ink">
         <p className="mb-2 font-semibold">{lang === "en" ? "How much pain do you have now?" : "अब आपको कितना दर्द है?"}</p>
         <PainScale value={pain} onChange={setPain} lang={lang} />
       </div>
-      <div className="flex flex-col gap-2 rounded-2xl bg-white/10 p-4">
+      <div className="flex flex-col gap-2 card-dark p-4">
         <p className="font-semibold">{lang === "en" ? "How was today's session and the app? (optional)" : "आज का सेशन और ऐप कैसा रहा? (वैकल्पिक)"}</p>
         <textarea
           className="rounded-xl bg-white p-3 text-base text-ink"
@@ -463,7 +463,7 @@ function After({ lang, busy, error, onDone }: { lang: Lang; busy: boolean; error
         />
       </div>
       <ErrorText>{error}</ErrorText>
-      <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment)} className="rounded-2xl bg-accent-500 px-5 py-4 text-lg font-semibold disabled:opacity-40">
+      <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment)} className="btn-primary">
         {lang === "en" ? "Finish and see my report" : "पूरा करें और रिपोर्ट देखें"}
       </button>
     </Frame>
@@ -475,14 +475,14 @@ function Frame({ lang, children, sessionId, onStop }: { lang: Lang; children: Re
   const [, navigate] = useLocation();
   const [symptom, setSymptom] = useState(false);
   return (
-    <main className="min-h-dvh bg-brand-900 text-white">
+    <main className="min-h-dvh screen-dark">
       <div className="mx-auto flex max-w-xl flex-col gap-5 px-5 py-6">
         <div className="flex items-center justify-between gap-2">
-          <button type="button" className="text-sm font-medium text-brand-100" onClick={() => (onStop ? onStop() : navigate("/"))}>
+          <button type="button" className="flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 bg-white/[.08] px-4 text-sm font-semibold" onClick={() => (onStop ? onStop() : navigate("/"))}>
             {onStop ? (lang === "en" ? "■ Stop session" : "■ सेशन रोकें") : lang === "en" ? "← Home" : "← होम"}
           </button>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setSymptom(true)} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm">
+            <button type="button" onClick={() => setSymptom(true)} className="min-h-11 rounded-full border border-white/10 bg-white/[.08] px-4 text-sm font-semibold">
               {lang === "en" ? "Report a symptom" : "लक्षण बताइए"}
             </button>
             <LangSwitch dark />
@@ -502,7 +502,7 @@ export function SymptomForm({ lang, sessionId, onClose }: { lang: Lang; sessionI
   const [error, setError] = useState<string | null>(null);
   if (state === "sent") {
     return (
-      <div className="rounded-2xl bg-white p-4 text-ink">
+      <div className="card p-4 text-ink">
         <p className="font-semibold">{lang === "en" ? "Sent to your clinic." : "आपके क्लिनिक को भेज दिया गया।"}</p>
         <p className="text-sm text-ink-soft">{lang === "en" ? "If it's severe or urgent, stop and call the clinic." : "अगर यह गंभीर है, तो रुकिए और क्लिनिक को फ़ोन कीजिए।"}</p>
         <Button className="mt-2" onClick={onClose}>

@@ -51,7 +51,7 @@ export function AdminOverview({ me }: { me: Me }) {
                     ))}
                   </ul>
                 )}
-                <Link href="/calendar" className="mt-2 inline-block text-sm font-medium text-brand-700 underline">
+                <Link href="/calendar" className="mt-2 inline-block text-sm font-medium font-semibold text-accent-600 underline underline-offset-2">
                   Clinic calendar
                 </Link>
               </Card>
@@ -66,7 +66,7 @@ export function AdminOverview({ me }: { me: Me }) {
                     </li>
                   ))}
                 </ul>
-                <Link href="/activity" className="mt-2 inline-block text-sm font-medium text-brand-700 underline">
+                <Link href="/activity" className="mt-2 inline-block text-sm font-medium font-semibold text-accent-600 underline underline-offset-2">
                   All activity, with filters
                 </Link>
               </Card>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Ico, type IconName } from "../icons.tsx";
 import { askBrowser, permissionsAskedHere, savePermission, type PermissionId, type PermissionState } from "../../lib/permissions.ts";
 
 /**
@@ -30,23 +31,27 @@ export function PermissionFlow({ onDone }: { onDone: () => void }) {
   }
 
   if (!step) return null;
+  const ICON: Record<string, IconName> = { camera: "cam", microphone: "mic", contacts: "users", notifications: "bell" };
   const refused = notice?.id === step.id;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-10">
-      <div className="flex flex-col items-center gap-5 rounded-3xl bg-white p-7 text-center shadow-soft" role="dialog" aria-labelledby="perm-title">
+    <main className="fixed inset-0 z-30 flex flex-col justify-center bg-[rgba(8,22,32,.55)] px-5 py-10">
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-3 rounded-[28px] bg-white px-6 pb-4 pt-7 text-center shadow-[0_20px_60px_rgba(0,0,0,.3)]" role="dialog" aria-labelledby="perm-title">
+        <span className="grid size-16 place-items-center rounded-[20px] bg-brand-50 text-brand-700">
+          <Ico name={ICON[step.id] ?? "info"} size={30} />
+        </span>
         <div className="flex gap-1.5" aria-label={`Permission ${index + 1} of ${steps.length}`}>
           {steps.map((s, i) => (
-            <span key={s.id} className={`h-1.5 rounded-full ${i === index ? "w-5 bg-accent-500" : "w-1.5 bg-line"}`} />
+            <span key={s.id} className={`h-[7px] rounded-full ${i === index ? "w-[18px] bg-accent-500" : "w-[7px] bg-field"}`} />
           ))}
         </div>
-        <h1 id="perm-title" className="text-xl font-semibold tracking-tight">
+        <h1 id="perm-title" className="mt-1 text-[21px] font-bold tracking-tight">
           {step.title}
         </h1>
-        <p className="text-sm text-ink-soft">{step.why}</p>
+        <p className="text-sm text-[#33475A]">{step.why}</p>
         <p className="text-xs text-ink-faint">{step.wontWork}</p>
         {refused && (
-          <p role="status" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
+          <p role="status" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
             {notice.state === "unavailable"
               ? "This isn't available in this browser. You can use the Kynex app on your phone for it."
               : `${step.wontWork} You can turn it on later in Account > App permissions.`}
@@ -54,10 +59,10 @@ export function PermissionFlow({ onDone }: { onDone: () => void }) {
         )}
         {!refused && (
           <>
-            <button type="button" disabled={busy} onClick={ask} className="w-full btn-primary">
+            <button type="button" disabled={busy} onClick={ask} className="btn-primary mt-3 w-full">
               {busy ? "Asking…" : "Continue"}
             </button>
-            <button type="button" disabled={busy} onClick={() => next(step.id, "off")} className="w-full rounded-xl px-4 py-3 font-medium text-ink-soft">
+            <button type="button" disabled={busy} onClick={() => next(step.id, "off")} className="btn-ghost w-full">
               Not now
             </button>
           </>

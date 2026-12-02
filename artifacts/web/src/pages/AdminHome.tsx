@@ -36,7 +36,7 @@ export function AdminHome({ me }: { me: Me }) {
         Everyone who can sign in to {me.clinic.name}. All share the test password. <b>Reset to fresh</b> lets a tester go through the
         journey again from the start.
       </p>
-      <Link href="/questions" className="text-sm font-medium text-brand-700 underline">
+      <Link href="/questions" className="text-sm font-medium font-semibold text-accent-600 underline underline-offset-2">
         Questionnaire: update from the sheet
       </Link>
       {notice && (

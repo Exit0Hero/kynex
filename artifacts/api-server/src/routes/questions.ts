@@ -2,6 +2,7 @@ import { ListQuestionsResponse, ImportQuestionsBody, ImportQuestionsResponse } f
 import { getDb, schema } from "@kynex/db";
 import { desc, eq } from "drizzle-orm";
 import { Router } from "express";
+import { publishQuestions } from "../questions/publish.ts";
 import { checkSheet, type SheetError } from "../questions/sheet.ts";
 import { requireRole } from "../auth/sessions.ts";
 
@@ -59,19 +60,7 @@ questionsRouter.post("/admin/questions/import", requireRole("admin"), async (req
     return void res.status(422).json(report(false, null, null, checked.errors));
   }
 
-  const { db } = await getDb();
-  const version = await db.transaction(async (tx) => {
-    const [latest] = await tx.select({ version: questionSets.version }).from(questionSets).orderBy(desc(questionSets.version)).limit(1);
-    const next = (latest?.version ?? 0) + 1;
-    const [set] = await tx
-      .insert(questionSets)
-      .values({ version: next, activeCount: checked.activeCount, publishedBy: req.user!.id })
-      .returning({ id: questionSets.id });
-    await tx.insert(questions).values(
-      checked.questions.map((q) => ({ ...q, setId: set!.id })),
-    );
-    return next;
-  });
+  const version = await publishQuestions(checked, req.user!.id);
 
   res.json(ImportQuestionsResponse.parse(report(true, version, checked.activeCount, [])));
 });

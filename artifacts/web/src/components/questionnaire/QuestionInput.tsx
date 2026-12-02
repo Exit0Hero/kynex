@@ -19,8 +19,8 @@ export const BODY_AREAS = [
   "Ankle or foot",
 ];
 
-const CHIP = "rounded-xl border px-3 py-3 text-left text-sm font-normal transition-colors";
-const on = (selected: boolean) => (selected ? "border-brand-700 bg-brand-50 text-brand-900 font-medium" : "border-line bg-white");
+const CHIP = "min-h-12 rounded-2xl border-[1.5px] px-4 py-3 text-left text-[15px] font-semibold transition-colors";
+const on = (selected: boolean) => (selected ? "border-accent-500 bg-[#FFF6EC] text-accent-700" : "border-field bg-white text-ink");
 
 /** Shows one question's answer control for its answer type, and saves when the answer changes. */
 export function QuestionInput({
@@ -68,7 +68,7 @@ export function QuestionInput({
       <div className="flex flex-col gap-2">
         {question.options.map((o) => (
           <button key={o} type="button" aria-pressed={picked.includes(o)} onClick={() => toggle(o)} className={`${CHIP} flex items-center gap-3 ${on(picked.includes(o))}`}>
-            <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded border ${picked.includes(o) ? "border-brand-700 bg-brand-700 text-white" : "border-line"}`}>
+            <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-lg border-2 ${picked.includes(o) ? "border-accent-500 bg-accent-500 text-ink" : "border-[#C9C3B5] bg-white"}`}>
               {picked.includes(o) ? "✓" : ""}
             </span>
             {o}
@@ -127,7 +127,7 @@ function SliderInput({ min, max, unit, value, onSave }: { min: number; max: numb
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between">
-        <span className="text-3xl font-semibold tabular-nums">{current === undefined ? "–" : current}</span>
+        <span className="text-[36px] font-bold tabular-nums tracking-tight">{current === undefined ? "–" : current}</span>
         <span className="text-xs text-ink-faint">
           {labelLeft} · {labelRight}
         </span>
@@ -142,7 +142,7 @@ function SliderInput({ min, max, unit, value, onSave }: { min: number; max: numb
         onPointerUp={() => onSave(draft)}
         onKeyUp={() => onSave(draft)}
         aria-label={`${labelLeft} to ${labelRight}`}
-        className="w-full accent-brand-700"
+        className="w-full accent-[#FF7800]"
       />
       <p className="text-xs text-ink-faint">Move the slider, then let go to save.</p>
     </div>
@@ -161,7 +161,7 @@ function NumberInput({ min, max, unit, value, onSave }: { min: number; max: numb
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => text !== "" && onSave(Math.round(Number(text)))}
-        className="w-32 rounded-xl border border-line px-3 py-2.5 text-lg outline-none focus:border-brand-500"
+        className="w-32 rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-lg outline-none focus:border-accent-500"
       />
       <span className="text-sm text-ink-soft">{unit}</span>
     </label>
@@ -181,7 +181,7 @@ function StepsInput({ steps, onSave, lang }: { steps: number | undefined; onSave
           value={text}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => text !== "" && onSave(Math.round(Number(text)))}
-          className="w-40 rounded-xl border border-line px-3 py-2.5 text-lg outline-none focus:border-brand-500"
+          className="w-40 rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-lg outline-none focus:border-accent-500"
         />
         <span className="text-sm text-ink-soft">{lang === "en" ? "steps a day (a rough number is fine)" : "रोज़ के कदम (अंदाज़ा ठीक है)"}</span>
       </label>
@@ -211,7 +211,7 @@ function GoalPicker({ options, choice, text, onSave }: { options: string[]; choi
           onChange={(e) => setOwn(e.target.value)}
           onBlur={() => own.trim() && onSave({ choice: "Write my own", text: own.trim() })}
           placeholder="In your own words"
-          className="rounded-xl border border-line px-3 py-2.5 outline-none focus:border-brand-500"
+          className="rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 outline-none focus:border-accent-500"
         />
       )}
     </div>
@@ -228,14 +228,14 @@ function ActivitiesInput({ value, onSave }: { value: unknown; onSave: (v: unknow
   return (
     <div className="flex flex-col gap-4">
       {drafts.map((d, i) => (
-        <div key={i} className="flex flex-col gap-2 rounded-xl border border-line p-3">
+        <div key={i} className="flex flex-col gap-2 card p-4">
           <input
             value={d.text}
             maxLength={80}
             placeholder={`Activity ${i + 1}`}
             onChange={(e) => setDrafts((all) => all.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
             onBlur={save}
-            className="rounded-lg border border-line px-3 py-2 outline-none focus:border-brand-500"
+            className="rounded-[18px] border-[1.5px] border-field bg-white px-4 py-2.5 outline-none focus:border-accent-500"
           />
           <label className="flex items-center gap-3 text-xs text-ink-faint">
             How hard is it now? {d.rating}/10
@@ -247,7 +247,7 @@ function ActivitiesInput({ value, onSave }: { value: unknown; onSave: (v: unknow
               onChange={(e) => setDrafts((all) => all.map((x, j) => (j === i ? { ...x, rating: Number(e.target.value) } : x)))}
               onPointerUp={save}
               onKeyUp={save}
-              className="flex-1 accent-brand-700"
+              className="flex-1 accent-[#FF7800]"
             />
           </label>
         </div>

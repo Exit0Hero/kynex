@@ -36,13 +36,13 @@ export function DoctorHome({ me }: { me: Me }) {
                 ))}
               </div>
             )}
-            <Link href="/calendar" className="mt-3 inline-block text-sm font-medium text-brand-700 underline">
+            <Link href="/calendar" className="mt-3 inline-block text-sm font-medium font-semibold text-accent-600 underline underline-offset-2">
               Open the calendar
             </Link>
           </Card>
           <Card title="Clinic patients">
             <p className="text-sm text-ink-soft">Everyone at the clinic, with new patients and safety flags.</p>
-            <Link href="/clinic" className="mt-2 inline-block text-brand-700 underline">
+            <Link href="/clinic" className="mt-2 inline-block font-semibold text-accent-600 underline underline-offset-2">
               Open the clinic list
             </Link>
           </Card>

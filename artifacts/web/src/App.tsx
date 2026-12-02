@@ -50,7 +50,7 @@ function SignedInArea() {
       <main className="grid min-h-dvh place-items-center px-6 text-center">
         <div>
           <p className="font-medium">Can't reach Kynex right now.</p>
-          <button className="mt-3 text-brand-700 underline" onClick={() => me.refetch()}>
+          <button className="mt-3 font-semibold text-accent-600 underline underline-offset-2" onClick={() => me.refetch()}>
             Try again
           </button>
         </div>

@@ -43,7 +43,7 @@ export function PermissionsStatus({ me }: { me: Me }) {
                 {state !== "on" && state !== "unavailable" && (
                   <div className="flex items-center justify-between gap-3 text-xs text-ink-faint">
                     <span>{p.wontWork}</span>
-                    <button type="button" disabled={busy === p.id} onClick={() => turnOn(p.id)} className="shrink-0 text-brand-700 underline disabled:opacity-60">
+                    <button type="button" disabled={busy === p.id} onClick={() => turnOn(p.id)} className="shrink-0 font-semibold text-accent-600 underline underline-offset-2 disabled:opacity-60">
                       {busy === p.id ? "Asking…" : "Turn on"}
                     </button>
                   </div>

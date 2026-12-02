@@ -144,7 +144,7 @@ export function PlanEditor({ patientId, plan, onSaved, onCancel }: { patientId: 
                     type="button"
                     aria-pressed={r.weekdays.includes(d)}
                     onClick={() => update(i, { weekdays: r.weekdays.includes(d) ? r.weekdays.filter((x) => x !== d) : [...r.weekdays, d] })}
-                    className={`rounded-lg border px-3 py-1.5 text-sm ${r.weekdays.includes(d) ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-white"}`}
+                    className={`rounded-lg border px-3 py-1.5 text-sm ${r.weekdays.includes(d) ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
                   >
                     {WEEKDAYS.en[d]}
                   </button>

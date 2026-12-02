@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
 
 delete process.env.DATABASE_URL;
+process.env.SKIP_QUESTION_SEED = "1"; // these tests start from an empty question list
 process.env.LOCAL_DB_DIR = "memory://";
 process.env.DEMO_PASSWORD = "test-password-123";
 process.env.SIGN_IN_LIMIT = "1000";
