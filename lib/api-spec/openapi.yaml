@@ -129,6 +129,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Locked"
+  /questions:
+    get:
+      operationId: listQuestions
+      summary: The current questionnaire (active questions only), in order. Signed-in people only.
+      tags: [questions]
+      responses:
+        "200":
+          description: The current version and its questions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionList"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+  /admin/questions/import:
+    post:
+      operationId: importQuestions
+      summary: Check the Questions sheet (as CSV) and publish it as the next version. Admins only. Nothing is published unless every row passes.
+      tags: [questions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportQuestionsRequest"
+      responses:
+        "200":
+          description: Published. Returns the new version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportQuestionsReport"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "422":
+          description: Not published. errors lists every row and column to fix.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportQuestionsReport"
   /me/consent:
     post:
       operationId: acceptConsent
@@ -880,6 +924,90 @@ components:
     Language:
       type: string
       enum: [en, hi]
+    QuestionList:
+      type: object
+      additionalProperties: false
+      required: [version, questions]
+      properties:
+        version:
+          type: [integer, "null"]
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+    Question:
+      type: object
+      additionalProperties: false
+      required: [questionId, sortOrder, chapterNo, chapter, screen, prompt, answerType, options, minValue, maxValue, unit, required, showOnlyIf, safetyAction, reaskEvery, note]
+      properties:
+        questionId:
+          type: string
+        sortOrder:
+          type: integer
+        chapterNo:
+          type: integer
+        chapter:
+          type: string
+        screen:
+          type: integer
+        prompt:
+          type: string
+        answerType:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        minValue:
+          type: [integer, "null"]
+        maxValue:
+          type: [integer, "null"]
+        unit:
+          type: string
+        required:
+          type: boolean
+        showOnlyIf:
+          type: string
+        safetyAction:
+          type: string
+        reaskEvery:
+          type: string
+        note:
+          type: string
+    ImportQuestionsRequest:
+      type: object
+      additionalProperties: false
+      required: [csv]
+      properties:
+        csv:
+          type: string
+          minLength: 1
+          maxLength: 500000
+          description: The Questions sheet, exported as CSV (File > Download > Comma-separated values).
+    ImportQuestionsReport:
+      type: object
+      additionalProperties: false
+      required: [published, version, activeCount, errors]
+      properties:
+        published:
+          type: boolean
+        version:
+          type: [integer, "null"]
+        activeCount:
+          type: [integer, "null"]
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [row, column, message]
+            properties:
+              row:
+                type: integer
+              column:
+                type: string
+              message:
+                type: string
     ProfileRequest:
       type: object
       additionalProperties: false

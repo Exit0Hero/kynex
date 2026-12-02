@@ -9,6 +9,7 @@ export * from "./clinics.ts";
 export * from "./login-sessions.ts";
 export * from "./sign-in-codes.ts";
 export * from "./consents.ts";
+export * from "./questions.ts";
 export * from "./users.ts";
 export * from "./exercises.ts";
 export * from "./care.ts";

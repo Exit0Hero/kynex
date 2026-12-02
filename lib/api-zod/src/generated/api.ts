@@ -123,6 +123,55 @@ export const VerifySignInCodeResponse = zod.object({
 
 
 /**
+ * @summary The current questionnaire (active questions only), in order. Signed-in people only.
+ */
+export const ListQuestionsResponse = zod.object({
+  "version": zod.int().nullable(),
+  "questions": zod.array(zod.object({
+  "questionId": zod.string(),
+  "sortOrder": zod.int(),
+  "chapterNo": zod.int(),
+  "chapter": zod.string(),
+  "screen": zod.int(),
+  "prompt": zod.string(),
+  "answerType": zod.string(),
+  "options": zod.array(zod.string()),
+  "minValue": zod.int().nullable(),
+  "maxValue": zod.int().nullable(),
+  "unit": zod.string(),
+  "required": zod.boolean(),
+  "showOnlyIf": zod.string(),
+  "safetyAction": zod.string(),
+  "reaskEvery": zod.string(),
+  "note": zod.string()
+}))
+})
+
+
+/**
+ * @summary Check the Questions sheet (as CSV) and publish it as the next version. Admins only. Nothing is published unless every row passes.
+ */
+export const importQuestionsBodyCsvMax = 500000;
+
+
+
+export const ImportQuestionsBody = zod.object({
+  "csv": zod.string().min(1).max(importQuestionsBodyCsvMax).describe('The Questions sheet, exported as CSV (File > Download > Comma-separated values).')
+})
+
+export const ImportQuestionsResponse = zod.object({
+  "published": zod.boolean(),
+  "version": zod.int().nullable(),
+  "activeCount": zod.int().nullable(),
+  "errors": zod.array(zod.object({
+  "row": zod.int(),
+  "column": zod.string(),
+  "message": zod.string()
+}))
+})
+
+
+/**
  * @summary Record the three consent ticks at the current wording. Patients only.
  */
 export const AcceptConsentBody = zod.object({

@@ -15,6 +15,7 @@ import { PatientVisits } from "./pages/patient/PatientVisits.tsx";
 import { SettingsPage } from "./pages/patient/SettingsPage.tsx";
 import { SessionPlayer } from "./pages/patient/SessionPlayer.tsx";
 import { PatientHome } from "./pages/PatientHome.tsx";
+import { QuestionsPage } from "./pages/admin/QuestionsPage.tsx";
 import { ConsentPage } from "./pages/onboarding/ConsentPage.tsx";
 import { QuestionnaireStub } from "./pages/onboarding/QuestionnaireStub.tsx";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
@@ -69,6 +70,7 @@ function SignedInArea() {
       {staff && <Route path="/hours">{<HoursPage me={user} />}</Route>}
       {user.role === "admin" && <Route path="/activity">{<ActivityPage me={user} />}</Route>}
       {user.role === "admin" && <Route path="/accounts">{<AdminHome me={user} />}</Route>}
+      {user.role === "admin" && <Route path="/questions">{<QuestionsPage me={user} />}</Route>}
       {patient && <Route path="/session">{<SessionPlayer me={user} />}</Route>}
       {patient && <Route path="/reports">{<MyReports me={user} />}</Route>}
       {patient && <Route path="/reports/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}

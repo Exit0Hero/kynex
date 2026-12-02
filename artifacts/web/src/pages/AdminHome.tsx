@@ -1,6 +1,7 @@
 import { getListUsersQueryKey, useListUsers, useResetUser, type AdminUser, type Me } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "wouter";
 import { Card, Shell } from "../components/Shell.tsx";
 
 const ROLE_LABEL: Record<AdminUser["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin" };
@@ -35,6 +36,9 @@ export function AdminHome({ me }: { me: Me }) {
         Everyone who can sign in to {me.clinic.name}. All share the test password. <b>Reset to fresh</b> lets a tester go through the
         journey again from the start.
       </p>
+      <Link href="/questions" className="text-sm font-medium text-brand-700 underline">
+        Questionnaire: update from the sheet
+      </Link>
       {notice && (
         <p role="status" className="rounded-xl bg-brand-50 px-4 py-2 text-sm text-brand-800">
           {notice}

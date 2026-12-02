@@ -128,6 +128,57 @@ export const Language = {
   hi: 'hi',
 } as const;
 
+export interface Question {
+  questionId: string;
+  sortOrder: number;
+  chapterNo: number;
+  chapter: string;
+  screen: number;
+  prompt: string;
+  answerType: string;
+  options: string[];
+  /** @nullable */
+  minValue: number | null;
+  /** @nullable */
+  maxValue: number | null;
+  unit: string;
+  required: boolean;
+  showOnlyIf: string;
+  safetyAction: string;
+  reaskEvery: string;
+  note: string;
+}
+
+export interface QuestionList {
+  /** @nullable */
+  version: number | null;
+  questions: Question[];
+}
+
+export interface ImportQuestionsRequest {
+  /**
+     * The Questions sheet, exported as CSV (File > Download > Comma-separated values).
+     * @minLength 1
+     * @maxLength 500000
+     */
+  csv: string;
+}
+
+export type ImportQuestionsReportErrorsItem = {
+  row: number;
+  column: string;
+  message: string;
+};
+
+export interface ImportQuestionsReport {
+  published: boolean;
+  /** @nullable */
+  version: number | null;
+  /** @nullable */
+  activeCount: number | null;
+  errors: ImportQuestionsReportErrorsItem[];
+}
+
 export type ProfileRequestGender = typeof ProfileRequestGender[keyof typeof ProfileRequestGender];
 
 
@@ -1944,6 +1995,246 @@ export const useVerifySignInCode = <TError = InvalidResponse | Error | Locked,
         TContext
       > => {
       return useMutation(getVerifySignInCodeMutationOptions(options), queryClient);
+    }
+
+export type listQuestionsResponse200 = {
+  data: QuestionList
+  status: 200
+}
+
+export type listQuestionsResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type listQuestionsResponseSuccess = (listQuestionsResponse200) & {
+  headers: Headers;
+};
+export type listQuestionsResponseError = (listQuestionsResponse401) & {
+  headers: Headers;
+};
+
+export type listQuestionsResponse = (listQuestionsResponseSuccess | listQuestionsResponseError)
+
+export const getListQuestionsUrl = () => {
+
+
+
+
+  return `/api/questions`
+}
+
+/**
+ * @summary The current questionnaire (active questions only), in order. Signed-in people only.
+ */
+export const listQuestions = async ( options?: RequestInit): Promise<listQuestionsResponse> => {
+
+  const res = await fetch(getListQuestionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listQuestionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listQuestionsResponse
+}
+
+
+
+
+
+export const getListQuestionsQueryKey = () => {
+    return [
+    `/api/questions`
+    ] as const;
+    }
+
+
+export const getListQuestionsQueryOptions = <TData = Awaited<ReturnType<typeof listQuestions>>, TError = SignedOutResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuestions>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListQuestionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listQuestions>>> = ({ signal }) => listQuestions({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listQuestions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListQuestionsQueryResult = NonNullable<Awaited<ReturnType<typeof listQuestions>>>
+export type ListQuestionsQueryError = SignedOutResponse
+
+
+/** @summary The current questionnaire (active questions only), in order. Signed-in people only. */
+export function useListQuestions<TData = Awaited<ReturnType<typeof listQuestions>>, TError = SignedOutResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuestions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listQuestions>>,
+          TError,
+          Awaited<ReturnType<typeof listQuestions>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The current questionnaire (active questions only), in order. Signed-in people only. */
+export function useListQuestions<TData = Awaited<ReturnType<typeof listQuestions>>, TError = SignedOutResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuestions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listQuestions>>,
+          TError,
+          Awaited<ReturnType<typeof listQuestions>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The current questionnaire (active questions only), in order. Signed-in people only. */
+export function useListQuestions<TData = Awaited<ReturnType<typeof listQuestions>>, TError = SignedOutResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuestions>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The current questionnaire (active questions only), in order. Signed-in people only. */
+export function useListQuestions<TData = Awaited<ReturnType<typeof listQuestions>>, TError = SignedOutResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuestions>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListQuestionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type importQuestionsResponse200 = {
+  data: ImportQuestionsReport
+  status: 200
+}
+
+export type importQuestionsResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type importQuestionsResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type importQuestionsResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type importQuestionsResponse422 = {
+  data: ImportQuestionsReport
+  status: 422
+}
+
+export type importQuestionsResponseSuccess = (importQuestionsResponse200) & {
+  headers: Headers;
+};
+export type importQuestionsResponseError = (importQuestionsResponse400 | importQuestionsResponse401 | importQuestionsResponse403 | importQuestionsResponse422) & {
+  headers: Headers;
+};
+
+export type importQuestionsResponse = (importQuestionsResponseSuccess | importQuestionsResponseError)
+
+export const getImportQuestionsUrl = () => {
+
+
+
+
+  return `/api/admin/questions/import`
+}
+
+/**
+ * @summary Check the Questions sheet (as CSV) and publish it as the next version. Admins only. Nothing is published unless every row passes.
+ */
+export const importQuestions = async (importQuestionsRequest: ImportQuestionsRequest, options?: RequestInit): Promise<importQuestionsResponse> => {
+
+  const res = await fetch(getImportQuestionsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(importQuestionsRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: importQuestionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as importQuestionsResponse
+}
+
+
+
+
+
+export const getImportQuestionsMutationKey = () => ['importQuestions'] as const;
+
+export const getImportQuestionsMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | ImportQuestionsReport,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importQuestions>>, TError,ImportQuestionsMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof importQuestions>>, TError,ImportQuestionsMutationVariables, TContext> => {
+
+const mutationKey = getImportQuestionsMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importQuestions>>, ImportQuestionsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importQuestions(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportQuestionsMutationResult = NonNullable<Awaited<ReturnType<typeof importQuestions>>>
+    export type ImportQuestionsMutationBody = ImportQuestionsRequest
+    export type ImportQuestionsMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | ImportQuestionsReport
+    export type ImportQuestionsMutationVariables = {data: ImportQuestionsRequest}
+
+    /** @summary Check the Questions sheet (as CSV) and publish it as the next version. Admins only. Nothing is published unless every row passes. */
+export const useImportQuestions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | ImportQuestionsReport,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importQuestions>>, TError,ImportQuestionsMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importQuestions>>,
+        TError,
+        ImportQuestionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportQuestionsMutationOptions(options), queryClient);
     }
 
 export type acceptConsentResponse200 = {
