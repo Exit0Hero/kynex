@@ -2,6 +2,8 @@ import { getListClinicPatientsQueryKey, useAcknowledgeSafetyFlag, useAddClinicPa
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Card, Shell } from "../../components/Shell.tsx";
+import { Avatar } from "../../components/icons.tsx";
+import { Badge } from "../../components/ui.tsx";
 import { failed, ok } from "../../lib/api.ts";
 
 const STAGE: Record<"profile" | "questionnaire" | "ready", string> = {
@@ -56,54 +58,87 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
 
   const field = "rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-base font-normal outline-none focus:border-accent-500";
 
+  const toAct = patients.filter((p) => p.openFlags.length > 0 || p.stage === "ready").length;
+  const firstName = me.displayName.split(/\s+/)[0] ?? me.displayName;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   return (
-    <Shell me={me} title="Clinic patients">
-      <p className="-mt-2 text-sm text-ink-soft">
-        {list.isPending ? "Loading…" : failed(list) ? failed(list) : `${patients.length} patient${patients.length === 1 ? "" : "s"} at ${me.clinic.name}.`}
-      </p>
+    <Shell me={me} title={`${greeting}, ${firstName}`} subtitle="Needs attention" wide>
+      <div className="flex flex-wrap gap-2">
+        <Badge tone="good">
+          <i className="inline-block size-[7px] rounded-full bg-good" /> On duty
+        </Badge>
+        <Badge tone="brand">{me.clinic.name}</Badge>
+        {!list.isPending && !failed(list) && <Badge tone="warn">{toAct} to act on</Badge>}
+      </div>
+      {failed(list) && <p className="text-bad">{failed(list)}</p>}
 
       {message && (
-        <p role="status" className="rounded-xl bg-brand-50 px-4 py-2 text-sm text-brand-800">
+        <p role="status" className="rounded-2xl bg-brand-100 px-4 py-3 text-sm font-medium text-brand-700">
           {message}
         </p>
       )}
 
-      <Card title="Add a centre patient">
-        <form onSubmit={addPatient} className="mt-2 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" maxLength={80} required className={field} />
-          <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Mobile (+91)" inputMode="tel" required className={field} />
-          <button type="submit" disabled={add.isPending} className="btn-primary">
-            Add patient
-          </button>
-        </form>
-        <p className="mt-2 text-xs text-ink-faint">Centre patients skip the questionnaire, because the physio already has their details.</p>
-      </Card>
-
-      <Card title="Patients">
-        <ul className="divide-y divide-line">
-          {patients.map((p) => (
-            <li key={p.id} className="flex flex-col gap-2 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{p.displayName}</span>
-                <span className="text-xs text-ink-soft">
-                  {p.mobile ?? "No mobile"} · {p.origin === "centre" ? "Centre" : "Direct"} · {STAGE[p.stage]}
-                </span>
-              </div>
-              {p.openFlags.map((f) => (
-                <div key={f.id} role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
-                  <span>
-                    {FLAG[f.kind] ?? "Safety flag"} · question {f.questionId}
-                    {f.stopped ? " · questionnaire stopped" : ""}
+      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr] lg:items-start">
+        <section className="card px-4 py-1">
+          {list.isPending && <p className="py-4 text-ink-soft">Loading…</p>}
+          {!list.isPending && !patients.length && <p className="py-4 text-sm text-ink-soft">No patients yet.</p>}
+          {patients.map((p) => {
+            const flagged = p.openFlags.length > 0;
+            return (
+              <div key={p.id} className="flex flex-col gap-2 border-b border-[#EFEBE2] py-3.5 last:border-b-0">
+                <div className="flex items-center gap-3.5">
+                  <Avatar name={p.displayName} size={46} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15.5px] font-semibold">{p.displayName}</span>
+                    <span className={`block text-sm ${flagged ? "font-semibold text-bad" : "text-ink-soft"}`}>
+                      {flagged
+                        ? `${FLAG[p.openFlags[0]!.kind] ?? "Safety flag"} · question ${p.openFlags[0]!.questionId}`
+                        : `${STAGE[p.stage]} · ${p.origin === "centre" ? "Centre" : "Direct"} · ${p.mobile ?? "No mobile"}`}
+                    </span>
                   </span>
-                  <button type="button" disabled={acknowledge.isPending} onClick={() => ack(f.id)} className="rounded-lg bg-white px-3 py-1.5 font-medium text-bad disabled:opacity-60">
-                    I've spoken to them
-                  </button>
+                  <Badge tone={flagged ? "bad" : p.stage === "ready" ? "warn" : "brand"}>{flagged ? "Alert" : p.stage === "ready" ? "Review" : "Signing up"}</Badge>
                 </div>
-              ))}
-            </li>
-          ))}
-        </ul>
-      </Card>
+                {p.openFlags.map((f) => (
+                  <div key={f.id} role="alert" className="ml-[60px] flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
+                    <span>
+                      {FLAG[f.kind] ?? "Safety flag"} · question {f.questionId}
+                      {f.stopped ? " · questionnaire stopped" : ""}
+                    </span>
+                    <button type="button" disabled={acknowledge.isPending} onClick={() => ack(f.id)} className="rounded-full bg-white px-3.5 py-1.5 font-semibold text-bad disabled:opacity-60">
+                      I've spoken to them
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </section>
+
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="card p-4">
+              <p className="text-[28px] font-bold">{patients.length}</p>
+              <p className="text-xs text-ink-soft">patients</p>
+            </div>
+            <div className="card p-4">
+              <p className="text-[28px] font-bold">{patients.filter((p) => p.openFlags.length > 0).length}</p>
+              <p className="text-xs text-ink-soft">open safety flags</p>
+            </div>
+          </div>
+          <Card title="Add a centre patient">
+            <form onSubmit={addPatient} className="mt-2 flex flex-col gap-3">
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" maxLength={80} required className={field} />
+              <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Mobile (+91)" inputMode="tel" required className={field} />
+              <button type="submit" disabled={add.isPending} className="btn-primary">
+                Add patient
+              </button>
+            </form>
+            <p className="mt-2 text-xs text-ink-faint">Centre patients skip the questionnaire, because the physio already has their details.</p>
+          </Card>
+        </div>
+      </div>
     </Shell>
   );
 }

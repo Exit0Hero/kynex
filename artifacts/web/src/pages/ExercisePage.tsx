@@ -19,7 +19,8 @@ import { Tag } from "./LibraryPage.tsx";
 export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
   const [lang] = useLang();
   const query = useGetExercise(slug, { query: { queryKey: getGetExerciseQueryKey(slug) } });
-  const back = { href: "/library", label: t("library", lang) };
+  const patient = me.role === "patient";
+  const back = patient ? { href: "/learn", label: lang === "en" ? "Learn" : "सीखें" } : { href: "/library", label: t("library", lang) };
 
   if (query.isPending) {
     return (
@@ -48,16 +49,15 @@ export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
         <Tag>{regionLabel(e.region, lang)}</Tag>
         <Tag>{label(POSITION_LABELS, e.position, lang)}</Tag>
         <Tag>{label(VIEW_LABELS, e.view, lang)}</Tag>
-        <span className="rounded-md bg-accent-50 px-2 py-0.5 font-medium text-accent-600">{label(CALIBRATION_LABELS, e.calibration, lang)}</span>
-        {e.hidden && <span className="rounded-md bg-bad-soft px-2 py-0.5 font-semibold text-bad">{t("hidden", lang)}</span>}
+        <span className="rounded-full bg-accent-100 px-2.5 py-1 font-bold text-[#A33F00]">{label(CALIBRATION_LABELS, e.calibration, lang)}</span>
+        {e.hidden && <span className="rounded-full bg-bad-soft px-2.5 py-1 font-bold text-bad">{t("hidden", lang)}</span>}
       </div>
 
-      <Link
-        href={`/library/${e.slug}/try`}
-        className="btn-primary"
-      >
-        <span aria-hidden>●</span> {t("tryIt", lang)}
-      </Link>
+      {!patient && (
+        <Link href={`/library/${e.slug}/try`} className="btn-primary">
+          <span aria-hidden>●</span> {t("tryIt", lang)}
+        </Link>
+      )}
 
       <ExerciseDemo exerciseId={e.slug} lang={lang} />
       <VideoSlot status={e.videoStatus} lang={lang} />

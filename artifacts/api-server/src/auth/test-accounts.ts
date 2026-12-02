@@ -18,6 +18,7 @@ export const TEST_ACCOUNTS: { email: string; displayName: string; role: UserRole
   { email: "clinician1@kynex.test", displayName: "Doctor One", role: "clinician" },
   { email: "patient1@kynex.test", displayName: "Patient One", role: "patient", mobile: "+919999900001" },
   { email: "patient2@kynex.test", displayName: "Patient Two", role: "patient", mobile: "+919999900002" },
+  { email: "patient3@kynex.test", displayName: "Patient Three", role: "patient", mobile: "+919999900003" },
 ];
 
 /** Visit types offered (drafts, QI Spine can change them). */
@@ -65,11 +66,12 @@ export async function ensureTestAccounts(password: string | undefined): Promise<
     if (account.mobile) {
       await db.update(users).set({ mobile: account.mobile, updatedAt: new Date() }).where(eq(users.id, existing.id));
     }
-    if (existing.displayName !== account.displayName) {
+    // Patients set their own name in the profile step; only staff names are kept fixed.
+    if (account.role !== "patient" && existing.displayName !== account.displayName) {
       await db.update(users).set({ displayName: account.displayName, updatedAt: new Date() }).where(eq(users.id, existing.id));
     }
   }
-  // Earlier test accounts (clinician2, patient3-5) are no longer part of the demo.
+  // Earlier test accounts (clinician2, patient4-5) are no longer part of the demo.
   await db.delete(users).where(
     and(
       like(users.email, "%@kynex.test"),

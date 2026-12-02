@@ -28,6 +28,7 @@ import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
+import { AccountPage, AchievementsPage, CarePage, ChatPage, KinPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
 
 /**
  * Decides which screen to show: the status page at /status, otherwise the sign-in
@@ -100,6 +101,18 @@ function PatientRoutes({ me }: { me: Me }) {
       {user.role === "admin" && <Route path="/activity">{<ActivityPage me={user} />}</Route>}
       {user.role === "admin" && <Route path="/accounts">{<AdminHome me={user} />}</Route>}
       {user.role === "admin" && <Route path="/questions">{<QuestionsPage me={user} />}</Route>}
+      {staff && <Route path="/chats">{<StaffChatsPage me={user} />}</Route>}
+      {patient && <Route path="/progress">{<ProgressPage me={user} />}</Route>}
+      {patient && <Route path="/progress/body">{<RecoveryBodyPage me={user} />}</Route>}
+      {patient && <Route path="/progress/achievements">{<AchievementsPage me={user} />}</Route>}
+      {patient && <Route path="/progress/goal">{<LifeGoalPage me={user} />}</Route>}
+      {patient && <Route path="/care">{<CarePage me={user} />}</Route>}
+      {patient && <Route path="/care/chat">{<ChatPage me={user} />}</Route>}
+      {patient && <Route path="/kin">{<KinPage me={user} />}</Route>}
+      {patient && <Route path="/learn">{<LearnPage me={user} />}</Route>}
+      {patient && <Route path="/learn/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
+      {patient && <Route path="/account">{<AccountPage me={user} />}</Route>}
+      {patient && <Route path="/privacy">{<PrivacyPage me={user} />}</Route>}
       {patient && <Route path="/session">{<SessionPlayer me={user} />}</Route>}
       {patient && <Route path="/reports">{<MyReports me={user} />}</Route>}
       {patient && <Route path="/reports/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}

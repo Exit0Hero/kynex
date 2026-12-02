@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 /** Phase 1 test accounts, listed so testers can pick one. Removed before real patients use Kynex. */
 const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
 /** Test patient numbers (no SMS is sent). */
-const TEST_MOBILES = ["+919999900001", "+919999900002"];
+const TEST_MOBILES = ["+919999900001", "+919999900002", "+919999900003"];
 /** Phase 1 placeholder code for the test numbers (the server's PLACEHOLDER_TEST_CODE). Removed before go-live. */
 const TEST_CODE = "123456";
 
@@ -87,18 +87,35 @@ function Welcome({ onStart }: { onStart: () => void }) {
 /** Light onboarding page: back button, content, and the main action at the bottom. */
 export function Step({ onBack, children, footer }: { onBack?: () => void; children: ReactNode; footer: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-7 pt-4">
-      <div className="flex min-h-14 items-center">
-        {onBack && (
-          <button type="button" onClick={onBack} aria-label="Back" className="-ml-1 grid size-11 place-items-center rounded-full border border-line bg-white">
-            <Icon d={BACK} />
-          </button>
-        )}
-      </div>
-      <div className="mt-2 flex flex-col gap-5">{children}</div>
-      <div className="flex-1" />
-      <div className="mt-8 flex flex-col gap-3">{footer}</div>
-    </main>
+    <div className="min-h-dvh md:grid md:grid-cols-[46%_1fr]">
+      {/* PC and tablet: the V2 split screen, art on the left. */}
+      <aside className="screen-dark relative hidden overflow-hidden md:block">
+        <img src="/art/hero34.webp" alt="" className="absolute -right-10 top-8 h-[88%] max-w-none opacity-90 drop-shadow-[0_0_40px_rgba(255,138,31,.35)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,22,32,0)_40%,rgba(8,22,32,.9)_85%)]" />
+        <div className="absolute inset-x-10 bottom-10 flex flex-col gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#FFB15C] to-accent-500 text-xl font-extrabold text-ink">K</div>
+            <div>
+              <div className="text-[22px] font-extrabold tracking-tight">Kynex</div>
+              <div className="-mt-0.5 text-xs font-semibold text-[#A9B7C3]">by QI Spine</div>
+            </div>
+          </div>
+          <p className="h-display text-[34px]">Your physio, with you at every exercise.</p>
+        </div>
+      </aside>
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-7 pt-4 md:justify-center md:py-12">
+        <div className="flex min-h-14 items-center">
+          {onBack && (
+            <button type="button" onClick={onBack} aria-label="Back" className="-ml-1 grid size-11 place-items-center rounded-full border border-line bg-white">
+              <Icon d={BACK} />
+            </button>
+          )}
+        </div>
+        <div className="mt-2 flex flex-col gap-5">{children}</div>
+        <div className="flex-1 md:max-h-12" />
+        <div className="mt-8 flex flex-col gap-3">{footer}</div>
+      </main>
+    </div>
   );
 }
 
@@ -222,13 +239,19 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
               />
             </label>
           </div>
+          <WhatsAppTick />
           <Alert message={message} />
           <TestHint>
-            Use test number{" "}
-            <button type="button" className="font-bold text-accent-600 underline underline-offset-2" onClick={() => setTyped("99999 00001")}>
-              99999 00001
-            </button>{" "}
-            and code <b className="text-ink">{TEST_CODE}</b>.
+            Test numbers:{" "}
+            {["99999 00003", "99999 00001", "99999 00002"].map((n, i) => (
+              <span key={n}>
+                {i > 0 && ", "}
+                <button type="button" className="font-bold text-accent-600 underline underline-offset-2" onClick={() => setTyped(n)}>
+                  {n}
+                </button>
+              </span>
+            ))}
+            . Code <b className="text-ink">{TEST_CODE}</b>.
           </TestHint>
         </Step>
       </form>
@@ -272,6 +295,31 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
         )}
       </Step>
     </form>
+  );
+}
+
+/**
+ * V2 "Allow updates on WhatsApp" tick, unticked until the person chooses. The choice is kept on
+ * this device for now; it is sent to the server once WhatsApp messages are set up.
+ */
+function WhatsAppTick() {
+  const [on, setOn] = useState(() => localStorage.getItem("kynex.whatsapp") === "yes");
+  function toggle() {
+    const next = !on;
+    setOn(next);
+    localStorage.setItem("kynex.whatsapp", next ? "yes" : "no");
+  }
+  return (
+    <div className="-mt-1 pl-1">
+      <button type="button" role="checkbox" aria-checked={on} onClick={toggle} className="flex items-center gap-2.5 text-left">
+        <span className={`tick !size-6 ${on ? "!border-accent-500 !bg-accent-500 text-ink" : ""}`}>{on && <Icon d="M5 12l5 5 9-10" size={14} className="[stroke-width:3]" />}</span>
+        <span className="grid size-[26px] shrink-0 place-items-center rounded-full bg-[#25D366] text-white">
+          <Icon d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z" size={14} />
+        </span>
+        <span className="text-[13.5px] font-semibold">Allow updates on WhatsApp</span>
+      </button>
+      <p className="mt-0.5 pl-[38px] text-xs text-ink-faint">Session reminders and visit updates. You can turn this off any time.</p>
+    </div>
   );
 }
 

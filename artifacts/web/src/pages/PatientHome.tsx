@@ -1,9 +1,10 @@
-import { getGetTodayQueryKey, useGetToday, type Me } from "@kynex/api-client-react";
+import { getGetTodayQueryKey, getListMySessionsQueryKey, useGetToday, useListMySessions, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { OfferCard } from "../components/Booking.tsx";
 import { PlanSheet } from "../components/PlanSheet.tsx";
-import { Ico, Ring } from "../components/icons.tsx";
+import { Avatar, Ico, Ring } from "../components/icons.tsx";
+import { bodyArt, streakDays } from "../lib/progress.ts";
 import { Card, Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
 import { failed, ok } from "../lib/api.ts";
@@ -26,6 +27,10 @@ export function PatientHome({ me }: { me: Me }) {
   const todayItems = t?.plan ? t.plan.items.filter((i) => i.today || t.timesPerDay === 0) : [];
   const doneIds = t?.inProgress?.doneItemIds ?? [];
   const doneCount = todayItems.filter((i) => doneIds.includes(i.id)).length;
+  const sessionsQ = useListMySessions({ query: { queryKey: getListMySessionsQueryKey() } });
+  const sessions = ok(sessionsQ)?.sessions;
+  const streak = sessions ? streakDays(sessions) : 0;
+  const physio = t?.plan?.updatedByName;
 
   return (
     <Shell me={me} title={`${greeting}, ${firstName}`} subtitle={dateLine}>
@@ -37,131 +42,180 @@ export function PatientHome({ me }: { me: Me }) {
           {t.offers.map((o) => (
             <OfferCard key={o.id} entry={o} />
           ))}
-          {!t.plan ? (
-            <section className="card-navy p-5">
-              <p className="eyebrow !text-[#FFB15C]">{en ? "Today's session" : "आज का सेशन"}</p>
-              <h2 className="mt-1.5 text-[21px] font-bold tracking-tight">{en ? "Your plan is on its way" : "आपकी योजना आ रही है"}</h2>
-              <p className="mt-1 text-sm text-[#B7C8D6]">
-                {en ? "Your physio hasn't set your plan yet. It will appear here once they do." : "आपके डॉक्टर ने अभी योजना नहीं बनाई है। बनते ही यहाँ दिखेगी।"}
-              </p>
-            </section>
-          ) : (
-            <section className="card-navy p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="eyebrow !text-[#FFB15C]">{en ? "Today's session" : "आज का सेशन"}</p>
-                  <h2 className="mt-1.5 text-[21px] font-bold tracking-tight">
-                    {t.timesPerDay === 0 ? (en ? "Rest day" : "आराम का दिन") : `${todayItems.length} ${en ? (todayItems.length === 1 ? "exercise" : "exercises") : "व्यायाम"}`}
-                  </h2>
-                  <p className="mt-1 text-sm text-[#B7C8D6]">
-                    {en
-                      ? `${Math.min(t.sessionsDoneToday, t.timesPerDay)} of ${t.timesPerDay} session${t.timesPerDay === 1 ? "" : "s"} done today`
-                      : `${Math.min(t.sessionsDoneToday, t.timesPerDay)} / ${t.timesPerDay} सेशन पूरे`}
-                  </p>
-                </div>
-                <Ring pct={todayItems.length ? doneCount / todayItems.length : 0} label={`${doneCount}/${todayItems.length}`} className="text-[#F7F5EF]" />
-              </div>
-              {t.plan.note && <p className="mt-4 rounded-2xl bg-white/10 p-3 text-sm">{t.plan.note}</p>}
-              <Link href="/session" className="btn-primary mt-5">
-                <Ico name="play" size={18} />
-                {t.inProgress
-                  ? en
-                    ? "Continue session"
-                    : "सेशन जारी रखें"
-                  : t.sessionsDoneToday >= t.timesPerDay && t.timesPerDay > 0
-                    ? en
-                      ? "Do an extra session"
-                      : "एक और सेशन करें"
-                    : en
-                      ? "Start session"
-                      : "सेशन शुरू करें"}
-              </Link>
-              <p className="mt-3 text-xs text-[#B7C8D6]">
-                {en ? "The camera counts your reps. Your video stays on this phone." : "कैमरा आपके रेप गिनता है। आपका वीडियो इसी फ़ोन पर रहता है।"}
-              </p>
-            </section>
-          )}
-
-          {todayItems.length > 0 && (
-            <section className="card px-4 py-1">
-              {todayItems.map((i) => {
-                const done = doneIds.includes(i.id);
-                return (
-                  <div key={i.id} className="flex items-center gap-3.5 border-b border-[#EFEBE2] py-3 last:border-b-0">
-                    <span className={`grid size-11 place-items-center rounded-2xl ${done ? "bg-good-soft text-good" : "bg-accent-50 text-accent-600"}`}>
-                      <Ico name={done ? "check" : "dumbbell"} size={20} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15.5px] font-semibold tracking-tight">{i.exercise.name[lang]}</span>
-                      <span className="block text-sm text-ink-soft">
-                        {i.sets} × {i.reps ? `${i.reps} ${en ? "reps" : "बार"}` : `${i.holdSeconds} ${en ? "s hold" : "सेकंड"}`}
-                        {i.side !== "both" ? ` · ${i.side}` : ""}
-                      </span>
-                    </span>
+          <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr] lg:items-start lg:gap-5">
+            <div className="flex flex-col gap-4">
+              <section className="card-navy relative overflow-hidden p-5 lg:min-h-[280px] lg:p-7">
+                <img src="/art/lowback34.webp" alt="" className="pointer-events-none absolute -bottom-16 right-6 hidden h-[360px] max-w-none opacity-95 drop-shadow-[0_0_30px_rgba(255,138,31,.35)] lg:block" />
+                <div className="relative lg:max-w-[58%]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="eyebrow !text-[#FFB15C]">{en ? "Today's session" : "आज का सेशन"}</p>
+                      <h2 className="mt-1.5 text-[21px] font-bold tracking-tight lg:text-[30px]">
+                        {!t.plan
+                          ? en
+                            ? "Your plan is on its way"
+                            : "आपकी योजना आ रही है"
+                          : t.timesPerDay === 0
+                            ? en
+                              ? "Rest day"
+                              : "आराम का दिन"
+                            : `${todayItems.length} ${en ? (todayItems.length === 1 ? "exercise" : "exercises") : "व्यायाम"}`}
+                      </h2>
+                      <p className="mt-1 text-sm text-[#B7C8D6]">
+                        {!t.plan
+                          ? en
+                            ? "Your physio hasn't set your plan yet. It will appear here once they do."
+                            : "आपके डॉक्टर ने अभी योजना नहीं बनाई है। बनते ही यहाँ दिखेगी।"
+                          : en
+                            ? `${Math.min(t.sessionsDoneToday, t.timesPerDay)} of ${t.timesPerDay} session${t.timesPerDay === 1 ? "" : "s"} done today${physio ? ` · set by ${physio}` : ""}`
+                            : `${Math.min(t.sessionsDoneToday, t.timesPerDay)} / ${t.timesPerDay} सेशन पूरे`}
+                      </p>
+                    </div>
+                    {t.plan && (
+                      <Ring pct={todayItems.length ? doneCount / todayItems.length : 0} label={`${doneCount}/${todayItems.length}`} className="text-[#F7F5EF] lg:hidden" />
+                    )}
                   </div>
-                );
-              })}
-            </section>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <Link href={t.lastSession ? `/reports/${t.lastSession.id}` : "/reports"} className="card p-4">
-              <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
-                <Ico name="flame" size={18} className="text-accent-500" />
-                {en ? "Last session" : "पिछला सेशन"}
-              </span>
-              {t.lastSession ? (
-                <>
-                  <span className="mt-2 block text-[30px] font-bold leading-none tracking-[-0.03em]">
-                    {t.lastSession.repsFull} <span className="text-sm font-medium text-ink-soft">{en ? "reps" : "रेप"}</span>
-                  </span>
-                  <span className="mt-1 block text-xs text-ink-soft">{dateTimeText(t.lastSession.startedAt, lang)}</span>
-                  {t.lastSession.reviewed && <Badge tone="good">{en ? "Doctor reviewed" : "डॉक्टर ने देखा"}</Badge>}
-                </>
-              ) : (
-                <span className="mt-2 block text-sm text-ink-soft">{en ? "No sessions yet" : "अभी कोई सेशन नहीं"}</span>
-              )}
-            </Link>
-            <Link href="/visits" className="card p-4">
-              <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
-                <Ico name="cal" size={18} className="text-accent-500" />
-                {en ? "Next visit" : "अगली विज़िट"}
-              </span>
-              {t.nextAppointment ? (
-                <>
-                  <span className="mt-2 block text-[15px] font-semibold leading-snug">{dateTimeText(t.nextAppointment.startsAt, lang)}</span>
-                  <span className="mt-1 block text-xs text-ink-soft">{t.nextAppointment.visitType.name}</span>
-                  {t.nextAppointment.status === "booked" && (
-                    <span className="mt-1 block text-xs font-semibold text-accent-600">{en ? "Waiting for the clinic" : "क्लिनिक की पुष्टि का इंतज़ार"}</span>
+                  {t.plan && todayItems.length > 0 && (
+                    <div className="mt-4 hidden flex-wrap gap-2 lg:flex">
+                      {todayItems.slice(0, 3).map((i) => (
+                        <span key={i.id} className="rounded-full bg-white/[.12] px-2.5 py-1 text-xs font-bold text-white">
+                          {i.exercise.name[lang]}
+                        </span>
+                      ))}
+                      {todayItems.length > 3 && <span className="rounded-full bg-white/[.12] px-2.5 py-1 text-xs font-bold text-white">+{todayItems.length - 3} {en ? "more" : "और"}</span>}
+                    </div>
                   )}
-                </>
-              ) : (
-                <span className="mt-2 block text-sm text-ink-soft">{en ? "Book a visit" : "विज़िट बुक करें"}</span>
+                  {t.plan?.note && <p className="mt-4 rounded-2xl bg-white/10 p-3 text-sm">{t.plan.note}</p>}
+                  {t.plan && (
+                    <Link href="/session" className="btn-primary mt-5 lg:w-60">
+                      <Ico name="play" size={18} />
+                      {t.inProgress
+                        ? en
+                          ? "Continue session"
+                          : "सेशन जारी रखें"
+                        : t.sessionsDoneToday >= t.timesPerDay && t.timesPerDay > 0
+                          ? en
+                            ? "Do an extra session"
+                            : "एक और सेशन करें"
+                          : en
+                            ? "Start session"
+                            : "सेशन शुरू करें"}
+                    </Link>
+                  )}
+                </div>
+              </section>
+
+              {todayItems.length > 0 && (
+                <section className="card px-4 py-1">
+                  {todayItems.map((i) => {
+                    const done = doneIds.includes(i.id);
+                    return (
+                      <div key={i.id} className="flex items-center gap-3.5 border-b border-[#EFEBE2] py-3 last:border-b-0">
+                        <span className="flex h-[60px] w-[52px] shrink-0 justify-center overflow-hidden rounded-[14px] bg-[#F4EFE6]">
+                          <img src={bodyArt(i.exercise.region)} alt="" className="-mt-1.5 h-[120px] max-w-none" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15.5px] font-semibold tracking-tight">{i.exercise.name[lang]}</span>
+                          <span className="block text-sm text-ink-soft">
+                            {i.sets} × {i.reps ? `${i.reps} ${en ? "reps" : "बार"}` : `${i.holdSeconds} ${en ? "s hold" : "सेकंड"}`}
+                            {i.side !== "both" ? ` · ${i.side}` : ""}
+                          </span>
+                        </span>
+                        {done ? (
+                          <span className="grid size-7 place-items-center rounded-full bg-good-soft text-good">
+                            <Ico name="check" size={16} stroke={2.6} />
+                          </span>
+                        ) : (
+                          <Link href={`/learn/${i.exercise.slug}`} aria-label={en ? "About this exercise" : "इस व्यायाम के बारे में"} className="text-[#9AA6AF]">
+                            <Ico name="info" size={20} />
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
               )}
-            </Link>
+
+              {t.plan && (
+                <Card title={en ? "My whole plan" : "मेरी पूरी योजना"}>
+                  <ul className="mt-1 divide-y divide-[#EFEBE2] text-sm">
+                    {t.plan.items.map((i) => (
+                      <li key={i.id} className="flex justify-between gap-2 py-2.5">
+                        <span className="font-medium">{i.exercise.name[lang]}</span>
+                        <span className="text-ink-soft">{weekdaysText(i.weekdays, lang)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Link href="/progress" className="card p-4">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
+                    <Ico name="flame" size={18} className="text-accent-500" />
+                    {en ? "Streak" : "लगातार"}
+                  </span>
+                  <span className="mt-2 block text-[30px] font-bold leading-none tracking-[-0.03em]">
+                    {streak} <span className="text-sm font-medium text-ink-soft">{en ? (streak === 1 ? "day" : "days") : "दिन"}</span>
+                  </span>
+                  {t.lastSession?.reviewed && (
+                    <span className="mt-2 block">
+                      <Badge tone="good">{en ? "Doctor reviewed" : "डॉक्टर ने देखा"}</Badge>
+                    </span>
+                  )}
+                </Link>
+                <Link href="/visits" className="card p-4">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
+                    <Ico name="cal" size={18} className="text-accent-500" />
+                    {en ? "Next visit" : "अगली विज़िट"}
+                  </span>
+                  {t.nextAppointment ? (
+                    <>
+                      <span className="mt-2 block text-[15px] font-semibold leading-snug">{dateTimeText(t.nextAppointment.startsAt, lang)}</span>
+                      {t.nextAppointment.status === "booked" && (
+                        <span className="mt-1 block text-xs font-semibold text-accent-600">{en ? "Waiting for the clinic" : "क्लिनिक की पुष्टि का इंतज़ार"}</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="mt-2 block text-sm text-ink-soft">{en ? "Book a visit" : "विज़िट बुक करें"}</span>
+                  )}
+                </Link>
+              </div>
+
+              <Link href="/progress/goal" className="card flex items-center gap-3.5 p-4 [background:radial-gradient(90%_120%_at_100%_0%,rgba(255,120,0,.18),transparent_55%),radial-gradient(80%_90%_at_0%_100%,rgba(255,217,181,.6),transparent_60%),#fff]">
+                <span className="grid h-16 w-[86px] shrink-0 place-items-center rounded-2xl bg-[linear-gradient(180deg,#FFE3C4,#E9A877_70%,#5E7453_71%)] text-white">
+                  <Ico name="mountain" size={26} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-ink-soft">{en ? "Life Goal" : "जीवन लक्ष्य"}</span>
+                  <span className="block truncate text-[16.5px] font-semibold">{en ? "See your goal" : "अपना लक्ष्य देखें"}</span>
+                </span>
+                <Ico name="chev" size={18} className="text-ink-faint" />
+              </Link>
+
+              <Link href="/care/chat" className="card flex items-center gap-3.5 p-4">
+                <Avatar name={physio ?? me.clinic.name} size={42} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold">{physio ?? (en ? "Your care team" : "आपकी देखभाल टीम")}</span>
+                  <span className="block text-xs text-ink-soft">{physio ? (en ? "Your physio" : "आपके फ़िज़ियो") : me.clinic.name}</span>
+                </span>
+                <span className="grid size-10 place-items-center rounded-full border border-line bg-white">
+                  <Ico name="chat" size={18} />
+                </span>
+              </Link>
+
+              {symptom ? (
+                <SymptomForm lang={lang} sessionId={null} onClose={() => setSymptom(false)} />
+              ) : (
+                <button type="button" className="btn-secondary" onClick={() => setSymptom(true)}>
+                  <Ico name="alert" size={18} className="text-accent-600" />
+                  {en ? "Report a symptom" : "लक्षण बताइए"}
+                </button>
+              )}
+            </div>
           </div>
-
-          {t.plan && (
-            <Card title={en ? "My whole plan" : "मेरी पूरी योजना"}>
-              <ul className="mt-1 divide-y divide-[#EFEBE2] text-sm">
-                {t.plan.items.map((i) => (
-                  <li key={i.id} className="flex justify-between gap-2 py-2.5">
-                    <span className="font-medium">{i.exercise.name[lang]}</span>
-                    <span className="text-ink-soft">{weekdaysText(i.weekdays, lang)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-
-          {symptom ? (
-            <SymptomForm lang={lang} sessionId={null} onClose={() => setSymptom(false)} />
-          ) : (
-            <button type="button" className="btn-secondary" onClick={() => setSymptom(true)}>
-              <Ico name="alert" size={18} className="text-accent-600" />
-              {en ? "Report a symptom to my clinic" : "क्लिनिक को लक्षण बताइए"}
-            </button>
-          )}
         </>
       )}
     </Shell>

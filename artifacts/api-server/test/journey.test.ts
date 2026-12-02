@@ -96,9 +96,9 @@ const rep = (set: number, startMs: number, peak: number, faults: string[] = []) 
 });
 
 describe("M3 plans", () => {
-  test("the doctor's list has the two demo patients; patients can't open it", async () => {
+  test("the doctor's list has the three demo patients; patients can't open it", async () => {
     const { patients } = api.ListPatientsResponse.parse(await json(await call("GET", "/patients", "clinician1")));
-    assert.deepEqual(patients.map((p) => p.displayName).sort(), ["Patient One", "Patient Two"]);
+    assert.deepEqual(patients.map((p) => p.displayName).sort(), ["Patient One", "Patient Three", "Patient Two"]);
     assert.ok(patients.every((p) => p.clinicianName === "Doctor One" && !p.hasPlan));
     assert.equal((await call("GET", "/patients", "patient1")).status, 403);
   });
@@ -276,7 +276,7 @@ describe("M5b bookings", () => {
 
   test("the admin sees everything: numbers, patients, today's visits and the activity feed", async () => {
     const o = api.GetOverviewResponse.parse(await json(await call("GET", "/admin/overview", "admin")));
-    assert.equal(o.counts.patients, 2);
+    assert.equal(o.counts.patients, 3);
     assert.equal(o.counts.sessionsToday, 3);
     assert.equal(o.counts.cancellations30, 1);
     const feed = api.ListActivityResponse.parse(await json(await call("GET", "/activity", "admin")));

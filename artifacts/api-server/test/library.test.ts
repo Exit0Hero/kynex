@@ -79,9 +79,9 @@ describe("exercise library", () => {
     assert.equal((await get("/exercises/DROP%20TABLE", "clinician1")).status, 404);
   });
 
-  test("patients and signed-out visitors can't open the library", async () => {
-    assert.equal((await get("/exercises", "patient1")).status, 403);
-    assert.equal((await get("/exercises/glute-bridge", "patient1")).status, 403);
+  test("patients can read the library (for Learn); signed-out visitors can't", async () => {
+    assert.equal((await get("/exercises", "patient1")).status, 200);
+    assert.equal((await get("/exercises/glute-bridge", "patient1")).status, 200);
     assert.equal((await get("/exercises")).status, 401);
   });
 
@@ -91,6 +91,9 @@ describe("exercise library", () => {
     assert.equal(((await hide.json()) as { hidden: boolean }).hidden, true);
     const list = ListExercisesResponse.parse(await (await get("/exercises", "clinician1")).json());
     assert.equal(list.exercises.find((e) => e.slug === "plank")!.hidden, true);
+    const forPatient = ListExercisesResponse.parse(await (await get("/exercises", "patient1")).json());
+    assert.equal(forPatient.exercises.some((e) => e.slug === "plank"), false, "patients never see a hidden exercise");
+    assert.equal((await get("/exercises/plank", "patient1")).status, 404);
 
     const show = await put("/admin/exercises/plank/visibility", { hidden: false }, "admin");
     assert.equal(((await show.json()) as { hidden: boolean }).hidden, false);

@@ -17,7 +17,8 @@ const { clinicExerciseSettings, exercises } = schema;
 const REGION_ORDER = ["neck", "shoulder", "elbow", "spine", "core", "hip", "knee", "ankle", "balance"];
 
 export const libraryRouter = Router();
-libraryRouter.use("/exercises", requireRole("clinician", "admin"));
+// Everyone signed in can read the library (patients use it in Learn); patients never see exercises the clinic hid.
+libraryRouter.use("/exercises", requireRole());
 
 /** Every exercise with this clinic's hidden flag, optionally just one. */
 export async function selectWithSettings(clinicId: string, slug?: string) {
@@ -51,7 +52,7 @@ export function toSummary({ exercise: e, hidden }: Row) {
 }
 
 libraryRouter.get("/exercises", async (req, res) => {
-  const rows = await selectWithSettings(req.user!.clinicId);
+  const rows = (await selectWithSettings(req.user!.clinicId)).filter((r) => req.user!.role !== "patient" || !r.hidden);
   const rank = (r: Row) => REGION_ORDER.indexOf(r.exercise.region);
   rows.sort((a, b) => rank(a) - rank(b) || a.exercise.content.name.en.localeCompare(b.exercise.content.name.en));
   res.setHeader("Cache-Control", "no-store");
@@ -62,7 +63,7 @@ libraryRouter.get("/exercises/:slug", async (req, res) => {
   const params = GetExerciseParams.safeParse(req.params);
   if (!params.success) return void res.status(404).json({ error: "No exercise with that name." });
   const [row] = await selectWithSettings(req.user!.clinicId, params.data.slug);
-  if (!row) return void res.status(404).json({ error: "No exercise with that name." });
+  if (!row || (req.user!.role === "patient" && row.hidden)) return void res.status(404).json({ error: "No exercise with that name." });
   const c = row.exercise.content;
   res.setHeader("Cache-Control", "no-store");
   res.json(
