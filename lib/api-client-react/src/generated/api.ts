@@ -155,6 +155,48 @@ export interface QuestionList {
   questions: Question[];
 }
 
+export interface AnswerRequest {
+  /** The answer. Its shape depends on the question's answer type. */
+  value: unknown;
+}
+
+export type QuestionnaireStateAnswers = { [key: string]: unknown };
+
+export type QuestionnaireStateProgress = {
+  answered: number;
+  total: number;
+  minutesLeft: number;
+};
+
+export type QuestionnaireStateStopKind = typeof QuestionnaireStateStopKind[keyof typeof QuestionnaireStateStopKind];
+
+
+export const QuestionnaireStateStopKind = {
+  urgent_call: 'urgent_call',
+  call_112: 'call_112',
+  review_before_exercise: 'review_before_exercise',
+  alert: 'alert',
+} as const;
+
+/**
+ * @nullable
+ */
+export type QuestionnaireStateStop = {
+  questionId: string;
+  kind: QuestionnaireStateStopKind;
+} | null;
+
+export interface QuestionnaireState {
+  /** @nullable */
+  version: number | null;
+  questions: Question[];
+  answers: QuestionnaireStateAnswers;
+  progress: QuestionnaireStateProgress;
+  /** @nullable */
+  stop: QuestionnaireStateStop;
+  done: boolean;
+}
+
 export interface ImportQuestionsRequest {
   /**
      * The Questions sheet, exported as CSV (File > Download > Comma-separated values).
@@ -2123,6 +2165,370 @@ export function useListQuestions<TData = Awaited<ReturnType<typeof listQuestions
 
 
 
+
+export type getQuestionnaireResponse200 = {
+  data: QuestionnaireState
+  status: 200
+}
+
+export type getQuestionnaireResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getQuestionnaireResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getQuestionnaireResponseSuccess = (getQuestionnaireResponse200) & {
+  headers: Headers;
+};
+export type getQuestionnaireResponseError = (getQuestionnaireResponse401 | getQuestionnaireResponse403) & {
+  headers: Headers;
+};
+
+export type getQuestionnaireResponse = (getQuestionnaireResponseSuccess | getQuestionnaireResponseError)
+
+export const getGetQuestionnaireUrl = () => {
+
+
+
+
+  return `/api/questionnaire`
+}
+
+/**
+ * @summary The patient's questionnaire: the questions asked of them, their answers, progress and any safety stop. Patients only.
+ */
+export const getQuestionnaire = async ( options?: RequestInit): Promise<getQuestionnaireResponse> => {
+
+  const res = await fetch(getGetQuestionnaireUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getQuestionnaireResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getQuestionnaireResponse
+}
+
+
+
+
+
+export const getGetQuestionnaireQueryKey = () => {
+    return [
+    `/api/questionnaire`
+    ] as const;
+    }
+
+
+export const getGetQuestionnaireQueryOptions = <TData = Awaited<ReturnType<typeof getQuestionnaire>>, TError = SignedOutResponse | NotAllowedResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuestionnaire>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetQuestionnaireQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuestionnaire>>> = ({ signal }) => getQuestionnaire({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getQuestionnaire>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetQuestionnaireQueryResult = NonNullable<Awaited<ReturnType<typeof getQuestionnaire>>>
+export type GetQuestionnaireQueryError = SignedOutResponse | NotAllowedResponse
+
+
+/** @summary The patient's questionnaire: the questions asked of them, their answers, progress and any safety stop. Patients only. */
+export function useGetQuestionnaire<TData = Awaited<ReturnType<typeof getQuestionnaire>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuestionnaire>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getQuestionnaire>>,
+          TError,
+          Awaited<ReturnType<typeof getQuestionnaire>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's questionnaire: the questions asked of them, their answers, progress and any safety stop. Patients only. */
+export function useGetQuestionnaire<TData = Awaited<ReturnType<typeof getQuestionnaire>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuestionnaire>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getQuestionnaire>>,
+          TError,
+          Awaited<ReturnType<typeof getQuestionnaire>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's questionnaire: the questions asked of them, their answers, progress and any safety stop. Patients only. */
+export function useGetQuestionnaire<TData = Awaited<ReturnType<typeof getQuestionnaire>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuestionnaire>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's questionnaire: the questions asked of them, their answers, progress and any safety stop. Patients only. */
+export function useGetQuestionnaire<TData = Awaited<ReturnType<typeof getQuestionnaire>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuestionnaire>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetQuestionnaireQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type answerQuestionResponse200 = {
+  data: QuestionnaireState
+  status: 200
+}
+
+export type answerQuestionResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type answerQuestionResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type answerQuestionResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type answerQuestionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type answerQuestionResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type answerQuestionResponseSuccess = (answerQuestionResponse200) & {
+  headers: Headers;
+};
+export type answerQuestionResponseError = (answerQuestionResponse400 | answerQuestionResponse401 | answerQuestionResponse403 | answerQuestionResponse404 | answerQuestionResponse409) & {
+  headers: Headers;
+};
+
+export type answerQuestionResponse = (answerQuestionResponseSuccess | answerQuestionResponseError)
+
+export const getAnswerQuestionUrl = (questionId: string,) => {
+
+
+
+
+  return `/api/questionnaire/answers/${questionId}`
+}
+
+/**
+ * @summary Save one answer (an empty optional answer clears it). Patients only.
+ */
+export const answerQuestion = async (questionId: string,
+    answerRequest: AnswerRequest, options?: RequestInit): Promise<answerQuestionResponse> => {
+
+  const res = await fetch(getAnswerQuestionUrl(questionId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(answerRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: answerQuestionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as answerQuestionResponse
+}
+
+
+
+
+
+export const getAnswerQuestionMutationKey = () => ['answerQuestion'] as const;
+
+export const getAnswerQuestionMutationOptions = <TError = Error | SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerQuestion>>, TError,AnswerQuestionMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof answerQuestion>>, TError,AnswerQuestionMutationVariables, TContext> => {
+
+const mutationKey = getAnswerQuestionMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerQuestion>>, AnswerQuestionMutationVariables> = (props) => {
+          const {questionId,data} = props ?? {};
+
+          return  answerQuestion(questionId,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof answerQuestion>>>
+    export type AnswerQuestionMutationBody = AnswerRequest
+    export type AnswerQuestionMutationError = Error | SignedOutResponse | NotAllowedResponse | NotFoundResponse
+    export type AnswerQuestionMutationVariables = {questionId: string;data: AnswerRequest}
+
+    /** @summary Save one answer (an empty optional answer clears it). Patients only. */
+export const useAnswerQuestion = <TError = Error | SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerQuestion>>, TError,AnswerQuestionMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerQuestion>>,
+        TError,
+        AnswerQuestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerQuestionMutationOptions(options), queryClient);
+    }
+
+export type finishQuestionnaireResponse200 = {
+  data: QuestionnaireState
+  status: 200
+}
+
+export type finishQuestionnaireResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type finishQuestionnaireResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type finishQuestionnaireResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type finishQuestionnaireResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type finishQuestionnaireResponseSuccess = (finishQuestionnaireResponse200) & {
+  headers: Headers;
+};
+export type finishQuestionnaireResponseError = (finishQuestionnaireResponse400 | finishQuestionnaireResponse401 | finishQuestionnaireResponse403 | finishQuestionnaireResponse409) & {
+  headers: Headers;
+};
+
+export type finishQuestionnaireResponse = (finishQuestionnaireResponseSuccess | finishQuestionnaireResponseError)
+
+export const getFinishQuestionnaireUrl = () => {
+
+
+
+
+  return `/api/questionnaire/finish`
+}
+
+/**
+ * @summary Finish once every question asked has an answer and no safety stop is open. Patients only.
+ */
+export const finishQuestionnaire = async ( options?: RequestInit): Promise<finishQuestionnaireResponse> => {
+
+  const res = await fetch(getFinishQuestionnaireUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: finishQuestionnaireResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as finishQuestionnaireResponse
+}
+
+
+
+
+
+export const getFinishQuestionnaireMutationKey = () => ['finishQuestionnaire'] as const;
+
+export const getFinishQuestionnaireMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishQuestionnaire>>, TError,void, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof finishQuestionnaire>>, TError,void, TContext> => {
+
+const mutationKey = getFinishQuestionnaireMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishQuestionnaire>>, void> = () => {
+
+
+          return  finishQuestionnaire(fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishQuestionnaireMutationResult = NonNullable<Awaited<ReturnType<typeof finishQuestionnaire>>>
+
+    export type FinishQuestionnaireMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | Error
+
+
+    /** @summary Finish once every question asked has an answer and no safety stop is open. Patients only. */
+export const useFinishQuestionnaire = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishQuestionnaire>>, TError,void, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof finishQuestionnaire>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getFinishQuestionnaireMutationOptions(options), queryClient);
+    }
 
 export type importQuestionsResponse200 = {
   data: ImportQuestionsReport

@@ -149,6 +149,125 @@ export const ListQuestionsResponse = zod.object({
 
 
 /**
+ * @summary The patient's questionnaire: the questions asked of them, their answers, progress and any safety stop. Patients only.
+ */
+export const GetQuestionnaireResponse = zod.object({
+  "version": zod.int().nullable(),
+  "questions": zod.array(zod.object({
+  "questionId": zod.string(),
+  "sortOrder": zod.int(),
+  "chapterNo": zod.int(),
+  "chapter": zod.string(),
+  "screen": zod.int(),
+  "prompt": zod.string(),
+  "answerType": zod.string(),
+  "options": zod.array(zod.string()),
+  "minValue": zod.int().nullable(),
+  "maxValue": zod.int().nullable(),
+  "unit": zod.string(),
+  "required": zod.boolean(),
+  "showOnlyIf": zod.string(),
+  "safetyAction": zod.string(),
+  "reaskEvery": zod.string(),
+  "note": zod.string()
+})),
+  "answers": zod.record(zod.string(), zod.unknown()),
+  "progress": zod.object({
+  "answered": zod.int(),
+  "total": zod.int(),
+  "minutesLeft": zod.int()
+}),
+  "stop": zod.object({
+  "questionId": zod.string(),
+  "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert'])
+}).nullable(),
+  "done": zod.boolean()
+})
+
+
+/**
+ * @summary Save one answer (an empty optional answer clears it). Patients only.
+ */
+export const AnswerQuestionParams = zod.object({
+  "questionId": zod.string()
+})
+
+export const AnswerQuestionBody = zod.object({
+  "value": zod.unknown().describe('The answer. Its shape depends on the question\'s answer type.')
+})
+
+export const AnswerQuestionResponse = zod.object({
+  "version": zod.int().nullable(),
+  "questions": zod.array(zod.object({
+  "questionId": zod.string(),
+  "sortOrder": zod.int(),
+  "chapterNo": zod.int(),
+  "chapter": zod.string(),
+  "screen": zod.int(),
+  "prompt": zod.string(),
+  "answerType": zod.string(),
+  "options": zod.array(zod.string()),
+  "minValue": zod.int().nullable(),
+  "maxValue": zod.int().nullable(),
+  "unit": zod.string(),
+  "required": zod.boolean(),
+  "showOnlyIf": zod.string(),
+  "safetyAction": zod.string(),
+  "reaskEvery": zod.string(),
+  "note": zod.string()
+})),
+  "answers": zod.record(zod.string(), zod.unknown()),
+  "progress": zod.object({
+  "answered": zod.int(),
+  "total": zod.int(),
+  "minutesLeft": zod.int()
+}),
+  "stop": zod.object({
+  "questionId": zod.string(),
+  "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert'])
+}).nullable(),
+  "done": zod.boolean()
+})
+
+
+/**
+ * @summary Finish once every question asked has an answer and no safety stop is open. Patients only.
+ */
+export const FinishQuestionnaireResponse = zod.object({
+  "version": zod.int().nullable(),
+  "questions": zod.array(zod.object({
+  "questionId": zod.string(),
+  "sortOrder": zod.int(),
+  "chapterNo": zod.int(),
+  "chapter": zod.string(),
+  "screen": zod.int(),
+  "prompt": zod.string(),
+  "answerType": zod.string(),
+  "options": zod.array(zod.string()),
+  "minValue": zod.int().nullable(),
+  "maxValue": zod.int().nullable(),
+  "unit": zod.string(),
+  "required": zod.boolean(),
+  "showOnlyIf": zod.string(),
+  "safetyAction": zod.string(),
+  "reaskEvery": zod.string(),
+  "note": zod.string()
+})),
+  "answers": zod.record(zod.string(), zod.unknown()),
+  "progress": zod.object({
+  "answered": zod.int(),
+  "total": zod.int(),
+  "minutesLeft": zod.int()
+}),
+  "stop": zod.object({
+  "questionId": zod.string(),
+  "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert'])
+}).nullable(),
+  "done": zod.boolean()
+})
+
+
+/**
  * @summary Check the Questions sheet (as CSV) and publish it as the next version. Admins only. Nothing is published unless every row passes.
  */
 export const importQuestionsBodyCsvMax = 500000;

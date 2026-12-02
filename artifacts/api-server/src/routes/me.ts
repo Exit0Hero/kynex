@@ -3,6 +3,7 @@ import { getDb, schema } from "@kynex/db";
 import { eq } from "drizzle-orm";
 import { Router } from "express";
 import { recordConsent } from "../auth/consent.ts";
+import { ageOn } from "../auth/age.ts";
 import { requireRole } from "../auth/sessions.ts";
 import { toMe } from "./auth.ts";
 
@@ -54,16 +55,3 @@ meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
   // req.user was read before this save, so pass the new name in.
   res.json(GetMeResponse.parse(await toMe({ ...req.user!, displayName: body.displayName.trim() })));
 });
-
-/** Whole years between a YYYY-MM-DD date of birth and today, or undefined if the date isn't real or is in the future. */
-export function ageOn(dateOfBirth: string, today: Date): number | undefined {
-  const [y, m, d] = dateOfBirth.split("-").map(Number);
-  if (!y || !m || !d) return undefined;
-  const dob = new Date(Date.UTC(y, m - 1, d));
-  if (dob.getUTCFullYear() !== y || dob.getUTCMonth() !== m - 1 || dob.getUTCDate() !== d) return undefined;
-  if (dob > today) return undefined;
-  let age = today.getUTCFullYear() - y;
-  const birthdayPassed = today.getUTCMonth() + 1 > m || (today.getUTCMonth() + 1 === m && today.getUTCDate() >= d);
-  if (!birthdayPassed) age -= 1;
-  return age;
-}

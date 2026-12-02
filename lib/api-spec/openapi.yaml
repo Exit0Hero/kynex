@@ -132,7 +132,7 @@ paths:
   /questions:
     get:
       operationId: listQuestions
-      summary: The current questionnaire (active questions only), in order. Signed-in people only.
+      summary: "The current questionnaire (active questions only), in order. Signed-in people only."
       tags: [questions]
       responses:
         "200":
@@ -143,10 +143,92 @@ paths:
                 $ref: "#/components/schemas/QuestionList"
         "401":
           $ref: "#/components/responses/SignedOut"
+  /questionnaire:
+    get:
+      operationId: getQuestionnaire
+      summary: "The patient's questionnaire: the questions asked of them, their answers, progress and any safety stop. Patients only."
+      tags: [questionnaire]
+      responses:
+        "200":
+          description: The current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionnaireState"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+  /questionnaire/answers/{questionId}:
+    put:
+      operationId: answerQuestion
+      summary: "Save one answer (an empty optional answer clears it). Patients only."
+      tags: [questionnaire]
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerRequest"
+      responses:
+        "200":
+          description: Saved. Returns the new state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionnaireState"
+        "400":
+          description: "The answer doesn't fit the question. The message says how to fix it."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Not asked for this person, or a safety stop is open."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /questionnaire/finish:
+    post:
+      operationId: finishQuestionnaire
+      summary: "Finish once every question asked has an answer and no safety stop is open. Patients only."
+      tags: [questionnaire]
+      responses:
+        "200":
+          description: Finished. Returns the new state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionnaireState"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "409":
+          description: "A safety stop is open, or the questionnaire isn't ready."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/questions/import:
     post:
       operationId: importQuestions
-      summary: Check the Questions sheet (as CSV) and publish it as the next version. Admins only. Nothing is published unless every row passes.
+      summary: "Check the Questions sheet (as CSV) and publish it as the next version. Admins only. Nothing is published unless every row passes."
       tags: [questions]
       requestBody:
         required: true
@@ -168,7 +250,7 @@ paths:
         "403":
           $ref: "#/components/responses/NotAllowed"
         "422":
-          description: Not published. errors lists every row and column to fix.
+          description: "Not published. errors lists every row and column to fix."
           content:
             application/json:
               schema:
@@ -935,6 +1017,50 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Question"
+    AnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          description: "The answer. Its shape depends on the question's answer type."
+    QuestionnaireState:
+      type: object
+      additionalProperties: false
+      required: [version, questions, answers, progress, stop, done]
+      properties:
+        version:
+          type: [integer, "null"]
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+        answers:
+          type: object
+          additionalProperties: true
+        progress:
+          type: object
+          additionalProperties: false
+          required: [answered, total, minutesLeft]
+          properties:
+            answered:
+              type: integer
+            total:
+              type: integer
+            minutesLeft:
+              type: integer
+        stop:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [questionId, kind]
+          properties:
+            questionId:
+              type: string
+            kind:
+              type: string
+              enum: [urgent_call, call_112, review_before_exercise, alert]
+        done:
+          type: boolean
     Question:
       type: object
       additionalProperties: false
