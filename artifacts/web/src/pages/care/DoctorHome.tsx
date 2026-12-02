@@ -40,6 +40,12 @@ export function DoctorHome({ me }: { me: Me }) {
               Open the calendar
             </Link>
           </Card>
+          <Card title="Clinic patients">
+            <p className="text-sm text-ink-soft">Everyone at the clinic, with new patients and safety flags.</p>
+            <Link href="/clinic" className="mt-2 inline-block text-brand-700 underline">
+              Open the clinic list
+            </Link>
+          </Card>
           <LibraryLink />
         </div>
       </div>

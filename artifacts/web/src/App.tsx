@@ -22,6 +22,7 @@ import { SecuritySteps } from "./components/onboarding/SecuritySteps.tsx";
 import { permissionsDone } from "./lib/permissions.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
+import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
 import { useState, type ReactNode } from "react";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
@@ -94,6 +95,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {staff && <Route path="/patients/:id">{(p) => <PatientPage me={user} patientId={p.id} />}</Route>}
       {staff && <Route path="/sessions/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}
       {staff && <Route path="/calendar">{<CalendarPage me={user} />}</Route>}
+      {staff && <Route path="/clinic">{<ClinicPatientsPage me={user} />}</Route>}
       {staff && <Route path="/hours">{<HoursPage me={user} />}</Route>}
       {user.role === "admin" && <Route path="/activity">{<ActivityPage me={user} />}</Route>}
       {user.role === "admin" && <Route path="/accounts">{<AdminHome me={user} />}</Route>}

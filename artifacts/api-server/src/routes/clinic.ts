@@ -1,0 +1,109 @@
+import { AddClinicPatientBody, ListClinicPatientsResponse } from "@kynex/api-zod";
+import { getDb, schema } from "@kynex/db";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { Router } from "express";
+import { requireRole, type SignedInUser } from "../auth/sessions.ts";
+
+const { safetyFlags, users } = schema;
+
+export const clinicRouter = Router();
+
+type Stage = "profile" | "questionnaire" | "ready";
+
+/** Where a patient is on their signup journey. Centre patients skip the questionnaire. */
+function stageOf(row: { profileSavedAt: Date | null; origin: string; questionnaireDoneAt: Date | null }): Stage {
+  if (!row.profileSavedAt) return "profile";
+  if (row.origin === "direct" && !row.questionnaireDoneAt) return "questionnaire";
+  return "ready";
+}
+
+/** Every patient at this clinic, with their stage and any safety flags the clinic hasn't acknowledged yet. */
+clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const { db } = await getDb();
+  const rows = await db
+    .select({
+      id: users.id,
+      displayName: users.displayName,
+      mobile: users.mobile,
+      origin: users.origin,
+      profileSavedAt: users.profileSavedAt,
+      questionnaireDoneAt: users.questionnaireDoneAt,
+    })
+    .from(users)
+    .where(and(eq(users.clinicId, req.user!.clinicId), eq(users.role, "patient")))
+    .orderBy(asc(users.displayName));
+
+  const ids = rows.map((r) => r.id);
+  const flags = ids.length
+    ? await db
+        .select()
+        .from(safetyFlags)
+        .where(and(inArray(safetyFlags.userId, ids), isNull(safetyFlags.acknowledgedAt)))
+        .orderBy(asc(safetyFlags.createdAt))
+    : [];
+  const byUser = new Map<string, typeof flags>();
+  for (const f of flags) byUser.set(f.userId, [...(byUser.get(f.userId) ?? []), f]);
+
+  const patients = rows.map((r) => ({
+    id: r.id,
+    displayName: r.displayName,
+    mobile: r.mobile,
+    origin: r.origin === "centre" ? ("centre" as const) : ("direct" as const),
+    stage: stageOf(r),
+    openFlags: (byUser.get(r.id) ?? []).map((f) => ({
+      id: f.id,
+      kind: f.kind,
+      questionId: f.questionId,
+      stopped: f.stopped === 1,
+      createdAt: f.createdAt.toISOString(),
+    })),
+  }));
+  // Flagged patients first, then by stage so the ones needing the next step are near the top.
+  const order: Record<Stage, number> = { questionnaire: 0, profile: 1, ready: 2 };
+  patients.sort((a, b) => Number(b.openFlags.length > 0) - Number(a.openFlags.length > 0) || order[a.stage] - order[b.stage]);
+  res.json(ListClinicPatientsResponse.parse({ patients }));
+});
+
+/** A physio adds a patient who will be seen at a centre. They skip the questionnaire. */
+clinicRouter.post("/clinic/patients", requireRole("clinician", "admin"), async (req, res) => {
+  const parsed = AddClinicPatientBody.safeParse(req.body);
+  if (!parsed.success) return void res.status(400).json({ error: "Enter a mobile number with its country code, and the patient's name." });
+  const { db } = await getDb();
+  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.mobile, parsed.data.mobile)).limit(1);
+  if (existing) return void res.status(409).json({ error: "That mobile number already has a Kynex account." });
+  const [created] = await db
+    .insert(users)
+    .values({
+      mobile: parsed.data.mobile,
+      clinicId: req.user!.clinicId,
+      role: "patient",
+      origin: "centre",
+      displayName: parsed.data.displayName.trim(),
+    })
+    .returning({ id: users.id });
+  res.status(201).json({
+    id: created!.id,
+    displayName: parsed.data.displayName.trim(),
+    mobile: parsed.data.mobile,
+    origin: "centre",
+    stage: "profile",
+    openFlags: [],
+  });
+});
+
+/** The clinic has spoken to the patient about a flag. A stop clears and the patient can go on. */
+clinicRouter.post("/clinic/safety-flags/:flagId/acknowledge", requireRole("clinician", "admin"), async (req, res) => {
+  const flagId = String(req.params.flagId);
+  const { db } = await getDb();
+  const [flag] = await db
+    .select({ id: safetyFlags.id, clinicId: safetyFlags.clinicId })
+    .from(safetyFlags)
+    .where(eq(safetyFlags.id, flagId))
+    .limit(1);
+  if (!flag || flag.clinicId !== (req.user as SignedInUser).clinicId) {
+    return void res.status(404).json({ error: "No such safety flag at your clinic." });
+  }
+  await db.update(safetyFlags).set({ acknowledgedAt: new Date() }).where(eq(safetyFlags.id, flagId));
+  res.status(204).end();
+});

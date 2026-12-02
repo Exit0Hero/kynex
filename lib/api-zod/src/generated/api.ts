@@ -291,6 +291,66 @@ export const ImportQuestionsResponse = zod.object({
 
 
 /**
+ * @summary Every patient at this clinic, with their stage and open safety flags. Clinicians and admins.
+ */
+export const ListClinicPatientsResponse = zod.object({
+  "patients": zod.array(zod.object({
+  "id": zod.uuid(),
+  "displayName": zod.string(),
+  "mobile": zod.string().nullable(),
+  "origin": zod.enum(['direct', 'centre']),
+  "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
+  "openFlags": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert']),
+  "questionId": zod.string(),
+  "stopped": zod.boolean().describe('true means the questionnaire has stopped until this is acknowledged.'),
+  "createdAt": zod.iso.datetime({"offset":true})
+}))
+}))
+})
+
+
+/**
+ * @summary Add a patient who will be seen at a centre. They skip the questionnaire. Clinicians and admins.
+ */
+export const addClinicPatientBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+export const addClinicPatientBodyDisplayNameMax = 80;
+
+
+
+export const AddClinicPatientBody = zod.object({
+  "mobile": zod.string().regex(addClinicPatientBodyMobileRegExp),
+  "displayName": zod.string().min(1).max(addClinicPatientBodyDisplayNameMax)
+})
+
+export const AddClinicPatientResponse = zod.object({
+  "id": zod.uuid(),
+  "displayName": zod.string(),
+  "mobile": zod.string().nullable(),
+  "origin": zod.enum(['direct', 'centre']),
+  "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
+  "openFlags": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert']),
+  "questionId": zod.string(),
+  "stopped": zod.boolean().describe('true means the questionnaire has stopped until this is acknowledged.'),
+  "createdAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary The clinic has spoken to the patient about a safety flag. A stop clears and the patient can go on.
+ */
+export const AcknowledgeSafetyFlagParams = zod.object({
+  "flagId": zod.uuid()
+})
+
+export const AcknowledgeSafetyFlagResponse = zod.void()
+
+
+/**
  * @summary Record the three consent ticks at the current wording. Patients only.
  */
 export const AcceptConsentBody = zod.object({

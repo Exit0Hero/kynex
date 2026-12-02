@@ -120,6 +120,70 @@ export interface SendCodeResponse {
   resendInSeconds: number;
 }
 
+export type ClinicPatientOrigin = typeof ClinicPatientOrigin[keyof typeof ClinicPatientOrigin];
+
+
+export const ClinicPatientOrigin = {
+  direct: 'direct',
+  centre: 'centre',
+} as const;
+
+/**
+ * profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.
+ */
+export type ClinicPatientStage = typeof ClinicPatientStage[keyof typeof ClinicPatientStage];
+
+
+export const ClinicPatientStage = {
+  profile: 'profile',
+  questionnaire: 'questionnaire',
+  ready: 'ready',
+} as const;
+
+export type ClinicPatientOpenFlagsItemKind = typeof ClinicPatientOpenFlagsItemKind[keyof typeof ClinicPatientOpenFlagsItemKind];
+
+
+export const ClinicPatientOpenFlagsItemKind = {
+  urgent_call: 'urgent_call',
+  call_112: 'call_112',
+  review_before_exercise: 'review_before_exercise',
+  alert: 'alert',
+} as const;
+
+export type ClinicPatientOpenFlagsItem = {
+  id: string;
+  kind: ClinicPatientOpenFlagsItemKind;
+  questionId: string;
+  /** true means the questionnaire has stopped until this is acknowledged. */
+  stopped: boolean;
+  createdAt: string;
+};
+
+export interface ClinicPatient {
+  id: string;
+  displayName: string;
+  /** @nullable */
+  mobile: string | null;
+  origin: ClinicPatientOrigin;
+  /** profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio. */
+  stage: ClinicPatientStage;
+  openFlags: ClinicPatientOpenFlagsItem[];
+}
+
+export interface ClinicPatientList {
+  patients: ClinicPatient[];
+}
+
+export interface AddClinicPatientRequest {
+  /** @pattern ^\+[1-9][0-9]{7,14}$ */
+  mobile: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  displayName: string;
+}
+
 export type Language = typeof Language[keyof typeof Language];
 
 
@@ -2641,6 +2705,359 @@ export const useImportQuestions = <TError = InvalidResponse | SignedOutResponse 
         TContext
       > => {
       return useMutation(getImportQuestionsMutationOptions(options), queryClient);
+    }
+
+export type listClinicPatientsResponse200 = {
+  data: ClinicPatientList
+  status: 200
+}
+
+export type listClinicPatientsResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type listClinicPatientsResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type listClinicPatientsResponseSuccess = (listClinicPatientsResponse200) & {
+  headers: Headers;
+};
+export type listClinicPatientsResponseError = (listClinicPatientsResponse401 | listClinicPatientsResponse403) & {
+  headers: Headers;
+};
+
+export type listClinicPatientsResponse = (listClinicPatientsResponseSuccess | listClinicPatientsResponseError)
+
+export const getListClinicPatientsUrl = () => {
+
+
+
+
+  return `/api/clinic/patients`
+}
+
+/**
+ * @summary Every patient at this clinic, with their stage and open safety flags. Clinicians and admins.
+ */
+export const listClinicPatients = async ( options?: RequestInit): Promise<listClinicPatientsResponse> => {
+
+  const res = await fetch(getListClinicPatientsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listClinicPatientsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listClinicPatientsResponse
+}
+
+
+
+
+
+export const getListClinicPatientsQueryKey = () => {
+    return [
+    `/api/clinic/patients`
+    ] as const;
+    }
+
+
+export const getListClinicPatientsQueryOptions = <TData = Awaited<ReturnType<typeof listClinicPatients>>, TError = SignedOutResponse | NotAllowedResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClinicPatients>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListClinicPatientsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listClinicPatients>>> = ({ signal }) => listClinicPatients({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listClinicPatients>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListClinicPatientsQueryResult = NonNullable<Awaited<ReturnType<typeof listClinicPatients>>>
+export type ListClinicPatientsQueryError = SignedOutResponse | NotAllowedResponse
+
+
+/** @summary Every patient at this clinic, with their stage and open safety flags. Clinicians and admins. */
+export function useListClinicPatients<TData = Awaited<ReturnType<typeof listClinicPatients>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClinicPatients>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClinicPatients>>,
+          TError,
+          Awaited<ReturnType<typeof listClinicPatients>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Every patient at this clinic, with their stage and open safety flags. Clinicians and admins. */
+export function useListClinicPatients<TData = Awaited<ReturnType<typeof listClinicPatients>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClinicPatients>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClinicPatients>>,
+          TError,
+          Awaited<ReturnType<typeof listClinicPatients>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Every patient at this clinic, with their stage and open safety flags. Clinicians and admins. */
+export function useListClinicPatients<TData = Awaited<ReturnType<typeof listClinicPatients>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClinicPatients>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Every patient at this clinic, with their stage and open safety flags. Clinicians and admins. */
+export function useListClinicPatients<TData = Awaited<ReturnType<typeof listClinicPatients>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClinicPatients>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListClinicPatientsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type addClinicPatientResponse201 = {
+  data: ClinicPatient
+  status: 201
+}
+
+export type addClinicPatientResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type addClinicPatientResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type addClinicPatientResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type addClinicPatientResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type addClinicPatientResponseSuccess = (addClinicPatientResponse201) & {
+  headers: Headers;
+};
+export type addClinicPatientResponseError = (addClinicPatientResponse400 | addClinicPatientResponse401 | addClinicPatientResponse403 | addClinicPatientResponse409) & {
+  headers: Headers;
+};
+
+export type addClinicPatientResponse = (addClinicPatientResponseSuccess | addClinicPatientResponseError)
+
+export const getAddClinicPatientUrl = () => {
+
+
+
+
+  return `/api/clinic/patients`
+}
+
+/**
+ * @summary Add a patient who will be seen at a centre. They skip the questionnaire. Clinicians and admins.
+ */
+export const addClinicPatient = async (addClinicPatientRequest: AddClinicPatientRequest, options?: RequestInit): Promise<addClinicPatientResponse> => {
+
+  const res = await fetch(getAddClinicPatientUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(addClinicPatientRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addClinicPatientResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as addClinicPatientResponse
+}
+
+
+
+
+
+export const getAddClinicPatientMutationKey = () => ['addClinicPatient'] as const;
+
+export const getAddClinicPatientMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addClinicPatient>>, TError,AddClinicPatientMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof addClinicPatient>>, TError,AddClinicPatientMutationVariables, TContext> => {
+
+const mutationKey = getAddClinicPatientMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addClinicPatient>>, AddClinicPatientMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addClinicPatient(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddClinicPatientMutationResult = NonNullable<Awaited<ReturnType<typeof addClinicPatient>>>
+    export type AddClinicPatientMutationBody = AddClinicPatientRequest
+    export type AddClinicPatientMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | Error
+    export type AddClinicPatientMutationVariables = {data: AddClinicPatientRequest}
+
+    /** @summary Add a patient who will be seen at a centre. They skip the questionnaire. Clinicians and admins. */
+export const useAddClinicPatient = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addClinicPatient>>, TError,AddClinicPatientMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addClinicPatient>>,
+        TError,
+        AddClinicPatientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddClinicPatientMutationOptions(options), queryClient);
+    }
+
+export type acknowledgeSafetyFlagResponse204 = {
+  data: void
+  status: 204
+}
+
+export type acknowledgeSafetyFlagResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type acknowledgeSafetyFlagResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type acknowledgeSafetyFlagResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type acknowledgeSafetyFlagResponseSuccess = (acknowledgeSafetyFlagResponse204) & {
+  headers: Headers;
+};
+export type acknowledgeSafetyFlagResponseError = (acknowledgeSafetyFlagResponse401 | acknowledgeSafetyFlagResponse403 | acknowledgeSafetyFlagResponse404) & {
+  headers: Headers;
+};
+
+export type acknowledgeSafetyFlagResponse = (acknowledgeSafetyFlagResponseSuccess | acknowledgeSafetyFlagResponseError)
+
+export const getAcknowledgeSafetyFlagUrl = (flagId: string,) => {
+
+
+
+
+  return `/api/clinic/safety-flags/${flagId}/acknowledge`
+}
+
+/**
+ * @summary The clinic has spoken to the patient about a safety flag. A stop clears and the patient can go on.
+ */
+export const acknowledgeSafetyFlag = async (flagId: string, options?: RequestInit): Promise<acknowledgeSafetyFlagResponse> => {
+
+  const res = await fetch(getAcknowledgeSafetyFlagUrl(flagId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: acknowledgeSafetyFlagResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as acknowledgeSafetyFlagResponse
+}
+
+
+
+
+
+export const getAcknowledgeSafetyFlagMutationKey = () => ['acknowledgeSafetyFlag'] as const;
+
+export const getAcknowledgeSafetyFlagMutationOptions = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeSafetyFlag>>, TError,AcknowledgeSafetyFlagMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof acknowledgeSafetyFlag>>, TError,AcknowledgeSafetyFlagMutationVariables, TContext> => {
+
+const mutationKey = getAcknowledgeSafetyFlagMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acknowledgeSafetyFlag>>, AcknowledgeSafetyFlagMutationVariables> = (props) => {
+          const {flagId} = props ?? {};
+
+          return  acknowledgeSafetyFlag(flagId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcknowledgeSafetyFlagMutationResult = NonNullable<Awaited<ReturnType<typeof acknowledgeSafetyFlag>>>
+
+    export type AcknowledgeSafetyFlagMutationError = SignedOutResponse | NotAllowedResponse | NotFoundResponse
+    export type AcknowledgeSafetyFlagMutationVariables = {flagId: string}
+
+    /** @summary The clinic has spoken to the patient about a safety flag. A stop clears and the patient can go on. */
+export const useAcknowledgeSafetyFlag = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeSafetyFlag>>, TError,AcknowledgeSafetyFlagMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acknowledgeSafetyFlag>>,
+        TError,
+        AcknowledgeSafetyFlagMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcknowledgeSafetyFlagMutationOptions(options), queryClient);
     }
 
 export type acceptConsentResponse200 = {

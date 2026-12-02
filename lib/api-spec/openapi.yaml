@@ -255,6 +255,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ImportQuestionsReport"
+  /clinic/patients:
+    get:
+      operationId: listClinicPatients
+      summary: Every patient at this clinic, with their stage and open safety flags. Clinicians and admins.
+      tags: [clinic]
+      responses:
+        "200":
+          description: The patients, flagged first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicPatientList"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+    post:
+      operationId: addClinicPatient
+      summary: Add a patient who will be seen at a centre. They skip the questionnaire. Clinicians and admins.
+      tags: [clinic]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddClinicPatientRequest"
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicPatient"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "409":
+          description: That mobile number already has an account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /clinic/safety-flags/{flagId}/acknowledge:
+    post:
+      operationId: acknowledgeSafetyFlag
+      summary: The clinic has spoken to the patient about a safety flag. A stop clears and the patient can go on.
+      tags: [clinic]
+      parameters:
+        - name: flagId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Acknowledged.
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /me/consent:
     post:
       operationId: acceptConsent
@@ -1003,6 +1069,67 @@ components:
         resendInSeconds:
           type: integer
           minimum: 0
+    ClinicPatientList:
+      type: object
+      additionalProperties: false
+      required: [patients]
+      properties:
+        patients:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClinicPatient"
+    ClinicPatient:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, mobile, origin, stage, openFlags]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        mobile:
+          type: [string, "null"]
+        origin:
+          type: string
+          enum: [direct, centre]
+        stage:
+          type: string
+          enum: [profile, questionnaire, ready]
+          description: "profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio."
+        openFlags:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, kind, questionId, stopped, createdAt]
+            properties:
+              id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum: [urgent_call, call_112, review_before_exercise, alert]
+              questionId:
+                type: string
+              stopped:
+                type: boolean
+                description: "true means the questionnaire has stopped until this is acknowledged."
+              createdAt:
+                type: string
+                format: date-time
+    AddClinicPatientRequest:
+      type: object
+      additionalProperties: false
+      required: [mobile, displayName]
+      properties:
+        mobile:
+          type: string
+          pattern: '^\+[1-9][0-9]{7,14}$'
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
     Language:
       type: string
       enum: [en, hi]
