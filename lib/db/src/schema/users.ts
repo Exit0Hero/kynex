@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { date, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { clinics } from "./clinics.ts";
 
 /** Roles, checked by the API (text column, not a Postgres enum, so adding one needs no migration). */
@@ -24,6 +24,14 @@ export const users = pgTable(
     /** Wrong passwords in a row; 5 locks the account for 15 minutes. */
     failedSignIns: integer("failed_sign_ins").notNull().default(0),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    /** Patients: profile from the signup journey (empty until saved). */
+    dateOfBirth: date("date_of_birth", { mode: "string" }),
+    gender: text("gender"),
+    city: text("city"),
+    /** en or hi for now; other launch languages come with their translations. */
+    language: text("language").notNull().default("en"),
+    /** When the profile step was saved. Empty means the profile is still to do. */
+    profileSavedAt: timestamp("profile_saved_at", { withTimezone: true }),
     lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
     /** When the account was created or last reset by an admin to start the journey again. */
     freshSince: timestamp("fresh_since", { withTimezone: true }).notNull().defaultNow(),

@@ -120,6 +120,49 @@ export interface SendCodeResponse {
   resendInSeconds: number;
 }
 
+export type Language = typeof Language[keyof typeof Language];
+
+
+export const Language = {
+  en: 'en',
+  hi: 'hi',
+} as const;
+
+export type ProfileRequestGender = typeof ProfileRequestGender[keyof typeof ProfileRequestGender];
+
+
+export const ProfileRequestGender = {
+  female: 'female',
+  male: 'male',
+  other: 'other',
+  prefer_not_to_say: 'prefer_not_to_say',
+} as const;
+
+export interface ProfileRequest {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  displayName: string;
+  dateOfBirth: string;
+  gender: ProfileRequestGender;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  city: string;
+  language: Language;
+}
+
+export const ConsentRequestValue = {
+  terms: true,
+  /** I'll give accurate health details. */
+  healthDetails: true,
+  /** Kynex may use my exercise videos and progress data to improve Kynex. */
+  improveKynex: true,
+} as const;
+export type ConsentRequest = typeof ConsentRequestValue;
+
 export interface TooSoon {
   error: string;
   /** @minimum 0 */
@@ -138,7 +181,35 @@ export interface Clinic {
   name: string;
 }
 
+/**
+ * @nullable
+ */
+export type MeGender = typeof MeGender[keyof typeof MeGender] | null;
+
+
+export const MeGender = {
+  female: 'female',
+  male: 'male',
+  other: 'other',
+  prefer_not_to_say: 'prefer_not_to_say',
+} as const;
+
+export type MeOnboarding = {
+  /** Patients: all three consent ticks given at the current wording. */
+  consented: boolean;
+  /** Patients: the profile step has been saved. */
+  profileDone: boolean;
+};
+
 export interface Me {
+  language: Language;
+  /** @nullable */
+  dateOfBirth: string | null;
+  /** @nullable */
+  gender: MeGender;
+  /** @nullable */
+  city: string | null;
+  onboarding: MeOnboarding;
   id: string;
   /**
      * Staff only. Patients have no email.
@@ -1869,6 +1940,222 @@ export const useVerifySignInCode = <TError = InvalidResponse | Error | Locked,
         TContext
       > => {
       return useMutation(getVerifySignInCodeMutationOptions(options), queryClient);
+    }
+
+export type acceptConsentResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type acceptConsentResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type acceptConsentResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type acceptConsentResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type acceptConsentResponseSuccess = (acceptConsentResponse200) & {
+  headers: Headers;
+};
+export type acceptConsentResponseError = (acceptConsentResponse400 | acceptConsentResponse401 | acceptConsentResponse403) & {
+  headers: Headers;
+};
+
+export type acceptConsentResponse = (acceptConsentResponseSuccess | acceptConsentResponseError)
+
+export const getAcceptConsentUrl = () => {
+
+
+
+
+  return `/api/me/consent`
+}
+
+/**
+ * @summary Record the three consent ticks at the current wording. Patients only.
+ */
+export const acceptConsent = async (consentRequest: ConsentRequest, options?: RequestInit): Promise<acceptConsentResponse> => {
+
+  const res = await fetch(getAcceptConsentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(consentRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: acceptConsentResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as acceptConsentResponse
+}
+
+
+
+
+
+export const getAcceptConsentMutationKey = () => ['acceptConsent'] as const;
+
+export const getAcceptConsentMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptConsent>>, TError,AcceptConsentMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptConsent>>, TError,AcceptConsentMutationVariables, TContext> => {
+
+const mutationKey = getAcceptConsentMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptConsent>>, AcceptConsentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  acceptConsent(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptConsentMutationResult = NonNullable<Awaited<ReturnType<typeof acceptConsent>>>
+    export type AcceptConsentMutationBody = ConsentRequest
+    export type AcceptConsentMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse
+    export type AcceptConsentMutationVariables = {data: ConsentRequest}
+
+    /** @summary Record the three consent ticks at the current wording. Patients only. */
+export const useAcceptConsent = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptConsent>>, TError,AcceptConsentMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptConsent>>,
+        TError,
+        AcceptConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptConsentMutationOptions(options), queryClient);
+    }
+
+export type saveProfileResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type saveProfileResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type saveProfileResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type saveProfileResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type saveProfileResponseSuccess = (saveProfileResponse200) & {
+  headers: Headers;
+};
+export type saveProfileResponseError = (saveProfileResponse400 | saveProfileResponse401 | saveProfileResponse403) & {
+  headers: Headers;
+};
+
+export type saveProfileResponse = (saveProfileResponseSuccess | saveProfileResponseError)
+
+export const getSaveProfileUrl = () => {
+
+
+
+
+  return `/api/me/profile`
+}
+
+/**
+ * @summary Save the signup profile (name, date of birth, gender, city, language). Patients only.
+ */
+export const saveProfile = async (profileRequest: ProfileRequest, options?: RequestInit): Promise<saveProfileResponse> => {
+
+  const res = await fetch(getSaveProfileUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profileRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: saveProfileResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as saveProfileResponse
+}
+
+
+
+
+
+export const getSaveProfileMutationKey = () => ['saveProfile'] as const;
+
+export const getSaveProfileMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProfile>>, TError,SaveProfileMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof saveProfile>>, TError,SaveProfileMutationVariables, TContext> => {
+
+const mutationKey = getSaveProfileMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveProfile>>, SaveProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveProfile(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveProfileMutationResult = NonNullable<Awaited<ReturnType<typeof saveProfile>>>
+    export type SaveProfileMutationBody = ProfileRequest
+    export type SaveProfileMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse
+    export type SaveProfileMutationVariables = {data: ProfileRequest}
+
+    /** @summary Save the signup profile (name, date of birth, gender, city, language). Patients only. */
+export const useSaveProfile = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProfile>>, TError,SaveProfileMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveProfile>>,
+        TError,
+        SaveProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveProfileMutationOptions(options), queryClient);
     }
 
 export type signOutResponse204 = {

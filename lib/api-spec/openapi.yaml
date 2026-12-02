@@ -129,6 +129,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Locked"
+  /me/consent:
+    post:
+      operationId: acceptConsent
+      summary: Record the three consent ticks at the current wording. Patients only.
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsentRequest"
+      responses:
+        "200":
+          description: Recorded. Returns the signed-in person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+  /me/profile:
+    put:
+      operationId: saveProfile
+      summary: Save the signup profile (name, date of birth, gender, city, language). Patients only.
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileRequest"
+      responses:
+        "200":
+          description: Saved. Returns the signed-in person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
   /auth/sign-out:
     post:
       operationId: signOut
@@ -813,6 +861,46 @@ components:
         resendInSeconds:
           type: integer
           minimum: 0
+    Language:
+      type: string
+      enum: [en, hi]
+    ProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName, dateOfBirth, gender, city, language]
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [female, male, other, prefer_not_to_say]
+        city:
+          type: string
+          minLength: 1
+          maxLength: 80
+        language:
+          $ref: "#/components/schemas/Language"
+    ConsentRequest:
+      type: object
+      additionalProperties: false
+      required: [terms, healthDetails, improveKynex]
+      properties:
+        terms:
+          type: boolean
+          const: true
+        healthDetails:
+          type: boolean
+          const: true
+          description: "I'll give accurate health details."
+        improveKynex:
+          type: boolean
+          const: true
+          description: "Kynex may use my exercise videos and progress data to improve Kynex."
     TooSoon:
       type: object
       additionalProperties: false
@@ -847,8 +935,29 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, mobile, displayName, role, clinic, freshSince]
+      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, onboarding]
       properties:
+        language:
+          $ref: "#/components/schemas/Language"
+        dateOfBirth:
+          type: [string, "null"]
+          format: date
+        gender:
+          type: [string, "null"]
+          enum: [female, male, other, prefer_not_to_say, null]
+        city:
+          type: [string, "null"]
+        onboarding:
+          type: object
+          additionalProperties: false
+          required: [consented, profileDone]
+          properties:
+            consented:
+              type: boolean
+              description: "Patients: all three consent ticks given at the current wording."
+            profileDone:
+              type: boolean
+              description: "Patients: the profile step has been saved."
         id:
           type: string
           format: uuid

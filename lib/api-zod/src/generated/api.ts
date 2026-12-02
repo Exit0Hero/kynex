@@ -43,6 +43,14 @@ export const SignInBody = zod.object({
 })
 
 export const SignInResponse = zod.object({
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
   "id": zod.uuid(),
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
@@ -89,6 +97,84 @@ export const VerifySignInCodeBody = zod.object({
 })
 
 export const VerifySignInCodeResponse = zod.object({
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
+  "id": zod.uuid(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
+  "displayName": zod.string(),
+  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "clinic": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+}),
+  "freshSince": zod.iso.datetime({"offset":true}).describe('When this account was created or last reset to start the journey again.')
+})
+
+
+/**
+ * @summary Record the three consent ticks at the current wording. Patients only.
+ */
+export const AcceptConsentBody = zod.object({
+  "terms": zod.literal(true),
+  "healthDetails": zod.literal(true).describe('I\'ll give accurate health details.'),
+  "improveKynex": zod.literal(true).describe('Kynex may use my exercise videos and progress data to improve Kynex.')
+})
+
+export const AcceptConsentResponse = zod.object({
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
+  "id": zod.uuid(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
+  "displayName": zod.string(),
+  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "clinic": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+}),
+  "freshSince": zod.iso.datetime({"offset":true}).describe('When this account was created or last reset to start the journey again.')
+})
+
+
+/**
+ * @summary Save the signup profile (name, date of birth, gender, city, language). Patients only.
+ */
+export const saveProfileBodyDisplayNameMax = 80;
+
+export const saveProfileBodyCityMax = 80;
+
+
+
+export const SaveProfileBody = zod.object({
+  "displayName": zod.string().min(1).max(saveProfileBodyDisplayNameMax),
+  "dateOfBirth": zod.iso.date(),
+  "gender": zod.enum(['female', 'male', 'other', 'prefer_not_to_say']),
+  "city": zod.string().min(1).max(saveProfileBodyCityMax),
+  "language": zod.enum(['en', 'hi'])
+})
+
+export const SaveProfileResponse = zod.object({
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
   "id": zod.uuid(),
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
@@ -112,6 +198,14 @@ export const SignOutResponse = zod.void()
  * @summary Who is signed in on this device?
  */
 export const GetMeResponse = zod.object({
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
   "id": zod.uuid(),
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),

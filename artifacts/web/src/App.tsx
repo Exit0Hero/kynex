@@ -15,6 +15,8 @@ import { PatientVisits } from "./pages/patient/PatientVisits.tsx";
 import { SettingsPage } from "./pages/patient/SettingsPage.tsx";
 import { SessionPlayer } from "./pages/patient/SessionPlayer.tsx";
 import { PatientHome } from "./pages/PatientHome.tsx";
+import { ConsentPage } from "./pages/onboarding/ConsentPage.tsx";
+import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
@@ -52,6 +54,9 @@ function SignedInArea() {
   const user = me.data.data;
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
+  // Signup steps for patients: consent, then the profile, then their home page.
+  if (patient && !user.onboarding.consented) return <ConsentPage />;
+  if (patient && !user.onboarding.profileDone) return <ProfilePage />;
   return (
     <Switch>
       {staff && <Route path="/library">{<LibraryPage me={user} />}</Route>}

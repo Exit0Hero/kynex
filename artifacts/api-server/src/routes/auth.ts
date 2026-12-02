@@ -16,6 +16,7 @@ import {
   issueCode,
   maskMobile,
 } from "../auth/sign-in-codes.ts";
+import { hasFullConsent } from "../auth/consent.ts";
 import { CLINIC_NAME } from "../auth/test-accounts.ts";
 import { endSession, requireRole, startSession, type SignedInUser } from "../auth/sessions.ts";
 
@@ -81,7 +82,7 @@ authRouter.post("/auth/sign-in", signInLimit, async (req, res) => {
     .set({ failedSignIns: 0, lockedUntil: null, lastSignInAt: new Date(), updatedAt: new Date() })
     .where(eq(users.id, account.id));
   await startSession(res, account);
-  res.json(SignInResponse.parse(toMe({ ...account, clinicName: user.clinicName, sessionId: "" })));
+  res.json(SignInResponse.parse(await toMe({ ...account, clinicName: user.clinicName, sessionId: "" })));
 });
 
 /** Patients: send a one-time code by SMS to their mobile number. */
@@ -171,7 +172,7 @@ authRouter.post("/auth/code/verify", signInLimit, async (req, res) => {
     .set({ lastSignInAt: new Date(), updatedAt: new Date() })
     .where(eq(users.id, account.user.id));
   await startSession(res, account.user);
-  res.json(SignInResponse.parse(toMe({ ...account.user, clinicName: account.clinicName, sessionId: "" })));
+  res.json(SignInResponse.parse(await toMe({ ...account.user, clinicName: account.clinicName, sessionId: "" })));
 });
 
 authRouter.post("/auth/sign-out", async (req, res) => {
@@ -179,9 +180,9 @@ authRouter.post("/auth/sign-out", async (req, res) => {
   res.status(204).end();
 });
 
-authRouter.get("/auth/me", requireRole(), (req, res) => {
+authRouter.get("/auth/me", requireRole(), async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.json(GetMeResponse.parse(toMe(req.user!)));
+  res.json(GetMeResponse.parse(await toMe(req.user!)));
 });
 
 function lockedBody(lockedUntil: Date) {
@@ -191,7 +192,14 @@ function lockedBody(lockedUntil: Date) {
   };
 }
 
-function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?: string }) {
+/** The signed-in person as the app sees them, with what they still have to do (consent, profile). */
+export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?: string }) {
+  const { db } = await getDb();
+  const [profile] = await db
+    .select({ dateOfBirth: users.dateOfBirth, gender: users.gender, city: users.city, language: users.language, profileSavedAt: users.profileSavedAt })
+    .from(users)
+    .where(eq(users.id, user.id));
+  const patient = user.role === "patient";
   return {
     id: user.id,
     email: user.email ?? null,
@@ -200,5 +208,14 @@ function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?: string }) {
     role: user.role,
     clinic: { id: user.clinicId, name: user.clinicName },
     freshSince: user.freshSince.toISOString(),
+    language: (profile?.language === "hi" ? "hi" : "en") as "en" | "hi",
+    dateOfBirth: profile?.dateOfBirth ?? null,
+    gender: (profile?.gender as "female" | "male" | "other" | "prefer_not_to_say" | undefined) ?? null,
+    city: profile?.city ?? null,
+    // Staff never see the signup steps.
+    onboarding: {
+      consented: patient ? await hasFullConsent(user.id) : true,
+      profileDone: patient ? !!profile?.profileSavedAt : true,
+    },
   };
 }
