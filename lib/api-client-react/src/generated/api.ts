@@ -105,6 +105,34 @@ export interface SignInRequest {
   password: string;
 }
 
+export interface SendCodeRequest {
+  /**
+     * Mobile number in international form, for example +919876543210.
+     * @pattern ^\+[1-9][0-9]{7,14}$
+     */
+  mobile: string;
+}
+
+export interface SendCodeResponse {
+  /** The number with all but the last 4 digits hidden, for "We sent a code to ...". */
+  maskedMobile: string;
+  /** @minimum 0 */
+  resendInSeconds: number;
+}
+
+export interface TooSoon {
+  error: string;
+  /** @minimum 0 */
+  resendInSeconds?: number;
+}
+
+export interface VerifyCodeRequest {
+  /** @pattern ^\+[1-9][0-9]{7,14}$ */
+  mobile: string;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+}
+
 export interface Clinic {
   id: string;
   name: string;
@@ -112,7 +140,16 @@ export interface Clinic {
 
 export interface Me {
   id: string;
-  email: string;
+  /**
+     * Staff only. Patients have no email.
+     * @nullable
+     */
+  email: string | null;
+  /**
+     * Patients only. Mobile number in international form.
+     * @nullable
+     */
+  mobile: string | null;
   displayName: string;
   role: Role;
   clinic: Clinic;
@@ -122,7 +159,10 @@ export interface Me {
 
 export interface AdminUser {
   id: string;
-  email: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  mobile: string | null;
   displayName: string;
   role: Role;
   freshSince: string;
@@ -1608,6 +1648,227 @@ export const useSignIn = <TError = InvalidResponse | Error | Locked,
         TContext
       > => {
       return useMutation(getSignInMutationOptions(options), queryClient);
+    }
+
+export type requestSignInCodeResponse202 = {
+  data: SendCodeResponse
+  status: 202
+}
+
+export type requestSignInCodeResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type requestSignInCodeResponse423 = {
+  data: Locked
+  status: 423
+}
+
+export type requestSignInCodeResponse429 = {
+  data: TooSoon
+  status: 429
+}
+
+export type requestSignInCodeResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type requestSignInCodeResponseSuccess = (requestSignInCodeResponse202) & {
+  headers: Headers;
+};
+export type requestSignInCodeResponseError = (requestSignInCodeResponse400 | requestSignInCodeResponse423 | requestSignInCodeResponse429 | requestSignInCodeResponse503) & {
+  headers: Headers;
+};
+
+export type requestSignInCodeResponse = (requestSignInCodeResponseSuccess | requestSignInCodeResponseError)
+
+export const getRequestSignInCodeUrl = () => {
+
+
+
+
+  return `/api/auth/code`
+}
+
+/**
+ * @summary Send a one-time sign-in code by SMS to a mobile number (patients). Test numbers get a fixed code.
+ */
+export const requestSignInCode = async (sendCodeRequest: SendCodeRequest, options?: RequestInit): Promise<requestSignInCodeResponse> => {
+
+  const res = await fetch(getRequestSignInCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendCodeRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: requestSignInCodeResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as requestSignInCodeResponse
+}
+
+
+
+
+
+export const getRequestSignInCodeMutationKey = () => ['requestSignInCode'] as const;
+
+export const getRequestSignInCodeMutationOptions = <TError = InvalidResponse | Locked | TooSoon | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSignInCode>>, TError,RequestSignInCodeMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof requestSignInCode>>, TError,RequestSignInCodeMutationVariables, TContext> => {
+
+const mutationKey = getRequestSignInCodeMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestSignInCode>>, RequestSignInCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestSignInCode(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestSignInCodeMutationResult = NonNullable<Awaited<ReturnType<typeof requestSignInCode>>>
+    export type RequestSignInCodeMutationBody = SendCodeRequest
+    export type RequestSignInCodeMutationError = InvalidResponse | Locked | TooSoon | Error
+    export type RequestSignInCodeMutationVariables = {data: SendCodeRequest}
+
+    /** @summary Send a one-time sign-in code by SMS to a mobile number (patients). Test numbers get a fixed code. */
+export const useRequestSignInCode = <TError = InvalidResponse | Locked | TooSoon | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSignInCode>>, TError,RequestSignInCodeMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestSignInCode>>,
+        TError,
+        RequestSignInCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestSignInCodeMutationOptions(options), queryClient);
+    }
+
+export type verifySignInCodeResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type verifySignInCodeResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type verifySignInCodeResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type verifySignInCodeResponse423 = {
+  data: Locked
+  status: 423
+}
+
+export type verifySignInCodeResponseSuccess = (verifySignInCodeResponse200) & {
+  headers: Headers;
+};
+export type verifySignInCodeResponseError = (verifySignInCodeResponse400 | verifySignInCodeResponse401 | verifySignInCodeResponse423) & {
+  headers: Headers;
+};
+
+export type verifySignInCodeResponse = (verifySignInCodeResponseSuccess | verifySignInCodeResponseError)
+
+export const getVerifySignInCodeUrl = () => {
+
+
+
+
+  return `/api/auth/code/verify`
+}
+
+/**
+ * @summary Check the one-time code. Signs the patient in and creates their account the first time. Sets the session cookie.
+ */
+export const verifySignInCode = async (verifyCodeRequest: VerifyCodeRequest, options?: RequestInit): Promise<verifySignInCodeResponse> => {
+
+  const res = await fetch(getVerifySignInCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(verifyCodeRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: verifySignInCodeResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as verifySignInCodeResponse
+}
+
+
+
+
+
+export const getVerifySignInCodeMutationKey = () => ['verifySignInCode'] as const;
+
+export const getVerifySignInCodeMutationOptions = <TError = InvalidResponse | Error | Locked,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifySignInCode>>, TError,VerifySignInCodeMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof verifySignInCode>>, TError,VerifySignInCodeMutationVariables, TContext> => {
+
+const mutationKey = getVerifySignInCodeMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifySignInCode>>, VerifySignInCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  verifySignInCode(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifySignInCodeMutationResult = NonNullable<Awaited<ReturnType<typeof verifySignInCode>>>
+    export type VerifySignInCodeMutationBody = VerifyCodeRequest
+    export type VerifySignInCodeMutationError = InvalidResponse | Error | Locked
+    export type VerifySignInCodeMutationVariables = {data: VerifyCodeRequest}
+
+    /** @summary Check the one-time code. Signs the patient in and creates their account the first time. Sets the session cookie. */
+export const useVerifySignInCode = <TError = InvalidResponse | Error | Locked,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifySignInCode>>, TError,VerifySignInCodeMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof verifySignInCode>>,
+        TError,
+        VerifySignInCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVerifySignInCodeMutationOptions(options), queryClient);
     }
 
 export type signOutResponse204 = {

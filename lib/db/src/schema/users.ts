@@ -13,12 +13,14 @@ export const users = pgTable(
     clinicId: uuid("clinic_id")
       .notNull()
       .references(() => clinics.id),
-    /** Always stored lower-case. */
-    email: text("email").notNull().unique(),
+    /** Staff sign in with email; patients sign in with their mobile number (email stays empty). Always stored lower-case. */
+    email: text("email").unique(),
+    /** Patients: mobile number in E.164 form (+919876543210). Unique when set. */
+    mobile: text("mobile").unique(),
     displayName: text("display_name").notNull(),
     role: text("role").$type<UserRole>().notNull(),
-    /** scrypt hash: "scrypt$<salt>$<hash>" (never the password itself). */
-    passwordHash: text("password_hash").notNull(),
+    /** scrypt hash: "scrypt$<salt>$<hash>" (never the password itself). Empty for mobile-only patients. */
+    passwordHash: text("password_hash"),
     /** Wrong passwords in a row; 5 locks the account for 15 minutes. */
     failedSignIns: integer("failed_sign_ins").notNull().default(0),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),

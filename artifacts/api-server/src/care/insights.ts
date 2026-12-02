@@ -188,7 +188,7 @@ export async function patientRows(viewer: SignedInUser) {
     const row: PatientRowDto = {
       id: p.id,
       displayName: p.displayName,
-      email: p.email,
+      email: p.email ?? "", // patients who sign in by mobile have no email yet (clinic list shows mobile in PR 8)
       clinicianName: p.clinicianName ?? null,
       hasPlan: !!i.plan,
       exercises: i.plan?.items.length ?? 0,

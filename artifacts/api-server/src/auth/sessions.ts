@@ -23,7 +23,10 @@ export interface SignedInUser {
   id: string;
   clinicId: string;
   clinicName: string;
-  email: string;
+  /** Staff only. */
+  email: string | null;
+  /** Patients only. */
+  mobile: string | null;
   displayName: string;
   role: UserRole;
   freshSince: Date;
@@ -83,6 +86,7 @@ export const loadUser: RequestHandler = async (req, _res, next) => {
         clinicId: users.clinicId,
         clinicName: clinics.name,
         email: users.email,
+        mobile: users.mobile,
         displayName: users.displayName,
         role: users.role,
         freshSince: users.freshSince,

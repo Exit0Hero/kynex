@@ -7,6 +7,7 @@ delete process.env.DATABASE_URL;
 process.env.LOCAL_DB_DIR = "memory://";
 const PASSWORD = "test-password-123";
 process.env.DEMO_PASSWORD = PASSWORD;
+process.env.TEST_SIGN_IN_CODE = "482915";
 
 const { createApp } = await import("../src/app.ts");
 const { prepareDatabase } = await import("../src/setup.ts");
@@ -26,12 +27,18 @@ before(async () => {
   await new Promise<void>((resolve) => server.once("listening", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   close = () => server.close();
+  // Staff sign in with a password; the patient asks for a test code first.
   for (const who of ["admin", "clinician1", "patient1"]) {
-    const res = await fetch(`${base}/api/auth/sign-in`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: `${who}@kynex.test`, password: PASSWORD }),
-    });
+    if (who === "patient1") {
+      await fetch(`${base}/api/auth/code`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mobile: "+919999900001" }) });
+    }
+    const res = who === "patient1"
+      ? await fetch(`${base}/api/auth/code/verify`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mobile: "+919999900001", code: "482915" }) })
+      : await fetch(`${base}/api/auth/sign-in`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: `${who}@kynex.test`, password: PASSWORD }),
+        });
     cookies[who] = (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   }
 });

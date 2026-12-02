@@ -4,7 +4,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { Router } from "express";
 import { requireRole } from "../auth/sessions.ts";
 
-const { activity, appointments, loginSessions, patientNotes, prescriptions, sessions, symptomReports, users, waitlist } = schema;
+const { activity, appointments, loginSessions, patientNotes, signInCodes, prescriptions, sessions, symptomReports, users, waitlist } = schema;
 
 export const adminRouter = Router();
 adminRouter.use("/admin", requireRole("admin"));
@@ -12,6 +12,7 @@ adminRouter.use("/admin", requireRole("admin"));
 const columns = {
   id: users.id,
   email: users.email,
+  mobile: users.mobile,
   displayName: users.displayName,
   role: users.role,
   freshSince: users.freshSince,
@@ -55,6 +56,9 @@ adminRouter.post("/admin/users/:userId/reset", async (req, res) => {
   // Sign the account out on every device, and (for a patient) clear their journey: plan, sessions and
   // results, symptom reports, notes, visits, waiting list and activity. The doctor stays assigned.
   await db.delete(loginSessions).where(eq(loginSessions.userId, row.id));
+  // A patient who signs in by code also gets their mobile number unlocked and any old codes cleared.
+  const [mobileRow] = await db.select({ mobile: users.mobile }).from(users).where(eq(users.id, row.id));
+  if (mobileRow?.mobile) await db.delete(signInCodes).where(eq(signInCodes.mobile, mobileRow.mobile));
   if (row.role === "patient") {
     for (const table of [prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
       await db.delete(table).where(eq(table.patientId, row.id));

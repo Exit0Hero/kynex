@@ -7,6 +7,7 @@
 // - status-like fields are text checked by the API, not Postgres enums
 export * from "./clinics.ts";
 export * from "./login-sessions.ts";
+export * from "./sign-in-codes.ts";
 export * from "./users.ts";
 export * from "./exercises.ts";
 export * from "./care.ts";

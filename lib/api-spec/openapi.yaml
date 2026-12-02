@@ -59,6 +59,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Locked"
+  /auth/code:
+    post:
+      operationId: requestSignInCode
+      summary: Send a one-time sign-in code by SMS to a mobile number (patients). Test numbers get a fixed code.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendCodeRequest"
+      responses:
+        "202":
+          description: Code sent. Ask again after resendInSeconds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendCodeResponse"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "423":
+          description: Too many wrong codes for this number; locked for a while.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Locked"
+        "429":
+          description: A code was sent less than 30 seconds ago (resendInSeconds says when), or too many codes were asked for in an hour.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TooSoon"
+        "503":
+          description: Codes can't be sent yet (SMS is not set up on this server).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/code/verify:
+    post:
+      operationId: verifySignInCode
+      summary: Check the one-time code. Signs the patient in and creates their account the first time. Sets the session cookie.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          description: The code is wrong, used or expired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "423":
+          description: Five wrong codes; this number is locked for 15 minutes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Locked"
   /auth/sign-out:
     post:
       operationId: signOut
@@ -723,6 +793,47 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+    SendCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [mobile]
+      properties:
+        mobile:
+          type: string
+          description: Mobile number in international form, for example +919876543210.
+          pattern: '^\+[1-9][0-9]{7,14}$'
+    SendCodeResponse:
+      type: object
+      additionalProperties: false
+      required: [maskedMobile, resendInSeconds]
+      properties:
+        maskedMobile:
+          type: string
+          description: The number with all but the last 4 digits hidden, for "We sent a code to ...".
+        resendInSeconds:
+          type: integer
+          minimum: 0
+    TooSoon:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+        resendInSeconds:
+          type: integer
+          minimum: 0
+    VerifyCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [mobile, code]
+      properties:
+        mobile:
+          type: string
+          pattern: '^\+[1-9][0-9]{7,14}$'
+        code:
+          type: string
+          pattern: "^[0-9]{6}$"
     Clinic:
       type: object
       additionalProperties: false
@@ -736,13 +847,17 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, displayName, role, clinic, freshSince]
+      required: [id, email, mobile, displayName, role, clinic, freshSince]
       properties:
         id:
           type: string
           format: uuid
         email:
-          type: string
+          type: [string, "null"]
+          description: Staff only. Patients have no email.
+        mobile:
+          type: [string, "null"]
+          description: Patients only. Mobile number in international form.
         displayName:
           type: string
         role:
@@ -756,13 +871,15 @@ components:
     AdminUser:
       type: object
       additionalProperties: false
-      required: [id, email, displayName, role, freshSince, lastSignInAt, lockedUntil]
+      required: [id, email, mobile, displayName, role, freshSince, lastSignInAt, lockedUntil]
       properties:
         id:
           type: string
           format: uuid
         email:
-          type: string
+          type: [string, "null"]
+        mobile:
+          type: [string, "null"]
         displayName:
           type: string
         role:

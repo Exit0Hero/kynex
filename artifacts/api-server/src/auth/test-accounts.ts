@@ -12,11 +12,12 @@ export const MIN_DEMO_PASSWORD_LENGTH = 10;
  * all sharing the password in the DEMO_PASSWORD secret. Each starts empty.
  * The demo has one doctor and two patients (decided 23 Nov 2026).
  */
-export const TEST_ACCOUNTS: { email: string; displayName: string; role: UserRole }[] = [
+/** Test patients sign in with these fictional numbers and the TEST_SIGN_IN_CODE secret (no SMS is sent). */
+export const TEST_ACCOUNTS: { email: string; displayName: string; role: UserRole; mobile?: string }[] = [
   { email: "admin@kynex.test", displayName: "Admin", role: "admin" },
   { email: "clinician1@kynex.test", displayName: "Doctor One", role: "clinician" },
-  { email: "patient1@kynex.test", displayName: "Patient One", role: "patient" },
-  { email: "patient2@kynex.test", displayName: "Patient Two", role: "patient" },
+  { email: "patient1@kynex.test", displayName: "Patient One", role: "patient", mobile: "+919999900001" },
+  { email: "patient2@kynex.test", displayName: "Patient Two", role: "patient", mobile: "+919999900002" },
 ];
 
 /** Visit types offered (drafts, QI Spine can change them). */
@@ -58,8 +59,11 @@ export async function ensureTestAccounts(password: string | undefined): Promise<
       await db.insert(users).values({ ...account, clinicId: clinic.id, passwordHash: await hashPassword(password) });
       continue;
     }
-    if (!(await verifyPassword(password, existing.passwordHash))) {
+    if (!existing.passwordHash || !(await verifyPassword(password, existing.passwordHash))) {
       await db.update(users).set({ passwordHash: await hashPassword(password), updatedAt: new Date() }).where(eq(users.id, existing.id));
+    }
+    if (account.mobile) {
+      await db.update(users).set({ mobile: account.mobile, updatedAt: new Date() }).where(eq(users.id, existing.id));
     }
     if (existing.displayName !== account.displayName) {
       await db.update(users).set({ displayName: account.displayName, updatedAt: new Date() }).where(eq(users.id, existing.id));

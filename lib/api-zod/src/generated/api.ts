@@ -44,7 +44,54 @@ export const SignInBody = zod.object({
 
 export const SignInResponse = zod.object({
   "id": zod.uuid(),
-  "email": zod.string(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
+  "displayName": zod.string(),
+  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "clinic": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+}),
+  "freshSince": zod.iso.datetime({"offset":true}).describe('When this account was created or last reset to start the journey again.')
+})
+
+
+/**
+ * @summary Send a one-time sign-in code by SMS to a mobile number (patients). Test numbers get a fixed code.
+ */
+export const requestSignInCodeBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+
+
+export const RequestSignInCodeBody = zod.object({
+  "mobile": zod.string().regex(requestSignInCodeBodyMobileRegExp).describe('Mobile number in international form, for example +919876543210.')
+})
+
+export const requestSignInCodeResponseResendInSecondsMin = 0;
+
+
+
+export const RequestSignInCodeResponse = zod.object({
+  "maskedMobile": zod.string().describe('The number with all but the last 4 digits hidden, for "We sent a code to ...".'),
+  "resendInSeconds": zod.int().min(requestSignInCodeResponseResendInSecondsMin)
+})
+
+
+/**
+ * @summary Check the one-time code. Signs the patient in and creates their account the first time. Sets the session cookie.
+ */
+export const verifySignInCodeBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+export const verifySignInCodeBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const VerifySignInCodeBody = zod.object({
+  "mobile": zod.string().regex(verifySignInCodeBodyMobileRegExp),
+  "code": zod.string().regex(verifySignInCodeBodyCodeRegExp)
+})
+
+export const VerifySignInCodeResponse = zod.object({
+  "id": zod.uuid(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
   "role": zod.enum(['patient', 'clinician', 'admin']),
   "clinic": zod.object({
@@ -66,7 +113,8 @@ export const SignOutResponse = zod.void()
  */
 export const GetMeResponse = zod.object({
   "id": zod.uuid(),
-  "email": zod.string(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
   "role": zod.enum(['patient', 'clinician', 'admin']),
   "clinic": zod.object({
@@ -83,7 +131,8 @@ export const GetMeResponse = zod.object({
 export const ListUsersResponse = zod.object({
   "users": zod.array(zod.object({
   "id": zod.uuid(),
-  "email": zod.string(),
+  "email": zod.string().nullable(),
+  "mobile": zod.string().nullable(),
   "displayName": zod.string(),
   "role": zod.enum(['patient', 'clinician', 'admin']),
   "freshSince": zod.iso.datetime({"offset":true}),
@@ -102,7 +151,8 @@ export const ResetUserParams = zod.object({
 
 export const ResetUserResponse = zod.object({
   "id": zod.uuid(),
-  "email": zod.string(),
+  "email": zod.string().nullable(),
+  "mobile": zod.string().nullable(),
   "displayName": zod.string(),
   "role": zod.enum(['patient', 'clinician', 'admin']),
   "freshSince": zod.iso.datetime({"offset":true}),

@@ -1,28 +1,44 @@
-import { GetMeResponse, SignInBody, SignInResponse } from "@kynex/api-zod";
+import { GetMeResponse, RequestSignInCodeBody, SignInBody, SignInResponse, VerifySignInCodeBody } from "@kynex/api-zod";
 import { getDb, schema } from "@kynex/db";
 import { eq, sql } from "drizzle-orm";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { DUMMY_HASH, verifyPassword } from "../auth/passwords.ts";
+import {
+  CODE_LOCK_MINUTES,
+  CodesNotReadyError,
+  LockedError,
+  MAX_WRONG_CODES,
+  TooManyCodesError,
+  TooSoonError,
+  activeCode,
+  hashCode,
+  issueCode,
+  maskMobile,
+} from "../auth/sign-in-codes.ts";
+import { CLINIC_NAME } from "../auth/test-accounts.ts";
 import { endSession, requireRole, startSession, type SignedInUser } from "../auth/sessions.ts";
 
-const { clinics, users } = schema;
+const { clinics, signInCodes, users } = schema;
 
 export const MAX_WRONG_PASSWORDS = 5;
 export const LOCK_MINUTES = 15;
 const WRONG = "Email or password is wrong.";
+const WRONG_CODE = "That code is wrong or has expired. Ask for a new one.";
 
 export const authRouter = Router();
 
 // On top of the per-account lock: at most 20 sign-in attempts per 15 minutes from one network address.
+// SIGN_IN_LIMIT is only changed by the test suite, which signs in many times in a few seconds.
 const signInLimit = rateLimit({
   windowMs: 15 * 60_000,
-  limit: 20,
+  limit: Number(process.env.SIGN_IN_LIMIT ?? 20),
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "Too many sign-in attempts from this network. Please wait 15 minutes." },
 });
 
+/** Staff sign in with email and password. Patients can't use this; they sign in with a code. */
 authRouter.post("/auth/sign-in", signInLimit, async (req, res) => {
   const parsed = SignInBody.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: "Enter your email and password." });
@@ -36,7 +52,7 @@ authRouter.post("/auth/sign-in", signInLimit, async (req, res) => {
     .where(eq(users.email, email))
     .limit(1);
 
-  if (!user) {
+  if (!user || user.user.role === "patient" || !user.user.passwordHash) {
     await verifyPassword(parsed.data.password, DUMMY_HASH); // same delay as a real check
     return void res.status(401).json({ error: WRONG });
   }
@@ -45,7 +61,7 @@ authRouter.post("/auth/sign-in", signInLimit, async (req, res) => {
     return void res.status(423).json(lockedBody(account.lockedUntil));
   }
 
-  if (!(await verifyPassword(parsed.data.password, account.passwordHash))) {
+  if (!(await verifyPassword(parsed.data.password, account.passwordHash ?? DUMMY_HASH))) {
     // Count the miss in the database itself, so two attempts at once can't both slip through.
     const [after] = await db
       .update(users)
@@ -65,11 +81,97 @@ authRouter.post("/auth/sign-in", signInLimit, async (req, res) => {
     .set({ failedSignIns: 0, lockedUntil: null, lastSignInAt: new Date(), updatedAt: new Date() })
     .where(eq(users.id, account.id));
   await startSession(res, account);
-  res.json(
-    SignInResponse.parse(
-      toMe({ ...account, clinicName: user.clinicName, sessionId: "" }),
-    ),
-  );
+  res.json(SignInResponse.parse(toMe({ ...account, clinicName: user.clinicName, sessionId: "" })));
+});
+
+/** Patients: send a one-time code by SMS to their mobile number. */
+authRouter.post("/auth/code", signInLimit, async (req, res) => {
+  const parsed = RequestSignInCodeBody.safeParse(req.body);
+  if (!parsed.success) return void res.status(400).json({ error: "Enter a mobile number with its country code, like +91 98765 43210." });
+  const mobile = parsed.data.mobile;
+  try {
+    await issueCode(mobile);
+    res.status(202).json({ maskedMobile: maskMobile(mobile), resendInSeconds: 30 });
+  } catch (err) {
+    if (err instanceof LockedError) {
+      return void res.status(423).json(lockedBody(err.lockedUntil));
+    }
+    if (err instanceof TooSoonError) {
+      return void res.status(429).json({ error: `Wait ${err.waitSeconds} seconds before asking for another code.`, resendInSeconds: err.waitSeconds });
+    }
+    if (err instanceof TooManyCodesError) {
+      return void res.status(429).json({ error: "Too many codes asked for this number this hour. Try again later." });
+    }
+    if (err instanceof CodesNotReadyError) {
+      return void res.status(503).json({ error: "Codes can't be sent yet. Please try again later." });
+    }
+    throw err;
+  }
+});
+
+/** Patients: check the code. The first successful sign in creates the patient's account. */
+authRouter.post("/auth/code/verify", signInLimit, async (req, res) => {
+  const parsed = VerifySignInCodeBody.safeParse(req.body);
+  if (!parsed.success) return void res.status(400).json({ error: "Enter the 6-digit code." });
+  const { mobile, code } = parsed.data;
+  const { db } = await getDb();
+
+  const row = await activeCode(mobile);
+  if (!row) return void res.status(401).json({ error: WRONG_CODE });
+  if (row.lockedUntil && row.lockedUntil > new Date()) {
+    return void res.status(423).json(lockedBody(row.lockedUntil));
+  }
+
+  if (hashCode(row.id, code) !== row.codeHash) {
+    const [after] = await db
+      .update(signInCodes)
+      .set({ wrongTries: sql`${signInCodes.wrongTries} + 1` })
+      .where(eq(signInCodes.id, row.id))
+      .returning({ wrongTries: signInCodes.wrongTries });
+    if ((after?.wrongTries ?? 0) >= MAX_WRONG_CODES) {
+      const lockedUntil = new Date(Date.now() + CODE_LOCK_MINUTES * 60_000);
+      await db.update(signInCodes).set({ lockedUntil }).where(eq(signInCodes.id, row.id));
+      return void res.status(423).json(lockedBody(lockedUntil));
+    }
+    return void res.status(401).json({ error: WRONG_CODE });
+  }
+
+  // Use the code once. The condition stops two requests with the same code both getting in.
+  const used = await db
+    .update(signInCodes)
+    .set({ usedAt: new Date() })
+    .where(sql`${signInCodes.id} = ${row.id} and ${signInCodes.usedAt} is null`)
+    .returning({ id: signInCodes.id });
+  if (used.length === 0) return void res.status(401).json({ error: WRONG_CODE });
+
+  const [found] = await db
+    .select({ user: users, clinicName: clinics.name })
+    .from(users)
+    .innerJoin(clinics, eq(clinics.id, users.clinicId))
+    .where(eq(users.mobile, mobile))
+    .limit(1);
+  let account = found;
+
+  if (account && account.user.role !== "patient") {
+    // Staff don't sign in by code.
+    return void res.status(401).json({ error: WRONG_CODE });
+  }
+  if (!account) {
+    const [clinic] = await db.select({ id: clinics.id, name: clinics.name }).from(clinics).where(eq(clinics.name, CLINIC_NAME)).limit(1);
+    if (!clinic) return void res.status(503).json({ error: "Kynex isn't set up yet. Please try again later." });
+    const [created] = await db
+      .insert(users)
+      .values({ mobile, clinicId: clinic.id, role: "patient", displayName: "Patient" })
+      .returning();
+    account = { user: created!, clinicName: clinic.name };
+  }
+
+  await db
+    .update(users)
+    .set({ lastSignInAt: new Date(), updatedAt: new Date() })
+    .where(eq(users.id, account.user.id));
+  await startSession(res, account.user);
+  res.json(SignInResponse.parse(toMe({ ...account.user, clinicName: account.clinicName, sessionId: "" })));
 });
 
 authRouter.post("/auth/sign-out", async (req, res) => {
@@ -84,7 +186,7 @@ authRouter.get("/auth/me", requireRole(), (req, res) => {
 
 function lockedBody(lockedUntil: Date) {
   return {
-    error: `Too many wrong passwords. This account is locked for ${LOCK_MINUTES} minutes.`,
+    error: `Too many wrong entries. This is locked for ${LOCK_MINUTES} minutes.`,
     lockedUntil: lockedUntil.toISOString(),
   };
 }
@@ -92,7 +194,8 @@ function lockedBody(lockedUntil: Date) {
 function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?: string }) {
   return {
     id: user.id,
-    email: user.email,
+    email: user.email ?? null,
+    mobile: user.mobile ?? null,
     displayName: user.displayName,
     role: user.role,
     clinic: { id: user.clinicId, name: user.clinicName },

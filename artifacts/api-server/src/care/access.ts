@@ -8,7 +8,7 @@ export interface PatientAccess {
   id: string;
   clinicId: string;
   displayName: string;
-  email: string;
+  email: string | null;
   clinicianId: string | null;
 }
 

@@ -20,15 +20,29 @@ Everyone who can sign in.
 |---|---|---|
 | id | uuid | primary key |
 | clinic_id | uuid | → clinics.id |
-| email | text | unique, stored lower-case |
+| email | text | staff only; unique, stored lower-case. Empty for patients |
+| mobile | text | patients only; unique; E.164 (+919876543210). Empty for staff |
 | display_name | text | |
 | role | text | `patient`, `clinician` or `admin` (checked by the API) |
-| password_hash | text | `scrypt$salt$hash`; the password itself is never stored |
+| password_hash | text | staff only: `scrypt$salt$hash`; the password itself is never stored. Empty for patients |
 | failed_sign_ins | integer | wrong passwords in a row; 5 locks the account |
 | locked_until | timestamptz | set for 15 minutes after 5 wrong passwords |
 | last_sign_in_at | timestamptz | |
 | fresh_since | timestamptz | when created or last "reset to fresh" by an admin |
 | created_at, updated_at | timestamptz | |
+
+### sign_in_codes (M1b)
+One row per one-time code sent to a mobile number. Not tied to a clinic.
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | primary key |
+| mobile | text | E.164 number the code went to |
+| code_hash | text | SHA-256 of the row id and the code; the code itself is never stored |
+| wrong_tries | integer | wrong entries against this code; 5 locks the number for 15 minutes |
+| expires_at | timestamptz | 5 minutes after it was sent |
+| used_at | timestamptz | set once used, so it works only once |
+| locked_until | timestamptz | set by the fifth wrong entry |
+| created_at | timestamptz | used for the 30-second wait and the 5-an-hour limit |
 
 ### login_sessions (M1)
 One row per signed-in device. Deleting a row signs that device out.
@@ -177,6 +191,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0001 | 21 Nov 2026 | M2 | `0001_m2_exercise_library.sql` | Creates `exercises`, `clinic_exercise_settings`. Safe to re-run: skips anything already there |
 | 0002 | 23 Nov 2026 | M3-M5b | `0002_m3_m5b_care_sessions_bookings.sql` | Creates plans, sessions and results, movement tracks, symptoms, notes, activity, visit types, hours, time off, appointments, waiting list. Safe to re-run |
 | 0003 | 23 Nov 2026 | M5c | `0003_m5c_feedback.sql` | Adds patient feedback: `session_exercises.feedback_tags`, `feedback_note`, `sessions.comment`. Safe to re-run (`ADD COLUMN IF NOT EXISTS`) |
+| 0004 | 2 Dec 2026 | Sprint 1 PR 1 | `0004_m1b_mobile_sign_in.sql` | Patients sign in by mobile code: `users.mobile` (unique), `users.email` and `users.password_hash` may be empty, creates `sign_in_codes`. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).
