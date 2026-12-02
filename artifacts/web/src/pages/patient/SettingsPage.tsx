@@ -2,7 +2,7 @@ import type { Me } from "@kynex/api-client-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
-import { Card, Shell } from "../../components/Shell.tsx";
+import { Card, Shell, SignOutButton } from "../../components/Shell.tsx";
 import { Button } from "../../components/ui.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { DEFAULT_CHOICE, OPTION_COUNT, playOption, saveSoundSettings, SOUND_INFO, soundSettings } from "../../lib/sounds.ts";
@@ -76,6 +76,7 @@ export function SettingsPage({ me }: { me: Me }) {
           {en ? "Back to the clinic's sounds" : "क्लिनिक की आवाज़ों पर वापस"}
         </Button>
       </Card>
+      <SignOutButton className="btn-ghost gap-2 !text-bad disabled:opacity-50" />
     </Shell>
   );
 }
