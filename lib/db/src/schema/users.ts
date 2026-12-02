@@ -32,6 +32,12 @@ export const users = pgTable(
     language: text("language").notNull().default("en"),
     /** When the profile step was saved. Empty means the profile is still to do. */
     profileSavedAt: timestamp("profile_saved_at", { withTimezone: true }),
+    /** direct (signed up in the app) or centre (added by a physio at a centre). Centre patients skip the questionnaire. */
+    origin: text("origin").notNull().default("direct"),
+    /** When the questionnaire was finished. Empty means it is still to do. */
+    questionnaireDoneAt: timestamp("questionnaire_done_at", { withTimezone: true }),
+    /** When "Remind me later" was tapped on the dashboard sheet (hidden for a day). */
+    planPromptDismissedAt: timestamp("plan_prompt_dismissed_at", { withTimezone: true }),
     lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
     /** When the account was created or last reset by an admin to start the journey again. */
     freshSince: timestamp("fresh_since", { withTimezone: true }).notNull().defaultNow(),

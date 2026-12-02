@@ -48,6 +48,8 @@ export const SignInResponse = zod.object({
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
   "city": zod.string().nullable(),
   "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
   "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
   "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
 }),
@@ -102,6 +104,8 @@ export const VerifySignInCodeResponse = zod.object({
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
   "city": zod.string().nullable(),
   "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
   "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
   "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
 }),
@@ -133,6 +137,35 @@ export const AcceptConsentResponse = zod.object({
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
   "city": zod.string().nullable(),
   "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
+  "id": zod.uuid(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
+  "displayName": zod.string(),
+  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "clinic": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+}),
+  "freshSince": zod.iso.datetime({"offset":true}).describe('When this account was created or last reset to start the journey again.')
+})
+
+
+/**
+ * @summary Remind me later on the dashboard sheet. Hidden for 24 hours. Patients only.
+ */
+export const DismissPlanPromptResponse = zod.object({
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
   "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
   "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
 }),
@@ -172,6 +205,8 @@ export const SaveProfileResponse = zod.object({
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
   "city": zod.string().nullable(),
   "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
   "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
   "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
 }),
@@ -203,6 +238,8 @@ export const GetMeResponse = zod.object({
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
   "city": zod.string().nullable(),
   "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
   "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
   "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
 }),

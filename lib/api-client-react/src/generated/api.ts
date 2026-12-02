@@ -195,6 +195,10 @@ export const MeGender = {
 } as const;
 
 export type MeOnboarding = {
+  /** Direct patients who have not finished the questionnaire yet. */
+  questionnaireNeeded: boolean;
+  /** The dashboard sheet was dismissed in the last 24 hours. */
+  planPromptHidden: boolean;
   /** Patients: all three consent ticks given at the current wording. */
   consented: boolean;
   /** Patients: the profile step has been saved. */
@@ -2048,6 +2052,109 @@ export const useAcceptConsent = <TError = InvalidResponse | SignedOutResponse | 
         TContext
       > => {
       return useMutation(getAcceptConsentMutationOptions(options), queryClient);
+    }
+
+export type dismissPlanPromptResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type dismissPlanPromptResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type dismissPlanPromptResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type dismissPlanPromptResponseSuccess = (dismissPlanPromptResponse200) & {
+  headers: Headers;
+};
+export type dismissPlanPromptResponseError = (dismissPlanPromptResponse401 | dismissPlanPromptResponse403) & {
+  headers: Headers;
+};
+
+export type dismissPlanPromptResponse = (dismissPlanPromptResponseSuccess | dismissPlanPromptResponseError)
+
+export const getDismissPlanPromptUrl = () => {
+
+
+
+
+  return `/api/me/plan-prompt/dismiss`
+}
+
+/**
+ * @summary Remind me later on the dashboard sheet. Hidden for 24 hours. Patients only.
+ */
+export const dismissPlanPrompt = async ( options?: RequestInit): Promise<dismissPlanPromptResponse> => {
+
+  const res = await fetch(getDismissPlanPromptUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: dismissPlanPromptResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as dismissPlanPromptResponse
+}
+
+
+
+
+
+export const getDismissPlanPromptMutationKey = () => ['dismissPlanPrompt'] as const;
+
+export const getDismissPlanPromptMutationOptions = <TError = SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissPlanPrompt>>, TError,void, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissPlanPrompt>>, TError,void, TContext> => {
+
+const mutationKey = getDismissPlanPromptMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissPlanPrompt>>, void> = () => {
+
+
+          return  dismissPlanPrompt(fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissPlanPromptMutationResult = NonNullable<Awaited<ReturnType<typeof dismissPlanPrompt>>>
+
+    export type DismissPlanPromptMutationError = SignedOutResponse | NotAllowedResponse
+
+
+    /** @summary Remind me later on the dashboard sheet. Hidden for 24 hours. Patients only. */
+export const useDismissPlanPrompt = <TError = SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissPlanPrompt>>, TError,void, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissPlanPrompt>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDismissPlanPromptMutationOptions(options), queryClient);
     }
 
 export type saveProfileResponse200 = {

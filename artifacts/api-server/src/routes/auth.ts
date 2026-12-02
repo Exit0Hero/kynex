@@ -17,6 +17,9 @@ import {
   maskMobile,
 } from "../auth/sign-in-codes.ts";
 import { hasFullConsent } from "../auth/consent.ts";
+
+/** "Remind me later" hides the dashboard sheet for this many hours. */
+export const PLAN_PROMPT_HOURS = 24;
 import { CLINIC_NAME } from "../auth/test-accounts.ts";
 import { endSession, requireRole, startSession, type SignedInUser } from "../auth/sessions.ts";
 
@@ -196,7 +199,16 @@ function lockedBody(lockedUntil: Date) {
 export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?: string }) {
   const { db } = await getDb();
   const [profile] = await db
-    .select({ dateOfBirth: users.dateOfBirth, gender: users.gender, city: users.city, language: users.language, profileSavedAt: users.profileSavedAt })
+    .select({
+      dateOfBirth: users.dateOfBirth,
+      gender: users.gender,
+      city: users.city,
+      language: users.language,
+      profileSavedAt: users.profileSavedAt,
+      origin: users.origin,
+      questionnaireDoneAt: users.questionnaireDoneAt,
+      planPromptDismissedAt: users.planPromptDismissedAt,
+    })
     .from(users)
     .where(eq(users.id, user.id));
   const patient = user.role === "patient";
@@ -216,6 +228,9 @@ export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?:
     onboarding: {
       consented: patient ? await hasFullConsent(user.id) : true,
       profileDone: patient ? !!profile?.profileSavedAt : true,
+      // Direct patients see the questionnaire card; centre patients already have their details from the physio.
+      questionnaireNeeded: patient && profile?.origin === "direct" && !profile.questionnaireDoneAt,
+      planPromptHidden: patient && !!profile?.planPromptDismissedAt && Date.now() - profile.planPromptDismissedAt.getTime() < PLAN_PROMPT_HOURS * 3600_000,
     },
   };
 }

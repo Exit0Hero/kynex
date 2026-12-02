@@ -153,6 +153,22 @@ paths:
           $ref: "#/components/responses/SignedOut"
         "403":
           $ref: "#/components/responses/NotAllowed"
+  /me/plan-prompt/dismiss:
+    post:
+      operationId: dismissPlanPrompt
+      summary: Remind me later on the dashboard sheet. Hidden for 24 hours. Patients only.
+      tags: [me]
+      responses:
+        "200":
+          description: Hidden. Returns the signed-in person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
   /me/profile:
     put:
       operationId: saveProfile
@@ -950,8 +966,14 @@ components:
         onboarding:
           type: object
           additionalProperties: false
-          required: [consented, profileDone]
+          required: [consented, profileDone, questionnaireNeeded, planPromptHidden]
           properties:
+            questionnaireNeeded:
+              type: boolean
+              description: "Direct patients who have not finished the questionnaire yet."
+            planPromptHidden:
+              type: boolean
+              description: "The dashboard sheet was dismissed in the last 24 hours."
             consented:
               type: boolean
               description: "Patients: all three consent ticks given at the current wording."

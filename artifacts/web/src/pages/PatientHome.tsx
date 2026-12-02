@@ -2,6 +2,7 @@ import { getGetTodayQueryKey, useGetToday, type Me } from "@kynex/api-client-rea
 import { useState } from "react";
 import { Link } from "wouter";
 import { OfferCard } from "../components/Booking.tsx";
+import { PlanSheet } from "../components/PlanSheet.tsx";
 import { LangSwitch } from "../components/LangSwitch.tsx";
 import { Card, Shell } from "../components/Shell.tsx";
 import { Badge, Button, Loading } from "../components/ui.tsx";
@@ -20,6 +21,7 @@ export function PatientHome({ me }: { me: Me }) {
 
   return (
     <Shell me={me} title={en ? `Hello, ${me.displayName}` : `नमस्ते, ${me.displayName}`} aside={<LangSwitch />}>
+      {me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden && <PlanSheet />}
       {!t ? (
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
       ) : (

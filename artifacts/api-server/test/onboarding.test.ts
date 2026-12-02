@@ -56,7 +56,7 @@ describe("signup journey: consent and profile", () => {
   test("a new patient starts with nothing done", async () => {
     const cookie = await signInAs(NEW_PATIENT);
     const me = GetMeResponse.parse(await (await call("GET", "/auth/me", cookie)).json());
-    assert.deepEqual(me.onboarding, { consented: false, profileDone: false });
+    assert.deepEqual(me.onboarding, { consented: false, profileDone: false, questionnaireNeeded: true, planPromptHidden: false });
     assert.equal(me.language, "en");
     assert.equal(me.dateOfBirth, null);
   });
@@ -106,6 +106,17 @@ describe("signup journey: consent and profile", () => {
     assert.equal((await call("PUT", "/me/profile", cookie, { ...PROFILE, gender: "unknown" })).status, 400);
   });
 
+  test("\"Remind me later\" hides the dashboard sheet, and it comes back after a day", async () => {
+    const cookie = await signInAs(NEW_PATIENT);
+    const res = await call("POST", "/me/plan-prompt/dismiss", cookie);
+    assert.equal(res.status, 200);
+    assert.equal(GetMeResponse.parse(await res.json()).onboarding.planPromptHidden, true);
+    const { db } = await getDb();
+    await db.update(schema.users).set({ planPromptDismissedAt: new Date(Date.now() - 25 * 3600_000) }).where(eq(schema.users.mobile, NEW_PATIENT));
+    const later = GetMeResponse.parse(await (await call("GET", "/auth/me", cookie)).json());
+    assert.equal(later.onboarding.planPromptHidden, false);
+  });
+
   test("signed-out visitors can't save either step", async () => {
     assert.equal((await call("POST", "/me/consent", undefined, THREE_TICKS)).status, 401);
     assert.equal((await call("PUT", "/me/profile", undefined, PROFILE)).status, 401);
@@ -114,7 +125,7 @@ describe("signup journey: consent and profile", () => {
   test("staff don't go through signup and can't use these steps", async () => {
     const admin = await staffCookie("admin@kynex.test");
     const me = GetMeResponse.parse(await (await call("GET", "/auth/me", admin)).json());
-    assert.deepEqual(me.onboarding, { consented: true, profileDone: true });
+    assert.deepEqual(me.onboarding, { consented: true, profileDone: true, questionnaireNeeded: false, planPromptHidden: false });
     assert.equal((await call("POST", "/me/consent", admin, THREE_TICKS)).status, 403);
     assert.equal((await call("PUT", "/me/profile", admin, PROFILE)).status, 403);
   });

@@ -22,6 +22,13 @@ meRouter.post("/me/consent", requireRole("patient"), async (req, res) => {
   res.json(GetMeResponse.parse(await toMe(req.user!)));
 });
 
+/** "Remind me later" on the dashboard sheet: hidden for a day. */
+meRouter.post("/me/plan-prompt/dismiss", requireRole("patient"), async (req, res) => {
+  const { db } = await getDb();
+  await db.update(users).set({ planPromptDismissedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, req.user!.id));
+  res.json(GetMeResponse.parse(await toMe(req.user!)));
+});
+
 /** Patients save the profile: name, date of birth, gender, city and language. */
 meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
   const parsed = SaveProfileBody.safeParse(req.body);
