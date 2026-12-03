@@ -14,7 +14,7 @@ export function MyReports({ me }: { me: Me }) {
   const q = useListMySessions({ query: { queryKey: getListMySessionsQueryKey() } });
   const list = ok(q)?.sessions;
   return (
-    <Shell me={me} title={en ? "My reports" : "मेरी रिपोर्ट"} aside={<LangSwitch />}>
+    <Shell me={me} title={en ? "My reports" : "मेरी रिपोर्ट"} back={{ href: "/progress", label: en ? "Progress" : "प्रगति" }} aside={<LangSwitch />}>
       {!list ? (
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
       ) : !list.length ? (

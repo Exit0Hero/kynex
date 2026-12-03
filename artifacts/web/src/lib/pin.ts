@@ -76,6 +76,9 @@ export async function canUseBiometrics(): Promise<boolean> {
 
 export const biometricOn = () => localStorage.getItem(BIO_KEY) !== null;
 
+/** Turns fingerprint or face unlock off. The PIN stays on. */
+export const disableBiometric = () => localStorage.removeItem(BIO_KEY);
+
 /** Registers the device's fingerprint or face. Returns false if the person cancels or it isn't available. */
 export async function enableBiometric(): Promise<boolean> {
   try {

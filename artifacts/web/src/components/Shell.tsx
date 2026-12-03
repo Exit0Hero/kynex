@@ -81,7 +81,7 @@ export function Shell({
   title: string;
   subtitle?: string;
   children: ReactNode;
-  back?: { href: string; label: string };
+  back?: Back;
   aside?: ReactNode;
   /** Use the full width (dashboards on a laptop). */
   wide?: boolean;
@@ -102,7 +102,7 @@ export function Shell({
             <div className="flex items-center gap-2.5">
               {aside}
               {patient && !back && (
-                <Link href="/account" aria-label="Account" className="rounded-full">
+                <Link href="/account" aria-label="Account" data-tour="account" className="rounded-full">
                   <Avatar name={me.displayName} />
                 </Link>
               )}
@@ -116,11 +116,21 @@ export function Shell({
   );
 }
 
-function TopBar({ title, subtitle, back, right }: { title: string; subtitle?: string; back?: { href: string; label: string }; right?: ReactNode }) {
+/** Where the top-left back arrow goes: another page, or a step back within the same page. */
+export type Back = { label: string } & ({ href: string; onClick?: never } | { onClick: () => void; href?: never });
+
+const BACK_CLS = "-ml-1 grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white active:bg-cream";
+
+function TopBar({ title, subtitle, back, right }: { title: string; subtitle?: string; back?: Back; right?: ReactNode }) {
   return (
     <div className="flex min-h-14 items-center gap-3">
-      {back && (
-        <Link href={back.href} aria-label={back.label} className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white">
+      {back?.onClick && (
+        <button type="button" onClick={back.onClick} aria-label={back.label} className={BACK_CLS}>
+          <Ico name="back" />
+        </button>
+      )}
+      {back?.href && (
+        <Link href={back.href} aria-label={back.label} className={BACK_CLS}>
           <Ico name="back" />
         </Link>
       )}
@@ -147,7 +157,7 @@ function SideMenu({ me, path }: { me: Me; path: string }) {
         {NAV[me.role].map((n) => {
           const here = isHere(path, n.href);
           return (
-            <Link key={n.href} href={n.href} aria-current={here ? "page" : undefined} title={n.label} className={item(here)}>
+            <Link key={n.href} href={n.href} data-tour={n.label} aria-current={here ? "page" : undefined} title={n.label} className={item(here)}>
               <Ico name={n.icon} size={22} />
               <span className="lbl">{n.label}</span>
             </Link>
@@ -156,7 +166,7 @@ function SideMenu({ me, path }: { me: Me; path: string }) {
       </nav>
       <div className="flex-1" />
       {patient ? (
-        <Link href="/account" aria-current={isHere(path, "/account") ? "page" : undefined} title="Account" className={item(isHere(path, "/account"))}>
+        <Link href="/account" data-tour="account" aria-current={isHere(path, "/account") ? "page" : undefined} title="Account" className={item(isHere(path, "/account"))}>
           <Avatar name={me.displayName} size={30} />
           <span className="lbl">Account</span>
         </Link>
@@ -189,6 +199,7 @@ function BottomTabs({ path }: { path: string }) {
             <Link
               key={n.href}
               href={n.href}
+              data-tour={n.label}
               aria-current={here ? "page" : undefined}
               className={`flex w-[70px] flex-col items-center gap-1 text-[11.5px] font-semibold ${here ? "text-ink" : "text-ink-faint"}`}
             >

@@ -1,6 +1,9 @@
-import { getGetMeQueryKey, useSaveProfile } from "@kynex/api-client-react";
+import { getGetMeQueryKey, useSaveProfile, type Me } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useLocation } from "wouter";
+import { DateOfBirthField } from "../../components/DateWheel.tsx";
+import { Shell } from "../../components/Shell.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { Icon, Step } from "../SignIn.tsx";
 
@@ -30,14 +33,19 @@ function ageFrom(dateOfBirth: string): number | undefined {
   return age >= 0 && age < 130 ? age : undefined;
 }
 
-export function ProfilePage() {
+/**
+ * "Tell us about you": step 3 of sign-up, and later the Edit profile page from Account
+ * (`editing` is then the signed-in patient, and the form starts with their details).
+ */
+export function ProfilePage({ editing }: { editing?: Me } = {}) {
   const queryClient = useQueryClient();
-  const [, setLang] = useLang();
-  const [name, setName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [gender, setGender] = useState<Gender>();
-  const [city, setCity] = useState("");
-  const [language, setLanguage] = useState<"en" | "hi">("en");
+  const [, navigate] = useLocation();
+  const [lang, setLang] = useLang();
+  const [name, setName] = useState(editing?.displayName ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(editing?.dateOfBirth?.slice(0, 10) ?? "");
+  const [gender, setGender] = useState<Gender | undefined>(editing?.gender === "male" || editing?.gender === "female" ? editing.gender : undefined);
+  const [city, setCity] = useState(editing?.city ?? "");
+  const [language, setLanguage] = useState<"en" | "hi">(editing ? lang : "en");
   const [message, setMessage] = useState<string>();
   const save = useSaveProfile();
   const ready = name.trim() && dateOfBirth && gender && city.trim();
@@ -54,6 +62,7 @@ export function ProfilePage() {
       if (res.status === 200) {
         setLang(language); // the app reads in the language they chose
         queryClient.setQueryData(getGetMeQueryKey(), res);
+        if (editing) navigate("/account");
         return;
       }
       setMessage(res.data.error);
@@ -65,29 +74,25 @@ export function ProfilePage() {
   const label = "text-[12.5px] font-semibold text-ink-faint";
   const input = "w-full min-w-0 appearance-none bg-transparent outline-none placeholder:font-normal placeholder:text-[#a0a9b0]";
 
-  return (
-    <form onSubmit={submit}>
-      <Step
-        footer={
-          <button type="submit" disabled={!ready || save.isPending} className="btn-primary">
-            {save.isPending ? "Saving…" : "Continue"}
-          </button>
-        }
-      >
-        <div className="eyebrow">Step 3 of 4</div>
-        <h1 className="h-display text-[28px]">Tell us about you</h1>
+  const button = (
+    <button type="submit" disabled={!ready || save.isPending} className="btn-primary">
+      {save.isPending ? "Saving…" : editing ? "Save changes" : "Continue"}
+    </button>
+  );
+  // Built once per render as plain JSX (not a component), so typing never loses focus.
+  const fields = (
+    <>
         <div className="-mt-1 flex flex-col gap-2.5">
           <label className="field flex flex-col py-2.5">
             <span className={label}>Full name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required className={input} />
           </label>
-          <label className="field flex flex-col py-2.5">
-            <span className={label}>Date of birth</span>
-            <span className="flex items-center gap-2">
-              <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required className={input} />
-              {age !== undefined && <span className="shrink-0 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{age} years</span>}
-            </span>
-          </label>
+          <DateOfBirthField
+            label="Date of birth"
+            value={dateOfBirth}
+            onChange={setDateOfBirth}
+            right={age !== undefined && <span className="shrink-0 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{age} years</span>}
+          />
           <div>
             <div className="mb-1.5 ml-1 text-xs font-semibold text-ink-faint">Gender</div>
             <div className="flex rounded-full bg-cream p-1">
@@ -140,7 +145,7 @@ export function ProfilePage() {
                 </button>
               ))}
             </div>
-            <p className="ml-1 mt-2 text-xs text-ink-faint">You can change this any time in Settings.</p>
+            <p className="ml-1 mt-2 text-xs text-ink-faint">You can change this any time in Account.</p>
           </div>
         </div>
         {message && (
@@ -148,6 +153,25 @@ export function ProfilePage() {
             {message}
           </p>
         )}
+    </>
+  );
+
+  if (editing) {
+    return (
+      <form onSubmit={submit}>
+        <Shell me={editing} title="Edit profile" back={{ href: "/account", label: "Account" }}>
+          <div className="card flex flex-col gap-4 p-5">{fields}</div>
+          {button}
+        </Shell>
+      </form>
+    );
+  }
+  return (
+    <form onSubmit={submit}>
+      <Step footer={button}>
+        <div className="eyebrow">Step 3 of 4</div>
+        <h1 className="h-display text-[28px]">Tell us about you</h1>
+        {fields}
       </Step>
     </form>
   );

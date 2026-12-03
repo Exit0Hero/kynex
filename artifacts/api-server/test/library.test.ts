@@ -106,6 +106,15 @@ describe("exercise library", () => {
   });
 });
 
+describe("bundled questions", () => {
+  test("restarting with the same bundled sheet doesn't publish a new version", async () => {
+    const { db } = await getDb();
+    const rows = await db.execute(sql`select count(*)::int as n from question_sets`);
+    const n = (rows as unknown as { rows?: { n: number }[] }).rows?.[0]?.n ?? (rows as unknown as { n: number }[])[0]?.n;
+    assert.equal(n, 1, "prepareDatabase ran twice: still one question set");
+  });
+});
+
 describe("start-up on a database the host already changed", () => {
   test("tables copied in without Kynex's migration record: start-up still fills the library", async () => {
     const { db } = await getDb();

@@ -1,13 +1,11 @@
 import type { Me } from "@kynex/api-client-react";
-import { Link } from "wouter";
 import { useState } from "react";
-import { LangSwitch } from "../../components/LangSwitch.tsx";
-import { Card, Shell, SignOutButton } from "../../components/Shell.tsx";
+import { Card, Shell } from "../../components/Shell.tsx";
 import { Button } from "../../components/ui.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { DEFAULT_CHOICE, OPTION_COUNT, playOption, saveSoundSettings, SOUND_INFO, soundSettings } from "../../lib/sounds.ts";
 
-/** The patient's own settings, kept on this phone: language and the session sounds. */
+/** Session sounds, kept on this phone (opened from Account). */
 export function SettingsPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const [s, setS] = useState(soundSettings);
@@ -17,17 +15,8 @@ export function SettingsPage({ me }: { me: Me }) {
   };
   const en = lang === "en";
   return (
-    <Shell me={me} title={en ? "Settings" : "सेटिंग्स"}>
-      <Card title={en ? "App permissions" : "ऐप की अनुमतियाँ"}>
-        <p className="mt-2 text-sm text-ink-soft">{en ? "Camera, microphone, contacts and notifications." : "कैमरा, माइक्रोफ़ोन, संपर्क और सूचनाएँ।"}</p>
-        <Link href="/permissions" className="mt-2 inline-block font-semibold text-accent-600 underline underline-offset-2">{en ? "See and change" : "देखें और बदलें"}</Link>
-      </Card>
-      <Card title={en ? "Language" : "भाषा"}>
-        <div className="mt-2">
-          <LangSwitch />
-        </div>
-      </Card>
-      <Card title={en ? "Session sounds" : "सेशन की आवाज़ें"}>
+    <Shell me={me} title={en ? "Session sounds" : "सत्र की आवाज़ें"} back={{ href: "/account", label: en ? "Account" : "खाता" }}>
+      <Card title={en ? "Choose your sounds" : "अपनी आवाज़ें चुनें"}>
         <p className="mt-1 text-sm text-ink-soft">
           {en
             ? "Each sound means one thing during an exercise. Tap ▶ to hear a tone and choose the one you like. Your choices are kept on this phone."
@@ -63,7 +52,6 @@ export function SettingsPage({ me }: { me: Me }) {
                         className={`min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${on ? "border-accent-500 bg-accent-50 text-accent-700" : "border-field bg-white"}`}
                       >
                         {en ? "Tone" : "टोन"} {"ABC"[i]}
-                        {DEFAULT_CHOICE[info.id] === i ? (en ? " (clinic's pick)" : " (क्लिनिक की पसंद)") : ""}
                       </button>
                     </span>
                   );
@@ -73,10 +61,9 @@ export function SettingsPage({ me }: { me: Me }) {
           ))}
         </ul>
         <Button tone="plain" className="mt-2" onClick={() => update({ on: true, choice: { ...DEFAULT_CHOICE } })}>
-          {en ? "Back to the clinic's sounds" : "क्लिनिक की आवाज़ों पर वापस"}
+          {en ? "Reset to the default sounds" : "पहले जैसी आवाज़ें"}
         </Button>
       </Card>
-      <SignOutButton className="btn-ghost gap-2 !text-bad disabled:opacity-50" />
     </Shell>
   );
 }

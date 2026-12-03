@@ -25,7 +25,7 @@ import { Badge, Loading } from "../../components/ui.tsx";
 import { ok } from "../../lib/api.ts";
 import { dateTimeText } from "../../lib/format.ts";
 import { useLang } from "../../lib/lang.ts";
-import { hasPin } from "../../lib/pin.ts";
+import { biometricOn, hasPin } from "../../lib/pin.ts";
 import { bodyArt, doneSessions, goalStages, painSeries, streakDays } from "../../lib/progress.ts";
 import { SymptomForm } from "./SessionPlayer.tsx";
 
@@ -574,10 +574,10 @@ export function AccountPage({ me }: { me: Me }) {
   const age = ageOf(me.dateOfBirth);
   const line = [me.mobile, age !== undefined ? `${age} ${en ? "years" : "वर्ष"}` : undefined, me.city].filter(Boolean).join(" · ");
   const rows: { icon: IconName; t: string; d: string; href?: string; right?: ReactNode }[] = [
-    { icon: "user", t: en ? "Profile" : "प्रोफ़ाइल", d: [me.displayName, me.city].filter(Boolean).join(", ") },
+    { icon: "user", t: en ? "Edit profile" : "प्रोफ़ाइल बदलें", d: [me.displayName, me.city].filter(Boolean).join(", "), href: "/account/profile" },
     { icon: "globe", t: en ? "Language" : "भाषा", d: en ? "English or Hindi" : "अंग्रेज़ी या हिंदी", right: <LangSwitch /> },
     { icon: "speaker", t: en ? "Session sounds" : "सेशन की आवाज़ें", d: en ? "Rep counts and cues" : "रेप गिनती और संकेत", href: "/settings" },
-    { icon: "lock", t: en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट", d: hasPin() ? (en ? "PIN on" : "पिन चालू") : en ? "PIN off" : "पिन बंद" },
+    { icon: "lock", t: en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट", d: hasPin() ? (biometricOn() ? (en ? "PIN on · fingerprint on" : "पिन चालू · फ़िंगरप्रिंट चालू") : en ? "PIN on · fingerprint off" : "पिन चालू · फ़िंगरप्रिंट बंद") : en ? "Off" : "बंद", href: "/account/security" },
     { icon: "cam", t: en ? "App permissions" : "ऐप अनुमतियाँ", d: en ? "Camera, microphone, contacts, notifications" : "कैमरा, माइक, संपर्क, सूचनाएँ", href: "/permissions" },
     { icon: "shield", t: en ? "Privacy and consent" : "गोपनीयता और सहमति", d: en ? "Consents given at sign-up" : "साइन-अप पर दी गई सहमति", href: "/privacy" },
     { icon: "doc", t: en ? "My questionnaire" : "मेरी प्रश्नावली", d: en ? "Your answers for your physio" : "फ़िज़ियो के लिए आपके जवाब", href: "/questionnaire" },

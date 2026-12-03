@@ -28,19 +28,16 @@ export function PatientVisits({ me }: { me: Me }) {
 
   if (mode !== "list") {
     return (
-      <Shell me={me} title={moving ? `Move your visit of ${dateText(moving.startsAt)}` : mode === "book" ? "Book a visit" : "Join the waiting list"} back={{ href: "/visits", label: "Visits" }}>
+      <Shell me={me} title={moving ? `Move your visit of ${dateText(moving.startsAt)}` : mode === "book" ? "Book a visit" : "Join the waiting list"} back={{ onClick: () => (setMode("list"), setMoving(null)), label: "My visits" }}>
         <Card>
           {mode === "book" ? <BookingForm me={me} moving={moving ?? undefined} onDone={done} /> : <WaitlistForm me={me} onDone={done} />}
         </Card>
-        <Button tone="plain" onClick={() => (setMode("list"), setMoving(null))}>
-          Back
-        </Button>
       </Shell>
     );
   }
 
   return (
-    <Shell me={me} title="My visits">
+    <Shell me={me} title="My visits" back={{ href: "/care", label: "Care" }}>
       {notice && <Notice>{notice}</Notice>}
       {waiting
         .filter((w) => w.status === "offered")

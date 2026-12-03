@@ -1,5 +1,7 @@
 import type { Question } from "@kynex/api-client-react";
 import { useState } from "react";
+import { goalsForAge, WRITE_OWN } from "../../lib/goals.ts";
+import { Ico } from "../icons.tsx";
 
 /** The body areas for the body map. The 3D model comes later; for now the areas are tapped from this list. */
 export const BODY_AREAS = [
@@ -28,11 +30,14 @@ export function QuestionInput({
   value,
   onSave,
   lang,
+  age,
 }: {
   question: Question;
   value: unknown;
   onSave: (value: unknown) => void;
   lang: "en" | "hi";
+  /** The patient's age, to show the Life Goals for their age group. */
+  age?: number;
 }) {
   const type = question.answerType;
 
@@ -93,7 +98,7 @@ export function QuestionInput({
 
   if (type === "Goal picker") {
     const goal = (typeof value === "object" && value !== null ? value : {}) as { choice?: string; text?: string };
-    return <GoalPicker options={question.options} choice={goal.choice} text={goal.text} onSave={onSave} />;
+    return <GoalPicker choice={goal.choice} text={goal.text} age={age} lang={lang} onSave={onSave} />;
   }
 
   if (type === "Body map") {
@@ -189,30 +194,56 @@ function StepsInput({ steps, onSave, lang }: { steps: number | undefined; onSave
   );
 }
 
-function GoalPicker({ options, choice, text, onSave }: { options: string[]; choice?: string; text?: string; onSave: (v: unknown) => void }) {
+function GoalPicker({ choice, text, age, lang, onSave }: { choice?: string; text?: string; age?: number; lang: "en" | "hi"; onSave: (v: unknown) => void }) {
+  const goals = goalsForAge(age);
+  const [writing, setWriting] = useState(choice === WRITE_OWN);
   const [own, setOwn] = useState(text ?? "");
+  const en = lang === "en";
+  const saveOwn = () => own.trim() && onSave({ choice: WRITE_OWN, text: own.trim() });
   return (
-    <div className="flex flex-col gap-2">
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          aria-pressed={choice === o}
-          onClick={() => (o === "Write my own" ? onSave({ choice: o, text: own }) : onSave({ choice: o }))}
-          className={`${CHIP} ${on(choice === o)}`}
-        >
-          {o}
-        </button>
-      ))}
-      {choice === "Write my own" && (
-        <input
-          value={own}
-          maxLength={100}
-          onChange={(e) => setOwn(e.target.value)}
-          onBlur={() => own.trim() && onSave({ choice: "Write my own", text: own.trim() })}
-          placeholder="In your own words"
-          className="rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 outline-none focus:border-accent-500"
-        />
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5">
+        {goals.map((g) => {
+          const picked = !writing && choice === g.label;
+          return (
+            <button
+              key={g.label}
+              type="button"
+              aria-pressed={picked}
+              onClick={() => (setWriting(false), onSave({ choice: g.label }))}
+              className={`flex flex-col items-start gap-2 rounded-[20px] border-[1.5px] p-3 text-left transition-colors ${picked ? "border-accent-500 bg-[#FFF6EC]" : "border-field bg-white"}`}
+            >
+              <span className={`grid size-[38px] place-items-center rounded-xl ${picked ? "bg-accent-500 text-ink" : "bg-brand-50 text-brand-700"}`}>
+                <Ico name={g.icon} size={19} />
+              </span>
+              <span className="text-[14.5px] font-semibold leading-tight">{en ? g.label : g.hi}</span>
+              <span className="text-xs leading-snug text-ink-soft">{g.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        aria-pressed={writing}
+        onClick={() => setWriting(true)}
+        className={`${CHIP} flex items-center justify-center gap-2 ${on(writing)}`}
+      >
+        <Ico name="edit" size={16} /> {en ? "Write my own goal" : "अपना लक्ष्य लिखें"}
+      </button>
+      {writing && (
+        <label className="flex flex-col gap-1">
+          <textarea
+            autoFocus
+            rows={2}
+            value={own}
+            maxLength={100}
+            onChange={(e) => setOwn(e.target.value)}
+            onBlur={saveOwn}
+            placeholder={en ? "For example: dance at my daughter's wedding" : "जैसे: बेटी की शादी में नाचना"}
+            className="resize-none rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-[15px] outline-none focus:border-accent-500"
+          />
+          <span className="text-right text-xs text-ink-faint">{own.length}/100</span>
+        </label>
       )}
     </div>
   );

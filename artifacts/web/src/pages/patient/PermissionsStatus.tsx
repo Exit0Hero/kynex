@@ -26,7 +26,7 @@ export function PermissionsStatus({ me }: { me: Me }) {
   }
 
   return (
-    <Shell me={me} title="App permissions">
+    <Shell me={me} title="App permissions" back={{ href: "/account", label: "Account" }}>
       <p className="-mt-2 text-sm text-ink-soft">
         A feature that's off stops working until you turn it on. To turn a permission off, use your browser or phone settings.
       </p>

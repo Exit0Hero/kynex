@@ -13,6 +13,7 @@ import { Link, useLocation } from "wouter";
 import { QuestionInput } from "../../components/questionnaire/QuestionInput.tsx";
 import { ok, failed } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
+import { ageFromBirth } from "../../lib/goals.ts";
 import { Loading } from "../../components/ui.tsx";
 
 /** The questionnaire, one screen at a time. Progress is the chapter bar and "Question n of m". */
@@ -117,6 +118,12 @@ export function QuestionnairePage({ me }: { me: Me }) {
     );
   }
 
+  /** Moves between screens: clears the last screen's message and starts the new one at the top. */
+  const go = (to: number) => {
+    setMessage(undefined);
+    setScreenIndex(Math.max(0, to));
+    window.scrollTo({ top: 0 });
+  };
   const screen = screens[Math.min(screenIndex, screens.length - 1)];
   const last = screenIndex >= screens.length - 1;
   const chapter = screen?.[0]?.chapter ?? "";
@@ -128,9 +135,14 @@ export function QuestionnairePage({ me }: { me: Me }) {
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 px-5 pb-8 pt-4">
       <header className="flex flex-col gap-3">
         <div className="flex min-h-13 items-center justify-between gap-3">
-          <Link href="/" aria-label={en ? "Back to home" : "होम पर वापस"} className="grid size-10 place-items-center rounded-full border border-line bg-white">
+          <button
+            type="button"
+            onClick={() => (screenIndex === 0 ? navigate("/") : go(screenIndex - 1))}
+            aria-label={en ? "Back" : "पीछे"}
+            className="grid size-10 place-items-center rounded-full border border-line bg-white active:bg-cream"
+          >
             <Ico name="back" size={20} />
-          </Link>
+          </button>
           <div className="min-w-0 text-center">
             <p className="eyebrow !text-[11px]">
               {en ? `Chapter ${chapterPos} of ${chapterCount}` : `अध्याय ${chapterPos} / ${chapterCount}`}
@@ -168,6 +180,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
             busy={saving === question.questionId}
             lang={lang}
             firstName={me.displayName.split(" ")[0] ?? ""}
+            age={ageFromBirth(me.dateOfBirth)}
             onSave={(value) => save(question.questionId, value)}
           />
         ))}
@@ -177,14 +190,14 @@ export function QuestionnairePage({ me }: { me: Me }) {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => setScreenIndex((i) => Math.max(0, i - 1))}
+          onClick={() => go(screenIndex - 1)}
           disabled={screenIndex === 0}
           className="btn-secondary disabled:opacity-40"
         >
           {en ? "Back" : "पीछे"}
         </button>
         {!last ? (
-          <button type="button" onClick={() => setScreenIndex((i) => i + 1)} className="flex-1 btn-primary">
+          <button type="button" onClick={() => go(screenIndex + 1)} className="flex-1 btn-primary">
             {en ? "Next" : "आगे"}
           </button>
         ) : (
@@ -233,6 +246,7 @@ function QuestionBlock({
   busy,
   lang,
   firstName,
+  age,
   onSave,
 }: {
   question: Question;
@@ -240,6 +254,7 @@ function QuestionBlock({
   busy: boolean;
   lang: "en" | "hi";
   firstName: string;
+  age?: number;
   onSave: (value: unknown) => void;
 }) {
   return (
@@ -248,7 +263,7 @@ function QuestionBlock({
         {question.prompt.replace("{first_name}", firstName)}
         {question.required ? "" : <span className="ml-2 text-xs font-normal text-ink-faint">{lang === "en" ? "Optional" : "वैकल्पिक"}</span>}
       </h2>
-      <QuestionInput question={question} value={value} onSave={onSave} lang={lang} />
+      <QuestionInput question={question} value={value} onSave={onSave} lang={lang} age={age} />
     </div>
   );
 }
