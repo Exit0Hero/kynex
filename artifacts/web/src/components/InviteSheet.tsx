@@ -23,6 +23,32 @@ export function inviteMessage(invite: Invite, from: string): string {
   ].join("\n");
 }
 
+export const EMAIL_SUBJECT = "Your QI Spine exercise plan is ready on Kynex";
+
+/** The email version: a proper letter, with numbered steps, the emergency line and a sign-off. */
+export function inviteEmail(invite: Invite, from: string): string {
+  const first = invite.name.split(/\s+/)[0] ?? invite.name;
+  const until = new Date(invite.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  return [
+    `Dear ${first},`,
+    ``,
+    `${from === "QI Spine" ? "Your physio" : from} at QI Spine has set up your personal exercise plan on Kynex, QI Spine's home exercise app. Your physio will guide you through each exercise, and the app checks your form using your phone's camera.`,
+    ``,
+    `To get started:`,
+    ``,
+    `1. Open this link on your phone: ${window.location.origin}/clinic?code=${invite.code}`,
+    `2. If the link doesn't open, open Kynex, tap "Coming from a QI Spine clinic?" and enter your code: ${spaced(invite.code)}`,
+    ``,
+    `Your code works once and is valid until ${until}. If it has expired, reply to this email or call your clinic and we'll send you a new one.`,
+    ``,
+    `Kynex gives guidance, not a diagnosis. In an emergency, call 108.`,
+    ``,
+    `Warm regards,`,
+    from,
+    `QI Spine`,
+  ].join("\n");
+}
+
 /**
  * Sends the invite from the physio's own phone or computer: WhatsApp opens with the message typed in,
  * and the email app if there's an email. Automatic sending replaces this once QI Spine's
@@ -79,7 +105,7 @@ export function InviteSheet({ invite, from, onClose }: { invite: Invite; from: s
           )}
           {invite.email && (
             <a
-              href={`mailto:${invite.email}?subject=${encodeURIComponent("Your Kynex exercise plan from QI Spine")}&body=${encodeURIComponent(text)}`}
+              href={`mailto:${invite.email}?subject=${encodeURIComponent(EMAIL_SUBJECT)}&body=${encodeURIComponent(inviteEmail(invite, from))}`}
               className="btn-secondary gap-2"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
