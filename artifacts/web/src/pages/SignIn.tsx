@@ -5,7 +5,10 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 /** Phase 1 test accounts, listed so testers can pick one. Removed before real patients use Kynex. */
 const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
 /** Test patient numbers (no SMS is sent). */
-const TEST_MOBILES = ["+919999900001", "+919999900002", "+919999900003"];
+/** Demo numbers for management (99999 00011 to 00020) and the team's own (00001 to 00003). Phase 1 only. */
+const DEMO_NUMBERS = Array.from({ length: 10 }, (_, i) => `99999 000${11 + i}`);
+const TEAM_NUMBERS = ["99999 00001", "99999 00002", "99999 00003"];
+const TEST_MOBILES = [...DEMO_NUMBERS, ...TEAM_NUMBERS].map((n) => `+91${n.replace(/\s/g, "")}`);
 /** Phase 1 placeholder code for the test numbers (the server's PLACEHOLDER_TEST_CODE). Removed before go-live. */
 const TEST_CODE = "123456";
 
@@ -242,16 +245,32 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
           <WhatsAppTick />
           <Alert message={message} />
           <TestHint>
-            Test numbers:{" "}
-            {["99999 00003", "99999 00001", "99999 00002"].map((n, i) => (
-              <span key={n}>
-                {i > 0 && ", "}
-                <button type="button" className="font-bold text-accent-600 underline underline-offset-2" onClick={() => setTyped(n)}>
-                  {n}
+            <span className="block">
+              Demo numbers (tap one), code <b className="text-ink">{TEST_CODE}</b>:
+            </span>
+            <span className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              {DEMO_NUMBERS.map((n, i) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="rounded-full bg-white px-2 py-1 text-[12.5px] font-semibold text-accent-600 ring-1 ring-accent-200"
+                  onClick={() => setTyped(n)}
+                >
+                  {i + 1}. …{n.slice(-5)}
                 </button>
-              </span>
-            ))}
-            . Code <b className="text-ink">{TEST_CODE}</b>.
+              ))}
+            </span>
+            <span className="mt-2 block text-xs">
+              Team:{" "}
+              {TEAM_NUMBERS.map((n, i) => (
+                <span key={n}>
+                  {i > 0 && ", "}
+                  <button type="button" className="font-semibold text-accent-600 underline underline-offset-2" onClick={() => setTyped(n)}>
+                    {n}
+                  </button>
+                </span>
+              ))}
+            </span>
           </TestHint>
         </Step>
       </form>

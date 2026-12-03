@@ -12,6 +12,9 @@ export const MIN_DEMO_PASSWORD_LENGTH = 10;
  * all sharing the password in the DEMO_PASSWORD secret. Each starts empty.
  * The demo has one doctor and two patients (decided 23 Nov 2026).
  */
+/** Management demo numbers, +919999900011 to +919999900020. */
+export const DEMO_MOBILES = Array.from({ length: 10 }, (_, i) => `+9199999000${11 + i}`);
+
 /** Test patients sign in with these fictional numbers and the TEST_SIGN_IN_CODE secret (no SMS is sent). */
 export const TEST_ACCOUNTS: { email: string; displayName: string; role: UserRole; mobile?: string }[] = [
   { email: "admin@kynex.test", displayName: "Admin", role: "admin" },
@@ -19,6 +22,13 @@ export const TEST_ACCOUNTS: { email: string; displayName: string; role: UserRole
   { email: "patient1@kynex.test", displayName: "Patient One", role: "patient", mobile: "+919999900001" },
   { email: "patient2@kynex.test", displayName: "Patient Two", role: "patient", mobile: "+919999900002" },
   { email: "patient3@kynex.test", displayName: "Patient Three", role: "patient", mobile: "+919999900003" },
+  // Ten demo patients for management to try the app (3 Dec 2026): +91 99999 00011 to 00020.
+  ...DEMO_MOBILES.map((mobile, i) => ({
+    email: `demo${String(i + 1).padStart(2, "0")}@kynex.test`,
+    displayName: `Demo ${i + 1}`,
+    role: "patient" as const,
+    mobile,
+  })),
 ];
 
 /** Visit types offered (drafts, QI Spine can change them). */
