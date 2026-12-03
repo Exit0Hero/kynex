@@ -4,7 +4,7 @@ import { PinSetup } from "../../components/onboarding/SecuritySteps.tsx";
 import { Shell } from "../../components/Shell.tsx";
 import { Ico } from "../../components/icons.tsx";
 import { useLang } from "../../lib/lang.ts";
-import { biometricOn, canUseBiometrics, clearPin, disableBiometric, enableBiometric, hasPin, markPinDecided } from "../../lib/pin.ts";
+import { biometricOn, canUseBiometrics, disableBiometric, enableBiometric, hasPin, markPinDecided } from "../../lib/pin.ts";
 
 /** An on/off switch styled like the phone's own. */
 function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
@@ -23,7 +23,10 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on:
   );
 }
 
-/** PIN and fingerprint (from Account): turn each on or off, or change the PIN. Kept on this device. */
+/**
+ * PIN and fingerprint (from Account). Once set, the PIN stays on (it can be changed, not
+ * switched off); fingerprint or face has its own on/off switch. Kept on this device.
+ */
 export function SecurityPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
@@ -62,17 +65,13 @@ export function SecurityPage({ me }: { me: Me }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold">{en ? "Open with a PIN" : "पिन से खोलें"}</span>
-            <span className="block text-xs text-ink-soft">{pinOn ? (en ? "On · asked each time you open Kynex" : "चालू · हर बार खोलने पर") : en ? "Off" : "बंद"}</span>
+            <span className="block text-xs text-ink-soft">{pinOn ? (en ? "On · asked each time you open Kynex" : "चालू · हर बार खोलने पर") : en ? "Not set yet" : "अभी नहीं बना"}</span>
           </span>
-          <Switch
-            label={en ? "Open with a PIN" : "पिन से खोलें"}
-            on={pinOn}
-            onChange={(next) => {
-              setMessage(undefined);
-              if (next) setSettingPin(true);
-              else (clearPin(), refresh(), setMessage(en ? "PIN turned off. Fingerprint is off too, as it unlocks the PIN." : "पिन बंद। फ़िंगरप्रिंट भी बंद।"));
-            }}
-          />
+          {!pinOn && (
+            <button type="button" onClick={() => (setMessage(undefined), setSettingPin(true))} className="btn-primary !min-h-0 !px-4 !py-2 !text-sm">
+              {en ? "Set PIN" : "पिन बनाएँ"}
+            </button>
+          )}
         </div>
         {pinOn && (
           <button type="button" onClick={() => setSettingPin(true)} className="flex w-full items-center gap-3.5 border-b border-[#EFEBE2] py-3.5 text-left">

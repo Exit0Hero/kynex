@@ -37,7 +37,7 @@ ID,Order,Chapter no,Chapter,Screen (F3 group),Question (what Kynex says),Answer 
 5.3,36,5,Your body,17,How active are you most days?,Single choice,Mostly sitting | On my feet a lot | Heavy physical work,,,,Yes,,,,,Yes
 5.4,37,5,Your body,17,What kind of work do you do?,Single choice (cards),Desk | Field work | Driving | Manual work | Homemaker | Student | Retired,,,,Yes,,,,,Yes
 5.5,38,5,Your body,17,How many hours do you sit in a day?,Single choice,Under 4 | 4 to 8 | Over 8,,,,Yes,,,,,Yes
-5.6,39,5,Your body,18,What heavy things do you lift or carry often?,Multiple choice,Children | Water or gas cylinders | Heavy things at work | Nothing heavy,,,,Yes,,,,,Yes
+5.6,39,5,Your body,18,What heavy things do you lift or carry often?,Multiple choice,Children | Water or gas cylinders | Heavy things at work | Nothing heavy,,,,Yes,,,,Turned off 3 Dec 2026.,No
 5.7,40,5,Your body,18,How many days a week do you exercise?,Single choice,None | 1 to 2 | 3 to 4 | 5 or more,,,,Yes,,,,,Yes
 5.8,41,5,Your body,19,How many steps do you walk a day?,Steps: link app or type,Link Google Fit | Link Apple Health | Enter a number,0,50000,steps,No,,,,Or type a rough number.,Yes
 5.9,42,5,Your body,19,Can you walk for 15 minutes without stopping?,Single choice,Yes | With difficulty | No,,,,Yes,,,,,Yes
