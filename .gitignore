@@ -23,3 +23,12 @@ artifacts/web/public/zz-*
 docs/previews/*.mp4
 docs/previews/*.jpg
 docs/previews/voices/
+
+# Working plan drafts and mockup builds kept on this computer only (3 Dec 2026)
+__pycache__/
+docs/plan/complete/
+docs/plan/test-days/
+docs/plan/Kynex-Launch-Plan-Report-v3-January.pdf
+docs/plan/build/build_report_v3.py
+docs/plan/build/plan_data_v3.py
+docs/plan/report/kynex-launch-plan-report-v3.html
