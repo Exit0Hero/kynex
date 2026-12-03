@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
 import { DateOfBirthField } from "../../components/DateWheel.tsx";
+import { PlaceInput } from "../../components/PlaceField.tsx";
 import { Shell } from "../../components/Shell.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { Icon, Step } from "../SignIn.tsx";
@@ -113,15 +114,7 @@ export function ProfilePage({ editing }: { editing?: Me } = {}) {
             <span className={label}>Where do you live?</span>
             <span className="flex items-center gap-2">
               <Icon d={PIN} size={18} className="shrink-0 text-accent-600" />
-              <input
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                maxLength={80}
-                autoComplete="address-level2"
-                required
-                placeholder="Your city"
-                className={input}
-              />
+              <PlaceInput value={city} onChange={setCity} placeholder="Your city or area" className={input} />
             </span>
           </label>
           <div>

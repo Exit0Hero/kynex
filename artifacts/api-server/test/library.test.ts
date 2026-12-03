@@ -106,6 +106,17 @@ describe("exercise library", () => {
   });
 });
 
+describe("place suggestions", () => {
+  test("signed-in patients only, and a clear answer while no Google key is set", async () => {
+    delete process.env.GOOGLE_MAPS_API_KEY;
+    assert.equal((await get("/places/autocomplete?q=Pune")).status, 401);
+    assert.equal((await get("/places/autocomplete?q=Pune", "clinician1")).status, 403);
+    const res = await get("/places/autocomplete?q=Pune", "patient1");
+    assert.equal(res.status, 503);
+    assert.match(((await res.json()) as { error: string }).error, /set up/);
+  });
+});
+
 describe("bundled questions", () => {
   test("restarting with the same bundled sheet doesn't publish a new version", async () => {
     const { db } = await getDb();
