@@ -16,9 +16,10 @@ type Row = { main: string; key: string; district: string; districtKey: string; s
 
 let rows: Row[] | null | undefined; // undefined = not loaded yet; null = no file
 
-const SUFFIX = /\s+(b\.?\s?o|s\.?\s?o|h\.?\s?o|g\.?\s?p\.?\s?o|e\.?\s?d\.?\s?o)\.?$/i;
+// The post-office type and anything after it: "Vashi S.O (Thane)", "Nehru Road SO Mumbai", "Vashind E.D.".
+const SUFFIX = /\s+(?:(?:[bshpg]\.\s?[op]|g\.p\.o|e\.d)\.?|[BSHP]O|GPO|ED|EDSO|EDBO|NDSO)(?=$|[\s(.,]).*$/i;
 const title = (s: string) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(\-/.])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : s);
-const clean = (s: string) => title(s.trim().replace(/\s+/g, " "));
+const clean = (s: string) => (/^(na|n\/a|null|-)?$/i.test(s.trim()) ? "" : title(s.trim().replace(/\s+/g, " ")));
 
 /** Splits one CSV line, allowing quoted cells with commas. */
 function cells(line: string): string[] {
@@ -59,7 +60,7 @@ export function parseDirectory(text: string): Row[] {
     const main = clean((c[iOffice] ?? "").replace(SUFFIX, ""));
     const district = clean(c[iDistrict] ?? "");
     const state = clean(c[iState] ?? "");
-    if (!main || seen.has(`${main}|${pin}`)) continue;
+    if (!main || (!district && !state) || seen.has(`${main}|${pin}`)) continue;
     seen.add(`${main}|${pin}`);
     out.push({ main, key: main.toLowerCase(), district, districtKey: district.toLowerCase(), state, pin });
   }
@@ -76,12 +77,11 @@ async function load(): Promise<Row[] | null> {
   return rows;
 }
 
-const toPlace = (r: Row): Place => ({
-  id: `${r.main}|${r.pin}`,
-  main: r.main,
-  secondary: `${r.district}, ${r.state} ${r.pin}`,
-  label: `${r.main}, ${r.district}, ${r.state} ${r.pin}`,
-});
+const toPlace = (r: Row): Place => {
+  const where = [r.district, r.state].filter(Boolean).join(", ");
+  const secondary = where ? `${where} ${r.pin}` : r.pin;
+  return { id: `${r.main}|${r.pin}`, main: r.main, secondary, label: `${r.main}, ${secondary}` };
+};
 
 /** Up to `limit` areas for what was typed: a PIN code (3+ digits) or the start of an area or district name. */
 export async function searchPlaces(q: string, limit = 6): Promise<Place[] | null> {
@@ -89,16 +89,18 @@ export async function searchPlaces(q: string, limit = 6): Promise<Place[] | null
   if (!all) return null;
   const text = q.trim().toLowerCase().replace(/\s+/g, " ");
   if (/^\d{3,6}$/.test(text)) return all.filter((r) => r.pin.startsWith(text)).slice(0, limit).map(toPlace);
+  // An exact area name first, then names starting with it, then a word inside a name, then districts.
+  const exact: Row[] = [];
   const starts: Row[] = [];
   const words: Row[] = [];
   const districts: Row[] = [];
   for (const r of all) {
-    if (r.key.startsWith(text)) starts.push(r);
-    else if (r.key.includes(` ${text}`)) words.push(r);
-    else if (r.districtKey.startsWith(text)) districts.push(r);
-    if (starts.length >= limit) break;
+    if (r.key === text) exact.push(r);
+    else if (r.key.startsWith(text)) starts.length < limit && starts.push(r);
+    else if (r.key.includes(` ${text}`)) words.length < limit && words.push(r);
+    else if (r.districtKey.startsWith(text)) districts.length < limit && districts.push(r);
   }
-  return [...starts, ...words, ...districts].slice(0, limit).map(toPlace);
+  return [...exact, ...starts, ...words, ...districts].slice(0, limit).map(toPlace);
 }
 
 /** For tests: forget the loaded directory so the next search reads the file again. */
