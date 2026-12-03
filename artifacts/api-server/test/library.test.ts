@@ -106,14 +106,39 @@ describe("exercise library", () => {
   });
 });
 
-describe("place suggestions", () => {
-  test("signed-in patients only, and a clear answer while no Google key is set", async () => {
-    delete process.env.GOOGLE_MAPS_API_KEY;
-    assert.equal((await get("/places/autocomplete?q=Pune")).status, 401);
-    assert.equal((await get("/places/autocomplete?q=Pune", "clinician1")).status, 403);
-    const res = await get("/places/autocomplete?q=Pune", "patient1");
-    assert.equal(res.status, 503);
-    assert.match(((await res.json()) as { error: string }).error, /set up/);
+describe("area search (PIN code directory)", () => {
+  test("signed-in patients only; finds areas by name, district and PIN code", async () => {
+    const { mkdtemp, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { resetPlaces } = await import("../src/places/pincodes.ts");
+    const file = path.join(await mkdtemp(path.join(tmpdir(), "kynex-pin-")), "pincodes.csv");
+    await writeFile(
+      file,
+      [
+        "circlename,regionname,divisionname,officename,pincode,officetype,delivery,district,statename,latitude,longitude",
+        "Maharashtra Circle,Navi Mumbai Region,Navi Mumbai Division,ULWE NODE S.O,410206,PO,Delivery,RAIGAD,MAHARASHTRA,18.97,73.02",
+        'Maharashtra Circle,Pune Region,Pune City East Division,"Kothrud S.O",411038,PO,Delivery,PUNE,MAHARASHTRA,18.5,73.8',
+        "Maharashtra Circle,Pune Region,Pune City East Division,Kothrud S.O,411038,PO,Delivery,PUNE,MAHARASHTRA,18.5,73.8",
+      ].join("\n"),
+    );
+    process.env.PINCODES_FILE = file;
+    resetPlaces();
+    assert.equal((await get("/places/search?q=Ulwe")).status, 401);
+    assert.equal((await get("/places/search?q=Ulwe", "clinician1")).status, 403);
+    const find = async (q: string) => ((await (await get(`/places/search?q=${encodeURIComponent(q)}`, "patient1")).json()) as { suggestions: { label: string }[] }).suggestions.map((s) => s.label);
+    assert.deepEqual(await find("ulwe"), ["Ulwe Node, Raigad, Maharashtra 410206"]);
+    assert.deepEqual(await find("Pune"), ["Kothrud, Pune, Maharashtra 411038"], "by district, and no duplicates");
+    assert.deepEqual(await find("4110"), ["Kothrud, Pune, Maharashtra 411038"]);
+
+    process.env.PINCODES_FILE = path.join(path.dirname(file), "missing.csv");
+    resetPlaces();
+    // config.pincodesFile isn't bundled in tests either, so: not set up.
+    const { existsSync } = await import("node:fs");
+    const { config } = await import("../src/config.ts");
+    if (!existsSync(config.pincodesFile) && !existsSync(config.pincodesFile.replace(/\.gz$/, ""))) {
+      assert.equal((await get("/places/search?q=Pune", "patient1")).status, 503);
+    }
   });
 });
 

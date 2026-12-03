@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 type Suggestion = { id: string; main: string; secondary: string; label: string };
 
 /**
- * A city or locality box with Google suggestions as you type (India only). The server asks
- * Google, so the app never holds the key. If suggestions aren't set up or fail, it is a plain
+ * An area box with suggestions as you type: area name, district or PIN code, from India Post's
+ * PIN code directory kept on the Kynex server. If the directory isn't set up, it is a plain
  * text box: whatever is typed is kept.
  */
 export function PlaceInput({
@@ -20,9 +20,8 @@ export function PlaceInput({
 }) {
   const [list, setList] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
-  const [off, setOff] = useState(false); // no Google key on the server: stop asking
+  const [off, setOff] = useState(false); // no directory on the server: stop asking
   const typed = useRef(false); // only search after the person types, not for a saved value
-  const session = useRef<string>(undefined);
 
   useEffect(() => {
     if (off || !typed.current || value.trim().length < 2) {
@@ -31,9 +30,8 @@ export function PlaceInput({
     }
     const ask = new AbortController();
     const timer = window.setTimeout(async () => {
-      session.current ??= crypto.randomUUID();
       try {
-        const res = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(value.trim())}&session=${session.current}`, { signal: ask.signal });
+        const res = await fetch(`/api/places/search?q=${encodeURIComponent(value.trim())}`, { signal: ask.signal });
         if (res.status === 503) return setOff(true);
         if (!res.ok) return setList([]);
         const body = (await res.json()) as { suggestions: Suggestion[] };
@@ -48,7 +46,6 @@ export function PlaceInput({
 
   const pick = (s: Suggestion) => {
     typed.current = false;
-    session.current = undefined; // one Google session per choice
     onChange(s.label.slice(0, 80));
     setList([]);
     setOpen(false);
@@ -86,7 +83,6 @@ export function PlaceInput({
               {s.secondary && <span className="block text-xs text-ink-soft">{s.secondary}</span>}
             </button>
           ))}
-          <span className="block bg-canvas px-4 py-1.5 text-right text-[11px] text-ink-faint">Suggestions by Google</span>
         </span>
       )}
     </span>

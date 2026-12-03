@@ -18,5 +18,7 @@ export const config = {
   migrationsFolder: path.resolve(here, "../../../lib/db/migrations"),
   /** Copy of the Questions sheet, published at start-up when the database has none. */
   questionsSeed: path.resolve(here, "../seed/questions.csv"),
+  /** India Post's All India Pincode Directory (data.gov.in), for "Where do you live?". Optional. */
+  pincodesFile: path.resolve(here, "../seed/pincodes.csv.gz"),
   version: process.env.npm_package_version ?? "0.1.0",
 };

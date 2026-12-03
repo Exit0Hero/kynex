@@ -8,7 +8,9 @@ const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
 /** Demo numbers for management (99999 00011 to 00020) and the team's own (00001 to 00003). Phase 1 only. */
 const DEMO_NUMBERS = Array.from({ length: 10 }, (_, i) => `99999 000${11 + i}`);
 const TEAM_NUMBERS = ["99999 00001", "99999 00002", "99999 00003"];
-const TEST_MOBILES = [...DEMO_NUMBERS, ...TEAM_NUMBERS].map((n) => `+91${n.replace(/\s/g, "")}`);
+/** Clinic demo patients, added "by the clinic" (99999 00021 to 00025). */
+const CLINIC_DEMO_NUMBERS = Array.from({ length: 5 }, (_, i) => `99999 000${21 + i}`);
+const TEST_MOBILES = [...DEMO_NUMBERS, ...CLINIC_DEMO_NUMBERS, ...TEAM_NUMBERS].map((n) => `+91${n.replace(/\s/g, "")}`);
 /** Phase 1 placeholder code for the test numbers (the server's PLACEHOLDER_TEST_CODE). Removed before go-live. */
 const TEST_CODE = "123456";
 
@@ -21,10 +23,15 @@ function toMobile(typed: string): string | undefined {
   return /^[6-9][0-9]{9}$/.test(national) ? `${COUNTRY_CODE}${national}` : undefined;
 }
 
+/** Set when a patient signs in through the clinic entry, so the app can tell them if their number isn't with a clinic. */
+export const CLINIC_ENTRY_KEY = "kynex.entry.clinic";
+
 export function SignIn() {
-  const [mode, setMode] = useState<"welcome" | "patient" | "staff">("welcome");
-  if (mode === "welcome") return <Welcome onStart={() => setMode("patient")} />;
+  // The clinic's invite link opens /clinic: straight to the clinic patients' sign-in.
+  const [mode, setMode] = useState<"welcome" | "patient" | "clinic" | "staff">(() => (window.location.pathname === "/clinic" ? "clinic" : "welcome"));
+  if (mode === "welcome") return <Welcome onStart={() => setMode("patient")} onClinic={() => setMode("clinic")} />;
   if (mode === "staff") return <StaffSignIn onPatient={() => setMode("patient")} />;
+  if (mode === "clinic") return <PatientSignIn clinic onBack={() => setMode("welcome")} onStaff={() => setMode("staff")} />;
   return <PatientSignIn onBack={() => setMode("welcome")} onStaff={() => setMode("staff")} />;
 }
 
@@ -37,6 +44,8 @@ export function Icon({ d, size = 22, className = "" }: { d: string; size?: numbe
 }
 export const BACK = "M15 5l-7 7 7 7";
 const LOCK = "M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3";
+const CLINIC = "M4 21V8l8-5 8 5v13M9 21v-6h6v6M12 8v4M10 10h4";
+const CHEV = "M9 5l7 7-7 7";
 const CLOCK = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2";
 
 function IndiaFlag() {
@@ -51,7 +60,7 @@ function IndiaFlag() {
 }
 
 /** First screen: dark, the 3D body glowing behind the promise (Mobile Screens v2, O1). */
-function Welcome({ onStart }: { onStart: () => void }) {
+function Welcome({ onStart, onClinic }: { onStart: () => void; onClinic: () => void }) {
   return (
     <main className="relative min-h-dvh overflow-hidden bg-[#081620] text-[#EDEBE7]">
       <div className="absolute inset-0 bg-[radial-gradient(110%_50%_at_100%_0%,rgba(255,138,31,.16),transparent_60%),linear-gradient(180deg,#0C1E2C,#081620)]" />
@@ -82,6 +91,16 @@ function Welcome({ onStart }: { onStart: () => void }) {
             Sign in
           </button>
         </p>
+        <button type="button" onClick={onClinic} className="flex items-center gap-3 rounded-[20px] border border-white/10 bg-white/[.06] px-4 py-3.5 text-left">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-500/20 text-[#FFB15C]">
+            <Icon d={CLINIC} />
+          </span>
+          <span className="flex-1">
+            <span className="block text-[15px] font-semibold">Coming from a QI Spine clinic?</span>
+            <span className="block text-xs text-[#A9B7C3]">Sign in with the number your clinic has</span>
+          </span>
+          <Icon d={CHEV} size={18} className="text-[#A9B7C3]" />
+        </button>
       </div>
     </main>
   );
@@ -131,7 +150,7 @@ function Alert({ message }: { message?: string }) {
   );
 }
 
-function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () => void }) {
+function PatientSignIn({ onBack, onStaff, clinic = false }: { onBack: () => void; onStaff: () => void; clinic?: boolean }) {
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
   const [mobile, setMobile] = useState<string>();
@@ -181,6 +200,8 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
     try {
       const res = await verify.mutateAsync({ data: { mobile, code } });
       if (res.status === 200) {
+        if (clinic) sessionStorage.setItem(CLINIC_ENTRY_KEY, "1");
+        else sessionStorage.removeItem(CLINIC_ENTRY_KEY);
         queryClient.setQueryData(getGetMeQueryKey(), res);
         return;
       }
@@ -214,13 +235,27 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
             </>
           }
         >
-          <div className="eyebrow">Step 1 of 4</div>
-          <h1 className="h-display">
-            What&apos;s your
-            <br />
-            mobile number?
-          </h1>
-          <p className="text-ink-soft">We&apos;ll send you a 6-digit code to sign in. No password to remember.</p>
+          {clinic ? (
+            <>
+              <div className="eyebrow">QI Spine clinic patients</div>
+              <h1 className="h-display">
+                Sign in with the
+                <br />
+                number your clinic has
+              </h1>
+              <p className="text-ink-soft">Use the mobile number you gave at your QI Spine clinic. Your physio has already added you, so we&apos;ll send a 6-digit code.</p>
+            </>
+          ) : (
+            <>
+              <div className="eyebrow">Step 1 of 4</div>
+              <h1 className="h-display">
+                What&apos;s your
+                <br />
+                mobile number?
+              </h1>
+              <p className="text-ink-soft">We&apos;ll send you a 6-digit code to sign in. No password to remember.</p>
+            </>
+          )}
           <div className="flex gap-2.5">
             <div className="field flex w-[118px] shrink-0 flex-col py-2.5">
               <span className="text-[12.5px] font-semibold text-ink-faint">Country</span>
@@ -246,10 +281,10 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
           <Alert message={message} />
           <TestHint>
             <span className="block">
-              Demo numbers (tap one), code <b className="text-ink">{TEST_CODE}</b>:
+              {clinic ? "Clinic demo numbers" : "Demo numbers"} (tap one), code <b className="text-ink">{TEST_CODE}</b>:
             </span>
             <span className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-              {DEMO_NUMBERS.map((n, i) => (
+              {(clinic ? CLINIC_DEMO_NUMBERS : DEMO_NUMBERS).map((n, i) => (
                 <button
                   key={n}
                   type="button"

@@ -96,9 +96,9 @@ const rep = (set: number, startMs: number, peak: number, faults: string[] = []) 
 });
 
 describe("M3 plans", () => {
-  test("the doctor's list has the 13 demo patients; patients can't open it", async () => {
+  test("the doctor's list has the 18 demo patients; patients can't open it", async () => {
     const { patients } = api.ListPatientsResponse.parse(await json(await call("GET", "/patients", "clinician1")));
-    assert.equal(patients.length, 13);
+    assert.equal(patients.length, 18);
     assert.ok(["Patient One", "Patient Two", "Patient Three", "Demo 1", "Demo 10"].every((n) => patients.some((p) => p.displayName === n)));
     assert.ok(patients.every((p) => p.clinicianName === "Doctor One" && !p.hasPlan));
     assert.equal((await call("GET", "/patients", "patient1")).status, 403);
@@ -277,7 +277,7 @@ describe("M5b bookings", () => {
 
   test("the admin sees everything: numbers, patients, today's visits and the activity feed", async () => {
     const o = api.GetOverviewResponse.parse(await json(await call("GET", "/admin/overview", "admin")));
-    assert.equal(o.counts.patients, 13);
+    assert.equal(o.counts.patients, 18);
     assert.equal(o.counts.sessionsToday, 3);
     assert.equal(o.counts.cancellations30, 1);
     const feed = api.ListActivityResponse.parse(await json(await call("GET", "/activity", "admin")));

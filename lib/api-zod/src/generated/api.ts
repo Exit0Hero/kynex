@@ -43,6 +43,8 @@ export const SignInBody = zod.object({
 })
 
 export const SignInResponse = zod.object({
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
   "dateOfBirth": zod.iso.date().nullable(),
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
@@ -99,6 +101,8 @@ export const VerifySignInCodeBody = zod.object({
 })
 
 export const VerifySignInCodeResponse = zod.object({
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
   "dateOfBirth": zod.iso.date().nullable(),
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
@@ -321,7 +325,9 @@ export const addClinicPatientBodyDisplayNameMax = 80;
 
 export const AddClinicPatientBody = zod.object({
   "mobile": zod.string().regex(addClinicPatientBodyMobileRegExp),
-  "displayName": zod.string().min(1).max(addClinicPatientBodyDisplayNameMax)
+  "displayName": zod.string().min(1).max(addClinicPatientBodyDisplayNameMax),
+  "dateOfBirth": zod.iso.date().optional().describe('Optional. Shown to the patient pre-filled when they first sign in.'),
+  "gender": zod.enum(['male', 'female']).optional().describe('Optional. Shown to the patient pre-filled when they first sign in.')
 })
 
 export const AddClinicPatientResponse = zod.object({
@@ -360,6 +366,8 @@ export const AcceptConsentBody = zod.object({
 })
 
 export const AcceptConsentResponse = zod.object({
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
   "dateOfBirth": zod.iso.date().nullable(),
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
@@ -387,6 +395,8 @@ export const AcceptConsentResponse = zod.object({
  * @summary Remind me later on the dashboard sheet. Hidden for 24 hours. Patients only.
  */
 export const DismissPlanPromptResponse = zod.object({
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
   "dateOfBirth": zod.iso.date().nullable(),
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
@@ -428,6 +438,8 @@ export const SaveProfileBody = zod.object({
 })
 
 export const SaveProfileResponse = zod.object({
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
   "dateOfBirth": zod.iso.date().nullable(),
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
@@ -461,6 +473,8 @@ export const SignOutResponse = zod.void()
  * @summary Who is signed in on this device?
  */
 export const GetMeResponse = zod.object({
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
   "dateOfBirth": zod.iso.date().nullable(),
   "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),

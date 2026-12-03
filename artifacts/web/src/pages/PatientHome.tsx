@@ -104,6 +104,7 @@ export function PatientHome({ me }: { me: Me }) {
                   )}
                 </div>
               </section>
+              {!t.plan && <PlanTracker me={me} en={en} />}
 
               {todayItems.length > 0 && (
                 <section className="card px-4 py-1">
@@ -219,5 +220,74 @@ export function PatientHome({ me }: { me: Me }) {
         </>
       )}
     </Shell>
+  );
+}
+
+
+/**
+ * Where the care plan stands, until it arrives (idea from the QI Spine app): what's done,
+ * what the physio is doing now, and what comes next.
+ */
+function PlanTracker({ me, en }: { me: Me; en: boolean }) {
+  const centre = me.origin === "centre";
+  const answered = centre || !me.onboarding.questionnaireNeeded;
+  const who = me.physioName ?? (en ? "Your physio" : "आपके फ़िज़ियो");
+  const steps = [
+    {
+      t: centre ? (en ? `Seen at ${me.clinic.name}` : `${me.clinic.name} में जाँच`) : en ? "Your answers sent" : "आपके जवाब भेजे गए",
+      d: centre ? (en ? "Your physio has your details" : "फ़िज़ियो के पास आपकी जानकारी है") : answered ? (en ? "Questionnaire complete" : "प्रश्नावली पूरी") : en ? "Answer the questions so your physio can plan" : "सवालों के जवाब दें",
+      state: answered ? "done" : "now",
+      href: answered ? undefined : "/questionnaire",
+    },
+    {
+      t: en ? "Plan being prepared" : "योजना बन रही है",
+      d: answered ? (en ? `${who} is building your exercises` : `${who} आपके व्यायाम चुन रहे हैं`) : en ? "Starts once your answers are in" : "जवाब मिलने के बाद",
+      state: answered ? "now" : "next",
+    },
+    {
+      t: en ? "Plan shared with you" : "योजना आपके साथ साझा",
+      d: en ? "It appears here, and we'll let you know" : "यहीं दिखेगी, हम आपको बताएँगे",
+      state: "next",
+    },
+  ] as const;
+  return (
+    <section className="card p-5" aria-label={en ? "Your care plan" : "आपकी देखभाल योजना"}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[16.5px] font-semibold">{en ? "Your care plan" : "आपकी देखभाल योजना"}</h2>
+        <Badge tone="warn">{en ? "In progress" : "जारी"}</Badge>
+      </div>
+      <ol className="mt-3 flex flex-col">
+        {steps.map((st, i) => {
+          const body = (
+            <>
+              <span className="flex flex-col items-center self-stretch">
+                <span
+                  className={`grid size-6 shrink-0 place-items-center rounded-full ${st.state === "done" ? "bg-good text-white" : st.state === "now" ? "border-[3px] border-accent-500 bg-white" : "border-2 border-field bg-white"}`}
+                >
+                  {st.state === "done" && <Ico name="check" size={14} stroke={3} />}
+                </span>
+                {i < steps.length - 1 && <span className={`w-0.5 flex-1 ${st.state === "done" ? "bg-good" : "bg-field"}`} />}
+              </span>
+              <span className="min-w-0 flex-1 pb-4">
+                <span className={`block text-[15px] font-semibold ${st.state === "next" ? "text-ink-soft" : ""}`}>{st.t}</span>
+                <span className="block text-xs text-ink-soft">{st.d}</span>
+              </span>
+              {"href" in st && st.href && <Ico name="chev" size={18} className="mt-0.5 text-ink-faint" />}
+            </>
+          );
+          return (
+            <li key={st.t}>
+              {"href" in st && st.href ? (
+                <Link href={st.href} className="flex gap-3">
+                  {body}
+                </Link>
+              ) : (
+                <div className="flex gap-3">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

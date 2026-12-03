@@ -195,6 +195,18 @@ function lockedBody(lockedUntil: Date) {
   };
 }
 
+/** The patient's physio (their care team clinician), for the "Invited by" card and Care. */
+async function physioOf(patientId: string): Promise<string | null> {
+  const { db } = await getDb();
+  const [row] = await db
+    .select({ name: users.displayName })
+    .from(schema.careTeams)
+    .innerJoin(users, eq(users.id, schema.careTeams.clinicianId))
+    .where(eq(schema.careTeams.patientId, patientId))
+    .limit(1);
+  return row?.name ?? null;
+}
+
 /** The signed-in person as the app sees them, with what they still have to do (consent, profile). */
 export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?: string }) {
   const { db } = await getDb();
@@ -224,6 +236,8 @@ export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?:
     dateOfBirth: profile?.dateOfBirth ?? null,
     gender: (profile?.gender as "female" | "male" | "other" | "prefer_not_to_say" | undefined) ?? null,
     city: profile?.city ?? null,
+    origin: patient ? ((profile?.origin === "centre" ? "centre" : "direct") as "centre" | "direct") : null,
+    physioName: patient ? await physioOf(user.id) : null,
     // Staff never see the signup steps.
     onboarding: {
       consented: patient ? await hasFullConsent(user.id) : true,

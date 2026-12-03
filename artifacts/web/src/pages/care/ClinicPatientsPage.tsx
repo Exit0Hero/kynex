@@ -2,7 +2,8 @@ import { getListClinicPatientsQueryKey, useAcknowledgeSafetyFlag, useAddClinicPa
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Card, Shell } from "../../components/Shell.tsx";
-import { Avatar } from "../../components/icons.tsx";
+import { Avatar, Ico } from "../../components/icons.tsx";
+import { DateOfBirthField } from "../../components/DateWheel.tsx";
 import { Badge } from "../../components/ui.tsx";
 import { failed, ok } from "../../lib/api.ts";
 
@@ -28,6 +29,20 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
   const add = useAddClinicPatient();
   const [mobile, setMobile] = useState("");
   const [name, setName] = useState("");
+  const [dob, setDob] = useState("");
+  const [gender, setGender] = useState<"male" | "female">();
+  const [copied, setCopied] = useState(false);
+  const inviteLink = `${window.location.origin}/clinic`;
+  async function copyInvite() {
+    const text = `Your QI Spine physio has added you to Kynex. Open ${inviteLink} and sign in with this mobile number.`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setMessage(`Copy this link for the patient: ${inviteLink}`);
+    }
+  }
   const [message, setMessage] = useState<string>();
 
   const patients = ok(list)?.patients ?? [];
@@ -45,12 +60,14 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
     const digits = mobile.replace(/\D/g, "");
     const national = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
     if (!/^[6-9][0-9]{9}$/.test(national)) return setMessage("Enter a 10-digit Indian mobile number.");
-    const res = await add.mutateAsync({ data: { mobile: `+91${national}`, displayName: name.trim() } }).catch(() => undefined);
+    const res = await add.mutateAsync({ data: { mobile: `+91${national}`, displayName: name.trim(), ...(dob ? { dateOfBirth: dob } : {}), ...(gender ? { gender } : {}) } }).catch(() => undefined);
     if (res?.status === 201) {
       setMobile("");
       setName("");
+      setDob("");
+      setGender(undefined);
       await queryClient.invalidateQueries({ queryKey: getListClinicPatientsQueryKey() });
-      setMessage("Added. They can sign in with this number and skip the questionnaire.");
+      setMessage("Added. Send them the invite link: they sign in with this number and skip the questionnaire.");
     } else {
       setMessage(res && "error" in res.data ? res.data.error : "They weren't added. Please try again.");
     }
@@ -131,11 +148,28 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
             <form onSubmit={addPatient} className="mt-2 flex flex-col gap-3">
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" maxLength={80} required className={field} />
               <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Mobile (+91)" inputMode="tel" required className={field} />
+              <DateOfBirthField label="Date of birth (optional)" value={dob} onChange={setDob} />
+              <div className="flex rounded-full bg-cream p-1">
+                {(["male", "female"] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    aria-pressed={gender === g}
+                    onClick={() => setGender(gender === g ? undefined : g)}
+                    className={`flex-1 rounded-full px-3 py-2.5 text-[15px] font-semibold ${gender === g ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,.1)]" : "text-ink-soft"}`}
+                  >
+                    {g === "male" ? "Male" : "Female"}
+                  </button>
+                ))}
+              </div>
               <button type="submit" disabled={add.isPending} className="btn-primary">
                 Add patient
               </button>
             </form>
-            <p className="mt-2 text-xs text-ink-faint">Centre patients skip the questionnaire, because the physio already has their details.</p>
+            <p className="mt-2 text-xs text-ink-faint">Centre patients skip the questionnaire, because the physio already has their details. What you fill in here arrives pre-filled for them to confirm.</p>
+            <button type="button" onClick={copyInvite} className="btn-secondary mt-3 w-full gap-2">
+              <Ico name={copied ? "check" : "send"} size={18} /> {copied ? "Invite message copied" : "Copy invite message"}
+            </button>
           </Card>
         </div>
       </div>

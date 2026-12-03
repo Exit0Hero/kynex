@@ -1130,6 +1130,14 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        dateOfBirth:
+          type: string
+          format: date
+          description: Optional. Shown to the patient pre-filled when they first sign in.
+        gender:
+          type: string
+          enum: [male, female]
+          description: Optional. Shown to the patient pre-filled when they first sign in.
     Language:
       type: string
       enum: [en, hi]
@@ -1332,8 +1340,15 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, onboarding]
+      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, origin, physioName, onboarding]
       properties:
+        origin:
+          type: [string, "null"]
+          enum: [direct, centre, null]
+          description: "Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null."
+        physioName:
+          type: [string, "null"]
+          description: "Patients: the name of their physio (care team), if one is assigned."
         language:
           $ref: "#/components/schemas/Language"
         dateOfBirth:

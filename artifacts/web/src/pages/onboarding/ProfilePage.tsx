@@ -23,6 +23,7 @@ const LANGUAGES = [
 
 const PIN = "M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z";
 const CHECK = "M5 12l5 5 9-10";
+const PERSON = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0";
 
 /** Whole years between the date of birth and today. */
 function ageFrom(dateOfBirth: string): number | undefined {
@@ -38,14 +39,17 @@ function ageFrom(dateOfBirth: string): number | undefined {
  * "Tell us about you": step 3 of sign-up, and later the Edit profile page from Account
  * (`editing` is then the signed-in patient, and the form starts with their details).
  */
-export function ProfilePage({ editing }: { editing?: Me } = {}) {
+export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
+  // Centre patients arrive with what the clinic entered (V2 O8): they confirm or correct it.
+  const start = editing ?? me;
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const [lang, setLang] = useLang();
-  const [name, setName] = useState(editing?.displayName ?? "");
-  const [dateOfBirth, setDateOfBirth] = useState(editing?.dateOfBirth?.slice(0, 10) ?? "");
-  const [gender, setGender] = useState<Gender | undefined>(editing?.gender === "male" || editing?.gender === "female" ? editing.gender : undefined);
-  const [city, setCity] = useState(editing?.city ?? "");
+  const fromClinic = !editing && me?.origin === "centre";
+  const [name, setName] = useState(editing || fromClinic ? (start?.displayName ?? "") : "");
+  const [dateOfBirth, setDateOfBirth] = useState(start?.dateOfBirth?.slice(0, 10) ?? "");
+  const [gender, setGender] = useState<Gender | undefined>(start?.gender === "male" || start?.gender === "female" ? start.gender : undefined);
+  const [city, setCity] = useState(start?.city ?? "");
   const [language, setLanguage] = useState<"en" | "hi">(editing ? lang : "en");
   const [message, setMessage] = useState<string>();
   const save = useSaveProfile();
@@ -114,7 +118,7 @@ export function ProfilePage({ editing }: { editing?: Me } = {}) {
             <span className={label}>Where do you live?</span>
             <span className="flex items-center gap-2">
               <Icon d={PIN} size={18} className="shrink-0 text-accent-600" />
-              <PlaceInput value={city} onChange={setCity} placeholder="Your city or area" className={input} />
+              <PlaceInput value={city} onChange={setCity} placeholder="Area, city or PIN code" className={input} />
             </span>
           </label>
           <div>
@@ -163,7 +167,19 @@ export function ProfilePage({ editing }: { editing?: Me } = {}) {
     <form onSubmit={submit}>
       <Step footer={button}>
         <div className="eyebrow">Step 3 of 4</div>
-        <h1 className="h-display text-[28px]">Tell us about you</h1>
+        <h1 className="h-display text-[28px]">{fromClinic ? "Check your details" : "Tell us about you"}</h1>
+        {fromClinic && me && (
+          <div className="card-navy flex items-center gap-3 p-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#FFB15C]">
+              <Icon d={PERSON} size={22} />
+            </span>
+            <span>
+              <span className="block text-xs font-bold text-[#FFB15C]">Invited by {me.clinic.name}</span>
+              <span className="block text-[15px] font-semibold">{me.physioName ? `${me.physioName}, your physio` : "Your QI Spine clinic"}</span>
+            </span>
+          </div>
+        )}
+        {fromClinic && <p className="-mt-2 text-sm text-ink-soft">Your clinic filled these in. Correct anything that&apos;s wrong.</p>}
         {fields}
       </Step>
     </form>

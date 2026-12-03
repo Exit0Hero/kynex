@@ -80,8 +80,15 @@ clinicRouter.post("/clinic/patients", requireRole("clinician", "admin"), async (
       role: "patient",
       origin: "centre",
       displayName: parsed.data.displayName.trim(),
+      // Optional details from the clinic; the patient confirms them when they first sign in.
+      dateOfBirth: parsed.data.dateOfBirth ?? null,
+      gender: parsed.data.gender ?? null,
     })
     .returning({ id: users.id });
+  // The physio who adds the patient becomes their care team (an admin adding leaves it for later).
+  if (req.user!.role === "clinician") {
+    await db.insert(schema.careTeams).values({ patientId: created!.id, clinicianId: req.user!.id, clinicId: req.user!.clinicId }).onConflictDoNothing();
+  }
   res.status(201).json({
     id: created!.id,
     displayName: parsed.data.displayName.trim(),

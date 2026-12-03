@@ -16,7 +16,27 @@ export const MIN_DEMO_PASSWORD_LENGTH = 10;
 export const DEMO_MOBILES = Array.from({ length: 10 }, (_, i) => `+9199999000${11 + i}`);
 
 /** Test patients sign in with these fictional numbers and the TEST_SIGN_IN_CODE secret (no SMS is sent). */
-export const TEST_ACCOUNTS: { email: string; displayName: string; role: UserRole; mobile?: string }[] = [
+/** Clinic demo patients (+919999900021 to 25): added "by the clinic", so they sign in through the clinic entry. */
+export const CLINIC_DEMO_MOBILES = Array.from({ length: 5 }, (_, i) => `+9199999000${21 + i}`);
+const CLINIC_DEMO_DETAILS: { dateOfBirth: string; gender: "male" | "female" }[] = [
+  { dateOfBirth: "1968-04-12", gender: "male" },
+  { dateOfBirth: "1975-09-03", gender: "female" },
+  { dateOfBirth: "1982-01-25", gender: "male" },
+  { dateOfBirth: "1990-07-18", gender: "female" },
+  { dateOfBirth: "1957-11-30", gender: "male" },
+];
+
+type TestAccount = {
+  email: string;
+  displayName: string;
+  role: UserRole;
+  mobile?: string;
+  origin?: "centre";
+  dateOfBirth?: string;
+  gender?: "male" | "female";
+};
+
+export const TEST_ACCOUNTS: TestAccount[] = [
   { email: "admin@kynex.test", displayName: "Admin", role: "admin" },
   { email: "clinician1@kynex.test", displayName: "Doctor One", role: "clinician" },
   { email: "patient1@kynex.test", displayName: "Patient One", role: "patient", mobile: "+919999900001" },
@@ -28,6 +48,14 @@ export const TEST_ACCOUNTS: { email: string; displayName: string; role: UserRole
     displayName: `Demo ${i + 1}`,
     role: "patient" as const,
     mobile,
+  })),
+  ...CLINIC_DEMO_MOBILES.map((mobile, i) => ({
+    email: `clinicdemo${i + 1}@kynex.test`,
+    displayName: `Clinic Demo ${i + 1}`,
+    role: "patient" as const,
+    mobile,
+    origin: "centre" as const,
+    ...CLINIC_DEMO_DETAILS[i]!,
   })),
 ];
 
@@ -75,6 +103,9 @@ export async function ensureTestAccounts(password: string | undefined): Promise<
     }
     if (account.mobile) {
       await db.update(users).set({ mobile: account.mobile, updatedAt: new Date() }).where(eq(users.id, existing.id));
+    }
+    if (account.origin) {
+      await db.update(users).set({ origin: account.origin, updatedAt: new Date() }).where(eq(users.id, existing.id));
     }
     // Patients set their own name in the profile step; only staff names are kept fixed.
     if (account.role !== "patient" && existing.displayName !== account.displayName) {

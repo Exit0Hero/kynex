@@ -174,6 +174,17 @@ export interface ClinicPatientList {
   patients: ClinicPatient[];
 }
 
+/**
+ * Optional. Shown to the patient pre-filled when they first sign in.
+ */
+export type AddClinicPatientRequestGender = typeof AddClinicPatientRequestGender[keyof typeof AddClinicPatientRequestGender];
+
+
+export const AddClinicPatientRequestGender = {
+  male: 'male',
+  female: 'female',
+} as const;
+
 export interface AddClinicPatientRequest {
   /** @pattern ^\+[1-9][0-9]{7,14}$ */
   mobile: string;
@@ -182,6 +193,10 @@ export interface AddClinicPatientRequest {
      * @maxLength 80
      */
   displayName: string;
+  /** Optional. Shown to the patient pre-filled when they first sign in. */
+  dateOfBirth?: string;
+  /** Optional. Shown to the patient pre-filled when they first sign in. */
+  gender?: AddClinicPatientRequestGender;
 }
 
 export type Language = typeof Language[keyof typeof Language];
@@ -339,6 +354,18 @@ export interface Clinic {
 }
 
 /**
+ * Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.
+ * @nullable
+ */
+export type MeOrigin = typeof MeOrigin[keyof typeof MeOrigin] | null;
+
+
+export const MeOrigin = {
+  direct: 'direct',
+  centre: 'centre',
+} as const;
+
+/**
  * @nullable
  */
 export type MeGender = typeof MeGender[keyof typeof MeGender] | null;
@@ -363,6 +390,16 @@ export type MeOnboarding = {
 };
 
 export interface Me {
+  /**
+     * Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.
+     * @nullable
+     */
+  origin: MeOrigin;
+  /**
+     * Patients: the name of their physio (care team), if one is assigned.
+     * @nullable
+     */
+  physioName: string | null;
   language: Language;
   /** @nullable */
   dateOfBirth: string | null;
