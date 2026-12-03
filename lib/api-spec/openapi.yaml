@@ -129,6 +129,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Locked"
+  /auth/invite:
+    post:
+      operationId: signInWithInvite
+      summary: "Clinic patients: sign in with the 8-digit code their clinic sent on WhatsApp or email. One use, 7 days. Sets the session cookie."
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteSignInRequest"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          description: The code is wrong, used or expired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /questions:
     get:
       operationId: listQuestions
@@ -283,11 +309,11 @@ paths:
               $ref: "#/components/schemas/AddClinicPatientRequest"
       responses:
         "201":
-          description: Added.
+          description: Added, with their first invite code (shown once).
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ClinicPatient"
+                $ref: "#/components/schemas/AddedClinicPatient"
         "400":
           $ref: "#/components/responses/Invalid"
         "401":
@@ -300,6 +326,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /clinic/patients/{patientId}/invite:
+    post:
+      operationId: createClinicInvite
+      summary: A new 8-digit invite code for a patient at this clinic, to share on WhatsApp or email. Cancels any earlier unused code. Clinicians and admins.
+      tags: [clinic]
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: The new code (shown once).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicInvite"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /clinic/safety-flags/{flagId}/acknowledge:
     post:
       operationId: acknowledgeSafetyFlag
@@ -1081,7 +1132,7 @@ components:
     ClinicPatient:
       type: object
       additionalProperties: false
-      required: [id, displayName, mobile, origin, stage, openFlags]
+      required: [id, displayName, mobile, email, origin, stage, openFlags]
       properties:
         id:
           type: string
@@ -1090,6 +1141,9 @@ components:
           type: string
         mobile:
           type: [string, "null"]
+        email:
+          type: [string, "null"]
+          description: The patient's email for invites, if the clinic has it.
         origin:
           type: string
           enum: [direct, centre]
@@ -1138,6 +1192,40 @@ components:
           type: string
           enum: [male, female]
           description: Optional. Shown to the patient pre-filled when they first sign in.
+        email:
+          type: string
+          format: email
+          maxLength: 120
+          description: Optional. The invite also goes to this address.
+    ClinicInvite:
+      type: object
+      additionalProperties: false
+      required: [code, expiresAt]
+      properties:
+        code:
+          type: string
+          pattern: "^[0-9]{8}$"
+          description: The 8-digit code. Only shown here; the server keeps a hash.
+        expiresAt:
+          type: string
+          format: date-time
+    AddedClinicPatient:
+      type: object
+      additionalProperties: false
+      required: [patient, invite]
+      properties:
+        patient:
+          $ref: "#/components/schemas/ClinicPatient"
+        invite:
+          $ref: "#/components/schemas/ClinicInvite"
+    InviteSignInRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: "^[0-9]{8}$"
     Language:
       type: string
       enum: [en, hi]

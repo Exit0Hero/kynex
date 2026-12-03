@@ -16,3 +16,4 @@ export * from "./exercises.ts";
 export * from "./care.ts";
 export * from "./sessions.ts";
 export * from "./bookings.ts";
+export * from "./invite-codes.ts";

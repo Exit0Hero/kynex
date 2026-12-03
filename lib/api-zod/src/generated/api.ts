@@ -127,6 +127,42 @@ export const VerifySignInCodeResponse = zod.object({
 
 
 /**
+ * @summary Clinic patients: sign in with the 8-digit code their clinic sent on WhatsApp or email. One use, 7 days. Sets the session cookie.
+ */
+export const signInWithInviteBodyCodeRegExp = new RegExp('^[0-9]{8}$');
+
+
+export const SignInWithInviteBody = zod.object({
+  "code": zod.string().regex(signInWithInviteBodyCodeRegExp)
+})
+
+export const SignInWithInviteResponse = zod.object({
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
+  "id": zod.uuid(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
+  "displayName": zod.string(),
+  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "clinic": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+}),
+  "freshSince": zod.iso.datetime({"offset":true}).describe('When this account was created or last reset to start the journey again.')
+})
+
+
+/**
  * @summary The current questionnaire (active questions only), in order. Signed-in people only.
  */
 export const ListQuestionsResponse = zod.object({
@@ -302,6 +338,7 @@ export const ListClinicPatientsResponse = zod.object({
   "id": zod.uuid(),
   "displayName": zod.string(),
   "mobile": zod.string().nullable(),
+  "email": zod.string().nullable().describe('The patient\'s email for invites, if the clinic has it.'),
   "origin": zod.enum(['direct', 'centre']),
   "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
   "openFlags": zod.array(zod.object({
@@ -321,19 +358,27 @@ export const ListClinicPatientsResponse = zod.object({
 export const addClinicPatientBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
 export const addClinicPatientBodyDisplayNameMax = 80;
 
+export const addClinicPatientBodyEmailMax = 120;
+
 
 
 export const AddClinicPatientBody = zod.object({
   "mobile": zod.string().regex(addClinicPatientBodyMobileRegExp),
   "displayName": zod.string().min(1).max(addClinicPatientBodyDisplayNameMax),
   "dateOfBirth": zod.iso.date().optional().describe('Optional. Shown to the patient pre-filled when they first sign in.'),
-  "gender": zod.enum(['male', 'female']).optional().describe('Optional. Shown to the patient pre-filled when they first sign in.')
+  "gender": zod.enum(['male', 'female']).optional().describe('Optional. Shown to the patient pre-filled when they first sign in.'),
+  "email": zod.email().max(addClinicPatientBodyEmailMax).optional().describe('Optional. The invite also goes to this address.')
 })
 
+export const addClinicPatientResponseInviteCodeRegExp = new RegExp('^[0-9]{8}$');
+
+
 export const AddClinicPatientResponse = zod.object({
+  "patient": zod.object({
   "id": zod.uuid(),
   "displayName": zod.string(),
   "mobile": zod.string().nullable(),
+  "email": zod.string().nullable().describe('The patient\'s email for invites, if the clinic has it.'),
   "origin": zod.enum(['direct', 'centre']),
   "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
   "openFlags": zod.array(zod.object({
@@ -343,6 +388,27 @@ export const AddClinicPatientResponse = zod.object({
   "stopped": zod.boolean().describe('true means the questionnaire has stopped until this is acknowledged.'),
   "createdAt": zod.iso.datetime({"offset":true})
 }))
+}),
+  "invite": zod.object({
+  "code": zod.string().regex(addClinicPatientResponseInviteCodeRegExp).describe('The 8-digit code. Only shown here; the server keeps a hash.'),
+  "expiresAt": zod.iso.datetime({"offset":true})
+})
+})
+
+
+/**
+ * @summary A new 8-digit invite code for a patient at this clinic, to share on WhatsApp or email. Cancels any earlier unused code. Clinicians and admins.
+ */
+export const CreateClinicInviteParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const createClinicInviteResponseCodeRegExp = new RegExp('^[0-9]{8}$');
+
+
+export const CreateClinicInviteResponse = zod.object({
+  "code": zod.string().regex(createClinicInviteResponseCodeRegExp).describe('The 8-digit code. Only shown here; the server keeps a hash.'),
+  "expiresAt": zod.iso.datetime({"offset":true})
 })
 
 

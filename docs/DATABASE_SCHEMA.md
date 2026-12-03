@@ -31,6 +31,13 @@ Everyone who can sign in.
 | fresh_since | timestamptz | when created or last "reset to fresh" by an admin |
 | created_at, updated_at | timestamptz | |
 
+### invite_codes (clinic invites, 3 Dec 2026)
+
+The 8-digit code a clinic sends a patient on WhatsApp or email. Signing in with it opens the account the physio set up.
+Only a SHA-256 of the code is kept. One use, 7 days; a new code for the same patient sets `used_at` on the old one.
+Columns: `id`, `clinic_id`, `patient_id` (users, cascade), `code_hash` (unique), `expires_at`, `used_at`, `created_by` (users), `created_at`.
+`users.contact_email` holds the patient's optional email for invites (not a sign-in).
+
 ### sign_in_codes (M1b)
 One row per one-time code sent to a mobile number. Not tied to a clinic.
 | Column | Type | Notes |
@@ -192,6 +199,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0002 | 23 Nov 2026 | M3-M5b | `0002_m3_m5b_care_sessions_bookings.sql` | Creates plans, sessions and results, movement tracks, symptoms, notes, activity, visit types, hours, time off, appointments, waiting list. Safe to re-run |
 | 0003 | 23 Nov 2026 | M5c | `0003_m5c_feedback.sql` | Adds patient feedback: `session_exercises.feedback_tags`, `feedback_note`, `sessions.comment`. Safe to re-run (`ADD COLUMN IF NOT EXISTS`) |
 | 0004 | 2 Dec 2026 | Sprint 1 PR 1 | `0004_m1b_mobile_sign_in.sql` | Patients sign in by mobile code: `users.mobile` (unique), `users.email` and `users.password_hash` may be empty, creates `sign_in_codes`. Safe to re-run |
+| 0009 | 3 Dec 2026 | Clinic invites | `0009_m3a_invite_codes.sql` | Creates `invite_codes` (8-digit clinic codes, hash only, one use, 7 days) and adds `users.contact_email`. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

@@ -164,6 +164,11 @@ export interface ClinicPatient {
   displayName: string;
   /** @nullable */
   mobile: string | null;
+  /**
+     * The patient's email for invites, if the clinic has it.
+     * @nullable
+     */
+  email: string | null;
   origin: ClinicPatientOrigin;
   /** profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio. */
   stage: ClinicPatientStage;
@@ -197,6 +202,30 @@ export interface AddClinicPatientRequest {
   dateOfBirth?: string;
   /** Optional. Shown to the patient pre-filled when they first sign in. */
   gender?: AddClinicPatientRequestGender;
+  /**
+     * Optional. The invite also goes to this address.
+     * @maxLength 120
+     */
+  email?: string;
+}
+
+export interface ClinicInvite {
+  /**
+     * The 8-digit code. Only shown here; the server keeps a hash.
+     * @pattern ^[0-9]{8}$
+     */
+  code: string;
+  expiresAt: string;
+}
+
+export interface AddedClinicPatient {
+  patient: ClinicPatient;
+  invite: ClinicInvite;
+}
+
+export interface InviteSignInRequest {
+  /** @pattern ^[0-9]{8}$ */
+  code: string;
 }
 
 export type Language = typeof Language[keyof typeof Language];
@@ -2140,6 +2169,109 @@ export const useVerifySignInCode = <TError = InvalidResponse | Error | Locked,
       return useMutation(getVerifySignInCodeMutationOptions(options), queryClient);
     }
 
+export type signInWithInviteResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type signInWithInviteResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type signInWithInviteResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type signInWithInviteResponseSuccess = (signInWithInviteResponse200) & {
+  headers: Headers;
+};
+export type signInWithInviteResponseError = (signInWithInviteResponse400 | signInWithInviteResponse401) & {
+  headers: Headers;
+};
+
+export type signInWithInviteResponse = (signInWithInviteResponseSuccess | signInWithInviteResponseError)
+
+export const getSignInWithInviteUrl = () => {
+
+
+
+
+  return `/api/auth/invite`
+}
+
+/**
+ * @summary Clinic patients: sign in with the 8-digit code their clinic sent on WhatsApp or email. One use, 7 days. Sets the session cookie.
+ */
+export const signInWithInvite = async (inviteSignInRequest: InviteSignInRequest, options?: RequestInit): Promise<signInWithInviteResponse> => {
+
+  const res = await fetch(getSignInWithInviteUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(inviteSignInRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: signInWithInviteResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as signInWithInviteResponse
+}
+
+
+
+
+
+export const getSignInWithInviteMutationKey = () => ['signInWithInvite'] as const;
+
+export const getSignInWithInviteMutationOptions = <TError = InvalidResponse | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInWithInvite>>, TError,SignInWithInviteMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof signInWithInvite>>, TError,SignInWithInviteMutationVariables, TContext> => {
+
+const mutationKey = getSignInWithInviteMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signInWithInvite>>, SignInWithInviteMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  signInWithInvite(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignInWithInviteMutationResult = NonNullable<Awaited<ReturnType<typeof signInWithInvite>>>
+    export type SignInWithInviteMutationBody = InviteSignInRequest
+    export type SignInWithInviteMutationError = InvalidResponse | Error
+    export type SignInWithInviteMutationVariables = {data: InviteSignInRequest}
+
+    /** @summary Clinic patients: sign in with the 8-digit code their clinic sent on WhatsApp or email. One use, 7 days. Sets the session cookie. */
+export const useSignInWithInvite = <TError = InvalidResponse | Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInWithInvite>>, TError,SignInWithInviteMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signInWithInvite>>,
+        TError,
+        SignInWithInviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSignInWithInviteMutationOptions(options), queryClient);
+    }
+
 export type listQuestionsResponse200 = {
   data: QuestionList
   status: 200
@@ -2877,7 +3009,7 @@ export function useListClinicPatients<TData = Awaited<ReturnType<typeof listClin
 
 
 export type addClinicPatientResponse201 = {
-  data: ClinicPatient
+  data: AddedClinicPatient
   status: 201
 }
 
@@ -2987,6 +3119,114 @@ export const useAddClinicPatient = <TError = InvalidResponse | SignedOutResponse
         TContext
       > => {
       return useMutation(getAddClinicPatientMutationOptions(options), queryClient);
+    }
+
+export type createClinicInviteResponse201 = {
+  data: ClinicInvite
+  status: 201
+}
+
+export type createClinicInviteResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type createClinicInviteResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type createClinicInviteResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type createClinicInviteResponseSuccess = (createClinicInviteResponse201) & {
+  headers: Headers;
+};
+export type createClinicInviteResponseError = (createClinicInviteResponse401 | createClinicInviteResponse403 | createClinicInviteResponse404) & {
+  headers: Headers;
+};
+
+export type createClinicInviteResponse = (createClinicInviteResponseSuccess | createClinicInviteResponseError)
+
+export const getCreateClinicInviteUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/clinic/patients/${patientId}/invite`
+}
+
+/**
+ * @summary A new 8-digit invite code for a patient at this clinic, to share on WhatsApp or email. Cancels any earlier unused code. Clinicians and admins.
+ */
+export const createClinicInvite = async (patientId: string, options?: RequestInit): Promise<createClinicInviteResponse> => {
+
+  const res = await fetch(getCreateClinicInviteUrl(patientId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createClinicInviteResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createClinicInviteResponse
+}
+
+
+
+
+
+export const getCreateClinicInviteMutationKey = () => ['createClinicInvite'] as const;
+
+export const getCreateClinicInviteMutationOptions = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClinicInvite>>, TError,CreateClinicInviteMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof createClinicInvite>>, TError,CreateClinicInviteMutationVariables, TContext> => {
+
+const mutationKey = getCreateClinicInviteMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createClinicInvite>>, CreateClinicInviteMutationVariables> = (props) => {
+          const {patientId} = props ?? {};
+
+          return  createClinicInvite(patientId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateClinicInviteMutationResult = NonNullable<Awaited<ReturnType<typeof createClinicInvite>>>
+
+    export type CreateClinicInviteMutationError = SignedOutResponse | NotAllowedResponse | NotFoundResponse
+    export type CreateClinicInviteMutationVariables = {patientId: string}
+
+    /** @summary A new 8-digit invite code for a patient at this clinic, to share on WhatsApp or email. Cancels any earlier unused code. Clinicians and admins. */
+export const useCreateClinicInvite = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClinicInvite>>, TError,CreateClinicInviteMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createClinicInvite>>,
+        TError,
+        CreateClinicInviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateClinicInviteMutationOptions(options), queryClient);
     }
 
 export type acknowledgeSafetyFlagResponse204 = {

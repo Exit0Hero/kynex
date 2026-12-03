@@ -1,10 +1,11 @@
-import { getListClinicPatientsQueryKey, useAcknowledgeSafetyFlag, useAddClinicPatient, useListClinicPatients, type Me } from "@kynex/api-client-react";
+import { getListClinicPatientsQueryKey, useAcknowledgeSafetyFlag, useAddClinicPatient, useCreateClinicInvite, useListClinicPatients, type Me } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Card, Shell } from "../../components/Shell.tsx";
 import { Avatar, Ico } from "../../components/icons.tsx";
 import { DateOfBirthField } from "../../components/DateWheel.tsx";
 import { Badge } from "../../components/ui.tsx";
+import { InviteSheet, type Invite } from "../../components/InviteSheet.tsx";
 import { failed, ok } from "../../lib/api.ts";
 
 const STAGE: Record<"profile" | "questionnaire" | "ready", string> = {
@@ -27,23 +28,25 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
   const list = useListClinicPatients({ query: { queryKey: getListClinicPatientsQueryKey(), refetchInterval: 30_000 } });
   const acknowledge = useAcknowledgeSafetyFlag();
   const add = useAddClinicPatient();
+  const share = useCreateClinicInvite();
   const [mobile, setMobile] = useState("");
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [dob, setDob] = useState("");
   const [gender, setGender] = useState<"male" | "female">();
-  const [copied, setCopied] = useState(false);
-  const inviteLink = `${window.location.origin}/clinic`;
-  async function copyInvite() {
-    const text = `Your QI Spine physio has added you to Kynex. Open ${inviteLink} and sign in with this mobile number.`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setMessage(`Copy this link for the patient: ${inviteLink}`);
-    }
-  }
   const [message, setMessage] = useState<string>();
+  /** The invite being shared: a new patient's first code, or a fresh one from Share. */
+  const [invite, setInvite] = useState<Invite>();
+  const [sharing, setSharing] = useState<string>();
+
+  async function shareInvite(p: { id: string; displayName: string; mobile: string | null; email: string | null }) {
+    setMessage(undefined);
+    setSharing(p.id);
+    const res = await share.mutateAsync({ patientId: p.id }).catch(() => undefined);
+    setSharing(undefined);
+    if (res?.status === 201) setInvite({ name: p.displayName, mobile: p.mobile, email: p.email, code: res.data.code, expiresAt: res.data.expiresAt });
+    else setMessage("A code couldn't be made. Please try again.");
+  }
 
   const patients = ok(list)?.patients ?? [];
 
@@ -59,15 +62,21 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
     setMessage(undefined);
     const digits = mobile.replace(/\D/g, "");
     const national = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-    if (!/^[6-9][0-9]{9}$/.test(national)) return setMessage("Enter a 10-digit Indian mobile number.");
-    const res = await add.mutateAsync({ data: { mobile: `+91${national}`, displayName: name.trim(), ...(dob ? { dateOfBirth: dob } : {}), ...(gender ? { gender } : {}) } }).catch(() => undefined);
+    if (!/^[6-9][0-9]{9}$/.test(national)) return setMessage("Enter the patient's 10-digit WhatsApp number.");
+    const mail = email.trim();
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return setMessage("Check the email address, or leave it empty.");
+    const res = await add
+      .mutateAsync({ data: { mobile: `+91${national}`, displayName: name.trim(), ...(mail ? { email: mail } : {}), ...(dob ? { dateOfBirth: dob } : {}), ...(gender ? { gender } : {}) } })
+      .catch(() => undefined);
     if (res?.status === 201) {
+      const { patient, invite: first } = res.data;
       setMobile("");
       setName("");
+      setEmail("");
       setDob("");
       setGender(undefined);
       await queryClient.invalidateQueries({ queryKey: getListClinicPatientsQueryKey() });
-      setMessage("Added. Send them the invite link: they sign in with this number and skip the questionnaire.");
+      setInvite({ name: patient.displayName, mobile: patient.mobile, email: patient.email, code: first.code, expiresAt: first.expiresAt });
     } else {
       setMessage(res && "error" in res.data ? res.data.error : "They weren't added. Please try again.");
     }
@@ -115,7 +124,17 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
                         : `${STAGE[p.stage]} · ${p.origin === "centre" ? "Centre" : "Direct"} · ${p.mobile ?? "No mobile"}`}
                     </span>
                   </span>
-                  <Badge tone={flagged ? "bad" : p.stage === "ready" ? "warn" : "brand"}>{flagged ? "Alert" : p.stage === "ready" ? "Review" : "Signing up"}</Badge>
+                  <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                    <Badge tone={flagged ? "bad" : p.stage === "ready" ? "warn" : "brand"}>{flagged ? "Alert" : p.stage === "ready" ? "Review" : "Signing up"}</Badge>
+                    <button
+                      type="button"
+                      disabled={sharing === p.id}
+                      onClick={() => shareInvite(p)}
+                      className="flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-semibold text-ink disabled:opacity-60"
+                    >
+                      <Ico name="send" size={15} /> {sharing === p.id ? "…" : "Share"}
+                    </button>
+                  </span>
                 </div>
                 {p.openFlags.map((f) => (
                   <div key={f.id} role="alert" className="ml-[60px] flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
@@ -147,7 +166,8 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
           <Card title="Add a centre patient">
             <form onSubmit={addPatient} className="mt-2 flex flex-col gap-3">
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" maxLength={80} required className={field} />
-              <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Mobile (+91)" inputMode="tel" required className={field} />
+              <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="WhatsApp number (+91)" inputMode="tel" autoComplete="off" required className={field} />
+              <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" type="email" inputMode="email" autoComplete="off" maxLength={120} className={field} />
               <DateOfBirthField label="Date of birth (optional)" value={dob} onChange={setDob} />
               <div className="flex rounded-full bg-cream p-1">
                 {(["male", "female"] as const).map((g) => (
@@ -162,17 +182,17 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
                   </button>
                 ))}
               </div>
-              <button type="submit" disabled={add.isPending} className="btn-primary">
-                Add patient
+              <button type="submit" disabled={add.isPending} className="btn-primary gap-2">
+                <Ico name="send" size={18} /> {add.isPending ? "Adding…" : "Add and send invite"}
               </button>
             </form>
-            <p className="mt-2 text-xs text-ink-faint">Centre patients skip the questionnaire, because the physio already has their details. What you fill in here arrives pre-filled for them to confirm.</p>
-            <button type="button" onClick={copyInvite} className="btn-secondary mt-3 w-full gap-2">
-              <Ico name={copied ? "check" : "send"} size={18} /> {copied ? "Invite message copied" : "Copy invite message"}
-            </button>
+            <p className="mt-2 text-xs text-ink-faint">
+              They get an 8-digit code on WhatsApp (and email, if given) that opens their account with your plan. They skip the questionnaire. To send a new code later, tap Share next to their name.
+            </p>
           </Card>
         </div>
       </div>
+      {invite && <InviteSheet invite={invite} from={me.role === "clinician" ? me.displayName : me.clinic.name} onClose={() => setInvite(undefined)} />}
     </Shell>
   );
 }

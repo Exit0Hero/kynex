@@ -1,7 +1,8 @@
-import { AddClinicPatientBody, ListClinicPatientsResponse } from "@kynex/api-zod";
+import { AddClinicPatientBody, AddClinicPatientResponse, CreateClinicInviteResponse, ListClinicPatientsResponse } from "@kynex/api-zod";
 import { getDb, schema } from "@kynex/db";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
+import { issueInvite } from "../auth/invite-codes.ts";
 import { requireRole, type SignedInUser } from "../auth/sessions.ts";
 
 const { safetyFlags, users } = schema;
@@ -26,6 +27,7 @@ clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (r
       id: users.id,
       displayName: users.displayName,
       mobile: users.mobile,
+      email: users.contactEmail,
       origin: users.origin,
       profileSavedAt: users.profileSavedAt,
       questionnaireDoneAt: users.questionnaireDoneAt,
@@ -49,6 +51,7 @@ clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (r
     id: r.id,
     displayName: r.displayName,
     mobile: r.mobile,
+    email: r.email,
     origin: r.origin === "centre" ? ("centre" as const) : ("direct" as const),
     stage: stageOf(r),
     openFlags: (byUser.get(r.id) ?? []).map((f) => ({
@@ -65,10 +68,10 @@ clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (r
   res.json(ListClinicPatientsResponse.parse({ patients }));
 });
 
-/** A physio adds a patient who will be seen at a centre. They skip the questionnaire. */
+/** A physio adds a patient who will be seen at a centre. They skip the questionnaire and get an invite code to share. */
 clinicRouter.post("/clinic/patients", requireRole("clinician", "admin"), async (req, res) => {
   const parsed = AddClinicPatientBody.safeParse(req.body);
-  if (!parsed.success) return void res.status(400).json({ error: "Enter a mobile number with its country code, and the patient's name." });
+  if (!parsed.success) return void res.status(400).json({ error: "Enter the patient's name and WhatsApp number (with country code). An email is optional." });
   const { db } = await getDb();
   const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.mobile, parsed.data.mobile)).limit(1);
   if (existing) return void res.status(409).json({ error: "That mobile number already has a Kynex account." });
@@ -83,20 +86,45 @@ clinicRouter.post("/clinic/patients", requireRole("clinician", "admin"), async (
       // Optional details from the clinic; the patient confirms them when they first sign in.
       dateOfBirth: parsed.data.dateOfBirth ?? null,
       gender: parsed.data.gender ?? null,
+      contactEmail: parsed.data.email?.trim().toLowerCase() || null,
     })
     .returning({ id: users.id });
   // The physio who adds the patient becomes their care team (an admin adding leaves it for later).
   if (req.user!.role === "clinician") {
     await db.insert(schema.careTeams).values({ patientId: created!.id, clinicianId: req.user!.id, clinicId: req.user!.clinicId }).onConflictDoNothing();
   }
-  res.status(201).json({
-    id: created!.id,
-    displayName: parsed.data.displayName.trim(),
-    mobile: parsed.data.mobile,
-    origin: "centre",
-    stage: "profile",
-    openFlags: [],
-  });
+  const invite = await issueInvite(created!.id, req.user!.clinicId, req.user!.id);
+  res.status(201).json(
+    AddClinicPatientResponse.parse({
+      patient: {
+        id: created!.id,
+        displayName: parsed.data.displayName.trim(),
+        mobile: parsed.data.mobile,
+        email: parsed.data.email?.trim().toLowerCase() || null,
+        origin: "centre",
+        stage: "profile",
+        openFlags: [],
+      },
+      invite: { code: invite.code, expiresAt: invite.expiresAt.toISOString() },
+    }),
+  );
+});
+
+/** A fresh invite code for a patient at this clinic (Share). Any earlier unused code stops working. */
+clinicRouter.post("/clinic/patients/:patientId/invite", requireRole("clinician", "admin"), async (req, res) => {
+  const patientId = String(req.params.patientId);
+  const { db } = await getDb();
+  const [patient] = /^[0-9a-f-]{36}$/i.test(patientId)
+    ? await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, patientId), eq(users.clinicId, req.user!.clinicId), eq(users.role, "patient")))
+        .limit(1)
+    : [];
+  if (!patient) return void res.status(404).json({ error: "No such patient at your clinic." });
+  const invite = await issueInvite(patient.id, req.user!.clinicId, req.user!.id);
+  res.setHeader("Cache-Control", "no-store");
+  res.status(201).json(CreateClinicInviteResponse.parse({ code: invite.code, expiresAt: invite.expiresAt.toISOString() }));
 });
 
 /** The clinic has spoken to the patient about a flag. A stop clears and the patient can go on. */

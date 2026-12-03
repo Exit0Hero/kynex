@@ -27,6 +27,8 @@ export const users = pgTable(
     /** Patients: profile from the signup journey (empty until saved). */
     dateOfBirth: date("date_of_birth", { mode: "string" }),
     gender: text("gender"),
+    /** Patients: optional email the clinic gave, for invites and reminders (not a sign-in). */
+    contactEmail: text("contact_email"),
     city: text("city"),
     /** en or hi for now; other launch languages come with their translations. */
     language: text("language").notNull().default("en"),

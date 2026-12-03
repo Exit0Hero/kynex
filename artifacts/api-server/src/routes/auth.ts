@@ -1,4 +1,4 @@
-import { GetMeResponse, RequestSignInCodeBody, SignInBody, SignInResponse, VerifySignInCodeBody } from "@kynex/api-zod";
+import { GetMeResponse, RequestSignInCodeBody, SignInBody, SignInResponse, SignInWithInviteBody, VerifySignInCodeBody } from "@kynex/api-zod";
 import { getDb, schema } from "@kynex/db";
 import { eq, sql } from "drizzle-orm";
 import { Router } from "express";
@@ -17,6 +17,7 @@ import {
   maskMobile,
 } from "../auth/sign-in-codes.ts";
 import { hasFullConsent } from "../auth/consent.ts";
+import { DEMO_INVITE_CODES, redeemInvite } from "../auth/invite-codes.ts";
 
 /** "Remind me later" hides the dashboard sheet for this many hours. */
 export const PLAN_PROMPT_HOURS = 24;
@@ -173,6 +174,39 @@ authRouter.post("/auth/code/verify", signInLimit, async (req, res) => {
   await db
     .update(users)
     .set({ lastSignInAt: new Date(), updatedAt: new Date() })
+    .where(eq(users.id, account.user.id));
+  await startSession(res, account.user);
+  res.json(SignInResponse.parse(await toMe({ ...account.user, clinicName: account.clinicName, sessionId: "" })));
+});
+
+/**
+ * Clinic patients: sign in with the 8-digit code the clinic sent on WhatsApp or email.
+ * Their account is ready (name, physio, plan), so the details step is skipped; consent is still theirs to give.
+ */
+authRouter.post("/auth/invite", signInLimit, async (req, res) => {
+  const parsed = SignInWithInviteBody.safeParse({ code: String(req.body?.code ?? "").replace(/\s/g, "") });
+  if (!parsed.success) return void res.status(400).json({ error: "Enter the 8-digit code from your clinic." });
+  const { code } = parsed.data;
+  const { db } = await getDb();
+
+  const demoMobile = DEMO_INVITE_CODES.get(code);
+  let where;
+  if (demoMobile) where = eq(users.mobile, demoMobile);
+  else {
+    const patientId = await redeemInvite(code);
+    if (patientId) where = eq(users.id, patientId);
+  }
+  const [account] = where
+    ? await db.select({ user: users, clinicName: clinics.name }).from(users).innerJoin(clinics, eq(clinics.id, users.clinicId)).where(where).limit(1)
+    : [];
+  if (!account || account.user.role !== "patient") {
+    return void res.status(401).json({ error: "That code is wrong, used or expired. Ask your clinic to send a new one." });
+  }
+
+  const now = new Date();
+  await db
+    .update(users)
+    .set({ lastSignInAt: now, updatedAt: now, ...(account.user.profileSavedAt || account.user.origin !== "centre" ? {} : { profileSavedAt: now }) })
     .where(eq(users.id, account.user.id));
   await startSession(res, account.user);
   res.json(SignInResponse.parse(await toMe({ ...account.user, clinicName: account.clinicName, sessionId: "" })));

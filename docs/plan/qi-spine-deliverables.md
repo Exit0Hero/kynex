@@ -7,7 +7,7 @@ Prepared 3 Dec 2026. Every account is in the company's name, with Joel as admin.
 | # | What | Why | Needed by |
 |---|---|---|---|
 | 1 | A company email ID for Kynex (for example kynex@qispine.com) | All the sign-ups below, starting with data.gov.in | Now |
-| 2 | data.gov.in sign-up with that email, then download "All India Pincode Directory" | Area search in "Where do you live?" | Now |
+| 2 | ~~data.gov.in sign-up, "All India Pincode Directory"~~ Received 3 Dec and added | Area search in "Where do you live?" | Done |
 | 3 | Google Play developer account (organisation) | Android app | Before store submission |
 | 4 | Apple Developer Program (organisation) and the company's D-U-N-S number | iPhone app | Before store submission |
 | 5 | Cloud hosting in India (AWS Mumbai or Google Cloud), with billing | Real patient data must not sit on Replit | Sprint 2 |
@@ -22,6 +22,7 @@ Prepared 3 Dec 2026. Every account is in the company's name, with Joel as admin.
 |---|---|---|
 | 10 | SMS DLT registration: entity ID, sender ID (header) and an approved OTP template, plus the SMS provider's account | Real sign-in codes. Until then only the test numbers work |
 | 11 | WhatsApp Business API access on QI Spine's existing number (through Meta or a provider), and approved message templates | Reminders, invite links, visit updates |
+| 11b | An email sending service (for example the company's Google Workspace or Microsoft 365 mail, or SendGrid/Amazon SES) and a sender address such as kynex@qispine.com | Invite codes and reminders by email. Until then the physio's own email app sends them |
 
 ## 3. Legal (consent wording by 9 Dec)
 

@@ -26,8 +26,6 @@ import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
 import { useState, type ReactNode } from "react";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
-import { ClinicNotFound } from "./pages/onboarding/ClinicNotFound.tsx";
-import { CLINIC_ENTRY_KEY } from "./pages/SignIn.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
@@ -67,7 +65,6 @@ function SignedInArea() {
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
   // Signup steps for patients: consent, then the profile, then their home page.
-  if (patient && !user.onboarding.consented && user.origin === "direct" && sessionStorage.getItem(CLINIC_ENTRY_KEY)) return <ClinicNotFound />;
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage me={user} />;
   // After the questionnaire (or straight after the dashboard for centre patients): the four permission pop-ups.

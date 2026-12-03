@@ -1,4 +1,4 @@
-import { getGetMeQueryKey, useRequestSignInCode, useSignIn, useVerifySignInCode } from "@kynex/api-client-react";
+import { getGetMeQueryKey, useRequestSignInCode, useSignIn, useSignInWithInvite, useVerifySignInCode } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
@@ -8,8 +8,9 @@ const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
 /** Demo numbers for management (99999 00011 to 00020) and the team's own (00001 to 00003). Phase 1 only. */
 const DEMO_NUMBERS = Array.from({ length: 10 }, (_, i) => `99999 000${11 + i}`);
 const TEAM_NUMBERS = ["99999 00001", "99999 00002", "99999 00003"];
-/** Clinic demo patients, added "by the clinic" (99999 00021 to 00025). */
+/** Clinic demo patients, added "by the clinic" (99999 00021 to 00025), with their fixed invite codes 2026 0021 to 0025. */
 const CLINIC_DEMO_NUMBERS = Array.from({ length: 5 }, (_, i) => `99999 000${21 + i}`);
+const CLINIC_DEMO_CODES = Array.from({ length: 5 }, (_, i) => `202600${21 + i}`);
 const TEST_MOBILES = [...DEMO_NUMBERS, ...CLINIC_DEMO_NUMBERS, ...TEAM_NUMBERS].map((n) => `+91${n.replace(/\s/g, "")}`);
 /** Phase 1 placeholder code for the test numbers (the server's PLACEHOLDER_TEST_CODE). Removed before go-live. */
 const TEST_CODE = "123456";
@@ -23,15 +24,12 @@ function toMobile(typed: string): string | undefined {
   return /^[6-9][0-9]{9}$/.test(national) ? `${COUNTRY_CODE}${national}` : undefined;
 }
 
-/** Set when a patient signs in through the clinic entry, so the app can tell them if their number isn't with a clinic. */
-export const CLINIC_ENTRY_KEY = "kynex.entry.clinic";
-
 export function SignIn() {
-  // The clinic's invite link opens /clinic: straight to the clinic patients' sign-in.
+  // The clinic's invite link opens /clinic (with the code): straight to the clinic patients' sign-in.
   const [mode, setMode] = useState<"welcome" | "patient" | "clinic" | "staff">(() => (window.location.pathname === "/clinic" ? "clinic" : "welcome"));
   if (mode === "welcome") return <Welcome onStart={() => setMode("patient")} onClinic={() => setMode("clinic")} />;
   if (mode === "staff") return <StaffSignIn onPatient={() => setMode("patient")} />;
-  if (mode === "clinic") return <PatientSignIn clinic onBack={() => setMode("welcome")} onStaff={() => setMode("staff")} />;
+  if (mode === "clinic") return <ClinicCodeSignIn onBack={() => setMode("welcome")} onMobile={() => setMode("patient")} />;
   return <PatientSignIn onBack={() => setMode("welcome")} onStaff={() => setMode("staff")} />;
 }
 
@@ -97,7 +95,7 @@ function Welcome({ onStart, onClinic }: { onStart: () => void; onClinic: () => v
           </span>
           <span className="flex-1">
             <span className="block text-[15px] font-semibold">Coming from a QI Spine clinic?</span>
-            <span className="block text-xs text-[#A9B7C3]">Sign in with the number your clinic has</span>
+            <span className="block text-xs text-[#A9B7C3]">Sign in with the code your clinic sent you</span>
           </span>
           <Icon d={CHEV} size={18} className="text-[#A9B7C3]" />
         </button>
@@ -150,7 +148,7 @@ function Alert({ message }: { message?: string }) {
   );
 }
 
-function PatientSignIn({ onBack, onStaff, clinic = false }: { onBack: () => void; onStaff: () => void; clinic?: boolean }) {
+function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () => void }) {
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
   const [mobile, setMobile] = useState<string>();
@@ -200,8 +198,6 @@ function PatientSignIn({ onBack, onStaff, clinic = false }: { onBack: () => void
     try {
       const res = await verify.mutateAsync({ data: { mobile, code } });
       if (res.status === 200) {
-        if (clinic) sessionStorage.setItem(CLINIC_ENTRY_KEY, "1");
-        else sessionStorage.removeItem(CLINIC_ENTRY_KEY);
         queryClient.setQueryData(getGetMeQueryKey(), res);
         return;
       }
@@ -235,27 +231,13 @@ function PatientSignIn({ onBack, onStaff, clinic = false }: { onBack: () => void
             </>
           }
         >
-          {clinic ? (
-            <>
-              <div className="eyebrow">QI Spine clinic patients</div>
-              <h1 className="h-display">
-                Sign in with the
-                <br />
-                number your clinic has
-              </h1>
-              <p className="text-ink-soft">Use the mobile number you gave at your QI Spine clinic. Your physio has already added you, so we&apos;ll send a 6-digit code.</p>
-            </>
-          ) : (
-            <>
-              <div className="eyebrow">Step 1 of 4</div>
-              <h1 className="h-display">
-                What&apos;s your
-                <br />
-                mobile number?
-              </h1>
-              <p className="text-ink-soft">We&apos;ll send you a 6-digit code to sign in. No password to remember.</p>
-            </>
-          )}
+          <div className="eyebrow">Step 1 of 4</div>
+          <h1 className="h-display">
+            What&apos;s your
+            <br />
+            mobile number?
+          </h1>
+          <p className="text-ink-soft">We&apos;ll send you a 6-digit code to sign in. No password to remember.</p>
           <div className="flex gap-2.5">
             <div className="field flex w-[118px] shrink-0 flex-col py-2.5">
               <span className="text-[12.5px] font-semibold text-ink-faint">Country</span>
@@ -281,10 +263,10 @@ function PatientSignIn({ onBack, onStaff, clinic = false }: { onBack: () => void
           <Alert message={message} />
           <TestHint>
             <span className="block">
-              {clinic ? "Clinic demo numbers" : "Demo numbers"} (tap one), code <b className="text-ink">{TEST_CODE}</b>:
+              Demo numbers (tap one), code <b className="text-ink">{TEST_CODE}</b>:
             </span>
             <span className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-              {(clinic ? CLINIC_DEMO_NUMBERS : DEMO_NUMBERS).map((n, i) => (
+              {DEMO_NUMBERS.map((n, i) => (
                 <button
                   key={n}
                   type="button"
@@ -377,16 +359,17 @@ function WhatsAppTick() {
   );
 }
 
-/** Six boxes; one invisible input on top takes typing, paste and SMS autofill. */
-function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** One box per digit (8 for a clinic code, split 4 + 4); one invisible input on top takes typing, paste and SMS autofill. */
+function CodeBoxes({ value, onChange, length = 6 }: { value: string; onChange: (v: string) => void; length?: number }) {
+  const long = length > 6;
   return (
-    <label className="relative flex gap-2">
-      <span className="sr-only">6-digit code</span>
-      {Array.from({ length: 6 }, (_, i) => (
+    <label className={`relative flex ${long ? "gap-1.5" : "gap-2"}`}>
+      <span className="sr-only">{length}-digit code</span>
+      {Array.from({ length }, (_, i) => (
         <span
           key={i}
           aria-hidden="true"
-          className={`field grid h-[62px] min-w-0 flex-1 place-items-center p-0 text-[26px] font-semibold ${i === Math.min(value.length, 5) ? "!border-accent-500 shadow-[0_0_0_4px_rgba(255,120,0,.12)]" : ""}`}
+          className={`field grid min-w-0 flex-1 place-items-center p-0 font-semibold ${long ? "h-[54px] text-[22px]" : "h-[62px] text-[26px]"} ${long && i === length / 2 ? "ml-2.5" : ""} ${i === Math.min(value.length, length - 1) ? "!border-accent-500 shadow-[0_0_0_4px_rgba(255,120,0,.12)]" : ""}`}
         >
           {value[i] ?? ""}
         </span>
@@ -395,12 +378,80 @@ function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) =
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus
-        maxLength={6}
+        maxLength={length + 2}
         value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, length))}
         className="absolute inset-0 h-full w-full cursor-text opacity-0"
       />
     </label>
+  );
+}
+
+/**
+ * Clinic patients: the clinic sends an 8-digit code on WhatsApp or email (the link carries it too).
+ * The code opens the account the physio has set up, with their plan. One use; after that, their mobile number.
+ */
+function ClinicCodeSignIn({ onBack, onMobile }: { onBack: () => void; onMobile: () => void }) {
+  const queryClient = useQueryClient();
+  const [code, setCode] = useState(() => (new URLSearchParams(window.location.search).get("code") ?? "").replace(/\D/g, "").slice(0, 8));
+  const [message, setMessage] = useState<string>();
+  const redeem = useSignInWithInvite();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setMessage(undefined);
+    try {
+      const res = await redeem.mutateAsync({ data: { code } });
+      if (res.status === 200) {
+        window.history.replaceState(null, "", "/"); // the code is used up; don't leave it in the address bar
+        queryClient.setQueryData(getGetMeQueryKey(), res);
+        return;
+      }
+      setMessage(res.data.error);
+    } catch {
+      setMessage("Can't reach Kynex right now. Check your connection and try again.");
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <Step
+        onBack={onBack}
+        footer={
+          <>
+            <button type="submit" disabled={redeem.isPending || code.length !== 8} className="btn-primary">
+              {redeem.isPending ? "Checking…" : "Open my plan"}
+            </button>
+            <button type="button" onClick={onMobile} className="btn-ghost text-sm underline underline-offset-2">
+              Used your code already? Sign in with your mobile number
+            </button>
+          </>
+        }
+      >
+        <div className="eyebrow">QI Spine clinic patients</div>
+        <h1 className="h-display">
+          Sign in with the code
+          <br />
+          your clinic sent you
+        </h1>
+        <p className="text-ink-soft">Your physio has set up your account. Enter the 8-digit code from their WhatsApp message or email.</p>
+        <CodeBoxes value={code} onChange={setCode} length={8} />
+        <p className="flex items-center gap-2 text-sm text-ink-soft">
+          <Icon d={CLOCK} size={16} /> A code works once, for 7 days. No code? Ask your clinic to send a new one.
+        </p>
+        <Alert message={message} />
+        <TestHint>
+          <span className="block">Clinic demo codes (tap one):</span>
+          <span className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {CLINIC_DEMO_CODES.map((c, i) => (
+              <button key={c} type="button" className="rounded-full bg-white px-2 py-1 text-[12.5px] font-semibold text-accent-600 ring-1 ring-accent-200" onClick={() => setCode(c)}>
+                {i + 1}. {c.slice(0, 4)} {c.slice(4)}
+              </button>
+            ))}
+          </span>
+        </TestHint>
+      </Step>
+    </form>
   );
 }
 

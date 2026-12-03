@@ -65,10 +65,11 @@ describe("clinic patient list", () => {
   test("a physio adds a centre patient; the number can't be added twice", async () => {
     const added = await call("POST", "/clinic/patients", admin, { mobile: CENTRE_PATIENT, displayName: "Centre Patient" });
     assert.equal(added.status, 201);
-    const body = (await added.json()) as { origin: string; stage: string; openFlags: unknown[] };
+    const { patient: body, invite } = (await added.json()) as { patient: { origin: string; stage: string; openFlags: unknown[] }; invite: { code: string } };
     assert.equal(body.origin, "centre");
     assert.equal(body.stage, "profile");
     assert.deepEqual(body.openFlags, []);
+    assert.match(invite.code, /^[0-9]{8}$/);
     assert.equal((await call("POST", "/clinic/patients", admin, { mobile: CENTRE_PATIENT, displayName: "Again" })).status, 409);
     assert.equal((await call("POST", "/clinic/patients", admin, { mobile: "98765", displayName: "Bad" })).status, 400);
   });
@@ -101,6 +102,48 @@ describe("clinic patient list", () => {
     assert.equal((await call("POST", `/clinic/safety-flags/${flag!.id}/acknowledge`, admin)).status, 204);
     const after = ListClinicPatientsResponse.parse(await (await call("GET", "/clinic/patients", admin)).json());
     assert.equal(after.patients.find((p) => p.mobile === CENTRE_PATIENT)?.openFlags.length, 0);
+  });
+
+  test("clinic invite: the code signs the patient in once, straight past the details step", async () => {
+    const added = await call("POST", "/clinic/patients", admin, {
+      mobile: "+919999900124",
+      displayName: "Invited Patient",
+      email: "Invited@Example.com",
+      dateOfBirth: "1980-02-02",
+      gender: "female",
+    });
+    assert.equal(added.status, 201);
+    const { patient, invite } = (await added.json()) as { patient: { id: string; email: string }; invite: { code: string } };
+    assert.equal(patient.email, "invited@example.com");
+
+    // A new code from Share cancels the first one.
+    const shared = await call("POST", `/clinic/patients/${patient.id}/invite`, admin);
+    assert.equal(shared.status, 201);
+    const { code } = (await shared.json()) as { code: string };
+    assert.notEqual(code, invite.code);
+    assert.equal((await call("POST", "/auth/invite", undefined, { code: invite.code })).status, 401, "the replaced code no longer works");
+
+    const signIn = await call("POST", "/auth/invite", undefined, { code: `${code.slice(0, 4)} ${code.slice(4)}` });
+    assert.equal(signIn.status, 200);
+    const me = GetMeResponse.parse(await signIn.json());
+    assert.equal(me.displayName, "Invited Patient");
+    assert.equal(me.origin, "centre");
+    assert.equal(me.onboarding.consented, false, "consent is still the patient's to give");
+    assert.equal(me.onboarding.profileDone, true, "details came from the clinic");
+    assert.equal(me.onboarding.questionnaireNeeded, false);
+    assert.equal((await call("POST", "/auth/invite", undefined, { code })).status, 401, "a code works once");
+  });
+
+  test("clinic invite: wrong codes, bad input, demo codes and who can share", async () => {
+    assert.equal((await call("POST", "/auth/invite", undefined, { code: "00000000" })).status, 401);
+    assert.equal((await call("POST", "/auth/invite", undefined, { code: "1234" })).status, 400);
+    const demo = await call("POST", "/auth/invite", undefined, { code: "20260021" });
+    assert.equal(demo.status, 200);
+    assert.equal(GetMeResponse.parse(await demo.json()).mobile, "+919999900021");
+    assert.equal((await call("POST", "/auth/invite", undefined, { code: "20260021" })).status, 200, "demo codes can be used again");
+    assert.equal((await call("POST", "/clinic/patients/00000000-0000-4000-8000-000000000000/invite", admin)).status, 404);
+    assert.equal((await call("POST", "/clinic/patients/not-an-id/invite", admin)).status, 404);
+    assert.equal((await call("POST", "/clinic/patients/00000000-0000-4000-8000-000000000000/invite", centrePatient)).status, 403);
   });
 
   test("acknowledging needs staff, and an unknown flag is 404", async () => {
