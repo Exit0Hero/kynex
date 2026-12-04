@@ -18,6 +18,7 @@ export function ExerciseDemo({
   className,
   dark = false,
   fill = false,
+  compact = false,
 }: {
   exerciseId: string;
   lang?: Lang;
@@ -25,6 +26,8 @@ export function ExerciseDemo({
   dark?: boolean;
   /** Fill the parent's height (the exercise screen's half) instead of a fixed 4:3 / 16:9 picture. */
   fill?: boolean;
+  /** Small picture-in-picture window: just the moving figure, no label or buttons. */
+  compact?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const ctl = useRef<DemoController | null>(null);
@@ -106,15 +109,15 @@ export function ExerciseDemo({
             {tx("The 3D demo could not start on this device. Follow the steps below.", "इस डिवाइस पर 3D डेमो नहीं चल सका। नीचे दिए चरण देखें।")}
           </div>
         )}
-        <span className={cx("pointer-events-none absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold", dark ? "bg-black/40 text-white" : "bg-white/90 text-ink ring-1 ring-line")}>
+        {!compact && <span className={cx("pointer-events-none absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold", dark ? "bg-black/40 text-white" : "bg-white/90 text-ink ring-1 ring-line")}>
           {viewIdx === 0
             ? clip.view === "front"
               ? tx("Phone's view · face the camera", "फ़ोन का दृश्य · कैमरे की ओर मुँह")
               : tx("Phone's view · side-on to the camera", "फ़ोन का दृश्य · कैमरे की ओर बगल")
             : tx("Turned view", "घुमाया हुआ दृश्य")}
-        </span>
+        </span>}
       </div>
-      <div className={cx("flex flex-wrap items-center gap-2 border-t px-3 py-2", dark ? "border-white/10" : "border-line")}>
+      {!compact && <div className={cx("flex flex-wrap items-center gap-2 border-t px-3 py-2", dark ? "border-white/10" : "border-line")}>
         <p role="status" aria-live="polite" className={cx("min-w-0 flex-1 text-base font-semibold", dark ? "text-white" : "text-brand-800")}>
           {cue?.[lang] ?? " "}
         </p>
@@ -129,7 +132,7 @@ export function ExerciseDemo({
             {tx("Turn", "घुमाएँ")}
           </button>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

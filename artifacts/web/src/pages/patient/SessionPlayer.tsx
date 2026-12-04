@@ -10,11 +10,10 @@ import {
   type Me,
   type PlanItem,
 } from "@kynex/api-client-react";
-import { explainExercise, getExercise } from "@kynex/motion";
+import { getExercise } from "@kynex/motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { ExerciseDemo } from "../../components/demo/ExerciseDemo.tsx";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { Button, ErrorText, FEELINGS, inputCls, Loading, PainScale } from "../../components/ui.tsx";
@@ -301,7 +300,6 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
         </Frame>
       );
     }
-    const x = explainExercise(def, lang);
     return (
       <Frame lang={lang} sessionId={sessionId} onStop={() => (setStoppedEarly(true), setStep({ kind: "after" }))}>
         <p className="text-sm text-[#A9B7C3]">{lang === "en" ? `Exercise ${offset + step.index + 1} of ${total}` : `व्यायाम ${offset + step.index + 1} / ${total}`}</p>
@@ -312,12 +310,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
         </p>
         {item.note && <p className="rounded-2xl bg-accent-500/20 p-3 text-sm">{item.note}</p>}
 
-        {/* One line: where to stand (approved 3 Dec: key points, steps and care notes are spoken once at the start instead). */}
-        <p className="text-[15px] text-[#DCE3E9]">{x.camera}</p>
-
-        {/* HOW TO DO IT: animated demo until the instructor videos are ready. */}
-        <ExerciseDemo exerciseId={def.id} lang={lang} dark />
-
+        {/* 5 Dec: no demo or "where to stand" here; the exercise opens with one rep of the guide, and placement is spoken. */}
         <div className="flex flex-wrap gap-2">
           {(["user", "environment"] as const).map((f) => (
             <button key={f} type="button" aria-pressed={facing === f} onClick={() => setFacing(f)} className={`rounded-xl px-3 py-2 text-sm ${facing === f ? "bg-white text-brand-900" : "bg-white/10"}`}>

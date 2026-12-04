@@ -1,5 +1,5 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
-import { boxFor, ExerciseTracker, framingFor, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import { boxFor, ExerciseTracker, framingFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keyPoints } from "../lib/keypoints.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
@@ -71,6 +71,13 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
   const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
   const [seen, setSeen] = useState(true);
   const [everPlaced, setEverPlaced] = useState(false);
+  // The 3D guide (approved 5 Dec): one rep full screen first ("intro"), then a small window in a corner
+  // like a video call ("pip"); tapping it shows one rep full screen again ("big"). Counting runs only in "pip".
+  const [guide, setGuide] = useState<"intro" | "pip" | "big">("intro");
+  const guideRef = useRef(guide);
+  guideRef.current = guide;
+  const [introKey, setIntroKey] = useState(0);
+  const oneRepMs = Math.min(8000, Math.max(3000, (getDemo(def.id)?.seconds ?? 5) * 1000));
 
   const live = useRef({ phase, round, set, lang, voiceOn });
   live.current = { phase, round, set, lang, voiceOn };
@@ -243,7 +250,11 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
     const lastSet = s >= item.sets;
     const nr = lastSet ? r + 1 : r;
     const ns = lastSet ? 1 : s + 1;
-    if (lastSet) newTracker(rounds[nr]);
+    if (lastSet) {
+      newTracker(rounds[nr]);
+      // A new side: show one rep of the guide again before counting.
+      setIntroKey((k) => k + 1);
+    }
     else if (tracker.current) setStart.current = countOf(def, tracker.current.snapshot());
     windows.current.push({ set: globalSet(nr, ns), side: rounds[nr] ?? null, start: performance.now(), end: 0 });
     setRound(nr);
@@ -254,6 +265,16 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
     say(lastSet ? W(`Now the ${SIDE_WORD[rounds[nr]!].en}. Begin.`, `अब ${SIDE_LABEL[rounds[nr]!].hi}। शुरू कीजिए।`) : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
+
+  // The intro (and a re-watch) shows one rep, then the guide shrinks back into its corner.
+  useEffect(() => {
+    setGuide("intro");
+  }, [introKey]);
+  useEffect(() => {
+    if (guide === "pip") return;
+    const id = setTimeout(() => setGuide("pip"), oneRepMs);
+    return () => clearTimeout(id);
+  }, [guide, introKey, oneRepMs]);
 
   // Rest countdown.
   useEffect(() => {
@@ -293,7 +314,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
         }
         const tr = tracker.current;
         // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
-        if (tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current) {
+        if (tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip") {
           const events = tr.update(frame);
           const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
           coach.current.hear(events, now, inSet, def.faults);
@@ -490,9 +511,9 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           }}
         />
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-      {/* Camera and 3D guide the same size (approved 3 Dec): stacked on a phone, side by side on a PC. */}
-      <div className="relative min-h-0 flex-1 basis-0 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* Your camera fills the screen; the 3D guide floats over it (see GuideWindow). */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
@@ -580,11 +601,14 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           </div>
         )}
       </div>
-      <div className="relative min-h-0 flex-1 basis-0 overflow-hidden bg-[#f0f6fa] text-ink">
-        <ExerciseDemo exerciseId={def.id} lang={lang} fill className="h-full !rounded-none" />
-      </div>
+      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} />
       </div>
       <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
+        {guide !== "pip" && (
+          <button type="button" onClick={() => setGuide("pip")} className="order-2 rounded-xl bg-white px-5 py-3 font-semibold text-brand-900">
+            {guide === "intro" ? (lang === "en" ? "Skip ›" : "छोड़ें ›") : lang === "en" ? "Back to me ↘" : "वापस मुझ पर ↘"}
+          </button>
+        )}
         <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
           {voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}
         </button>
@@ -593,6 +617,74 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
         </button>
       </div>
     </main>
+  );
+}
+
+type Corner = "tl" | "tr" | "bl" | "br";
+const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 top-24", bl: "left-3 bottom-12", br: "right-3 bottom-12" };
+
+/**
+ * The 3D guide over the camera picture. "intro" / "big": full screen, one rep with a label.
+ * "pip": a small window like the other person in a FaceTime call; drag it to any corner (it snaps),
+ * tap it to watch one rep full screen again.
+ */
+function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side }) {
+  const [corner, setCorner] = useState<Corner>("br");
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const small = mode === "pip";
+  const sideWord = side ? (side === "left" ? (lang === "en" ? " · left side" : " · बायाँ") : lang === "en" ? " · right side" : " · दायाँ") : "";
+  return (
+    <div
+      ref={box}
+      className={
+        small
+          ? `absolute z-30 aspect-[3/4] w-[27%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
+          : "absolute inset-0 z-30 flex flex-col bg-brand-900"
+      }
+      style={small && drag ? { left: drag.x, top: drag.y } : undefined}
+      role={small ? "button" : undefined}
+      aria-label={small ? (lang === "en" ? "Watch the exercise again" : "व्यायाम फिर से देखें") : undefined}
+      onPointerDown={(e) => {
+        if (!small) return;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        start.current = { x: e.clientX, y: e.clientY, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const st = start.current;
+        const el = box.current;
+        const parent = el?.parentElement;
+        if (!small || !st || !el || !parent) return;
+        if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 8) return;
+        st.moved = true;
+        const p = parent.getBoundingClientRect();
+        setDrag({ x: e.clientX - p.left - el.offsetWidth / 2, y: e.clientY - p.top - el.offsetHeight / 2 });
+      }}
+      onPointerUp={(e) => {
+        const st = start.current;
+        start.current = null;
+        if (!small || !st) return;
+        if (!st.moved) return onOpen();
+        const p = box.current?.parentElement?.getBoundingClientRect();
+        if (p) setCorner(`${e.clientY - p.top < p.height / 2 ? "t" : "b"}${e.clientX - p.left < p.width / 2 ? "l" : "r"}` as Corner);
+        setDrag(null);
+      }}
+    >
+      {!small && (
+        <p className="px-4 pb-1 pt-4 text-sm font-semibold text-[#FFB15C]">
+          {mode === "intro" ? (lang === "en" ? "Watch first · one rep" : "पहले देखिए · एक बार") : lang === "en" ? "How to do it · one rep" : "कैसे करें · एक बार"}
+          {sideWord}
+        </p>
+      )}
+      <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
+      {small && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
+      {mode === "big" && (
+        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
+          {lang === "en" ? "Counting paused" : "गिनती रुकी है"}
+        </span>
+      )}
+    </div>
   );
 }
 
