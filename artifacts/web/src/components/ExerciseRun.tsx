@@ -433,7 +433,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
       if (tilt.off <= UPRIGHT_DEG) {
         L.everOk = true;
         setLevel({ everOk: true, moved: false });
-        say(W("Phone is upright.", "फ़ोन सीधा है।"));
+        say(W("Phone is upright.", "फ़ोन बिल्कुल सीधा रखा है।"));
       }
       return;
     }
@@ -456,7 +456,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
         L.moved = false;
         L.badSince = null;
         setLevel({ everOk: true, moved: false });
-        say(W("Good. Carrying on.", "ठीक है। आगे बढ़ते हैं।"));
+        say(W("Good. Carrying on.", "बहुत बढ़िया, अब आगे जारी रखते हैं।"));
       }
     } else L.goodSince = null;
   }, [tilt, say]);
@@ -653,7 +653,7 @@ function SetupChecks({
           : row(levelState === "ok", en ? "Phone upright" : "फ़ोन सीधा", levelState === "ok" ? undefined : en ? "Stand it straight up, not leaning." : "फ़ोन को बिना झुकाए सीधा खड़ा कीजिए।")}
         {row(
           placed,
-          framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कूल्हों तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में",
+          framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कमर तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में",
           placed ? undefined : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
         )}
         {light !== null &&
@@ -661,9 +661,9 @@ function SetupChecks({
             light === "ok",
             en ? "Light" : "रोशनी",
             light === "dark"
-              ? en ? "A little dark. Turn on a light or face a window." : "थोड़ा अंधेरा है। लाइट जलाइए या खिड़की की ओर मुँह कीजिए।"
+              ? en ? "A little dark. Turn on a light or face a window." : "यहाँ थोड़ी रोशनी कम है। कृपया लाइट जला लीजिए, या खिड़की की तरफ़ मुँह कर लीजिए।"
               : light === "backlit"
-                ? en ? "Too bright behind you. Turn so the window is beside you." : "आपके पीछे बहुत रोशनी है। ऐसे मुड़िए कि खिड़की बगल में हो।"
+                ? en ? "Too bright behind you. Turn so the window is beside you." : "आपके पीछे से बहुत तेज़ रोशनी आ रही है। थोड़ा ऐसे मुड़ जाइए कि खिड़की आपके साइड में रहे।"
                 : undefined,
           )}
       </ul>

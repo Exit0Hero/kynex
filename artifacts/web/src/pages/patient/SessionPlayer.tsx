@@ -431,13 +431,13 @@ function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: n
     <Frame lang={lang}>
       <div>
         <p className="text-xs font-bold uppercase tracking-[.12em] text-[#ffae66]">{en ? "Before we start" : "शुरू करने से पहले"}</p>
-        <h1 className="h-display mt-1 text-[28px]">{en ? "How's your pain right now?" : "अभी आपका दर्द कैसा है?"}</h1>
+        <h1 className="h-display mt-1 text-[28px]">{en ? "How's your pain right now?" : "अभी आपका दर्द कितना है?"}</h1>
       </div>
       <div className="card p-4 text-ink">
         <PainScale value={pain} onChange={setPain} lang={lang} />
       </div>
       <div className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">{en ? "Anything new since last time?" : "पिछली बार के बाद कुछ नया हुआ?"}</h2>
+        <h2 className="text-lg font-semibold">{en ? "Anything new since last time?" : "पिछली बार के बाद से कोई नई तकलीफ़ या बदलाव महसूस हुआ है?"}</h2>
         <div className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={flags?.length === 0} onClick={() => setFlags([])} className={chip(flags?.length === 0)}>
             {en ? "No, all as before" : "नहीं, सब पहले जैसा"}
@@ -468,7 +468,7 @@ function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: n
       {confirm && flags && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/55 md:items-center" role="dialog" aria-modal="true" aria-labelledby="checkin-confirm">
           <div className="w-full max-w-md rounded-t-[28px] bg-white p-5 text-ink md:rounded-[28px]">
-            <h2 id="checkin-confirm" className="text-xl font-bold">{en ? "Just checking" : "बस पक्का कर रहे हैं"}</h2>
+            <h2 id="checkin-confirm" className="text-xl font-bold">{en ? "Just checking" : "बस एक बार पक्का कर रहे हैं"}</h2>
             <p className="mt-1 text-ink-soft">{en ? "You picked:" : "आपने चुना:"}</p>
             <ul className="mt-1 list-disc pl-5 font-semibold">
               {flags.map((f) => (
