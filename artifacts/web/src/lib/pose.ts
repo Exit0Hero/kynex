@@ -100,7 +100,8 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
         const [model, media] = await Promise.all([
           loadLandmarker(),
           navigator.mediaDevices.getUserMedia({
-            video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+            // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
+            video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
             audio: false,
           }),
         ]);
@@ -109,6 +110,7 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
           return;
         }
         stream.current = media;
+        await widestZoom(media);
         const video = videoRef.current;
         video.srcObject = media;
         video.muted = true;
@@ -226,5 +228,17 @@ export function drawPose(
     ctx.beginPath();
     ctx.arc(p.x, p.y, strong ? Math.max(5, dw / 130) : Math.max(3, dw / 260), 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+/** Zoom the camera all the way out where the phone allows it (widest view); ignored elsewhere. */
+async function widestZoom(media: MediaStream): Promise<void> {
+  const track = media.getVideoTracks()[0];
+  const caps = track?.getCapabilities?.() as (MediaTrackCapabilities & { zoom?: { min: number; max: number } }) | undefined;
+  if (!track || !caps?.zoom || typeof caps.zoom.min !== "number") return;
+  try {
+    await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min } as MediaTrackConstraintSet] });
+  } catch {
+    // Some phones refuse; the default view is fine.
   }
 }

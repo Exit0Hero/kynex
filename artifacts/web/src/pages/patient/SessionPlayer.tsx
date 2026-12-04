@@ -19,7 +19,6 @@ import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { Button, ErrorText, FEELINGS, inputCls, Loading, PainScale } from "../../components/ui.tsx";
 import { must, ok } from "../../lib/api.ts";
-import { keyPoints } from "../../lib/keypoints.ts";
 import { doseText } from "../../lib/labels.ts";
 import { useLang } from "../../lib/lang.ts";
 import { unlockSounds } from "../../lib/sounds.ts";
@@ -229,6 +228,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
           voiceOn={voiceOn}
           setVoiceOn={setVoiceOn}
           onFinish={(out) => setStep({ kind: "feeling", index: step.index, out })}
+          onManual={() => setStep({ kind: "run", index: step.index, mode: "manual" })}
         />
       );
     }
@@ -302,7 +302,6 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
       );
     }
     const x = explainExercise(def, lang);
-    const points = keyPoints(def, lang, item.holdSeconds ?? undefined);
     return (
       <Frame lang={lang} sessionId={sessionId} onStop={() => (setStoppedEarly(true), setStep({ kind: "after" }))}>
         <p className="text-sm text-[#A9B7C3]">{lang === "en" ? `Exercise ${offset + step.index + 1} of ${total}` : `व्यायाम ${offset + step.index + 1} / ${total}`}</p>
@@ -313,55 +312,12 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
         </p>
         {item.note && <p className="rounded-2xl bg-accent-500/20 p-3 text-sm">{item.note}</p>}
 
+        {/* One line: where to stand (approved 3 Dec: key points, steps and care notes are spoken once at the start instead). */}
+        <p className="text-[15px] text-[#DCE3E9]">{x.camera}</p>
+
         {/* HOW TO DO IT: animated demo until the instructor videos are ready. */}
         <ExerciseDemo exerciseId={def.id} lang={lang} dark />
 
-        {/* KEY POINTS: what decides whether a rep counts. Highlighted so it can't be missed. */}
-        <section className="rounded-2xl border-2 border-[#ffc23d] bg-[#ffc23d]/15 p-4" aria-labelledby="keypoints">
-          <h2 id="keypoints" className="text-sm font-extrabold uppercase tracking-wide text-[#ffc23d]">
-            {lang === "en" ? "Key points: read these" : "ज़रूरी बातें: इन्हें पढ़िए"}
-          </h2>
-          <ul className="mt-2 space-y-2 text-base font-semibold">
-            {points.map((p) => (
-              <li key={p} className="flex gap-2">
-                <span aria-hidden className="text-[#ffc23d]">★</span>
-                <span>{p}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* PHONE: where to put it. */}
-        <section className="rounded-2xl bg-sky-400/15 p-4" aria-labelledby="phone">
-          <h2 id="phone" className="text-sm font-extrabold uppercase tracking-wide text-sky-300">
-            {lang === "en" ? "Where to put the phone" : "फ़ोन कहाँ रखें"}
-          </h2>
-          <p className="mt-1">{x.camera}</p>
-          <p className="mt-1 text-[#DCE3E9]">{x.inView}</p>
-        </section>
-
-        {/* STEPS: what to do. */}
-        <section aria-labelledby="steps">
-          <h2 id="steps" className="text-sm font-extrabold uppercase tracking-wide text-[#A9B7C3]">
-            {lang === "en" ? "What to do" : "क्या करना है"}
-          </h2>
-          <ol className="mt-2 space-y-2">
-            {[def.setup[lang], ...def.steps.map((s) => s[lang])].map((s, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-brand-900">{i + 1}</span>
-                <span className="pt-0.5 text-[#DCE3E9]">{s}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {/* SAFETY */}
-        {def.precautions.length > 0 && (
-          <section className="rounded-2xl bg-accent-500/20 p-4" aria-labelledby="safety">
-            <h2 id="safety" className="text-sm font-extrabold uppercase tracking-wide text-accent-500">{lang === "en" ? "Take care" : "सावधानी"}</h2>
-            <p className="mt-1 text-sm">{def.precautions.map((p) => p[lang]).join(" ")}</p>
-          </section>
-        )}
         <div className="flex flex-wrap gap-2">
           {(["user", "environment"] as const).map((f) => (
             <button key={f} type="button" aria-pressed={facing === f} onClick={() => setFacing(f)} className={`rounded-xl px-3 py-2 text-sm ${facing === f ? "bg-white text-brand-900" : "bg-white/10"}`}>
@@ -380,17 +336,21 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
             unlockSounds();
             // iPhones only share the motion sensor (for the phone level check) when asked inside a tap.
             askMotionPermission();
-            say(W("Starting the camera. Get inside the box.", "कैमरा शुरू हो रहा है। बॉक्स के अंदर आइए।"));
+            // The care note is no longer on screen, so it is said once here, in the same line.
+            const care = def.precautions.length ? def.precautions : null;
+            say(
+              W(
+                `Starting the camera. Get inside the box.${care ? ` Take care. ${care.map((p) => p.en).join(" ")}` : ""}`,
+                `कैमरा शुरू हो रहा है। बॉक्स के अंदर आइए।${care ? ` सावधानी। ${care.map((p) => p.hi).join(" ")}` : ""}`,
+              ),
+            );
             setStep({ kind: "run", index: step.index, mode: "camera" });
           }}
           className="btn-primary"
         >
-          {lang === "en" ? "Start with the camera" : "कैमरे के साथ शुरू करें"}
+          {lang === "en" ? "Start" : "शुरू करें"}
         </button>
-        <div className="grid grid-cols-2 gap-2">
-          <Button tone="plain" className="!bg-white/10 !text-white !border-white/20" onClick={() => setStep({ kind: "run", index: step.index, mode: "manual" })}>
-            {lang === "en" ? "Count by tapping" : "टैप करके गिनें"}
-          </Button>
+        <div className="grid">
           <Button
             tone="plain"
             className="!bg-white/10 !text-white !border-white/20"

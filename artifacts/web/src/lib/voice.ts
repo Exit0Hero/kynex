@@ -57,6 +57,43 @@ export function clipsFor(text: string, phrases: Record<string, string>): string[
   return out.length ? out : null;
 }
 
+/* Louder clips (approved 3 Dec): each clip goes through a limiter and a boost, so cues carry across
+   a room without distorting. Only when the audio system is already running (after a tap); otherwise
+   the clip plays at its normal level, never silently. */
+let boostCtx: AudioContext | null = null;
+let boostOut: AudioNode | null = null;
+const boosted = new WeakSet<HTMLAudioElement>();
+const BOOST = 1.8;
+
+function boost(a: HTMLAudioElement): void {
+  if (boosted.has(a)) {
+    // Already routed through the boost: make sure the audio system is awake (it sleeps when the app is hidden).
+    if (boostCtx && boostCtx.state !== "running") void boostCtx.resume();
+    return;
+  }
+  if (typeof AudioContext === "undefined") return;
+  try {
+    if (!boostCtx) {
+      boostCtx = new AudioContext();
+      const limiter = boostCtx.createDynamicsCompressor();
+      limiter.threshold.value = -14;
+      limiter.ratio.value = 8;
+      const gain = boostCtx.createGain();
+      gain.gain.value = BOOST;
+      limiter.connect(gain).connect(boostCtx.destination);
+      boostOut = limiter;
+    }
+    if (boostCtx.state !== "running") {
+      void boostCtx.resume();
+      return;
+    }
+    boostCtx.createMediaElementSource(a).connect(boostOut!);
+    boosted.add(a);
+  } catch {
+    // Not supported here: the clip plays at its normal level.
+  }
+}
+
 function playClips(lang: Lang, ids: string[]): void {
   let stopped = false;
   let current: HTMLAudioElement | null = null;
@@ -81,7 +118,9 @@ function playClips(lang: Lang, ids: string[]): void {
       a.preload = "auto";
       audioCache.set(src, a);
     }
+    boost(a);
     current = a;
+    a.volume = 1;
     a.currentTime = 0;
     a.onended = () => next(k + 1);
     a.onerror = () => next(k + 1);
@@ -124,6 +163,7 @@ export function speak(text: LocalisedText | string, lang: Lang): void {
   const voice = pickVoice(lang);
   if (voice) u.voice = voice;
   u.rate = lang === "hi" ? 0.95 : 1;
+  u.volume = 1;
   window.speechSynthesis.speak(u);
 }
 

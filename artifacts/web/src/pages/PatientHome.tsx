@@ -10,6 +10,7 @@ import { Badge, Loading } from "../components/ui.tsx";
 import { failed, ok } from "../lib/api.ts";
 import { dateTimeText, weekdaysText } from "../lib/format.ts";
 import { useLang } from "../lib/lang.ts";
+import { regionLabel } from "../lib/labels.ts";
 import { SymptomForm } from "./patient/SessionPlayer.tsx";
 
 /** The patient's day: today's exercises, the start button, visits and offers. */
@@ -31,6 +32,10 @@ export function PatientHome({ me }: { me: Me }) {
   const sessions = ok(sessionsQ)?.sessions;
   const streak = sessions ? streakDays(sessions) : 0;
   const physio = t?.plan?.updatedByName;
+  // Today's card (approved 3 Dec): about how long, which body areas, and the next exercise.
+  const minutes = sessionMinutes(todayItems);
+  const areas = [...new Set(todayItems.map((i) => regionLabel(i.exercise.region, lang)))];
+  const next = todayItems.find((i) => !doneIds.includes(i.id));
 
   return (
     <Shell me={me} title={`${greeting}, ${firstName}`} subtitle={dateLine}>
@@ -66,23 +71,37 @@ export function PatientHome({ me }: { me: Me }) {
                           ? en
                             ? "Your physio hasn't set your plan yet. It will appear here once they do."
                             : "आपके डॉक्टर ने अभी योजना नहीं बनाई है। बनते ही यहाँ दिखेगी।"
-                          : en
-                            ? `${Math.min(t.sessionsDoneToday, t.timesPerDay)} of ${t.timesPerDay} session${t.timesPerDay === 1 ? "" : "s"} done today${physio ? ` · set by ${physio}` : ""}`
-                            : `${Math.min(t.sessionsDoneToday, t.timesPerDay)} / ${t.timesPerDay} सेशन पूरे`}
+                          : t.timesPerDay === 0 || todayItems.length === 0
+                            ? physio
+                              ? en
+                                ? `Set by ${physio}`
+                                : `${physio} द्वारा`
+                              : ""
+                            : [en ? `About ${minutes} min` : `लगभग ${minutes} मिनट`, areas.join(" · ")].filter(Boolean).join(" · ")}
                       </p>
+                      {t.plan && todayItems.length > 0 && (physio || t.timesPerDay > 1) && (
+                        <p className="mt-0.5 text-xs text-[#B7C8D6]">
+                          {[
+                            physio ? (en ? `Set by ${physio}` : `${physio} द्वारा`) : "",
+                            t.timesPerDay > 1 ? (en ? `${Math.min(t.sessionsDoneToday, t.timesPerDay)} of ${t.timesPerDay} sessions done today` : `आज ${Math.min(t.sessionsDoneToday, t.timesPerDay)} / ${t.timesPerDay} सेशन पूरे`) : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
                     </div>
                     {t.plan && (
                       <Ring pct={todayItems.length ? doneCount / todayItems.length : 0} label={`${doneCount}/${todayItems.length}`} className="text-[#F7F5EF] lg:hidden" />
                     )}
                   </div>
-                  {t.plan && todayItems.length > 0 && (
-                    <div className="mt-4 hidden flex-wrap gap-2 lg:flex">
-                      {todayItems.slice(0, 3).map((i) => (
-                        <span key={i.id} className="rounded-full bg-white/[.12] px-2.5 py-1 text-xs font-bold text-white">
-                          {i.exercise.name[lang]}
-                        </span>
-                      ))}
-                      {todayItems.length > 3 && <span className="rounded-full bg-white/[.12] px-2.5 py-1 text-xs font-bold text-white">+{todayItems.length - 3} {en ? "more" : "और"}</span>}
+                  {next && (
+                    <div className="mt-4 rounded-2xl bg-white/10 px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#FFB15C]">{en ? "Next" : "अगला"}</p>
+                      <p className="mt-0.5 font-semibold">{next.exercise.name[lang]}</p>
+                      <p className="text-sm text-[#B7C8D6]">
+                        {next.sets} × {next.reps ? `${next.reps}${next.exercise.laterality === "unilateral" && next.side === "both" ? (en ? " each side" : " हर तरफ़") : en ? " reps" : " बार"}` : `${next.holdSeconds} ${en ? "s hold" : "सेकंड"}`}
+                        {next.exercise.laterality === "unilateral" ? (next.side === "both" ? (en ? " · left, then right" : " · पहले बायाँ, फिर दायाँ") : ` · ${next.side === "left" ? (en ? "left side" : "बायाँ") : en ? "right side" : "दायाँ"}`) : ""}
+                      </p>
                     </div>
                   )}
                   {t.plan?.note && <p className="mt-4 rounded-2xl bg-white/10 p-3 text-sm">{t.plan.note}</p>}
@@ -290,4 +309,16 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
       </ol>
     </section>
   );
+}
+
+/** Rough length of today's exercises: reps about 3.5 s each, holds as set, rests, and half a minute to set up each. */
+function sessionMinutes(items: { sets: number; reps?: number | null; holdSeconds?: number | null; restSeconds: number; side: string; exercise: { laterality: string } }[]) {
+  let s = 0;
+  for (const i of items) {
+    const sides = i.exercise.laterality === "unilateral" && i.side === "both" ? 2 : 1;
+    const perSet = i.reps ? i.reps * 3.5 : (i.holdSeconds ?? 20) + 5;
+    const sets = i.sets * sides;
+    s += sets * perSet + Math.max(0, sets - 1) * i.restSeconds + 30;
+  }
+  return Math.max(1, Math.round(s / 60));
 }

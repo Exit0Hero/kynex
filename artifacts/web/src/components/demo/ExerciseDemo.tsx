@@ -17,11 +17,14 @@ export function ExerciseDemo({
   lang = "en",
   className,
   dark = false,
+  fill = false,
 }: {
   exerciseId: string;
   lang?: Lang;
   className?: string;
   dark?: boolean;
+  /** Fill the parent's height (the exercise screen's half) instead of a fixed 4:3 / 16:9 picture. */
+  fill?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const ctl = useRef<DemoController | null>(null);
@@ -93,7 +96,7 @@ export function ExerciseDemo({
 
   return (
     <section aria-label={tx("How to do it", "कैसे करें")} className={cx("flex flex-col overflow-hidden rounded-3xl", dark ? "bg-brand-800/70" : "bg-white shadow-soft", className)}>
-      <div className={cx("relative aspect-[4/3] w-full sm:aspect-video", dark ? "bg-gradient-to-b from-brand-700/60 to-brand-900/80" : "bg-gradient-to-b from-brand-50 via-white to-accent-50")}>
+      <div className={cx("relative w-full", fill ? "min-h-0 flex-1" : "aspect-[4/3] sm:aspect-video", dark ? "bg-gradient-to-b from-brand-700/60 to-brand-900/80" : "bg-gradient-to-b from-brand-50 via-white to-accent-50")}>
         <div ref={hostRef} className="absolute inset-0" aria-hidden="true" />
         {!ready && !failed && (
           <div className={cx("absolute inset-0 grid place-items-center text-sm", dark ? "text-white/70" : "text-ink-soft")}>{tx("Loading the demo…", "डेमो लोड हो रहा है…")}</div>

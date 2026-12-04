@@ -16,7 +16,8 @@ type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
 
 /** Shortest gap between two spoken in-set lines, in ms. */
-const VOICE_GAP_MS = 4000;
+// Fewer spoken cues (approved 3 Dec): at least 6 s between in-set lines.
+const VOICE_GAP_MS = 6000;
 
 /** What one exercise produced, ready to save (the patient adds how it felt). */
 export interface RunOutput {
@@ -33,6 +34,8 @@ interface Props {
   voiceOn: boolean;
   setVoiceOn: (v: boolean) => void;
   onFinish: (out: RunOutput) => void;
+  /** Only offered when the camera can't start: count by tapping instead. */
+  onManual?: () => void;
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
@@ -56,7 +59,7 @@ export function ExerciseRun(props: Props) {
 
 /* ================================================================ camera */
 
-function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: Props) {
+function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 20;
@@ -257,7 +260,6 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
     if (phase !== "rest") return;
     if (restLeft <= 0) return startNextSet();
     const id = setTimeout(() => {
-      if (restLeft === 4) say(W("Get ready.", "तैयार हो जाइए।"));
       setRestLeft((v) => v - 1);
     }, 1000);
     return () => clearTimeout(id);
@@ -488,9 +490,9 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
           }}
         />
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Split view: you on top (tracking and count), the reference demo below, in step with the reps. */}
-      <div className="relative min-h-0 flex-[1.15] overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+      {/* Camera and 3D guide the same size (approved 3 Dec): stacked on a phone, side by side on a PC. */}
+      <div className="relative min-h-0 flex-1 basis-0 overflow-hidden">
         <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
@@ -539,7 +541,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
             )}
           </div>
         </div>
-        {showTip && <p role="status" className="absolute inset-x-4 bottom-24 rounded-2xl bg-accent-500/95 px-4 py-3 text-center text-lg font-semibold">{showTip}</p>}
+        {/* One short line at a time, in a slim strip along the bottom of the camera picture. */}
+        {showTip && <p role="status" className="absolute inset-x-0 bottom-0 truncate bg-accent-500/95 px-4 py-2 text-center text-base font-semibold">{showTip}</p>}
         {camera.status === "running" && phase === "live" && !level.moved && (!placed || !levelOk) && (
           <SetupChecks
             lang={lang}
@@ -557,7 +560,11 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
             <div>
               <p className="font-medium">{camera.error}</p>
-              <p className="mt-2 text-sm text-white/70">{lang === "en" ? "Stop and choose 'Count by tapping' instead." : "रोकिए और 'टैप करके गिनें' चुनिए।"}</p>
+              {onManual && (
+                <button type="button" onClick={onManual} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
+                  {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -573,8 +580,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
           </div>
         )}
       </div>
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#f0f6fa] text-ink">
-        <ExerciseDemo exerciseId={def.id} lang={lang} />
+      <div className="relative min-h-0 flex-1 basis-0 overflow-hidden bg-[#f0f6fa] text-ink">
+        <ExerciseDemo exerciseId={def.id} lang={lang} fill className="h-full !rounded-none" />
       </div>
       </div>
       <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
