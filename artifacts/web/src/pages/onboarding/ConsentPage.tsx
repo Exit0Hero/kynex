@@ -71,7 +71,7 @@ export function ConsentPage() {
           </div>
           <p className="mt-3 flex items-start gap-2 px-1 text-[12.5px] leading-snug text-ink-soft">
             <Icon d={INFO} size={16} className="shrink-0 text-brand-700" />
-            Kynex gives guidance, not a diagnosis. In an emergency, call 108.
+            Kynex gives guidance, not a diagnosis. In an emergency, call 112.
           </p>
         </div>
         {message && (

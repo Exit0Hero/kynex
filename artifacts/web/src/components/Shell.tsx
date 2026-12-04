@@ -170,6 +170,9 @@ function SideMenu({ me, path }: { me: Me; path: string }) {
           <Avatar name={me.displayName} size={30} />
           <span className="lbl">Account</span>
         </Link>
+      ) : null}
+      {patient ? (
+        <SignOutButton className={`${item(false)} disabled:opacity-50`} />
       ) : (
         <>
           <div className="lbl mb-2 rounded-2xl border border-[#CFE7DA] bg-white p-3 text-[13px]">

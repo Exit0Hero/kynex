@@ -3,6 +3,7 @@ import {
   useAnswerQuestion,
   useFinishQuestionnaire,
   useGetQuestionnaire,
+  useStartAgain,
   type Me,
   type Question,
 } from "@kynex/api-client-react";
@@ -15,6 +16,10 @@ import { ok, failed } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { ageFromBirth } from "../../lib/goals.ts";
 import { Loading } from "../../components/ui.tsx";
+import { SignOutButton } from "../../components/Shell.tsx";
+
+/** Answers that stop the questionnaire (call 112, or an urgent call from the physio) are checked once before saving. */
+const STOPPING = /^Yes: (stop|show call 112)/;
 
 /** The questionnaire, one screen at a time. Progress is the chapter bar and "Question n of m". */
 export function QuestionnairePage({ me }: { me: Me }) {
@@ -29,6 +34,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
   const [screenIndex, setScreenIndex] = useState(0);
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState<string>();
+  const [confirming, setConfirming] = useState<{ question: Question; value: unknown }>();
 
   const state = ok(q);
   const screens = useMemo(() => groupByScreen(state?.questions ?? []), [state]);
@@ -52,6 +58,15 @@ export function QuestionnairePage({ me }: { me: Me }) {
     }
   }
 
+  /** A "Yes" that would stop Kynex gets one check first, so a wrong tap can be put right. */
+  function answerFor(question: Question, value: unknown) {
+    if (value === "Yes" && STOPPING.test(question.safetyAction) && state?.answers[question.questionId] !== "Yes") {
+      setConfirming({ question, value });
+      return;
+    }
+    void save(question.questionId, value);
+  }
+
   async function finishNow() {
     setMessage(undefined);
     const res = await finish.mutateAsync().catch(() => undefined);
@@ -63,7 +78,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
     setMessage(res && "error" in res.data ? res.data.error : en ? "The questionnaire didn't finish. Please try again." : "प्रश्नावली पूरी नहीं हुई। कृपया फिर कोशिश करें।");
   }
 
-  if (state.stop) return <StopScreen kind={state.stop.kind} />;
+  if (state.stop) return <StopScreen kind={state.stop.kind} me={me} />;
 
   if (state.done) {
     return (
@@ -181,11 +196,24 @@ export function QuestionnairePage({ me }: { me: Me }) {
             lang={lang}
             firstName={me.displayName.split(" ")[0] ?? ""}
             age={ageFromBirth(me.dateOfBirth)}
-            onSave={(value) => save(question.questionId, value)}
+            onSave={(value) => answerFor(question, value)}
           />
         ))}
         {(screen ?? []).length === 0 && <p className="text-sm text-ink-soft">{en ? "Nothing to answer on this screen." : "इस स्क्रीन पर कुछ नहीं।"}</p>}
       </section>
+
+      {confirming && (
+        <ConfirmStop
+          prompt={confirming.question.prompt.replace("{first_name}", me.displayName.split(" ")[0] ?? "")}
+          en={en}
+          onYes={() => {
+            const c = confirming;
+            setConfirming(undefined);
+            void save(c.question.questionId, c.value);
+          }}
+          onNo={() => setConfirming(undefined)}
+        />
+      )}
 
       <div className="flex items-center gap-3">
         <button
@@ -268,25 +296,71 @@ function QuestionBlock({
   );
 }
 
-function StopScreen({ kind }: { kind: string }) {
-  const explain =
-    kind === "call_112"
-      ? "Please call 112 now. Kynex can't carry on with this answer."
-      : "Your answers need your physio to look at them before you go on. Your clinic has been told and will call you.";
+/** One check before an answer that pauses Kynex. "No" leaves the answer as it was. */
+function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: boolean; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(11,34,51,.45)] md:items-center">
+      <div role="alertdialog" aria-labelledby="confirm-stop-title" className="flex w-full max-w-md flex-col gap-4 rounded-t-[28px] bg-canvas px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-5 md:rounded-[28px] md:pb-5">
+        <h2 id="confirm-stop-title" className="text-xl font-bold">{en ? "Just checking" : "बस एक बार पक्का कर लें"}</h2>
+        <p className="text-[15px]">
+          {en ? "You answered Yes to:" : "आपने इस पर हाँ कहा:"} <b>{prompt}</b>
+        </p>
+        <p className="text-sm text-ink-soft">
+          {en
+            ? "If that's right, Kynex will pause and ask you to get help now. Your clinic will be told."
+            : "अगर यह सही है, तो काइनेक्स रुक जाएगा और आपसे अभी मदद लेने को कहेगा। आपके क्लिनिक को बताया जाएगा।"}
+        </p>
+        <button type="button" onClick={onYes} className="flex min-h-14 items-center justify-center rounded-full bg-bad px-6 font-bold text-white">
+          {en ? "Yes, that's right" : "हाँ, यह सही है"}
+        </button>
+        <button type="button" onClick={onNo} className="btn-secondary">
+          {en ? "No, change my answer" : "नहीं, जवाब बदलें"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function StopScreen({ kind, me }: { kind: string; me: Me }) {
+  const [lang] = useLang();
+  const en = lang === "en";
+  const startAgain = useStartAgain({ mutation: { onSuccess: () => window.location.assign("/") } });
+  const call = kind === "call_112";
+  const title = call ? (en ? "Call 112 now" : "अभी 112 पर कॉल करें") : en ? "Please call your clinic" : "कृपया अपने क्लिनिक को कॉल करें";
+  const explain = call
+    ? en
+      ? "Your answer may mean you need urgent help. Please call 112 now."
+      : "आपके जवाब का मतलब हो सकता है कि आपको तुरंत मदद चाहिए। कृपया अभी 112 पर कॉल करें।"
+    : en
+      ? "Your answers need your physio to look at them before you go on."
+      : "आगे बढ़ने से पहले आपके फ़िज़ियो को आपके जवाब देखने होंगे।";
+  const paused = en
+    ? `${me.clinic.name} has been told. Kynex is paused until your physio has spoken to you. They'll reopen it, and can change an answer if it was a mistake.`
+    : `${me.clinic.name} को बता दिया गया है। जब तक आपके फ़िज़ियो आपसे बात नहीं कर लेते, काइनेक्स रुका रहेगा। वे इसे फिर से खोलेंगे, और गलती से दिया गया जवाब बदल सकते हैं।`;
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 px-5 py-6">
       <section role="alert" className="flex flex-col gap-4 rounded-3xl border-2 border-bad bg-bad-soft p-6">
-        <h2 className="text-xl font-semibold text-bad">{kind === "call_112" ? "Call 112 now" : "Please call your clinic"}</h2>
-        <p className="text-sm">{explain}</p>
-        {kind === "call_112" && (
+        <h2 className="text-xl font-semibold text-bad">{title}</h2>
+        <p className="text-[15px]">{explain}</p>
+        <p className="text-sm text-ink-soft">{paused}</p>
+        {call && (
           <a href="tel:112" className="flex min-h-14 items-center justify-center rounded-full bg-bad px-6 font-bold text-white">
-            Call 112
+            {en ? "Call 112" : "112 पर कॉल करें"}
           </a>
         )}
         <Link href="/" className="btn-secondary">
-          Back to home
+          {en ? "Back to home" : "होम पर वापस"}
         </Link>
       </section>
+      {me.testAccount && (
+        <section className="flex flex-col gap-2 rounded-3xl border border-dashed border-field p-4 text-center">
+          <p className="text-sm text-ink-soft">{en ? "Test account: clear everything and try the journey again." : "टेस्ट खाता: सब कुछ मिटाकर फिर से शुरू करें।"}</p>
+          <button type="button" onClick={() => startAgain.mutate()} disabled={startAgain.isPending} className="btn-ghost disabled:opacity-50">
+            {startAgain.isPending ? (en ? "Clearing…" : "मिटा रहे हैं…") : en ? "Start again" : "फिर से शुरू करें"}
+          </button>
+        </section>
+      )}
+      <SignOutButton className="btn-ghost gap-2 !text-bad disabled:opacity-50" label={en ? "Sign out" : "साइन आउट"} />
     </div>
   );
 }

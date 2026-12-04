@@ -65,6 +65,7 @@ export const SHOW_ONLY_IF = [
   "Main area is back or neck",
   "Gender = Female and age 16-50",
   "Gender = Female and age over 45",
+  "Gender = Female and main area is back",
 ] as const;
 
 /** Safety actions the app can act on. Each one stops or flags the questionnaire in a known way. */

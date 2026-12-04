@@ -41,7 +41,7 @@ export function inviteEmail(invite: Invite, from: string): string {
     ``,
     `Your code works once and is valid until ${until}. If it has expired, reply to this email or call your clinic and we'll send you a new one.`,
     ``,
-    `Kynex gives guidance, not a diagnosis. In an emergency, call 108.`,
+    `Kynex gives guidance, not a diagnosis. In an emergency, call 112.`,
     ``,
     `Warm regards,`,
     from,

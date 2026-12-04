@@ -412,6 +412,22 @@ paths:
           $ref: "#/components/responses/SignedOut"
         "403":
           $ref: "#/components/responses/NotAllowed"
+  /me/start-again:
+    post:
+      operationId: startAgain
+      summary: "Test accounts only: clear consent, profile, questionnaire, safety stops, plan and sessions so the journey can be tried again. Patients only."
+      tags: [me]
+      responses:
+        "200":
+          description: Cleared. Returns the signed-in person, back at the first step.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
   /me/profile:
     put:
       operationId: saveProfile
@@ -1428,8 +1444,11 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, origin, physioName, onboarding]
+      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, origin, physioName, onboarding, testAccount]
       properties:
+        testAccount:
+          type: boolean
+          description: "A ready-made test account (phase 1). Test accounts can start the journey again from the app."
         origin:
           type: [string, "null"]
           enum: [direct, centre, null]

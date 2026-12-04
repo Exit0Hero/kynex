@@ -13,6 +13,7 @@ import {
   useGetToday,
   useListExercises,
   useListMySessions,
+  useStartAgain,
   type Me,
   type SessionRow,
 } from "@kynex/api-client-react";
@@ -417,7 +418,7 @@ export function CarePage({ me }: { me: Me }) {
           <Ico name="chev" size={18} className="text-ink-faint" />
         </button>
       )}
-      <p className="text-center text-xs text-ink-faint">{en ? "In an emergency, call 108." : "आपात स्थिति में 108 पर कॉल करें।"}</p>
+      <p className="text-center text-xs text-ink-faint">{en ? "In an emergency, call 112." : "आपात स्थिति में 112 पर कॉल करें।"}</p>
     </Shell>
   );
 }
@@ -603,8 +604,34 @@ export function AccountPage({ me }: { me: Me }) {
           </Row>
         ))}
       </section>
-      <SignOutButton className="btn-ghost gap-2 !text-bad disabled:opacity-50" />
+      {me.testAccount && <StartAgainCard en={en} />}
+      <SignOutButton className="btn-secondary gap-2 !text-bad disabled:opacity-50" label={en ? "Sign out" : "साइन आउट"} />
     </Shell>
+  );
+}
+
+/** Test accounts only: wipe the journey and go back to the first sign-up step. */
+function StartAgainCard({ en }: { en: boolean }) {
+  const startAgain = useStartAgain({ mutation: { onSuccess: () => window.location.assign("/") } });
+  return (
+    <section className="flex flex-col gap-2 rounded-3xl border border-dashed border-field p-4">
+      <p className="text-[15px] font-semibold">{en ? "Test account" : "टेस्ट खाता"}</p>
+      <p className="text-sm text-ink-soft">
+        {en
+          ? "Clear consent, profile, questionnaire, plan and sessions, and try the whole journey again."
+          : "सहमति, प्रोफ़ाइल, प्रश्नावली, योजना और सेशन मिटाकर पूरी यात्रा फिर से आज़माएँ।"}
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          if (window.confirm(en ? "Clear this test account and start again?" : "यह टेस्ट खाता मिटाकर फिर से शुरू करें?")) startAgain.mutate();
+        }}
+        disabled={startAgain.isPending}
+        className="btn-ghost disabled:opacity-50"
+      >
+        {startAgain.isPending ? (en ? "Clearing…" : "मिटा रहे हैं…") : en ? "Start again" : "फिर से शुरू करें"}
+      </button>
+    </section>
   );
 }
 

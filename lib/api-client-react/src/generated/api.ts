@@ -419,6 +419,8 @@ export type MeOnboarding = {
 };
 
 export interface Me {
+  /** A ready-made test account (phase 1). Test accounts can start the journey again from the app. */
+  testAccount: boolean;
   /**
      * Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.
      * @nullable
@@ -3546,6 +3548,109 @@ export const useDismissPlanPrompt = <TError = SignedOutResponse | NotAllowedResp
         TContext
       > => {
       return useMutation(getDismissPlanPromptMutationOptions(options), queryClient);
+    }
+
+export type startAgainResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type startAgainResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type startAgainResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type startAgainResponseSuccess = (startAgainResponse200) & {
+  headers: Headers;
+};
+export type startAgainResponseError = (startAgainResponse401 | startAgainResponse403) & {
+  headers: Headers;
+};
+
+export type startAgainResponse = (startAgainResponseSuccess | startAgainResponseError)
+
+export const getStartAgainUrl = () => {
+
+
+
+
+  return `/api/me/start-again`
+}
+
+/**
+ * @summary Test accounts only: clear consent, profile, questionnaire, safety stops, plan and sessions so the journey can be tried again. Patients only.
+ */
+export const startAgain = async ( options?: RequestInit): Promise<startAgainResponse> => {
+
+  const res = await fetch(getStartAgainUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: startAgainResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as startAgainResponse
+}
+
+
+
+
+
+export const getStartAgainMutationKey = () => ['startAgain'] as const;
+
+export const getStartAgainMutationOptions = <TError = SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAgain>>, TError,void, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof startAgain>>, TError,void, TContext> => {
+
+const mutationKey = getStartAgainMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startAgain>>, void> = () => {
+
+
+          return  startAgain(fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartAgainMutationResult = NonNullable<Awaited<ReturnType<typeof startAgain>>>
+
+    export type StartAgainMutationError = SignedOutResponse | NotAllowedResponse
+
+
+    /** @summary Test accounts only: clear consent, profile, questionnaire, safety stops, plan and sessions so the journey can be tried again. Patients only. */
+export const useStartAgain = <TError = SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAgain>>, TError,void, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startAgain>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getStartAgainMutationOptions(options), queryClient);
     }
 
 export type saveProfileResponse200 = {

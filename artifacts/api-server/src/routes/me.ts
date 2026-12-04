@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { Router } from "express";
 import { recordConsent } from "../auth/consent.ts";
 import { ageOn } from "../auth/age.ts";
+import { isTestAccount, resetPatientJourney } from "../auth/reset-journey.ts";
 import { requireRole } from "../auth/sessions.ts";
 import { toMe } from "./auth.ts";
 
@@ -27,6 +28,13 @@ meRouter.post("/me/consent", requireRole("patient"), async (req, res) => {
 meRouter.post("/me/plan-prompt/dismiss", requireRole("patient"), async (req, res) => {
   const { db } = await getDb();
   await db.update(users).set({ planPromptDismissedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, req.user!.id));
+  res.json(GetMeResponse.parse(await toMe(req.user!)));
+});
+
+/** Test accounts only: start the whole journey again (consent, profile, questionnaire). */
+meRouter.post("/me/start-again", requireRole("patient"), async (req, res) => {
+  if (!isTestAccount(req.user!.mobile)) return void res.status(403).json({ error: "Only test accounts can start again." });
+  await resetPatientJourney(req.user!.id);
   res.json(GetMeResponse.parse(await toMe(req.user!)));
 });
 

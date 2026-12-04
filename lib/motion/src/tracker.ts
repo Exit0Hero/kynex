@@ -185,12 +185,28 @@ export const HOLD_CUE: LocalisedText = {
   hi: "आख़िरी स्थिति में थोड़ा और रुकिए।",
 };
 
-const FAULT_DEBOUNCE_MS = 250;
+/**
+ * Persistence gate: a fault must be seen on this many frames in a row, for at least this long,
+ * before it is treated as real (one or two jittery frames are not a fault).
+ */
+const FAULT_MIN_FRAMES = 8;
+const FAULT_DEBOUNCE_MS = 400;
+/**
+ * A rep is judged once, at its end: a fault fails the rep only if it was there at the top of the
+ * movement (within this much progress of the peak), or for this share of the rep.
+ */
+const PEAK_WINDOW = 0.08;
+const FAULT_REP_SHARE = 0.4;
+/** Joints may drop out for this long (and this many frames) before tracking says it can't see them. */
+const HIDDEN_GRACE_MS = 350;
+const HIDDEN_GRACE_FRAMES = 8;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
 
 interface FaultState {
   since: number | null;
+  /** Frames in a row the fault has been seen. */
+  frames: number;
   active: boolean;
   lastCue: number;
 }
@@ -211,6 +227,9 @@ class SideMachine {
   heldMs = 0;
   faultsInRep = new Set<string>();
   faults = new Map<string, FaultState>();
+  /** Per rep: how long each fault was active, and which were active at the top of the movement. */
+  faultMs = new Map<string, number>();
+  peakFaults = new Set<string>();
   secondary = new Map<string, SecondaryAcc>();
   value: number | null = null;
   progress = 0;
@@ -235,7 +254,16 @@ class SideMachine {
     this.atPeakSince = null;
     this.heldMs = 0;
     this.faultsInRep.clear();
+    this.faultMs.clear();
+    this.peakFaults.clear();
     this.secondary.clear();
+  }
+
+  /** Faults active right now (past the persistence gate). */
+  activeFaultIds(): string[] {
+    const ids: string[] = [];
+    for (const [id, st] of this.faults) if (st.active) ids.push(id);
+    return ids;
   }
 }
 
@@ -298,6 +326,8 @@ export class ExerciseTracker {
   private placed: boolean;
   private placeSince: number | null = null;
   private outSince: number | null = null;
+  private hiddenSince: number | null = null;
+  private hiddenFrames = 0;
 
   constructor(def: ExerciseDefinition, options: TrackerOptions = {}) {
     this.def = def;
@@ -357,7 +387,18 @@ export class ExerciseTracker {
     this.lastVisibility = vis;
     // Every required joint must be on screen: a joint MediaPipe has to guess gives false angles.
     this.missing = hiddenLandmarks(f, [...req]);
-    const visible = vis >= this.opts.minVisibility && this.missing.length === 0;
+    const seenNow = vis >= this.opts.minVisibility && this.missing.length === 0;
+    // Persistence gate: a joint that drops out for a few frames doesn't stop tracking or trigger
+    // "I can't see your ..."; those frames are skipped quietly.
+    let visible = seenNow;
+    if (seenNow) {
+      this.hiddenSince = null;
+      this.hiddenFrames = 0;
+    } else if (this.wasVisible) {
+      this.hiddenSince ??= f.t;
+      this.hiddenFrames++;
+      if (f.t - this.hiddenSince < HIDDEN_GRACE_MS || this.hiddenFrames < HIDDEN_GRACE_FRAMES) return events;
+    }
     if (visible !== this.wasVisible) {
       events.push({ type: "visibility", ok: visible, missing: this.missing });
       this.wasVisible = visible;
@@ -438,7 +479,7 @@ export class ExerciseTracker {
       if (m.value === null) continue;
 
       this.updateSecondary(m, f, side);
-      this.evaluateFaults(m, f, side, events);
+      this.evaluateFaults(m, f, side, dt, events);
 
       if (this.repRule) {
         this.stepReps(m, f.t, events);
@@ -512,10 +553,10 @@ export class ExerciseTracker {
     }
   }
 
-  private evaluateFaults(m: SideMachine, f: PoseFrame, side: Side, events: TrackerEvent[]): void {
+  private evaluateFaults(m: SideMachine, f: PoseFrame, side: Side, dt: number, events: TrackerEvent[]): void {
     const moving = m.phase === "active" || m.holdStart !== null;
     for (const rule of this.def.faults) {
-      const st = m.faults.get(rule.id) ?? { since: null, active: false, lastCue: -Infinity };
+      const st = m.faults.get(rule.id) ?? { since: null, frames: 0, active: false, lastCue: -Infinity };
       const applies = rule.phase === "any" || moving;
       let hit = false;
       const seen = !rule.uses || hiddenLandmarks(f, rule.uses(side), 0.5).length === 0;
@@ -545,12 +586,14 @@ export class ExerciseTracker {
       }
       if (hit) {
         if (st.since === null) st.since = f.t;
-        if (!st.active && f.t - st.since >= FAULT_DEBOUNCE_MS) {
+        st.frames++;
+        if (!st.active && f.t - st.since >= FAULT_DEBOUNCE_MS && st.frames >= FAULT_MIN_FRAMES) {
           st.active = true;
           this.faultCounts[rule.id] = (this.faultCounts[rule.id] ?? 0) + 1;
         }
         if (st.active) {
           m.faultsInRep.add(rule.id);
+          if (m.phase === "active") m.faultMs.set(rule.id, (m.faultMs.get(rule.id) ?? 0) + dt);
           if (f.t - st.lastCue >= FAULT_CUE_INTERVAL_MS) {
             st.lastCue = f.t;
             events.push({ type: "fault", side: this.def.laterality === "bilateral" ? null : m.side, fault: rule });
@@ -558,6 +601,7 @@ export class ExerciseTracker {
         }
       } else {
         st.since = null;
+        st.frames = 0;
         st.active = false;
       }
       m.faults.set(rule.id, st);
@@ -585,9 +629,12 @@ export class ExerciseTracker {
     }
     if (m.phase === "active") {
       if (p > m.peakP) {
+        // A new top of the movement: the faults that matter are the ones present up here.
+        if (p > m.peakP + PEAK_WINDOW) m.peakFaults.clear();
         m.peakP = p;
         m.peakV = v;
       }
+      if (p >= m.peakP - PEAK_WINDOW) for (const id of m.activeFaultIds()) m.peakFaults.add(id);
       if (p >= r.full) {
         if (m.atPeakSince === null) m.atPeakSince = t;
         m.heldMs = Math.max(m.heldMs, t - m.atPeakSince);
@@ -600,8 +647,13 @@ export class ExerciseTracker {
         if (dur >= r.minRepMs && m.peakP >= r.partial) {
           const reachedFull = m.peakP >= r.full;
           const heldEnough = m.heldMs >= r.holdMs;
-          // A rep with any form fault is not counted: it is announced as "not complete" and done again.
-          const faulty = m.faultsInRep.size > 0;
+          // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,
+          // means the rep is not counted ("not complete", do it again). Brief wobbles on the way don't.
+          const repFaults = new Set<string>();
+          for (const id of m.faultsInRep) {
+            if (m.peakFaults.has(id) || (m.faultMs.get(id) ?? 0) >= FAULT_REP_SHARE * dur) repFaults.add(id);
+          }
+          const faulty = repFaults.size > 0;
           const full = reachedFull && heldEnough && !faulty;
           const secondary: Record<string, number> = {};
           for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
@@ -614,8 +666,8 @@ export class ExerciseTracker {
             progress: m.peakP,
             full,
             heldMs: m.heldMs,
-            faults: [...m.faultsInRep],
-            quality: qualityOf(m.faultsInRep, this.def.faults, full),
+            faults: [...repFaults],
+            quality: qualityOf(repFaults, this.def.faults, full),
             secondary,
           };
           this.reps.push(rep);

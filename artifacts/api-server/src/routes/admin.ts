@@ -2,9 +2,10 @@ import { ListUsersResponse, ResetUserParams, ResetUserResponse } from "@kynex/ap
 import { getDb, schema } from "@kynex/db";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Router } from "express";
+import { resetPatientJourney } from "../auth/reset-journey.ts";
 import { requireRole } from "../auth/sessions.ts";
 
-const { activity, appointments, loginSessions, patientNotes, signInCodes, prescriptions, sessions, symptomReports, users, waitlist } = schema;
+const { loginSessions, signInCodes, users } = schema;
 
 export const adminRouter = Router();
 adminRouter.use("/admin", requireRole("admin"));
@@ -59,10 +60,6 @@ adminRouter.post("/admin/users/:userId/reset", async (req, res) => {
   // A patient who signs in by code also gets their mobile number unlocked and any old codes cleared.
   const [mobileRow] = await db.select({ mobile: users.mobile }).from(users).where(eq(users.id, row.id));
   if (mobileRow?.mobile) await db.delete(signInCodes).where(eq(signInCodes.mobile, mobileRow.mobile));
-  if (row.role === "patient") {
-    for (const table of [prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
-      await db.delete(table).where(eq(table.patientId, row.id));
-    }
-  }
+  if (row.role === "patient") await resetPatientJourney(row.id);
   res.json(ResetUserResponse.parse(toAdminUser(row)));
 });

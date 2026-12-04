@@ -206,3 +206,13 @@ describe("importing and reading the questions", () => {
     assert.equal(current.questions[0]!.prompt, "Changed on the sheet");
   });
 });
+
+test("the caesarean question is shown only to women whose main area is the back", async () => {
+  const { isVisible } = await import("../src/questionnaire/logic.ts");
+  const q = { questionId: "5.20", sortOrder: 49, chapterNo: 5, chapter: "Your body", screen: 22, prompt: "", answerType: "Single choice", options: [], minValue: null, maxValue: null, unit: "", required: true, showOnlyIf: "Gender = Female and main area is back", safetyAction: "", reaskEvery: "", note: "", active: true };
+  const today = new Date("2026-12-04");
+  const woman = { dateOfBirth: "1990-01-01", gender: "female" };
+  assert.equal(isVisible(q, woman, { "2.2": "Lower back" }, today), true);
+  assert.equal(isVisible(q, woman, { "2.2": "Right knee" }, today), false);
+  assert.equal(isVisible(q, { ...woman, gender: "male" }, { "2.2": "Lower back" }, today), false);
+});

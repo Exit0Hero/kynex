@@ -2,6 +2,7 @@ import { GetMeResponse, RequestSignInCodeBody, SignInBody, SignInResponse, SignI
 import { getDb, schema } from "@kynex/db";
 import { eq, sql } from "drizzle-orm";
 import { Router } from "express";
+import { isTestAccount } from "../auth/reset-journey.ts";
 import rateLimit from "express-rate-limit";
 import { DUMMY_HASH, verifyPassword } from "../auth/passwords.ts";
 import {
@@ -272,6 +273,7 @@ export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?:
     city: profile?.city ?? null,
     origin: patient ? ((profile?.origin === "centre" ? "centre" : "direct") as "centre" | "direct") : null,
     physioName: patient ? await physioOf(user.id) : null,
+    testAccount: patient && isTestAccount(user.mobile),
     // Staff never see the signup steps.
     onboarding: {
       consented: patient ? await hasFullConsent(user.id) : true,

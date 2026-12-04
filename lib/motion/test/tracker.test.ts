@@ -262,3 +262,31 @@ test("a form rule is skipped when the body points it needs are off-screen (close
 test("every form rule lists the body points it needs", () => {
   for (const e of EXERCISES) for (const f of e.faults) assert.ok(f.uses || f.measure, `${e.id}: ${f.id} has no uses`);
 });
+
+// Shrug with a sideways lean only between `from` and `to` ms of each 2.5 s cycle (0 = start of the lift).
+function shrugWobble(from: number, to: number) {
+  const base = shrugFrames(0.55, 0);
+  const lean = shrugFrames(0.55, 0.2);
+  return base.map((f, i) => {
+    const u = (f.t - 2000) % 2500;
+    return f.t >= 2000 && u >= from && u < to ? lean[i]! : f;
+  });
+}
+
+test("persistence gate: a 300 ms wobble at the top doesn't fail the rep", () => {
+  const { result } = feed("shoulder-shrug", shrugWobble(600, 900));
+  assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
+  assert.ok(result.reps.every((r) => r.full), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
+});
+
+test("judged at the peak: a fault held at the top of the movement fails the rep", () => {
+  const { result } = feed("shoulder-shrug", shrugWobble(500, 1400));
+  assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
+  assert.ok(result.reps.every((r) => !r.full && r.faults.includes("trunk-side-lean")));
+});
+
+test("judged at the peak: a short lean on the way down, after the top, doesn't fail the rep", () => {
+  const { result } = feed("shoulder-shrug", shrugWobble(1450, 1950));
+  assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
+  assert.ok(result.reps.every((r) => r.full), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
+});

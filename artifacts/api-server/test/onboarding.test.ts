@@ -129,4 +129,19 @@ describe("signup journey: consent and profile", () => {
     assert.equal((await call("POST", "/me/consent", admin, THREE_TICKS)).status, 403);
     assert.equal((await call("PUT", "/me/profile", admin, PROFILE)).status, 403);
   });
+  test("a ready-made test account can start the journey again; other patients can't", async () => {
+    const other = await signInAs(NEW_PATIENT);
+    const otherMe = GetMeResponse.parse(await (await call("GET", "/auth/me", other)).json());
+    assert.equal(otherMe.testAccount, false);
+    assert.equal((await call("POST", "/me/start-again", other)).status, 403);
+
+    const demo = await signInAs("+919999900011");
+    assert.equal((await call("POST", "/me/consent", demo, THREE_TICKS)).status, 200);
+    assert.equal((await call("PUT", "/me/profile", demo, PROFILE)).status, 200);
+    const res = await call("POST", "/me/start-again", demo);
+    assert.equal(res.status, 200);
+    const me = GetMeResponse.parse(await res.json());
+    assert.equal(me.testAccount, true);
+    assert.deepEqual(me.onboarding, { consented: false, profileDone: false, questionnaireNeeded: true, planPromptHidden: false });
+  });
 });

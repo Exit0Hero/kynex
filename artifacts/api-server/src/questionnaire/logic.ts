@@ -54,6 +54,10 @@ export function isVisible(q: Question, profile: Profile, answers: Answers, today
     const area = answers["2.2"];
     return typeof area === "string" && /back|neck|spine/i.test(area);
   }
+  if (cond === "Gender = Female and main area is back") {
+    const area = answers["2.2"];
+    return female && typeof area === "string" && /back|spine|hip|pelvi/i.test(area);
+  }
   const age = profile.dateOfBirth ? ageOn(profile.dateOfBirth, today) : undefined;
   if (cond === "Gender = Female and age 16-50") return female && age !== undefined && age >= 16 && age <= 50;
   if (cond === "Gender = Female and age over 45") return female && age !== undefined && age > 45;

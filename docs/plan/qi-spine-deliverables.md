@@ -30,7 +30,7 @@ Prepared 3 Dec 2026. Every account is in the company's name, with Joel as admin.
 |---|---|
 | 12 | Final Terms and Conditions, Privacy Policy and Electronic Communications Notice |
 | 13 | Sign-off of the three sign-up ticks, especially the required AI/video consent (DPDP) |
-| 14 | Medical disclaimer and emergency wording ("call 108") |
+| 14 | Medical disclaimer and emergency wording (the app now says "call 112" everywhere; confirm) |
 | 15 | Data retention rules (session videos kept at least 90 days) and confirmation that data stays in India |
 | 16 | Grievance officer / data protection contact: name, email, phone (DPDP) |
 | 17 | Decision on patients uploading health records (MRI, X-ray, reports): where files are stored and the consent text |

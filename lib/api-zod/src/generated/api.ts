@@ -43,6 +43,7 @@ export const SignInBody = zod.object({
 })
 
 export const SignInResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -101,6 +102,7 @@ export const VerifySignInCodeBody = zod.object({
 })
 
 export const VerifySignInCodeResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -137,6 +139,7 @@ export const SignInWithInviteBody = zod.object({
 })
 
 export const SignInWithInviteResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -432,6 +435,7 @@ export const AcceptConsentBody = zod.object({
 })
 
 export const AcceptConsentResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -461,6 +465,37 @@ export const AcceptConsentResponse = zod.object({
  * @summary Remind me later on the dashboard sheet. Hidden for 24 hours. Patients only.
  */
 export const DismissPlanPromptResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
+  "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
+  "language": zod.enum(['en', 'hi']),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "gender": zod.union([zod.literal('female'),zod.literal('male'),zod.literal('other'),zod.literal('prefer_not_to_say'),zod.literal(null)]).nullable(),
+  "city": zod.string().nullable(),
+  "onboarding": zod.object({
+  "questionnaireNeeded": zod.boolean().describe('Direct patients who have not finished the questionnaire yet.'),
+  "planPromptHidden": zod.boolean().describe('The dashboard sheet was dismissed in the last 24 hours.'),
+  "consented": zod.boolean().describe('Patients: all three consent ticks given at the current wording.'),
+  "profileDone": zod.boolean().describe('Patients: the profile step has been saved.')
+}),
+  "id": zod.uuid(),
+  "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
+  "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
+  "displayName": zod.string(),
+  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "clinic": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+}),
+  "freshSince": zod.iso.datetime({"offset":true}).describe('When this account was created or last reset to start the journey again.')
+})
+
+
+/**
+ * @summary Test accounts only: clear consent, profile, questionnaire, safety stops, plan and sessions so the journey can be tried again. Patients only.
+ */
+export const StartAgainResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -504,6 +539,7 @@ export const SaveProfileBody = zod.object({
 })
 
 export const SaveProfileResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -539,6 +575,7 @@ export const SignOutResponse = zod.void()
  * @summary Who is signed in on this device?
  */
 export const GetMeResponse = zod.object({
+  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),

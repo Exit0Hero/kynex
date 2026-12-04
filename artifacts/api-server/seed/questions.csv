@@ -47,19 +47,20 @@ ID,Order,Chapter no,Chapter,Screen (F3 group),Question (what Kynex says),Answer 
 5.13,46,5,Your body,21,How stressed do you feel these days?,Slider 0-10,,0,10,Not at all to Extremely,Yes,,,,,Yes
 5.14,47,5,Your body,21,Are you afraid that moving will make your pain worse?,Slider 0-10,,0,10,Not at all to Very afraid,Yes,,,,,Yes
 5.15,48,5,Your body,22,Have you gone through menopause?,Single choice,No | Yes | Not sure,,,,Yes,Gender = Female and age over 45,,,Women over 45 only.,Yes
-5.16,49,5,Your body,23,"Any falls in the last 12 months, or trouble with balance?",Single choice,No | One fall | Two or more | I feel unsteady,,,,Yes,,,,,Yes
-5.17,50,5,Your body,23,Do you use a walking aid?,Single choice,No | A stick | A walker,,,,Yes,,,,,Yes
-5.18,51,5,Your body,23,Can you get down to the floor and back up?,Single choice,Yes | With help | No,,,,Yes,,,,,Yes
-5.19,52,5,Your body,24,What do you have at home?,Multiple choice,A chair | A mat | Resistance band | Weights | Stairs | None of these,,,,Yes,,,,The plan only uses what you have.,Yes
-6.1,53,6,Health story,25,Have you had any scans for this?,Multiple choice,X-ray | MRI | CT | None,,,,No,,,,Optional: add a photo of the report.,Yes
-6.2,54,6,Health story,25,Has a doctor suggested surgery or an injection for this?,Single choice,No | Injection | Surgery | Both,,,,Yes,,,,,Yes
-6.3,55,6,Health story,26,How likely do you think it is that you'll need surgery in the next year?,Slider 0-10,,0,10,Not likely to Certain,Yes,,,4 weeks,Surgery intent: re-asked every 4 weeks.,Yes
-6.4,56,6,Health story,27,"Have you had any major surgery, or do you have any of these?",Multiple choice,Major surgery | Joint replacement | Diabetes | High BP | Heart condition | Osteoporosis | Arthritis | Thyroid | None,,,,Yes,,,,Major surgery opens a short follow-up: what and when.,Yes
-6.5,57,6,Health story,28,What have you already tried?,Multiple choice,Painkillers | Physiotherapy | Yoga | Massage | Injections | Ayurveda | Rest | Nothing yet,,,,Yes,,,,,Yes
-6.6,58,6,Health story,28,Do you take any regular medicines?,Multiple choice,Painkillers | Blood thinners | Steroids | Other | None,,,,Yes,,,,Other: type or speak the name.,Yes
-7.1,59,7,Your goal,29,Now the best part. What's one thing you want to do again without pain?,Goal picker,Play sport again | Work a full day | Travel without pain | Go back to the gym | Pick up my child | Sleep through the night | Walk to the temple | Trek again | Do housework without pain | Climb stairs easily | Play with my grandchildren | Travel to see family | Sit on the floor again | Write my own,,,,Yes,,,,"The app shows six of these for the patient's age group (under 40, 40-59, 60+), plus 'Write my own'.",Yes
-7.2,60,7,Your goal,30,Name up to 3 activities that are hard for you right now.,"Text x3, each rated 0-10",,,,,Yes,,,4 weeks,Each rated 0 to 10; re-asked every 4 weeks. Turned off 3 Dec 2026.,No
-7.3,61,7,Your goal,31,How many days a week can you exercise?,Single choice,2 | 3 (recommended) | 4 | 5 | Every day,,,,Yes,,,,,Yes
-7.4,62,7,Your goal,31,What time suits you best?,Time of day,Morning | Afternoon | Evening,,,,Yes,,,,Sets the reminder.,Yes
-7.5,63,7,Your goal,32,Do you have a little space and something to stand your phone on?,Yes / No toggle,Yes | No,,,,Yes,,,,If no: a 10-second tip on using books or a chair.,Yes
-7.6,64,7,Your goal,32,How confident do you feel about exercising at home?,Slider 0-10,,0,10,Not at all to Very confident,Yes,,,,,Yes
+5.20,49,5,Your body,22,"Have you had a caesarean (C-section), or an injection in your back during childbirth?",Single choice,No | Caesarean | Back injection during childbirth | Both | Prefer not to say,,,,Yes,Gender = Female and main area is back,,,Women with back pain only. Spinal or epidural injections at delivery can matter for back pain. Wording to be confirmed by QI Spine.,Yes
+5.16,50,5,Your body,23,"Any falls in the last 12 months, or trouble with balance?",Single choice,No | One fall | Two or more | I feel unsteady,,,,Yes,,,,,Yes
+5.17,51,5,Your body,23,Do you use a walking aid?,Single choice,No | A stick | A walker,,,,Yes,,,,,Yes
+5.18,52,5,Your body,23,Can you get down to the floor and back up?,Single choice,Yes | With help | No,,,,Yes,,,,,Yes
+5.19,53,5,Your body,24,What do you have at home?,Multiple choice,A chair | A mat | Resistance band | Weights | Stairs | None of these,,,,Yes,,,,The plan only uses what you have.,Yes
+6.1,54,6,Health story,25,Have you had any scans for this?,Multiple choice,X-ray | MRI | CT | None,,,,No,,,,Optional: add a photo of the report.,Yes
+6.2,55,6,Health story,25,Has a doctor suggested surgery or an injection for this?,Single choice,No | Injection | Surgery | Both,,,,Yes,,,,,Yes
+6.3,56,6,Health story,26,How likely do you think it is that you'll need surgery in the next year?,Slider 0-10,,0,10,Not likely to Certain,Yes,,,4 weeks,Surgery intent: re-asked every 4 weeks.,Yes
+6.4,57,6,Health story,27,"Have you had any major surgery, or do you have any of these?",Multiple choice,Major surgery | Joint replacement | Diabetes | High BP | Heart condition | Osteoporosis | Arthritis | Thyroid | None,,,,Yes,,,,Major surgery opens a short follow-up: what and when.,Yes
+6.5,58,6,Health story,28,What have you already tried?,Multiple choice,Painkillers | Physiotherapy | Yoga | Massage | Injections | Ayurveda | Rest | Nothing yet,,,,Yes,,,,,Yes
+6.6,59,6,Health story,28,Do you take any regular medicines?,Multiple choice,Painkillers | Blood thinners | Steroids | Other | None,,,,Yes,,,,Other: type or speak the name.,Yes
+7.1,60,7,Your goal,29,Now the best part. What's one thing you want to do again without pain?,Goal picker,Play sport again | Work a full day | Travel without pain | Go back to the gym | Pick up my child | Sleep through the night | Walk to the temple | Trek again | Do housework without pain | Climb stairs easily | Play with my grandchildren | Travel to see family | Sit on the floor again | Write my own,,,,Yes,,,,"The app shows six of these for the patient's age group (under 40, 40-59, 60+), plus 'Write my own'.",Yes
+7.2,61,7,Your goal,30,Name up to 3 activities that are hard for you right now.,"Text x3, each rated 0-10",,,,,Yes,,,4 weeks,Each rated 0 to 10; re-asked every 4 weeks. Turned off 3 Dec 2026.,No
+7.3,62,7,Your goal,31,How many days a week can you exercise?,Single choice,2 | 3 (recommended) | 4 | 5 | Every day,,,,Yes,,,,,Yes
+7.4,63,7,Your goal,31,What time suits you best?,Time of day,Morning | Afternoon | Evening,,,,Yes,,,,Sets the reminder.,Yes
+7.5,64,7,Your goal,32,Do you have a little space and something to stand your phone on?,Yes / No toggle,Yes | No,,,,Yes,,,,If no: a 10-second tip on using books or a chair.,Yes
+7.6,65,7,Your goal,32,How confident do you feel about exercising at home?,Slider 0-10,,0,10,Not at all to Very confident,Yes,,,,,Yes
