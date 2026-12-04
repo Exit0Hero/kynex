@@ -1,5 +1,5 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
-import { boxFor, ExerciseTracker, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import { boxFor, ExerciseTracker, framingFor, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keyPoints } from "../lib/keypoints.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
@@ -10,6 +10,7 @@ import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
 import { isSpeaking, speak, stopSpeaking } from "../lib/voice.ts";
+import { MOVED_DEG, UPRIGHT_DEG, useTilt } from "../lib/tilt.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -90,6 +91,20 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
   const [formFix, setFormFix] = useState<{ rule: FaultRule; joints: number[]; frames: ReplayFrame[]; full: boolean } | null>(null);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
+  // Phone level check: counting waits until the phone stands upright, and pauses if it moves later.
+  const tilt = useTilt();
+  const [level, setLevel] = useState<{ everOk: boolean; moved: boolean }>({ everOk: false, moved: false });
+  const levelRef = useRef({ everOk: false, moved: false, badSince: null as number | null, goodSince: null as number | null });
+  const levelOk = tilt.supported !== true || (level.everOk && !level.moved);
+  const levelOkRef = useRef(levelOk);
+  levelOkRef.current = levelOk;
+  // Light check (advice only): too dark, or a bright window behind the person.
+  const [light, setLight] = useState<"ok" | "dark" | "backlit" | null>(null);
+  const lightAt = useRef(-Infinity);
+  const lightCanvas = useRef<HTMLCanvasElement | null>(null);
+  // Good reps (or holds) per side, for the left / right counts on screen.
+  const sideDone = useRef<Record<Side, number>>({ left: 0, right: 0 });
+  const framing = framingFor(def);
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   const say = useCallback((t: { en: string; hi: string }) => {
@@ -109,6 +124,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
     (side: Side | undefined) => {
       tracker.current = new ExerciseTracker(def, {
         placement: true,
+        framing: framingFor(def),
         ...(side ? { side } : {}),
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
       });
@@ -253,6 +269,10 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
       if (!video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
+      if (now - lightAt.current > 1000 && video.videoWidth) {
+        lightAt.current = now;
+        setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
+      }
       if (frame) {
         lastSeen.current = now;
         track.current.add(frame);
@@ -271,7 +291,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
         }
         const tr = tracker.current;
         // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
-        if (tr && live.current.phase === "live" && !formFixOn.current) {
+        if (tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current) {
           const events = tr.update(frame);
           const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
           coach.current.hear(events, now, inSet, def.faults);
@@ -280,6 +300,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
             const sound = VoiceCoach.soundFor(e);
             if (sound) playSound(sound);
+            if (e.type === "rep" && e.rep.full && e.rep.side) sideDone.current[e.rep.side]++;
+            if (e.type === "hold-complete" && e.hold.side) sideDone.current[e.hold.side]++;
             if (e.type === "fault") {
               // Highlight a wrong rep before the next one: full replay the first time in a set,
               // then a quick replay again only if it comes back after 8 s.
@@ -401,6 +423,44 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
     };
   }, [camera.status]);
 
+  // Phone level: upright once to start; after that, "moved" only past MOVED_DEG for a second,
+  // and back to normal after it has been upright again for a moment.
+  useEffect(() => {
+    if (tilt.supported !== true) return;
+    const L = levelRef.current;
+    const now = performance.now();
+    if (!L.everOk) {
+      if (tilt.off <= UPRIGHT_DEG) {
+        L.everOk = true;
+        setLevel({ everOk: true, moved: false });
+        say(W("Phone is upright.", "फ़ोन सीधा है।"));
+      }
+      return;
+    }
+    if (!L.moved) {
+      if (tilt.off > MOVED_DEG) {
+        L.badSince ??= now;
+        if (now - L.badSince > 1000) {
+          L.moved = true;
+          L.goodSince = null;
+          setLevel({ everOk: true, moved: true });
+          stopSpeaking();
+          say(W("Your phone has moved. Stand it upright again.", "आपका फ़ोन हिल गया है। उसे फिर से सीधा खड़ा कीजिए।"));
+        }
+      } else L.badSince = null;
+      return;
+    }
+    if (tilt.off <= UPRIGHT_DEG + 2) {
+      L.goodSince ??= now;
+      if (now - L.goodSince > 800) {
+        L.moved = false;
+        L.badSince = null;
+        setLevel({ everOk: true, moved: false });
+        say(W("Good. Carrying on.", "ठीक है। आगे बढ़ते हैं।"));
+      }
+    } else L.goodSince = null;
+  }, [tilt, say]);
+
   const s = snap;
   const count = s ? Math.max(0, countOf(def, s) - setStart.current) : 0;
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
@@ -441,6 +501,17 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
               {item.sets > 1 && (
                 <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>
               )}
+              {rounds.length > 1 &&
+                rounds.map((sd) => {
+                  const total = perSet * item.sets;
+                  const done = Math.min(total, sideDone.current[sd!]);
+                  return (
+                    <span key={sd} className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${done >= total ? "bg-good" : "bg-black/55"}`}>
+                      {sd === "left" ? (lang === "en" ? "L" : "बायाँ") : lang === "en" ? "R" : "दायाँ"} {done}/{total}
+                      {done >= total ? " ✓" : ""}
+                    </span>
+                  );
+                })}
             </div>
             {!seen && <p className="mt-1 text-sm text-accent-500">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</p>}
             {placed && s?.status === "calibrating" && <p className="mt-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
@@ -469,25 +540,18 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
           </div>
         </div>
         {showTip && <p role="status" className="absolute inset-x-4 bottom-24 rounded-2xl bg-accent-500/95 px-4 py-3 text-center text-lg font-semibold">{showTip}</p>}
-        {camera.status === "running" && !placed && phase === "live" && (
-          <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-brand-900/90 p-4 shadow-lg">
-            <p className="text-lg font-bold">
-              {everPlaced
-                ? lang === "en"
-                  ? "Step back into the box: counting is paused."
-                  : "बॉक्स में वापस आइए: गिनती रुकी है।"
-                : lang === "en"
-                  ? "Get your whole body inside the box."
-                  : "पूरा शरीर बॉक्स के अंदर लाइए।"}
-            </p>
-            <p className="mt-2 text-xs font-bold uppercase tracking-wide text-[#ffc23d]">{lang === "en" ? "Remember" : "याद रखिए"}</p>
-            <ul className="mt-1 space-y-1 text-sm text-white/90">
-              {points.slice(1).map((p) => (
-                <li key={p}>• {p}</li>
-              ))}
-            </ul>
-          </div>
+        {camera.status === "running" && phase === "live" && !level.moved && (!placed || !levelOk) && (
+          <SetupChecks
+            lang={lang}
+            levelState={tilt.supported === false ? "none" : levelOk ? "ok" : "wait"}
+            placed={placed}
+            framing={framing}
+            again={everPlaced}
+            light={light}
+            points={points.slice(1)}
+          />
         )}
+        {level.moved && phase === "live" && <PhoneMoved lang={lang} />}
         {camera.status === "loading" && <p className="absolute inset-0 grid place-items-center text-white/80">{lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</p>}
         {camera.error && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
@@ -522,6 +586,113 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish }: P
         </button>
       </div>
     </main>
+  );
+}
+
+/** Average brightness of the picture, and of its edges against its middle (a window behind the person). */
+function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" | "backlit" {
+  c.width = 32;
+  c.height = 24;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return "ok";
+  ctx.drawImage(video, 0, 0, 32, 24);
+  const d = ctx.getImageData(0, 0, 32, 24).data;
+  let all = 0, mid = 0, edge = 0, nMid = 0, nEdge = 0;
+  for (let y = 0; y < 24; y++)
+    for (let x = 0; x < 32; x++) {
+      const i = (y * 32 + x) * 4;
+      const l = 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!;
+      all += l;
+      if (x >= 10 && x < 22 && y >= 6 && y < 18) (mid += l), nMid++;
+      else (edge += l), nEdge++;
+    }
+  const avg = all / (32 * 24);
+  if (avg < 45) return "dark";
+  if (edge / nEdge - mid / nMid > 70 && edge / nEdge > 180) return "backlit";
+  return "ok";
+}
+
+/** Set-up checklist before counting: phone upright, in the box, light. Counting starts by itself. */
+function SetupChecks({
+  lang,
+  levelState,
+  placed,
+  framing,
+  again,
+  light,
+  points,
+}: {
+  lang: Lang;
+  levelState: "ok" | "wait" | "none";
+  placed: boolean;
+  framing: "full" | "upper";
+  again: boolean;
+  light: "ok" | "dark" | "backlit" | null;
+  points: string[];
+}) {
+  const en = lang === "en";
+  const row = (ok: boolean | null, title: string, hint?: string) => (
+    <li className="flex items-start gap-2.5 py-1.5">
+      <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${ok === null ? "bg-white/25" : ok ? "bg-good" : "border-2 border-[#ffae66]"}`} aria-hidden>
+        {ok === null ? "–" : ok ? "✓" : ""}
+      </span>
+      <span>
+        <span className="font-semibold">{title}</span>
+        {hint && <span className="block text-sm text-[#ffd2a6]">{hint}</span>}
+      </span>
+    </li>
+  );
+  return (
+    <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-brand-900/90 p-4 shadow-lg" role="status">
+      <p className="text-lg font-bold">
+        {again ? (en ? "Step back into the box: counting is paused." : "बॉक्स में वापस आइए: गिनती रुकी है।") : en ? "Set up your phone" : "फ़ोन सेट कीजिए"}
+      </p>
+      <ul className="mt-1">
+        {levelState === "none"
+          ? null
+          : row(levelState === "ok", en ? "Phone upright" : "फ़ोन सीधा", levelState === "ok" ? undefined : en ? "Stand it straight up, not leaning." : "फ़ोन को बिना झुकाए सीधा खड़ा कीजिए।")}
+        {row(
+          placed,
+          framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कूल्हों तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में",
+          placed ? undefined : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
+        )}
+        {light !== null &&
+          row(
+            light === "ok",
+            en ? "Light" : "रोशनी",
+            light === "dark"
+              ? en ? "A little dark. Turn on a light or face a window." : "थोड़ा अंधेरा है। लाइट जलाइए या खिड़की की ओर मुँह कीजिए।"
+              : light === "backlit"
+                ? en ? "Too bright behind you. Turn so the window is beside you." : "आपके पीछे बहुत रोशनी है। ऐसे मुड़िए कि खिड़की बगल में हो।"
+                : undefined,
+          )}
+      </ul>
+      <p className="mt-1 text-xs text-white/70">{en ? "Counting starts by itself when you're set." : "सब ठीक होते ही गिनती अपने-आप शुरू होगी।"}</p>
+      {points.length > 0 && (
+        <>
+          <p className="mt-2 text-xs font-bold uppercase tracking-wide text-[#ffc23d]">{en ? "Remember" : "याद रखिए"}</p>
+          <ul className="mt-1 space-y-1 text-sm text-white/90">
+            {points.map((p) => (
+              <li key={p}>• {p}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The phone tipped or slid mid-session: counting pauses until it stands upright again. */
+function PhoneMoved({ lang }: { lang: Lang }) {
+  const en = lang === "en";
+  return (
+    <div className="absolute inset-0 grid place-items-center bg-black/60 p-5" role="alert">
+      <div className="w-full max-w-sm rounded-3xl bg-white p-5 text-center text-ink">
+        <p className="text-xs font-bold uppercase tracking-wide text-[#b45309]">{en ? "Paused" : "रुका हुआ"}</p>
+        <p className="mt-1 text-xl font-bold">{en ? "Your phone has moved" : "आपका फ़ोन हिल गया है"}</p>
+        <p className="mt-1 text-sm text-ink-soft">{en ? "Stand it upright again. We'll carry on by ourselves." : "उसे फिर से सीधा खड़ा कीजिए। हम अपने-आप आगे बढ़ेंगे।"}</p>
+      </div>
+    </div>
   );
 }
 

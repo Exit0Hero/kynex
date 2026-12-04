@@ -21,6 +21,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Avatar, Ico, Ring, type IconName } from "../../components/icons.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
+import { LookSwitch } from "../../components/LookSwitch.tsx";
 import { SectionTitle, Shell, SignOutButton } from "../../components/Shell.tsx";
 import { Badge, Loading } from "../../components/ui.tsx";
 import { ok } from "../../lib/api.ts";
@@ -579,6 +580,7 @@ export function AccountPage({ me }: { me: Me }) {
     { icon: "globe", t: en ? "Language" : "भाषा", d: en ? "English or Hindi" : "अंग्रेज़ी या हिंदी", right: <LangSwitch /> },
     { icon: "speaker", t: en ? "Session sounds" : "सेशन की आवाज़ें", d: en ? "Rep counts and cues" : "रेप गिनती और संकेत", href: "/settings" },
     { icon: "lock", t: en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट", d: hasPin() ? (biometricOn() ? (en ? "PIN on · fingerprint on" : "पिन चालू · फ़िंगरप्रिंट चालू") : en ? "PIN on · fingerprint off" : "पिन चालू · फ़िंगरप्रिंट बंद") : en ? "Set a PIN" : "पिन बनाएँ", href: "/account/security" },
+    { icon: "activity", t: en ? "Your band" : "आपका बैंड", d: en ? "Sleep, steps and heart rate" : "नींद, कदम और धड़कन", href: "/account/band" },
     { icon: "cam", t: en ? "App permissions" : "ऐप अनुमतियाँ", d: en ? "Camera, microphone, contacts, notifications" : "कैमरा, माइक, संपर्क, सूचनाएँ", href: "/permissions" },
     { icon: "shield", t: en ? "Privacy and consent" : "गोपनीयता और सहमति", d: en ? "Consents given at sign-up" : "साइन-अप पर दी गई सहमति", href: "/privacy" },
     { icon: "doc", t: en ? "My questionnaire" : "मेरी प्रश्नावली", d: en ? "Your answers for your physio" : "फ़िज़ियो के लिए आपके जवाब", href: "/questionnaire" },
@@ -604,6 +606,13 @@ export function AccountPage({ me }: { me: Me }) {
           </Row>
         ))}
       </section>
+      {me.testAccount && (
+        <section className="card flex flex-col gap-2 p-4">
+          <p className="eyebrow">{en ? "Test account" : "टेस्ट अकाउंट"}</p>
+          <p className="font-semibold">{en ? "Which look?" : "कौन-सा रूप?"}</p>
+          <LookSwitch lang={lang} />
+        </section>
+      )}
       {me.testAccount && <StartAgainCard en={en} />}
       <SignOutButton className="btn-secondary gap-2 !text-bad disabled:opacity-50" label={en ? "Sign out" : "साइन आउट"} />
     </Shell>
@@ -636,6 +645,55 @@ function StartAgainCard({ en }: { en: boolean }) {
 }
 
 /* ---------------- Privacy and consent (P27) ---------------- */
+
+/**
+ * Connect your band. Sleep, steps and resting heart rate come from Health Connect (Android) or
+ * Apple Health (iPhone), which only the Kynex phone apps can read: a web page can't. Until those
+ * apps exist this page explains what is coming; nothing is read or stored.
+ */
+export function BandPage({ me }: { me: Me }) {
+  const [lang] = useLang();
+  const en = lang === "en";
+  const items: { icon: IconName; t: string; d: string }[] = [
+    { icon: "moon", t: en ? "Sleep" : "नींद", d: en ? "Hours and quality" : "घंटे और गुणवत्ता" },
+    { icon: "activity", t: en ? "Steps and activity" : "कदम और गतिविधि", d: en ? "Daily totals" : "रोज़ का कुल" },
+    { icon: "heart", t: en ? "Heart rate" : "धड़कन", d: en ? "Resting heart rate" : "आराम के समय की धड़कन" },
+  ];
+  return (
+    <Shell me={me} title={en ? "Connect your band" : "अपना बैंड जोड़ें"} back={{ href: "/account", label: en ? "Account" : "खाता" }}>
+      <p className="text-ink-soft">
+        {en
+          ? "Kynex will read this from your phone's health app. It only reads; it never changes your data, and you can switch it off any time."
+          : "Kynex यह आपके फ़ोन के हेल्थ ऐप से पढ़ेगा। यह सिर्फ़ पढ़ता है, आपका डेटा कभी नहीं बदलता, और आप इसे कभी भी बंद कर सकते हैं।"}
+      </p>
+      <section className="card px-4 py-1">
+        {items.map((r) => (
+          <Row key={r.t}>
+            <Tile icon={r.icon} tone="blue" size={40} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">{r.t}</span>
+              <span className="block text-xs text-ink-soft">{r.d}</span>
+            </span>
+            <Badge tone="plain">{en ? "Soon" : "जल्द"}</Badge>
+          </Row>
+        ))}
+      </section>
+      <section className="card flex flex-col gap-2 p-4">
+        <p className="font-semibold">{en ? "Coming with the Kynex phone app" : "Kynex फ़ोन ऐप के साथ आ रहा है"}</p>
+        <p className="text-sm text-ink-soft">
+          {en
+            ? "Android phones share band data through Health Connect, and iPhones through Apple Health. A website can't read either, so this switches on in the Kynex app for Android and iPhone."
+            : "Android फ़ोन बैंड का डेटा Health Connect से और iPhone Apple Health से साझा करते हैं। वेबसाइट इन्हें नहीं पढ़ सकती, इसलिए यह Android और iPhone के Kynex ऐप में चालू होगा।"}
+        </p>
+        <p className="text-sm text-ink-soft">
+          {en
+            ? "Works with WHOOP, Oura, Withings, Fitbit, Samsung, Garmin and others that share with your phone's health app. Band not listed? The Health Sync app can copy it into Health Connect."
+            : "WHOOP, Oura, Withings, Fitbit, Samsung, Garmin और फ़ोन के हेल्थ ऐप से जुड़ने वाले दूसरे बैंड के साथ काम करता है। आपका बैंड नहीं है? Health Sync ऐप उसे Health Connect में कॉपी कर सकता है।"}
+        </p>
+      </section>
+    </Shell>
+  );
+}
 
 export function PrivacyPage({ me }: { me: Me }) {
   const [lang] = useLang();

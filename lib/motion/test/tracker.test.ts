@@ -290,3 +290,24 @@ test("judged at the peak: a short lean on the way down, after the top, doesn't f
   assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
   assert.ok(result.reps.every((r) => r.full), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
 });
+
+/* ---------------- 4 Dec 2026: head-to-hips framing for upper-body exercises ---------------- */
+
+test("framing: upper-body exercises need head to hips; leg exercises need the whole body", async () => {
+  const { framingFor } = await import("../src/tracker.ts");
+  assert.equal(framingFor(getExercise("shoulder-abduction")!), "upper");
+  assert.equal(framingFor(getExercise("squat")!), "full");
+});
+
+test("framing: with head-to-hips framing, feet out of the picture still count; full framing waits", () => {
+  // Knees and feet below the bottom of the picture (phone close to the person).
+  const frames = run(8000, (t) => ({ abdL: wave(t, 20, 160, 2000), abdR: 15 })).map((f) => ({
+    ...f,
+    image: f.image.map((p, i) => (i >= 25 ? { ...p, y: 1.25 } : p)),
+  }));
+  const upper = feed("shoulder-abduction", frames, { placement: true, framing: "upper" });
+  assert.ok(upper.events.some((e) => e.type === "placement" && e.ok), "placed with head to hips in view");
+  assert.ok(upper.result.reps.filter((r) => r.full).length >= 2, "reps counted");
+  const full = feed("shoulder-abduction", frames, { placement: true, framing: "full" });
+  assert.ok(!full.events.some((e) => e.type === "placement" && e.ok), "full framing never places without the feet");
+});

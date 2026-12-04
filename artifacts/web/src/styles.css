@@ -184,3 +184,130 @@ body {
   border: 1px solid rgb(255 255 255 / 0.07);
   border-radius: 1.5rem;
 }
+
+/*
+ * Consultant look (phase 1 test accounts only, chosen on the sign-in page or in Account).
+ * Blue-to-black gradient, dark grouped cards, light headings, one white pill button.
+ * Plain (unlayered) rules, so they win over the utility classes above without editing every screen.
+ */
+html[data-look="consultant"] {
+  color-scheme: dark;
+  --color-ink: #ffffff;
+  --color-ink-soft: #b4b4c0;
+  --color-ink-faint: #8e8e9a;
+  --color-canvas: #101016;
+  --color-cream: #1f1f26;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-field: rgb(255 255 255 / 0.2);
+  --color-brand-50: #161a33;
+  --color-brand-100: #1b2142;
+  --color-brand-200: #283063;
+  --color-accent-50: #1c1c24;
+  --color-accent-100: #26262c;
+  --color-accent-200: #3a3a46;
+  --color-accent-600: #9fb0ff;
+  --color-accent-700: #c3ceff;
+  --color-good-soft: rgb(74 222 128 / 0.14);
+  --color-bad-soft: rgb(248 113 113 / 0.15);
+  --shadow-soft: none;
+  --shadow-cta: none;
+  --kx-grad: linear-gradient(180deg, #3553e8 0%, #2232b8 14%, #0d1460 34%, #03041a 52%, #000 64%);
+}
+html[data-look="consultant"] body {
+  background: var(--kx-grad);
+  background-color: #000;
+  background-attachment: fixed;
+  letter-spacing: 0;
+}
+html[data-look="consultant"] .bg-white,
+html[data-look="consultant"] .card,
+html[data-look="consultant"] .card-dark {
+  background-color: #17171f;
+}
+html[data-look="consultant"] .card,
+html[data-look="consultant"] .card-dark {
+  border-color: rgb(255 255 255 / 0.06);
+  box-shadow: none;
+}
+html[data-look="consultant"] .bg-white\/90,
+html[data-look="consultant"] .bg-white\/95 {
+  background-color: rgb(0 0 0 / 0.85);
+}
+html[data-look="consultant"] .bg-\[rgba\(255\,255\,255\,\.6\)\] {
+  background-color: rgb(8 8 26 / 0.85);
+}
+html[data-look="consultant"] .btn-primary {
+  background: #fff;
+  color: #000;
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-look="consultant"] .btn-primary:disabled {
+  background: #26262c;
+  color: #8a8a94;
+}
+html[data-look="consultant"] .btn-secondary {
+  background: #26262c;
+  color: #fff;
+  border-color: transparent;
+  font-weight: 500;
+}
+html[data-look="consultant"] .field {
+  background: rgb(0 0 0 / 0.28);
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.22);
+}
+html[data-look="consultant"] .field:focus,
+html[data-look="consultant"] .field:focus-within {
+  border-color: #fff;
+  box-shadow: none;
+}
+html[data-look="consultant"] .h-display {
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+html[data-look="consultant"] .eyebrow {
+  color: #9fb0ff;
+  font-weight: 600;
+}
+html[data-look="consultant"] .card-navy {
+  color: #fff;
+  background: radial-gradient(90% 120% at 100% 0%, rgb(53 83 232 / 0.45), transparent 60%), #17171f;
+}
+html[data-look="consultant"] .screen-dark {
+  color: #fff;
+  background: var(--kx-grad);
+  background-color: #000;
+  background-attachment: fixed;
+}
+html[data-look="consultant"] .tick {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.35);
+}
+html[data-look="consultant"] .bg-ink {
+  background-color: #fff;
+  color: #000;
+}
+html[data-look="consultant"] .bg-accent-500 {
+  background-color: #fff;
+  color: #000;
+}
+html[data-look="consultant"] .text-accent-500 {
+  color: #9fb0ff;
+}
+html[data-look="consultant"] :is(.text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-brand-900) {
+  color: #c3ceff;
+}
+/* A pressed chip or pill stays clearly "on": white with black text. */
+html[data-look="consultant"] [aria-pressed="true"].bg-white,
+html[data-look="consultant"] [aria-checked="true"].bg-white {
+  background-color: #fff;
+  color: #000;
+}
+/* Status text on dark cards: brighter green and red so it stays readable. */
+html[data-look="consultant"] .text-good {
+  color: #4ade80;
+}
+html[data-look="consultant"] .text-bad {
+  color: #f87171;
+}

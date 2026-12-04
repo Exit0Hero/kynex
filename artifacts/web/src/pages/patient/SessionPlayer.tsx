@@ -23,6 +23,7 @@ import { keyPoints } from "../../lib/keypoints.ts";
 import { doseText } from "../../lib/labels.ts";
 import { useLang } from "../../lib/lang.ts";
 import { unlockSounds } from "../../lib/sounds.ts";
+import { askMotionPermission } from "../../lib/tilt.ts";
 import { saveVideo } from "../../lib/videos.ts";
 import { canSpeak, speak, stopSpeaking } from "../../lib/voice.ts";
 
@@ -37,6 +38,15 @@ export const RED_FLAG_QUESTIONS: { id: CheckInFlag; en: string; hi: string }[] =
   { id: "fall", en: "A fall or injury since your last session?", hi: "पिछले सेशन के बाद कोई गिरना या चोट?" },
   { id: "severe", en: "Severe pain that is new or much worse than usual?", hi: "बहुत तेज़ दर्द जो नया है या पहले से बहुत ज़्यादा है?" },
 ];
+
+/** Short chip labels for the same five questions (one tap each). */
+const FLAG_CHIP: Record<CheckInFlag, { en: string; hi: string }> = {
+  numbness: { en: "Numbness, tingling or weakness", hi: "सुन्नपन, झनझनाहट या कमज़ोरी" },
+  bladder: { en: "Bladder or bowel problem", hi: "पेशाब या शौच की समस्या" },
+  chest: { en: "Chest pain or breathlessness", hi: "सीने में दर्द या साँस फूलना" },
+  fall: { en: "A fall or injury", hi: "गिरना या चोट" },
+  severe: { en: "Severe new pain", hi: "नया तेज़ दर्द" },
+};
 
 type Step =
   | { kind: "checkin" }
@@ -107,6 +117,9 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stoppedEarly, setStoppedEarly] = useState(false);
+  // For the recap: pain at the check-in, and each exercise's left / right results.
+  const [painBefore, setPainBefore] = useState<number | null>(null);
+  const [recap, setRecap] = useState<RecapRow[]>([]);
 
   const say = (t: { en: string; hi: string }) => voiceOn && speak(t, lang);
   const next = (index: number) => (index + 1 < items.length ? setStep({ kind: "intro", index: index + 1 }) : setStep({ kind: "after" }));
@@ -144,6 +157,8 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
       );
       // The video stays on this phone, filed under the saved result.
       if (out.video) await saveVideo({ id: saved.id, ...out.video, savedAt: Date.now() });
+      const row = recapRow(item, out);
+      if (row) setRecap((r) => [...r, row]);
       setTags([]);
       setNote("");
       next(index);
@@ -161,6 +176,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
     try {
       // Speaking inside the tap unlocks the voice on iPhones.
       say(W("Let's begin.", "चलिए शुरू करते हैं।"));
+      setPainBefore(pain);
       const s = await must(startSession({ pain, redFlags: flags }));
       setSessionId(s.id);
       setStep(s.stopped ? { kind: "red-flag" } : { kind: "intro", index: 0 });
@@ -175,15 +191,23 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
   if (step.kind === "red-flag") {
     return (
       <Frame lang={lang}>
-        <h1 className="h-display text-[28px]">{lang === "en" ? "Please don't exercise today" : "कृपया आज व्यायाम न करें"}</h1>
-        <p className="rounded-2xl bg-bad p-4 text-white">
+        <p className="text-xs font-bold uppercase tracking-[.12em] text-[#ffae66]">{lang === "en" ? "Session paused" : "सेशन रुका"}</p>
+        <h1 className="h-display text-[28px]">{lang === "en" ? "We've told your clinic" : "हमने आपके क्लिनिक को बता दिया है"}</h1>
+        <p className="text-[#DCE3E9]">
           {lang === "en"
-            ? "One of your answers can be a warning sign. Your clinic has been told. Please call the clinic before exercising again. If it feels urgent, go to the nearest emergency department."
-            : "आपका एक जवाब चेतावनी का संकेत हो सकता है। आपके क्लिनिक को बता दिया गया है। दोबारा व्यायाम से पहले क्लिनिक को फ़ोन कीजिए। अगर स्थिति गंभीर लगे, तो नज़दीकी इमरजेंसी में जाइए।"}
+            ? "One of your answers can be a warning sign, so please don't exercise today. Your physio will call you. Please speak to them before exercising again."
+            : "आपका एक जवाब चेतावनी का संकेत हो सकता है, इसलिए आज व्यायाम न करें। आपके फ़िज़ियो आपको कॉल करेंगे। दोबारा व्यायाम से पहले उनसे बात कीजिए।"}
         </p>
-        <Button tone="plain" onClick={() => navigate("/")}>
+        <div className="rounded-2xl bg-bad/20 p-4">
+          <p className="font-bold">{lang === "en" ? "Severe pain, or can't move your legs?" : "बहुत तेज़ दर्द, या पैर नहीं हिला पा रहे?"}</p>
+          <p className="text-sm text-[#DCE3E9]">{lang === "en" ? "Call 112 now." : "अभी 112 पर कॉल कीजिए।"}</p>
+          <a href="tel:112" className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-bad font-bold text-white">
+            {lang === "en" ? "Call 112" : "112 पर कॉल करें"}
+          </a>
+        </div>
+        <button type="button" className="btn-secondary" onClick={() => navigate("/")}>
           {lang === "en" ? "Back to home" : "होम पर वापस"}
-        </Button>
+        </button>
       </Frame>
     );
   }
@@ -354,6 +378,8 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
           onClick={() => {
             // Tapping here lets the phone play sounds later in the exercise.
             unlockSounds();
+            // iPhones only share the motion sensor (for the phone level check) when asked inside a tap.
+            askMotionPermission();
             say(W("Starting the camera. Get inside the box.", "कैमरा शुरू हो रहा है। बॉक्स के अंदर आइए।"));
             setStep({ kind: "run", index: step.index, mode: "camera" });
           }}
@@ -389,66 +415,151 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
   }
 
   /* ---------------------------------------------------------- after */
-  return <After lang={lang} busy={busy} error={error} onDone={(pain, comment) => end(stoppedEarly ? "stopped" : "completed", pain, comment)} />;
+  return <After lang={lang} busy={busy} error={error} painBefore={painBefore} recap={recap} onDone={(pain, comment) => end(stoppedEarly ? "stopped" : "completed", pain, comment)} />;
 }
 
 function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: number, flags: CheckInFlag[]) => void; busy: boolean; error: string | null }) {
   const [pain, setPain] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<Record<string, boolean>>({});
-  const all = RED_FLAG_QUESTIONS.every((q) => q.id in answers);
+  // null = not answered; [] = "No, all as before"; otherwise the warning signs picked.
+  const [flags, setFlags] = useState<CheckInFlag[] | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const en = lang === "en";
+  const toggle = (id: CheckInFlag) => setFlags((f) => (f?.includes(id) ? f.filter((x) => x !== id) : [...(f ?? []), id]));
+  const chip = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm font-semibold ${on ? "border-white bg-white text-brand-900" : "border-white/20 bg-white/[.06]"}`;
+  const ready = pain !== null && flags !== null;
   return (
     <Frame lang={lang}>
-      <h1 className="h-display text-[28px]">{lang === "en" ? "Before you start" : "शुरू करने से पहले"}</h1>
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[.12em] text-[#ffae66]">{en ? "Before we start" : "शुरू करने से पहले"}</p>
+        <h1 className="h-display mt-1 text-[28px]">{en ? "How's your pain right now?" : "अभी आपका दर्द कैसा है?"}</h1>
+      </div>
       <div className="card p-4 text-ink">
-        <p className="mb-2 font-semibold">{lang === "en" ? "How much pain do you have right now?" : "अभी आपको कितना दर्द है?"}</p>
         <PainScale value={pain} onChange={setPain} lang={lang} />
       </div>
       <div className="flex flex-col gap-2">
-        <p className="font-semibold">{lang === "en" ? "Since your last session, have you had…" : "पिछले सेशन के बाद, क्या आपको…"}</p>
-        {RED_FLAG_QUESTIONS.map((q) => (
-          <div key={q.id} className="flex items-center justify-between gap-3 card-dark p-3">
-            <span className="text-sm">{q[lang]}</span>
-            <span className="flex shrink-0 gap-1">
-              {[false, true].map((v) => (
-                <button
-                  key={String(v)}
-                  type="button"
-                  aria-pressed={answers[q.id] === v}
-                  onClick={() => setAnswers((a) => ({ ...a, [q.id]: v }))}
-                  className={`min-h-10 rounded-full px-4 text-sm font-semibold ${answers[q.id] === v ? (v ? "bg-bad text-white" : "border border-[#FF8A1F] bg-[rgba(255,138,31,.18)] text-[#FFD2A6]") : "border border-white/15 bg-white/[.06]"}`}
-                >
-                  {v ? (lang === "en" ? "Yes" : "हाँ") : lang === "en" ? "No" : "नहीं"}
-                </button>
-              ))}
-            </span>
-          </div>
-        ))}
+        <h2 className="text-lg font-semibold">{en ? "Anything new since last time?" : "पिछली बार के बाद कुछ नया हुआ?"}</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={flags?.length === 0} onClick={() => setFlags([])} className={chip(flags?.length === 0)}>
+            {en ? "No, all as before" : "नहीं, सब पहले जैसा"}
+          </button>
+          {RED_FLAG_QUESTIONS.map((q) => {
+            const on = !!flags?.includes(q.id);
+            return (
+              <button key={q.id} type="button" aria-pressed={on} title={q[lang]} onClick={() => toggle(q.id)} className={chip(on)}>
+                {FLAG_CHIP[q.id][lang]}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-sm text-[#A9B7C3]">
+          {en ? "If you pick any of these, we pause today's session and tell your clinic." : "इनमें से कुछ भी चुनने पर हम आज का सेशन रोककर आपके क्लिनिक को बताएँगे।"}
+        </p>
       </div>
       <ErrorText>{error}</ErrorText>
-      {(pain === null || !all) && (
-        <p className="text-sm text-[#A9B7C3]">{lang === "en" ? "Choose your pain score and answer every question to start." : "शुरू करने के लिए दर्द चुनिए और हर प्रश्न का उत्तर दीजिए।"}</p>
-      )}
+      {!ready && <p className="text-sm text-[#A9B7C3]">{en ? "Choose your pain score and answer the question to start." : "शुरू करने के लिए दर्द चुनिए और प्रश्न का उत्तर दीजिए।"}</p>}
       <button
         type="button"
-        disabled={pain === null || !all || busy}
-        onClick={() => onStart(pain!, RED_FLAG_QUESTIONS.filter((q) => answers[q.id]).map((q) => q.id))}
+        disabled={!ready || busy}
+        onClick={() => (flags!.length ? setConfirm(true) : onStart(pain!, []))}
         className="btn-primary"
       >
-        {lang === "en" ? "Start today's session" : "आज का सेशन शुरू करें"}
+        {en ? "Continue" : "आगे बढ़ें"}
       </button>
+      {confirm && flags && (
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/55 md:items-center" role="dialog" aria-modal="true" aria-labelledby="checkin-confirm">
+          <div className="w-full max-w-md rounded-t-[28px] bg-white p-5 text-ink md:rounded-[28px]">
+            <h2 id="checkin-confirm" className="text-xl font-bold">{en ? "Just checking" : "बस पक्का कर रहे हैं"}</h2>
+            <p className="mt-1 text-ink-soft">{en ? "You picked:" : "आपने चुना:"}</p>
+            <ul className="mt-1 list-disc pl-5 font-semibold">
+              {flags.map((f) => (
+                <li key={f}>{RED_FLAG_QUESTIONS.find((q) => q.id === f)![lang]}</li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm text-ink-soft">
+              {en ? "If that's right, we'll pause today's session and tell your clinic." : "अगर यह सही है, तो हम आज का सेशन रोककर आपके क्लिनिक को बताएँगे।"}
+            </p>
+            <button type="button" disabled={busy} className="btn-primary mt-4 w-full" onClick={() => (setConfirm(false), onStart(pain!, flags))}>
+              {en ? "Yes, that's right" : "हाँ, यह सही है"}
+            </button>
+            <button type="button" className="btn-secondary mt-2 w-full" onClick={() => setConfirm(false)}>
+              {en ? "No, change my answer" : "नहीं, जवाब बदलें"}
+            </button>
+          </div>
+        </div>
+      )}
     </Frame>
   );
 }
 
-function After({ lang, busy, error, onDone }: { lang: Lang; busy: boolean; error: string | null; onDone: (pain: number | null, comment: string) => void }) {
+/** One exercise's good reps (or holds) per side, for exercises done on each side. */
+interface RecapRow {
+  name: { en: string; hi: string };
+  sides: { side: "left" | "right"; good: number; total: number }[];
+}
+
+function recapRow(item: PlanItem, out: RunOutput): RecapRow | null {
+  const def = getExercise(item.exercise.slug);
+  if (!def || out.result.mode !== "camera") return null;
+  const marks = def.kind === "reps" ? out.result.reps.map((r) => ({ side: r.side, ok: r.full })) : out.result.holds.map((h) => ({ side: h.side, ok: h.completed }));
+  const sides = (["left", "right"] as const)
+    .map((side) => {
+      const mine = marks.filter((m) => m.side === side);
+      return { side, good: mine.filter((m) => m.ok).length, total: mine.length };
+    })
+    .filter((x) => x.total > 0);
+  return sides.length === 2 ? { name: def.name, sides } : null;
+}
+
+function After({
+  lang,
+  busy,
+  error,
+  painBefore,
+  recap,
+  onDone,
+}: {
+  lang: Lang;
+  busy: boolean;
+  error: string | null;
+  painBefore: number | null;
+  recap: RecapRow[];
+  onDone: (pain: number | null, comment: string) => void;
+}) {
   const [pain, setPain] = useState<number | null>(null);
   const [comment, setComment] = useState("");
+  const en = lang === "en";
   return (
     <Frame lang={lang}>
-      <h1 className="h-display text-[28px]">{lang === "en" ? "Well done!" : "बहुत बढ़िया!"}</h1>
+      <h1 className="h-display text-[28px]">{en ? "Session done. Well done!" : "सेशन पूरा। बहुत बढ़िया!"}</h1>
+      {recap.length > 0 && (
+        <section className="card-dark flex flex-col gap-3 p-4" aria-labelledby="lr">
+          <h2 id="lr" className="text-xs font-bold uppercase tracking-[.12em] text-[#ffae66]">{en ? "Left and right" : "बायाँ और दायाँ"}</h2>
+          {recap.map((r) => (
+            <div key={r.name.en}>
+              <p className="font-semibold">{r.name[lang]}</p>
+              {r.sides.map((x) => (
+                <div key={x.side} className="mt-1.5">
+                  <div className="flex justify-between text-sm">
+                    <span>{x.side === "left" ? (en ? "Left" : "बायाँ") : en ? "Right" : "दायाँ"}</span>
+                    <span className="text-[#A9B7C3]">{en ? `${x.good} of ${x.total} good` : `${x.total} में से ${x.good} सही`}</span>
+                  </div>
+                  <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/10">
+                    <div className={`h-full rounded-full ${x.good >= x.total ? "bg-good" : "bg-[#fbbf24]"}`} style={{ width: `${(x.good / Math.max(1, x.total)) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
       <div className="card p-4 text-ink">
-        <p className="mb-2 font-semibold">{lang === "en" ? "How much pain do you have now?" : "अब आपको कितना दर्द है?"}</p>
+        <p className="mb-2 font-semibold">{en ? "How much pain do you have now?" : "अब आपको कितना दर्द है?"}</p>
         <PainScale value={pain} onChange={setPain} lang={lang} />
+        {painBefore !== null && pain !== null && (
+          <p className="mt-3 text-center text-lg font-bold">
+            {painBefore} → {pain} <span className="text-sm font-medium text-ink-soft">{en ? "pain before → after" : "दर्द पहले → बाद में"}</span>
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-2 card-dark p-4">
         <p className="font-semibold">{lang === "en" ? "How was today's session and the app? (optional)" : "आज का सेशन और ऐप कैसा रहा? (वैकल्पिक)"}</p>
@@ -463,6 +574,7 @@ function After({ lang, busy, error, onDone }: { lang: Lang; busy: boolean; error
         />
       </div>
       <ErrorText>{error}</ErrorText>
+      <p className="text-sm text-[#A9B7C3]">{en ? "Your physio will see today's report." : "आपके फ़िज़ियो आज की रिपोर्ट देखेंगे।"}</p>
       <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment)} className="btn-primary">
         {lang === "en" ? "Finish and see my report" : "पूरा करें और रिपोर्ट देखें"}
       </button>

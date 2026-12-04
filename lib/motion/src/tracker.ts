@@ -113,6 +113,21 @@ export interface TrackerOptions {
    * position (standing, lying...), for a moment. Leaving the box pauses counting.
    */
   placement?: boolean;
+  /**
+   * What must be inside the box: "full" (head to feet; seated: head to knees) or "upper" (head to
+   * hips, for upper-body exercises, so the phone can stand closer). Defaults to "full".
+   */
+  framing?: Framing;
+}
+
+/** How much of the body the camera must see. */
+export type Framing = "full" | "upper";
+
+/** Head to hips is enough when an upright exercise never checks the knees, ankles or feet. */
+export function framingFor(def: ExerciseDefinition): Framing {
+  if (def.position !== "standing" && def.position !== "seated") return "full";
+  const joints = [...def.required("left"), ...def.required("right")];
+  return joints.every((i) => i <= 24) ? "upper" : "full";
 }
 
 /** The on-screen box the whole body must be inside, in camera-image coordinates (0..1). */
@@ -143,10 +158,13 @@ const BOX_POINTS: Record<Position, number[]> = {
 const PLACE_IN_MS = 1000;
 const PLACE_OUT_MS = 600;
 
+/** Head, shoulders and hips: the box points for upper-body exercises. */
+const UPPER_POINTS = [0, 11, 12, 23, 24];
+
 /** Every box point inside the box (`slack` widens it, so small wobbles at the edge don't pause counting). */
-export function inBox(f: PoseFrame, position: Position, slack = 0): boolean {
+export function inBox(f: PoseFrame, position: Position, slack = 0, framing: Framing = "full"): boolean {
   const b = boxFor(position);
-  return BOX_POINTS[position].every((i) => {
+  return (framing === "upper" ? UPPER_POINTS : BOX_POINTS[position]).every((i) => {
     const p = f.image[i];
     return !!p && p.x >= b.x0 - slack && p.x <= b.x1 + slack && p.y >= b.y0 - slack && p.y <= b.y1 + slack;
   });
@@ -498,7 +516,7 @@ export class ExerciseTracker {
   private stepPlacement(f: PoseFrame, events: TrackerEvent[]): boolean {
     const pos = this.def.position;
     if (!this.placed) {
-      if (inBox(f, pos) && inStartPosition(f, pos)) {
+      if (inBox(f, pos, 0, this.opts.framing) && inStartPosition(f, pos)) {
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= PLACE_IN_MS) {
           this.placed = true;
@@ -508,7 +526,7 @@ export class ExerciseTracker {
       } else this.placeSince = null;
       return this.placed;
     }
-    if (inBox(f, pos, BOX_SLACK)) {
+    if (inBox(f, pos, BOX_SLACK, this.opts.framing)) {
       this.outSince = null;
       return true;
     }

@@ -24,12 +24,13 @@ import { permissionsDone } from "./lib/permissions.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { applyLook, useSavedLook } from "./lib/look.ts";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
-import { AccountPage, AchievementsPage, CarePage, ChatPage, KinPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
+import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, KinPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
 
 /**
  * Decides which screen to show: the status page at /status, otherwise the sign-in
@@ -43,6 +44,11 @@ export function App() {
 
 function SignedInArea() {
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
+  // Phase 1: the consultant look is only for test patients (and the sign-in page they choose it on).
+  const [look] = useSavedLook();
+  const signedIn = me.data?.status === 200 ? me.data.data : null;
+  const lookAllowed = !signedIn || (signedIn.role === "patient" && signedIn.testAccount);
+  useEffect(() => applyLook(lookAllowed ? look : "current"), [look, lookAllowed]);
 
   if (me.isPending) {
     return <p className="grid min-h-dvh place-items-center text-ink-soft">Loading…</p>;
@@ -114,6 +120,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/learn/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
       {patient && <Route path="/account">{<AccountPage me={user} />}</Route>}
       {patient && <Route path="/privacy">{<PrivacyPage me={user} />}</Route>}
+      {patient && <Route path="/account/band">{<BandPage me={user} />}</Route>}
       {patient && <Route path="/session">{<SessionPlayer me={user} />}</Route>}
       {patient && <Route path="/reports">{<MyReports me={user} />}</Route>}
       {patient && <Route path="/reports/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}

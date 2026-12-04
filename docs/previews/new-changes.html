@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kynex · all planned changes, both looks</title>
+<style>
+@font-face{font-family:Inter;src:url("../../node_modules/.pnpm/@fontsource-variable+inter@5.3.0/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#d9d6cd;color:#0b2233;padding:26px;width:1500px}
+h1{font-size:23px;margin-bottom:4px}
+.note{font-size:13px;color:#46576a;margin-bottom:18px;line-height:1.45;max-width:1440px}
+.grid{display:flex;flex-wrap:wrap;gap:28px 36px}
+.blk{width:702px}
+.lbl{font-size:14px;font-weight:800;margin-bottom:3px}
+.why{font-size:12px;color:#46576a;line-height:1.38;margin-bottom:8px;min-height:33px}
+.pair{display:flex;gap:22px}
+.cap{font-size:11px;font-weight:700;color:#46576a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em}
+body.v-phone .pcs,body.v-pc .phones{display:none}
+.legend{font-size:12.5px;color:#33475a;margin-top:22px;line-height:1.55;max-width:1440px}
+
+/* ---------- theme variables ---------- */
+.cur{--bg:#f7f5ef;--card:#fff;--ink:#0b2233;--mut:#5b6b78;--line:#efeae0;--acc:#ff7800;--ey:#b84a00;--cta:#ff7800;--ctaInk:#fff;--cta2:#fff;--cta2Ink:#0b2233;--cta2B:#e2ddd1;--hw:800;--hs:22px;--good:#0f7a4f;--goodBg:#ddf1e6;--warn:#b45309;--warnBg:#fff3e0;--bad:#b42318;--badBg:#fde7e4;--dark:#0b2233;--chipB:#e2ddd1;--track:#ece6da;--tabOn:#ff7800;--tabBg:#fff}
+.con{--bg:linear-gradient(180deg,#3553e8 0%,#2232b8 14%,#0d1460 34%,#03041a 52%,#000 64%);--card:#17171f;--ink:#fff;--mut:#9a9aa6;--line:rgba(255,255,255,.07);--acc:#9fb0ff;--ey:#9fb0ff;--cta:#fff;--ctaInk:#000;--cta2:#26262c;--cta2Ink:#fff;--cta2B:#26262c;--hw:400;--hs:27px;--good:#4ade80;--goodBg:rgba(74,222,128,.14);--warn:#fbbf24;--warnBg:rgba(251,191,36,.13);--bad:#f87171;--badBg:rgba(248,113,113,.14);--dark:#000;--chipB:rgba(255,255,255,.2);--track:#2a2a35;--tabOn:#fff;--tabBg:#000}
+
+/* ---------- device frames ---------- */
+.ph{width:340px;height:736px;border-radius:32px;border:7px solid #151515;overflow:hidden;display:flex;flex-direction:column;position:relative;background:var(--bg);color:var(--ink)}
+.ph.dk{background:var(--dark);color:#fff}
+.pc{width:1180px;height:660px;border-radius:14px;border:10px solid #1c1c1c;overflow:hidden;display:flex;background:var(--bg);color:var(--ink);zoom:.585}
+.pc.dk{background:var(--dark);color:#fff;flex-direction:column}
+.pcpair{display:flex;gap:22px}
+.st{height:24px;font-size:11px;padding:6px 18px;display:flex;justify-content:space-between;flex:none}
+.pd{padding:6px 18px}
+.fl1{flex:1;overflow:hidden}
+.foot{margin-top:auto;padding:10px 18px 18px}
+
+/* ---------- shared pieces ---------- */
+.h{font-size:var(--hs);font-weight:var(--hw);letter-spacing:-.01em;line-height:1.15}
+.con .h{margin-top:6px}
+.m{font-size:13px;color:var(--mut);line-height:1.4}
+.ey{font-size:10.5px;letter-spacing:.09em;font-weight:800;color:var(--ey);text-transform:uppercase}
+.con .ey{font-weight:600}
+.card{background:var(--card);border-radius:18px;padding:13px;margin-top:11px}
+.btn{background:var(--cta);color:var(--ctaInk);border-radius:999px;text-align:center;padding:13px;font-weight:800;font-size:15px}
+.con .btn{font-weight:500}
+.btn2{background:var(--cta2);color:var(--cta2Ink);border:1.5px solid var(--cta2B);border-radius:999px;text-align:center;padding:11px;font-weight:700;font-size:14px}
+.con .btn2{font-weight:500}
+.btns{display:flex;gap:8px;margin-top:10px}.btns>*{flex:1}
+.new{display:inline-block;background:#ff7800;color:#fff;font-size:9.5px;font-weight:800;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px;letter-spacing:.02em;text-transform:none}
+.con .new{background:#9fb0ff;color:#000}
+.chip{display:inline-block;border:1.5px solid var(--chipB);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;margin:6px 4px 0 0}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.cur .chip.on{background:#0b2233;color:#fff;border-color:#0b2233}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.row:last-child{border:0}
+.row small{display:block;color:var(--mut);font-size:11.5px}
+.ic{width:34px;height:34px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:15px;flex:none}
+.cur .ic{background:#f1ede4}
+.tog{margin-left:auto;width:38px;height:22px;border-radius:999px;background:var(--good);position:relative;flex:none}
+.tog:after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.inp{border:1.5px solid var(--chipB);border-radius:12px;padding:12px;font-size:15px;margin-top:6px;background:var(--card)}
+.con .inp{background:rgba(0,0,0,.25)}
+.seg{display:flex;background:var(--line);border-radius:12px;padding:4px;margin-top:6px}
+.cur .seg{background:#ece8de}
+.seg span{flex:1;text-align:center;padding:8px 0;font-size:13px;border-radius:9px;font-weight:600}
+.seg span.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.con .seg span.on{background:#fff;color:#000}
+.say{display:inline-flex;gap:6px;align-items:center;font-size:11.5px;color:var(--mut);margin-top:8px}
+.ok{width:22px;height:22px;border-radius:50%;background:#0f7a4f;color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+.wt{width:22px;height:22px;border-radius:50%;border:2px solid #ffae66;flex:none}
+.pill{background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
+.cue{background:#fff;color:#0b2233;border-radius:14px;padding:8px 12px;font-size:13px;font-weight:700;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.cue i{width:21px;height:21px;border-radius:50%;background:#ff7800;color:#fff;display:grid;place-items:center;font-size:11px;font-style:normal;flex:none}
+.ov{position:absolute}
+.cam{position:relative;background:linear-gradient(180deg,#bdb4a3,#a39a88);overflow:hidden}
+.con .cam{background:linear-gradient(180deg,#5b5f6e,#3c3f4a)}
+.guide{position:relative;background:radial-gradient(circle at 50% 40%,#25506f,#0b2233);overflow:hidden}
+.con .guide{background:radial-gradient(circle at 50% 40%,#1e2a8a,#05072a)}
+.bar{display:flex;justify-content:space-around;padding:9px 0 13px;font-size:11px;background:#0b2233;color:#fff;flex:none}
+.con .bar{background:#000;color:#b9b9c4}
+.bar span{display:flex;flex-direction:column;align-items:center;gap:3px}
+.bar i{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;font-style:normal;font-size:14px;color:#fff}
+.hring{width:64px;height:64px;border-radius:50%;background:conic-gradient(#4ade80 0 60%,rgba(255,255,255,.25) 60% 100%);display:grid;place-items:center}
+.hring div{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.7);display:grid;place-items:center;font-size:16px;font-weight:800;color:#fff;line-height:1.05;text-align:center}
+.hring small{font-size:9px;font-weight:600;display:block}
+.cnt{font-size:40px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.con .cnt{font-weight:300}
+.cnt small{font-size:16px;font-weight:700;opacity:.8}
+.lr{display:flex;gap:6px}
+.lr span{background:rgba(0,0,0,.6);color:#fff;border-radius:10px;padding:4px 8px;font-size:11px;font-weight:700}
+.lr span.d{background:#0f7a4f}
+.lvl{margin:12px auto 0;width:110px;height:210px;border-radius:22px;border:3px solid rgba(255,255,255,.5);position:relative}
+.cur .lvl.lt{border-color:#c9c2b3}
+.lvl .bub{position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 6px rgba(74,222,128,.25)}
+.lvl .mid{position:absolute;left:10px;right:10px;top:50%;border-top:2px dashed rgba(255,255,255,.4)}
+.chk{display:flex;gap:10px;align-items:center;font-size:13.5px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.scale{display:flex;gap:4px;margin-top:8px}
+.scale span{flex:1;height:34px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--line)}
+.cur .scale span{background:#ece8de}
+.scale span.on{background:#ff7800;color:#fff}
+.con .scale span.on{background:#fff;color:#000}
+.barl{height:10px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:4px}
+.barl div{height:100%;background:var(--good);border-radius:999px}
+.badge{font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 8px;margin-left:auto}
+.bub2{max-width:84%;border-radius:16px;padding:9px 12px;font-size:13px;line-height:1.4;margin-top:8px}
+.me{margin-left:auto;background:#ff7800;color:#fff;border-bottom-right-radius:4px}
+.con .me{background:#fff;color:#000}
+.bot{background:var(--card);border-bottom-left-radius:4px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:18px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+.con .sheet{background:#17171f}
+.shade{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.tabs{margin-top:auto;display:flex;justify-content:space-around;padding:9px 0 15px;font-size:10.5px;color:var(--mut);border-top:1px solid var(--line);background:var(--tabBg);flex:none}
+.tabs b{color:var(--tabOn)}
+.side{width:210px;padding:20px 14px;font-size:13.5px;flex:none;background:#0b2233;color:#c9dcea}
+.con .side{background:#08081a;color:#9a9aa6;border-right:1px solid rgba(255,255,255,.06)}
+.side .lg{color:#fff;font-weight:900;font-size:20px;margin-bottom:22px}
+.side div.n{padding:9px 10px;border-radius:10px;margin-bottom:2px}
+.side div.on{background:rgba(255,255,255,.12);color:#fff;font-weight:700}
+</style>
+</head>
+<body>
+<script>const v=new URLSearchParams(location.search).get("view");if(v)document.body.classList.add("v-"+v)</script>
+<h1>Kynex · every planned change, in both looks</h1>
+<p class="note">Mockups only; nothing here is built yet. Each screen is shown in the <b>current look</b> (left) and the <b>consultant look</b> (right), the two looks the sign-in switch will flip between for test accounts. <b>NEW</b> tags mark what changes. The person, physio and clinic are examples.</p>
+<div class="phones"><div class="grid" id="phones"></div></div>
+<div class="pcs" style="margin-top:34px"><h1 style="font-size:20px">PC / laptop</h1><p class="note">Same changes on a big screen. Laptops have no tilt sensor, so the phone level check is replaced by framing and light only.</p><div class="grid" id="pcs" style="flex-direction:column"></div></div>
+<p class="legend"><b>Still to decide:</b> (1) lighter-session wording from sleep/heart data must be approved by QI Spine physios; (2) the "Ask Kynex" assistant is a proposal: what it may see and do needs your go-ahead and a privacy check (today, no patient data goes to AI services); (3) band data needs the Android/iPhone apps (a web page can't read Health Connect or Apple Health). <b>Safety wording</b> (confirm step, stop screen, 112) is unchanged from what's live.</p>
+
+<script>
+const ST = `<div class="st"><span>9:41</span><span>●●● 5G</span></div>`;
+const NEW = `<span class="new">NEW</span>`;
+const say = (t) => `<div class="say">🔊 <span>“${t}”</span></div>`;
+
+/* camera person + 3D guide (phone size 326 wide) */
+const camSvg = (w, h, side) => `<svg viewBox="0 0 326 300" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0">
+ <rect x="48" y="16" width="230" height="276" rx="16" fill="none" stroke="#4ade80" stroke-width="2" stroke-dasharray="8 6" opacity=".85"/>
+ <circle cx="163" cy="74" r="28" fill="#8a7d6a"/><path d="M124 300 L130 122 Q163 106 196 122 L202 300Z" fill="#6b6152"/>
+ <path d="M${side==='L'?'132 132 L70 128 L28 124':'194 132 L256 128 L298 124'}" stroke="#6b6152" stroke-width="17" stroke-linecap="round" fill="none"/>
+ <g fill="#4ade80" stroke="#fff" stroke-width="2"><circle cx="163" cy="74" r="6"/><circle cx="194" cy="130" r="6"/><circle cx="132" cy="130" r="6"/><circle cx="${side==='L'?70:256}" cy="128" r="6"/><circle cx="${side==='L'?30:296}" cy="124" r="6"/><circle cx="150" cy="262" r="6"/><circle cx="176" cy="262" r="6"/></g></svg>`;
+const guideSvg = (w, h) => `<svg viewBox="0 0 326 290" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0">
+ <ellipse cx="163" cy="272" rx="80" ry="10" fill="rgba(0,0,0,.3)"/><circle cx="163" cy="66" r="24" fill="#dfe8f0"/>
+ <path d="M132 272 L138 110 Q163 96 188 110 L194 272Z" fill="#9fb6c8"/>
+ <path d="M140 120 L82 118 L40 114" stroke="#dfe8f0" stroke-width="15" stroke-linecap="round" fill="none"/>
+ <path d="M40 114 A124 124 0 0 0 120 230" stroke="#ffae66" stroke-width="3" fill="none" stroke-dasharray="6 5"/></svg>`;
+
+/* ---------------- PHONE SCREENS ---------------- */
+const S = [];
+
+S.push({ t:"1 · Sign in, with the look switch", w:"Test accounts only (phase 1): pick a look before signing in. Real patient numbers ignore it. Removed before go-live.", dk:false, h:(th)=>`${ST}
+<div class="pd fl1">
+ <div style="font-size:${th==='cur'?'26px':'22px'};font-weight:900;margin-top:14px">Kynex</div>
+ <div class="h" style="margin-top:22px">Sign in</div>
+ <div class="m" style="margin-top:4px">We'll send a code to your mobile.</div>
+ <div class="m" style="margin-top:18px">Mobile number</div>
+ <div class="inp">+91 99999 00011</div>
+ <div class="card" style="margin-top:22px">
+  <div class="ey">Test accounts only ${NEW}</div>
+  <div style="font-size:13.5px;font-weight:600;margin-top:4px">Which look?</div>
+  <div class="seg"><span class="${th==='cur'?'on':''}">Current</span><span class="${th==='con'?'on':''}">New (consultant)</span></div>
+  <div class="m" style="font-size:11.5px;margin-top:6px">You can change it later in Account.</div>
+ </div>
+</div>
+<div class="foot"><div class="btn">Send code</div></div>`});
+
+S.push({ t:"2 · Home: band data suggests a lighter day", w:"From the band (via Health Connect / Apple Health): poor sleep or a raised resting heart rate offers a lighter session. Patient chooses; physio sees it.", dk:false, h:(th)=>`${ST}
+<div class="pd fl1">
+ <div class="m">Good morning,</div><div class="h">Ravi</div>
+ <div class="card" style="border:1.5px solid ${th==='cur'?'#f6d3b0':'rgba(159,176,255,.35)'}">
+  <div class="ey">From your band ${NEW}</div>
+  <div style="font-weight:700;font-size:15px;margin-top:4px">You slept 5 h 10 min, and your resting heart rate is up.</div>
+  <div class="m" style="margin-top:3px">Want a lighter session today? Same exercises, fewer reps.</div>
+  <div class="btns"><div class="btn2">Lighter today</div><div class="btn2">Usual plan</div></div>
+ </div>
+ <div class="card">
+  <div class="ey">Today's plan</div>
+  <div style="font-size:19px;font-weight:${th==='cur'?800:400};margin-top:3px">5 exercises · 12 min</div>
+  <div class="m">Neck · Shoulder · Upper back · set by Dr Mehta</div>
+  <div class="btn" style="margin-top:11px">Start</div>
+ </div>
+ <div class="card" style="display:flex;gap:10px;align-items:center"><div class="ic">⌚</div><div style="font-size:13px"><b>Sleep 5 h 10 · Steps 3,420 · Rest HR 74</b><div class="m" style="font-size:11.5px">WHOOP via Health Connect · today</div></div></div>
+</div>
+<div class="tabs"><b>● Today</b><span>Progress</span><span>Care</span><span>Learn</span><span>Account</span></div>`});
+
+S.push({ t:"3 · Quick check-in before the session", w:"Two taps before exercising. A new symptom (numbness, a fall) pauses the session and alerts the physio, the same way the questionnaire stop works.", dk:false, h:(th)=>`${ST}
+<div class="pd fl1">
+ <div style="font-size:20px">‹</div>
+ <div class="ey" style="margin-top:6px">Before we start ${NEW}</div>
+ <div class="h">How's your pain right now?</div>
+ <div class="scale">${[0,1,2,3,4,5,6,7,8,9,10].map(n=>`<span class="${n===3?'on':''}">${n}</span>`).join('')}</div>
+ <div style="display:flex;justify-content:space-between" class="m"><span style="font-size:11px">No pain</span><span style="font-size:11px">Worst</span></div>
+ <div style="font-weight:700;font-size:15px;margin-top:22px">Anything new since last time?</div>
+ <div><span class="chip on">No, all as before</span><span class="chip">New pain somewhere else</span><span class="chip">Numbness or tingling</span><span class="chip">I had a fall</span></div>
+ <div class="card" style="font-size:12.5px"><span class="m">If you pick numbness or a fall, we pause today's session and tell Dr Mehta.</span></div>
+</div>
+<div class="foot"><div class="btn">Continue</div></div>`});
+
+S.push({ t:"4 · Set up your phone: level check", w:"Motion sensor shows a bubble; green within about 10° of upright. The box matches the exercise: head-to-hips for upper body, head-to-feet for full body. Starts by itself.", dk:true, h:(th)=>`${ST}
+<div class="pd fl1">
+ <div class="ey" style="color:#ffae66">Shoulder flexion · upper body ${NEW}</div>
+ <div class="h" style="color:#fff">Set up your phone</div>
+ <div class="m" style="color:#c9dcea;margin-top:3px">Stand it upright about 2 metres away. Head to hips in view.</div>
+ <div class="lvl"><div class="mid"></div><div class="bub"></div></div>
+ <div style="text-align:center;font-size:13px;color:#4ade80;font-weight:700;margin-top:8px">Phone is upright ✓</div>
+ <div style="margin-top:10px">
+  <div class="chk"><span class="ok">✓</span>Phone upright</div>
+  <div class="chk"><span class="ok">✓</span>Head to hips in view</div>
+  <div class="chk"><span class="wt"></span><div>Light<div style="font-size:12px;color:#ffae66">Too bright behind you. Turn so the window is beside you.</div></div></div>
+ </div>
+ ${say("Phone is upright.")}
+</div>
+<div class="foot" style="text-align:center;font-size:12.5px;color:#c9dcea">Starts by itself when all three are green</div>`});
+
+S.push({ t:"5 · Exercising: hold timer, left and right apart", w:"Camera and 3D guide the same size. One cue at a time. Holds show a ring that counts down; each side is counted on its own.", dk:true, h:(th)=>`
+<div class="cam" style="flex:1">${camSvg(326,345,'L')}
+ <div class="ov" style="top:12px;left:12px"><span class="pill">Left arm</span></div>
+ <div class="ov" style="top:12px;right:12px" class="lr"><div class="lr"><span>L 6/10</span><span class="d">R 10/10 ✓</span></div></div>
+ <div class="ov" style="left:12px;right:12px;bottom:84px;display:flex;justify-content:center"><div class="cue"><i>!</i>Keep your elbow straight</div></div>
+ <div class="ov" style="left:14px;bottom:12px"><div class="cnt">6<small> / 10</small></div></div>
+ <div class="ov" style="right:12px;bottom:10px"><div class="hring"><div>3<small>s hold</small></div></div></div>
+ <div class="ov" style="right:86px;bottom:22px"><span class="new" style="margin:0">NEW</span></div>
+</div>
+<div class="guide" style="flex:1">${guideSvg(326,330)}<div class="ov" style="top:10px;left:12px;font-size:12px;font-weight:700;color:#fff;opacity:.85">3D guide · copy this</div></div>
+<div class="bar"><span><i>🔊</i>Voice</span><span><i>❚❚</i>Pause</span><span><i>■</i>Stop</span></div>`});
+
+S.push({ t:"6 · Phone moved: counting pauses", w:"If the phone tips or slides during the session, counting stops and carries on by itself once it's upright again. No tapping needed.", dk:true, h:(th)=>`
+<div class="cam" style="flex:1;filter:saturate(.6)">${camSvg(326,690,'L')}<div class="ov" style="inset:0;background:rgba(0,0,0,.55)"></div>
+ <div class="ov" style="left:18px;right:18px;top:150px;background:${th==='cur'?'#fff':'#17171f'};color:${th==='cur'?'#0b2233':'#fff'};border-radius:22px;padding:18px;text-align:center">
+  <div class="ey" style="color:${th==='cur'?'#b45309':'#fbbf24'}">Paused ${NEW}</div>
+  <div style="font-size:20px;font-weight:${th==='cur'?800:400};margin-top:4px">Your phone has moved</div>
+  <div style="font-size:13px;opacity:.75;margin-top:4px">Stand it upright again. We'll carry on from rep 6.</div>
+  <div class="lvl" style="width:80px;height:140px;border-color:${th==='cur'?'#c9c2b3':'rgba(255,255,255,.4)'}"><div class="mid" style="border-color:${th==='cur'?'#c9c2b3':'rgba(255,255,255,.4)'}"></div><div class="bub" style="background:#fbbf24;box-shadow:0 0 0 6px rgba(251,191,36,.25);left:72%;top:30%"></div></div>
+  ${say("Your phone has moved. Stand it upright again.")}
+ </div>
+</div>
+<div class="bar"><span><i>🔊</i>Voice</span><span><i>▶</i>Resume</span><span><i>■</i>Stop</span></div>`});
+
+S.push({ t:"7 · Session recap", w:"Each side shown on its own, pain before and after, report sent to the physio. A step up is only suggested; the physio approves it.", dk:false, h:(th)=>`${ST}
+<div class="pd fl1">
+ <div class="h" style="margin-top:8px">Session done 🎉</div>
+ <div class="m">2 of 3 this week.</div>
+ <div class="card">
+  <div class="ey">Left and right ${NEW}</div>
+  <div style="font-size:13px;margin-top:8px;display:flex"><b>Right arm</b><span class="m" style="margin-left:auto">10 of 10 good</span></div><div class="barl"><div style="width:100%"></div></div>
+  <div style="font-size:13px;margin-top:9px;display:flex"><b>Left arm</b><span class="m" style="margin-left:auto">7 of 10 good</span></div><div class="barl"><div style="width:70%;background:#fbbf24"></div></div>
+  <div class="m" style="font-size:12px;margin-top:7px">Left elbow bent on 3 reps. Dr Mehta will see this.</div>
+ </div>
+ <div class="card" style="display:flex;gap:8px;text-align:center">
+  <div style="flex:1"><div style="font-size:20px;font-weight:800">3 → 2</div><div class="m" style="font-size:11px">pain before → after ${NEW}</div></div>
+  <div style="flex:1"><div style="font-size:20px;font-weight:800">12</div><div class="m" style="font-size:11px">minutes</div></div>
+ </div>
+ <div class="card"><div class="ey" style="color:var(--good)">Ready for more</div><div style="font-weight:700;font-size:14px;margin-top:3px">Band rows at 3 × 12?</div><div class="m" style="font-size:12px">Sent to Dr Mehta to approve.</div></div>
+</div>
+<div class="foot"><div class="btn">Done</div></div>`});
+
+S.push({ t:"8 · Safety answer: “Just checking” (live)", w:"Already built and pushed: a Yes to a stopping question asks once more before Kynex pauses. Shown here in both looks.", dk:false, h:(th)=>`${ST}
+<div class="pd fl1" style="opacity:.5">
+ <div class="m" style="margin-top:8px">Question 4 of 22</div>
+ <div class="h" style="font-size:20px;margin-top:6px">Have you had any loss of bladder or bowel control since the pain started?</div>
+ <div class="card">Yes</div><div class="card">No</div>
+</div>
+<div class="shade"></div>
+<div class="sheet">
+ <div style="font-size:20px;font-weight:${th==='cur'?800:400}">Just checking</div>
+ <div class="m" style="margin-top:6px">You answered <b>Yes</b> to: loss of bladder or bowel control. If that's right, we'll pause Kynex and your physio will call you.</div>
+ <div class="btn" style="margin-top:14px">Yes, that's right</div>
+ <div class="btn2" style="margin-top:8px">No, change my answer</div>
+</div>`});
+
+S.push({ t:"9 · Kynex paused (live), with Start again for test accounts", w:"Already built: clear next steps, Call 112, and for test accounts only, a Start again button so testers aren't stuck.", dk:false, h:(th)=>`${ST}
+<div class="pd fl1">
+ <div style="font-size:40px;margin-top:16px">🤝</div>
+ <div class="h">We've told QI Spine Andheri</div>
+ <div class="m" style="margin-top:6px">Kynex is paused until your physio has spoken to you. They'll reopen it, and can change an answer if it was a mistake.</div>
+ <div class="card" style="background:${th==='cur'?'#fde7e4':'rgba(248,113,113,.14)'}"><b style="color:${th==='cur'?'#b42318':'#f87171'}">Severe pain or can't move your legs?</b><div class="m">Call 112 now.</div><div class="btn" style="margin-top:9px;background:#b42318;color:#fff">Call 112</div></div>
+ <div class="card"><div class="ey">Test account</div><div class="m" style="margin-top:3px">Clear this test run and begin again.</div><div class="btn2" style="margin-top:8px">Start again</div></div>
+</div>
+<div class="foot"><div class="btn2">Back to home</div><div style="text-align:center;font-size:13px;margin-top:10px" class="m">Sign out</div></div>`});
+
+S.push({ t:"10 · Connect your band (phone apps only)", w:"Kynex reads sleep, steps and heart rate from Health Connect (Android) or Apple Health (iPhone). Read-only. Bands that don't write there can use Health Sync.", dk:false, h:(th)=>`${ST}
+<div class="pd fl1">
+ <div style="font-size:20px">‹</div>
+ <div class="ey" style="margin-top:6px">Account · Your band ${NEW}</div>
+ <div class="h">Connect your band</div>
+ <div class="m" style="margin-top:4px">Kynex only reads this. It never changes your data, and you can switch it off any time.</div>
+ <div class="card" style="padding:4px 13px">
+  <div class="row"><div class="ic">😴</div><div>Sleep<small>Hours and quality</small></div><div class="tog"></div></div>
+  <div class="row"><div class="ic">👣</div><div>Steps and activity<small>Daily totals</small></div><div class="tog"></div></div>
+  <div class="row"><div class="ic">❤️</div><div>Heart rate<small>Resting heart rate</small></div><div class="tog"></div></div>
+ </div>
+ <div class="m" style="font-size:12px;margin-top:10px">Works with WHOOP, Oura, Withings, Fitbit, Samsung, Garmin and others. Band not listed? The Health Sync app can copy it into Health Connect.</div>
+</div>
+<div class="foot"><div class="btn">Connect Health Connect</div></div>`});
+
+S.push({ t:"11 · Ask Kynex (proposal, not decided)", w:"An in-app helper for finding things and simple requests. It can't change a plan itself: plan changes go to the physio to approve.", dk:false, h:(th)=>`${ST}
+<div class="pd" style="display:flex;align-items:center;gap:8px"><div style="font-size:20px">‹</div><b style="font-size:16px">Ask Kynex</b><span class="new">PROPOSAL</span></div>
+<div class="pd fl1">
+ <div class="bub2 me">Can I do today's session in the evening?</div>
+ <div class="bub2 bot">Yes, any time today counts. Want a reminder at 7 pm?</div>
+ <div class="bub2 me">Yes. And the chin tucks hurt my neck.</div>
+ <div class="bub2 bot">Reminder set for 7 pm. I've let Dr Mehta know about the chin tucks; they'll decide whether to change them. Until then, skip any exercise that hurts.</div>
+ <div><span class="chip">Show my progress</span><span class="chip">Book a visit</span><span class="chip">Change language</span></div>
+</div>
+<div class="foot"><div class="inp" style="margin:0;font-size:13.5px;color:var(--mut)">Type or hold 🎤 to speak…</div></div>`});
+
+/* ---------------- PC SCREENS ---------------- */
+const P = [];
+const side = (on) => `<div class="side"><div class="lg">Kynex</div>${["Today","Progress","Care team","Learn","Account"].map(n=>`<div class="n ${n===on?'on':''}">${n}</div>`).join('')}</div>`;
+
+P.push({ t:"PC 1 · Sign in with the look switch", dk:false, h:(th)=>`
+<div style="flex:1;background:${th==='cur'?'#0b2233':'linear-gradient(160deg,#3553e8,#0d1460 55%,#000)'};color:#fff;padding:50px"><div style="font-size:30px;font-weight:900">Kynex</div><div style="font-size:34px;font-weight:${th==='cur'?800:300};margin-top:140px;max-width:420px;line-height:1.2">Your physio plan, at home, with a coach that watches your form.</div><div style="opacity:.7;margin-top:12px">by QI Spine</div></div>
+<div style="width:520px;padding:70px 60px;${th==='con'?'background:#000':''}">
+ <div class="h">Sign in</div><div class="m" style="margin-top:4px">We'll send a code to your mobile.</div>
+ <div class="m" style="margin-top:22px">Mobile number</div><div class="inp">+91 99999 00011</div>
+ <div class="card" style="margin-top:20px"><div class="ey">Test accounts only ${NEW}</div><div style="font-weight:600;margin-top:4px">Which look?</div><div class="seg"><span class="${th==='cur'?'on':''}">Current</span><span class="${th==='con'?'on':''}">New (consultant)</span></div></div>
+ <div class="btn" style="margin-top:26px">Send code</div>
+</div>`});
+
+P.push({ t:"PC 2 · Home with band data and check-in", dk:false, h:(th)=>`${side('Today')}
+<div style="flex:1;padding:26px 30px;display:flex;gap:22px">
+ <div style="flex:1.3"><div class="m">Good morning,</div><div class="h" style="font-size:30px">Ravi</div>
+  <div class="card" style="padding:20px"><div class="ey">Today's plan</div><div style="font-size:24px;font-weight:${th==='cur'?800:400};margin-top:4px">5 exercises · 12 min</div><div class="m">Neck · Shoulder · Upper back · set by Dr Mehta</div>
+   <div class="ey" style="margin-top:18px">Before we start ${NEW}</div><div style="font-weight:700;margin-top:4px">How's your pain right now?</div>
+   <div class="scale">${[0,1,2,3,4,5,6,7,8,9,10].map(n=>`<span class="${n===3?'on':''}">${n}</span>`).join('')}</div>
+   <div style="font-weight:700;margin-top:14px">Anything new since last time?</div><div><span class="chip on">No, all as before</span><span class="chip">New pain somewhere else</span><span class="chip">Numbness or tingling</span><span class="chip">I had a fall</span></div>
+   <div class="btn" style="margin-top:16px;width:220px">Start</div></div>
+ </div>
+ <div style="flex:1;padding-top:60px">
+  <div class="card" style="padding:18px"><div class="ey">From your band ${NEW}</div><div style="font-weight:700;font-size:16px;margin-top:4px">You slept 5 h 10 min, and your resting heart rate is up.</div><div class="m">Want a lighter session today? Same exercises, fewer reps.</div><div class="btns"><div class="btn2">Lighter today</div><div class="btn2">Usual plan</div></div></div>
+  <div class="card" style="display:flex;gap:10px;align-items:center"><div class="ic">⌚</div><div style="font-size:13px"><b>Sleep 5 h 10 · Steps 3,420 · Rest HR 74</b><div class="m" style="font-size:11.5px">From the Kynex phone app · WHOOP via Health Connect</div></div></div>
+ </div>
+</div>`});
+
+P.push({ t:"PC 3 · Set up your laptop (no level check: laptops have no tilt sensor)", dk:true, h:(th)=>`
+<div style="flex:1;display:flex;gap:14px;padding:14px">
+ <div class="cam" style="flex:1.4;border-radius:14px">${camSvg(640,560,'L')}<div class="ov" style="top:14px;left:14px"><span class="pill">Head to hips in the box</span></div></div>
+ <div style="flex:1;padding:24px">
+  <div class="ey" style="color:#ffae66">Shoulder flexion · upper body</div>
+  <div class="h" style="color:#fff">Set up your laptop</div>
+  <div class="m" style="color:#c9dcea;margin-top:4px">Put the laptop on a table, screen tilted so the camera faces you. Step back about 2 metres.</div>
+  <div style="margin-top:20px">
+   <div class="chk" style="opacity:.55"><span class="ok" style="background:#5b6b78">–</span>Level check: not needed on a laptop ${NEW}</div>
+   <div class="chk"><span class="ok">✓</span>Head to hips in view</div>
+   <div class="chk"><span class="ok">✓</span>Light is good</div>
+  </div>
+  <div style="margin-top:24px;font-size:13px;color:#4ade80;font-weight:700">All set. Starting in 3…</div>
+  ${say("You're all set.")}
+ </div>
+</div>`});
+
+P.push({ t:"PC 4 · Exercising: side by side, hold timer, left and right apart", dk:true, h:(th)=>`
+<div style="flex:1;display:flex;gap:10px;padding:10px">
+ <div class="cam" style="flex:1;border-radius:14px">${camSvg(570,580,'L')}
+  <div class="ov" style="top:14px;left:14px"><span class="pill">Left arm</span></div>
+  <div class="ov" style="top:14px;right:14px"><div class="lr"><span>L 6/10</span><span class="d">R 10/10 ✓</span></div></div>
+  <div class="ov" style="left:14px;right:14px;bottom:96px;display:flex;justify-content:center"><div class="cue"><i>!</i>Keep your elbow straight</div></div>
+  <div class="ov" style="left:18px;bottom:14px"><div class="cnt">6<small> / 10</small></div></div>
+  <div class="ov" style="right:16px;bottom:12px"><div class="hring"><div>3<small>s hold</small></div></div></div>
+ </div>
+ <div class="guide" style="flex:1;border-radius:14px">${guideSvg(570,560)}<div class="ov" style="top:14px;left:16px;font-size:13px;font-weight:700;color:#fff">3D guide · Shoulder flexion · copy this</div></div>
+</div>
+<div class="bar" style="justify-content:center;gap:60px"><span><i>🔊</i>Voice</span><span><i>❚❚</i>Pause</span><span><i>■</i>Stop</span></div>`});
+
+P.push({ t:"PC 5 · Session recap", dk:false, h:(th)=>`${side('Today')}
+<div style="flex:1;padding:30px;display:flex;gap:22px">
+ <div style="flex:1"><div class="h" style="font-size:30px">Session done 🎉</div><div class="m">2 of 3 this week.</div>
+  <div class="card" style="padding:18px"><div class="ey">Left and right ${NEW}</div>
+   <div style="font-size:14px;margin-top:10px;display:flex"><b>Right arm</b><span class="m" style="margin-left:auto">10 of 10 good</span></div><div class="barl"><div style="width:100%"></div></div>
+   <div style="font-size:14px;margin-top:10px;display:flex"><b>Left arm</b><span class="m" style="margin-left:auto">7 of 10 good</span></div><div class="barl"><div style="width:70%;background:#fbbf24"></div></div>
+   <div class="m" style="margin-top:8px">Left elbow bent on 3 reps. Dr Mehta will see this.</div></div>
+  <div class="card" style="display:flex;text-align:center;padding:18px"><div style="flex:1"><div style="font-size:26px;font-weight:800">3 → 2</div><div class="m">pain before → after ${NEW}</div></div><div style="flex:1"><div style="font-size:26px;font-weight:800">12</div><div class="m">minutes</div></div><div style="flex:1"><div style="font-size:26px;font-weight:800">48</div><div class="m">good reps</div></div></div>
+ </div>
+ <div style="flex:.8;padding-top:60px">
+  <div class="card" style="padding:18px"><div class="ey" style="color:var(--good)">Ready for more</div><div style="font-weight:700;font-size:16px;margin-top:4px">Band rows at 3 × 12?</div><div class="m">Sent to Dr Mehta to approve. Your plan changes only after they say yes.</div></div>
+  <div class="card" style="padding:18px"><div style="font-weight:700">Anything to tell Dr Mehta?</div><div class="inp" style="color:var(--mut);font-size:13px">Write a message…</div></div>
+  <div class="btn" style="margin-top:16px">Done</div>
+ </div>
+</div>`});
+
+/* ---------------- render ---------------- */
+const lab = { cur: "Current look", con: "Consultant look" };
+document.getElementById("phones").innerHTML = S.map(s => `<div class="blk"><div class="lbl">${s.t}</div><div class="why">${s.w}</div><div class="pair">${["cur","con"].map(th=>`<div><div class="cap">${lab[th]}</div><div class="ph ${th} ${s.dk?'dk':''}">${s.h(th)}</div></div>`).join('')}</div></div>`).join("");
+document.getElementById("pcs").innerHTML = P.map(s => `<div><div class="lbl">${s.t}</div><div class="pcpair" style="margin-top:6px">${["cur","con"].map(th=>`<div><div class="cap">${lab[th]}</div><div class="pc ${th} ${s.dk?'dk':''}">${s.h(th)}</div></div>`).join('')}</div></div>`).join("");
+</script>
+</body>
+</html>
