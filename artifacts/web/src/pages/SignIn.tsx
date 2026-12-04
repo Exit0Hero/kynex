@@ -1,3 +1,4 @@
+import { inFrame } from "./onboarding/ConsentPage.tsx";
 import { getGetMeQueryKey, useRequestSignInCode, useSignIn, useSignInWithInvite, useVerifySignInCode } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -62,6 +63,14 @@ function IndiaFlag() {
 function Welcome({ onStart, onClinic }: { onStart: () => void; onClinic: () => void }) {
   return (
     <main className="relative min-h-dvh overflow-hidden bg-[#081620] text-[#EDEBE7]">
+      {inFrame() && (
+        <p className="relative z-10 bg-accent-500 px-4 py-2 text-center text-sm font-semibold text-ink">
+          Kynex is open inside another page, where sign-in can't be kept.{" "}
+          <a href={window.location.href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Open it in its own tab
+          </a>
+        </p>
+      )}
       <div className="absolute inset-0 bg-[radial-gradient(110%_50%_at_100%_0%,rgba(255,138,31,.16),transparent_60%),linear-gradient(180deg,#0C1E2C,#081620)]" />
       <img src="/art/hero34.webp" alt="" className="absolute left-1/2 top-4 h-[76dvh] max-w-none -translate-x-[20%] opacity-90 drop-shadow-[0_0_40px_rgba(255,138,31,.35)]" />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,22,32,0)_30%,rgba(8,22,32,.85)_62%,#081620_78%)]" />

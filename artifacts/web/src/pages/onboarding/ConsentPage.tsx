@@ -19,6 +19,7 @@ export function ConsentPage() {
   const queryClient = useQueryClient();
   const [ticked, setTicked] = useState<Record<TickKey, boolean>>({ terms: false, healthDetails: false, improveKynex: false });
   const [message, setMessage] = useState<string>();
+  const [signedOut, setSignedOut] = useState(false);
   const accept = useAcceptConsent();
   const allTicked = TICKS.every((t) => ticked[t.key]);
 
@@ -30,6 +31,11 @@ export function ConsentPage() {
       const res = await accept.mutateAsync({ data: { terms: true, healthDetails: true, improveKynex: true } });
       if (res.status === 200) {
         queryClient.setQueryData(getGetMeQueryKey(), res);
+        return;
+      }
+      if (res.status === 401) {
+        // The sign-in didn't stick in this browser (e.g. inside Replit's preview pane): go back to sign-in instead of a dead end.
+        setSignedOut(true);
         return;
       }
       setMessage(res.data.error);
@@ -79,7 +85,27 @@ export function ConsentPage() {
             {message}
           </p>
         )}
+        {signedOut && (
+          <div role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
+            <p>
+              Your sign-in didn't stay on this browser, so this couldn't be saved.
+              {inFrame() ? " Kynex is open inside another page (like a preview); open it in its own tab and sign in there." : " Please sign in again."}
+            </p>
+            <button type="button" className="mt-2 font-semibold underline underline-offset-2" onClick={() => window.location.assign("/")}>
+              Back to sign in
+            </button>
+          </div>
+        )}
       </Step>
     </form>
   );
+}
+
+/** True when Kynex is shown inside another page (e.g. Replit's preview pane), where browsers drop sign-in cookies. */
+export function inFrame(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
 }
