@@ -5,15 +5,13 @@ import { getExercise } from "../src/exercises/index.ts";
 import { LM } from "../src/landmarks.ts";
 import { makeFrame } from "./synthetic.ts";
 
-test("a guessed in-frame ankle cannot satisfy the full-body setup", () => {
+test("placement is positional: a low-visibility ankle inside the box does not block setup", () => {
   const frame = makeFrame(0);
-  assert.equal(inBox(frame, "standing"), true);
   frame.image[LM.leftAnkle]!.visibility = 0.01;
-  assert.equal(inBox(frame, "standing"), false);
-  assert.equal(inBox(frame, "standing", 0, "upper"), true);
+  assert.equal(inBox(frame, "standing"), true);
 });
 
-test("setup waits for visible exercise-required landmarks outside the body-box list", () => {
+test("an unseen wrist does not block setup; measurement still waits for it", () => {
   const def = getExercise("shoulder-abduction")!;
   const tracker = new ExerciseTracker({
     ...def,
@@ -24,13 +22,13 @@ test("setup waits for visible exercise-required landmarks outside the body-box l
     frame.image[LM.leftWrist]!.visibility = 0;
     tracker.update(frame);
   }
-  assert.equal(tracker.snapshot().placed, false);
-  for (let t = 1530; t <= 3000; t += 30) tracker.update(makeFrame(t));
-  assert.equal(tracker.snapshot().placed, true);
+  const s = tracker.snapshot();
+  assert.equal(s.placed, true, "in the box and in the start position");
+  assert.equal(s.status, "not-visible", "but nothing is measured without the wrist");
 });
 
-test("non-finite visibility cannot mark a guessed body point ready", () => {
+test("non-finite coordinates cannot place a body point in the box", () => {
   const frame = makeFrame(0);
-  frame.image[LM.nose]!.visibility = NaN;
+  frame.image[LM.nose]!.x = NaN;
   assert.equal(inBox(frame, "standing"), false);
 });

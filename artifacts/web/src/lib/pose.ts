@@ -1,5 +1,5 @@
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
-import { PoseSmoother, PoseSubjectGuard, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
+import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /* ------------------------------ Pose model ------------------------------ */
@@ -18,7 +18,10 @@ function loadLandmarker(): Promise<PoseLandmarker> {
       PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate },
         runningMode: "VIDEO",
-        numPoses: 2,
+        // One pose, as originally: MediaPipe keeps tracking the person it found. numPoses 2 plus
+        // the rejecting PoseSubjectGuard dropped every ambiguous frame and, after the first lock,
+        // every frame once the person had moved or rescaled (it never re-locked).
+        numPoses: 1,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -35,25 +38,21 @@ function loadLandmarker(): Promise<PoseLandmarker> {
 
 let lastTs = 0;
 
-function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, subject: PoseSubjectGuard): PoseFrame | null {
+function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): PoseFrame | null {
   const ts = Math.max(performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
   lastTs = ts;
   let frame: PoseFrame | null = null;
   const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
   model.detectForVideo(video, ts, (res) => {
+    const image = res.landmarks[0];
+    const world = res.worldLandmarks[0];
+    if (!image || !world) return;
     // Copy: the result is only valid inside this callback.
-    const candidates: PoseFrame[] = [];
-    for (let i = 0; i < res.landmarks.length; i++) {
-      const image = res.landmarks[i];
-      const world = res.worldLandmarks[i];
-      if (!image || !world) continue;
-      candidates.push({
-        t, aspect,
-        image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
-        world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
-      });
-    }
-    frame = subject.select(candidates);
+    frame = {
+      t, aspect,
+      image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
+      world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
+    };
   });
   return frame;
 }
@@ -151,7 +150,6 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
         if (id !== run.current) return;
         smoother.current.reset();
         setStatus("running");
-        const subject = new PoseSubjectGuard();
         let lastVideoTime = -1;
         let windowStart = performance.now();
         let frames = 0, detected = 0, inferenceTotal = 0, processingTotal = 0;
@@ -161,7 +159,7 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
               lastVideoTime = video.currentTime;
               const began = performance.now();
-              const raw = detect(model, video, began, subject);
+              const raw = detect(model, video, began);
               const inferenceDone = performance.now();
               onFrameRef.current(raw ? smoother.current.apply(raw) : null);
               const done = performance.now();

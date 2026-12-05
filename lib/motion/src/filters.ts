@@ -48,7 +48,13 @@ class OneEuro {
 export interface SmootherOptions {
   minCutoff?: number;
   beta?: number;
-  /** Patient-relative bone-length consistency check (default on). `false` disables it. */
+  /**
+   * Reject implausible frame-to-frame landmark jumps (default OFF). Experimental: it has only
+   * synthetic evidence so far, and every extra rejection layer costs tracking continuity on real
+   * cameras. Enable only once real recordings show it removes more bad angles than good frames.
+   */
+  temporalGuard?: boolean;
+  /** Patient-relative bone-length consistency check (default OFF; same evidence rule as above). */
   segmentGuard?: boolean | SegmentGuardOptions;
 }
 
@@ -58,11 +64,13 @@ export class PoseSmoother {
   private readonly minCutoff: number;
   private readonly beta: number;
   private readonly segments: SegmentLengthGuard | null;
+  private readonly temporalGuard: boolean;
 
   constructor(opts: SmootherOptions = {}) {
     this.minCutoff = opts.minCutoff ?? 1.2;
     this.beta = opts.beta ?? 0.05;
-    const g = opts.segmentGuard ?? true;
+    this.temporalGuard = opts.temporalGuard ?? false;
+    const g = opts.segmentGuard ?? false;
     this.segments = g === false ? null : new SegmentLengthGuard(g === true ? {} : g);
   }
 
@@ -149,7 +157,7 @@ export class PoseSmoother {
         this.pending.delete(i);
         state.push("unusable");
       } else {
-        state.push(this.accepts(i, p, q, frame.t, aspect) ? "accepted" : "rejected");
+        state.push(!this.temporalGuard || this.accepts(i, p, q, frame.t, aspect) ? "accepted" : "rejected");
       }
     }
     // Pass 2 — anatomical consistency across landmarks (this person's own bone lengths).

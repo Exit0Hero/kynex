@@ -8,5 +8,4 @@ export { DEMOS, getDemo, samplePose, type DemoClip, type DemoJoint, type DemoKey
 export { bodyPartNames, explainExercise, type ExerciseExplanation } from "./explain.ts";
 export { VoiceCoach, type CoachOptions, type Cue, type CueKind, type Sound } from "./coach.ts";
 
-export { PoseSubjectGuard } from "./subject.ts";
 export { SegmentLengthGuard, BODY_SEGMENTS, type SegmentGuardOptions } from "./anatomy.ts";

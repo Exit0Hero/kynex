@@ -166,7 +166,10 @@ export function inBox(f: PoseFrame, position: Position, slack = 0, framing: Fram
   const b = boxFor(position);
   return (framing === "upper" ? UPPER_POINTS : BOX_POINTS[position]).every((i) => {
     const p = f.image[i];
-    return !!p && Number.isFinite(p.visibility ?? 1) && (p.visibility ?? 1) >= 0.2 &&
+    // Placement is positional only. Whether a joint is reliable enough to MEASURE is decided by the
+    // visibility gate (with its grace period); repeating a visibility test here made setup and
+    // in-set placement fail on flickery ankles/wrists that never feed a measurement.
+    return !!p && Number.isFinite(p.x) && Number.isFinite(p.y) &&
       p.x >= b.x0 - slack && p.x <= b.x1 + slack && p.y >= b.y0 - slack && p.y <= b.y1 + slack;
   });
 }
@@ -401,8 +404,18 @@ export class ExerciseTracker {
     }
   }
 
+  /**
+   * After an unobserved interval, drop the rep or hold that was under way only if the interval
+   * was long enough to hide a whole one. A rep can't complete faster than `minRepMs`, so a
+   * shorter gap (a few missed detections at 12-30 fps) cannot hide a rep and must not erase the
+   * one being tracked; holds keep their own `HOLD_DROPOUT_MS` rule.
+   */
+  private unobservedLimitMs(): number {
+    return this.repRule ? Math.max(this.repRule.minRepMs, HOLD_DROPOUT_MS) : HOLD_DROPOUT_MS;
+  }
+
   private recoverMeasurement(t: number): void {
-    if (this.lastUsableT !== null && (t <= this.lastUsableT || t - this.lastUsableT > HOLD_DROPOUT_MS)) {
+    if (this.lastUsableT !== null && (t <= this.lastUsableT || t - this.lastUsableT > this.unobservedLimitMs())) {
       this.interruptMeasurement();
       for (const m of this.machines) {
         m.phase = "rest";
@@ -441,8 +454,10 @@ export class ExerciseTracker {
     this.missing = hiddenLandmarks(f, [...req]);
     const seenNow = vis >= this.opts.minVisibility && this.missing.length === 0;
     // Persistence gate: a joint that drops out for a few frames doesn't stop tracking or trigger
-    // "I can't see your ..."; those frames are skipped quietly.
-    if (!seenNow) this.interruptMeasurement();
+    // "I can't see your ..."; those frames are skipped quietly. Skipped frames are never measured
+    // and add no hold/active time (dt is zeroed on the next seen frame), but the calibration,
+    // rep and peak state carry on: clearing them on every flicker made calibration and reps
+    // restart endlessly on real cameras.
     let visible = seenNow;
     if (seenNow) {
       this.hiddenSince = null;
@@ -450,13 +465,19 @@ export class ExerciseTracker {
     } else if (this.wasVisible) {
       this.hiddenSince ??= f.t;
       this.hiddenFrames++;
-      if (f.t - this.hiddenSince < HIDDEN_GRACE_MS || this.hiddenFrames < HIDDEN_GRACE_FRAMES) return events;
+      if (f.t - this.hiddenSince < HIDDEN_GRACE_MS || this.hiddenFrames < HIDDEN_GRACE_FRAMES) {
+        this.interrupted = true;
+        // Not measured now; a peak dwell must be observed, so it restarts.
+        for (const m of this.machines) { m.value = null; m.atPeakSince = null; }
+        return events;
+      }
     }
     if (visible !== this.wasVisible) {
       events.push({ type: "visibility", ok: visible, missing: this.missing });
       this.wasVisible = visible;
     }
     if (!visible) {
+      this.interruptMeasurement();
       this.status = "not-visible";
       return events;
     }
@@ -559,12 +580,7 @@ export class ExerciseTracker {
   private stepPlacement(f: PoseFrame, events: TrackerEvent[]): boolean {
     const pos = this.def.position;
     if (!this.placed) {
-      // The body box alone does not include all exercise joints (e.g. wrists).
-      // Require the joints for the selected side(s) before declaring setup ready.
-      const required = [...new Set(this.machines.flatMap(m => this.def.required(this.sideFor(m, f))))];
-      const ready = hiddenLandmarks(f, required).length === 0 &&
-        visibility(f, required) >= this.opts.minVisibility;
-      if (ready && inBox(f, pos, 0, this.opts.framing) && inStartPosition(f, pos)) {
+      if (inBox(f, pos, 0, this.opts.framing) && inStartPosition(f, pos)) {
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= PLACE_IN_MS) {
           this.placed = true;

@@ -16,7 +16,7 @@ function warm(s: PoseSmoother, frames = 20, o: PoseParams = {}): number {
 const vis = (f: PoseFrame, i: number) => f.image[i]!.visibility;
 
 test("ordinary squat, arm raise and turning never trip the bone-length check", () => {
-  const s = new PoseSmoother();
+  const s = new PoseSmoother({ segmentGuard: true });
   for (let k = 0; k < 120; k++) {
     const ph = (k / 120) * 2 * Math.PI;
     const f = makeFrame(k * DT, {
@@ -30,7 +30,7 @@ test("ordinary squat, arm raise and turning never trip the bone-length check", (
 });
 
 test("a mislocated knee is withheld; its hip and ankle stay observed", () => {
-  const s = new PoseSmoother();
+  const s = new PoseSmoother({ segmentGuard: true });
   const t = warm(s);
   const f = makeFrame(t);
   f.world[LM.leftKnee]!.y -= 0.25;     // knee guessed 25 cm too high (thigh 44 %, shin 156 %); image unchanged
@@ -43,7 +43,7 @@ test("a mislocated knee is withheld; its hip and ankle stay observed", () => {
 });
 
 test("a mislocated wrist is withheld; the elbow stays observed", () => {
-  const s = new PoseSmoother();
+  const s = new PoseSmoother({ segmentGuard: true });
   const t = warm(s, 20, { abdL: 60 });
   const f = makeFrame(t, { abdL: 60 });
   f.world[LM.leftWrist]!.z += 0.3;
@@ -54,7 +54,7 @@ test("a mislocated wrist is withheld; the elbow stays observed", () => {
 });
 
 test("nothing is judged before this person's own lengths are learned", () => {
-  const s = new PoseSmoother();
+  const s = new PoseSmoother({ segmentGuard: true });
   s.apply(makeFrame(0));
   const f = makeFrame(DT);
   f.world[LM.leftKnee]!.y -= 0.25;
@@ -62,7 +62,7 @@ test("nothing is judged before this person's own lengths are learned", () => {
 });
 
 test("atypical but consistent anatomy is never flagged (references are patient-relative)", () => {
-  const s = new PoseSmoother();
+  const s = new PoseSmoother({ segmentGuard: true });
   const short = (t: number) => {   // left forearm 40 % shorter than the synthetic norm, every frame
     const f = makeFrame(t, { abdL: 30 });
     const e = f.world[LM.leftElbow]!, w = f.world[LM.leftWrist]!;
@@ -93,8 +93,8 @@ test("unobserved landmarks are not judged and do not blame their neighbours", ()
   assert.equal(g.check(f.world, observed).size, 0);
 });
 
-test("segmentGuard: false restores the previous behaviour", () => {
-  const s = new PoseSmoother({ segmentGuard: false });
+test("the bone-length check is off by default: an inconsistent knee stays observed", () => {
+  const s = new PoseSmoother();
   const t = warm(s);
   const f = makeFrame(t);
   f.world[LM.leftKnee]!.y -= 0.25;
