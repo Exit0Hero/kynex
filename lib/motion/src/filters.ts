@@ -70,6 +70,35 @@ export class PoseSmoother {
   }
 
   private lastT: number | null = null;
+  private observed = new Map<number, { image: Point3; world: Point3; t: number }>();
+  private pending = new Map<number, { image: Point3; world: Point3; t: number }>();
+
+  /** Reject only extreme, simultaneous image/world jumps over a short interval.
+   * A second spatially consistent observation permits reacquisition. These
+   * conservative engineering guards are provisional, not clinical thresholds.
+   */
+  private accepts(i: number, p: Point3, q: Point3, t: number, aspect: number): boolean {
+    const prev = this.observed.get(i);
+    const d2 = (a: Point3, b: Point3) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+    const d3 = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    const dt = prev ? t - prev.t : Infinity;
+    const jump = !!prev && dt > 0 && dt <= 150 &&
+      d2(p, prev.image) > 0.18 + 2 * dt / 1000 &&
+      d3(q, prev.world) > 0.30 + 3 * dt / 1000;
+    if (jump) {
+      const candidate = this.pending.get(i);
+      const confirmed = !!candidate && t > candidate.t && t - candidate.t <= 150 &&
+        d2(p, candidate.image) < 0.10 && d3(q, candidate.world) < 0.18;
+      if (!confirmed) {
+        this.pending.set(i, { image: { ...p }, world: { ...q }, t });
+        return false;
+      }
+      this.clearJoint(i);
+    }
+    this.pending.delete(i);
+    this.observed.set(i, { image: { ...p }, world: { ...q }, t });
+    return true;
+  }
 
   private clearJoint(i: number): void {
     for (const prefix of ["i", "w"]) {
@@ -104,8 +133,17 @@ export class PoseSmoother {
       const q = frame.world[i];
       if (!usable(p) || !usable(q) || p.x <= -0.02 || p.x >= 1.02 || p.y <= -0.02 || p.y >= 1.02) {
         this.clearJoint(i);
+        this.observed.delete(i);
+        this.pending.delete(i);
         image.push({ x: p?.x ?? NaN, y: p?.y ?? NaN, z: p?.z ?? NaN, visibility: 0 });
         world.push({ x: q?.x ?? NaN, y: q?.y ?? NaN, z: q?.z ?? NaN, visibility: 0 });
+        continue;
+      }
+      const aspect = Number.isFinite(frame.aspect) && frame.aspect > 0 ? frame.aspect : 1;
+      if (!this.accepts(i, p, q, frame.t, aspect)) {
+        // Never feed a predicted/rejected point into the clinical tracker as observed.
+        image.push({ ...p, visibility: 0 });
+        world.push({ ...q, visibility: 0 });
         continue;
       }
       image.push(this.smoothPoint("i", i, p, frame.t));
@@ -116,6 +154,8 @@ export class PoseSmoother {
 
   reset(): void {
     this.filters.clear();
+    this.observed.clear();
+    this.pending.clear();
     this.lastT = null;
   }
 }
