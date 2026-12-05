@@ -1,3 +1,4 @@
+import { SegmentLengthGuard, type SegmentGuardOptions } from "./anatomy.ts";
 import type { Point3, PoseFrame } from "./types.ts";
 
 /**
@@ -47,6 +48,8 @@ class OneEuro {
 export interface SmootherOptions {
   minCutoff?: number;
   beta?: number;
+  /** Patient-relative bone-length consistency check (default on). `false` disables it. */
+  segmentGuard?: boolean | SegmentGuardOptions;
 }
 
 /** Smooths every coordinate of every landmark of a pose stream. */
@@ -54,10 +57,13 @@ export class PoseSmoother {
   private filters = new Map<string, OneEuro>();
   private readonly minCutoff: number;
   private readonly beta: number;
+  private readonly segments: SegmentLengthGuard | null;
 
   constructor(opts: SmootherOptions = {}) {
     this.minCutoff = opts.minCutoff ?? 1.2;
     this.beta = opts.beta ?? 0.05;
+    const g = opts.segmentGuard ?? true;
+    this.segments = g === false ? null : new SegmentLengthGuard(g === true ? {} : g);
   }
 
   private f(key: string): OneEuro {
@@ -128,29 +134,42 @@ export class PoseSmoother {
     const usable = (p: Point3 | undefined): p is Point3 =>
       !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) &&
       Number.isFinite(p.visibility ?? 1) && (p.visibility ?? 1) >= 0.2;
-    // Match the existing hiddenLandmarks boundary and visibility tolerance.
-    // Inspect raw coordinates BEFORE smoothing; otherwise an off-screen joint
-    // can still appear inside the frame and contaminate the next valid angle.
-    for (let i = 0; i < Math.max(33, frame.image.length, frame.world.length); i++) {
+    const n = Math.max(33, frame.image.length, frame.world.length);
+    const aspect = Number.isFinite(frame.aspect) && frame.aspect > 0 ? frame.aspect : 1;
+    // Pass 1 — per-landmark checks on RAW coordinates, before smoothing (otherwise an
+    // off-screen joint can still appear inside the frame and contaminate the next angle).
+    // Matches the existing hiddenLandmarks boundary and visibility tolerance.
+    const state: ("unusable" | "rejected" | "accepted")[] = [];
+    for (let i = 0; i < n; i++) {
       const p = frame.image[i];
       const q = frame.world[i];
       if (!usable(p) || !usable(q) || p.x <= -0.02 || p.x >= 1.02 || p.y <= -0.02 || p.y >= 1.02) {
         this.clearJoint(i);
         this.observed.delete(i);
         this.pending.delete(i);
+        state.push("unusable");
+      } else {
+        state.push(this.accepts(i, p, q, frame.t, aspect) ? "accepted" : "rejected");
+      }
+    }
+    // Pass 2 — anatomical consistency across landmarks (this person's own bone lengths).
+    const implausible = this.segments
+      ? this.segments.check(frame.world, state.map((s) => s === "accepted"))
+      : new Set<number>();
+    for (let i = 0; i < n; i++) {
+      const p = frame.image[i];
+      const q = frame.world[i];
+      if (state[i] === "unusable") {
         image.push({ x: p?.x ?? NaN, y: p?.y ?? NaN, z: p?.z ?? NaN, visibility: 0 });
         world.push({ x: q?.x ?? NaN, y: q?.y ?? NaN, z: q?.z ?? NaN, visibility: 0 });
-        continue;
+      } else if (state[i] === "rejected" || implausible.has(i)) {
+        // Never feed a rejected point into the clinical tracker as observed.
+        image.push({ ...p!, visibility: 0 });
+        world.push({ ...q!, visibility: 0 });
+      } else {
+        image.push(this.smoothPoint("i", i, p!, frame.t));
+        world.push(this.smoothPoint("w", i, q!, frame.t));
       }
-      const aspect = Number.isFinite(frame.aspect) && frame.aspect > 0 ? frame.aspect : 1;
-      if (!this.accepts(i, p, q, frame.t, aspect)) {
-        // Never feed a predicted/rejected point into the clinical tracker as observed.
-        image.push({ ...p, visibility: 0 });
-        world.push({ ...q, visibility: 0 });
-        continue;
-      }
-      image.push(this.smoothPoint("i", i, p, frame.t));
-      world.push(this.smoothPoint("w", i, q, frame.t));
     }
     return { t: frame.t, aspect: frame.aspect, image, world };
   }
@@ -159,6 +178,7 @@ export class PoseSmoother {
     this.filters.clear();
     this.observed.clear();
     this.pending.clear();
+    this.segments?.reset();
     this.lastT = null;
   }
 }
