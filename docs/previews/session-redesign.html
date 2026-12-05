@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kynex · session redesign mockups</title>
+<style>
+@font-face{font-family:Inter;src:url("../../node_modules/.pnpm/@fontsource-variable+inter@5.3.0/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#e9e6dd;color:#0b2233;padding:28px}
+h1{font-size:22px;margin-bottom:4px}
+.note{font-size:13px;color:#5b6b78;margin-bottom:22px}
+.row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.lbl{font-size:13px;font-weight:700;margin-bottom:8px;color:#33475a}
+.phone{width:360px;height:760px;border-radius:34px;background:#f7f5ef;overflow:hidden;position:relative;border:8px solid #111;display:flex;flex-direction:column}
+.pc{width:1120px;height:640px;border-radius:14px;background:#f7f5ef;overflow:hidden;position:relative;border:10px solid #1c1c1c;display:flex}
+.status{height:26px;font-size:11px;padding:6px 18px;display:flex;justify-content:space-between;color:#0b2233}
+.dark .status{color:#fff}
+.card{background:linear-gradient(160deg,#1d5a86,#0b2233);color:#fff;border-radius:22px;padding:16px}
+.ey{font-size:11px;letter-spacing:.08em;font-weight:700;color:#ffae66}
+.big{font-size:22px;font-weight:800;margin:3px 0}
+.sub{font-size:12.5px;color:#c9dcea}
+.btn{background:#ff7800;color:#fff;border-radius:999px;text-align:center;padding:12px;font-weight:800;font-size:15px}
+.next{background:rgba(255,255,255,.12);border-radius:12px;padding:9px 11px;margin-top:10px;font-size:13px}
+.ring{width:52px;height:52px;border-radius:50%;border:5px solid rgba(255,255,255,.18);display:grid;place-items:center;font-weight:800;font-size:13px}
+.list{background:#fff;border-radius:20px;padding:4px 14px;margin-top:12px}
+.li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #eee;font-size:13.5px;font-weight:600}
+.li:last-child{border:0}
+.li small{display:block;font-weight:400;color:#6b7a86;font-size:12px}
+.th{width:34px;height:34px;border-radius:9px;background:#f3d9c8}
+.tabs{margin-top:auto;display:flex;justify-content:space-around;padding:10px 0 16px;background:#fff;font-size:10.5px;color:#6b7a86;border-top:1px solid #eee}
+.tabs b{color:#ff7800}
+.pill{display:inline-block;border:1.5px solid rgba(255,255,255,.35);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;color:#fff}
+.pill.on{border-color:#fff;background:#fff;color:#0b2233}
+.vid{background:#0b2233;border-radius:20px;position:relative;display:grid;place-items:center;overflow:hidden}
+.play{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center}
+.cam{position:relative;background:#c9c2b4;overflow:hidden}
+.top{position:absolute;left:0;right:0;top:0;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.side{background:#fff;color:#0b2233;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;text-shadow:none;display:inline-block;margin-top:5px}
+.count{font-size:46px;font-weight:900;line-height:1}
+.count span{font-size:20px;opacity:.8}
+.strip{position:absolute;left:12px;right:12px;background:rgba(11,34,51,.88);color:#fff;border-radius:12px;padding:8px 12px;font-size:13.5px;font-weight:700;display:flex;gap:8px;align-items:center}
+.pip{position:absolute;right:12px;bottom:12px;width:96px;height:132px;border-radius:14px;background:#eef3f7;border:2px solid #fff;overflow:hidden}
+.bar{background:#0b2233;display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
+.ghost{color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700}
+.stop{background:#d62f2f;color:#fff;border-radius:14px;padding:10px 22px;font-weight:800}
+.tag{position:absolute;bottom:8px;left:12px;font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.35);border-radius:6px;padding:3px 7px}
+.warn{background:#fff4e8;border:1.5px solid #ffb877;border-radius:16px;padding:14px;font-size:13.5px}
+.callout{font-size:12px;color:#33475a;max-width:360px;margin-top:8px;line-height:1.45}
+.vars{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vars .card{padding:10px;border-radius:14px}
+.vars .big{font-size:15px}
+.vars .btn{padding:7px;font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="me-front" viewBox="0 0 100 220"><circle cx="50" cy="22" r="13" fill="#6b4a3a"/><rect x="31" y="38" width="38" height="62" rx="12" fill="#f4f1ea"/><rect x="33" y="98" width="34" height="34" rx="6" fill="#2d3e5c"/><path d="M40 132 L38 205 M60 132 L62 205" stroke="#b98b6e" stroke-width="9" stroke-linecap="round"/><path d="M33 44 L20 -8 M67 44 L80 -8" stroke="#b98b6e" stroke-width="8" stroke-linecap="round"/></symbol>
+  <symbol id="me-side" viewBox="0 0 100 220"><circle cx="50" cy="30" r="13" fill="#6b4a3a"/><rect x="36" y="46" width="28" height="60" rx="11" fill="#f4f1ea"/><rect x="37" y="104" width="26" height="34" rx="6" fill="#2d3e5c"/><path d="M47 138 L47 212 M53 138 L55 212" stroke="#b98b6e" stroke-width="9" stroke-linecap="round"/><path d="M52 52 L58 -4" stroke="#b98b6e" stroke-width="8" stroke-linecap="round"/></symbol>
+  <symbol id="avatar" viewBox="0 0 100 220"><circle cx="50" cy="26" r="12" fill="#3a2a22"/><rect x="38" y="42" width="24" height="56" rx="10" fill="#1f8fb3"/><rect x="38" y="96" width="24" height="30" rx="5" fill="#13253a"/><path d="M46 126 L46 205 M54 126 L56 205" stroke="#e8e8e8" stroke-width="8" stroke-linecap="round"/><path d="M52 48 L72 70" stroke="#e8e8e8" stroke-width="7" stroke-linecap="round"/></symbol>
+</svg>
+
+<div id="phone">
+<h1>Session redesign · phone</h1>
+<p class="note">Mockup for approval, 3 Dec 2026. Nothing here is built yet.</p>
+<div class="row">
+
+  <div>
+    <p class="lbl">1 · Today: session card (time + next exercise)</p>
+    <div class="phone">
+      <div class="status"><span>15:11</span><span>5G ▮▮ 95</span></div>
+      <div style="padding:4px 16px 0">
+        <p style="font-size:12px;color:#6b7a86">Thursday, 3 December</p>
+        <p style="font-size:21px;font-weight:800;margin-bottom:12px">Good afternoon, Joel</p>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between">
+            <div><div class="ey">TODAY'S SESSION</div><div class="big">5 exercises</div><div class="sub">⏱ About 12 min · set by Doctor One</div></div>
+            <div class="ring">0/5</div>
+          </div>
+          <div class="next"><span style="color:#ffae66;font-weight:700;font-size:11px">NEXT</span><br><b>Shoulder flexion</b><br><span class="sub">1 × 10 each arm · left, then right</span></div>
+          <div class="btn" style="margin-top:12px">▶ Start session</div>
+        </div>
+        <div class="list">
+          <div class="li"><div class="th"></div><div>Shoulder flexion<small>1 × 10 each arm</small></div></div>
+          <div class="li"><div class="th"></div><div>Standing back extension<small>1 × 10 reps</small></div></div>
+          <div class="li"><div class="th"></div><div>Glute bridge<small>1 × 10 reps</small></div></div>
+          <div class="li"><div class="th"></div><div>Squat<small>1 × 10 reps</small></div></div>
+        </div>
+      </div>
+      <div class="tabs"><b>Today</b><span>Progress</span><span>Care</span><span>Kin</span><span>Learn</span></div>
+    </div>
+    <p class="callout">Other card options, for comparison:</p>
+    <div class="vars" style="width:360px;margin-top:6px">
+      <div class="card"><div class="ey">TODAY · BODY AREAS</div><div class="big">5 exercises</div><div class="sub">Shoulder · Back · Hips · Knees</div><div class="btn">▶ Start session</div></div>
+      <div class="card"><div class="ey">TODAY · 🔥 3 DAYS IN A ROW</div><div class="big">5 exercises</div><div class="sub">Keep the streak going</div><div class="btn">▶ Start session</div></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="lbl">2 · Before the exercise (cards removed)</p>
+    <div class="phone dark" style="background:#0b2233;color:#fff">
+      <div class="status"><span>15:12</span><span>5G ▮▮ 95</span></div>
+      <div style="padding:6px 16px;display:flex;justify-content:space-between;font-size:12.5px"><span class="ghost" style="padding:6px 12px">■ Stop</span><span class="ghost" style="padding:6px 12px">Report a symptom</span></div>
+      <div style="padding:8px 16px 0">
+        <p style="font-size:12px;color:#9fb6c8">Exercise 1 of 5</p>
+        <p style="font-size:24px;font-weight:800;margin:2px 0 4px">Shoulder flexion</p>
+        <p style="font-size:14px;color:#c9dcea">1 × 10 each arm · <b style="color:#fff">left, then right</b></p>
+        <p style="font-size:14px;color:#ffae66;font-weight:700;margin-top:2px">Stand side-on, left arm nearest the phone</p>
+        <div class="vid" style="height:300px;margin-top:14px;background:#eef3f7">
+          <svg width="120" height="250"><use href="#avatar"/></svg>
+          <div class="play" style="position:absolute"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 3 L17 10 L6 17Z" fill="#0b2233"/></svg></div>
+          <span class="tag" style="background:rgba(11,34,51,.6)">How to do it · 0:24</span>
+        </div>
+        <p style="font-size:12px;color:#9fb6c8;margin:16px 0 8px">Camera</p>
+        <span class="pill on">Front</span> <span class="pill">Back</span>
+        <span style="float:right"><span class="pill on">Voice on</span></span>
+        <div class="btn" style="margin-top:22px">Start</div>
+        <p style="text-align:center;margin-top:14px;font-size:13.5px;color:#c9dcea;text-decoration:underline">Skip this one</p>
+      </div>
+    </div>
+    <p class="callout">Gone: Key points, Where to put the phone, What to do, Take care (all shown in the video and spoken once at the start), and Count by tapping.</p>
+  </div>
+
+  <div>
+    <p class="lbl">3 · Exercising: upper-body box, full-width camera</p>
+    <div class="phone dark" style="background:#000">
+      <div class="status" style="position:absolute;z-index:3;width:100%"><span>15:15</span><span>5G ▮▮ 95</span></div>
+      <div class="cam" style="flex:1;background:linear-gradient(#d9d2c3,#b9b09e)">
+        <div style="position:absolute;right:0;top:0;bottom:0;width:120px;background:linear-gradient(90deg,#efe6cf,#e7dcbf)"></div>
+        <svg style="position:absolute;left:115px;top:70px" width="140" height="520"><use href="#me-side"/></svg>
+        <div style="position:absolute;left:70px;right:70px;top:40px;height:390px;border:4px solid #3ddc84;border-radius:18px"></div>
+        <span style="position:absolute;left:78px;top:440px;font-size:11px;font-weight:700;color:#0b6b3a;background:#e5fbef;border-radius:6px;padding:2px 6px">Head to hips inside the box</span>
+        <div class="top" style="top:26px"><div><div style="font-size:13px;font-weight:600">Shoulder flexion</div><span class="side">Left arm</span></div><div class="count">3<span> / 10</span></div></div>
+        <div class="strip" style="bottom:156px">✓ Good. Keep the arm straight on the way up.</div>
+        <div class="pip"><svg width="92" height="128" viewBox="0 0 100 220"><use href="#avatar"/></svg></div>
+      </div>
+      <div class="bar"><span class="ghost">Voice on</span><span class="ghost">❚❚ Pause</span><span class="stop">Stop</span></div>
+    </div>
+    <p class="callout">The camera picture fills the width (the 3D guide moves to a small corner picture). For shoulder, neck and arm exercises, only head to hips must be in the box, so you can stand about 1.5–2 m away. One short line at a time, never a half-screen card.</p>
+  </div>
+
+  <div>
+    <p class="lbl">4 · Light check before counting starts</p>
+    <div class="phone dark" style="background:#000">
+      <div class="status" style="position:absolute;z-index:3;width:100%"><span>15:13</span><span>5G ▮▮ 95</span></div>
+      <div class="cam" style="flex:1;background:#fffdf6">
+        <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#fff 0,#fffbe9 40%,#e8e1cc 100%)"></div>
+        <svg style="position:absolute;left:110px;top:70px;filter:brightness(.25)" width="140" height="520"><use href="#me-front"/></svg>
+        <div class="top" style="top:26px"><div><div style="font-size:13px;font-weight:600">Shoulder flexion</div><span class="side">Left arm</span></div><div class="count">0<span> / 10</span></div></div>
+        <div class="strip" style="bottom:20px;flex-direction:column;align-items:flex-start;gap:4px;background:rgba(122,58,0,.92)">
+          <span>☀ Too much light behind you</span>
+          <span style="font-weight:500;font-size:12.5px">Turn so the window is beside you or behind the phone. Counting starts once I can see you clearly.</span>
+        </div>
+      </div>
+      <div class="bar"><span class="ghost">Voice on</span><span class="ghost">❚❚ Pause</span><span class="stop">Stop</span></div>
+    </div>
+    <p class="callout">Shown only when the check is sure: the space behind you is much brighter than you, and your body points keep dropping out. Otherwise it stays quiet.</p>
+  </div>
+
+</div>
+</div>
+
+<div id="pc">
+<h1>Session redesign · PC and tablet</h1>
+<p class="note">Same screens on a wide screen. Mockup for approval, nothing built yet.</p>
+<div style="display:flex;flex-direction:column;gap:28px">
+
+  <div>
+    <p class="lbl">1 · Today</p>
+    <div class="pc">
+      <div style="width:210px;background:#0b2233;color:#c9dcea;padding:22px 18px;font-size:14px;display:flex;flex-direction:column;gap:16px">
+        <b style="color:#fff;font-size:18px">Kynex</b><b style="color:#ff7800">Today</b><span>Progress</span><span>Care</span><span>Kin</span><span>Learn</span>
+      </div>
+      <div style="flex:1;padding:28px 36px">
+        <p style="font-size:13px;color:#6b7a86">Thursday, 3 December</p>
+        <p style="font-size:26px;font-weight:800;margin-bottom:18px">Good afternoon, Joel</p>
+        <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:22px">
+          <div class="card" style="padding:22px">
+            <div style="display:flex;justify-content:space-between"><div><div class="ey">TODAY'S SESSION</div><div class="big" style="font-size:28px">5 exercises</div><div class="sub">⏱ About 12 min · set by Doctor One</div></div><div class="ring" style="width:64px;height:64px">0/5</div></div>
+            <div class="next"><span style="color:#ffae66;font-weight:700;font-size:11px">NEXT</span><br><b>Shoulder flexion</b> <span class="sub">· 1 × 10 each arm · left, then right</span></div>
+            <div class="btn" style="margin-top:16px">▶ Start session</div>
+          </div>
+          <div class="list" style="margin:0">
+            <div class="li"><div class="th"></div><div>Shoulder flexion<small>1 × 10 each arm</small></div></div>
+            <div class="li"><div class="th"></div><div>Standing back extension<small>1 × 10 reps</small></div></div>
+            <div class="li"><div class="th"></div><div>Glute bridge<small>1 × 10 reps</small></div></div>
+            <div class="li"><div class="th"></div><div>Squat<small>1 × 10 reps</small></div></div>
+            <div class="li"><div class="th"></div><div>Single-leg balance<small>1 × 20 s hold</small></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="lbl">2 · Before the exercise</p>
+    <div class="pc" style="background:#0b2233;color:#fff">
+      <div style="flex:1;padding:34px 40px">
+        <p style="font-size:13px;color:#9fb6c8">Exercise 1 of 5</p>
+        <p style="font-size:32px;font-weight:800;margin:4px 0 6px">Shoulder flexion</p>
+        <p style="font-size:16px;color:#c9dcea">1 × 10 each arm · <b style="color:#fff">left, then right</b></p>
+        <p style="font-size:16px;color:#ffae66;font-weight:700;margin-top:4px">Stand side-on, left arm nearest the camera</p>
+        <p style="font-size:13px;color:#9fb6c8;margin:34px 0 10px">Camera</p>
+        <span class="pill on">Front</span> <span class="pill">Back</span> &nbsp; <span class="pill on">Voice on</span>
+        <div class="btn" style="margin-top:34px;width:340px">Start</div>
+        <p style="margin-top:16px;font-size:14px;color:#c9dcea;text-decoration:underline">Skip this one</p>
+      </div>
+      <div class="vid" style="width:560px;margin:26px;background:#eef3f7">
+        <svg width="160" height="330"><use href="#avatar"/></svg>
+        <div class="play" style="position:absolute"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 3 L17 10 L6 17Z" fill="#0b2233"/></svg></div>
+        <span class="tag" style="background:rgba(11,34,51,.6)">How to do it · 0:24</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="lbl">3 · Exercising (laptop camera)</p>
+    <div class="pc" style="background:#000;flex-direction:column">
+      <div class="cam" style="flex:1;background:linear-gradient(#d9d2c3,#b9b09e)">
+        <div style="position:absolute;right:0;top:0;bottom:0;width:300px;background:linear-gradient(90deg,#efe6cf,#e7dcbf)"></div>
+        <svg style="position:absolute;left:470px;top:60px" width="150" height="560"><use href="#me-side"/></svg>
+        <div style="position:absolute;left:395px;width:300px;top:30px;height:420px;border:4px solid #3ddc84;border-radius:18px"></div>
+        <div class="top" style="padding:18px 24px"><div><div style="font-size:15px;font-weight:600">Shoulder flexion</div><span class="side">Left arm</span></div><div class="count" style="font-size:60px">3<span> / 10</span></div></div>
+        <div class="strip" style="left:50%;right:auto;transform:translateX(-50%);top:20px;white-space:nowrap">✓ Good. Keep the arm straight on the way up.</div>
+        <div class="pip" style="width:170px;height:230px;right:20px;bottom:20px"><svg width="166" height="226" viewBox="0 0 100 220"><use href="#avatar"/></svg></div>
+      </div>
+      <div class="bar"><span class="ghost">Voice on</span><span class="ghost">❚❚ Pause</span><span class="stop">Stop</span></div>
+    </div>
+  </div>
+
+</div>
+</div>
+<script>
+const v = new URLSearchParams(location.search).get("view");
+if (v === "phone") document.getElementById("pc").remove();
+if (v === "pc") document.getElementById("phone").remove();
+if (!v) document.getElementById("pc").style.marginTop = "40px";
+</script>
+</body>
+</html>

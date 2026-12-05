@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kynex · exercise start: one rep, then picture-in-picture (mockup)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; font-family: Inter, system-ui, Arial, sans-serif; background: #eef1f4; color: #0b2233; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #51606b; margin: 0 0 22px; font-size: 14px; }
+  h2 { font-size: 16px; margin: 30px 0 12px; }
+  .row { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-start; }
+  .cap { width: 270px; font-size: 13px; color: #33434e; margin-top: 10px; line-height: 1.45; }
+  .cap b { color: #0b2233; }
+  .phone { width: 270px; height: 560px; border-radius: 34px; background: #000; position: relative; overflow: hidden; border: 6px solid #1b1d22; }
+  .pc { width: 760px; height: 440px; border-radius: 14px; background: #000; position: relative; overflow: hidden; border: 6px solid #1b1d22; }
+  /* 3D guide stage */
+  .guide { position: absolute; background: linear-gradient(#24324a, #0f1a2b); display: grid; place-items: center; overflow: hidden; }
+  .guide .tag { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 10.5px; font-weight: 700; padding: 4px 8px; border-radius: 99px; }
+  .fig { width: 46%; max-width: 120px; }
+  /* camera */
+  .cam { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #59636d, #2a3036 70%); display: grid; place-items: center; }
+  .cam .me { width: 40%; max-width: 150px; opacity: .9; }
+  .topbar { position: absolute; top: 0; left: 0; right: 0; padding: 14px 14px 26px; background: linear-gradient(rgba(0,0,0,.7), transparent); color: #fff; display: flex; justify-content: space-between; }
+  .topbar small { display: block; font-size: 11px; opacity: .8; }
+  .pill { display: inline-block; margin-top: 5px; background: #fff; color: #0b2233; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 99px; }
+  .count { font-size: 46px; font-weight: 800; line-height: 1; }
+  .count span { font-size: 18px; opacity: .6; }
+  .strip { position: absolute; left: 0; right: 0; bottom: 64px; background: rgba(255,138,31,.95); color: #fff; text-align: center; font-weight: 700; font-size: 13px; padding: 7px 10px; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: #0b2233; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; gap: 8px; }
+  .btn { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); color: #fff; font-size: 12px; font-weight: 600; padding: 9px 13px; border-radius: 13px; }
+  .stop { background: #dc2626; border: 0; }
+  .pip { border-radius: 16px; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  .pip .tag { top: 6px; left: 6px; font-size: 9px; padding: 2px 6px; }
+  .expand { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; display: grid; place-items: center; }
+  .new { display: inline-block; background: #ff8a1f; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px; vertical-align: 2px; margin-left: 4px; }
+  .watch { position: absolute; left: 0; right: 0; bottom: 64px; padding: 12px 16px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
+  .watch b { font-size: 16px; }
+  .prog { height: 4px; background: rgba(255,255,255,.25); border-radius: 99px; margin-top: 8px; }
+  .prog i { display: block; height: 100%; width: 55%; background: #ff8a1f; border-radius: 99px; }
+  .arrow { position: absolute; color: #ff8a1f; font-weight: 800; font-size: 12px; }
+  .paused { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.65); color: #fff; font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 99px; white-space: nowrap; }
+  .notes { max-width: 1100px; background: #fff; border-radius: 14px; padding: 16px 20px; margin-top: 28px; font-size: 14px; line-height: 1.55; }
+  .notes li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<h1>Exercise start: watch one rep, then the guide shrinks to a corner <span class="new">NEW</span></h1>
+<p class="sub">Mockup for approval, 5 Dec 2026. Nothing here is built. Like a video call: your camera fills the screen, the 3D guide keeps playing in a small window, tap it to watch again.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <g id="person">
+      <circle cx="50" cy="18" r="11" fill="currentColor"/>
+      <rect x="36" y="31" width="28" height="44" rx="10" fill="currentColor"/>
+      <rect x="38" y="73" width="10" height="44" rx="5" fill="currentColor"/>
+      <rect x="52" y="73" width="10" height="44" rx="5" fill="currentColor"/>
+    </g>
+  </defs>
+</svg>
+
+<h2>Phone</h2>
+<div class="row">
+  <div>
+    <div class="phone">
+      <div class="guide" style="inset:0 0 64px 0">
+        <span class="tag" style="top:62px">Watch first · face the camera</span>
+        <svg class="fig" viewBox="0 0 100 125" style="color:#4cc3ff"><use href="#person"/><rect x="62" y="20" width="9" height="36" rx="4.5" fill="#4cc3ff" transform="rotate(-60 66 34)"/><rect x="29" y="20" width="9" height="36" rx="4.5" fill="#4cc3ff" transform="rotate(60 33 34)"/></svg>
+      </div>
+      <div class="topbar"><div><small>Exercise 1 of 2</small><b>Shoulder side raise</b></div></div>
+      <div class="watch"><small style="opacity:.8">One rep · copy this</small><br><b>Raise both arms out to the side…</b><div class="prog"><i></i></div></div>
+      <div class="bar"><span class="btn">Voice on</span><span class="btn">Skip ›</span></div>
+    </div>
+    <p class="cap"><b>1 · Watch one rep (about 4 s).</b> The guide fills the screen and does one full rep while the coach says what to do. Camera is already starting underneath. <b>Skip ›</b> goes straight to step 2.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="cam"><svg class="me" viewBox="0 0 100 125" style="color:#c9d1d8"><use href="#person"/></svg></div>
+      <div class="topbar"><div><small>Shoulder side raise</small><span class="pill">Set 1 of 1</span></div><div class="count">3<span> / 10</span></div></div>
+      <div class="guide pip" style="right:12px; bottom:112px; width:96px; height:128px">
+        <span class="tag">Guide</span>
+        <svg class="fig" viewBox="0 0 100 125" style="color:#4cc3ff; width:56%"><use href="#person"/></svg>
+        <span class="expand">⤢</span>
+      </div>
+      <div class="strip">✓ Good. Keep the arms straight.</div>
+      <div class="bar"><span class="btn">Voice on</span><span class="btn">❚❚ Pause</span><span class="btn stop">Stop</span></div>
+    </div>
+    <p class="cap"><b>2 · Your turn.</b> The guide shrinks into the corner (like the other person in a video call) and keeps looping the rep in time with you. Your camera fills the screen; count top right; one short tip in the strip.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="cam"><svg class="me" viewBox="0 0 100 125" style="color:#c9d1d8"><use href="#person"/></svg></div>
+      <div class="guide" style="inset:0 0 64px 0; opacity:.97">
+        <span class="tag">How to do it · tap to go back</span>
+        <svg class="fig" viewBox="0 0 100 125" style="color:#4cc3ff"><use href="#person"/><rect x="62" y="20" width="9" height="36" rx="4.5" fill="#4cc3ff" transform="rotate(-60 66 34)"/><rect x="29" y="20" width="9" height="36" rx="4.5" fill="#4cc3ff" transform="rotate(60 33 34)"/></svg>
+      </div>
+      <span class="paused">Counting paused</span>
+      <div class="watch"><small style="opacity:.8">One rep · copy this</small><div class="prog"><i></i></div></div>
+      <div class="bar"><span class="btn">Slow</span><span class="btn">Turn</span><span class="btn" style="background:#fff;color:#0b2233">Back to me ↘</span></div>
+    </div>
+    <p class="cap"><b>3 · Tap the small window to watch again.</b> It grows to full screen and shows one rep (Slow and Turn to look from the side). Counting pauses meanwhile. It shrinks back after the rep, or on <b>Back to me</b>.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="guide" style="inset:0 0 64px 0">
+        <span class="tag" style="top:62px">Watch first · now the right arm</span>
+        <svg class="fig" viewBox="0 0 100 125" style="color:#4cc3ff"><use href="#person"/><rect x="62" y="20" width="9" height="36" rx="4.5" fill="#4cc3ff" transform="rotate(-150 66 34)"/></svg>
+      </div>
+      <div class="topbar"><div><small>Shoulder flexion</small><span class="pill">Right arm</span></div></div>
+      <div class="watch"><small style="opacity:.8">One rep · right side</small><br><b>Now the right arm.</b><div class="prog"><i style="width:30%"></i></div></div>
+      <div class="bar"><span class="btn">Voice on</span><span class="btn">Skip ›</span></div>
+    </div>
+    <p class="cap"><b>One side at a time:</b> one rep for the left before the left side, and one rep for the right when it switches sides (proposal; see question 2).</p>
+  </div>
+</div>
+
+<h2>PC and tablet (laptop camera)</h2>
+<div class="row">
+  <div>
+    <div class="pc">
+      <div class="cam"><svg class="me" viewBox="0 0 100 125" style="color:#c9d1d8; width:22%"><use href="#person"/></svg></div>
+      <div class="topbar"><div><small>Shoulder side raise</small><span class="pill">Set 1 of 1</span></div><div class="count">3<span> / 10</span></div></div>
+      <div class="guide pip" style="right:18px; top:80px; width:200px; height:150px">
+        <span class="tag">Guide</span>
+        <svg class="fig" viewBox="0 0 100 125" style="color:#4cc3ff; width:34%"><use href="#person"/></svg>
+        <span class="expand">⤢</span>
+      </div>
+      <div class="strip">✓ Good. Keep the arms straight.</div>
+      <div class="bar"><span class="btn">Voice on</span><span class="btn">❚❚ Pause</span><span class="btn stop">Stop</span></div>
+    </div>
+    <p class="cap" style="width:760px"><b>Same idea on a big screen:</b> one rep fills the screen first, then the guide sits in the top-right corner over your camera picture. Click it to watch again. (This replaces the equal side-by-side split built this morning.)</p>
+  </div>
+</div>
+
+<div class="notes">
+  <b>What changes from today's build</b>
+  <ul>
+    <li>Today the camera and the guide each take half the screen. With this, your camera gets the whole screen and the guide becomes a small window (about a quarter of the width), bottom-right on a phone and top-right on a PC.</li>
+    <li>The "how to do it" demo on the screen before the exercise could go, since the one-rep intro now shows it (keeps that screen to: name, dose, where to stand, Start, Skip).</li>
+    <li>The small window can be tapped any time; the coach doesn't speak over the intro rep.</li>
+  </ul>
+  <b>Questions for you</b>
+  <ol>
+    <li>While the guide is enlarged again, should counting pause (shown here) or keep counting?</li>
+    <li>One-side exercises: show one rep again when it switches to the other side (shown here), or only once at the start?</li>
+    <li>Remove the demo from the screen before the exercise (recommended), or keep it?</li>
+    <li>Should the small window be movable (drag it to any corner), or stay fixed bottom-right?</li>
+  </ol>
+</div>
+</body>
+</html>

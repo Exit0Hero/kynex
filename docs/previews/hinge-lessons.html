@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kynex · ideas borrowed from Hinge Health</title>
+<style>
+@font-face{font-family:Inter;src:url("../../node_modules/.pnpm/@fontsource-variable+inter@5.3.0/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#e9e6dd;color:#0b2233;padding:28px}
+h1{font-size:22px;margin-bottom:4px}
+.note{font-size:13px;color:#5b6b78;margin-bottom:22px;max-width:1100px}
+.row{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
+.lbl{font-size:13px;font-weight:700;margin-bottom:4px;color:#33475a}
+.why{font-size:11.5px;color:#6b7a86;margin-bottom:8px;width:360px;line-height:1.35}
+.phone{width:360px;height:760px;border-radius:34px;background:#f7f5ef;overflow:hidden;position:relative;border:8px solid #111;display:flex;flex-direction:column}
+.pc{width:1180px;height:660px;border-radius:14px;background:#f7f5ef;overflow:hidden;border:10px solid #1c1c1c;display:flex}
+.status{height:26px;font-size:11px;padding:6px 18px;display:flex;justify-content:space-between}
+.dark{background:#0b2233;color:#fff}
+.pad{padding:6px 18px}
+.hello{font-size:13px;color:#5b6b78}
+.h{font-size:23px;font-weight:800;letter-spacing:-.01em}
+.goal{display:flex;align-items:center;gap:14px;background:#fff;border-radius:20px;padding:14px;margin-top:12px}
+.ringw{width:64px;height:64px;border-radius:50%;background:conic-gradient(#ff7800 0 33%,#ece6da 33% 100%);display:grid;place-items:center}
+.ringw div{width:50px;height:50px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.dots{display:flex;gap:6px;margin-top:6px}
+.dots span{width:26px;height:26px;border-radius:50%;background:#f1ede4;font-size:10.5px;display:grid;place-items:center;color:#6b7a86;font-weight:700}
+.dots span.d{background:#0f7a4f;color:#fff}
+.today{border-radius:22px;overflow:hidden;margin-top:12px;background:#0b2233;color:#fff}
+.photo{height:118px;background:linear-gradient(135deg,#3a6f95 0%,#1d4566 60%,#0b2233 100%);position:relative}
+.photo svg{position:absolute;right:16px;bottom:0}
+.today .b{padding:12px 14px 14px}
+.ey{font-size:10.5px;letter-spacing:.08em;font-weight:800;color:#ffae66}
+.big{font-size:19px;font-weight:800;margin:2px 0}
+.sub{font-size:12.5px;color:#c9dcea}
+.btn{background:#ff7800;color:#fff;border-radius:999px;text-align:center;padding:12px;font-weight:800;font-size:15px}
+.btn.w{background:#fff;color:#0b2233}
+.care{display:flex;gap:10px;margin-top:12px}
+.cc{flex:1;background:#fff;border-radius:18px;padding:11px}
+.av{width:36px;height:36px;border-radius:50%;background:#dfedf8;display:grid;place-items:center;font-weight:800;font-size:13px;color:#00507d}
+.cc b{display:block;font-size:13px;margin-top:6px}
+.cc small{display:block;font-size:11px;color:#6b7a86}
+.lnk{font-size:12px;font-weight:700;color:#b84a00;margin-top:6px}
+.tabs{margin-top:auto;display:flex;justify-content:space-around;padding:10px 0 16px;background:#fff;font-size:10.5px;color:#6b7a86;border-top:1px solid #eee}
+.tabs b{color:#ff7800}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{background:#fff;border:1.5px solid #e2ddd1;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600}
+.sec{font-size:12px;font-weight:800;color:#33475a;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.list{background:#fff;border-radius:18px;padding:2px 12px}
+.li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #f0ece3;font-size:13.5px;font-weight:600}
+.li:last-child{border:0}
+.li small{display:block;font-weight:400;color:#6b7a86;font-size:11.5px}
+.th{width:44px;height:44px;border-radius:11px;background:#f3d9c8;flex:none;display:grid;place-items:center}
+.tag{margin-left:auto;font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 8px;background:#e6f0f8;color:#00507d}
+.tag.s{background:#fff1e3;color:#8a3700}
+.tag.b{background:#ddf1e6;color:#0f7a4f}
+/* setup */
+.level{margin:14px auto 0;width:120px;height:250px;border-radius:22px;border:3px solid rgba(255,255,255,.5);position:relative}
+.level .bub{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 6px rgba(74,222,128,.25)}
+.level .mid{position:absolute;left:10px;right:10px;top:50%;border-top:2px dashed rgba(255,255,255,.35)}
+.check{display:flex;gap:10px;align-items:center;font-size:13.5px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.ok{width:22px;height:22px;border-radius:50%;background:#0f7a4f;display:grid;place-items:center;font-size:12px;flex:none}
+.wait{width:22px;height:22px;border-radius:50%;border:2px solid #ffae66;flex:none}
+/* exercising 50/50 */
+.cam{position:relative;background:linear-gradient(180deg,#bdb4a3,#a39a88);overflow:hidden}
+.guide{position:relative;background:radial-gradient(circle at 50% 40%,#25506f,#0b2233);overflow:hidden}
+.ov{position:absolute;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.pillb{background:rgba(11,34,51,.72);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:#fff;text-shadow:none}
+.cue{background:#fff;color:#0b2233;border-radius:16px;padding:8px 12px;font-size:13px;font-weight:700;text-shadow:none;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center}
+.cue .i{width:22px;height:22px;border-radius:50%;background:#ff7800;color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+.cue.g .i{background:#0f7a4f}
+.count{font-size:46px;font-weight:900;line-height:1}
+.count small{font-size:18px;font-weight:700;opacity:.8}
+.pring{width:58px;height:58px;border-radius:50%;background:conic-gradient(#4ade80 0 30%,rgba(255,255,255,.25) 30% 100%);display:grid;place-items:center}
+.pring div{width:46px;height:46px;border-radius:50%;background:rgba(11,34,51,.75);display:grid;place-items:center;font-size:11px;font-weight:800}
+.bar{display:flex;justify-content:space-around;padding:10px 0 14px;background:#0b2233;color:#fff;font-size:11px}
+.bar span{display:flex;flex-direction:column;align-items:center;gap:3px}
+.bar i{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;font-style:normal;font-size:15px}
+/* done */
+.stat{flex:1;background:#fff;border-radius:16px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px}
+.stat small{font-size:11px;color:#6b7a86}
+.prog{background:linear-gradient(135deg,#ddf1e6,#fff);border:1.5px solid #bfe3cf;border-radius:18px;padding:12px;margin-top:12px}
+.side{width:210px;background:#0b2233;color:#c9dcea;padding:20px 14px;font-size:13.5px;flex:none}
+.side .logo{color:#fff;font-weight:900;font-size:20px;margin-bottom:22px}
+.side div.n{padding:9px 10px;border-radius:10px;margin-bottom:2px}
+.side div.on{background:rgba(255,255,255,.12);color:#fff;font-weight:700}
+.legend{font-size:12px;color:#5b6b78;margin-top:10px;max-width:1180px;line-height:1.5}
+.tagnew{display:inline-block;background:#ff7800;color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+body.v-phone .pcrow,body.v-pc .phrow{display:none}
+</style>
+</head>
+<body>
+<script>const v=new URLSearchParams(location.search).get("view");if(v)document.body.classList.add("v-"+v)</script>
+<h1>What Kynex can borrow from Hinge Health</h1>
+<p class="note">Mockups only, nothing built. Kynex colours and wording; Hinge's ideas. <b>Orange "Hinge idea" tags</b> mark each borrowed piece. The 3D guide is now the same size as the camera picture.</p>
+
+<div class="row phrow">
+
+<!-- 1 HOME -->
+<div>
+<div class="lbl">1 · Home</div>
+<div class="why">Weekly goal (3 sessions a week) instead of a daily streak. Today's card says minutes and body areas. Care team one tap away.</div>
+<div class="phone">
+ <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+ <div class="pad" style="flex:1;overflow:hidden">
+  <div class="hello">Good afternoon,</div>
+  <div class="h">Ravi</div>
+  <div class="goal">
+   <div class="ringw"><div>1/3</div></div>
+   <div><b style="font-size:14px">Weekly goal</b><span class="tagnew">Hinge idea</span>
+    <div style="font-size:12px;color:#6b7a86">2 more sessions this week</div>
+    <div class="dots"><span class="d">M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></div>
+  </div>
+  <div class="today">
+   <div class="photo"><svg width="110" height="112" viewBox="0 0 110 112"><circle cx="55" cy="22" r="13" fill="#ffd9b5"/><path d="M30 112 L36 52 Q55 38 74 52 L80 112Z" fill="#ff7800"/><path d="M36 56 L12 20" stroke="#ffd9b5" stroke-width="9" stroke-linecap="round"/><path d="M74 56 L92 88" stroke="#ffd9b5" stroke-width="9" stroke-linecap="round"/></svg></div>
+   <div class="b">
+    <div class="ey">TODAY'S PLAN<span class="tagnew">Hinge idea</span></div>
+    <div class="big">5 exercises · 12 min</div>
+    <div class="sub">Neck · Shoulder · Upper back · set by Dr Mehta</div>
+    <div class="btn" style="margin-top:12px">Start</div>
+   </div>
+  </div>
+  <div class="care">
+   <div class="cc"><div class="av">DM</div><b>Dr Mehta</b><small>Your physio</small><div class="lnk">Message ›</div></div>
+   <div class="cc"><div class="av" style="background:#fff1e3;color:#8a3700">QI</div><b>Book a visit</b><small>Clinic or video</small><div class="lnk">See times ›</div></div>
+  </div>
+ </div>
+ <div class="tabs"><b>● Today</b><span>Progress</span><span>Care</span><span>Learn</span><span>Account</span></div>
+</div>
+</div>
+
+<!-- 2 SESSION OVERVIEW -->
+<div>
+<div class="lbl">2 · Today's session</div>
+<div class="why">Before starting: what you need (equipment chips) and the list with time and type. One Start button.</div>
+<div class="phone">
+ <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+ <div class="pad" style="flex:1;overflow:hidden">
+  <div style="font-size:20px">‹</div>
+  <div class="h" style="margin-top:4px">Today's session</div>
+  <div style="font-size:13px;color:#5b6b78">Level 1 · about 12 min · 5 exercises</div>
+  <div class="sec">You'll need <span class="tagnew">Hinge idea</span></div>
+  <div class="chips"><span class="chip">🪑 Chair</span><span class="chip">🧘 Mat</span><span class="chip">〰 Resistance band</span></div>
+  <div class="sec">Exercises</div>
+  <div class="list">
+   <div class="li"><div class="th">🙆</div><div>Shoulder flexion<small>10 each arm · 3 min</small></div><span class="tag">Mobility</span></div>
+   <div class="li"><div class="th">🤸</div><div>Chin tucks<small>10 reps · 2 min</small></div><span class="tag">Mobility</span></div>
+   <div class="li"><div class="th">💪</div><div>Band rows<small>2 × 12 · 3 min</small></div><span class="tag s">Strength</span></div>
+   <div class="li"><div class="th">🧍</div><div>Wall angels<small>10 reps · 2 min</small></div><span class="tag">Mobility</span></div>
+   <div class="li"><div class="th">🦩</div><div>Single-leg stand<small>30 s each leg · 2 min</small></div><span class="tag b">Balance</span></div>
+  </div>
+ </div>
+ <div class="pad" style="padding-bottom:18px"><div class="btn">Start session</div></div>
+</div>
+</div>
+
+<!-- 3 PHONE SETUP -->
+<div>
+<div class="lbl">3 · Set up your phone (once per session)</div>
+<div class="why">Hinge's level check, plus our light check. Each line turns green by itself; counting starts only when all three are green.</div>
+<div class="phone dark">
+ <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+ <div class="pad" style="flex:1">
+  <div class="h" style="font-size:21px">Set up your phone <span class="tagnew">Hinge idea</span></div>
+  <div style="font-size:13px;color:#c9dcea;margin-top:4px">Stand it upright on a table or the floor, about 2 metres away.</div>
+  <div class="level"><div class="mid"></div><div class="bub"></div></div>
+  <div style="text-align:center;font-size:12.5px;color:#4ade80;font-weight:700;margin-top:8px">Phone is upright ✓</div>
+  <div style="margin-top:14px">
+   <div class="check"><span class="ok">✓</span>Phone upright</div>
+   <div class="check"><span class="ok">✓</span>Head to hips in view</div>
+   <div class="check"><span class="wait"></span><div>Light<div style="font-size:12px;color:#ffae66">Too bright behind you. Turn so the window is beside you.</div></div></div>
+  </div>
+ </div>
+ <div class="pad" style="padding-bottom:18px;font-size:12.5px;text-align:center;color:#c9dcea">Starts by itself when all three are green</div>
+</div>
+</div>
+
+<!-- 4 EXERCISING -->
+<div>
+<div class="lbl">4 · Exercising: camera and 3D guide, same size</div>
+<div class="why">Joint dots only (Hinge), big rep count, one short cue at a time, then praise when you fix it. 3D guide gets the bottom half.</div>
+<div class="phone dark">
+ <div class="cam" style="flex:1">
+  <svg viewBox="0 0 344 330" width="344" height="330" style="position:absolute;inset:0">
+   <rect x="40" y="20" width="264" height="300" rx="16" fill="none" stroke="#4ade80" stroke-width="2" stroke-dasharray="8 6" opacity=".8"/>
+   <circle cx="170" cy="80" r="30" fill="#8a7d6a"/><path d="M128 330 L134 130 Q170 112 206 130 L212 330Z" fill="#6b6152"/>
+   <path d="M200 140 L250 70 L262 24" stroke="#6b6152" stroke-width="18" stroke-linecap="round" fill="none"/>
+   <g fill="#4ade80" stroke="#fff" stroke-width="2"><circle cx="170" cy="80" r="6"/><circle cx="200" cy="138" r="6"/><circle cx="140" cy="138" r="6"/><circle cx="250" cy="72" r="6"/><circle cx="262" cy="26" r="6"/><circle cx="160" cy="270" r="6"/><circle cx="185" cy="270" r="6"/></g>
+  </svg>
+  <div class="ov" style="top:32px;left:14px"><span class="pillb">Right arm</span></div>
+  <div class="ov" style="top:32px;right:14px"><span class="pillb">Shoulder flexion</span></div>
+  <div class="ov" style="left:12px;right:12px;bottom:72px"><div class="cue g"><span class="i">✓</span>Nice adjustment!</div></div>
+  <div class="ov" style="left:14px;bottom:10px"><div class="count">4<small> / 10</small></div></div>
+  <div class="ov" style="right:14px;bottom:10px"><div class="pring"><div>Set 1</div></div></div>
+ </div>
+ <div class="guide" style="flex:1">
+  <svg viewBox="0 0 344 300" width="344" height="300" style="position:absolute;inset:0">
+   <ellipse cx="172" cy="280" rx="80" ry="10" fill="rgba(0,0,0,.3)"/>
+   <circle cx="160" cy="70" r="24" fill="#dfe8f0"/>
+   <path d="M130 280 L136 112 Q160 98 186 112 L190 280Z" fill="#9fb6c8"/>
+   <path d="M178 120 L200 60 L206 18" stroke="#dfe8f0" stroke-width="16" stroke-linecap="round" fill="none"/>
+   <path d="M206 18 A120 120 0 0 1 270 150" stroke="#ffae66" stroke-width="3" fill="none" stroke-dasharray="6 5"/>
+  </svg>
+  <div class="ov" style="top:10px;left:14px;font-size:12px;font-weight:700;opacity:.85">3D guide · copy this</div>
+ </div>
+ <div class="bar"><span><i>🔊</i>Voice</span><span><i>❚❚</i>Pause</span><span><i>■</i>Stop</span></div>
+</div>
+</div>
+
+<!-- 5 DONE -->
+<div>
+<div class="lbl">5 · Session done</div>
+<div class="why">Short summary, the weekly goal moves, and a progression suggestion your physio approves before it changes the plan.</div>
+<div class="phone">
+ <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+ <div class="pad" style="flex:1">
+  <div style="font-size:44px;margin-top:10px">🎉</div>
+  <div class="h">Session done</div>
+  <div style="font-size:13px;color:#5b6b78">2 of 3 this week. One more to hit your goal.</div>
+  <div style="display:flex;gap:8px;margin-top:14px">
+   <div class="stat"><b>12</b><small>minutes</small></div>
+   <div class="stat"><b>48</b><small>good reps</small></div>
+   <div class="stat"><b>2/10</b><small>pain now</small></div>
+  </div>
+  <div class="prog">
+   <div class="ey" style="color:#0f7a4f">READY FOR MORE<span class="tagnew">Hinge idea</span></div>
+   <div style="font-weight:800;font-size:15px;margin-top:3px">You're ready for band rows at 3 × 12</div>
+   <div style="font-size:12.5px;color:#5b6b78;margin-top:3px">Sent to Dr Mehta to approve. Your plan changes only after they say yes.</div>
+  </div>
+  <div class="list" style="margin-top:12px">
+   <div class="li">📋 Your physio sees today's report<span class="tag">Sent</span></div>
+   <div class="li">💬 Anything to tell Dr Mehta?<span style="margin-left:auto;color:#b84a00;font-size:12px;font-weight:700">Message ›</span></div>
+  </div>
+ </div>
+ <div class="pad" style="padding-bottom:18px"><div class="btn">Done</div></div>
+</div>
+</div>
+</div>
+
+<div class="pcrow">
+<div class="lbl" style="margin-top:30px">PC · Home</div>
+<div class="pc">
+ <div class="side"><div class="logo">Kynex</div><div class="n on">Today</div><div class="n">Progress</div><div class="n">Care team</div><div class="n">Learn</div><div class="n">Account</div></div>
+ <div style="flex:1;padding:26px 30px;display:flex;gap:22px">
+  <div style="flex:1.4">
+   <div class="hello">Good afternoon,</div><div class="h" style="font-size:28px">Ravi</div>
+   <div class="today" style="display:flex;margin-top:16px">
+    <div class="photo" style="width:260px;height:auto"><svg width="110" height="112" viewBox="0 0 110 112"><circle cx="55" cy="22" r="13" fill="#ffd9b5"/><path d="M30 112 L36 52 Q55 38 74 52 L80 112Z" fill="#ff7800"/><path d="M36 56 L12 20" stroke="#ffd9b5" stroke-width="9" stroke-linecap="round"/></svg></div>
+    <div class="b" style="flex:1;padding:20px"><div class="ey">TODAY'S PLAN</div><div class="big" style="font-size:24px">5 exercises · 12 min</div><div class="sub">Neck · Shoulder · Upper back · set by Dr Mehta</div>
+     <div class="chips" style="margin-top:12px"><span class="chip" style="color:#0b2233">🪑 Chair</span><span class="chip" style="color:#0b2233">🧘 Mat</span><span class="chip" style="color:#0b2233">〰 Band</span></div>
+     <div class="btn" style="margin-top:14px;width:200px">Start</div></div>
+   </div>
+   <div class="sec" style="margin-top:20px">Exercises today</div>
+   <div class="list">
+    <div class="li"><div class="th">🙆</div><div>Shoulder flexion<small>10 each arm · 3 min</small></div><span class="tag">Mobility</span></div>
+    <div class="li"><div class="th">🤸</div><div>Chin tucks<small>10 reps · 2 min</small></div><span class="tag">Mobility</span></div>
+    <div class="li"><div class="th">💪</div><div>Band rows<small>2 × 12 · 3 min</small></div><span class="tag s">Strength</span></div>
+   </div>
+  </div>
+  <div style="flex:1">
+   <div class="goal" style="margin-top:56px"><div class="ringw"><div>1/3</div></div><div><b>Weekly goal</b><div style="font-size:12px;color:#6b7a86">2 more sessions this week</div><div class="dots"><span class="d">M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></div></div>
+   <div class="sec">Your care team</div>
+   <div class="care" style="margin-top:0"><div class="cc"><div class="av">DM</div><b>Dr Mehta</b><small>Physio · Andheri</small><div class="lnk">Message ›</div></div><div class="cc"><div class="av" style="background:#fff1e3;color:#8a3700">QI</div><b>Book a visit</b><small>Clinic or video</small><div class="lnk">See times ›</div></div></div>
+  </div>
+ </div>
+</div>
+
+<div class="lbl" style="margin-top:30px">PC · Exercising: camera and 3D guide side by side, equal size</div>
+<div class="pc dark" style="flex-direction:column">
+ <div style="flex:1;display:flex;gap:10px;padding:10px">
+  <div class="cam" style="flex:1;border-radius:14px">
+   <svg viewBox="0 0 570 520" width="570" height="520" style="position:absolute;inset:0">
+    <rect x="110" y="30" width="350" height="470" rx="16" fill="none" stroke="#4ade80" stroke-width="2" stroke-dasharray="8 6" opacity=".8"/>
+    <circle cx="285" cy="130" r="42" fill="#8a7d6a"/><path d="M225 520 L232 210 Q285 186 338 210 L345 520Z" fill="#6b6152"/>
+    <path d="M330 220 L400 120 L415 50" stroke="#6b6152" stroke-width="24" stroke-linecap="round" fill="none"/>
+    <g fill="#4ade80" stroke="#fff" stroke-width="2"><circle cx="285" cy="130" r="7"/><circle cx="330" cy="218" r="7"/><circle cx="240" cy="218" r="7"/><circle cx="400" cy="122" r="7"/><circle cx="415" cy="52" r="7"/><circle cx="265" cy="430" r="7"/><circle cx="305" cy="430" r="7"/></g>
+   </svg>
+   <div class="ov" style="top:14px;left:14px"><span class="pillb">Right arm</span></div>
+   <div class="ov" style="left:14px;right:14px;bottom:86px;display:flex;justify-content:center"><div class="cue"><span class="i">!</span>Keep the elbow straight</div></div>
+   <div class="ov" style="left:18px;bottom:14px"><div class="count">4<small> / 10</small></div></div>
+   <div class="ov" style="right:18px;bottom:14px"><div class="pring"><div>Set 1</div></div></div>
+  </div>
+  <div class="guide" style="flex:1;border-radius:14px">
+   <svg viewBox="0 0 570 520" width="570" height="520" style="position:absolute;inset:0">
+    <ellipse cx="285" cy="490" rx="120" ry="14" fill="rgba(0,0,0,.3)"/>
+    <circle cx="270" cy="130" r="36" fill="#dfe8f0"/><path d="M225 490 L234 200 Q270 180 306 200 L312 490Z" fill="#9fb6c8"/>
+    <path d="M296 210 L330 110 L340 40" stroke="#dfe8f0" stroke-width="22" stroke-linecap="round" fill="none"/>
+    <path d="M340 40 A180 180 0 0 1 440 250" stroke="#ffae66" stroke-width="3" fill="none" stroke-dasharray="6 5"/>
+   </svg>
+   <div class="ov" style="top:14px;left:16px;font-size:13px;font-weight:700">3D guide · Shoulder flexion · copy this</div>
+  </div>
+ </div>
+ <div class="bar" style="justify-content:center;gap:60px"><span><i>🔊</i>Voice</span><span><i>❚❚</i>Pause</span><span><i>■</i>Stop</span></div>
+</div>
+</div>
+
+<p class="legend"><b>Left out on purpose:</b> a separate health-coach role (QI Spine physios cover this for now), the Enso pain-relief device, and Hinge's pain-reduction claim (we can only quote our own results once we have them). <b>Needs a QI Spine decision:</b> weekly goal of 3 sessions vs daily, and whether progression needs physio approval (shown here as yes).</p>
+</body>
+</html>
