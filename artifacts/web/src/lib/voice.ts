@@ -7,8 +7,8 @@ const LOCALE: Record<Lang, string> = { en: "en-IN", hi: "hi-IN" };
 /* ------------------------------------------------------------------ recorded voice */
 
 /**
- * Recorded voice: clips made once with an open-source voice model (see the kynex-voice project)
- * and served from /voice/<lang>/<id>.mp3. /voice/manifest.json maps each spoken phrase to its
+ * Recorded voice: clips made once with Google Gemini TTS, voice Fola (chosen 5 Dec 2026; see the
+ * kynex-voice project, script/app-lines.ts) and served from /voice/<lang>/<id>.mp3. /voice/manifest.json maps each spoken phrase to its
  * clip. A line is played from clips when every part of it has one (e.g. "4. Keep your elbow
  * straight." = clip "4" + clip "Keep your elbow straight."); otherwise the phone's own voice
  * says it, so nothing is ever silent.
@@ -17,7 +17,37 @@ type Manifest = Record<Lang, Record<string, string>>;
 let manifest: Manifest | null = null;
 let manifestLoading: Promise<void> | null = null;
 const audioCache = new Map<string, HTMLAudioElement>();
-let playing: { cancel: () => void } | null = null;
+
+/**
+ * One line at a time. A line asked for while another plays waits its turn (lines are never spoken
+ * over each other). Rep numbers are the exception: `speakCount` cuts short whatever is playing and
+ * says the number at once, then anything still waiting carries on (5 Dec 2026, the number replaced
+ * the rep beep, so it must keep up with the reps).
+ */
+type Job = { start: (done: () => void) => () => void };
+const queue: Job[] = [];
+let current: { cancel: () => void } | null = null;
+
+function pump(): void {
+  if (current) return;
+  const job = queue.shift();
+  if (!job) return;
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    if (current === handle) current = null;
+    pump();
+  };
+  const handle = { cancel: () => {} };
+  current = handle;
+  const stop = job.start(done);
+  handle.cancel = () => {
+    finished = true;
+    if (current === handle) current = null;
+    stop();
+  };
+}
 
 /** Lower-case, no punctuation or extra spaces, so small differences don't stop a match. */
 export const normalise = (s: string) =>
@@ -94,20 +124,10 @@ function boost(a: HTMLAudioElement): void {
   }
 }
 
-function playClips(lang: Lang, ids: string[]): void {
+/** Plays clips one after another; returns a function that stops them. */
+function playClips(lang: Lang, ids: string[], done: () => void): () => void {
   let stopped = false;
   let current: HTMLAudioElement | null = null;
-  const done = () => {
-    if (playing === handle) playing = null;
-  };
-  const handle = {
-    cancel: () => {
-      stopped = true;
-      current?.pause();
-      done();
-    },
-  };
-  playing = handle;
   const next = (k: number) => {
     if (stopped) return;
     if (k >= ids.length) return done();
@@ -127,6 +147,51 @@ function playClips(lang: Lang, ids: string[]): void {
     void a.play().catch(() => next(k + 1));
   };
   next(0);
+  return () => {
+    stopped = true;
+    if (current) {
+      current.onended = null;
+      current.onerror = null;
+      current.pause();
+    }
+  };
+}
+
+/** Says a line with the phone's own voice (when a line has no recorded clips). */
+function phoneSays(words: string, lang: Lang, done: () => void): () => void {
+  if (!("speechSynthesis" in window)) {
+    done();
+    return () => {};
+  }
+  const u = new SpeechSynthesisUtterance(words);
+  u.lang = LOCALE[lang];
+  const voice = pickVoice(lang);
+  if (voice) u.voice = voice;
+  u.rate = lang === "hi" ? 0.95 : 1;
+  u.volume = 1;
+  // Some browsers never report the end of a line: move on after a generous time anyway.
+  const guard = setTimeout(done, 2500 + words.length * 120);
+  u.onend = u.onerror = () => {
+    clearTimeout(guard);
+    done();
+  };
+  window.speechSynthesis.speak(u);
+  return () => {
+    clearTimeout(guard);
+    u.onend = u.onerror = null;
+    window.speechSynthesis.cancel();
+  };
+}
+
+function jobFor(text: LocalisedText | string, lang: Lang): Job {
+  const words = typeof text === "string" ? text : text[lang] || text.en;
+  return {
+    start: (done) => {
+      // Chosen when the line starts, so a line asked for before the clip list loaded still uses clips.
+      const ids = manifest ? clipsFor(words, manifest[lang] ?? {}) : null;
+      return ids ? playClips(lang, ids, done) : phoneSays(words, lang, done);
+    },
+  };
 }
 
 /* ------------------------------------------------------------------ phone voice (fallback) */
@@ -147,28 +212,31 @@ export function canSpeak(): boolean {
   return "speechSynthesis" in window || typeof Audio !== "undefined";
 }
 
-/** True while a line is still being spoken (or queued). */
+/** True while a line is still being spoken (or waiting its turn). */
 export function isSpeaking(): boolean {
-  if (playing) return true;
-  return "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+  return current !== null || queue.length > 0;
 }
 
+/** Says a line after anything already playing or waiting. */
 export function speak(text: LocalisedText | string, lang: Lang): void {
-  const words = typeof text === "string" ? text : text[lang] || text.en;
-  const ids = manifest ? clipsFor(words, manifest[lang] ?? {}) : null;
-  if (ids) return playClips(lang, ids);
-  if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(words);
-  u.lang = LOCALE[lang];
-  const voice = pickVoice(lang);
-  if (voice) u.voice = voice;
-  u.rate = lang === "hi" ? 0.95 : 1;
-  u.volume = 1;
-  window.speechSynthesis.speak(u);
+  queue.push(jobFor(text, lang));
+  pump();
+}
+
+/**
+ * Says a rep number NOW: whatever is playing is cut short (its words stay on screen), and lines
+ * waiting their turn follow the number. A number that comes while the previous one still plays
+ * replaces it, so the voice never falls behind the reps.
+ */
+export function speakCount(n: number, lang: Lang): void {
+  current?.cancel();
+  queue.unshift(jobFor(String(n), lang));
+  pump();
 }
 
 export function stopSpeaking(): void {
-  playing?.cancel();
+  queue.length = 0;
+  current?.cancel();
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 

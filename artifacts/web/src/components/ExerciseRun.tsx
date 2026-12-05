@@ -9,7 +9,7 @@ import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
-import { isSpeaking, speak, stopSpeaking } from "../lib/voice.ts";
+import { isSpeaking, speak, speakCount, stopSpeaking } from "../lib/voice.ts";
 import { MOVED_DEG, UPRIGHT_DEG, useTilt } from "../lib/tilt.ts";
 
 type Lang = "en" | "hi";
@@ -93,6 +93,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
   const lastSeen = useRef(performance.now());
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
+  const endedWell = useRef(false);
   // Form fix: the last two seconds of frames, which mistakes were shown in which set, and the pause.
   const recent = useRef<ReplayFrame[]>([]);
   const lastPicture = useRef(-Infinity);
@@ -149,6 +150,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
     async (status: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
+      endedWell.current = status === "done";
       if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null });
       tracker.current = null;
       const setOf = (t: number) => windows.current.find((w) => t >= w.start - 200 && t <= w.end + 200)?.set ?? windows.current.at(-1)?.set ?? 1;
@@ -189,7 +191,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
       const qs = [...reps.map((r) => r.quality), ...holds.map((h) => h.quality)];
       const vis = results.current.map(({ r }) => r.visibleRatio);
       const blob = await recorder.current.stop();
-      stopSpeaking();
+      // Stopped early: silence. Finished: let the last number and "Well done" play out.
+      if (!endedWell.current) stopSpeaking();
       onFinish({
         result: {
           mode: "camera",
@@ -318,11 +321,16 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           const events = tr.update(frame);
           const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
           coach.current.hear(events, now, inSet, def.faults);
+          // A counted rep says its number at once (it replaced the rep beep on 5 Dec 2026), before
+          // "Set done" below, which then follows the last number.
+          const n = coach.current.takeCount();
+          if (n !== null && live.current.voiceOn) speakCount(n, live.current.lang);
           const L = live.current.lang;
           for (const e of events) {
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
+            // With the voice on, the spoken number is the rep sound; the beep is only for voice off.
             const sound = VoiceCoach.soundFor(e);
-            if (sound) playSound(sound);
+            if (sound && !(sound === "rep" && live.current.voiceOn)) playSound(sound);
             if (e.type === "rep" && e.rep.full && e.rep.side) sideDone.current[e.rep.side]++;
             if (e.type === "hold-complete" && e.hold.side) sideDone.current[e.hold.side]++;
             if (e.type === "fault") {
@@ -410,7 +418,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
     );
     return () => {
       camera.stop();
-      stopSpeaking();
+      if (!endedWell.current) stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -867,7 +875,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
       setComplete(reps, holds + 1);
       return;
     }
-    if (holdLeft <= 3) say(String(holdLeft));
+    if (holdLeft <= 3 && voiceOn) speakCount(holdLeft, lang);
     const id = setTimeout(() => setHoldLeft((v) => (v ?? 1) - 1), 1000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -905,7 +913,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
                 const c = count + 1;
                 setCount(c);
                 setReps((r) => r + 1);
-                say(String(c));
+                if (voiceOn) speakCount(c, lang);
                 if (c >= perSet) setComplete(reps + 1, holds);
               }}
               className="size-44 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95"

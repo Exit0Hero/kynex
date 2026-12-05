@@ -46,7 +46,7 @@ export const SOUND_INFO: { id: Sound; en: string; hi: string; whenEn: string; wh
   { id: "in", en: "In place", hi: "सही जगह पर", whenEn: "You're inside the box: counting starts.", whenHi: "आप बॉक्स में हैं: गिनती शुरू।" },
   { id: "out", en: "Out of the box", hi: "बॉक्स से बाहर", whenEn: "You stepped out: counting pauses.", whenHi: "आप बाहर गए: गिनती रुकी।" },
   { id: "form", en: "Form problem", hi: "फ़ॉर्म की गलती", whenEn: "Something is wrong during a rep.", whenHi: "रेप के दौरान कुछ गलत है।" },
-  { id: "rep", en: "Rep counted", hi: "रेप गिना गया", whenEn: "A complete, correct rep.", whenHi: "पूरा, सही रेप।" },
+  { id: "rep", en: "Rep counted", hi: "रेप गिना गया", whenEn: "A complete, correct rep, when the voice is off. With the voice on, the coach says the number instead.", whenHi: "पूरा, सही रेप, जब आवाज़ बंद हो। आवाज़ चालू हो तो कोच गिनती बोलती है।" },
   { id: "redo", en: "Rep not complete", hi: "रेप अधूरा", whenEn: "That rep didn't count: do it again.", whenHi: "वह रेप नहीं गिना गया: फिर कीजिए।" },
   { id: "reset", en: "Hold reset", hi: "होल्ड फिर से", whenEn: "The hold broke: the timer starts again.", whenHi: "होल्ड टूटा: टाइमर फिर से।" },
   { id: "done", en: "Set or hold done", hi: "सेट या होल्ड पूरा", whenEn: "Set finished or hold reached zero.", whenHi: "सेट पूरा या होल्ड शून्य पर।" },
