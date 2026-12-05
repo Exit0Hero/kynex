@@ -183,7 +183,7 @@ export const hipExtension: ExerciseDefinition = {
     compute: (f, s) => segmentForward(f, LM[`${s}Knee`], LM[`${s}Hip`]),
   },
   reps: { rest: 2, target: 18, minRepMs: 700 },
-  faults: [leaningForward(15), kneeBent(150)],
+  faults: [leaningForward(15), kneeBent(150, "image")],
   dose: { sets: 2, reps: 10, restSeconds: 45 },
   reference: { value: 20, note: "Typical adult hip extension 10-30 degrees" },
   calibration: "draft",
@@ -274,7 +274,7 @@ export const calfRaise: ExerciseDefinition = {
     },
   },
   reps: { rest: 0, target: 5, holdMs: 500, minRepMs: 700 },
-  faults: [kneeBent(160)],
+  faults: [kneeBent(160, "image")],
   dose: { sets: 2, reps: 15, restSeconds: 45 },
   calibration: "draft",
 };

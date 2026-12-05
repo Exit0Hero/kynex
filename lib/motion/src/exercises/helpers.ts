@@ -117,13 +117,19 @@ export const elbowBent = (minDeg = 145, plane: "world" | "image" = "world"): Fau
   uses: req("Shoulder", "Elbow", "Wrist"),
 });
 
-export const kneeBent = (minDeg = 155): FaultRule => ({
+/**
+ * `plane: "image"` for side-view standing exercises: knee flexion happens in the image plane. On a real
+ * side-view recording (licensed squat video, 3 pose models) visibly straight standing legs read
+ * 155-157 deg in 3D on the full model (100% of straight-standing frames below 160) vs 166-175 deg in
+ * the image plane (0%), while a genuine bend (~140 deg) read below 150 in the image plane on every model.
+ */
+export const kneeBent = (minDeg = 155, plane: "world" | "image" = "world"): FaultRule => ({
   id: "knee-bent",
   message: t("Knee is bending", "घुटना मुड़ रहा है"),
   cue: t("Keep your knee straight", "घुटना सीधा रखिए"),
   severity: "minor",
   phase: "active",
-  test: (f, s) => (joint(f, s, "Hip", "Knee", "Ankle") ?? 180) < minDeg,
+  test: (f, s) => ((plane === "image" ? jointImage : joint)(f, s, "Hip", "Knee", "Ankle") ?? 180) < minDeg,
   uses: req("Hip", "Knee", "Ankle"),
 });
 
