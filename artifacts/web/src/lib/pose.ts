@@ -103,15 +103,31 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
             video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
             audio: false,
+          }).then((media) => {
+            // Claim the stream immediately, even while the model is still loading.
+            // A failed model load, stop or newer start must not leak a late camera stream.
+            if (id !== run.current) {
+              media.getTracks().forEach((track) => track.stop());
+              return null;
+            }
+            stream.current = media;
+            return media;
           }),
         ]);
-        if (id !== run.current || !videoRef.current) {
-          media.getTracks().forEach((t) => t.stop());
+        if (id !== run.current || !media) return;
+        if (!videoRef.current) {
+          stop();
           return;
         }
-        stream.current = media;
         await widestZoom(media);
+        // Zoom constraints are asynchronous; an older start must not attach its
+        // stopped stream to the video element owned by a newer session.
+        if (id !== run.current) return;
         const video = videoRef.current;
+        if (!video) {
+          stop();
+          return;
+        }
         video.srcObject = media;
         video.muted = true;
         video.playsInline = true;
@@ -121,12 +137,23 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
         setStatus("running");
         let lastVideoTime = -1;
         const tick = () => {
-          if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-            lastVideoTime = video.currentTime;
-            const raw = detect(model, video, performance.now());
-            onFrameRef.current(raw ? smoother.current.apply(raw) : null);
+          if (id !== run.current) return;
+          try {
+            if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+              lastVideoTime = video.currentTime;
+              const raw = detect(model, video, performance.now());
+              onFrameRef.current(raw ? smoother.current.apply(raw) : null);
+            }
+            // onFrame can synchronously stop or restart the session.
+            if (id === run.current) raf.current = requestAnimationFrame(tick);
+          } catch (e) {
+            // Inference errors happen outside the start() promise. Stop the
+            // stream and report an error instead of leaving a frozen camera.
+            if (id !== run.current) return;
+            stop();
+            setError(e instanceof Error ? e.message : "Camera tracking stopped unexpectedly. Please restart the camera.");
+            setStatus("error");
           }
-          raf.current = requestAnimationFrame(tick);
         };
         raf.current = requestAnimationFrame(tick);
       } catch (e) {
