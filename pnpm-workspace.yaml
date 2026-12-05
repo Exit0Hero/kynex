@@ -6,3 +6,11 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - "@tailwindcss/oxide"
+
+# Security fixes (5 Dec 2026): Capacitor's Android build tool (@capacitor/cli) and Orval (the API code
+# generator) still ask for tar 7 and cross-spawn 7.0, which have known high-severity issues. Both are
+# dev-only tools, never shipped to patients. Force the patched versions. Capacitor only calls
+# tar.extract({ file, cwd }), which tar 8 keeps unchanged. Remove these once both ask for the fixed versions.
+overrides:
+  "@capacitor/cli>tar": "^8.1.3"
+  "cross-spawn@>=7.0.0 <7.1.1": "^7.1.2"
