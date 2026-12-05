@@ -28,6 +28,12 @@ import { canSpeak, speak, stopSpeaking } from "../../lib/voice.ts";
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
 
+/**
+ * 5 Dec 2026 (D-053): the project head switched the warning-sign questions off the pre-session check-in,
+ * which now asks only for the pain score. Set this back to true to ask them again; nothing else changes.
+ */
+const ASK_WARNING_SIGNS = false;
+
 /** Check-in questions (drafts until QI Spine's physios approve them). Any "yes" stops the session. */
 export const RED_FLAG_QUESTIONS: { id: CheckInFlag; en: string; hi: string }[] = [
   { id: "numbness", en: "New numbness, tingling or weakness in your arms or legs?", hi: "हाथ या पैरों में नया सुन्नपन, झनझनाहट या कमज़ोरी?" },
@@ -374,7 +380,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
 function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: number, flags: CheckInFlag[]) => void; busy: boolean; error: string | null }) {
   const [pain, setPain] = useState<number | null>(null);
   // null = not answered; [] = "No, all as before"; otherwise the warning signs picked.
-  const [flags, setFlags] = useState<CheckInFlag[] | null>(null);
+  const [flags, setFlags] = useState<CheckInFlag[] | null>(ASK_WARNING_SIGNS ? null : []);
   const [confirm, setConfirm] = useState(false);
   const en = lang === "en";
   const toggle = (id: CheckInFlag) => setFlags((f) => (f?.includes(id) ? f.filter((x) => x !== id) : [...(f ?? []), id]));
@@ -389,7 +395,7 @@ function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: n
       <div className="card p-4 text-ink">
         <PainScale value={pain} onChange={setPain} lang={lang} />
       </div>
-      <div className="flex flex-col gap-2">
+      {ASK_WARNING_SIGNS && <div className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">{en ? "Anything new since last time?" : "पिछली बार के बाद से कोई नई तकलीफ़ या बदलाव महसूस हुआ है?"}</h2>
         <div className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={flags?.length === 0} onClick={() => setFlags([])} className={chip(flags?.length === 0)}>
@@ -407,9 +413,15 @@ function CheckIn({ lang, onStart, busy, error }: { lang: Lang; onStart: (pain: n
         <p className="text-sm text-[#A9B7C3]">
           {en ? "If you pick any of these, we pause today's session and tell your clinic." : "इनमें से कुछ भी चुनने पर हम आज का सेशन रोककर आपके क्लिनिक को बताएँगे।"}
         </p>
-      </div>
+      </div>}
       <ErrorText>{error}</ErrorText>
-      {!ready && <p className="text-sm text-[#A9B7C3]">{en ? "Choose your pain score and answer the question to start." : "शुरू करने के लिए दर्द चुनिए और प्रश्न का उत्तर दीजिए।"}</p>}
+      {!ready && (
+        <p className="text-sm text-[#A9B7C3]">
+          {ASK_WARNING_SIGNS
+            ? en ? "Choose your pain score and answer the question to start." : "शुरू करने के लिए दर्द चुनिए और प्रश्न का उत्तर दीजिए।"
+            : en ? "Choose your pain score to start." : "शुरू करने के लिए अपना दर्द चुनिए।"}
+        </p>
+      )}
       <button
         type="button"
         disabled={!ready || busy}
