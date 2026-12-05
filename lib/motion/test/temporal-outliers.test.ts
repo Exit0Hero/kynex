@@ -41,6 +41,30 @@ test("ordinary exercise motion remains observable", () => {
   }
 });
 
+test("image-only teleport (world landmark unchanged) is quarantined, then reacquired", () => {
+  const s = new PoseSmoother();
+  s.apply(makeFrame(0));
+  const f = makeFrame(33);
+  f.image[joint]!.x -= 0.4;                       // 2D jumps 0.4 of the frame; world stays put
+  assert.equal(s.apply(f).image[joint]!.visibility, 0, "spike frame excluded");
+  assert.equal(s.apply(makeFrame(66)).image[joint]!.visibility, 0.99, "back on track: observed again");
+  // A real, persistent 2D displacement is accepted on its second consistent frame (no lockout).
+  const s2 = new PoseSmoother();
+  s2.apply(makeFrame(0));
+  const moved = (t: number) => { const g = makeFrame(t); g.image[joint]!.x -= 0.4; return g; };
+  assert.equal(s2.apply(moved(33)).image[joint]!.visibility, 0);
+  assert.equal(s2.apply(moved(66)).image[joint]!.visibility, 0.99);
+});
+
+test("fast but physically plausible image motion is never quarantined", () => {
+  const s = new PoseSmoother();
+  for (let k = 0; k <= 60; k++) {
+    const f = makeFrame(k * 33);
+    f.image[joint]!.x += 0.2 * Math.sin(k * 33 / 1000 * 2 * Math.PI * 2); // 2 Hz, peak ~2.5 frame-widths/s
+    assert.equal(s.apply(f).image[joint]!.visibility, 0.99, `frame ${k}`);
+  }
+});
+
 test("isolated world-space changes do not trigger dual-space spike guard", () => {
   const s = new PoseSmoother();
   s.apply(makeFrame(0));

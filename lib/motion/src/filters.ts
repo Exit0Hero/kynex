@@ -73,7 +73,11 @@ export class PoseSmoother {
   private observed = new Map<number, { image: Point3; world: Point3; t: number }>();
   private pending = new Map<number, { image: Point3; world: Point3; t: number }>();
 
-  /** Reject only extreme, simultaneous image/world jumps over a short interval.
+  /** Reject extreme image-space jumps over a short interval. The image bound
+   * (~0.25 of the frame in one 30 fps frame, ~7 frame-widths/s) is beyond
+   * plausible body-part speed, so it rejects on its own: a 2D teleport whose
+   * world landmark stays put would otherwise still reach image-space fault and
+   * framing checks. World-only changes remain accepted (world z is noisy).
    * A second spatially consistent observation permits reacquisition. These
    * conservative engineering guards are provisional, not clinical thresholds.
    */
@@ -83,8 +87,7 @@ export class PoseSmoother {
     const d3 = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     const dt = prev ? t - prev.t : Infinity;
     const jump = !!prev && dt > 0 && dt <= 150 &&
-      d2(p, prev.image) > 0.18 + 2 * dt / 1000 &&
-      d3(q, prev.world) > 0.30 + 3 * dt / 1000;
+      d2(p, prev.image) > 0.18 + 2 * dt / 1000;
     if (jump) {
       const candidate = this.pending.get(i);
       const confirmed = !!candidate && t > candidate.t && t - candidate.t <= 150 &&
