@@ -185,6 +185,15 @@ describe("the questionnaire", () => {
     assert.equal(s.progress.answered, s.progress.total);
   });
 
+  test("an old stop from a question that has since been switched off no longer blocks", async () => {
+    const { db } = await getDb();
+    const [me] = await db.select().from(schema.users).where(eq(schema.users.mobile, PATIENT));
+    // 7.1 is inactive in this sheet: a stop saved from it (e.g. answered before it was switched off) is ignored.
+    await db.insert(schema.safetyFlags).values({ clinicId: me!.clinicId!, userId: me!.id, questionId: "7.1", kind: "call_112", stopped: 1 });
+    assert.equal((await state()).stop, null);
+    assert.equal((await answer("2.5", 5)).status, 200, "answers are still accepted");
+  });
+
   test("staff can't open or answer the patient questionnaire", async () => {
     assert.equal((await call("GET", "/questionnaire", admin)).status, 403);
     assert.equal((await call("GET", "/questionnaire", undefined)).status, 401);

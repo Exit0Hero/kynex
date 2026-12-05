@@ -48,11 +48,14 @@ async function loadState(userId: string) {
     .where(eq(questionnaireAnswers.userId, userId));
   const answers: Answers = Object.fromEntries(saved.map((a) => [a.questionId, a.value]));
 
-  const [stopFlag] = await db
+  // Only a stop from a question that is still switched on blocks the questionnaire: when a question is
+  // switched off (Active = No), an old answer to it no longer stops anyone (5 Dec 2026, D-054).
+  const activeIds = new Set(all.filter((q) => q.active).map((q) => q.questionId));
+  const openStops = await db
     .select({ questionId: safetyFlags.questionId, kind: safetyFlags.kind })
     .from(safetyFlags)
-    .where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt)))
-    .limit(1);
+    .where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt)));
+  const stopFlag = openStops.find((f) => activeIds.has(f.questionId));
 
   const { visible } = progressFor(all, profile, answers, new Date());
   return { set, all, profile, answers, stop: stopFlag ? { questionId: stopFlag.questionId, kind: stopFlag.kind } : null, done, visible };

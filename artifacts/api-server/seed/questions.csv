@@ -18,7 +18,7 @@ ID,Order,Chapter no,Chapter,Screen (F3 group),Question (what Kynex says),Answer 
 3.5,17,3,Safety check,10,"Have you ever had cancer, or lost weight without trying recently?",Yes / No toggle,Yes | No,,,,Yes,,Yes: physio reviews before exercise,,Yes: physio reviews before exercise.,No
 3.6,18,3,Safety check,10,Do you have a fever or feel generally unwell along with the pain?,Yes / No toggle,Yes | No,,,,Yes,,,,,No
 3.7,19,3,Safety check,11,"Is the pain constant at night, even when you lie still?",Yes / No toggle,Yes | No,,,,Yes,,,,,No
-3.8,20,3,Safety check,11,"Any chest pain, breathlessness, or pain in the jaw or left arm?",Yes / No toggle,Yes | No,,,,Yes,,Yes: show call 112 now,,Yes: call 112 now.,Yes
+3.8,20,3,Safety check,11,"Any chest pain, breathlessness, or pain in the jaw or left arm?",Yes / No toggle,Yes | No,,,,Yes,,Yes: show call 112 now,,Yes: call 112 now.,No
 3.9,21,3,Safety check,11,Have you had surgery in the last 3 months?,Yes / No toggle,Yes | No,,,,Yes,,,,,No
 3.10,22,3,Safety check,11,"Are you pregnant, or have you had a baby in the last 12 months?",Yes / No toggle,Yes | No,,,,Yes,Gender = Female and age 16-50,,,Women only.,No
 4.1,23,4,Daily life,12,Sitting for 30 minutes,Single choice (5-point),No difficulty | A little hard | Quite hard | Very hard | I can't do it,,,,Yes,,,,"Kynex Function Check, 5 activities for the main area.",No
