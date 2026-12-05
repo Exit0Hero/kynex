@@ -68,7 +68,7 @@ export class PoseSmoother {
 
   constructor(opts: SmootherOptions = {}) {
     this.minCutoff = opts.minCutoff ?? 1.2;
-    this.beta = opts.beta ?? 0.05;
+    this.beta = opts.beta ?? 2;
     this.temporalGuard = opts.temporalGuard ?? false;
     const g = opts.segmentGuard ?? false;
     this.segments = g === false ? null : new SegmentLengthGuard(g === true ? {} : g);

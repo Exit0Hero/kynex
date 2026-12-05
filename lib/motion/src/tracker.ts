@@ -377,11 +377,19 @@ export class ExerciseTracker {
     }
   }
 
+  /**
+   * Unilateral exercises measure one side. Until the first rep or hold starts, the side follows
+   * the near side every frame (nothing measured is lost: no rep is under way); it is locked when
+   * the first rep or hold begins, i.e. when the person is in the exercise position.
+   * Locking on the very first frame picked the side from whatever the camera saw first, usually
+   * a close-up while the phone is set down; locking at the first measured frame still caught the
+   * person facing the camera before turning side-on. On a real side-view recording both locked
+   * the far, hidden arm for the whole session (0-1 of 7 reps counted).
+   */
   private ensureMachines(f: PoseFrame): void {
-    if (this.machines.length) return;
+    if (this.machines.length && (this.lockedSide !== null || this.def.laterality !== "unilateral")) return;
     const side = this.lockedSide ?? nearSide(f);
-    if (this.def.laterality === "unilateral") this.lockedSide = side;
-    this.machines = [new SideMachine(side)];
+    if (this.machines[0]?.side !== side) this.machines = [new SideMachine(side)];
   }
 
   /** For bilateral exercises viewed from the side, follow the near side each frame. */
@@ -572,6 +580,7 @@ export class ExerciseTracker {
       }
     }
     if (anyActive || anyHolding) this.activeMs += dt;
+    if ((anyActive || anyHolding) && this.def.laterality === "unilateral") this.lockedSide ??= this.machines[0]!.side;
     this.status = anyHolding ? "holding" : anyActive ? "active" : "ready";
     return events;
   }

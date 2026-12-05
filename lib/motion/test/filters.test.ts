@@ -59,6 +59,29 @@ test("normal valid observations still use One Euro smoothing", () => {
   assert.equal(result.image[joint]!.visibility, 0.99);
 });
 
+test("the smoother keeps up with a real-speed arm movement (low lag) but still damps jitter", () => {
+  // An arm raise moves the wrist ~1 frame-height per second. With the former beta 0.05 the One Euro
+  // cutoff hardly rose with speed: ~100 ms of lag on a real recording. Default beta 2: ~33 ms.
+  const smoother = new PoseSmoother();
+  let out = 0, inp = 0;
+  for (let k = 0; k <= 15; k++) {
+    const f = makeFrame(k * 33);
+    inp = f.image[LM.leftWrist]!.y = 0.3 + k * 0.033; // 1.0 frame-height/s
+    out = smoother.apply(f).image[LM.leftWrist]!.y;
+  }
+  assert.ok(inp - out < 0.033 * 1.5, `lag ${(inp - out) / 0.033} frames`);
+  // Still: +/-0.004 alternating noise is damped by more than half.
+  const still = new PoseSmoother();
+  let maxDev = 0;
+  for (let k = 0; k <= 60; k++) {
+    const f = makeFrame(k * 33);
+    f.image[LM.leftWrist]!.y = 0.5 + (k % 2 ? 0.004 : -0.004);
+    if (k > 10) maxDev = Math.max(maxDev, Math.abs(still.apply(f).image[LM.leftWrist]!.y - 0.5));
+    else still.apply(f);
+  }
+  assert.ok(maxDev < 0.002, `still deviation ${maxDev}`);
+});
+
 test("long detection gaps and nonmonotonic timestamps reset stale filter state", () => {
   const smoother = new PoseSmoother();
   smoother.apply(makeFrame(0));

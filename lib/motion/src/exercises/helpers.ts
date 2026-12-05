@@ -1,4 +1,4 @@
-import { angle3, facing, finite, fromVertical, img, imgS, mid2, mid3, signedLean, tilt, wld, wldS } from "../geometry.ts";
+import { angle2, angle3, facing, finite, fromVertical, img, imgS, mid2, mid3, signedLean, tilt, wld, wldS } from "../geometry.ts";
 import { idx, LM, otherSide, type Side, type SidedJoint } from "../landmarks.ts";
 import type { FaultRule, LocalisedText, PoseFrame } from "../types.ts";
 
@@ -22,6 +22,17 @@ export function joint(f: PoseFrame, side: Side, a: SidedJoint, b: SidedJoint, c:
 }
 
 /**
+ * Joint angle a-b-c on one side in the image plane (aspect-corrected). For side-view exercises
+ * the limb moves and bends in the image plane, so this is the faithful straightness measure:
+ * a straight limb stays straight under any projection, while MediaPipe's world depth is its
+ * least reliable axis. On a real side-view shoulder-flexion recording, visibly straight arms read
+ * a median of ~143 deg in 3D at the top of each rep, vs ~159 deg in the image plane.
+ */
+export function jointImage(f: PoseFrame, side: Side, a: SidedJoint, b: SidedJoint, c: SidedJoint): number | null {
+  return finite(angle2(imgS(f, side, a), imgS(f, side, b), imgS(f, side, c)));
+}
+
+/**
  * Arm elevation: angle between the upper arm (shoulder -> elbow) and the trunk midline
  * (shoulder-mid -> hip-mid), in 3D. 0 = arm by the side, 180 = straight overhead.
  * Clinically this is the reference for shoulder flexion/abduction goniometry.
@@ -33,6 +44,22 @@ export function armElevation(f: PoseFrame, side: Side): number | null {
   const hm = mid3(wld(f, LM.leftHip), wld(f, LM.rightHip));
   const down = { x: sh.x + (hm.x - sm.x), y: sh.y + (hm.y - sm.y), z: sh.z + (hm.z - sm.z) };
   return finite(angle3(el, sh, down));
+}
+
+/**
+ * Arm elevation in the image plane (upper arm vs trunk midline, aspect-corrected), for side-view
+ * exercises whose movement is in the sagittal plane, i.e. the image plane. Turning the body about
+ * the vertical axis leaves 0/90/180 deg unchanged in projection and only slightly compresses the
+ * angles in between. On a real side-view recording, peak elevation per rep from three MediaPipe
+ * models (lite/full/heavy) agreed to 7.5 deg on average in the image plane vs 25.5 deg in 3D
+ * (heavy read 132-146 deg for visibly overhead arms). Not validated against a goniometer.
+ */
+export function armElevationImage(f: PoseFrame, side: Side): number | null {
+  const sh = imgS(f, side, "Shoulder");
+  const el = imgS(f, side, "Elbow");
+  const sm = mid2(img(f, LM.leftShoulder), img(f, LM.rightShoulder));
+  const hm = mid2(img(f, LM.leftHip), img(f, LM.rightHip));
+  return finite(angle2(el, sh, { x: sh.x + (hm.x - sm.x), y: sh.y + (hm.y - sm.y) }));
 }
 
 export const mean = (...xs: (number | null)[]): number | null => {
@@ -79,13 +106,14 @@ export { imgS, wldS, otherSide };
 
 /* ---------------- Re-usable fault rules ---------------- */
 
-export const elbowBent = (minDeg = 145): FaultRule => ({
+/** `plane: "image"` for side-view exercises: the bend happens in the image plane (see jointImage). */
+export const elbowBent = (minDeg = 145, plane: "world" | "image" = "world"): FaultRule => ({
   id: "elbow-bent",
   message: t("Elbow is bending", "कोहनी मुड़ रही है"),
   cue: t("Keep your elbow straight", "कोहनी सीधी रखिए"),
   severity: "minor",
   phase: "active",
-  test: (f, s) => (joint(f, s, "Shoulder", "Elbow", "Wrist") ?? 180) < minDeg,
+  test: (f, s) => ((plane === "image" ? jointImage : joint)(f, s, "Shoulder", "Elbow", "Wrist") ?? 180) < minDeg,
   uses: req("Shoulder", "Elbow", "Wrist"),
 });
 
