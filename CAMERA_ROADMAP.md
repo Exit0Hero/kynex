@@ -303,3 +303,26 @@ abduction-type arm raise near the top edge, if a dev-split clip exists. Also off
   - Segment H (head cut off, shoulders in frame) **cannot be built** from these clips: the nose and shoulders are at
     almost the same height (F2 nose 0.33, shoulders 0.32). G1 is therefore checked by the P2-F1 replay, unit tests and
     the physical check G11a.
+
+### R-LL: criteria for 15-30 fps and irregular frames (frozen 7 Dec 2026, before any R-LL change)
+Two evidence types, kept separate:
+- **SIMULATED:** deterministic replay of the same poses at different rates and spacing. It only shows the timing logic is
+  rate-independent.
+- **PHYSICAL:** real low light on a real phone. Only this shows low-light performance.
+
+| # | Criterion | Threshold | Evidence type |
+|---|---|---|---|
+| L1 | Timing rules use elapsed time, not frame counts | The same pose sequence at 30, 20 and 15 fps gives the same reps, partials, form faults, placement and visibility events; event times differ by at most one frame interval of the lower rate | SIMULATED (unit tests) |
+| L2 | Irregular spacing | Frame intervals jittered by +-30% at 15 fps: same outcomes as L1 | SIMULATED |
+| L3 | Missed frames | Single gaps up to 300 ms in steady tracking: no rep created or lost; a hold loses at most the gap time beyond 200 ms per gap | SIMULATED |
+| L4 | Short landmark loss | Landmarks lost for under 350 ms: no pause, no "I can't see" line, no lost rep, at 15 and 30 fps | SIMULATED |
+| L5 | Real low light | Owner's phone at the room's natural rate (about 20 fps): squat and abduction counts checked against the owner's own count; no false framing warnings; skeleton update gaps over 3 camera frames < 2% | **PHYSICAL VALIDATION PENDING** |
+
+Demonstrated defects (experimental tracker; test/framerate.test.ts fails before the change):
+- **R-LL-1:** a form fault must last 400 ms *and* 8 frames. At 15 fps, 8 frames take 533 ms, so a 500 ms fault is
+  missed at 15 fps but caught at 30 fps.
+- **R-LL-2:** "I can't see your ..." waits for 350 ms *and* 8 frames. At 15 fps it comes 133 ms later than at 30 fps.
+
+Planned change (engineering only; the 400 ms and 350 ms times are unchanged): the frame minimum becomes 3, which still
+ignores one or two jittery frames. At 30 fps the time rule always needs more than 8 frames, so 30 fps behaviour is
+unchanged. Original engine untouched.
