@@ -54,6 +54,8 @@ export interface MotionEngine {
   /** Fix 2.5: model in a Web Worker where supported (experimental only). */
   workerInference: boolean;
   framingFor: typeof original.framingFor;
+  /** Fix 2.2: specific repositioning guidance for a framing issue (experimental only; null = the original's generic lines). */
+  framingText: typeof experimental.framingText | null;
   getExercise: typeof original.getExercise;
 }
 
@@ -62,7 +64,7 @@ export function motionEngine(testAccount: boolean | undefined): MotionEngine {
   const choice: EngineChoice = testAccount ? savedEngine() : "original";
   const m = (choice === "experimental" ? experimental : original) as unknown as typeof original;
   const version = choice === "experimental" ? __KYNEX_ENGINE_VERSION_EXPERIMENTAL__ : __KYNEX_ENGINE_VERSION_ORIGINAL__;
-  return { choice, version, ExerciseTracker: m.ExerciseTracker, PoseSmoother: m.PoseSmoother, DisplaySmoother: choice === "experimental" ? experimental.DisplaySmoother : null, perCameraFrame: choice === "experimental", workerInference: choice === "experimental", framingFor: m.framingFor, getExercise: m.getExercise };
+  return { choice, version, ExerciseTracker: m.ExerciseTracker, PoseSmoother: m.PoseSmoother, DisplaySmoother: choice === "experimental" ? experimental.DisplaySmoother : null, perCameraFrame: choice === "experimental", workerInference: choice === "experimental", framingFor: m.framingFor, framingText: choice === "experimental" ? experimental.framingText : null, getExercise: m.getExercise };
 }
 
 /** The engine for one exercise run: chosen once when it starts, so switching mid-session changes nothing. */

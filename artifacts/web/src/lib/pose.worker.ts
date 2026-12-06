@@ -21,10 +21,10 @@ let frames = 0;
 let failAfter: number | null = null;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-/** x, y, z, visibility per landmark. */
-const pack = (pts: { x: number; y: number; z: number; visibility?: number }[]) => {
-  const a = new Float32Array(pts.length * 4);
-  pts.forEach((p, i) => a.set([p.x, p.y, p.z, p.visibility ?? 0], i * 4));
+/** x, y, z, visibility, presence per landmark (presence -1 when the model gives none). */
+const pack = (pts: { x: number; y: number; z: number; visibility?: number; presence?: number }[]) => {
+  const a = new Float32Array(pts.length * 5);
+  pts.forEach((p, i) => a.set([p.x, p.y, p.z, p.visibility ?? 0, p.presence ?? -1], i * 5));
   return a;
 };
 

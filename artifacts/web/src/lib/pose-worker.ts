@@ -23,8 +23,11 @@ function testSwitch(): string {
 }
 
 const unpack = (a: Float32Array): Point3[] => {
-  const pts: Point3[] = [];
-  for (let i = 0; i < a.length; i += 4) pts.push({ x: a[i]!, y: a[i + 1]!, z: a[i + 2]!, visibility: a[i + 3]! });
+  const pts: (Point3 & { presence?: number })[] = [];
+  for (let i = 0; i < a.length; i += 5) {
+    const presence = a[i + 4]!;
+    pts.push({ x: a[i]!, y: a[i + 1]!, z: a[i + 2]!, visibility: a[i + 3]!, ...(presence >= 0 ? { presence } : {}) });
+  }
   return pts;
 };
 

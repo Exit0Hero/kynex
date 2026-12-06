@@ -55,7 +55,7 @@ function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): Pose
     frame = {
       t,
       aspect,
-      image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
+      image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility, presence: p.presence })),
       world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
     };
   });

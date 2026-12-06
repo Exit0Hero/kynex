@@ -1,3 +1,4 @@
+import { countingPoints, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
 import type { Side } from "./landmarks.ts";
 import type {
@@ -53,7 +54,9 @@ export type TrackerEvent =
   /** The start reading was thrown away (the person moved, or wasn't in the start position); it is being taken again. */
   | { type: "baseline-retry" }
   /** The person came into the box in the starting position (ok) or left it (counting pauses). */
-  | { type: "placement"; ok: boolean }
+  | { type: "placement"; ok: boolean; issue?: FramingIssue | null }
+  /** Fix 2.2: while not in place, what is out of frame changed (and stayed changed for a second). */
+  | { type: "framing"; issue: FramingIssue }
   /** A hold ended before its target (e.g. the lifted foot touched down): the timer starts again. */
   | { type: "hold-broken"; seconds: number };
 
@@ -68,6 +71,10 @@ export interface TrackerSnapshot {
   reps: { total: number; full: number; partial: number; left: number; right: number; fullLeft: number; fullRight: number };
   /** The person is inside the box in the starting position (always true without the placement option). */
   placed: boolean;
+  /** Fix 2.2: what keeps the person from being in place (null when in place or not known). */
+  framing?: FramingIssue | null;
+  /** Fix 2.2: form-check landmarks out of view now (form checks skip; counting goes on). */
+  formUnseen?: number[];
   holdSeconds: number;
   holdTarget: number;
   holdsCompleted: number;
@@ -169,9 +176,6 @@ export function inBox(f: PoseFrame, position: Position, slack = 0, framing: Fram
     return !!p && p.x >= b.x0 - slack && p.x <= b.x1 + slack && p.y >= b.y0 - slack && p.y <= b.y1 + slack;
   });
 }
-
-/** Once in place, the box may be overstepped by this much before counting pauses. */
-const BOX_SLACK = 0.05;
 
 /**
  * In the exercise's starting position: upright (trunk within 50 degrees of vertical) for
@@ -358,6 +362,12 @@ export class ExerciseTracker {
   private wrongViewSince: number | null = null;
   private rightViewSince: number | null = null;
   private placed: boolean;
+  private readonly countPts: number[];
+  private readonly formPts: number[];
+  private framingNow: FramingIssue | null = null;
+  private formUnseen: number[] = [];
+  private issueSince: number | null = null;
+  private announced: FramingIssue | null = null;
   private placeSince: number | null = null;
   private outSince: number | null = null;
   private hiddenSince: number | null = null;
@@ -382,6 +392,8 @@ export class ExerciseTracker {
     this.holdRule = def.hold ? { ...def.hold, ...options.overrides?.hold } : null;
     this.lockedSide = options.side ?? null;
     this.placed = !options.placement;
+    this.countPts = countingPoints(def, options.framing ?? "full");
+    this.formPts = formPoints(def, this.countPts);
     this.baselineDone = !def.metric.baselineOf;
     if (def.laterality === "alternating") {
       this.machines = [new SideMachine("left"), new SideMachine("right")];
@@ -529,21 +541,40 @@ export class ExerciseTracker {
     return events;
   }
 
-  /** Returns whether the person is in place (counting allowed). */
+  /**
+   * Returns whether the person is in place (counting allowed). Fix 2.2: only the landmarks this exercise counts with
+   * must be in frame (presence or position, see framing.ts), and the same test is used to pause and to resume.
+   */
   private stepPlacement(f: PoseFrame, events: TrackerEvent[]): boolean {
     const pos = this.def.position;
+    const issue = framingIssue(f, this.countPts, pos, this.def.view);
+    this.framingNow = issue;
+    this.formUnseen = this.formPts.filter((i) => outAt(f, i, pos) !== null);
     if (!this.placed) {
-      if (inBox(f, pos, 0, this.opts.framing) && inStartPosition(f, pos)) {
+      if (issue === null && inStartPosition(f, pos)) {
+        this.issueSince = null;
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= PLACE_IN_MS) {
           this.placed = true;
           this.outSince = null;
+          this.announced = null;
           events.push({ type: "placement", ok: true });
         }
-      } else this.placeSince = null;
+      } else {
+        this.placeSince = null;
+        // Guidance while waiting: say it again only when what is out changes, and the change lasts a second.
+        if (issue && !sameIssue(issue, this.announced)) {
+          this.issueSince ??= f.t;
+          if (f.t - this.issueSince >= PLACE_IN_MS) {
+            this.announced = issue;
+            this.issueSince = null;
+            events.push({ type: "framing", issue });
+          }
+        } else this.issueSince = null;
+      }
       return this.placed;
     }
-    if (inBox(f, pos, BOX_SLACK, this.opts.framing)) {
+    if (issue === null) {
       this.outSince = null;
       return true;
     }
@@ -552,6 +583,8 @@ export class ExerciseTracker {
     // Out of the box: pause, and drop the rep or hold that was under way.
     this.placed = false;
     this.placeSince = null;
+    this.issueSince = null;
+    this.announced = issue;
     for (const m of this.machines) {
       m.phase = "rest";
       m.resetRep();
@@ -564,7 +597,7 @@ export class ExerciseTracker {
         m.holdAccMs = 0;
       }
     }
-    events.push({ type: "placement", ok: false });
+    events.push({ type: "placement", ok: false, issue });
     return false;
   }
 
@@ -866,6 +899,8 @@ export class ExerciseTracker {
         fullRight: this.reps.filter((r) => r.full && r.side === "right").length,
       },
       placed: this.placed,
+      framing: this.placed ? null : this.framingNow,
+      formUnseen: this.formUnseen,
       holdSeconds,
       holdTarget: this.holdRule?.targetSeconds ?? 0,
       holdsCompleted: this.holds.filter((h) => h.completed).length,

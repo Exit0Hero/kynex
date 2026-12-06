@@ -6,6 +6,8 @@ export interface Point3 {
   y: number;
   z: number;
   visibility?: number;
+  /** MediaPipe: likelihood the point is inside the picture at all (fix 2.2 uses it to spot cropped limbs). */
+  presence?: number;
 }
 
 /** One analysed camera frame. Produced by any pose backend (MediaPipe web, MediaPipe native, ...). */

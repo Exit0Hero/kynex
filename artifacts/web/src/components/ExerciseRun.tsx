@@ -1,6 +1,7 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { FramingIssue } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent } from "../lib/camera-diag.ts";
@@ -71,7 +72,7 @@ function CameraRun(props: Props) {
 }
 
 function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine }: Props & { engine: MotionEngine }) {
-  const { ExerciseTracker, framingFor } = engine;
+  const { ExerciseTracker, framingFor, framingText } = engine;
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 20;
@@ -353,6 +354,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           const events = tr.update(frame);
           const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
           coach.current.hear(events, now, inSet, def.faults);
+          // Fix 2.2 (experimental engine only): say what is out of frame and which way to move, instead of the generic line.
+          if (framingText) {
+            for (const e of events as { type: string; ok?: boolean; issue?: FramingIssue | null }[]) {
+              if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) {
+                coach.current.offer("setup", framingText(e.issue!), now);
+                diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
+              }
+            }
+          }
           const L = live.current.lang;
           for (const e of events) {
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
@@ -531,6 +541,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
   const placed = s?.placed ?? false;
+  // Fix 2.2: the experimental engine says why the person is not in place.
+  const framingIssue = (s as { framing?: FramingIssue | null } | null)?.framing ?? null;
+  const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
   const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
   const points = keyPoints(def, lang, holdSeconds);
@@ -617,6 +630,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             levelState={tilt.supported === false ? "none" : levelOk ? "ok" : "wait"}
             placed={placed}
             framing={framing}
+            hint={framingHint}
             again={everPlaced}
             light={light}
             points={points.slice(1)}
@@ -764,6 +778,7 @@ function SetupChecks({
   levelState,
   placed,
   framing,
+  hint,
   again,
   light,
   points,
@@ -772,6 +787,8 @@ function SetupChecks({
   levelState: "ok" | "wait" | "none";
   placed: boolean;
   framing: "full" | "upper";
+  /** Specific guidance (experimental engine); replaces the generic distance hint and "step back into the box". */
+  hint?: string;
   again: boolean;
   light: "ok" | "dark" | "backlit" | null;
   points: string[];
@@ -791,7 +808,11 @@ function SetupChecks({
   return (
     <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-brand-900/90 p-4 shadow-lg" role="status">
       <p className="text-lg font-bold">
-        {again ? (en ? "Step back into the box: counting is paused." : "बॉक्स में वापस आइए: गिनती रुकी है।") : en ? "Set up your phone" : "फ़ोन सेट कीजिए"}
+        {again
+          ? hint
+            ? en ? "Counting is paused." : "गिनती रुकी है।"
+            : en ? "Step back into the box: counting is paused." : "बॉक्स में वापस आइए: गिनती रुकी है।"
+          : en ? "Set up your phone" : "फ़ोन सेट कीजिए"}
       </p>
       <ul className="mt-1">
         {levelState === "none"
@@ -800,7 +821,7 @@ function SetupChecks({
         {row(
           placed,
           framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कमर तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में",
-          placed ? undefined : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
+          placed ? undefined : hint ? hint : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
         )}
         {light !== null &&
           row(

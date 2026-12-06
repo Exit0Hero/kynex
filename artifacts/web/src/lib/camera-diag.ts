@@ -17,6 +17,8 @@ export interface DiagFrame {
   /** [x, y] per KEYS landmark, normalised image coordinates: raw model output and the smoothed (drawn) values. */
   raw: number[] | null;
   drawnPts: number[] | null;
+  /** Fix 2.2: model presence per KEYS landmark (null where the model gives none). */
+  presence?: (number | null)[] | null;
   /** Stage timings (ms): pose smoothing (both smoothers), then counting + feedback + drawing (onFrame). */
   smoothMs?: number;
   onFrameMs?: number;
@@ -118,7 +120,7 @@ export function diagFrame(f: {
   inferMs: number;
   capture: number | null;
   captureSource: DiagFrame["captureSource"];
-  raw?: { x: number; y: number }[];
+  raw?: { x: number; y: number; presence?: number }[];
   drawn?: { x: number; y: number }[];
   video: HTMLVideoElement;
   smoothMs?: number;
@@ -139,6 +141,7 @@ export function diagFrame(f: {
     pose: !!f.raw,
     raw: pick(f.raw),
     drawnPts: pick(f.drawn),
+    presence: f.raw ? KEYS.map((k) => (typeof f.raw![k]?.presence === "number" ? Math.round(f.raw![k]!.presence! * 100) / 100 : null)) : null,
     smoothMs: f.smoothMs,
     onFrameMs: f.onFrameMs,
     shownCapture: f.shownCapture,
