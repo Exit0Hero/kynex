@@ -49,6 +49,13 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 - **Camera frame rate in low light (7 Dec 2026)**: the front camera auto-exposes at 50 ms per frame, so it delivers 20 fps
   at every resolution, even when 30 fps is required. The back camera delivered 25 fps. Environment limitation; the
   app does not change exposure.
+- **Product requirement R-LL: usable at 15-20 fps (low light, varied homes and devices)** (owner, 7 Dec 2026). Patients
+  exercise in different home lighting, so the camera system must stay usable at 15-20 fps:
+  - tracking, counting, guidance and a stable skeleton must hold at these rates;
+  - no forced manual exposure, and no higher frame rate at the expense of image quality;
+  - the system must eventually adapt to the frame rate, lighting and capability of each device.
+
+  Acceptance criteria are still to be defined. The 7 Dec physical runs at 20 fps (fix 2.5) are the first evidence.
 
 
 ## Phase 2 measurement protocol (approved 2026-12-06)
@@ -234,3 +241,7 @@ abduction 10 (set through the clinician plan API, dev build only).
 - Counts: squat 8/8, flexion 8/8. Abduction: the owner counted 6, the app 11. The app detected all 13 alternating
   single-arm raises and counted each one: **P3-2, counting unit for alternating exercises**.
 - Squat framing: placement was lost 3 times and "camera could see you" was 52%. This goes to 2.2.
+
+**2.5 controlled comparison: deferred (7 Dec 2026).** Front camera still 20.2 fps when re-checked (50 ms auto-exposure). Per the
+owner's instruction, no comparison is run below about 30 fps. The latest-frame-only pending buffer (queue size one; the
+final 2.5 attempt) waits for that comparison. The 20 fps results stay as evidence for requirement R-LL.
