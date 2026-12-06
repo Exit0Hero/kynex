@@ -23,7 +23,7 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 | 1.3 | A test patient with a clinician-assigned plan sees "Start session" on Today and reaches the camera screen | **met** (PHYSICAL) | E3, E4 |
 | 1.4 | Camera starts on the phone and tracks: `isSecureContext` true, `getUserMedia` available, permission granted, pose inference running, repeated starts work | **met** (PHYSICAL): API and permission E1; camera-mode tracking in two separate phone sessions, 95% visibility, no dropout E3, E6. Owner's visual confirmation of the drawn skeleton not recorded | E1, E3, E6 |
 | 1.5 | A full session on the phone: check-in, camera reps, feedback, finish, report saved | **met** (PHYSICAL) | E6 |
-| 1.6 | The same on the experimental engine | **open**: engine of E6 unknown (see 1.8); RECORDED VIDEO only (E5) | E5, E6 |
+| 1.6 | The same on the experimental engine | **open**: all phone sessions so far used the original engine (switch never set on the phone, E6); experimental only in RECORDED VIDEO (E5) | E5, E6 |
 | 1.7 | Test accounts can repeat a completed session ("Do an extra session") | **met** (PHYSICAL) | E6 |
 | 1.8 | Each saved exercise result records which engine produced it (`original` / `experimental`), shown in the report data | **open**: needed so 1.6 and every later comparison can be proven from records | - |
 
