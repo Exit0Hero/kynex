@@ -85,6 +85,13 @@
       "when": 1796914109946,
       "tag": "0011_camera_range_level",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0012_ai_cognitive_care",
+      "breakpoints": true
     }
   ]
 }
