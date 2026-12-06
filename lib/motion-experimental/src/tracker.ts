@@ -27,6 +27,11 @@ export interface RepRecord {
   faults: string[];
   quality: number;
   secondary: Record<string, number>;
+  /**
+   * Fix 2.2 / FA1: form checks that could not be assessed in this rep (their landmarks were out of view for more than
+   * half of the rep's active time). The rep is not evidence that these checks passed.
+   */
+  unassessed?: string[];
 }
 
 export interface HoldRecord {
@@ -259,6 +264,8 @@ class SideMachine {
   faults = new Map<string, FaultState>();
   /** Per rep: how long each fault was active, and which were active at the top of the movement. */
   faultMs = new Map<string, number>();
+  /** FA1: active time per fault rule with its landmarks seen / not seen, this rep. */
+  checkSeenMs = new Map<string, [number, number]>();
   peakFaults = new Set<string>();
   secondary = new Map<string, SecondaryAcc>();
   value: number | null = null;
@@ -292,6 +299,7 @@ class SideMachine {
     this.heldMs = 0;
     this.faultsInRep.clear();
     this.faultMs.clear();
+    this.checkSeenMs.clear();
     this.peakFaults.clear();
     this.secondary.clear();
     this.troughP = Infinity;
@@ -629,6 +637,11 @@ export class ExerciseTracker {
       const applies = rule.phase === "any" || moving;
       let hit = false;
       const seen = !rule.uses || hiddenLandmarks(f, rule.uses(side), 0.5).length === 0;
+      if (m.phase === "active") {
+        const c = m.checkSeenMs.get(rule.id) ?? [0, 0];
+        c[seen ? 0 : 1] += dt;
+        m.checkSeenMs.set(rule.id, c);
+      }
       if (rule.measure && seen) {
         let v: number | null = null;
         try {
@@ -787,6 +800,7 @@ export class ExerciseTracker {
         faults: [...repFaults],
         quality: qualityOf(repFaults, this.def.faults, full),
         secondary,
+        unassessed: [...m.checkSeenMs].filter(([, [seen, unseen]]) => unseen > seen).map(([id]) => id),
       };
       this.reps.push(rep);
       if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;

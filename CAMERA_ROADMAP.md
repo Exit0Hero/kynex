@@ -326,3 +326,16 @@ Demonstrated defects (experimental tracker; test/framerate.test.ts fails before 
 Planned change (engineering only; the 400 ms and 350 ms times are unchanged): the frame minimum becomes 3, which still
 ignores one or two jittery frames. At 30 fps the time rule always needs more than 8 frames, so 30 fps behaviour is
 unchanged. Original engine untouched.
+
+### FA: form checks that could not be assessed (7 Dec 2026, owner's instruction)
+**Defect, found by reading the code before any change:** when a form check's landmarks are out of view, the check is
+skipped (correct), but the rep then counts as fault-free. The session can therefore report "Form score 100/100, Form
+problems 0" for a body part that was never seen. The Original engine does the same; it is a pre-existing behaviour and is
+left unchanged.
+
+Criteria (written with the change, not frozen before it):
+- **FA1:** a rep whose form-check landmarks were out of view for more than half of its active time lists those checks
+  as not assessed.
+- **FA2:** a session with any such rep reports its form score as "–" (null), not a number. Original unchanged.
+
+Evidence: unit test (close-up shrug; hips out of view). SIMULATED only.

@@ -259,6 +259,13 @@ test("a form rule is skipped when the body points it needs are off-screen (close
   assert.ok(result.reps.filter((r) => r.full).length >= 2, `full ${result.reps.filter((r) => r.full).length}`);
 });
 
+test("FA1: a form check whose body points are off-screen is recorded as not assessed, not as passed", () => {
+  const close = feed("shoulder-shrug", shrugFrames(1.1, 0.2)).result.reps;
+  assert.ok(close.length >= 2 && close.every((r) => r.unassessed?.includes("trunk-side-lean")), JSON.stringify(close.map((r) => r.unassessed)));
+  const normal = feed("shoulder-shrug", shrugFrames(0.55, 0)).result.reps;
+  assert.ok(normal.length >= 2 && normal.every((r) => (r.unassessed ?? []).length === 0), JSON.stringify(normal.map((r) => r.unassessed)));
+});
+
 test("every form rule lists the body points it needs", () => {
   for (const e of EXERCISES) for (const f of e.faults) assert.ok(f.uses || f.measure, `${e.id}: ${f.id} has no uses`);
 });

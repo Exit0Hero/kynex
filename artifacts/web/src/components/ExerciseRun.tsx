@@ -205,6 +205,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const bests = results.current.flatMap(({ r }) => Object.values(r.best)).filter((v): v is number => typeof v === "number");
       const best = bests.length ? (goal < rest ? Math.min(...bests) : Math.max(...bests)) : null;
       const qs = [...reps.map((r) => r.quality), ...holds.map((h) => h.quality)];
+      // Fix 2.2 / FA2 (experimental engine; Original reps never carry `unassessed`): if a form check could not be assessed
+      // in a counted rep, no form score is claimed (the report shows "–").
+      const unassessed = results.current.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
       const vis = results.current.map(({ r }) => r.visibleRatio);
       const blob = await recorder.current.stop();
       stopSpeaking();
@@ -217,7 +220,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           repsPartial: reps.filter((r) => !r.full).length,
           holdsDone: holds.filter((h) => h.completed).length,
           best: best === null ? null : Math.round(best * 10) / 10,
-          quality: qs.length ? Math.round(qs.reduce((a, b) => a + b, 0) / qs.length) : null,
+          quality: qs.length && !unassessed ? Math.round(qs.reduce((a, b) => a + b, 0) / qs.length) : null,
           reps,
           holds,
           faultCounts,
