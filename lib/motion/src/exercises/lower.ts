@@ -3,6 +3,7 @@ import { LM, otherSide } from "../landmarks.ts";
 import type { ExerciseDefinition, PoseFrame } from "../types.ts";
 import {
   joint,
+  jointImage,
   kneeBent,
   leaningBack,
   leaningForward,
@@ -299,7 +300,7 @@ export const seatedKneeExtension: ExerciseDefinition = {
   ],
   precautions: [t("Move within a comfortable range.", "आरामदायक सीमा में चलिए।")],
   required: req("Shoulder", "Hip", "Knee", "Ankle"),
-  metric: { label: "Knee extension", unit: "deg", compute: (f, s) => joint(f, s, "Hip", "Knee", "Ankle") },
+  metric: { label: "Knee extension", unit: "deg", compute: (f, s) => jointImage(f, s, "Hip", "Knee", "Ankle") },
   reps: { rest: 100, target: 165, holdMs: 1500, minRepMs: 1000 },
   faults: [leaningBack(15)],
   dose: { sets: 2, reps: 10, restSeconds: 45 },

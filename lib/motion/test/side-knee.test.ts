@@ -42,3 +42,20 @@ test("front-view hip abduction keeps the 3D knee check (the knee bends toward th
   f.world[LM.rightKnee] = { ...k, z: k.z - 0.15 }; // bend toward the camera: invisible in the image
   assert.equal(kneeRule("hip-abduction").test(f, "right"), true);
 });
+
+// Seated knee extension: the knee-extension metric is measured in the image plane. On a licensed
+// leg-extension video (CC BY-SA 4.0, oblique camera, 4 reps to a near-straight knee) the 3D reading of the
+// extended knee was 130-158 deg on the full model (target 165), and its view-gate turn swung with every
+// extension; image peaks were 167-171 / 155-158 / 167 deg (full / lite / heavy), cross-model spread 8.5 vs
+// 20.3 deg. Sit-to-stand stays 3D: on a fast side-view squat proxy the image plane lost short reps.
+test("seated knee extension: depth error on a straight knee does not lower the reading", () => {
+  const def = getExercise("seated-knee-extension")!;
+  const v = def.metric.compute(standing({ depthErr: 0.08 }), "right", { baseline: null })!;
+  assert.ok(v >= 165, `reading ${v}`);
+});
+
+test("seated knee extension: a really bent knee still reads as bent", () => {
+  const def = getExercise("seated-knee-extension")!;
+  const v = def.metric.compute(standing({ bend: 0.18 }), "right", { baseline: null })!;
+  assert.ok(v < 145, `reading ${v}`);
+});

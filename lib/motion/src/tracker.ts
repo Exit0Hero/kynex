@@ -197,6 +197,14 @@ const SIDE_MIN_TURN = 35;
 const FRONT_MAX_TURN = 55;
 /** How long the wrong orientation must persist before tracking pauses (avoids flicker). */
 const VIEW_DEBOUNCE_MS = 700;
+/**
+ * During a rep the wrong orientation must persist this long. The turn estimate comes from MediaPipe's
+ * depth of the hips, and the movement itself can swing it: on a real seated knee-extension video every
+ * leg extension dropped the estimated turn from ~38 to ~22 deg (no body rotation; median turn 25 / 50 /
+ * 31 deg on the full / lite / heavy model for the same video), pausing tracking mid-rep at the top.
+ * A real turn away from the camera still pauses tracking, after the rep.
+ */
+const VIEW_DEBOUNCE_ACTIVE_MS = 3000;
 
 export const PARTIAL_CUE: LocalisedText = {
   en: "Good. Try to go a little further next time.",
@@ -519,7 +527,9 @@ export class ExerciseTracker {
         this.wrongViewSince = null;
         if (this.rightViewSince === null) this.rightViewSince = f.t;
       }
-      if (!this.wrongView && this.wrongViewSince !== null && f.t - this.wrongViewSince >= VIEW_DEBOUNCE_MS) {
+      const midRep = this.machines.some((m) => m.phase === "active");
+      const debounce = midRep ? VIEW_DEBOUNCE_ACTIVE_MS : VIEW_DEBOUNCE_MS;
+      if (!this.wrongView && this.wrongViewSince !== null && f.t - this.wrongViewSince >= debounce) {
         this.wrongView = true;
         events.push({ type: "view", ok: false, want: this.def.view });
       } else if (this.wrongView && this.rightViewSince !== null && f.t - this.rightViewSince >= VIEW_DEBOUNCE_MS / 2) {
