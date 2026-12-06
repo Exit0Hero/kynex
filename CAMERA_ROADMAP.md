@@ -245,3 +245,31 @@ abduction 10 (set through the clinician plan API, dev build only).
 **2.5 controlled comparison: deferred (7 Dec 2026).** Front camera still 20.2 fps when re-checked (50 ms auto-exposure). Per the
 owner's instruction, no comparison is run below about 30 fps. The latest-frame-only pending buffer (queue size one; the
 final 2.5 attempt) waits for that comparison. The 20 fps results stay as evidence for requirement R-LL.
+
+### 2.2 Framing intelligence: causes and acceptance criteria (defined before any change, 7 Dec 2026)
+Causes (docs/camera-evidence/2026-12-07_fix2.2_causes.md):
+1. The box requires the head even when the exercise does not use it (P2-F1).
+2. The rule to resume is stricter than the rule to stay, so a person standing just over the edge cannot resume.
+3. The guidance names no body part or direction.
+4. Side-on crop: the model squeezes cut-off legs into the frame, so the position-only box test never fires.
+
+Scope: experimental engine only; the Original engine is unchanged.
+
+Test sets: RECORDED VIDEO, frozen cases F2-F4 and S2, at 15 fps (existing inputs) and 30 fps (same clips). New frozen
+segments are built before any fix: H, front view with the head cut off at the top (the P2-F1 geometry), and L,
+abduction-type arm raise near the top edge, if a dev-split clip exists. Also offline replay of the saved phone sessions
+(26da4862, 0772b4c0: landmarks only, kept local, not committed), unit tests, and a PHYSICAL check on the owner's phone.
+
+| # | Criterion | Threshold | Baseline |
+|---|---|---|---|
+| G1 | Front-view and side-view positioning | Each exercise's framing needs only the landmarks the exercise uses (plus shoulders and hips for upright tracking). P2-F1 replay: 0 s paused while those landmarks are in frame; segment H: no pause, reps identical to the uncut run | P2-F1: 19 s + 4 s + end paused |
+| G2 | Missing limbs, side view | S2 crop: counting paused and the missing part named within 1.0 s, 3 of 3 runs; resumes within 1.5 s after the crop ends | 0 of 6 warned |
+| G3 | Missing limbs, front view | F2-F4 crop: warned within 1.0 s, resumes within 1.5 s | 0.7-0.9 s |
+| G4 | False out-of-frame warnings | 0 in segments S, M, R, R2 of all cases at 15 and 30 fps; 0 in the phone replays while the required landmarks are visible | 0 recorded video; P2-F1 3 |
+| G5 | Incorrect placement detection | Unit tests: each framing state (in, head cut, feet cut, side cut, left, right, too close) is classified correctly; the resume rule is never stricter than the stay rule for the same landmarks | - |
+| G6 | Recovery after temporary occlusion | Absence segment B: warned within 1.5 s; tracking and counting resume within 1.5 s after return, without a new calibration; dropouts under 0.6 s do not pause | warned 1.5 s |
+| G7 | Actionable guidance | Every pause says what is out and which way to move (step back or forward, move left or right, tilt the phone up or down, turn side-on), in English and Hindi; no generic "step back into the box" when the cause is known. The owner confirms the guidance is clear on the phone | generic |
+| G8 | 15-20 fps and 30 fps | G1-G6 hold at both rates; warn and resume times differ by at most 0.2 s between rates | 15 fps only |
+| G9 | No unnecessary interruptions | Total pause while all required landmarks are in frame: 0 s in the replays and the recorded cases | P2-F1 > 19 s |
+| G10 | Counting and Original unchanged | Reps identical on every recorded case; Original runs identical to baseline | - |
+| G11 | PHYSICAL | Owner's phone at the available frame rate: (a) front squat with the head near the top, no pause; (b) side-on squat with the feet out of frame, warned with the part named; (c) abduction, no false warnings | - |
