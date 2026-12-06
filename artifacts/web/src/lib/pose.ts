@@ -62,11 +62,7 @@ function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): Pose
 export type CameraStatus = "idle" | "loading" | "running" | "error";
 
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
-/** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
-export function useCamera(
-  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null) => void,
-  engine?: { PoseSmoother: typeof PoseSmoother; DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null; choice?: string },
-) {
+export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: { PoseSmoother: typeof PoseSmoother; choice?: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +70,6 @@ export function useCamera(
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef<number | null>(null);
   const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
-  const displaySmoother = useRef(engine?.DisplaySmoother ? new engine.DisplaySmoother() : null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
 
@@ -129,7 +124,6 @@ export function useCamera(
         await video.play();
         if (id !== run.current) return;
         smoother.current.reset();
-        displaySmoother.current?.reset();
         setStatus("running");
         diagEvent("running", null);
         const meta = watchVideoFrames(video, () => id === run.current);
@@ -145,9 +139,8 @@ export function useCamera(
               const raw = detect(model, video, t0);
               const inferMs = performance.now() - t0;
               const smoothed = raw ? smoother.current.apply(raw) : null;
-              const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
-              onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
-              if (diagOn) diagFrame({ start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video });
+              onFrameRef.current(smoothed); // draws the skeleton
+              if (diagOn) diagFrame({ start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: smoothed?.image, video });
             }
           } catch (e) {
             stop();

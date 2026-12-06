@@ -91,39 +91,3 @@ export class PoseSmoother {
     this.filters.clear();
   }
 }
-
-/**
- * Phase 2 fix 2.1 (CAMERA_ROADMAP.md): settings for the skeleton that is DRAWN on screen. Faster than PoseSmoother's
- * (min cutoff 1.2, beta 0.05), which made the drawn skeleton trail the pose model by 65-140 ms. Checked offline on a
- * development recording (Mendeley subject 001) outside the frozen Phase 2 cases. Attempt 1 (1.0 / 10) missed A1 on a slow
- * mover and A2 narrowly; attempt 2 raises both, chosen by a rule on subject 001 (lag <= 20 ms, hips <= 2%, jitter <= 85% of raw).
- */
-export const DISPLAY_SMOOTHING = { minCutoff: 2.0, beta: 20 } as const;
-
-/**
- * Smooths image landmarks for drawing only. Never feed its output to ExerciseTracker or any other movement evaluation:
- * counting, form checks and framing keep using PoseSmoother. World landmarks pass through unchanged (not drawn).
- */
-export class DisplaySmoother {
-  private filters = new Map<string, OneEuro>();
-
-  private f(key: string): OneEuro {
-    let v = this.filters.get(key);
-    if (!v) {
-      v = new OneEuro(DISPLAY_SMOOTHING.minCutoff, DISPLAY_SMOOTHING.beta);
-      this.filters.set(key, v);
-    }
-    return v;
-  }
-
-  apply(frame: PoseFrame): PoseFrame {
-    return {
-      ...frame,
-      image: frame.image.map((p, i) => ({ x: this.f(`${i}x`).filter(p.x, frame.t), y: this.f(`${i}y`).filter(p.y, frame.t), z: p.z, visibility: p.visibility })),
-    };
-  }
-
-  reset(): void {
-    this.filters.clear();
-  }
-}
