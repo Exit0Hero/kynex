@@ -69,7 +69,13 @@ export type CameraStatus = "idle" | "loading" | "running" | "error";
 /** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
 export function useCamera(
   onFrame: (frame: PoseFrame | null, display?: PoseFrame | null) => void,
-  engine?: { PoseSmoother: typeof PoseSmoother; DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null; choice?: string },
+  engine?: {
+    PoseSmoother: typeof PoseSmoother;
+    DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null;
+    /** Fix 2.4: run the model once per new camera frame (requestVideoFrameCallback) instead of on every screen refresh. */
+    perCameraFrame?: boolean;
+    choice?: string;
+  },
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
@@ -77,6 +83,7 @@ export function useCamera(
   const onFrameRef = useRef(onFrame);
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef<number | null>(null);
+  const vfc = useRef<{ video: HTMLVideoElement; handle: number } | null>(null);
   const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
   const displaySmoother = useRef(engine?.DisplaySmoother ? new engine.DisplaySmoother() : null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
@@ -90,6 +97,8 @@ export function useCamera(
     run.current++;
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
+    if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
+    vfc.current = null;
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -138,38 +147,58 @@ export function useCamera(
         diagEvent("running", null);
         diagEvent("delegate", delegate);
         const meta = watchVideoFrames(video, () => id === run.current);
-        let lastVideoTime = -1;
-        const tick = () => {
-          if (id !== run.current) return;
-          if (diagOn) diagTick(performance.now());
+        /** Model -> smoothing -> onFrame for the frame the video shows now. False if tracking had to stop. */
+        const process = (capture: number | null, captureSource: "captureTime" | "receiveTime" | null): boolean => {
           try {
-            if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-              lastVideoTime = video.currentTime;
-              const t0 = performance.now();
-              const capture = meta.capture;
-              const captureSource = meta.source;
-              const raw = detect(model, video, t0);
-              const inferMs = performance.now() - t0;
-              const smoothed = raw ? smoother.current.apply(raw) : null;
-              const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
-              const t1 = performance.now();
-              onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
-              if (diagOn) {
-                diagFrame({
-                  start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
-                  smoothMs: t1 - t0 - inferMs, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
-                });
-              }
+            const t0 = performance.now();
+            const raw = detect(model, video, t0);
+            const inferMs = performance.now() - t0;
+            const smoothed = raw ? smoother.current.apply(raw) : null;
+            const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
+            const t1 = performance.now();
+            onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
+            if (diagOn) {
+              diagFrame({
+                start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+                smoothMs: t1 - t0 - inferMs, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
+              });
             }
+            return true;
           } catch (e) {
             stop();
             setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
             setStatus("error");
-            return;
+            return false;
           }
-          if (id === run.current) raf.current = requestAnimationFrame(tick);
         };
-        raf.current = requestAnimationFrame(tick);
+        if (engine?.perCameraFrame && "requestVideoFrameCallback" in video) {
+          // One model run per new camera frame. While a run is busy, newer frames replace older ones (the browser calls
+          // back once, for the latest frame), so nothing queues up and no frame is analysed twice.
+          const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
+            if (id !== run.current) return;
+            if (diagOn) diagTick(performance.now());
+            const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
+            const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
+            if (!process(capture, source) || id !== run.current) return;
+            vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
+          };
+          vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
+          diagEvent("scheduling", "camera-frame");
+        } else {
+          // Browsers without requestVideoFrameCallback (and the original engine): check every screen refresh.
+          let lastVideoTime = -1;
+          const tick = () => {
+            if (id !== run.current) return;
+            if (diagOn) diagTick(performance.now());
+            if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+              lastVideoTime = video.currentTime;
+              if (!process(meta.capture, meta.source)) return;
+            }
+            if (id === run.current) raf.current = requestAnimationFrame(tick);
+          };
+          raf.current = requestAnimationFrame(tick);
+          diagEvent("scheduling", "screen-refresh");
+        }
       } catch (e) {
         if (id !== run.current) return; // overtaken by a newer start or a stop: not an error
         stop();
