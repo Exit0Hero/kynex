@@ -134,7 +134,7 @@ Redundant inference is confirmed but minor (6-7% of inferences). Fix 2.1 cuts th
 passes more of the phone's raw jitter (still p95 1.0% vs 0.4%), which matches the owner's "shaking". The desktop start-up
 freeze (2.3) was not seen on this phone (first inference 0.6 s). P3-1 remains open.
 
-### 2.4 Proposed: frame scheduling (awaiting owner approval; not implemented)
+### 2.4 Frame scheduling (approved 7 Dec 2026; implemented in cc1b198, awaiting physical S1-S7)
 Experimental engine only. Run the pose model once per new camera frame, driven by `requestVideoFrameCallback` (fallback:
 the current loop); never infer the same frame twice. Drawing, smoothing settings, counting rules and the Original path
 are unchanged. PHYSICAL acceptance on the owner's phone (5 s still + 8 squats per engine, same sitting):
@@ -151,3 +151,32 @@ are unchanged. PHYSICAL acceptance on the owner's phone (5 s still + 8 squats pe
 
 Expected effect is small (about 5% of main-thread time). The dominant cost, main-thread inference, needs a separate
 change: candidate 2.5, inference in a Web Worker, to be proposed with its own criteria.
+
+**Fix 2.1 status:** kept **provisionally experimental**. Physical limitation recorded: on the phone the drawn skeleton is
+noisier when still than Original's (p95 1.0% vs 0.4% of body height). The owner saw lag or shaking (session 26da4862).
+No further smoothing changes are planned.
+
+**2.4 recorded-video smoke check (cc1b198, desktop):** one model run per camera frame, 0 frames analysed twice (was about
+4x on the desktop); counting active. One run only; physical S1-S7 pending.
+
+### 2.5 Feasibility: pose inference in a Web Worker (assessment; not implemented)
+A probe runs in the Kynex tab (no UI). It loads Kynex's own MediaPipe 1.2.3 bundle in a worker, with the GPU delegate on
+an OffscreenCanvas and a CPU fallback. It keeps one frame in flight, skips stale frames, and transfers frames as
+ImageBitmap or VideoFrame. **Desktop recorded video only:** worker GPU works; 15/15 fps processed; inference 16-17 ms in
+the worker; transfer 0-0.7 ms; capture to result 26 ms median; main thread never blocked over 17 ms. The 4.7 s first-run
+warm-up happened inside the worker without freezing the page. **Phone feasibility: pending.** A worker is not assumed to be
+faster; phone numbers decide.
+
+Acceptance criteria for 2.5 (defined before implementation; PHYSICAL on the owner's phone, experimental engine; baseline =
+2026-12-07 phone profile; prospective measurement v2 rules apply):
+
+| # | Criterion | Threshold | Baseline |
+|---|---|---|---|
+| W1 | Worker starts with the GPU delegate (else CPU worker, else current main-thread path) | GPU worker on the owner's phone | - |
+| W2 | Main-thread responsiveness during tracking | animation-frame gaps > 50 ms <= 1%; p95 gap <= 20 ms | 3.9%; 47 ms |
+| W3 | Camera frames processed | >= 27 per second, never-processed <= 10% | 28.4 /s; 10.5% |
+| W4 | Capture to skeleton drawn (browser proxy) | median <= 48 ms, p95 <= 77 ms (no worse than now) | 43 / 77 ms |
+| W5 | Stale frames | at most 1 frame in flight; none analysed twice; drawn skeleton age p95 <= 80 ms | - |
+| W6 | Start-up | no main-thread block > 100 ms while the model loads and warms up | first run blocks 0.6 s (phone), 4-7 s (desktop) |
+| W7 | Safe fallback | forced worker failure (test switch) -> session continues on the main-thread path within 2 s, recorded | - |
+| W8 | Movement logic | same smoother and tracker inputs; owner's rep count checked (miscounts go to P3); Original engine unchanged | - |
