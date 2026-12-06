@@ -312,7 +312,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [phase, restLeft, say, startNextSet]);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null) => {
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
@@ -421,7 +421,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (cue) sayInSet(cue.text, now);
       if (canvas.current) {
         const placed = tracker.current?.snapshot().placed ?? false;
-        drawPose(canvas.current, video, frame, {
+        // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
+        drawPose(canvas.current, video, display ?? frame, {
           mirror: facing === "user",
           focus,
           state,
