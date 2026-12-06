@@ -1953,6 +1953,19 @@ components:
         videoOnPhone: {type: boolean}
         durationSeconds: {type: integer, minimum: 0, maximum: 7200}
         track: {oneOf: [{$ref: "#/components/schemas/MotionTrack"}, {type: "null"}]}
+        capture: {$ref: "#/components/schemas/CaptureInfo"}
+    CaptureInfo:
+      type: object
+      additionalProperties: false
+      description: How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.
+      required: [engine, engineVersion, appBuild, trackingLosses, lostSeconds, cameraFallback]
+      properties:
+        engine: {type: [string, "null"], enum: [original, experimental, null], description: Motion engine that counted; null in manual mode.}
+        engineVersion: {type: [string, "null"], maxLength: 120}
+        appBuild: {type: string, maxLength: 160}
+        trackingLosses: {type: [integer, "null"], minimum: 0, maximum: 10000, description: Times the person was out of view for more than 1.5 s.}
+        lostSeconds: {type: [number, "null"], minimum: 0, maximum: 7200}
+        cameraFallback: {type: [string, "null"], maxLength: 300, description: Camera error that made the patient switch to tapping.}
     SavedExercise:
       type: object
       additionalProperties: false
@@ -1995,7 +2008,7 @@ components:
     ReportExercise:
       type: object
       additionalProperties: false
-      required: [id, exercise, mode, status, target, setsDone, repsFull, repsPartial, holdsDone, best, previousBest, quality, feeling, feedbackTags, feedbackNote, reps, holds, faults, visibleRatio, videoOnPhone, hasTrack, durationSeconds]
+      required: [id, exercise, mode, status, target, setsDone, repsFull, repsPartial, holdsDone, best, previousBest, quality, feeling, feedbackTags, feedbackNote, reps, holds, faults, visibleRatio, videoOnPhone, hasTrack, durationSeconds, capture]
       properties:
         id: {type: string, format: uuid}
         exercise: {$ref: "#/components/schemas/ExerciseSummary"}
@@ -2019,6 +2032,7 @@ components:
         videoOnPhone: {type: boolean}
         hasTrack: {type: boolean}
         durationSeconds: {type: integer}
+        capture: {oneOf: [{$ref: "#/components/schemas/CaptureInfo"}, {type: "null"}]}
     SessionReport:
       type: object
       additionalProperties: false

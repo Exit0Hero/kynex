@@ -56,7 +56,7 @@ type Step =
   | { kind: "checkin" }
   | { kind: "red-flag" }
   | { kind: "intro"; index: number }
-  | { kind: "run"; index: number; mode: "camera" | "manual" }
+  | { kind: "run"; index: number; mode: "camera" | "manual"; cameraFallback?: string | null }
   | { kind: "feeling"; index: number; out: RunOutput }
   | { kind: "after" };
 
@@ -233,7 +233,8 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
           voiceOn={voiceOn}
           setVoiceOn={setVoiceOn}
           onFinish={(out) => setStep({ kind: "feeling", index: step.index, out })}
-          onManual={() => setStep({ kind: "run", index: step.index, mode: "manual" })}
+          onManual={(cameraError) => setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" })}
+          cameraFallback={step.cameraFallback ?? null}
         />
       );
     }

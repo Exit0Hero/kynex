@@ -1195,6 +1195,55 @@ export const SessionExerciseInputStatus = {
 
 export type SessionExerciseInputFaultCounts = {[key: string]: number};
 
+/**
+ * Motion engine that counted; null in manual mode.
+ * @nullable
+ */
+export type CaptureInfoEngine = typeof CaptureInfoEngine[keyof typeof CaptureInfoEngine] | null;
+
+
+export const CaptureInfoEngine = {
+  original: 'original',
+  experimental: 'experimental',
+} as const;
+
+/**
+ * How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.
+ */
+export interface CaptureInfo {
+  /**
+     * Motion engine that counted; null in manual mode.
+     * @nullable
+     */
+  engine: CaptureInfoEngine;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  engineVersion: string | null;
+  /** @maxLength 160 */
+  appBuild: string;
+  /**
+     * Times the person was out of view for more than 1.5 s.
+     * @minimum 0
+     * @maximum 10000
+     * @nullable
+     */
+  trackingLosses: number | null;
+  /**
+     * @minimum 0
+     * @maximum 7200
+     * @nullable
+     */
+  lostSeconds: number | null;
+  /**
+     * Camera error that made the patient switch to tapping.
+     * @maxLength 300
+     * @nullable
+     */
+  cameraFallback: string | null;
+}
+
 export interface SessionExerciseInput {
   /** @nullable */
   itemId: string | null;
@@ -1256,6 +1305,7 @@ export interface SessionExerciseInput {
      */
   durationSeconds: number;
   track: MotionTrack | null;
+  capture?: CaptureInfo;
 }
 
 export interface SavedExercise {
@@ -1374,6 +1424,7 @@ export interface ReportExercise {
   videoOnPhone: boolean;
   hasTrack: boolean;
   durationSeconds: number;
+  capture: CaptureInfo | null;
 }
 
 export type SessionReportCheckIn = {

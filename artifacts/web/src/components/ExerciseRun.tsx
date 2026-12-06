@@ -1,7 +1,7 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type MotionEngine, useMotionEngine } from "../lib/engine.ts";
+import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
@@ -35,8 +35,10 @@ interface Props {
   voiceOn: boolean;
   setVoiceOn: (v: boolean) => void;
   onFinish: (out: RunOutput) => void;
-  /** Only offered when the camera can't start: count by tapping instead. */
-  onManual?: () => void;
+  /** Only offered when the camera can't start: count by tapping instead (with the camera's error message). */
+  onManual?: (cameraError: string | null) => void;
+  /** Manual mode after a camera failure: the error, recorded with the result (Phase 1.8). */
+  cameraFallback?: string | null;
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
@@ -100,6 +102,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const lastUi = useRef(0);
   const lastSeen = useRef(performance.now());
+  // Phase 1.8: out-of-view episodes (the same 1.5 s rule as "I can't see you"), recorded with the result.
+  const lostCount = useRef(0);
+  const lostMs = useRef(0);
+  const lostSince = useRef<number | null>(null);
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
   // Form fix: the last two seconds of frames, which mistakes were shown in which set, and the pause.
@@ -216,11 +222,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           videoOnPhone: !!blob,
           durationSeconds: Math.round((Date.now() - startedAt.current) / 1000),
           track: track.current.encode(),
+          capture: {
+            engine: engine.choice,
+            engineVersion: engine.version,
+            appBuild: APP_BUILD,
+            trackingLosses: lostCount.current,
+            lostSeconds: Math.round((lostMs.current + (lostSince.current !== null ? performance.now() - lostSince.current : 0)) / 100) / 10,
+            cameraFallback: null,
+          },
         },
         video: blob ? { blob, outline: recorder.current.outline, mirrored: facing === "user" } : null,
       });
     },
-    [def, facing, onFinish, rounds],
+    [def, facing, onFinish, rounds, engine],
   );
 
   // A set is done: rest, move to the next side, or finish.
@@ -306,6 +320,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
       }
       if (frame) {
+        if (lostSince.current !== null) {
+          lostMs.current += now - lostSince.current;
+          lostSince.current = null;
+        }
         lastSeen.current = now;
         track.current.add(frame);
         recorder.current.mark(frame.image);
@@ -382,6 +400,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           }
         }
       } else if (now - lastSeen.current > 1500) {
+        if (lostSince.current === null) {
+          lostSince.current = lastSeen.current;
+          lostCount.current++;
+        }
         coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
         setSeen(false);
       }
@@ -596,7 +618,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             <div>
               <p className="font-medium">{camera.error}</p>
               {onManual && (
-                <button type="button" onClick={onManual} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
+                <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
                   {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}
                 </button>
               )}
@@ -812,7 +834,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds), when the camera isn't used. */
-function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
+function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallback }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -845,6 +867,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
         videoOnPhone: false,
         durationSeconds: Math.round((Date.now() - started.current) / 1000),
         track: null,
+        capture: { engine: null, engineVersion: null, appBuild: APP_BUILD, trackingLosses: null, lostSeconds: null, cameraFallback: cameraFallback ?? null },
       },
       video: null,
     });

@@ -1362,6 +1362,18 @@ export const getSessionResponseExercisesItemHoldsItemFaultsMax = 10;
 export const getSessionResponseExercisesItemHoldsItemQualityMin = 0;
 export const getSessionResponseExercisesItemHoldsItemQualityMax = 100;
 
+export const getSessionResponseExercisesItemCaptureOneEngineVersionMax = 120;
+
+export const getSessionResponseExercisesItemCaptureOneAppBuildMax = 160;
+
+export const getSessionResponseExercisesItemCaptureOneTrackingLossesMin = 0;
+export const getSessionResponseExercisesItemCaptureOneTrackingLossesMax = 10000;
+
+export const getSessionResponseExercisesItemCaptureOneLostSecondsMin = 0;
+export const getSessionResponseExercisesItemCaptureOneLostSecondsMax = 7200;
+
+export const getSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300;
+
 
 
 export const GetSessionResponse = zod.object({
@@ -1462,7 +1474,15 @@ export const GetSessionResponse = zod.object({
   "visibleRatio": zod.number().nullable(),
   "videoOnPhone": zod.boolean(),
   "hasTrack": zod.boolean(),
-  "durationSeconds": zod.int()
+  "durationSeconds": zod.int(),
+  "capture": zod.union([zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(getSessionResponseExercisesItemCaptureOneEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(getSessionResponseExercisesItemCaptureOneAppBuildMax),
+  "trackingLosses": zod.int().min(getSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(getSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(getSessionResponseExercisesItemCaptureOneLostSecondsMin).max(getSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(getSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.')
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -1542,6 +1562,18 @@ export const saveSessionExerciseBodyTrackOneFramesMax = 20000;
 
 export const saveSessionExerciseBodyTrackOneDataMax = 3000000;
 
+export const saveSessionExerciseBodyCaptureEngineVersionMax = 120;
+
+export const saveSessionExerciseBodyCaptureAppBuildMax = 160;
+
+export const saveSessionExerciseBodyCaptureTrackingLossesMin = 0;
+export const saveSessionExerciseBodyCaptureTrackingLossesMax = 10000;
+
+export const saveSessionExerciseBodyCaptureLostSecondsMin = 0;
+export const saveSessionExerciseBodyCaptureLostSecondsMax = 7200;
+
+export const saveSessionExerciseBodyCaptureCameraFallbackMax = 300;
+
 
 
 export const SaveSessionExerciseBody = zod.object({
@@ -1590,7 +1622,15 @@ export const SaveSessionExerciseBody = zod.object({
   "joints": zod.array(zod.int().min(saveSessionExerciseBodyTrackOneJointsItemMin).max(saveSessionExerciseBodyTrackOneJointsItemMax)).min(1).max(saveSessionExerciseBodyTrackOneJointsMax),
   "frames": zod.int().min(1).max(saveSessionExerciseBodyTrackOneFramesMax),
   "data": zod.string().max(saveSessionExerciseBodyTrackOneDataMax)
-}).describe('Joint positions only (no picture). data is base64 of little-endian int16 millimetres, frame by frame, x y z per joint.'),zod.null()])
+}).describe('Joint positions only (no picture). data is base64 of little-endian int16 millimetres, frame by frame, x y z per joint.'),zod.null()]),
+  "capture": zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(saveSessionExerciseBodyCaptureEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(saveSessionExerciseBodyCaptureAppBuildMax),
+  "trackingLosses": zod.int().min(saveSessionExerciseBodyCaptureTrackingLossesMin).max(saveSessionExerciseBodyCaptureTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(saveSessionExerciseBodyCaptureLostSecondsMin).max(saveSessionExerciseBodyCaptureLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(saveSessionExerciseBodyCaptureCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.')
+}).optional().describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.')
 })
 
 export const SaveSessionExerciseResponse = zod.object({
@@ -1635,6 +1675,18 @@ export const finishSessionResponseExercisesItemHoldsItemFaultsMax = 10;
 
 export const finishSessionResponseExercisesItemHoldsItemQualityMin = 0;
 export const finishSessionResponseExercisesItemHoldsItemQualityMax = 100;
+
+export const finishSessionResponseExercisesItemCaptureOneEngineVersionMax = 120;
+
+export const finishSessionResponseExercisesItemCaptureOneAppBuildMax = 160;
+
+export const finishSessionResponseExercisesItemCaptureOneTrackingLossesMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneTrackingLossesMax = 10000;
+
+export const finishSessionResponseExercisesItemCaptureOneLostSecondsMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneLostSecondsMax = 7200;
+
+export const finishSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300;
 
 
 
@@ -1736,7 +1788,15 @@ export const FinishSessionResponse = zod.object({
   "visibleRatio": zod.number().nullable(),
   "videoOnPhone": zod.boolean(),
   "hasTrack": zod.boolean(),
-  "durationSeconds": zod.int()
+  "durationSeconds": zod.int(),
+  "capture": zod.union([zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(finishSessionResponseExercisesItemCaptureOneEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(finishSessionResponseExercisesItemCaptureOneAppBuildMax),
+  "trackingLosses": zod.int().min(finishSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(finishSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(finishSessionResponseExercisesItemCaptureOneLostSecondsMin).max(finishSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(finishSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.')
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -1780,6 +1840,18 @@ export const reviewSessionResponseExercisesItemHoldsItemFaultsMax = 10;
 
 export const reviewSessionResponseExercisesItemHoldsItemQualityMin = 0;
 export const reviewSessionResponseExercisesItemHoldsItemQualityMax = 100;
+
+export const reviewSessionResponseExercisesItemCaptureOneEngineVersionMax = 120;
+
+export const reviewSessionResponseExercisesItemCaptureOneAppBuildMax = 160;
+
+export const reviewSessionResponseExercisesItemCaptureOneTrackingLossesMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneTrackingLossesMax = 10000;
+
+export const reviewSessionResponseExercisesItemCaptureOneLostSecondsMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneLostSecondsMax = 7200;
+
+export const reviewSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300;
 
 
 
@@ -1881,7 +1953,15 @@ export const ReviewSessionResponse = zod.object({
   "visibleRatio": zod.number().nullable(),
   "videoOnPhone": zod.boolean(),
   "hasTrack": zod.boolean(),
-  "durationSeconds": zod.int()
+  "durationSeconds": zod.int(),
+  "capture": zod.union([zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(reviewSessionResponseExercisesItemCaptureOneEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(reviewSessionResponseExercisesItemCaptureOneAppBuildMax),
+  "trackingLosses": zod.int().min(reviewSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(reviewSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(reviewSessionResponseExercisesItemCaptureOneLostSecondsMin).max(reviewSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(reviewSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.')
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
   "repsFull": zod.int(),

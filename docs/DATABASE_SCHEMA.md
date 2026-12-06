@@ -144,6 +144,9 @@ best range, form score, how it felt, every rep (`reps` jsonb: set, side, times, 
 how much of the time the camera saw the patient, and whether a video was kept **on the patient's phone** (the video itself is never sent).
 M5c adds the patient's feedback: `feedback_tags` (text[]: unclear, not-counted, not-seen, hurt, too-easy, too-hard) and `feedback_note` (text).
 Only complete reps count toward `reps_full`; `reps_partial` are reps that weren't complete (announced to the patient as "do it again").
+Phase 1.8 adds `capture` (jsonb, nullable): which motion engine counted (`original` / `experimental`, null in manual mode), the
+engine version, the web app build, tracking losses (out of view over 1.5 s) and their seconds, and any camera error that made the
+patient switch to tapping. Null for results saved before 6 Dec 2026; never filled in afterwards.
 
 ### motion_tracks (M4)
 The movement of one exercise as joint positions only (19 joints, 10 per second, millimetres; no picture), used to replay it
@@ -200,6 +203,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0003 | 23 Nov 2026 | M5c | `0003_m5c_feedback.sql` | Adds patient feedback: `session_exercises.feedback_tags`, `feedback_note`, `sessions.comment`. Safe to re-run (`ADD COLUMN IF NOT EXISTS`) |
 | 0004 | 2 Dec 2026 | Sprint 1 PR 1 | `0004_m1b_mobile_sign_in.sql` | Patients sign in by mobile code: `users.mobile` (unique), `users.email` and `users.password_hash` may be empty, creates `sign_in_codes`. Safe to re-run |
 | 0009 | 3 Dec 2026 | Clinic invites | `0009_m3a_invite_codes.sql` | Creates `invite_codes` (8-digit clinic codes, hash only, one use, 7 days) and adds `users.contact_email`. Safe to re-run |
+| 0010 | 6 Dec 2026 | Camera Phase 1.8 | `0010_session_exercise_capture.sql` | Adds `session_exercises.capture` (nullable jsonb; old rows stay null). Safe to re-run (`ADD COLUMN IF NOT EXISTS`) |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

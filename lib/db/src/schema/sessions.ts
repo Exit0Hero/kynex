@@ -85,6 +85,25 @@ export interface ExerciseTarget {
   unit: string;
 }
 
+/**
+ * How a camera or manual result was captured (Phase 1.8, 6 Dec 2026). Null for results saved before this existed:
+ * their engine and build are unknown and are never filled in afterwards.
+ */
+export interface CaptureInfo {
+  /** Motion engine that counted the reps; null in manual mode. */
+  engine: "original" | "experimental" | null;
+  /** Engine package version plus the commit that last changed it, e.g. "@kynex/motion@0.1.0+3512231". */
+  engineVersion: string | null;
+  /** Web app build: commit, branch and build time. */
+  appBuild: string;
+  /** Times the person was out of view for more than 1.5 s ("I can't see you"); camera mode only. */
+  trackingLosses: number | null;
+  /** Total seconds out of view in those episodes; camera mode only. */
+  lostSeconds: number | null;
+  /** The camera error that made the patient switch to counting by tapping, if that happened. */
+  cameraFallback: string | null;
+}
+
 /** The result of one exercise within a session. */
 export const sessionExercises = pgTable(
   "session_exercises",
@@ -122,6 +141,7 @@ export const sessionExercises = pgTable(
     /** The patient's phone kept a video of this exercise (the video itself never leaves the phone). */
     videoOnPhone: boolean("video_on_phone").notNull().default(false),
     durationSeconds: integer("duration_seconds").notNull().default(0),
+    capture: jsonb("capture").$type<CaptureInfo>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("session_exercises_session_idx").on(t.sessionId)],

@@ -43,6 +43,8 @@ export function useSavedEngine(): [EngineChoice, (c: EngineChoice) => void] {
 /** The parts of the engine that do live tracking. Both packages export the same API. */
 export interface MotionEngine {
   choice: EngineChoice;
+  /** Package version plus the commit that last changed this engine (set at build time). */
+  version: string;
   ExerciseTracker: typeof original.ExerciseTracker;
   PoseSmoother: typeof original.PoseSmoother;
   framingFor: typeof original.framingFor;
@@ -53,7 +55,8 @@ export interface MotionEngine {
 export function motionEngine(testAccount: boolean | undefined): MotionEngine {
   const choice: EngineChoice = testAccount ? savedEngine() : "original";
   const m = (choice === "experimental" ? experimental : original) as unknown as typeof original;
-  return { choice, ExerciseTracker: m.ExerciseTracker, PoseSmoother: m.PoseSmoother, framingFor: m.framingFor, getExercise: m.getExercise };
+  const version = choice === "experimental" ? __KYNEX_ENGINE_VERSION_EXPERIMENTAL__ : __KYNEX_ENGINE_VERSION_ORIGINAL__;
+  return { choice, version, ExerciseTracker: m.ExerciseTracker, PoseSmoother: m.PoseSmoother, framingFor: m.framingFor, getExercise: m.getExercise };
 }
 
 /** The engine for one exercise run: chosen once when it starts, so switching mid-session changes nothing. */
@@ -63,3 +66,6 @@ export function useMotionEngine(): MotionEngine {
   const [engine] = useState(() => motionEngine(test));
   return engine;
 }
+
+/** The web app build that is running (commit, branch, build time), recorded with every result. */
+export const APP_BUILD: string = __KYNEX_APP_BUILD__;

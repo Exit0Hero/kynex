@@ -102,7 +102,8 @@ export function marksOf(e: ReportExercise, lang: Lang): Mark[] {
   return [...reps, ...holds];
 }
 
-export function SessionReportView({ report, lang, viewer }: { report: SessionReport; lang: Lang; viewer: "patient" | "doctor" }) {
+/** showCapture (test accounts only, Phase 1.8): one line per exercise with the engine, versions and tracking losses. */
+export function SessionReportView({ report, lang, viewer, showCapture = false }: { report: SessionReport; lang: Lang; viewer: "patient" | "doctor"; showCapture?: boolean }) {
   const st = SESSION_STATUS[report.status];
   const t = report.totals;
   return (
@@ -139,7 +140,7 @@ export function SessionReportView({ report, lang, viewer }: { report: SessionRep
         </p>
       )}
       {report.exercises.map((e) => (
-        <ExerciseResult key={e.id} e={e} lang={lang} viewer={viewer} />
+        <ExerciseResult key={e.id} e={e} lang={lang} viewer={viewer} showCapture={showCapture} />
       ))}
     </div>
   );
@@ -154,7 +155,7 @@ function Tile({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; viewer: "patient" | "doctor" }) {
+function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExercise; lang: Lang; viewer: "patient" | "doctor"; showCapture?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   const [showVideo, setShowVideo] = useState(false);
   const trackQ = useGetMotionTrack(e.id, { query: { queryKey: getGetMotionTrackQueryKey(e.id), enabled: e.hasTrack, staleTime: Infinity } });
@@ -253,6 +254,7 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
           <Def label={T.seen[lang]}>{e.visibleRatio !== null ? `${Math.round(e.visibleRatio * 100)}%` : "–"}</Def>
         </dl>
       )}
+      {showCapture && <CaptureLine e={e} />}
       {e.faults.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {e.faults.map((f) => (
@@ -476,5 +478,26 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Test accounts only (Phase 1.8): how this result was captured. Results saved before 6 Dec 2026 have no record. */
+function CaptureLine({ e }: { e: ReportExercise }) {
+  const c = e.capture;
+  const text = !c
+    ? "Capture details: not recorded (saved before engine logging)"
+    : [
+        `Engine: ${c.engine === null ? "none (manual)" : c.engine === "experimental" ? "Experimental" : "Original"}${c.engineVersion ? ` (${c.engineVersion})` : ""}`,
+        `Mode: ${e.mode}`,
+        c.trackingLosses !== null ? `Out of view: ${c.trackingLosses}× (${c.lostSeconds ?? 0} s)` : null,
+        c.cameraFallback ? `Camera failed: ${c.cameraFallback}` : null,
+        `Build: ${c.appBuild}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+  return (
+    <p className="break-words rounded-xl border border-dashed border-field px-3 py-2 text-[11px] text-ink-soft" data-capture={c?.engine ?? "none"}>
+      {text}
+    </p>
   );
 }

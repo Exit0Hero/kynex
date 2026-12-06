@@ -156,12 +156,24 @@ describe("M4 sessions and reports", () => {
       const reps = Array.from({ length: 10 }, (_, i) => rep(1 + Math.floor(i / 5), i * 3000, best - (i % 3), i === 4 ? ["heel-lift"] : []));
       const bad = { itemId: bridge!.id, exerciseSlug: "glute-bridge", mode: "camera", status: "done", setsDone: 2, repsFull: 10, repsPartial: 0, holdsDone: 0, best, quality: 95, feeling: "ok", reps, holds: [], faultCounts: { "heel-lift": 1 }, visibleRatio: 0.98, videoOnPhone: true, durationSeconds: 70, track: { ...track(5), frames: 6 } };
       assert.equal((await call("POST", `/sessions/${s.id}/exercises`, "patient1", bad)).status, 400, "a track shorter than it claims is refused");
-      await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", { ...bad, track: track(300) }));
+      // Phase 1.8: session 1 is saved the old way (no capture); session 2 records engine, versions and tracking losses.
+      const cap = { engine: "experimental", engineVersion: "@kynex/motion-experimental@0.1.0+abc1234", appBuild: "abc1234 dev 2026-12-06T10:00Z", trackingLosses: 2, lostSeconds: 3.4, cameraFallback: null };
+      if (n === 2) {
+        const wrong = { ...bad, track: track(300), capture: { ...cap, engine: "turbo" } };
+        assert.equal((await call("POST", `/sessions/${s.id}/exercises`, "patient1", wrong)).status, 400, "an unknown engine is refused");
+      }
+      await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", { ...bad, track: track(300), ...(n === 2 ? { capture: cap } : {}) }));
       await json(
         await call("POST", `/sessions/${s.id}/exercises`, "patient1", {
           itemId: plank!.id, exerciseSlug: "plank", mode: "manual", status: "done", setsDone: 2, repsFull: 0, repsPartial: 0, holdsDone: 2, best: null, quality: null,
           feeling: n === 2 ? "painful" : "hard", reps: [], holds: [], faultCounts: {}, visibleRatio: null, videoOnPhone: false, durationSeconds: 60, track: null,
-          ...(n === 2 ? { feedbackTags: ["not-counted", "too-hard"], feedbackNote: "  It missed my last hold.  " } : {}),
+          ...(n === 2
+            ? {
+                feedbackTags: ["not-counted", "too-hard"],
+                feedbackNote: "  It missed my last hold.  ",
+                capture: { engine: null, engineVersion: null, appBuild: "abc1234 dev 2026-12-06T10:00Z", trackingLosses: null, lostSeconds: null, cameraFallback: "Camera tracking stopped: test" },
+              }
+            : {}),
         }),
       );
       const report = api.FinishSessionResponse.parse(
@@ -184,6 +196,15 @@ describe("M4 sessions and reports", () => {
       assert.equal(b.faults[0]!.message.en, "Heels are lifting");
       assert.equal(b.hasTrack, true);
       assert.equal(b.previousBest, n === 1 ? null : 150);
+      const p = report.exercises.find((e) => e.exercise.slug === "plank")!;
+      if (n === 1) {
+        assert.equal(b.capture, null, "results saved without capture stay null (no guessed engine)");
+        assert.equal(p.capture, null);
+      } else {
+        assert.deepEqual(b.capture, cap);
+        assert.equal(p.capture!.engine, null);
+        assert.equal(p.capture!.cameraFallback, "Camera tracking stopped: test");
+      }
       ids[`session${n}`] = s.id;
       ids[`bridge${n}`] = b.id;
     }

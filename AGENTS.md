@@ -20,3 +20,10 @@ Rules for both:
 
 Run locally: `npx -y pnpm@10.20.0 install`, then `PORT=3000 DEMO_PASSWORD=<any> npx tsx artifacts/api-server/src/index.ts`
 (development mode; local database in `.local-db/`). Test patients sign in with mobile +91 99999 00001..3 and code 123456.
+
+## Database migrations (both agents)
+- Migrations live in `lib/db/migrations` and are numbered in order. Before adding one, fetch the fork and check the highest
+  number on `dev/kynex-integrated` and on open PR branches; take the next free number and name it in your commit message.
+- Only backward-compatible changes: new nullable columns or new tables, `ADD COLUMN IF NOT EXISTS`; never drop or rename a
+  column another area uses. Log each migration in `docs/DATABASE_SCHEMA.md`.
+- Taken: `0010_session_exercise_capture` (Claude, 6 Dec 2026: `session_exercises.capture`, which engine and build produced a result).

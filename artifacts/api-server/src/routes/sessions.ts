@@ -201,6 +201,8 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
         visibleRatio: input.visibleRatio,
         videoOnPhone: input.videoOnPhone,
         durationSeconds: input.durationSeconds,
+        // Phase 1.8: how it was captured (engine, build, tracking losses). Older app builds don't send it: stored as null.
+        capture: input.capture ?? null,
       })
       .returning({ id: sessionExercises.id });
     if (input.track) await tx.insert(motionTracks).values({ sessionExerciseId: row!.id, ...input.track });
