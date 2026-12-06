@@ -215,6 +215,13 @@ const FAULT_DEBOUNCE_MS = 400;
  */
 const PEAK_WINDOW = 0.08;
 const FAULT_REP_SHARE = 0.4;
+/** RepRule.restAdapt: a resting position = the metric stays within REST_STEADY units for REST_STEADY_MS. */
+const REST_STEADY_MS = 1000;
+const REST_STEADY = 8;
+/** Gap kept between the (shifted) start and return thresholds, progress units. */
+const REST_HYSTERESIS = 0.1;
+/** RepRule.restAdapt: going back down by this much (progress) after a top near rest ends the rep there. */
+const REST_REVERSAL = 0.2;
 /** Joints may drop out for this long (and this many frames) before tracking says it can't see them. */
 const HIDDEN_GRACE_MS = 350;
 const HIDDEN_GRACE_FRAMES = 8;
@@ -260,6 +267,13 @@ class SideMachine {
   holdBest = NaN;
   holdDoneThisSegment = false;
   best = NaN;
+  /** Learned resting progress (RepRule.restAdapt): 0 = rests at the definition's `rest`. */
+  restP = 0;
+  /** Recent progress samples, for detecting a steady resting position. */
+  recentP: { t: number; p: number }[] = [];
+  /** Lowest progress since the bottom of the current rep, and when (turning-point detection). */
+  troughP = Infinity;
+  troughT = 0;
   readonly side: Side;
 
   constructor(side: Side) {
@@ -275,6 +289,8 @@ class SideMachine {
     this.faultMs.clear();
     this.peakFaults.clear();
     this.secondary.clear();
+    this.troughP = Infinity;
+    this.troughT = 0;
   }
 
   /** Faults active right now (past the persistence gate). */
@@ -358,6 +374,7 @@ export class ExerciseTracker {
           partial: 0.5,
           minRepMs: 500,
           holdMs: 0,
+          restAdapt: 0,
           ...def.reps,
           ...options.overrides?.reps,
         }
@@ -633,13 +650,39 @@ export class ExerciseTracker {
     return (v - r.rest) / span;
   }
 
+  /**
+   * RepRule.restAdapt. Some metrics never read their nominal resting value for some people or pose
+   * models: on real front-view squat videos a visibly straight standing knee read 142-157 deg in 3D
+   * (rest 168), so the rep never "returned" and later reps were not counted at all. When the metric
+   * holds still near the top (1 s within 8 units, no further than restAdapt from `rest`), that value
+   * becomes the person's resting value for the start/return thresholds. A steadier, more extended
+   * rest moves it back. Depth targets are untouched.
+   */
+  private learnRest(m: SideMachine, t: number, p: number): void {
+    const r = this.repRule!;
+    const span = Math.abs(r.target - r.rest);
+    if (!r.restAdapt || span === 0) return;
+    const buf = m.recentP;
+    buf.push({ t, p });
+    while (buf.length && buf[0]!.t < t - REST_STEADY_MS) buf.shift();
+    if (t - buf[0]!.t < REST_STEADY_MS * 0.9) return;
+    let lo = Infinity, hi = -Infinity, sum = 0;
+    for (const x of buf) { lo = Math.min(lo, x.p); hi = Math.max(hi, x.p); sum += x.p; }
+    const maxP = r.restAdapt / span;
+    if ((hi - lo) * span > REST_STEADY || hi > r.exit + maxP) return;
+    m.restP = Math.max(0, Math.min(maxP, sum / buf.length));
+  }
+
   private stepReps(m: SideMachine, t: number, events: TrackerEvent[]): void {
     const r = this.repRule!;
     const v = m.value!;
     const p = this.progressOf(v);
     m.progress = p;
+    this.learnRest(m, t, p);
+    const exitP = r.exit + m.restP;
+    const enterP = Math.max(r.enter, exitP + REST_HYSTERESIS);
     if (m.phase === "rest") {
-      if (p >= r.enter) {
+      if (p >= enterP) {
         m.phase = "active";
         m.startT = t;
         m.resetRep();
@@ -659,43 +702,64 @@ export class ExerciseTracker {
       } else {
         m.atPeakSince = null;
       }
-      if (p <= r.exit) {
-        m.phase = "rest";
-        const dur = t - m.startT;
-        if (dur >= r.minRepMs && m.peakP >= r.partial) {
-          const reachedFull = m.peakP >= r.full;
-          const heldEnough = m.heldMs >= r.holdMs;
-          // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,
-          // means the rep is not counted ("not complete", do it again). Brief wobbles on the way don't.
-          const repFaults = new Set<string>();
-          for (const id of m.faultsInRep) {
-            if (m.peakFaults.has(id) || (m.faultMs.get(id) ?? 0) >= FAULT_REP_SHARE * dur) repFaults.add(id);
-          }
-          const faulty = repFaults.size > 0;
-          const full = reachedFull && heldEnough && !faulty;
-          const secondary: Record<string, number> = {};
-          for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
-          const rep: RepRecord = {
-            index: this.reps.length + 1,
-            side: this.def.laterality === "bilateral" ? null : m.side,
-            startMs: m.startT,
-            endMs: t,
-            peak: m.peakV,
-            progress: m.peakP,
-            full,
-            heldMs: m.heldMs,
-            faults: [...repFaults],
-            quality: qualityOf(repFaults, this.def.faults, full),
-            secondary,
-          };
-          this.reps.push(rep);
-          if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
-          if (full) events.push({ type: "rep", rep });
-          else events.push({ type: "partial", rep, cue: reachedFull && !faulty ? HOLD_CUE : PARTIAL_CUE });
+      if (r.restAdapt && m.peakP >= r.partial) {
+        // Continuous reps without a pause at the top: the person came back up to a top within the
+        // restAdapt band and is going down again, so that top ended the rep and starts the next.
+        const maxP = r.restAdapt / Math.abs(r.target - r.rest);
+        if (p < m.troughP) { m.troughP = p; m.troughT = t; }
+        if (m.troughP <= r.exit + maxP && p >= m.troughP + REST_REVERSAL) {
+          const top = m.troughT;
+          this.closeRep(m, top, events);
+          m.phase = "active";
+          m.startT = top;
+          m.peakP = p;
+          m.peakV = v;
+          return;
         }
-        m.resetRep();
+      }
+      if (p <= exitP) {
+        this.closeRep(m, t, events);
+        m.phase = "rest";
       }
     }
+  }
+
+  /** Ends the current rep at `t`: records it (full / partial) if it was long and deep enough. */
+  private closeRep(m: SideMachine, t: number, events: TrackerEvent[]): void {
+    const r = this.repRule!;
+    const dur = t - m.startT;
+    if (dur >= r.minRepMs && m.peakP >= r.partial) {
+      const reachedFull = m.peakP >= r.full;
+      const heldEnough = m.heldMs >= r.holdMs;
+      // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,
+      // means the rep is not counted ("not complete", do it again). Brief wobbles on the way don't.
+      const repFaults = new Set<string>();
+      for (const id of m.faultsInRep) {
+        if (m.peakFaults.has(id) || (m.faultMs.get(id) ?? 0) >= FAULT_REP_SHARE * dur) repFaults.add(id);
+      }
+      const faulty = repFaults.size > 0;
+      const full = reachedFull && heldEnough && !faulty;
+      const secondary: Record<string, number> = {};
+      for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
+      const rep: RepRecord = {
+        index: this.reps.length + 1,
+        side: this.def.laterality === "bilateral" ? null : m.side,
+        startMs: m.startT,
+        endMs: t,
+        peak: m.peakV,
+        progress: m.peakP,
+        full,
+        heldMs: m.heldMs,
+        faults: [...repFaults],
+        quality: qualityOf(repFaults, this.def.faults, full),
+        secondary,
+      };
+      this.reps.push(rep);
+      if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
+      if (full) events.push({ type: "rep", rep });
+      else events.push({ type: "partial", rep, cue: reachedFull && !faulty ? HOLD_CUE : PARTIAL_CUE });
+    }
+    m.resetRep();
   }
 
   /** Larger progress = better, regardless of whether the metric rises or falls. */
