@@ -29,8 +29,9 @@ function loadLandmarker(): Promise<PoseLandmarker> {
       return await make("CPU"); // older phones without usable graphics acceleration
     }
   })();
-  landmarker.catch(() => (landmarker = null));
-  return landmarker;
+  const pending = landmarker;
+  pending.catch(() => { if (landmarker === pending) landmarker = null; });
+  return pending;
 }
 
 let lastTs = 0;
@@ -97,20 +98,22 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: {
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error("This browser can't use the camera. Open Kynex in Chrome, Edge or Safari.");
         }
-        const [model, media] = await Promise.all([
-          loadLandmarker(),
-          navigator.mediaDevices.getUserMedia({
+        // Resolve the model before opening the camera: a failed module or model download
+        // must not leave a permission request or an unowned camera stream running.
+        const model = await loadLandmarker();
+        if (id !== run.current || !videoRef.current) return;
+        const media = await navigator.mediaDevices.getUserMedia({
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
             video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
             audio: false,
-          }),
-        ]);
+        });
         if (id !== run.current || !videoRef.current) {
           media.getTracks().forEach((t) => t.stop());
           return;
         }
         stream.current = media;
         await widestZoom(media);
+        if (id !== run.current || !videoRef.current) return;
         const video = videoRef.current;
         video.srcObject = media;
         video.muted = true;
@@ -121,12 +124,20 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: {
         setStatus("running");
         let lastVideoTime = -1;
         const tick = () => {
-          if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-            lastVideoTime = video.currentTime;
-            const raw = detect(model, video, performance.now());
-            onFrameRef.current(raw ? smoother.current.apply(raw) : null);
+          if (id !== run.current) return;
+          try {
+            if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+              lastVideoTime = video.currentTime;
+              const raw = detect(model, video, performance.now());
+              onFrameRef.current(raw ? smoother.current.apply(raw) : null);
+            }
+          } catch (e) {
+            stop();
+            setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
+            setStatus("error");
+            return;
           }
-          raf.current = requestAnimationFrame(tick);
+          if (id === run.current) raf.current = requestAnimationFrame(tick);
         };
         raf.current = requestAnimationFrame(tick);
       } catch (e) {
