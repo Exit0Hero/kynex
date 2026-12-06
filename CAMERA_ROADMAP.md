@@ -134,7 +134,7 @@ Redundant inference is confirmed but minor (6-7% of inferences). Fix 2.1 cuts th
 passes more of the phone's raw jitter (still p95 1.0% vs 0.4%), which matches the owner's "shaking". The desktop start-up
 freeze (2.3) was not seen on this phone (first inference 0.6 s). P3-1 remains open.
 
-### 2.4 Frame scheduling (approved 7 Dec 2026; implemented in cc1b198, awaiting physical S1-S7)
+### 2.4 Frame scheduling (approved 7 Dec 2026; implemented in cc1b198; **physical: not accepted, S3 81% and S4 6.0% missed**)
 Experimental engine only. Run the pose model once per new camera frame, driven by `requestVideoFrameCallback` (fallback:
 the current loop); never infer the same frame twice. Drawing, smoothing settings, counting rules and the Original path
 are unchanged. PHYSICAL acceptance on the owner's phone (5 s still + 8 squats per engine, same sitting):
@@ -180,3 +180,10 @@ Acceptance criteria for 2.5 (defined before implementation; PHYSICAL on the owne
 | W6 | Start-up | no main-thread block > 100 ms while the model loads and warms up | first run blocks 0.6 s (phone), 4-7 s (desktop) |
 | W7 | Safe fallback | forced worker failure (test switch) -> session continues on the main-thread path within 2 s, recorded | - |
 | W8 | Movement logic | same smoother and tracker inputs; owner's rep count checked (miscounts go to P3); Original engine unchanged | - |
+
+**7 Dec physical results** (docs/camera-evidence/2026-12-07_fix2.4_and_2.5_feasibility.md):
+- **2.4:** S1 met (0.0% duplicates), S2, S5 and S7 met; **S3 (81%) and S4 (6.0%) not met**; S6 awaits the owner's counts.
+- **2.5 feasibility:** the GPU worker works on the owner's phone. VideoFrame transfer costs 0.1 ms. The main thread holds a
+  steady 60 Hz (p95 16.8 ms, 0 gaps > 50 ms) including warm-up. Inference is not faster (29-37 ms) and capture-to-result
+  time is unchanged (45-50 ms). **2.5 is feasible; its benefit is responsiveness, not latency.** It awaits approval to
+  implement against W1-W8.
