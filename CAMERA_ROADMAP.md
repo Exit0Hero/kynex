@@ -126,3 +126,28 @@ inference, smoothing, main thread, rendering, video-overlay synchronisation) bef
 
 Order after 2.1: **2.2** side-view framing warning (lower body out of frame not warned side-on), then **2.3** start-up
 freeze (4-7 s first model run). One defect at a time.
+
+### Phone profile (7 Dec 2026, PHYSICAL, both engines): docs/camera-evidence/2026-12-07_phone_profile.md
+Dominant bottleneck on the phone: **synchronous MediaPipe inference on the main thread** (29 ms per frame, 84% of the main
+thread). The skeleton updates about 28 Hz with uneven gaps (p95 47 ms) and about 10% of camera frames are never inferred.
+Redundant inference is confirmed but minor (6-7% of inferences). Fix 2.1 cuts the smoothing delay (65 to 18 ms) but
+passes more of the phone's raw jitter (still p95 1.0% vs 0.4%), which matches the owner's "shaking". The desktop start-up
+freeze (2.3) was not seen on this phone (first inference 0.6 s). P3-1 remains open.
+
+### 2.4 Proposed: frame scheduling (awaiting owner approval; not implemented)
+Experimental engine only. Run the pose model once per new camera frame, driven by `requestVideoFrameCallback` (fallback:
+the current loop); never infer the same frame twice. Drawing, smoothing settings, counting rules and the Original path
+are unchanged. PHYSICAL acceptance on the owner's phone (5 s still + 8 squats per engine, same sitting):
+
+| # | Criterion | Threshold | Baseline (experimental) |
+|---|---|---|---|
+| S1 | Same frame inferred twice | <= 0.5% of inferences | 5.7% |
+| S2 | Camera frames never inferred | no worse (<= 10.5%) | 10.5% |
+| S3 | Main thread in inference | <= 80% | 84% |
+| S4 | Skeleton updates more than 50 ms apart | no worse (<= 3.9%) | 3.9% |
+| S5 | Capture to drawn median (browser proxy) | no more than 5 ms worse | 43 ms |
+| S6 | Counting | owner's count matches, or any miscount is recorded under P3 | 10 vs 11 (P3-1) |
+| S7 | Original engine | inferences per camera frame unchanged | 6.9% duplicates |
+
+Expected effect is small (about 5% of main-thread time). The dominant cost, main-thread inference, needs a separate
+change: candidate 2.5, inference in a Web Worker, to be proposed with its own criteria.
