@@ -17,6 +17,12 @@ export interface DiagFrame {
   /** [x, y] per KEYS landmark, normalised image coordinates: raw model output and the smoothed (drawn) values. */
   raw: number[] | null;
   drawnPts: number[] | null;
+  /** Stage timings (ms): pose smoothing (both smoothers), then counting + feedback + drawing (onFrame). */
+  smoothMs?: number;
+  onFrameMs?: number;
+  /** Capture time of the newest camera frame the video element had presented when drawing finished. */
+  shownCapture?: number | null;
+  presentedFrames?: number | null;
 }
 
 interface DiagRun {
@@ -27,6 +33,12 @@ interface DiagRun {
   videoSize: [number, number] | null;
   frames: DiagFrame[];
   events: { t: number; kind: string; value: unknown }[];
+  /** Every camera frame the video element presented (requestVideoFrameCallback): [now, captureTime, presentedFrames]. */
+  videoFrames: [number, number | null, number][];
+  /** Every animation-frame tick of the camera loop (render opportunities). */
+  ticks: number[];
+  /** Main-thread tasks over 50 ms: [start, duration]. */
+  longTasks: [number, number][];
 }
 
 const MAX_FRAMES = 20000;
@@ -45,7 +57,25 @@ const current = () => store().runs.at(-1);
 
 export function diagStart(engine: string) {
   if (!diagOn) return;
-  store().runs.push({ engine, startedAt: performance.now(), running: null, ua: navigator.userAgent, videoSize: null, frames: [], events: [] });
+  const run: DiagRun = { engine, startedAt: performance.now(), running: null, ua: navigator.userAgent, videoSize: null, frames: [], events: [], videoFrames: [], ticks: [], longTasks: [] };
+  store().runs.push(run);
+  try {
+    longTaskObserver?.disconnect();
+    longTaskObserver = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (run.longTasks.length < MAX_FRAMES) run.longTasks.push([e.startTime, e.duration]);
+    });
+    longTaskObserver.observe({ type: "longtask", buffered: false });
+  } catch {
+    /* long-task timing not available in this browser */
+  }
+}
+
+let longTaskObserver: PerformanceObserver | null = null;
+
+export function diagTick(t: number) {
+  if (!diagOn) return;
+  const r = current();
+  if (r && r.ticks.length < MAX_FRAMES * 3) r.ticks.push(t);
 }
 
 export function diagEvent(kind: string, value: unknown) {
@@ -58,7 +88,7 @@ export function diagEvent(kind: string, value: unknown) {
 
 /** Latest camera frame metadata, kept up to date with requestVideoFrameCallback where the browser has it. */
 export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) {
-  const meta = { mediaTime: -1, capture: null as number | null, source: null as DiagFrame["captureSource"] };
+  const meta = { mediaTime: -1, capture: null as number | null, source: null as DiagFrame["captureSource"], presented: null as number | null };
   if (!diagOn || !("requestVideoFrameCallback" in video)) return meta;
   const cb = (_now: number, m: VideoFrameCallbackMetadata) => {
     meta.mediaTime = m.mediaTime;
@@ -72,6 +102,9 @@ export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) 
       meta.capture = null;
       meta.source = null;
     }
+    meta.presented = m.presentedFrames;
+    const r = current();
+    if (r && r.videoFrames.length < MAX_FRAMES * 2) r.videoFrames.push([_now, meta.capture, m.presentedFrames]);
     if (alive()) video.requestVideoFrameCallback(cb);
   };
   video.requestVideoFrameCallback(cb);
@@ -88,6 +121,10 @@ export function diagFrame(f: {
   raw?: { x: number; y: number }[];
   drawn?: { x: number; y: number }[];
   video: HTMLVideoElement;
+  smoothMs?: number;
+  onFrameMs?: number;
+  shownCapture?: number | null;
+  presentedFrames?: number | null;
 }) {
   if (!diagOn) return;
   const r = current();
@@ -102,5 +139,9 @@ export function diagFrame(f: {
     pose: !!f.raw,
     raw: pick(f.raw),
     drawnPts: pick(f.drawn),
+    smoothMs: f.smoothMs,
+    onFrameMs: f.onFrameMs,
+    shownCapture: f.shownCapture,
+    presentedFrames: f.presentedFrames,
   });
 }

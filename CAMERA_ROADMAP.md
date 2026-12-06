@@ -9,7 +9,7 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 |---|---|---|
 | 1 | Engineering foundation: trusted HTTPS, session navigation, camera start, complete session on a phone | **complete** (6 Dec 2026, all criteria met with evidence) |
 | 2 | Reliable pose tracking | baseline measured; fix 2.1 attempt 2 **restored for controlled phone testing** (A1 not met, accepted limitation); next 2.2 side-view framing, 2.3 start-up freeze |
-| 3 | Accurate exercise recognition and rep counting | not started |
+| 3 | Accurate exercise recognition and rep counting | not started; open defect P3-1 (phone session 26da4862: 10 squats, 11 counted, experimental) |
 | 4 | Advanced biomechanics | not started |
 | 5 | TrueMotion-equivalent coaching | not started |
 | 6 | Clinical and commercial validation | not started |
@@ -114,11 +114,15 @@ the physical test shows a meaningful problem.
 
 | Physical check (2.1, owner's phone, experimental) | Status |
 |---|---|
-| Skeleton follows the body responsively (owner's view; in-app lag measurement) | pending |
-| Still tracking stable (in-app jitter while standing still) | pending |
-| Rep counting unaffected (owner's own count vs app) | pending |
-| Corrective feedback unaffected | pending |
-| Session completes and the report is saved | pending |
+| Skeleton follows the body responsively (owner's view; in-app lag measurement) | **failed**: owner saw noticeable lag or shaking (session 26da4862); in-app data lost (Chrome closed before reading) |
+| Still tracking stable (in-app jitter while standing still) | **failed** (owner: shaking); not measured |
+| Rep counting unaffected (owner's own count vs app) | 10 performed, 11 counted: Phase 3 defect P3-1 (the display filter does not feed counting) |
+| Corrective feedback unaffected | not exercised (no poor rep performed; none flagged) |
+| Session completes and the report is saved | met: completed, experimental +f4d03cb, build dd2e432, 11 full / 0 partial, 1 out-of-view episode 2.3 s |
+
+**Fix 2.1 did not pass physical acceptance (7 Dec 2026).** Desktop results do not carry over to the phone. Next: profile
+the real phone (Chrome USB debugging, both engines, same device) to find the dominant bottleneck (camera rate,
+inference, smoothing, main thread, rendering, video-overlay synchronisation) before any further change. No filter tuning.
 
 Order after 2.1: **2.2** side-view framing warning (lower body out of frame not warned side-on), then **2.3** start-up
 freeze (4-7 s first model run). One defect at a time.

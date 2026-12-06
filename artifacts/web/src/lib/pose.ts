@@ -1,11 +1,12 @@
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { diagEvent, diagFrame, diagOn, diagStart, watchVideoFrames } from "./camera-diag.ts";
+import { diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
 let landmarker: Promise<PoseLandmarker> | null = null;
+let delegate: "GPU" | "CPU" | null = null;
 
 /**
  * Loads Google's MediaPipe pose model once. Everything is served by Kynex itself
@@ -25,8 +26,11 @@ function loadLandmarker(): Promise<PoseLandmarker> {
         minTrackingConfidence: 0.5,
       });
     try {
-      return await make("GPU");
+      const m = await make("GPU");
+      delegate = "GPU";
+      return m;
     } catch {
+      delegate = "CPU";
       return await make("CPU"); // older phones without usable graphics acceleration
     }
   })();
@@ -132,10 +136,12 @@ export function useCamera(
         displaySmoother.current?.reset();
         setStatus("running");
         diagEvent("running", null);
+        diagEvent("delegate", delegate);
         const meta = watchVideoFrames(video, () => id === run.current);
         let lastVideoTime = -1;
         const tick = () => {
           if (id !== run.current) return;
+          if (diagOn) diagTick(performance.now());
           try {
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
               lastVideoTime = video.currentTime;
@@ -146,8 +152,14 @@ export function useCamera(
               const inferMs = performance.now() - t0;
               const smoothed = raw ? smoother.current.apply(raw) : null;
               const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
+              const t1 = performance.now();
               onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
-              if (diagOn) diagFrame({ start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video });
+              if (diagOn) {
+                diagFrame({
+                  start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+                  smoothMs: t1 - t0 - inferMs, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
+                });
+              }
             }
           } catch (e) {
             stop();
