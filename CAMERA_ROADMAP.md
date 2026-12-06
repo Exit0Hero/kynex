@@ -8,7 +8,7 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Engineering foundation: trusted HTTPS, session navigation, camera start, complete session on a phone | **complete** (6 Dec 2026, all criteria met with evidence) |
-| 2 | Reliable pose tracking | **baseline measured**; fix 2.1 approved, **2 attempts failed A1, reverted, awaiting review** |
+| 2 | Reliable pose tracking | baseline measured; fix 2.1 attempt 2 **restored for controlled phone testing** (A1 not met, accepted limitation); next 2.2 side-view framing, 2.3 start-up freeze |
 | 3 | Accurate exercise recognition and rep counting | not started |
 | 4 | Advanced biomechanics | not started |
 | 5 | TrueMotion-equivalent coaching | not started |
@@ -104,3 +104,21 @@ framing (lower body out of frame not warned), then the start-up freeze.
 **A1 measurement review (6 Dec 2026):** the F4 knee signal is strong. The frozen 5 ms-step estimator cannot separate 40 from 45 ms:
 refined lag 39.3-39.9 ms, 95% interval 36-44 ms. A1 stays not met (v1 unchanged). Measurement protocol v2 is proposed for future
 tests (1 ms refinement, confidence intervals, pass/fail/inconclusive). Evidence: docs/camera-evidence/2026-12-06_A1_measurement_review.md.
+
+**Decision (owner, 6 Dec 2026):** measurement protocol v2 approved **prospectively** (future tests only; historical results
+and criteria v1 unchanged). A1 is recorded as **not met under v1**; the refined estimate is inconclusive at the 40 ms limit
+(F4 knee 39.3-39.9 ms, 95% interval 36-44 ms). Attempt 2 restored in f4d03cb for **controlled physical testing of the
+experimental development build only**, as an accepted limitation, not a pass and not for production. If the physical test
+is satisfactory, 2.1 is provisionally accepted for the experimental development build only. No further 2.1 tuning unless
+the physical test shows a meaningful problem.
+
+| Physical check (2.1, owner's phone, experimental) | Status |
+|---|---|
+| Skeleton follows the body responsively (owner's view; in-app lag measurement) | pending |
+| Still tracking stable (in-app jitter while standing still) | pending |
+| Rep counting unaffected (owner's own count vs app) | pending |
+| Corrective feedback unaffected | pending |
+| Session completes and the report is saved | pending |
+
+Order after 2.1: **2.2** side-view framing warning (lower body out of frame not warned side-on), then **2.3** start-up
+freeze (4-7 s first model run). One defect at a time.
