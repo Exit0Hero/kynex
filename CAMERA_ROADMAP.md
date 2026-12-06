@@ -100,3 +100,7 @@ Rationale: 40 ms is about one camera frame at 30 fps; 8% of body height is about
 one case (F4 knees 45 ms, limit 40). Both reverted under the anti-loop rule; criteria unchanged; awaiting independent
 review. Evidence: docs/camera-evidence/2026-12-06_fix2.1_attempts.md. Next defects, after 2.1 is resolved: side-on
 framing (lower body out of frame not warned), then the start-up freeze.
+
+**A1 measurement review (6 Dec 2026):** the F4 knee signal is strong. The frozen 5 ms-step estimator cannot separate 40 from 45 ms:
+refined lag 39.3-39.9 ms, 95% interval 36-44 ms. A1 stays not met (v1 unchanged). Measurement protocol v2 is proposed for future
+tests (1 ms refinement, confidence intervals, pass/fail/inconclusive). Evidence: docs/camera-evidence/2026-12-06_A1_measurement_review.md.
