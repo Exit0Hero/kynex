@@ -187,3 +187,28 @@ Acceptance criteria for 2.5 (defined before implementation; PHYSICAL on the owne
   steady 60 Hz (p95 16.8 ms, 0 gaps > 50 ms) including warm-up. Inference is not faster (29-37 ms) and capture-to-result
   time is unchanged (45-50 ms). **2.5 is feasible; its benefit is responsiveness, not latency.** It awaits approval to
   implement against W1-W8.
+
+### 2.5 Implemented (80fb3a3): pose model in a Web Worker, experimental engine only
+Approved 7 Dec against W1-W8. 2.4's per-camera-frame scheduling is kept as the worker's frame source; 2.4's standalone
+verdict stays **not accepted**. Original engine, lib/motion, exercise definitions and smoothing are unchanged.
+- Worker start order: GPU worker (OffscreenCanvas), then CPU worker, then the existing main-thread model.
+- One frame in flight; frames that arrive while the worker is busy are skipped (recorded as `stale`), never queued.
+- Each frame is sent as a VideoFrame (ImageBitmap fallback) and closed in the worker. Timestamps are strictly increasing.
+- Timeouts: 15 s for the first frame, 2 s after that. A failure or timeout drops the worker, records `worker-failed` and
+  loads the main-thread model; the session continues. The shared worker is freed 30 s after the camera stops.
+- Test switch for test devices only: localStorage `kynex-pose-worker` = off | fail-init | fail-after:N.
+
+**Integration tests (RECORDED VIDEO, desktop, muted; not acceptance evidence):**
+
+| Test | Result |
+|---|---|
+| T1 start-up + tracking | worker-gpu; 0 frames analysed twice; 6 reps counted |
+| T2 failure mid-session (fail-after:150) | main-thread model within 0.93 s; counting continued |
+| T3 start-up failure (fail-init) | main-thread path from the start |
+| T4 camera switch (back, stop, front) | worker reused; restart 0.21 s; first inference 26 ms |
+| T6 Original engine | unchanged scheduling and main-thread model |
+
+Not yet tested: 20 back-to-back camera starts, a real (not forced) worker failure, other devices.
+**Pending: PHYSICAL W1-W8** on the owner's phone at the 30 fps camera setting, then squat, shoulder flexion and shoulder
+abduction sessions before 2.2 and 2.3. Test plan for the phone's test patient: squat 15, shoulder flexion 10, shoulder
+abduction 10 (set through the clinician plan API, dev build only).
