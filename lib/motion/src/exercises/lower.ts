@@ -71,7 +71,9 @@ export const squat: ExerciseDefinition = {
     unit: "deg",
     compute: (f) => mean(joint(f, "left", "Hip", "Knee", "Ankle"), joint(f, "right", "Hip", "Knee", "Ankle")),
   },
-  reps: { rest: 168, target: 100, minRepMs: 900 },
+  // restAdapt: a straight standing knee read 142-157 deg in 3D on real front-view squat videos
+  // (Mendeley CC BY 4.0, CDC public domain), so without it reps stopped being counted (see RepRule).
+  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20 },
   faults: [
     {
       id: "knee-valgus",
