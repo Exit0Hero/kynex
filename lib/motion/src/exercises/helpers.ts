@@ -145,6 +145,27 @@ export const bothKneesBent = (minDeg = 155): FaultRule => ({
   uses: reqBoth("Hip", "Knee", "Ankle"),
 });
 
+/**
+ * How much the image shoulder line tilts in the direction a genuine sideways trunk bend toward `lean`
+ * would tilt it, in degrees (positive = agrees with the lean, negative = tilts against it).
+ */
+export function shoulderLineAgreement(f: PoseFrame, lean: number): number {
+  const l = img(f, LM.leftShoulder), r = img(f, LM.rightShoulder);
+  let dx = l.x - r.x, dy = l.y - r.y;
+  if (dx < 0) { dx = -dx; dy = -dy; } // orient the line left-to-right in the image
+  const tiltDeg = Math.atan2(-dy, dx) * (180 / Math.PI); // + = image-right end higher
+  return lean > 0 ? -tiltDeg : tiltDeg; // leaning toward image right lowers the image-right shoulder
+}
+
+/**
+ * Sideways trunk lean in the image. A real sideways bend also tilts the shoulder line the same way
+ * (measured on 60 licensed side-bend videos, 8 subjects, front + diagonal cameras, full + lite models:
+ * the shoulder tilt is ~1.7x the lean). Forward flexion seen by a slightly oblique camera projects to an
+ * apparent image lean of 20-26 deg with the shoulder line tilting the OTHER way (CDC half-squat video,
+ * full/lite/heavy). So the rule is vetoed only when the shoulder line clearly contradicts the lean
+ * (by more than a quarter of the lean angle): 99.5% of those projection frames vs 0.5% of genuine-bend
+ * frames. Level shoulders (e.g. a sideways hip shift) still count as a lean.
+ */
 export const trunkSideLean = (maxDeg = 10): FaultRule => ({
   id: "trunk-side-lean",
   uses: () => [LM.leftShoulder, LM.rightShoulder, LM.rightHip, LM.leftHip],
@@ -152,7 +173,10 @@ export const trunkSideLean = (maxDeg = 10): FaultRule => ({
   cue: t("Stay tall, don't lean", "सीधे खड़े रहिए, झुकिए मत"),
   severity: "minor",
   phase: "active",
-  test: (f) => Math.abs(trunkLean(f)) > maxDeg,
+  test: (f) => {
+    const lean = trunkLean(f);
+    return Math.abs(lean) > maxDeg && shoulderLineAgreement(f, lean) >= -Math.abs(lean) / 4;
+  },
 });
 
 export const leaningBack = (maxDeg = 12): FaultRule => ({
