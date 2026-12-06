@@ -72,7 +72,6 @@ export interface CameraDiagnostics {
   height: number;
 }
 
-
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
