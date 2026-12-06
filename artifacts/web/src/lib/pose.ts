@@ -114,6 +114,7 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: {
           return;
         }
         stream.current = media;
+        diagEvent("stream", null);
         await widestZoom(media);
         if (id !== run.current || !videoRef.current) return;
         const video = videoRef.current;

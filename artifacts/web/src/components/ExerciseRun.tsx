@@ -325,6 +325,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         if (lostSince.current !== null) {
           lostMs.current += now - lostSince.current;
           lostSince.current = null;
+          diagEvent("lost", false);
         }
         lastSeen.current = now;
         track.current.add(frame);
@@ -411,6 +412,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         if (lostSince.current === null) {
           lostSince.current = lastSeen.current;
           lostCount.current++;
+          diagEvent("lost", true);
         }
         coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
         setSeen(false);
