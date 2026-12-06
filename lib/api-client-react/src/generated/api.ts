@@ -2023,6 +2023,392 @@ export interface Overview {
   recent: ActivityItem[];
 }
 
+export type AiStatusProvider = typeof AiStatusProvider[keyof typeof AiStatusProvider];
+
+
+export const AiStatusProvider = {
+  mock: 'mock',
+  openai: 'openai',
+  anthropic: 'anthropic',
+  none: 'none',
+} as const;
+
+export type AiStatusKnowledge = {
+  total: number;
+  /** Only approved documents can be cited to patients. */
+  approved: number;
+};
+
+export interface AiStatus {
+  /** Always true when reachable; the route 503s when the feature is off. */
+  enabled: boolean;
+  provider: AiStatusProvider;
+  providerConfigured: boolean;
+  /** Emergency region */
+  language: string;
+  knowledge: AiStatusKnowledge;
+}
+
+export type AiConversationListConversationsItemKind = typeof AiConversationListConversationsItemKind[keyof typeof AiConversationListConversationsItemKind];
+
+
+export const AiConversationListConversationsItemKind = {
+  chat: 'chat',
+  flareup: 'flareup',
+} as const;
+
+export type AiConversationListConversationsItem = {
+  id: string;
+  kind: AiConversationListConversationsItemKind;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export interface AiConversationList {
+  conversations: AiConversationListConversationsItem[];
+}
+
+export type AiCreateConversationKind = typeof AiCreateConversationKind[keyof typeof AiCreateConversationKind];
+
+
+export const AiCreateConversationKind = {
+  chat: 'chat',
+  flareup: 'flareup',
+} as const;
+
+export interface AiCreateConversation {
+  kind: AiCreateConversationKind;
+  /** @maxLength 80 */
+  title?: string;
+}
+
+export interface AiConversationCreated {
+  conversationId: string;
+}
+
+export interface AiMessageInput {
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  text: string;
+}
+
+export interface AiFlareupInput {
+  /**
+     * What happened
+     * @minLength 1
+     * @maxLength 4000
+     */
+  text: string;
+}
+
+export type AiMessageRole = typeof AiMessageRole[keyof typeof AiMessageRole];
+
+
+export const AiMessageRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export type AiSourceEvidenceQuality = typeof AiSourceEvidenceQuality[keyof typeof AiSourceEvidenceQuality];
+
+
+export const AiSourceEvidenceQuality = {
+  high: 'high',
+  moderate: 'moderate',
+  low: 'low',
+  'expert-consensus': 'expert-consensus',
+  'kynex-authored': 'kynex-authored',
+} as const;
+
+export interface AiSource {
+  documentId: string;
+  title: string;
+  /** kynex, nice, apta... */
+  source: string;
+  /** @nullable */
+  url: string | null;
+  evidenceQuality: AiSourceEvidenceQuality;
+}
+
+export interface AiMessage {
+  id: string;
+  role: AiMessageRole;
+  content: string;
+  sources: AiSource[];
+  provider: string;
+  createdAt: string;
+}
+
+export interface AiConversation {
+  messages: AiMessage[];
+}
+
+/**
+ * Chosen by the deterministic triage
+ */
+export type AiSafetyRoute = typeof AiSafetyRoute[keyof typeof AiSafetyRoute];
+
+
+export const AiSafetyRoute = {
+  standard: 'standard',
+  urgent: 'urgent',
+  emergency: 'emergency',
+  blocked: 'blocked',
+} as const;
+
+export interface AiSafety {
+  /** Chosen by the deterministic triage */
+  route: AiSafetyRoute;
+  /** Rule ids that matched */
+  flags: string[];
+  /** @nullable */
+  escalationId?: string | null;
+  /** True only when the clinician feed accepted the write. */
+  escalationDelivered?: boolean;
+}
+
+/**
+ * Set when the model was not used.
+ * @nullable
+ */
+export type AiChatResultDegraded = typeof AiChatResultDegraded[keyof typeof AiChatResultDegraded] | null;
+
+
+export const AiChatResultDegraded = {
+  'fixed-safety-reply': 'fixed-safety-reply',
+  'provider-unavailable': 'provider-unavailable',
+} as const;
+
+export interface AiChatResult {
+  messageId: string;
+  conversationId: string;
+  reply: string;
+  /** mock, openai, anthropic or rules (fixed safety reply). */
+  provider: string;
+  model: string;
+  safety: AiSafety;
+  sources: AiSource[];
+  /**
+     * Set when the model was not used.
+     * @nullable
+     */
+  degraded?: AiChatResultDegraded;
+}
+
+/**
+ * @nullable
+ */
+export type AiFlareupResultDegraded = typeof AiFlareupResultDegraded[keyof typeof AiFlareupResultDegraded] | null;
+
+
+export const AiFlareupResultDegraded = {
+  'fixed-safety-reply': 'fixed-safety-reply',
+  'provider-unavailable': 'provider-unavailable',
+} as const;
+
+export interface AiFlareupResult {
+  conversationId: string;
+  reply: string;
+  safety: AiSafety;
+  sources: AiSource[];
+  /** @nullable */
+  degraded?: AiFlareupResultDegraded;
+}
+
+export interface AiDeleted {
+  deleted: boolean;
+  /** How many rows were erased */
+  count?: number;
+}
+
+export type AiMemoryListMemoriesItemLayer = typeof AiMemoryListMemoriesItemLayer[keyof typeof AiMemoryListMemoriesItemLayer];
+
+
+export const AiMemoryListMemoriesItemLayer = {
+  working: 'working',
+  episodic: 'episodic',
+  knowledge: 'knowledge',
+  preference: 'preference',
+  clinical: 'clinical',
+  timeline: 'timeline',
+} as const;
+
+export type AiMemoryListMemoriesItemVerification = typeof AiMemoryListMemoriesItemVerification[keyof typeof AiMemoryListMemoriesItemVerification];
+
+
+export const AiMemoryListMemoriesItemVerification = {
+  'patient-stated': 'patient-stated',
+  observed: 'observed',
+  'clinician-confirmed': 'clinician-confirmed',
+  derived: 'derived',
+} as const;
+
+export type AiMemoryListMemoriesItemSource = typeof AiMemoryListMemoriesItemSource[keyof typeof AiMemoryListMemoriesItemSource];
+
+
+export const AiMemoryListMemoriesItemSource = {
+  'patient-message': 'patient-message',
+  session: 'session',
+  'symptom-report': 'symptom-report',
+  plan: 'plan',
+  'clinician-note': 'clinician-note',
+  activity: 'activity',
+  derived: 'derived',
+  system: 'system',
+} as const;
+
+export type AiMemoryListMemoriesItem = {
+  id: string;
+  layer: AiMemoryListMemoriesItemLayer;
+  kind: string;
+  text: string;
+  verification: AiMemoryListMemoriesItemVerification;
+  source: AiMemoryListMemoriesItemSource;
+  occurredAt: string;
+  recordedAt: string;
+};
+
+export interface AiMemoryList {
+  memories: AiMemoryListMemoriesItem[];
+}
+
+export type AiRecoveryEventsItemVerification = typeof AiRecoveryEventsItemVerification[keyof typeof AiRecoveryEventsItemVerification];
+
+
+export const AiRecoveryEventsItemVerification = {
+  'patient-stated': 'patient-stated',
+  observed: 'observed',
+  'clinician-confirmed': 'clinician-confirmed',
+  derived: 'derived',
+} as const;
+
+export type AiRecoveryEventsItem = {
+  id: string;
+  kind: string;
+  text: string;
+  verification: AiRecoveryEventsItemVerification;
+  source: string;
+  at: string;
+};
+
+export interface AiRecovery {
+  /** Plain-language summary from recorded numbers; empty when no model is configured. */
+  summary: string;
+  events: AiRecoveryEventsItem[];
+}
+
+export type AiEscalationListEscalationsItemTrigger = typeof AiEscalationListEscalationsItemTrigger[keyof typeof AiEscalationListEscalationsItemTrigger];
+
+
+export const AiEscalationListEscalationsItemTrigger = {
+  emergency: 'emergency',
+  'red-flag': 'red-flag',
+  'severe-distress': 'severe-distress',
+  'flare-up': 'flare-up',
+  'unsafe-request': 'unsafe-request',
+  'sustained-disengagement': 'sustained-disengagement',
+} as const;
+
+export type AiEscalationListEscalationsItemSeverity = typeof AiEscalationListEscalationsItemSeverity[keyof typeof AiEscalationListEscalationsItemSeverity];
+
+
+export const AiEscalationListEscalationsItemSeverity = {
+  emergency: 'emergency',
+  urgent: 'urgent',
+  soon: 'soon',
+  info: 'info',
+} as const;
+
+/**
+ * Honest: delivered only when the clinician feed accepted the write.
+ */
+export type AiEscalationListEscalationsItemStatus = typeof AiEscalationListEscalationsItemStatus[keyof typeof AiEscalationListEscalationsItemStatus];
+
+
+export const AiEscalationListEscalationsItemStatus = {
+  created: 'created',
+  delivered: 'delivered',
+  failed: 'failed',
+  acknowledged: 'acknowledged',
+} as const;
+
+export type AiEscalationListEscalationsItem = {
+  id: string;
+  patientId: string;
+  trigger: AiEscalationListEscalationsItemTrigger;
+  severity: AiEscalationListEscalationsItemSeverity;
+  summary: string;
+  /** Honest: delivered only when the clinician feed accepted the write. */
+  status: AiEscalationListEscalationsItemStatus;
+  /** @nullable */
+  error: string | null;
+  createdAt: string;
+  /** @nullable */
+  acknowledgedAt: string | null;
+};
+
+export interface AiEscalationList {
+  escalations: AiEscalationListEscalationsItem[];
+}
+
+export interface AiAcknowledged {
+  acknowledged: boolean;
+}
+
+export type AiPatientSummaryPainTrendDirection = typeof AiPatientSummaryPainTrendDirection[keyof typeof AiPatientSummaryPainTrendDirection];
+
+
+export const AiPatientSummaryPainTrendDirection = {
+  improving: 'improving',
+  worsening: 'worsening',
+  mixed: 'mixed',
+  steady: 'steady',
+  unknown: 'unknown',
+} as const;
+
+export type AiPatientSummaryPainTrend = {
+  direction: AiPatientSummaryPainTrendDirection;
+  points: number;
+  /** @nullable */
+  first: number | null;
+  /** @nullable */
+  last: number | null;
+};
+
+export type AiPatientSummaryLastSession = {
+  day: string;
+  status: string;
+  /** @nullable */
+  painBefore: number | null;
+  /** @nullable */
+  painAfter: number | null;
+} | null;
+
+export type AiPatientSummaryRecentEscalationsItem = {
+  id: string;
+  trigger: string;
+  severity: string;
+  summary: string;
+  status: string;
+  createdAt: string;
+};
+
+export interface AiPatientSummary {
+  patientId: string;
+  generatedAt: string;
+  /** @nullable */
+  adherencePercent: number | null;
+  painTrend: AiPatientSummaryPainTrend;
+  lastSession: AiPatientSummaryLastSession;
+  openConcerns: string[];
+  recentEscalations: AiPatientSummaryRecentEscalationsItem[];
+  /** The briefing prose; empty when no model is configured (the facts above still stand alone). */
+  prose: string;
+}
+
 /**
  * Not found (or not yours to see).
  */
@@ -2052,6 +2438,11 @@ export type NotAllowedResponse = Error;
  * No exercise with that name.
  */
 export type NoSuchExerciseResponse = Error;
+
+/**
+ * The care assistant is switched off (AI_CARE_ENABLED) or has no model provider configured.
+ */
+export type AiUnavailableResponse = Error;
 
 export type GetSlotsParams = {
   visitTypeId: string;
@@ -2092,6 +2483,11 @@ export const ListActivityArea = {
   note: 'note',
   feedback: 'feedback',
 } as const;
+
+export type GetAiRecoveryParams = {
+  /** hi for Hindi, anything else for English. */
+  lang?: string;
+};
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -9216,6 +9612,1798 @@ export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getAiStatusResponse200 = {
+  data: AiStatus
+  status: 200
+}
+
+export type getAiStatusResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getAiStatusResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type getAiStatusResponseSuccess = (getAiStatusResponse200) & {
+  headers: Headers;
+};
+export type getAiStatusResponseError = (getAiStatusResponse401 | getAiStatusResponse503) & {
+  headers: Headers;
+};
+
+export type getAiStatusResponse = (getAiStatusResponseSuccess | getAiStatusResponseError)
+
+export const getGetAiStatusUrl = () => {
+
+
+
+
+  return `/api/ai/status`
+}
+
+/**
+ * @summary Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists.
+ */
+export const getAiStatus = async ( options?: RequestInit): Promise<getAiStatusResponse> => {
+
+  const res = await fetch(getGetAiStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAiStatusResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAiStatusResponse
+}
+
+
+
+
+
+export const getGetAiStatusQueryKey = () => {
+    return [
+    `/api/ai/status`
+    ] as const;
+    }
+
+
+export const getGetAiStatusQueryOptions = <TData = Awaited<ReturnType<typeof getAiStatus>>, TError = SignedOutResponse | AiUnavailableResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiStatus>>> = ({ signal }) => getAiStatus({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAiStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getAiStatus>>>
+export type GetAiStatusQueryError = SignedOutResponse | AiUnavailableResponse
+
+
+/** @summary Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists. */
+export function useGetAiStatus<TData = Awaited<ReturnType<typeof getAiStatus>>, TError = SignedOutResponse | AiUnavailableResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getAiStatus>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists. */
+export function useGetAiStatus<TData = Awaited<ReturnType<typeof getAiStatus>>, TError = SignedOutResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getAiStatus>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists. */
+export function useGetAiStatus<TData = Awaited<ReturnType<typeof getAiStatus>>, TError = SignedOutResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists. */
+export function useGetAiStatus<TData = Awaited<ReturnType<typeof getAiStatus>>, TError = SignedOutResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAiStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listAiConversationsResponse200 = {
+  data: AiConversationList
+  status: 200
+}
+
+export type listAiConversationsResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type listAiConversationsResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type listAiConversationsResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type listAiConversationsResponseSuccess = (listAiConversationsResponse200) & {
+  headers: Headers;
+};
+export type listAiConversationsResponseError = (listAiConversationsResponse401 | listAiConversationsResponse403 | listAiConversationsResponse503) & {
+  headers: Headers;
+};
+
+export type listAiConversationsResponse = (listAiConversationsResponseSuccess | listAiConversationsResponseError)
+
+export const getListAiConversationsUrl = () => {
+
+
+
+
+  return `/api/ai/conversations`
+}
+
+/**
+ * @summary The patient's own conversations with the assistant, newest first.
+ */
+export const listAiConversations = async ( options?: RequestInit): Promise<listAiConversationsResponse> => {
+
+  const res = await fetch(getListAiConversationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAiConversationsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAiConversationsResponse
+}
+
+
+
+
+
+export const getListAiConversationsQueryKey = () => {
+    return [
+    `/api/ai/conversations`
+    ] as const;
+    }
+
+
+export const getListAiConversationsQueryOptions = <TData = Awaited<ReturnType<typeof listAiConversations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiConversations>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAiConversationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiConversations>>> = ({ signal }) => listAiConversations({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAiConversations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAiConversationsQueryResult = NonNullable<Awaited<ReturnType<typeof listAiConversations>>>
+export type ListAiConversationsQueryError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse
+
+
+/** @summary The patient's own conversations with the assistant, newest first. */
+export function useListAiConversations<TData = Awaited<ReturnType<typeof listAiConversations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiConversations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiConversations>>,
+          TError,
+          Awaited<ReturnType<typeof listAiConversations>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's own conversations with the assistant, newest first. */
+export function useListAiConversations<TData = Awaited<ReturnType<typeof listAiConversations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiConversations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiConversations>>,
+          TError,
+          Awaited<ReturnType<typeof listAiConversations>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's own conversations with the assistant, newest first. */
+export function useListAiConversations<TData = Awaited<ReturnType<typeof listAiConversations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiConversations>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's own conversations with the assistant, newest first. */
+export function useListAiConversations<TData = Awaited<ReturnType<typeof listAiConversations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiConversations>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAiConversationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type createAiConversationResponse201 = {
+  data: AiConversationCreated
+  status: 201
+}
+
+export type createAiConversationResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type createAiConversationResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type createAiConversationResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type createAiConversationResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type createAiConversationResponseSuccess = (createAiConversationResponse201) & {
+  headers: Headers;
+};
+export type createAiConversationResponseError = (createAiConversationResponse400 | createAiConversationResponse401 | createAiConversationResponse403 | createAiConversationResponse503) & {
+  headers: Headers;
+};
+
+export type createAiConversationResponse = (createAiConversationResponseSuccess | createAiConversationResponseError)
+
+export const getCreateAiConversationUrl = () => {
+
+
+
+
+  return `/api/ai/conversations`
+}
+
+/**
+ * @summary Start a conversation (a plain chat thread, or a flare-up workflow).
+ */
+export const createAiConversation = async (aiCreateConversation: AiCreateConversation, options?: RequestInit): Promise<createAiConversationResponse> => {
+
+  const res = await fetch(getCreateAiConversationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aiCreateConversation)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createAiConversationResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createAiConversationResponse
+}
+
+
+
+
+
+export const getCreateAiConversationMutationKey = () => ['createAiConversation'] as const;
+
+export const getCreateAiConversationMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAiConversation>>, TError,CreateAiConversationMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof createAiConversation>>, TError,CreateAiConversationMutationVariables, TContext> => {
+
+const mutationKey = getCreateAiConversationMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAiConversation>>, CreateAiConversationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAiConversation(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAiConversationMutationResult = NonNullable<Awaited<ReturnType<typeof createAiConversation>>>
+    export type CreateAiConversationMutationBody = AiCreateConversation
+    export type CreateAiConversationMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | AiUnavailableResponse
+    export type CreateAiConversationMutationVariables = {data: AiCreateConversation}
+
+    /** @summary Start a conversation (a plain chat thread, or a flare-up workflow). */
+export const useCreateAiConversation = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAiConversation>>, TError,CreateAiConversationMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAiConversation>>,
+        TError,
+        CreateAiConversationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAiConversationMutationOptions(options), queryClient);
+    }
+
+export type getAiConversationResponse200 = {
+  data: AiConversation
+  status: 200
+}
+
+export type getAiConversationResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getAiConversationResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getAiConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAiConversationResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type getAiConversationResponseSuccess = (getAiConversationResponse200) & {
+  headers: Headers;
+};
+export type getAiConversationResponseError = (getAiConversationResponse401 | getAiConversationResponse403 | getAiConversationResponse404 | getAiConversationResponse503) & {
+  headers: Headers;
+};
+
+export type getAiConversationResponse = (getAiConversationResponseSuccess | getAiConversationResponseError)
+
+export const getGetAiConversationUrl = (conversationId: string,) => {
+
+
+
+
+  return `/api/ai/conversations/${conversationId}`
+}
+
+/**
+ * @summary Every message in one conversation (the patient's own; staff for their patients).
+ */
+export const getAiConversation = async (conversationId: string, options?: RequestInit): Promise<getAiConversationResponse> => {
+
+  const res = await fetch(getGetAiConversationUrl(conversationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAiConversationResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAiConversationResponse
+}
+
+
+
+
+
+export const getGetAiConversationQueryKey = (conversationId: string,) => {
+    return [
+    `/api/ai/conversations/${conversationId}`
+    ] as const;
+    }
+
+
+export const getGetAiConversationQueryOptions = <TData = Awaited<ReturnType<typeof getAiConversation>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiConversation>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiConversationQueryKey(conversationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiConversation>>> = ({ signal }) => getAiConversation(conversationId, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: conversationId !== null && conversationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiConversation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAiConversationQueryResult = NonNullable<Awaited<ReturnType<typeof getAiConversation>>>
+export type GetAiConversationQueryError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse
+
+
+/** @summary Every message in one conversation (the patient's own; staff for their patients). */
+export function useGetAiConversation<TData = Awaited<ReturnType<typeof getAiConversation>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ conversationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiConversation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getAiConversation>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Every message in one conversation (the patient's own; staff for their patients). */
+export function useGetAiConversation<TData = Awaited<ReturnType<typeof getAiConversation>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiConversation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getAiConversation>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Every message in one conversation (the patient's own; staff for their patients). */
+export function useGetAiConversation<TData = Awaited<ReturnType<typeof getAiConversation>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiConversation>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Every message in one conversation (the patient's own; staff for their patients). */
+export function useGetAiConversation<TData = Awaited<ReturnType<typeof getAiConversation>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ conversationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiConversation>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAiConversationQueryOptions(conversationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type deleteAiConversationResponse200 = {
+  data: AiDeleted
+  status: 200
+}
+
+export type deleteAiConversationResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type deleteAiConversationResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type deleteAiConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteAiConversationResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type deleteAiConversationResponseSuccess = (deleteAiConversationResponse200) & {
+  headers: Headers;
+};
+export type deleteAiConversationResponseError = (deleteAiConversationResponse401 | deleteAiConversationResponse403 | deleteAiConversationResponse404 | deleteAiConversationResponse503) & {
+  headers: Headers;
+};
+
+export type deleteAiConversationResponse = (deleteAiConversationResponseSuccess | deleteAiConversationResponseError)
+
+export const getDeleteAiConversationUrl = (conversationId: string,) => {
+
+
+
+
+  return `/api/ai/conversations/${conversationId}`
+}
+
+/**
+ * @summary Delete a conversation. The patient may only delete their own.
+ */
+export const deleteAiConversation = async (conversationId: string, options?: RequestInit): Promise<deleteAiConversationResponse> => {
+
+  const res = await fetch(getDeleteAiConversationUrl(conversationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteAiConversationResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as deleteAiConversationResponse
+}
+
+
+
+
+
+export const getDeleteAiConversationMutationKey = () => ['deleteAiConversation'] as const;
+
+export const getDeleteAiConversationMutationOptions = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAiConversation>>, TError,DeleteAiConversationMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAiConversation>>, TError,DeleteAiConversationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAiConversationMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAiConversation>>, DeleteAiConversationMutationVariables> = (props) => {
+          const {conversationId} = props ?? {};
+
+          return  deleteAiConversation(conversationId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAiConversationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAiConversation>>>
+
+    export type DeleteAiConversationMutationError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse
+    export type DeleteAiConversationMutationVariables = {conversationId: string}
+
+    /** @summary Delete a conversation. The patient may only delete their own. */
+export const useDeleteAiConversation = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAiConversation>>, TError,DeleteAiConversationMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAiConversation>>,
+        TError,
+        DeleteAiConversationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAiConversationMutationOptions(options), queryClient);
+    }
+
+export type sendAiMessageResponse200 = {
+  data: AiChatResult
+  status: 200
+}
+
+export type sendAiMessageResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type sendAiMessageResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type sendAiMessageResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type sendAiMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type sendAiMessageResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type sendAiMessageResponseSuccess = (sendAiMessageResponse200) & {
+  headers: Headers;
+};
+export type sendAiMessageResponseError = (sendAiMessageResponse400 | sendAiMessageResponse401 | sendAiMessageResponse403 | sendAiMessageResponse404 | sendAiMessageResponse503) & {
+  headers: Headers;
+};
+
+export type sendAiMessageResponse = (sendAiMessageResponseSuccess | sendAiMessageResponseError)
+
+export const getSendAiMessageUrl = (conversationId: string,) => {
+
+
+
+
+  return `/api/ai/conversations/${conversationId}/messages`
+}
+
+/**
+ * @summary Send one patient message through the safety triage, context, model and audit. Returns the assistant reply and the safety decision.
+ */
+export const sendAiMessage = async (conversationId: string,
+    aiMessageInput: AiMessageInput, options?: RequestInit): Promise<sendAiMessageResponse> => {
+
+  const res = await fetch(getSendAiMessageUrl(conversationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aiMessageInput)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: sendAiMessageResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as sendAiMessageResponse
+}
+
+
+
+
+
+export const getSendAiMessageMutationKey = () => ['sendAiMessage'] as const;
+
+export const getSendAiMessageMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAiMessage>>, TError,SendAiMessageMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof sendAiMessage>>, TError,SendAiMessageMutationVariables, TContext> => {
+
+const mutationKey = getSendAiMessageMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendAiMessage>>, SendAiMessageMutationVariables> = (props) => {
+          const {conversationId,data} = props ?? {};
+
+          return  sendAiMessage(conversationId,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendAiMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendAiMessage>>>
+    export type SendAiMessageMutationBody = AiMessageInput
+    export type SendAiMessageMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse
+    export type SendAiMessageMutationVariables = {conversationId: string;data: AiMessageInput}
+
+    /** @summary Send one patient message through the safety triage, context, model and audit. Returns the assistant reply and the safety decision. */
+export const useSendAiMessage = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAiMessage>>, TError,SendAiMessageMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendAiMessage>>,
+        TError,
+        SendAiMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendAiMessageMutationOptions(options), queryClient);
+    }
+
+export type createAiFlareupResponse200 = {
+  data: AiFlareupResult
+  status: 200
+}
+
+export type createAiFlareupResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type createAiFlareupResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type createAiFlareupResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type createAiFlareupResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type createAiFlareupResponseSuccess = (createAiFlareupResponse200) & {
+  headers: Headers;
+};
+export type createAiFlareupResponseError = (createAiFlareupResponse400 | createAiFlareupResponse401 | createAiFlareupResponse403 | createAiFlareupResponse503) & {
+  headers: Headers;
+};
+
+export type createAiFlareupResponse = (createAiFlareupResponseSuccess | createAiFlareupResponseError)
+
+export const getCreateAiFlareupUrl = () => {
+
+
+
+
+  return `/api/ai/flareups`
+}
+
+/**
+ * @summary The flare-up workflow: the patient describes a pain flare-up, the assistant gathers details, shares an approved resource and raises a summary for the care team.
+ */
+export const createAiFlareup = async (aiFlareupInput: AiFlareupInput, options?: RequestInit): Promise<createAiFlareupResponse> => {
+
+  const res = await fetch(getCreateAiFlareupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aiFlareupInput)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createAiFlareupResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createAiFlareupResponse
+}
+
+
+
+
+
+export const getCreateAiFlareupMutationKey = () => ['createAiFlareup'] as const;
+
+export const getCreateAiFlareupMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAiFlareup>>, TError,CreateAiFlareupMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof createAiFlareup>>, TError,CreateAiFlareupMutationVariables, TContext> => {
+
+const mutationKey = getCreateAiFlareupMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAiFlareup>>, CreateAiFlareupMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAiFlareup(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAiFlareupMutationResult = NonNullable<Awaited<ReturnType<typeof createAiFlareup>>>
+    export type CreateAiFlareupMutationBody = AiFlareupInput
+    export type CreateAiFlareupMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | AiUnavailableResponse
+    export type CreateAiFlareupMutationVariables = {data: AiFlareupInput}
+
+    /** @summary The flare-up workflow: the patient describes a pain flare-up, the assistant gathers details, shares an approved resource and raises a summary for the care team. */
+export const useCreateAiFlareup = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAiFlareup>>, TError,CreateAiFlareupMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAiFlareup>>,
+        TError,
+        CreateAiFlareupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAiFlareupMutationOptions(options), queryClient);
+    }
+
+export type listAiMemoriesResponse200 = {
+  data: AiMemoryList
+  status: 200
+}
+
+export type listAiMemoriesResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type listAiMemoriesResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type listAiMemoriesResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type listAiMemoriesResponseSuccess = (listAiMemoriesResponse200) & {
+  headers: Headers;
+};
+export type listAiMemoriesResponseError = (listAiMemoriesResponse401 | listAiMemoriesResponse403 | listAiMemoriesResponse503) & {
+  headers: Headers;
+};
+
+export type listAiMemoriesResponse = (listAiMemoriesResponseSuccess | listAiMemoriesResponseError)
+
+export const getListAiMemoriesUrl = () => {
+
+
+
+
+  return `/api/ai/memories`
+}
+
+/**
+ * @summary Everything the assistant remembers about the patient, each row with its source and verification status.
+ */
+export const listAiMemories = async ( options?: RequestInit): Promise<listAiMemoriesResponse> => {
+
+  const res = await fetch(getListAiMemoriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAiMemoriesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAiMemoriesResponse
+}
+
+
+
+
+
+export const getListAiMemoriesQueryKey = () => {
+    return [
+    `/api/ai/memories`
+    ] as const;
+    }
+
+
+export const getListAiMemoriesQueryOptions = <TData = Awaited<ReturnType<typeof listAiMemories>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiMemories>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAiMemoriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiMemories>>> = ({ signal }) => listAiMemories({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAiMemories>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAiMemoriesQueryResult = NonNullable<Awaited<ReturnType<typeof listAiMemories>>>
+export type ListAiMemoriesQueryError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse
+
+
+/** @summary Everything the assistant remembers about the patient, each row with its source and verification status. */
+export function useListAiMemories<TData = Awaited<ReturnType<typeof listAiMemories>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiMemories>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiMemories>>,
+          TError,
+          Awaited<ReturnType<typeof listAiMemories>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Everything the assistant remembers about the patient, each row with its source and verification status. */
+export function useListAiMemories<TData = Awaited<ReturnType<typeof listAiMemories>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiMemories>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiMemories>>,
+          TError,
+          Awaited<ReturnType<typeof listAiMemories>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Everything the assistant remembers about the patient, each row with its source and verification status. */
+export function useListAiMemories<TData = Awaited<ReturnType<typeof listAiMemories>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiMemories>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Everything the assistant remembers about the patient, each row with its source and verification status. */
+export function useListAiMemories<TData = Awaited<ReturnType<typeof listAiMemories>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiMemories>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAiMemoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type deleteAiMemoriesResponse200 = {
+  data: AiDeleted
+  status: 200
+}
+
+export type deleteAiMemoriesResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type deleteAiMemoriesResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type deleteAiMemoriesResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type deleteAiMemoriesResponseSuccess = (deleteAiMemoriesResponse200) & {
+  headers: Headers;
+};
+export type deleteAiMemoriesResponseError = (deleteAiMemoriesResponse401 | deleteAiMemoriesResponse403 | deleteAiMemoriesResponse503) & {
+  headers: Headers;
+};
+
+export type deleteAiMemoriesResponse = (deleteAiMemoriesResponseSuccess | deleteAiMemoriesResponseError)
+
+export const getDeleteAiMemoriesUrl = () => {
+
+
+
+
+  return `/api/ai/memories`
+}
+
+/**
+ * @summary Erase everything the assistant remembers about the patient (the patient's own request only).
+ */
+export const deleteAiMemories = async ( options?: RequestInit): Promise<deleteAiMemoriesResponse> => {
+
+  const res = await fetch(getDeleteAiMemoriesUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteAiMemoriesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as deleteAiMemoriesResponse
+}
+
+
+
+
+
+export const getDeleteAiMemoriesMutationKey = () => ['deleteAiMemories'] as const;
+
+export const getDeleteAiMemoriesMutationOptions = <TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAiMemories>>, TError,void, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAiMemories>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteAiMemoriesMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAiMemories>>, void> = () => {
+
+
+          return  deleteAiMemories(fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAiMemoriesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAiMemories>>>
+
+    export type DeleteAiMemoriesMutationError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse
+
+
+    /** @summary Erase everything the assistant remembers about the patient (the patient's own request only). */
+export const useDeleteAiMemories = <TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAiMemories>>, TError,void, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAiMemories>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteAiMemoriesMutationOptions(options), queryClient);
+    }
+
+export type getAiRecoveryResponse200 = {
+  data: AiRecovery
+  status: 200
+}
+
+export type getAiRecoveryResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getAiRecoveryResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getAiRecoveryResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type getAiRecoveryResponseSuccess = (getAiRecoveryResponse200) & {
+  headers: Headers;
+};
+export type getAiRecoveryResponseError = (getAiRecoveryResponse401 | getAiRecoveryResponse403 | getAiRecoveryResponse503) & {
+  headers: Headers;
+};
+
+export type getAiRecoveryResponse = (getAiRecoveryResponseSuccess | getAiRecoveryResponseError)
+
+export const getGetAiRecoveryUrl = (params?: GetAiRecoveryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/ai/recovery?${stringifiedParams}` : `/api/ai/recovery`
+}
+
+/**
+ * @summary The patient's recovery summary in plain language, plus the timeline of recorded events.
+ */
+export const getAiRecovery = async (params?: GetAiRecoveryParams, options?: RequestInit): Promise<getAiRecoveryResponse> => {
+
+  const res = await fetch(getGetAiRecoveryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAiRecoveryResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAiRecoveryResponse
+}
+
+
+
+
+
+export const getGetAiRecoveryQueryKey = (params?: GetAiRecoveryParams,) => {
+    return [
+    `/api/ai/recovery`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAiRecoveryQueryOptions = <TData = Awaited<ReturnType<typeof getAiRecovery>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(params?: GetAiRecoveryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiRecovery>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiRecoveryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiRecovery>>> = ({ signal }) => getAiRecovery(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiRecovery>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAiRecoveryQueryResult = NonNullable<Awaited<ReturnType<typeof getAiRecovery>>>
+export type GetAiRecoveryQueryError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse
+
+
+/** @summary The patient's recovery summary in plain language, plus the timeline of recorded events. */
+export function useGetAiRecovery<TData = Awaited<ReturnType<typeof getAiRecovery>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+ params: undefined |  GetAiRecoveryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiRecovery>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiRecovery>>,
+          TError,
+          Awaited<ReturnType<typeof getAiRecovery>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's recovery summary in plain language, plus the timeline of recorded events. */
+export function useGetAiRecovery<TData = Awaited<ReturnType<typeof getAiRecovery>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+ params?: GetAiRecoveryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiRecovery>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiRecovery>>,
+          TError,
+          Awaited<ReturnType<typeof getAiRecovery>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's recovery summary in plain language, plus the timeline of recorded events. */
+export function useGetAiRecovery<TData = Awaited<ReturnType<typeof getAiRecovery>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+ params?: GetAiRecoveryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiRecovery>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's recovery summary in plain language, plus the timeline of recorded events. */
+export function useGetAiRecovery<TData = Awaited<ReturnType<typeof getAiRecovery>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+ params?: GetAiRecoveryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiRecovery>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAiRecoveryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listAiEscalationsResponse200 = {
+  data: AiEscalationList
+  status: 200
+}
+
+export type listAiEscalationsResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type listAiEscalationsResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type listAiEscalationsResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type listAiEscalationsResponseSuccess = (listAiEscalationsResponse200) & {
+  headers: Headers;
+};
+export type listAiEscalationsResponseError = (listAiEscalationsResponse401 | listAiEscalationsResponse403 | listAiEscalationsResponse503) & {
+  headers: Headers;
+};
+
+export type listAiEscalationsResponse = (listAiEscalationsResponseSuccess | listAiEscalationsResponseError)
+
+export const getListAiEscalationsUrl = () => {
+
+
+
+
+  return `/api/ai/escalations`
+}
+
+/**
+ * @summary Safety escalations raised for this clinic, newest first, with honest delivery status.
+ */
+export const listAiEscalations = async ( options?: RequestInit): Promise<listAiEscalationsResponse> => {
+
+  const res = await fetch(getListAiEscalationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAiEscalationsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAiEscalationsResponse
+}
+
+
+
+
+
+export const getListAiEscalationsQueryKey = () => {
+    return [
+    `/api/ai/escalations`
+    ] as const;
+    }
+
+
+export const getListAiEscalationsQueryOptions = <TData = Awaited<ReturnType<typeof listAiEscalations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiEscalations>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAiEscalationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiEscalations>>> = ({ signal }) => listAiEscalations({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAiEscalations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAiEscalationsQueryResult = NonNullable<Awaited<ReturnType<typeof listAiEscalations>>>
+export type ListAiEscalationsQueryError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse
+
+
+/** @summary Safety escalations raised for this clinic, newest first, with honest delivery status. */
+export function useListAiEscalations<TData = Awaited<ReturnType<typeof listAiEscalations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiEscalations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiEscalations>>,
+          TError,
+          Awaited<ReturnType<typeof listAiEscalations>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Safety escalations raised for this clinic, newest first, with honest delivery status. */
+export function useListAiEscalations<TData = Awaited<ReturnType<typeof listAiEscalations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiEscalations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiEscalations>>,
+          TError,
+          Awaited<ReturnType<typeof listAiEscalations>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Safety escalations raised for this clinic, newest first, with honest delivery status. */
+export function useListAiEscalations<TData = Awaited<ReturnType<typeof listAiEscalations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiEscalations>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Safety escalations raised for this clinic, newest first, with honest delivery status. */
+export function useListAiEscalations<TData = Awaited<ReturnType<typeof listAiEscalations>>, TError = SignedOutResponse | NotAllowedResponse | AiUnavailableResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiEscalations>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAiEscalationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type acknowledgeAiEscalationResponse200 = {
+  data: AiAcknowledged
+  status: 200
+}
+
+export type acknowledgeAiEscalationResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type acknowledgeAiEscalationResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type acknowledgeAiEscalationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type acknowledgeAiEscalationResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type acknowledgeAiEscalationResponseSuccess = (acknowledgeAiEscalationResponse200) & {
+  headers: Headers;
+};
+export type acknowledgeAiEscalationResponseError = (acknowledgeAiEscalationResponse401 | acknowledgeAiEscalationResponse403 | acknowledgeAiEscalationResponse404 | acknowledgeAiEscalationResponse503) & {
+  headers: Headers;
+};
+
+export type acknowledgeAiEscalationResponse = (acknowledgeAiEscalationResponseSuccess | acknowledgeAiEscalationResponseError)
+
+export const getAcknowledgeAiEscalationUrl = (escalationId: string,) => {
+
+
+
+
+  return `/api/ai/escalations/${escalationId}/acknowledge`
+}
+
+/**
+ * @summary A clinician marks an escalation as read.
+ */
+export const acknowledgeAiEscalation = async (escalationId: string, options?: RequestInit): Promise<acknowledgeAiEscalationResponse> => {
+
+  const res = await fetch(getAcknowledgeAiEscalationUrl(escalationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: acknowledgeAiEscalationResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as acknowledgeAiEscalationResponse
+}
+
+
+
+
+
+export const getAcknowledgeAiEscalationMutationKey = () => ['acknowledgeAiEscalation'] as const;
+
+export const getAcknowledgeAiEscalationMutationOptions = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAiEscalation>>, TError,AcknowledgeAiEscalationMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAiEscalation>>, TError,AcknowledgeAiEscalationMutationVariables, TContext> => {
+
+const mutationKey = getAcknowledgeAiEscalationMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acknowledgeAiEscalation>>, AcknowledgeAiEscalationMutationVariables> = (props) => {
+          const {escalationId} = props ?? {};
+
+          return  acknowledgeAiEscalation(escalationId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcknowledgeAiEscalationMutationResult = NonNullable<Awaited<ReturnType<typeof acknowledgeAiEscalation>>>
+
+    export type AcknowledgeAiEscalationMutationError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse
+    export type AcknowledgeAiEscalationMutationVariables = {escalationId: string}
+
+    /** @summary A clinician marks an escalation as read. */
+export const useAcknowledgeAiEscalation = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAiEscalation>>, TError,AcknowledgeAiEscalationMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acknowledgeAiEscalation>>,
+        TError,
+        AcknowledgeAiEscalationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcknowledgeAiEscalationMutationOptions(options), queryClient);
+    }
+
+export type getAiPatientSummaryResponse200 = {
+  data: AiPatientSummary
+  status: 200
+}
+
+export type getAiPatientSummaryResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getAiPatientSummaryResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getAiPatientSummaryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAiPatientSummaryResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type getAiPatientSummaryResponseSuccess = (getAiPatientSummaryResponse200) & {
+  headers: Headers;
+};
+export type getAiPatientSummaryResponseError = (getAiPatientSummaryResponse401 | getAiPatientSummaryResponse403 | getAiPatientSummaryResponse404 | getAiPatientSummaryResponse503) & {
+  headers: Headers;
+};
+
+export type getAiPatientSummaryResponse = (getAiPatientSummaryResponseSuccess | getAiPatientSummaryResponseError)
+
+export const getGetAiPatientSummaryUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/ai/patients/${patientId}/summary`
+}
+
+/**
+ * @summary The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate.
+ */
+export const getAiPatientSummary = async (patientId: string, options?: RequestInit): Promise<getAiPatientSummaryResponse> => {
+
+  const res = await fetch(getGetAiPatientSummaryUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAiPatientSummaryResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAiPatientSummaryResponse
+}
+
+
+
+
+
+export const getGetAiPatientSummaryQueryKey = (patientId: string,) => {
+    return [
+    `/api/ai/patients/${patientId}/summary`
+    ] as const;
+    }
+
+
+export const getGetAiPatientSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getAiPatientSummary>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiPatientSummary>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiPatientSummaryQueryKey(patientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiPatientSummary>>> = ({ signal }) => getAiPatientSummary(patientId, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: patientId !== null && patientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiPatientSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAiPatientSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getAiPatientSummary>>>
+export type GetAiPatientSummaryQueryError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse
+
+
+/** @summary The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate. */
+export function useGetAiPatientSummary<TData = Awaited<ReturnType<typeof getAiPatientSummary>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiPatientSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiPatientSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getAiPatientSummary>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate. */
+export function useGetAiPatientSummary<TData = Awaited<ReturnType<typeof getAiPatientSummary>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiPatientSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiPatientSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getAiPatientSummary>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate. */
+export function useGetAiPatientSummary<TData = Awaited<ReturnType<typeof getAiPatientSummary>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiPatientSummary>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate. */
+export function useGetAiPatientSummary<TData = Awaited<ReturnType<typeof getAiPatientSummary>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiPatientSummary>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAiPatientSummaryQueryOptions(patientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listAiPatientConversationsResponse200 = {
+  data: AiConversationList
+  status: 200
+}
+
+export type listAiPatientConversationsResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type listAiPatientConversationsResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type listAiPatientConversationsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listAiPatientConversationsResponse503 = {
+  data: AiUnavailableResponse
+  status: 503
+}
+
+export type listAiPatientConversationsResponseSuccess = (listAiPatientConversationsResponse200) & {
+  headers: Headers;
+};
+export type listAiPatientConversationsResponseError = (listAiPatientConversationsResponse401 | listAiPatientConversationsResponse403 | listAiPatientConversationsResponse404 | listAiPatientConversationsResponse503) & {
+  headers: Headers;
+};
+
+export type listAiPatientConversationsResponse = (listAiPatientConversationsResponseSuccess | listAiPatientConversationsResponseError)
+
+export const getListAiPatientConversationsUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/ai/patients/${patientId}/conversations`
+}
+
+/**
+ * @summary One patient's conversations, for the clinician's read-only view.
+ */
+export const listAiPatientConversations = async (patientId: string, options?: RequestInit): Promise<listAiPatientConversationsResponse> => {
+
+  const res = await fetch(getListAiPatientConversationsUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAiPatientConversationsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAiPatientConversationsResponse
+}
+
+
+
+
+
+export const getListAiPatientConversationsQueryKey = (patientId: string,) => {
+    return [
+    `/api/ai/patients/${patientId}/conversations`
+    ] as const;
+    }
+
+
+export const getListAiPatientConversationsQueryOptions = <TData = Awaited<ReturnType<typeof listAiPatientConversations>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiPatientConversations>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAiPatientConversationsQueryKey(patientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiPatientConversations>>> = ({ signal }) => listAiPatientConversations(patientId, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: patientId !== null && patientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAiPatientConversations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAiPatientConversationsQueryResult = NonNullable<Awaited<ReturnType<typeof listAiPatientConversations>>>
+export type ListAiPatientConversationsQueryError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse
+
+
+/** @summary One patient's conversations, for the clinician's read-only view. */
+export function useListAiPatientConversations<TData = Awaited<ReturnType<typeof listAiPatientConversations>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiPatientConversations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiPatientConversations>>,
+          TError,
+          Awaited<ReturnType<typeof listAiPatientConversations>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary One patient's conversations, for the clinician's read-only view. */
+export function useListAiPatientConversations<TData = Awaited<ReturnType<typeof listAiPatientConversations>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiPatientConversations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiPatientConversations>>,
+          TError,
+          Awaited<ReturnType<typeof listAiPatientConversations>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary One patient's conversations, for the clinician's read-only view. */
+export function useListAiPatientConversations<TData = Awaited<ReturnType<typeof listAiPatientConversations>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiPatientConversations>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary One patient's conversations, for the clinician's read-only view. */
+export function useListAiPatientConversations<TData = Awaited<ReturnType<typeof listAiPatientConversations>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse | AiUnavailableResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiPatientConversations>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAiPatientConversationsQueryOptions(patientId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

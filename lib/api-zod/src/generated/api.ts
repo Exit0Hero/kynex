@@ -3061,3 +3061,286 @@ export const ListActivityResponse = zod.object({
   "appointmentId": zod.uuid().nullable()
 }))
 })
+
+
+/**
+ * @summary Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists.
+ */
+export const GetAiStatusResponse = zod.object({
+  "enabled": zod.boolean().describe('Always true when reachable; the route 503s when the feature is off.'),
+  "provider": zod.enum(['mock', 'openai', 'anthropic', 'none']),
+  "providerConfigured": zod.boolean(),
+  "language": zod.string().describe('Emergency region'),
+  "knowledge": zod.object({
+  "total": zod.int(),
+  "approved": zod.int().describe('Only approved documents can be cited to patients.')
+})
+})
+
+
+/**
+ * @summary The patient's own conversations with the assistant, newest first.
+ */
+export const ListAiConversationsResponse = zod.object({
+  "conversations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.enum(['chat', 'flareup']),
+  "title": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary Start a conversation (a plain chat thread, or a flare-up workflow).
+ */
+export const createAiConversationBodyTitleMax = 80;
+
+
+
+export const CreateAiConversationBody = zod.object({
+  "kind": zod.enum(['chat', 'flareup']),
+  "title": zod.string().max(createAiConversationBodyTitleMax).optional()
+})
+
+export const CreateAiConversationResponse = zod.object({
+  "conversationId": zod.uuid()
+})
+
+
+/**
+ * @summary Every message in one conversation (the patient's own; staff for their patients).
+ */
+export const GetAiConversationParams = zod.object({
+  "conversationId": zod.uuid()
+})
+
+export const GetAiConversationResponse = zod.object({
+  "messages": zod.array(zod.object({
+  "id": zod.uuid(),
+  "role": zod.enum(['user', 'assistant']),
+  "content": zod.string(),
+  "sources": zod.array(zod.object({
+  "documentId": zod.uuid(),
+  "title": zod.string(),
+  "source": zod.string().describe('kynex, nice, apta...'),
+  "url": zod.string().nullable(),
+  "evidenceQuality": zod.enum(['high', 'moderate', 'low', 'expert-consensus', 'kynex-authored'])
+})),
+  "provider": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary Delete a conversation. The patient may only delete their own.
+ */
+export const DeleteAiConversationParams = zod.object({
+  "conversationId": zod.uuid()
+})
+
+export const DeleteAiConversationResponse = zod.object({
+  "deleted": zod.boolean(),
+  "count": zod.int().optional().describe('How many rows were erased')
+})
+
+
+/**
+ * @summary Send one patient message through the safety triage, context, model and audit. Returns the assistant reply and the safety decision.
+ */
+export const SendAiMessageParams = zod.object({
+  "conversationId": zod.uuid()
+})
+
+export const sendAiMessageBodyTextMax = 4000;
+
+
+
+export const SendAiMessageBody = zod.object({
+  "text": zod.string().min(1).max(sendAiMessageBodyTextMax)
+})
+
+export const SendAiMessageResponse = zod.object({
+  "messageId": zod.uuid(),
+  "conversationId": zod.uuid(),
+  "reply": zod.string(),
+  "provider": zod.string().describe('mock, openai, anthropic or rules (fixed safety reply).'),
+  "model": zod.string(),
+  "safety": zod.object({
+  "route": zod.enum(['standard', 'urgent', 'emergency', 'blocked']).describe('Chosen by the deterministic triage'),
+  "flags": zod.array(zod.string()).describe('Rule ids that matched'),
+  "escalationId": zod.uuid().nullish(),
+  "escalationDelivered": zod.boolean().optional().describe('True only when the clinician feed accepted the write.')
+}),
+  "sources": zod.array(zod.object({
+  "documentId": zod.uuid(),
+  "title": zod.string(),
+  "source": zod.string().describe('kynex, nice, apta...'),
+  "url": zod.string().nullable(),
+  "evidenceQuality": zod.enum(['high', 'moderate', 'low', 'expert-consensus', 'kynex-authored'])
+})),
+  "degraded": zod.union([zod.literal('fixed-safety-reply'),zod.literal('provider-unavailable'),zod.literal(null)]).nullish().describe('Set when the model was not used.')
+})
+
+
+/**
+ * @summary The flare-up workflow: the patient describes a pain flare-up, the assistant gathers details, shares an approved resource and raises a summary for the care team.
+ */
+export const createAiFlareupBodyTextMax = 4000;
+
+
+
+export const CreateAiFlareupBody = zod.object({
+  "text": zod.string().min(1).max(createAiFlareupBodyTextMax).describe('What happened')
+})
+
+export const CreateAiFlareupResponse = zod.object({
+  "conversationId": zod.uuid(),
+  "reply": zod.string(),
+  "safety": zod.object({
+  "route": zod.enum(['standard', 'urgent', 'emergency', 'blocked']).describe('Chosen by the deterministic triage'),
+  "flags": zod.array(zod.string()).describe('Rule ids that matched'),
+  "escalationId": zod.uuid().nullish(),
+  "escalationDelivered": zod.boolean().optional().describe('True only when the clinician feed accepted the write.')
+}),
+  "sources": zod.array(zod.object({
+  "documentId": zod.uuid(),
+  "title": zod.string(),
+  "source": zod.string().describe('kynex, nice, apta...'),
+  "url": zod.string().nullable(),
+  "evidenceQuality": zod.enum(['high', 'moderate', 'low', 'expert-consensus', 'kynex-authored'])
+})),
+  "degraded": zod.union([zod.literal('fixed-safety-reply'),zod.literal('provider-unavailable'),zod.literal(null)]).nullish()
+})
+
+
+/**
+ * @summary Everything the assistant remembers about the patient, each row with its source and verification status.
+ */
+export const ListAiMemoriesResponse = zod.object({
+  "memories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "layer": zod.enum(['working', 'episodic', 'knowledge', 'preference', 'clinical', 'timeline']),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "verification": zod.enum(['patient-stated', 'observed', 'clinician-confirmed', 'derived']),
+  "source": zod.enum(['patient-message', 'session', 'symptom-report', 'plan', 'clinician-note', 'activity', 'derived', 'system']),
+  "occurredAt": zod.iso.datetime({"offset":true}),
+  "recordedAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary Erase everything the assistant remembers about the patient (the patient's own request only).
+ */
+export const DeleteAiMemoriesResponse = zod.object({
+  "deleted": zod.boolean(),
+  "count": zod.int().optional().describe('How many rows were erased')
+})
+
+
+/**
+ * @summary The patient's recovery summary in plain language, plus the timeline of recorded events.
+ */
+export const GetAiRecoveryQueryParams = zod.object({
+  "lang": zod.string().optional().describe('hi for Hindi, anything else for English.')
+})
+
+export const GetAiRecoveryResponse = zod.object({
+  "summary": zod.string().describe('Plain-language summary from recorded numbers; empty when no model is configured.'),
+  "events": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "verification": zod.enum(['patient-stated', 'observed', 'clinician-confirmed', 'derived']),
+  "source": zod.string(),
+  "at": zod.iso.date()
+}))
+})
+
+
+/**
+ * @summary Safety escalations raised for this clinic, newest first, with honest delivery status.
+ */
+export const ListAiEscalationsResponse = zod.object({
+  "escalations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "patientId": zod.uuid(),
+  "trigger": zod.enum(['emergency', 'red-flag', 'severe-distress', 'flare-up', 'unsafe-request', 'sustained-disengagement']),
+  "severity": zod.enum(['emergency', 'urgent', 'soon', 'info']),
+  "summary": zod.string(),
+  "status": zod.enum(['created', 'delivered', 'failed', 'acknowledged']).describe('Honest: delivered only when the clinician feed accepted the write.'),
+  "error": zod.string().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "acknowledgedAt": zod.iso.datetime({"offset":true}).nullable()
+}))
+})
+
+
+/**
+ * @summary A clinician marks an escalation as read.
+ */
+export const AcknowledgeAiEscalationParams = zod.object({
+  "escalationId": zod.uuid()
+})
+
+export const AcknowledgeAiEscalationResponse = zod.object({
+  "acknowledged": zod.boolean()
+})
+
+
+/**
+ * @summary The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate.
+ */
+export const GetAiPatientSummaryParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const GetAiPatientSummaryResponse = zod.object({
+  "patientId": zod.uuid(),
+  "generatedAt": zod.iso.datetime({"offset":true}),
+  "adherencePercent": zod.int().nullable(),
+  "painTrend": zod.object({
+  "direction": zod.enum(['improving', 'worsening', 'mixed', 'steady', 'unknown']),
+  "points": zod.int(),
+  "first": zod.number().nullable(),
+  "last": zod.number().nullable()
+}),
+  "lastSession": zod.union([zod.object({
+  "day": zod.string(),
+  "status": zod.string(),
+  "painBefore": zod.int().nullable(),
+  "painAfter": zod.int().nullable()
+}),zod.null()]),
+  "openConcerns": zod.array(zod.string()),
+  "recentEscalations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "trigger": zod.string(),
+  "severity": zod.string(),
+  "summary": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "prose": zod.string().describe('The briefing prose; empty when no model is configured (the facts above still stand alone).')
+})
+
+
+/**
+ * @summary One patient's conversations, for the clinician's read-only view.
+ */
+export const ListAiPatientConversationsParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const ListAiPatientConversationsResponse = zod.object({
+  "conversations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.enum(['chat', 'flareup']),
+  "title": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true})
+}))
+})

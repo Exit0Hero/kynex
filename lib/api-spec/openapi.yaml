@@ -974,6 +974,163 @@ paths:
         "400": {$ref: "#/components/responses/Invalid"}
         "401": {$ref: "#/components/responses/SignedOut"}
         "403": {$ref: "#/components/responses/NotAllowed"}
+  # ---------------------------------------------------------------- cognitive care AI
+  /ai/status:
+    get:
+      operationId: getAiStatus
+      summary: Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists.
+      tags: [ai]
+      responses:
+        "200": {description: Status, content: {application/json: {schema: {$ref: "#/components/schemas/AiStatus"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/conversations:
+    get:
+      operationId: listAiConversations
+      summary: The patient's own conversations with the assistant, newest first.
+      tags: [ai]
+      responses:
+        "200": {description: Conversations, content: {application/json: {schema: {$ref: "#/components/schemas/AiConversationList"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+    post:
+      operationId: createAiConversation
+      summary: Start a conversation (a plain chat thread, or a flare-up workflow).
+      tags: [ai]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/AiCreateConversation"}}}}
+      responses:
+        "201": {description: Created, content: {application/json: {schema: {$ref: "#/components/schemas/AiConversationCreated"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/conversations/{conversationId}:
+    get:
+      operationId: getAiConversation
+      summary: Every message in one conversation (the patient's own; staff for their patients).
+      tags: [ai]
+      parameters: [{$ref: "#/components/parameters/ConversationId"}]
+      responses:
+        "200": {description: Messages, content: {application/json: {schema: {$ref: "#/components/schemas/AiConversation"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+    delete:
+      operationId: deleteAiConversation
+      summary: Delete a conversation. The patient may only delete their own.
+      tags: [ai]
+      parameters: [{$ref: "#/components/parameters/ConversationId"}]
+      responses:
+        "200": {description: Deleted, content: {application/json: {schema: {$ref: "#/components/schemas/AiDeleted"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/conversations/{conversationId}/messages:
+    post:
+      operationId: sendAiMessage
+      summary: Send one patient message through the safety triage, context, model and audit. Returns the assistant reply and the safety decision.
+      tags: [ai]
+      parameters: [{$ref: "#/components/parameters/ConversationId"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/AiMessageInput"}}}}
+      responses:
+        "200": {description: The reply, content: {application/json: {schema: {$ref: "#/components/schemas/AiChatResult"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/flareups:
+    post:
+      operationId: createAiFlareup
+      summary: "The flare-up workflow: the patient describes a pain flare-up, the assistant gathers details, shares an approved resource and raises a summary for the care team."
+      tags: [ai]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/AiFlareupInput"}}}}
+      responses:
+        "200": {description: The reply, content: {application/json: {schema: {$ref: "#/components/schemas/AiFlareupResult"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/memories:
+    get:
+      operationId: listAiMemories
+      summary: Everything the assistant remembers about the patient, each row with its source and verification status.
+      tags: [ai]
+      responses:
+        "200": {description: Memories, content: {application/json: {schema: {$ref: "#/components/schemas/AiMemoryList"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+    delete:
+      operationId: deleteAiMemories
+      summary: Erase everything the assistant remembers about the patient (the patient's own request only).
+      tags: [ai]
+      responses:
+        "200": {description: Erased, content: {application/json: {schema: {$ref: "#/components/schemas/AiDeleted"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/recovery:
+    get:
+      operationId: getAiRecovery
+      summary: The patient's recovery summary in plain language, plus the timeline of recorded events.
+      tags: [ai]
+      parameters:
+        - {name: lang, in: query, required: false, description: "hi for Hindi, anything else for English.", schema: {type: string}}
+      responses:
+        "200": {description: Summary and timeline, content: {application/json: {schema: {$ref: "#/components/schemas/AiRecovery"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/escalations:
+    get:
+      operationId: listAiEscalations
+      summary: Safety escalations raised for this clinic, newest first, with honest delivery status.
+      tags: [ai]
+      responses:
+        "200": {description: Escalations, content: {application/json: {schema: {$ref: "#/components/schemas/AiEscalationList"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/escalations/{escalationId}/acknowledge:
+    post:
+      operationId: acknowledgeAiEscalation
+      summary: A clinician marks an escalation as read.
+      tags: [ai]
+      parameters: [{name: escalationId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Acknowledged, content: {application/json: {schema: {$ref: "#/components/schemas/AiAcknowledged"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/patients/{patientId}/summary:
+    get:
+      operationId: getAiPatientSummary
+      summary: "The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate."
+      tags: [ai]
+      parameters: [{$ref: "#/components/parameters/PatientId"}]
+      responses:
+        "200": {description: Summary, content: {application/json: {schema: {$ref: "#/components/schemas/AiPatientSummary"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
+  /ai/patients/{patientId}/conversations:
+    get:
+      operationId: listAiPatientConversations
+      summary: One patient's conversations, for the clinician's read-only view.
+      tags: [ai]
+      parameters: [{$ref: "#/components/parameters/PatientId"}]
+      responses:
+        "200": {description: Conversations, content: {application/json: {schema: {$ref: "#/components/schemas/AiConversationList"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/AiUnavailable"}
 components:
   parameters:
     ExerciseSlug:
@@ -1001,6 +1158,11 @@ components:
       schema: {type: string, format: uuid}
     EntryId:
       name: entryId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ConversationId:
+      name: conversationId
       in: path
       required: true
       schema: {type: string, format: uuid}
@@ -1037,6 +1199,12 @@ components:
             $ref: "#/components/schemas/Error"
     NoSuchExercise:
       description: No exercise with that name.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AiUnavailable:
+      description: The care assistant is switched off (AI_CARE_ENABLED) or has no model provider configured.
       content:
         application/json:
           schema:
@@ -2460,3 +2628,224 @@ components:
         patients: {type: array, items: {$ref: "#/components/schemas/PatientRow"}}
         today: {type: array, items: {$ref: "#/components/schemas/Appointment"}}
         recent: {type: array, items: {$ref: "#/components/schemas/ActivityItem"}}
+
+    # ---------------------------------------------------- cognitive care AI (feat/cognitive-care-ai)
+    AiStatus:
+      type: object
+      additionalProperties: false
+      required: [enabled, provider, providerConfigured, language, knowledge]
+      properties:
+        enabled: {type: boolean, description: Always true when reachable; the route 503s when the feature is off.}
+        provider: {type: string, enum: [mock, openai, anthropic, none]}
+        providerConfigured: {type: boolean}
+        language: {type: string, description: Emergency region, e.g. IN.}
+        knowledge:
+          type: object
+          additionalProperties: false
+          required: [total, approved]
+          properties:
+            total: {type: integer}
+            approved: {type: integer, description: Only approved documents can be cited to patients.}
+    AiConversationList:
+      type: object
+      additionalProperties: false
+      required: [conversations]
+      properties:
+        conversations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, kind, title, createdAt, updatedAt]
+            properties:
+              id: {type: string, format: uuid}
+              kind: {type: string, enum: [chat, flareup]}
+              title: {type: string}
+              createdAt: {type: string, format: date-time}
+              updatedAt: {type: string, format: date-time}
+    AiCreateConversation:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [chat, flareup]}
+        title: {type: string, maxLength: 80}
+    AiConversationCreated:
+      type: object
+      additionalProperties: false
+      required: [conversationId]
+      properties: {conversationId: {type: string, format: uuid}}
+    AiMessageInput:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties: {text: {type: string, minLength: 1, maxLength: 4000}}
+    AiFlareupInput:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 4000, description: What happened, in the patient's own words.}
+    AiMessage:
+      type: object
+      additionalProperties: false
+      required: [id, role, content, sources, provider, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        role: {type: string, enum: [user, assistant]}
+        content: {type: string}
+        sources: {type: array, items: {$ref: "#/components/schemas/AiSource"}}
+        provider: {type: string}
+        createdAt: {type: string, format: date-time}
+    AiConversation:
+      type: object
+      additionalProperties: false
+      required: [messages]
+      properties: {messages: {type: array, items: {$ref: "#/components/schemas/AiMessage"}}}
+    AiSource:
+      type: object
+      additionalProperties: false
+      required: [documentId, title, source, url, evidenceQuality]
+      properties:
+        documentId: {type: string, format: uuid}
+        title: {type: string}
+        source: {type: string, description: "kynex, nice, apta..."}
+        url: {type: [string, "null"]}
+        evidenceQuality: {type: string, enum: [high, moderate, low, expert-consensus, kynex-authored]}
+    AiSafety:
+      type: object
+      additionalProperties: false
+      required: [route, flags]
+      properties:
+        route: {type: string, enum: [standard, urgent, emergency, blocked], description: Chosen by the deterministic triage, never by the model.}
+        flags: {type: array, items: {type: string}, description: Rule ids that matched, e.g. emergency.crisis.}
+        escalationId: {type: [string, "null"], format: uuid}
+        escalationDelivered: {type: boolean, description: True only when the clinician feed accepted the write.}
+    AiChatResult:
+      type: object
+      additionalProperties: false
+      required: [messageId, conversationId, reply, provider, model, safety, sources]
+      properties:
+        messageId: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        reply: {type: string}
+        provider: {type: string, description: "mock, openai, anthropic or rules (fixed safety reply)."}
+        model: {type: string}
+        safety: {$ref: "#/components/schemas/AiSafety"}
+        sources: {type: array, items: {$ref: "#/components/schemas/AiSource"}}
+        degraded: {type: [string, "null"], enum: [fixed-safety-reply, provider-unavailable, null], description: Set when the model was not used.}
+    AiFlareupResult:
+      type: object
+      additionalProperties: false
+      required: [conversationId, reply, safety, sources]
+      properties:
+        conversationId: {type: string, format: uuid}
+        reply: {type: string}
+        safety: {$ref: "#/components/schemas/AiSafety"}
+        sources: {type: array, items: {$ref: "#/components/schemas/AiSource"}}
+        degraded: {type: [string, "null"], enum: [fixed-safety-reply, provider-unavailable, null]}
+    AiDeleted:
+      type: object
+      additionalProperties: false
+      required: [deleted]
+      properties:
+        deleted: {type: boolean}
+        count: {type: integer, description: How many rows were erased, where that applies.}
+    AiMemoryList:
+      type: object
+      additionalProperties: false
+      required: [memories]
+      properties:
+        memories:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, layer, kind, text, verification, source, occurredAt, recordedAt]
+            properties:
+              id: {type: string, format: uuid}
+              layer: {type: string, enum: [working, episodic, knowledge, preference, clinical, timeline]}
+              kind: {type: string}
+              text: {type: string}
+              verification: {type: string, enum: [patient-stated, observed, clinician-confirmed, derived]}
+              source: {type: string, enum: [patient-message, session, symptom-report, plan, clinician-note, activity, derived, system]}
+              occurredAt: {type: string, format: date-time}
+              recordedAt: {type: string, format: date-time}
+    AiRecovery:
+      type: object
+      additionalProperties: false
+      required: [summary, events]
+      properties:
+        summary: {type: string, description: Plain-language summary from recorded numbers; empty when no model is configured.}
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, kind, text, verification, source, at]
+            properties:
+              id: {type: string, format: uuid}
+              kind: {type: string}
+              text: {type: string}
+              verification: {type: string, enum: [patient-stated, observed, clinician-confirmed, derived]}
+              source: {type: string}
+              at: {type: string, format: date}
+    AiEscalationList:
+      type: object
+      additionalProperties: false
+      required: [escalations]
+      properties:
+        escalations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, patientId, trigger, severity, summary, status, error, createdAt, acknowledgedAt]
+            properties:
+              id: {type: string, format: uuid}
+              patientId: {type: string, format: uuid}
+              trigger: {type: string, enum: [emergency, red-flag, severe-distress, flare-up, unsafe-request, sustained-disengagement]}
+              severity: {type: string, enum: [emergency, urgent, soon, info]}
+              summary: {type: string}
+              status: {type: string, enum: [created, delivered, failed, acknowledged], description: "Honest: delivered only when the clinician feed accepted the write."}
+              error: {type: [string, "null"]}
+              createdAt: {type: string, format: date-time}
+              acknowledgedAt: {type: [string, "null"], format: date-time}
+    AiAcknowledged:
+      type: object
+      additionalProperties: false
+      required: [acknowledged]
+      properties: {acknowledged: {type: boolean}}
+    AiPatientSummary:
+      type: object
+      additionalProperties: false
+      required: [patientId, generatedAt, adherencePercent, painTrend, lastSession, openConcerns, recentEscalations, prose]
+      properties:
+        patientId: {type: string, format: uuid}
+        generatedAt: {type: string, format: date-time}
+        adherencePercent: {type: [integer, "null"]}
+        painTrend:
+          type: object
+          additionalProperties: false
+          required: [direction, points, first, last]
+          properties:
+            direction: {type: string, enum: [improving, worsening, mixed, steady, unknown]}
+            points: {type: integer}
+            first: {type: [number, "null"]}
+            last: {type: [number, "null"]}
+        lastSession: {oneOf: [{type: object, additionalProperties: false, required: [day, status, painBefore, painAfter], properties: {day: {type: string}, status: {type: string}, painBefore: {type: [integer, "null"]}, painAfter: {type: [integer, "null"]}}}, {type: "null"}]}
+        openConcerns: {type: array, items: {type: string}}
+        recentEscalations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, trigger, severity, summary, status, createdAt]
+            properties:
+              id: {type: string, format: uuid}
+              trigger: {type: string}
+              severity: {type: string}
+              summary: {type: string}
+              status: {type: string}
+              createdAt: {type: string, format: date-time}
+        prose: {type: string, description: The briefing prose; empty when no model is configured (the facts above still stand alone).}
