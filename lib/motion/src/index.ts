@@ -9,3 +9,4 @@ export { bodyPartNames, explainExercise, type ExerciseExplanation } from "./expl
 export { VoiceCoach, type CoachOptions, type Cue, type CueKind, type Sound } from "./coach.ts";
 
 export { PoseSubjectGuard } from "./subject.ts";
+export { SegmentLengthGuard, BODY_SEGMENTS, type SegmentGuardOptions } from "./anatomy.ts";
