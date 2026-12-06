@@ -9,7 +9,9 @@ import { config } from "./config.ts";
  * serves the built files.
  */
 export async function attachWebApp(app: Express) {
-  if (!config.isProduction) {
+  // KYNEX_WEB=built: serve the built files in development too (phones over an HTTPS relay, where Vite's
+  // live-reload socket can't connect and a re-optimised dependency then fails to load). Run pnpm build first.
+  if (!config.isProduction && process.env.KYNEX_WEB !== "built") {
     const { createServer } = await import("vite");
     const vite = await createServer({ root: config.webRoot, server: { middlewareMode: true }, appType: "spa" });
     app.use(vite.middlewares);
