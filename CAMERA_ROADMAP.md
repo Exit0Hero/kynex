@@ -8,7 +8,7 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Engineering foundation: trusted HTTPS, session navigation, camera start, complete session on a phone | **complete** (6 Dec 2026, all criteria met with evidence) |
-| 2 | Reliable pose tracking | **measurement approved**: baseline measurements pending; thresholds require approval |
+| 2 | Reliable pose tracking | **baseline measured** (RECORDED VIDEO, 24 paired runs); fix 2.1 proposed, thresholds await owner approval |
 | 3 | Accurate exercise recognition and rep counting | not started |
 | 4 | Advanced biomechanics | not started |
 | 5 | TrueMotion-equivalent coaching | not started |
@@ -51,10 +51,10 @@ Previously used recordings are development evidence, not independent validation.
 
 | Area | Measurement | Reference / limitation | Status |
 |---|---|---|---|
-| Skeleton alignment | Per-joint image-plane distance normalized by visible body height; median and p95; inspect front/side and mirror mapping | Manually annotated source frames, reviewed blind to engine output; without annotations report overlay observations only | pending |
-| Tracking stability | Pose availability over all eligible frames, contiguous dropout durations, stationary-joint RMS displacement normalized by body height | Mark stationary and fully visible intervals from source; include missing frames in denominator; do not equate saved track sampling rate with inference FPS | pending |
-| Movement latency | Physical movement to visible skeleton response, median and p95 | External high-frame-rate recording showing body and screen together with consent; recorded-video timestamps and browser processing timings are separate proxies, not physical end-to-end latency | pending |
-| Framing guidance | Correct in-frame/out-of-frame guidance, false warnings, time to alert and recover | Prelabel whole-body visible, partially cropped and temporarily occluded intervals; distinguish genuine occlusion from false dropout | pending |
+| Skeleton alignment | Per-joint image-plane distance normalized by visible body height; median and p95; inspect front/side and mirror mapping | Manually annotated source frames, reviewed blind to engine output; without annotations report overlay observations only | no annotation: not measured. Overlay: drawn skeleton 5-16% (hips) and 8-24% (wrists) of body height from the model output, p95 |
+| Tracking stability | Pose availability over all eligible frames, contiguous dropout durations, stationary-joint RMS displacement normalized by body height | Mark stationary and fully visible intervals from source; include missing frames in denominator; do not equate saved track sampling rate with inference FPS | RECORDED VIDEO: no dropout > 0.53 s after start-up; first skeleton 4.2-7.1 s after camera start; still jitter <= 0.5% front, ~2% raw side-on |
+| Movement latency | Physical movement to visible skeleton response, median and p95 | External high-frame-rate recording showing body and screen together with consent; recorded-video timestamps and browser processing timings are separate proxies, not physical end-to-end latency | **physical: not measured**. Browser proxy: capture to drawn 48-58 ms median, 80-97 ms p95; drawn skeleton 65-140 ms behind model output |
+| Framing guidance | Correct in-frame/out-of-frame guidance, false warnings, time to alert and recover | Prelabel whole-body visible, partially cropped and temporarily occluded intervals; distinguish genuine occlusion from false dropout | RECORDED VIDEO: 0 false warnings; crop warned in 0.7-0.9 s front-on, missed side-on (6/6); absence warned at 1.5 s |
 
 Use existing consented recordings and local session tracks; do not commit new identifiable movement data.
 Run 3 paired repeats per recorded case where feasible. Report sample size, excluded intervals with reasons,
@@ -71,3 +71,27 @@ three out-of-view episodes totalling 12.4 s over a 55 s exercise. These are sepa
 different inputs and metric denominators not established here; they do not demonstrate a stability improvement.
 The earlier recorded-video overlay lag is an observation, not a measured alignment or latency result.
 No Phase 2 performance verdict until paired measurements and reference labels are available.
+
+### Phase 2 baseline (6 Dec 2026)
+Results and limitations: docs/camera-evidence/2026-12-06_phase2_baseline.md (cases frozen beforehand in
+2026-12-06_phase2_cases.md). Biggest demonstrated weakness: the drawn skeleton trails the pose model by 65-140 ms in every
+run (smoother `filters.ts`, min cutoff 1.2, beta 0.05, shared by both engines). Also found, not addressed now: 4-7 s
+first-inference start-up freeze; side-on lower-body crop not warned; Original counts 0-1 reps where Experimental counts
+8-15 (Phase 3).
+
+### 2.1 Proposed fix (awaiting owner approval; not implemented)
+Experimental engine only: draw the skeleton through a separate, faster display filter (One Euro, speed-adaptive) applied to
+the raw model output. The frames given to counting, form checks and framing stay exactly as now; the Original engine path
+is unchanged. Acceptance, on the frozen cases, 3 paired repeats, against the baseline above:
+
+| # | Criterion | Threshold | Baseline |
+|---|---|---|---|
+| A1 | Drawn skeleton behind model output (hip, knee, wrist) | <= 40 ms in every run | 65-140 ms |
+| A2 | Drawn vs model p95, hips / wrists, % body height | front <= 4 / 8; side <= 6 / 10 | front 5-13 / 8-24; side 14-15 / 19-21 |
+| A3 | Still jitter of the drawn skeleton (largest landmark) | <= the raw model's in the same run, and <= 0.5% front | drawn 0.14-0.49% front |
+| A4 | Counting and guidance unchanged | identical reps per run; crop/absence alert and recovery within 0.1 s; 0 false warnings | as above |
+| A5 | Browser latency proxy (capture to drawn, median) | no more than 5 ms worse | 48-58 ms |
+| A6 | Original engine | no code-path change; metrics within run-to-run range | as above |
+| A7 | PHYSICAL (owner's phone, Experimental) | in-app measurement shows A1; owner confirms the skeleton follows the body | none yet |
+
+Rationale: 40 ms is about one camera frame at 30 fps; 8% of body height is about 14 cm for a 1.7 m adult.
