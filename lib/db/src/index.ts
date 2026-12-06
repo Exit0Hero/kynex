@@ -26,6 +26,24 @@ export {
   type VisitMode,
   type WaitlistStatus,
 } from "./schema/bookings.ts";
+export {
+  AI_APPROVAL_STATUSES,
+  AI_ESCALATION_SEVERITIES,
+  AI_ESCALATION_STATUSES,
+  AI_ESCALATION_TRIGGERS,
+  AI_EVIDENCE_QUALITIES,
+  AI_MEMORY_LAYERS,
+  AI_SOURCES,
+  AI_VERIFICATIONS,
+  type AiApprovalStatus,
+  type AiEscalationSeverity,
+  type AiEscalationStatus,
+  type AiEscalationTrigger,
+  type AiEvidenceQuality,
+  type AiMemoryLayer,
+  type AiSource,
+  type AiVerification,
+} from "./schema/ai.ts";
 export type Db = NodePgDatabase<typeof schema>;
 export type DbKind = "postgres" | "local-file";
 

@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler, type Express } from "express";
 import { loadUser } from "./auth/sessions.ts";
 import { adminRouter } from "./routes/admin.ts";
+import { aiRouter } from "./routes/ai.ts";
 import { authRouter } from "./routes/auth.ts";
 import { meRouter } from "./routes/me.ts";
 import { questionsRouter } from "./routes/questions.ts";
@@ -28,6 +29,7 @@ export function createApp(): Express {
   api.use(loadUser);
   api.use(healthRouter);
   api.use(authRouter);
+  api.use(aiRouter);
   api.use(meRouter);
   api.use(questionsRouter);
   api.use(questionnaireRouter);
