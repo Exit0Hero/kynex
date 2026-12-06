@@ -52,11 +52,12 @@ export function countingPoints(def: ExerciseDefinition, framing: "full" | "upper
   return [...TRUNK, ...(def.position === "seated" ? [LM.leftKnee, LM.rightKnee] : LOWER)];
 }
 
-/** Landmarks used only by form checks (not needed to count). */
+/** Landmarks used only by form checks: not boxed for counting and not required by the exercise's metric. */
 export function formPoints(def: ExerciseDefinition, counting: number[]): number[] {
+  const needed = new Set([...counting, ...both(def, def.required)]);
   const all = new Set<number>();
   for (const f of def.faults) if (f.uses) for (const i of both(def, f.uses)) all.add(i);
-  return [...all].filter((i) => !counting.includes(i)).sort((a, b) => a - b);
+  return [...all].filter((i) => !needed.has(i)).sort((a, b) => a - b);
 }
 
 /** Out of frame: low presence, or outside the widened box. Returns the edge it is out at, or null if in frame. */
