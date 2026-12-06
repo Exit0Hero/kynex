@@ -60,14 +60,14 @@ function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): Pose
 export type CameraStatus = "idle" | "loading" | "running" | "error";
 
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
-export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
+export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: { PoseSmoother: typeof PoseSmoother }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const onFrameRef = useRef(onFrame);
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef<number | null>(null);
-  const smoother = useRef(new PoseSmoother());
+  const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
 

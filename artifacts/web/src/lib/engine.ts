@@ -1,0 +1,65 @@
+import { getGetMeQueryKey, useGetMe } from "@kynex/api-client-react";
+import { useState, useSyncExternalStore } from "react";
+import * as original from "@kynex/motion";
+import * as experimental from "@kynex/motion-experimental";
+
+/**
+ * Development only: test accounts can run exercises on the experimental motion engine
+ * (@kynex/motion-experimental) instead of the original one (@kynex/motion), chosen in Account.
+ * Kept on this device; real patients always get the original. A session keeps the engine it started with.
+ * The experimental engine receives changes one at a time, each only after it has been evaluated on its own.
+ */
+export type EngineChoice = "original" | "experimental";
+
+const KEY = "kynex-motion-engine";
+const listeners = new Set<() => void>();
+
+export function savedEngine(): EngineChoice {
+  try {
+    return localStorage.getItem(KEY) === "experimental" ? "experimental" : "original";
+  } catch {
+    return "original";
+  }
+}
+
+export function setSavedEngine(choice: EngineChoice): void {
+  try {
+    localStorage.setItem(KEY, choice);
+  } catch {
+    /* private mode: just this page */
+  }
+  listeners.forEach((l) => l());
+}
+
+export function useSavedEngine(): [EngineChoice, (c: EngineChoice) => void] {
+  const choice = useSyncExternalStore(
+    (cb) => (listeners.add(cb), () => listeners.delete(cb)),
+    savedEngine,
+    () => "original" as EngineChoice,
+  );
+  return [choice, setSavedEngine];
+}
+
+/** The parts of the engine that do live tracking. Both packages export the same API. */
+export interface MotionEngine {
+  choice: EngineChoice;
+  ExerciseTracker: typeof original.ExerciseTracker;
+  PoseSmoother: typeof original.PoseSmoother;
+  framingFor: typeof original.framingFor;
+  getExercise: typeof original.getExercise;
+}
+
+/** Only test accounts may use the experimental engine; everyone else always gets the original. */
+export function motionEngine(testAccount: boolean | undefined): MotionEngine {
+  const choice: EngineChoice = testAccount ? savedEngine() : "original";
+  const m = (choice === "experimental" ? experimental : original) as unknown as typeof original;
+  return { choice, ExerciseTracker: m.ExerciseTracker, PoseSmoother: m.PoseSmoother, framingFor: m.framingFor, getExercise: m.getExercise };
+}
+
+/** The engine for one exercise run: chosen once when it starts, so switching mid-session changes nothing. */
+export function useMotionEngine(): MotionEngine {
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
+  const test = me.data?.status === 200 && me.data.data.role === "patient" && me.data.data.testAccount;
+  const [engine] = useState(() => motionEngine(test));
+  return engine;
+}

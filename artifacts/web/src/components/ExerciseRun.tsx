@@ -1,6 +1,7 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
-import { boxFor, ExerciseTracker, framingFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
@@ -59,7 +60,15 @@ export function ExerciseRun(props: Props) {
 
 /* ================================================================ camera */
 
-function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual }: Props) {
+function CameraRun(props: Props) {
+  const engine = useMotionEngine();
+  // The chosen engine's own definition of this exercise (the experimental engine may measure it differently).
+  const def = engine.getExercise(props.def.id) ?? props.def;
+  return <CameraRunWith {...props} def={def} engine={engine} />;
+}
+
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine }: Props & { engine: MotionEngine }) {
+  const { ExerciseTracker, framingFor } = engine;
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 20;
@@ -81,7 +90,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
 
   const live = useRef({ phase, round, set, lang, voiceOn });
   live.current = { phase, round, set, lang, voiceOn };
-  const tracker = useRef<ExerciseTracker | null>(null);
+  const tracker = useRef<InstanceType<MotionEngine["ExerciseTracker"]> | null>(null);
   const coach = useRef(new VoiceCoach());
   const setStart = useRef(0);
   const windows = useRef<{ set: number; side: Side | null; start: number; end: number }[]>([]);
@@ -392,7 +401,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, endSet, facing, perSet],
   );
-  const camera = useCamera(onFrame);
+  const camera = useCamera(onFrame, engine);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
 
   // Start: camera on, recording, first set.
@@ -521,6 +530,11 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
             <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
+              {engine.choice === "experimental" && (
+                <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-black" data-engine="experimental">
+                  {lang === "en" ? "Experimental engine" : "प्रायोगिक इंजन"}
+                </span>
+              )}
               {item.sets > 1 && (
                 <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>
               )}
