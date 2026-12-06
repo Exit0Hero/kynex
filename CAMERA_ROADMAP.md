@@ -8,7 +8,7 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Engineering foundation: trusted HTTPS, session navigation, camera start, complete session on a phone | **complete** (6 Dec 2026, all criteria met with evidence) |
-| 2 | Reliable pose tracking | **baseline measured** (RECORDED VIDEO, 24 paired runs); fix 2.1 proposed, thresholds await owner approval |
+| 2 | Reliable pose tracking | **baseline measured**; fix 2.1 approved, **2 attempts failed A1, reverted, awaiting review** |
 | 3 | Accurate exercise recognition and rep counting | not started |
 | 4 | Advanced biomechanics | not started |
 | 5 | TrueMotion-equivalent coaching | not started |
@@ -79,7 +79,7 @@ run (smoother `filters.ts`, min cutoff 1.2, beta 0.05, shared by both engines). 
 first-inference start-up freeze; side-on lower-body crop not warned; Original counts 0-1 reps where Experimental counts
 8-15 (Phase 3).
 
-### 2.1 Proposed fix (awaiting owner approval; not implemented)
+### 2.1 Display filter for the drawn skeleton (approved 6 Dec 2026; not accepted after 2 attempts, reverted in 9a1ef88)
 Experimental engine only: draw the skeleton through a separate, faster display filter (One Euro, speed-adaptive) applied to
 the raw model output. The frames given to counting, form checks and framing stay exactly as now; the Original engine path
 is unchanged. Acceptance, on the frozen cases, 3 paired repeats, against the baseline above:
@@ -95,3 +95,8 @@ is unchanged. Acceptance, on the frozen cases, 3 paired repeats, against the bas
 | A7 | PHYSICAL (owner's phone, Experimental) | in-app measurement shows A1; owner confirms the skeleton follows the body | none yet |
 
 Rationale: 40 ms is about one camera frame at 30 fps; 8% of body height is about 14 cm for a 1.7 m adult.
+
+**2.1 status:** attempt 1 (1.0 / 10) missed A1 and A2; attempt 2 (2.0 / 20) met A2-A6 in all 24 runs but missed A1 on
+one case (F4 knees 45 ms, limit 40). Both reverted under the anti-loop rule; criteria unchanged; awaiting independent
+review. Evidence: docs/camera-evidence/2026-12-06_fix2.1_attempts.md. Next defects, after 2.1 is resolved: side-on
+framing (lower body out of frame not warned), then the start-up freeze.
