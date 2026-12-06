@@ -39,6 +39,16 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 - Phone sessions: E3 6 of 21 reps "not complete" at 80 to 97% depth with 2 side-lean flags; E6 1 of 16 at 80%. Not reviewed against video.
 - Oblique-camera side-lean false cues: change 6f80fdf held back (misses one real side-bend fault).
 - Drawn skeleton lags or sits off the body during fast movement (recorded video).
+- **P2-F1 Front-view framing loss (squat)** (separate defect, 7 Dec 2026, session report 0772b4c0): placement was lost 3
+  times, once with 19 s of no counting; "camera could see you" 52%; pose found in 82% of frames. Count was not affected
+  (8 of 8). To be handled with 2.2 framing.
+- **P3-2 Repetition definition for alternating exercises (shoulder abduction)**: the app counts each single-arm raise
+  (13 raises: 11 complete + 2 not far enough); the owner counted 6 (per arm). The detection is correct; the definition
+  of one rep for alternating exercises, and how the target applies to it, **needs clinical confirmation** (QI Spine).
+  No change until confirmed.
+- **Camera frame rate in low light (7 Dec 2026)**: the front camera auto-exposes at 50 ms per frame, so it delivers 20 fps
+  at every resolution, even when 30 fps is required. The back camera delivered 25 fps. Environment limitation; the
+  app does not change exposure.
 
 
 ## Phase 2 measurement protocol (approved 2026-12-06)
