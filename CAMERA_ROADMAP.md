@@ -8,7 +8,7 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Engineering foundation: trusted HTTPS, session navigation, camera start, complete session on a phone | **complete** (6 Dec 2026, all criteria met with evidence) |
-| 2 | Reliable pose tracking | **next**: acceptance criteria to be agreed before any change |
+| 2 | Reliable pose tracking | **measurement approved**: baseline measurements pending; thresholds require approval |
 | 3 | Accurate exercise recognition and rep counting | not started |
 | 4 | Advanced biomechanics | not started |
 | 5 | TrueMotion-equivalent coaching | not started |
@@ -28,6 +28,7 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 | 1.8 | Each new result records engine (original / experimental), engine version, app build, mode, prescribed and done reps (full / partial), out-of-view episodes, camera fallback and completion status; old results stay null; existing reports keep working | **met**: API tests, RECORDED VIDEO (both engines, skip), PHYSICAL (E8, incl. 3 out-of-view episodes). Camera-failure fallback tested by API only | E7, E8 |
 
 ## Phase 1 limitations carried forward
+- 20 consecutive physical camera start/stop cycles remain outstanding; initial functional milestone is not a production reliability sign-off.
 - Camera-failure fallback (switch to tapping) is verified by API test only; no real camera failure has occurred in the app.
 - The owner's visual confirmation of the drawn skeleton on the phone is not recorded as evidence.
 - Only one phone model (Android 10, I2304) tested.
@@ -38,3 +39,35 @@ Evidence is labelled SIMULATED, RECORDED VIDEO or PHYSICAL (a real phone). No cl
 - Phone sessions: E3 6 of 21 reps "not complete" at 80 to 97% depth with 2 side-lean flags; E6 1 of 16 at 80%. Not reviewed against video.
 - Oblique-camera side-lean false cues: change 6f80fdf held back (misses one real side-bend fault).
 - Drawn skeleton lags or sits off the body during fast movement (recorded video).
+
+
+## Phase 2 measurement protocol (approved 2026-12-06)
+
+Measure the real Kynex session screen on the current compiled build, without changing the motion algorithms.
+Use the same recorded input, camera orientation, device/browser, resolution, delegate and exercise for paired
+Original/Experimental runs. Report physical-phone tests separately; separate runs by the same person are
+not identical inputs. Freeze recording identities, review intervals and definitions before inspecting new results.
+Previously used recordings are development evidence, not independent validation.
+
+| Area | Measurement | Reference / limitation | Status |
+|---|---|---|---|
+| Skeleton alignment | Per-joint image-plane distance normalized by visible body height; median and p95; inspect front/side and mirror mapping | Manually annotated source frames, reviewed blind to engine output; without annotations report overlay observations only | pending |
+| Tracking stability | Pose availability over all eligible frames, contiguous dropout durations, stationary-joint RMS displacement normalized by body height | Mark stationary and fully visible intervals from source; include missing frames in denominator; do not equate saved track sampling rate with inference FPS | pending |
+| Movement latency | Physical movement to visible skeleton response, median and p95 | External high-frame-rate recording showing body and screen together with consent; recorded-video timestamps and browser processing timings are separate proxies, not physical end-to-end latency | pending |
+| Framing guidance | Correct in-frame/out-of-frame guidance, false warnings, time to alert and recover | Prelabel whole-body visible, partially cropped and temporarily occluded intervals; distinguish genuine occlusion from false dropout | pending |
+
+Use existing consented recordings and local session tracks; do not commit new identifiable movement data.
+Run 3 paired repeats per recorded case where feasible. Report sample size, excluded intervals with reasons,
+and per-case failures. Use identical inputs for engine comparison; no post-hoc exceptions.
+Propose numerical pass thresholds after baseline measurement, before any fix, with rationale and owner approval.
+Choose one demonstrated defect; retain all unrelated functionality and compare against frozen baseline.
+A physical camera failure/recovery check, 20 start/stop cycles and additional device testing remain open.
+No new UI, no separate application, no upstream merge. Claude is the only currently active local coding agent;
+OpenCode is inactive. ChatGPT can review repository changes, not access the owner's local phone or server.
+
+### Available evidence before Phase 2
+Phase 1 E6 reports 536 stored frames at nominal 10 fps, 95% visibility; E8 reports 95% visibility and
+three out-of-view episodes totalling 12.4 s over a 55 s exercise. These are separate physical sessions with
+different inputs and metric denominators not established here; they do not demonstrate a stability improvement.
+The earlier recorded-video overlay lag is an observation, not a measured alignment or latency result.
+No Phase 2 performance verdict until paired measurements and reference labels are available.
