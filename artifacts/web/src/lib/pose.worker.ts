@@ -1,0 +1,73 @@
+/**
+ * Fix 2.5 (CAMERA_ROADMAP.md): Google's MediaPipe pose model in a Web Worker, so the 25-35 ms model run per camera frame
+ * no longer blocks the page. Same model file and options as the main-thread path in pose.ts. Every received frame is
+ * closed after use. Movement logic stays on the main thread: this file only returns landmarks.
+ */
+import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
+
+export type ToWorker =
+  | { type: "init"; base: string; delegate: "GPU" | "CPU"; failInit?: boolean; failAfter?: number | null }
+  | { type: "frame"; id: number; image: VideoFrame | ImageBitmap; ts: number };
+
+export type FromWorker =
+  | { type: "ready" }
+  | { type: "init-error"; message: string }
+  | { type: "result"; id: number; inferMs: number; image: Float32Array | null; world: Float32Array | null }
+  | { type: "frame-error"; id: number; message: string };
+
+const ctx = self as unknown as { onmessage: ((e: MessageEvent<ToWorker>) => void) | null; postMessage(m: FromWorker, transfer?: Transferable[]): void };
+let model: PoseLandmarker | null = null;
+let frames = 0;
+let failAfter: number | null = null;
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** x, y, z, visibility per landmark. */
+const pack = (pts: { x: number; y: number; z: number; visibility?: number }[]) => {
+  const a = new Float32Array(pts.length * 4);
+  pts.forEach((p, i) => a.set([p.x, p.y, p.z, p.visibility ?? 0], i * 4));
+  return a;
+};
+
+ctx.onmessage = async (e) => {
+  const m = e.data;
+  if (m.type === "init") {
+    try {
+      if (m.failInit) throw new Error("forced start-up failure (test switch)");
+      failAfter = m.failAfter ?? null;
+      const fileset = await FilesetResolver.forVisionTasks(`${m.base}/mediapipe/wasm`);
+      model = await PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: `${m.base}/models/pose_landmarker_full.task`, delegate: m.delegate },
+        ...(m.delegate === "GPU" ? { canvas: new OffscreenCanvas(1, 1) } : {}),
+        runningMode: "VIDEO",
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.5,
+        minPosePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+      ctx.postMessage({ type: "ready" });
+    } catch (err) {
+      ctx.postMessage({ type: "init-error", message: message(err) });
+    }
+    return;
+  }
+  try {
+    if (!model) throw new Error("pose model not ready");
+    if (failAfter !== null && ++frames > failAfter) throw new Error("forced model failure (test switch)");
+    const t0 = performance.now();
+    const got: { image: Float32Array | null; world: Float32Array | null } = { image: null, world: null };
+    model.detectForVideo(m.image, m.ts, (res) => {
+      const a = res.landmarks[0];
+      const w = res.worldLandmarks[0];
+      if (a && w) {
+        got.image = pack(a);
+        got.world = pack(w);
+      }
+    });
+    const transfer = got.image && got.world ? [got.image.buffer, got.world.buffer] : [];
+    ctx.postMessage({ type: "result", id: m.id, inferMs: performance.now() - t0, image: got.image, world: got.world }, transfer);
+  } catch (err) {
+    ctx.postMessage({ type: "frame-error", id: m.id, message: message(err) });
+  } finally {
+    m.image.close();
+  }
+};

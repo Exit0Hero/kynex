@@ -27,6 +27,8 @@ export default defineConfig({
     __KYNEX_ENGINE_VERSION_ORIGINAL__: JSON.stringify(engineVersion("motion")),
     __KYNEX_ENGINE_VERSION_EXPERIMENTAL__: JSON.stringify(engineVersion("motion-experimental")),
   },
+  // Fix 2.5: the pose worker is a classic script (MediaPipe loads its runtime with importScripts, which module workers lack).
+  worker: { format: "iife" },
   build: {
     outDir: "dist",
     emptyOutDir: true,

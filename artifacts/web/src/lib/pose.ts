@@ -2,6 +2,7 @@ import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
+import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -74,6 +75,8 @@ export function useCamera(
     DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null;
     /** Fix 2.4: run the model once per new camera frame (requestVideoFrameCallback) instead of on every screen refresh. */
     perCameraFrame?: boolean;
+    /** Fix 2.5: run the model in a Web Worker (GPU, else CPU), falling back to the main thread. */
+    workerInference?: boolean;
     choice?: string;
   },
 ) {
@@ -102,6 +105,7 @@ export function useCamera(
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    releasePoseWorkerSoon();
     setStatus("idle");
   }, []);
 
@@ -120,7 +124,9 @@ export function useCamera(
         }
         // Resolve the model before opening the camera: a failed module or model download
         // must not leave a permission request or an unowned camera stream running.
-        const model = await loadLandmarker();
+        // Fix 2.5 (experimental): the model runs in a worker where the device allows it; otherwise on this thread.
+        let worker: PoseWorker | null = engine?.workerInference ? await poseWorker() : null;
+        let model: PoseLandmarker | null = worker ? null : await loadLandmarker();
         if (id !== run.current || !videoRef.current) return;
         const media = await navigator.mediaDevices.getUserMedia({
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
@@ -145,33 +151,42 @@ export function useCamera(
         displaySmoother.current?.reset();
         setStatus("running");
         diagEvent("running", null);
-        diagEvent("delegate", delegate);
+        diagEvent("delegate", worker ? worker.backend : delegate);
         const meta = watchVideoFrames(video, () => id === run.current);
-        /** Model -> smoothing -> onFrame for the frame the video shows now. False if tracking had to stop. */
-        const process = (capture: number | null, captureSource: "captureTime" | "receiveTime" | null): boolean => {
+        type Source = "captureTime" | "receiveTime" | null;
+        /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
+        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
+          const ts = performance.now();
+          const smoothed = raw ? smoother.current.apply(raw) : null;
+          const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
+          const t1 = performance.now();
+          onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
+          if (diagOn) {
+            diagFrame({
+              start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+              smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
+            });
+          }
+        };
+        const fail = (e: unknown) => {
+          stop();
+          setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
+          setStatus("error");
+        };
+        /** Model on this thread -> deliver. False if tracking had to stop. */
+        const process = (capture: number | null, captureSource: Source): boolean => {
           try {
+            if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
             const raw = detect(model, video, t0);
-            const inferMs = performance.now() - t0;
-            const smoothed = raw ? smoother.current.apply(raw) : null;
-            const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
-            const t1 = performance.now();
-            onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
-            if (diagOn) {
-              diagFrame({
-                start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
-                smoothMs: t1 - t0 - inferMs, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
-              });
-            }
+            deliver(raw, t0, performance.now() - t0, capture, captureSource);
             return true;
           } catch (e) {
-            stop();
-            setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
-            setStatus("error");
+            fail(e);
             return false;
           }
         };
-        if (engine?.perCameraFrame && "requestVideoFrameCallback" in video) {
+        if ((worker || engine?.perCameraFrame) && "requestVideoFrameCallback" in video) {
           // One model run per new camera frame. While a run is busy, newer frames replace older ones (the browser calls
           // back once, for the latest frame), so nothing queues up and no frame is analysed twice.
           const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
@@ -179,7 +194,42 @@ export function useCamera(
             if (diagOn) diagTick(performance.now());
             const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
             const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
-            if (!process(capture, source) || id !== run.current) return;
+            const w = worker;
+            if (w) {
+              // Fix 2.5: one frame in flight. A frame that arrives while the worker is busy is skipped (stale).
+              if (w.busy) {
+                if (diagOn) diagEvent("stale", null);
+              } else {
+                const t0 = performance.now();
+                w.infer(video, t0).then(
+                  ({ frame, inferMs }) => {
+                    if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
+                    try {
+                      deliver(frame, t0, inferMs, capture, source);
+                    } catch (e) {
+                      fail(e);
+                    }
+                  },
+                  (err: unknown) => {
+                    if (worker !== w) return;
+                    // W7: carry on with the model on this thread; the session is not interrupted.
+                    worker = null;
+                    discardPoseWorker(w);
+                    diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+                    void loadLandmarker().then(
+                      (mdl) => {
+                        model = mdl;
+                        diagEvent("delegate", delegate);
+                      },
+                      (e2: unknown) => {
+                        if (id === run.current) fail(e2);
+                      },
+                    );
+                  },
+                );
+              }
+            } else if (!process(capture, source)) return;
+            if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
           };
           vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
