@@ -3,6 +3,7 @@ import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDef
 import { useCallback, useEffect, useRef, useState } from "react";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
+import { diagEvent } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
@@ -116,6 +117,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [formFix, setFormFix] = useState<{ rule: FaultRule; joints: number[]; frames: ReplayFrame[]; full: boolean } | null>(null);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
+  const diagCounting = useRef(false);
   // Phone level check: counting waits until the phone stands upright, and pauses if it moves later.
   const tilt = useTilt();
   const [level, setLevel] = useState<{ everOk: boolean; moved: boolean }>({ everOk: false, moved: false });
@@ -341,7 +343,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         }
         const tr = tracker.current;
         // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
-        if (tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip") {
+        const counting = !!tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip";
+        if (counting !== diagCounting.current) {
+          diagCounting.current = counting;
+          diagEvent("counting", counting);
+        }
+        if (tr && counting) {
           const events = tr.update(frame);
           const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
           coach.current.hear(events, now, inSet, def.faults);
@@ -366,6 +373,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 sayInSet(e.fault.cue, now);
               }
             }
+            if (e.type === "placement" || e.type === "rep" || e.type === "partial") diagEvent(e.type, e.type === "placement" ? e.ok : e.rep.full);
             if (e.type === "placement") everPlacedRef.current ||= e.ok;
             if (e.type === "placement" && e.ok) setEverPlaced(true);
             // On screen: the same one line the voice says after a rep, never tips during it.

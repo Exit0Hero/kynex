@@ -1,6 +1,7 @@
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { diagEvent, diagFrame, diagOn, diagStart, watchVideoFrames } from "./camera-diag.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -61,7 +62,7 @@ function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): Pose
 export type CameraStatus = "idle" | "loading" | "running" | "error";
 
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
-export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: { PoseSmoother: typeof PoseSmoother }) {
+export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: { PoseSmoother: typeof PoseSmoother; choice?: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +93,7 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: {
     async (facingMode: "user" | "environment") => {
       stop();
       const id = run.current;
+      diagStart(engine?.choice ?? "original");
       setError(null);
       setStatus("loading");
       try {
@@ -122,14 +124,22 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void, engine?: {
         if (id !== run.current) return;
         smoother.current.reset();
         setStatus("running");
+        diagEvent("running", null);
+        const meta = watchVideoFrames(video, () => id === run.current);
         let lastVideoTime = -1;
         const tick = () => {
           if (id !== run.current) return;
           try {
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
               lastVideoTime = video.currentTime;
-              const raw = detect(model, video, performance.now());
-              onFrameRef.current(raw ? smoother.current.apply(raw) : null);
+              const t0 = performance.now();
+              const capture = meta.capture;
+              const captureSource = meta.source;
+              const raw = detect(model, video, t0);
+              const inferMs = performance.now() - t0;
+              const smoothed = raw ? smoother.current.apply(raw) : null;
+              onFrameRef.current(smoothed); // draws the skeleton
+              if (diagOn) diagFrame({ start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: smoothed?.image, video });
             }
           } catch (e) {
             stop();
