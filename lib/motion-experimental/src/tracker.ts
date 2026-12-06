@@ -209,9 +209,10 @@ export const HOLD_CUE: LocalisedText = {
 
 /**
  * Persistence gate: a fault must be seen on this many frames in a row, for at least this long,
- * before it is treated as real (one or two jittery frames are not a fault).
+ * before it is treated as real (one or two jittery frames are not a fault). R-LL-1: the time decides; the frame minimum
+ * (was 8, which took 533 ms at 15 fps) only rules out single jittery frames, so 15-30 fps behave the same.
  */
-const FAULT_MIN_FRAMES = 8;
+const FAULT_MIN_FRAMES = 3;
 const FAULT_DEBOUNCE_MS = 400;
 /**
  * A rep is judged once, at its end: a fault fails the rep only if it was there at the top of the
@@ -226,9 +227,9 @@ const REST_STEADY = 8;
 const REST_HYSTERESIS = 0.1;
 /** RepRule.restAdapt: going back down by this much (progress) after a top near rest ends the rep there. */
 const REST_REVERSAL = 0.2;
-/** Joints may drop out for this long (and this many frames) before tracking says it can't see them. */
+/** Joints may drop out for this long (and this many frames) before tracking says it can't see them. R-LL-2: frame minimum was 8. */
 const HIDDEN_GRACE_MS = 350;
-const HIDDEN_GRACE_FRAMES = 8;
+const HIDDEN_GRACE_FRAMES = 3;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
 
