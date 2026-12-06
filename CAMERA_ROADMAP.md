@@ -212,3 +212,15 @@ Not yet tested: 20 back-to-back camera starts, a real (not forced) worker failur
 **Pending: PHYSICAL W1-W8** on the owner's phone at the 30 fps camera setting, then squat, shoulder flexion and shoulder
 abduction sessions before 2.2 and 2.3. Test plan for the phone's test patient: squat 15, shoulder flexion 10, shoulder
 abduction 10 (set through the clinician plan API, dev build only).
+
+**2.5 physical result (7 Dec, docs/camera-evidence/2026-12-07_fix2.5_physical.md):**
+- Session: squat, shoulder flexion and shoulder abduction. The camera delivered only 20 fps; a camera-only check confirms
+  this is not caused by the worker, and the 30 fps test condition was not met.
+- W1 met; W2 met on proxy evidence. W3, W4 p95 (83-86 ms), W5 skeleton age and W6 (start-up blocks 129-168 ms) were not
+  met; W7 was not run on the phone. **Worker not accepted on this evidence.** The code stays in the experimental engine
+  only, pending the same-sitting comparison.
+- Visual: raw landmark instability during movement is the main source, then irregular skeleton updates from skipped
+  frames. Display smoothing adds no lag. Skeleton and video are in sync except after skipped frames.
+- Counts: squat 8/8, flexion 8/8. Abduction: the owner counted 6, the app 11. The app detected all 13 alternating
+  single-arm raises and counted each one: **P3-2, counting unit for alternating exercises**.
+- Squat framing: placement was lost 3 times and "camera could see you" was 52%. This goes to 2.2.
