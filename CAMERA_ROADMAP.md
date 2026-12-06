@@ -273,3 +273,33 @@ abduction-type arm raise near the top edge, if a dev-split clip exists. Also off
 | G9 | No unnecessary interruptions | Total pause while all required landmarks are in frame: 0 s in the replays and the recorded cases | P2-F1 > 19 s |
 | G10 | Counting and Original unchanged | Reps identical on every recorded case; Original runs identical to baseline | - |
 | G11 | PHYSICAL | Owner's phone at the available frame rate: (a) front squat with the head near the top, no pause; (b) side-on squat with the feet out of frame, warned with the part named; (c) abduction, no false warnings | - |
+
+**2.2 approved (7 Dec 2026). Clarifications and rules frozen before implementation:**
+- **G10 clarified (owner):** correctly framed sessions must keep their counts, and badly framed movement must not create
+  false reps. A rep that was missed only because of framing may be recovered once it is checked independently.
+- **Head requirement:** dropping the head from squat framing is approved for **experimental development only**. It needs
+  **QI Spine clinical sign-off before any production release** (open item, like P3-2).
+- **Landmarks:**
+  - Counting needs the exercise's required landmarks (its definition's `required`). Upright exercises also need shoulders
+    and hips. The nose is never needed.
+  - Form checks keep their own landmarks (each fault's `uses`). When those are out of view, form checks are skipped (as
+    now) and counting is not paused.
+- **Evidence for the out-of-frame signal (RECORDED VIDEO; dev-split persons 001, 005, 007, 008, side-view squat):**
+  - MediaPipe landmark presence for cropped ankles is 0.00, and for in-frame ankles it is at least 0.82.
+  - Visibility is not usable side-on: the far leg normally scores 0.2-0.5.
+  - Data note: persons 005 and 006 squat_good_side are byte-identical files in the dataset.
+- **Frozen rule:**
+  - A counting landmark is out when its presence is below 0.5, or when it is outside the box widened by 5%.
+  - Pause after 0.6 s out. Resume after 1.0 s in, using the same test (not stricter).
+  - The rule was set on the dev persons above. S2 was looked at during the cause analysis (presence for cropped ankles
+    about 0.62 there, because the model squeezes the legs into view), so S2 results are reported but are not
+    independent evidence.
+  - **Held-out G2 evidence:** side-view crop inputs built from persons 003 and 004 squat_good_side (dev split; not opened
+    before this rule was frozen).
+  - The personal limb-proportion check is added only if the held-out cases show that presence misses crops.
+- **Test inputs:**
+  - 30 fps versions of the frozen cases: each 15 fps frame repeated twice, so the timing rules run at 30 Hz with the same
+    images.
+  - Segment H (head cut off, shoulders in frame) **cannot be built** from these clips: the nose and shoulders are at
+    almost the same height (F2 nose 0.33, shoulders 0.32). G1 is therefore checked by the P2-F1 replay, unit tests and
+    the physical check G11a.
