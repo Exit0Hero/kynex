@@ -1250,3 +1250,28 @@ keep the 6 s gap.
 | D2 | Tips and form cues: gate unchanged | code review |
 | D3 | Original: unchanged (same gate) | code review |
 | D4 | Physical retest: every count heard in an 8-rep set (owner) and in the speech log | PHYSICAL |
+
+## Final camera engineering sprint (8 Dec 2026; baseline d503aa1, candidate d626098, checkpoint tag checkpoint-final-sprint-start)
+No physical testing in this sprint: everything below is SIMULATED, RECORDED VIDEO or a replay of earlier PHYSICAL
+diagnostics, and anything that needs the owner is marked pending.
+
+### E. Rep started by a jump in the signal (essential parts out of frame / too close): cause and frozen criteria (before implementation)
+Cause (replay of PHYSICAL diagnostics, Original walk-out run, 110.4-120.6 s; tool `experiments/sprint/init_jump.ts`):
+the person crouched close to the phone; 5 frames without a pose (174 ms, under the 1 s gap of A); the first frame back has
+shoulder, hip, knee and ankle bunched at the bottom of the image (ankle visibility 0.46 falling to 0.15), so the knee
+angle reads as a deep squat. Progress went 0.03 -> 0.99 in one step and the experimental engine counted a full rep. The
+descent was never observed.
+Rep starts measured (rest -> active; largest single-step progress rise in the 300 ms before the start):
+- 36 development recordings, 110 starts (15-30 fps): counted reps at most 0.25; the largest 0.53 (022 bad diagonal 15.8 s,
+  over a dropped frame, no rep);
+- phone squat sets (PHYSICAL replay, 40 starts, ~30 fps): at most 0.16;
+- known false starts: 0.95 (the full rep above), 0.39-1.89 in walk-outs (no rep).
+Change (one attempt planned): a rep cannot start through a rise of more than INIT_MAX_JUMP = 0.5 progress between two
+consecutive observed frames. When it happens, the tracker waits for the rest zone before the next rep (as after a gap,
+A). Engineering signal limit; no clinical threshold, target or depth changes; continuous reps (restAdapt) unchanged.
+| # | Criterion | Evidence |
+|---|---|---|
+| E1 | Phone replay: the full rep starting 110.5 s in the Original walk-out run is not counted by the experimental engine | PHYSICAL replay |
+| E2 | Phone replay: every other rep and partial identical in all runs | PHYSICAL replay |
+| E3 | 36 recordings identical counting; check_analysis passes; full check passes; Original unchanged | RECORDED VIDEO, tests |
+| E4 | Synthetic: a one-frame jump from standing to a deep squat after a short pose dropout (< 1 s) gives no rep at 15 and 30 fps; fast legitimate squats (0.5 s descent) with one dropped frame still count at 15 and 30 fps | SIMULATED |
