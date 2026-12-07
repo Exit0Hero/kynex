@@ -497,3 +497,45 @@ The desktop 4-7 s start-up freeze was not reproduced (cold first pose 0.92 s on 
 the avatar's first render blocks the main thread 470 ms on the first exercise and about 75 ms on each later one, before
 the camera starts. It may explain part of the phone's W6 start-up blocks (129-168 ms); to be checked with a phone CPU
 profile during Block A, set 3 (no extra exercise). No change made. Not tested: a real phone cycle test, the Original engine.
+
+## Phase 3: movement intelligence
+
+### D-FB-1, D-FB-2, D-DIAG-1 (implemented ee5c019, experimental path only; owner-approved 7 Dec 2026)
+Framing and tracking-loss guidance before technique feedback (waiting technique lines cleared, form replay and form cues
+skipped while out of place, framing lines not held by the setup or in-set gaps); exercise-specific set-up wording
+("Shoulders to feet in the box"); speech traced in diagnostics (generated, queued, suppressed with reason, taken,
+delivered). Evidence: 7 unit tests (SIMULATED); one recorded-video run shows the routing in the trace. Pre-existing, not
+changed: the app's 6 s in-set voice gap drops some rep numbers (seen in the trace). **Physical check pending: combined
+with G11b and the next Phase 3 phone session.** Hindi wording joins the native-speaker review.
+
+### P3-1 and D-MR-1: investigation (7 Dec 2026, saved diagnostics of 6 squat sets; no code change)
+Ground truth status: set 1 (owner: 8) confirmed; B2 (owner: 8 valid front squats + 2 side-on) confirmed counts, but the
+order of steps differs from the data and is unconfirmed; sets 2, 3, 3b and B1: **owner's counts not given** (not used as
+ground truth). The original P3-1 session (11 counted for 10) has no saved landmarks.
+- **P3-1 not reproduced:** full counts equal the owner's count where confirmed (set 1 8/8; B2 8/8).
+- **D-MR-1 mechanism (B2 partials 6 and 7):** the rep machine uses only the squat's progress (3D knee angle, mean of both
+  knees; start at 0.35, partial if peak >= 0.5 and >= 500 ms). Nothing checks that the feet stay planted. Stepping toward
+  or away from the phone bends the knees (and shifts the 3D estimate as the body approaches), reaching partial depth
+  while still placed; the framing pause came 1.2 s after the partial was recorded. 2D evidence per rep (feet movement
+  relative to body height during the rep): 39 full reps 0.00-0.06; the two stepping partials 0.67 and 0.37; hip sideways
+  drift 0.25 vs <= 0.15. B2 partial 4 (feet still, shallow bend before turning away) is ambiguous and not counted as
+  D-MR-1 evidence.
+- Other observations (no evidence of miscounts yet, kept as P3-1 candidates): a rep in progress continues across a
+  visibility gap or a form-replay pause (B2 rep 2 lasted 7.8 s); turning is only caught by the 700 ms view debounce.
+- **Limitation:** the diagnostics store 11 image landmarks only, not the 3D world landmarks the tracker uses, so today's
+  sets cannot be replayed exactly through a changed tracker.
+
+### P3-1 / D-MR-1 acceptance criteria (frozen 7 Dec 2026, before any movement-recognition change)
+The feet-movement limit below is an engineering signal limit chosen from the separation above (0.06 vs 0.37), not a
+clinical threshold; it is reported to QI Spine with the other drafts.
+
+| # | Criterion | Threshold | Evidence |
+|---|---|---|---|
+| MR1 | Stepping is not a rep | A knee bend reaching partial or full depth while the feet move >= 0.3 body heights (toward, away or sideways) records no rep and no partial, at 15 and 30 fps | SIMULATED (unit) |
+| MR2 | Squats unchanged | All existing squat, framing and frame-rate tests pass unchanged; squats with planted feet count as before | SIMULATED |
+| MR3 | No regression on recorded video | Mendeley development front squats 002, 003, 004 (15 fps): full and partial counts identical to before the change (10, 15, 8; 0 partial) | RECORDED VIDEO |
+| MR4 | Physical | Next phone session: walk in, step toward, step away and turn give 0 reps and 0 partials; squat count equals the owner's count; G11b and D-FB checks in the same session | PHYSICAL, pending |
+| MR5 | Replayable sessions | In diagnostic mode each frame also saves the 3D world landmarks and the tracker's phase and progress, so future sessions (and any P3-1 recurrence) can be replayed | code + one recorded-video check |
+
+Scope: squat only (feet planted by definition), via a per-exercise rule; exercises where the feet move (lunge) are not
+affected. At most two implementation attempts. P3-2 unchanged.
