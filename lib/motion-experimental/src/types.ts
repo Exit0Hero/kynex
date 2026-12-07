@@ -107,6 +107,13 @@ export interface RepRule {
    * value depends on the pose model's depth estimate (front-view squat knee in 3D).
    */
   restAdapt?: number;
+  /**
+   * P3-1 / D-MR-1: the feet stay planted during a rep (squat). If the ankles move more than this many body heights
+   * (shoulders to ankles in the picture, measured when the rep starts) before the rep ends, the movement was a step,
+   * not a rep: it is dropped (no rep, no partial). Default off. Engineering limit from the 7 Dec 2026 phone sets (reps
+   * moved the feet <= 0.06, steps 0.37-0.67), not a clinical threshold.
+   */
+  plantedFeet?: number;
 }
 
 export interface HoldRule {

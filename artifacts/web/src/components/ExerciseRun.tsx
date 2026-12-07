@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
-import { diagEvent } from "../lib/camera-diag.ts";
+import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
@@ -426,6 +426,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             }
           }
           const s = tr.snapshot();
+          diagTrack(s.status, s.progress, s.reps.total);
           state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
           if (inSet() >= perSet) {
             setSnap(s);

@@ -17,6 +17,13 @@ export interface DiagFrame {
   /** [x, y] per KEYS landmark, normalised image coordinates: raw model output and the smoothed (drawn) values. */
   raw: number[] | null;
   drawnPts: number[] | null;
+  /**
+   * MR5 (Phase 3): the whole raw model output, so the session can be replayed through smoother and tracker:
+   * [t, aspect, then 33 x (x, y, z, visibility, presence or -1) image, then 33 x (x, y, z, visibility) world], 4 decimals.
+   */
+  pf?: number[] | null;
+  /** MR5: the tracker after this frame: [status, progress of the first side (null if none), reps recorded so far]. */
+  trk?: [string, number | null, number] | null;
   /** Fix 2.2: model presence per KEYS landmark (null where the model gives none). */
   presence?: (number | null)[] | null;
   /** Stage timings (ms): pose smoothing (both smoothers), then counting + feedback + drawing (onFrame). */
@@ -115,7 +122,26 @@ export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) 
 
 const pick = (pts: { x: number; y: number }[] | undefined) => (pts ? KEYS.flatMap((k) => [pts[k]?.x ?? NaN, pts[k]?.y ?? NaN]) : null);
 
+let pendingTrk: DiagFrame["trk"] = null;
+/** MR5: the tracker's state for the frame being processed (attached to that frame by diagFrame). */
+export function diagTrack(status: string, progress: number | null, reps: number) {
+  if (diagOn) pendingTrk = [status, progress === null ? null : Math.round(progress * 1000) / 1000, reps];
+}
+
+const r4 = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10000) / 10000 : 0);
+function packFrame(p: FullFrame | null | undefined): number[] | null {
+  if (!p) return null;
+  const out = [r4(p.t), r4(p.aspect)];
+  for (const q of p.image) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility), typeof q.presence === "number" ? r4(q.presence) : -1);
+  for (const q of p.world) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility));
+  return out;
+}
+type FullPoint = { x: number; y: number; z: number; visibility?: number; presence?: number };
+type FullFrame = { t: number; aspect?: number; image: FullPoint[]; world: FullPoint[] };
+
 export function diagFrame(f: {
+  /** MR5: the raw model output (before smoothing). */
+  full?: FullFrame | null;
   start: number;
   inferMs: number;
   capture: number | null;
@@ -141,10 +167,13 @@ export function diagFrame(f: {
     pose: !!f.raw,
     raw: pick(f.raw),
     drawnPts: pick(f.drawn),
+    pf: packFrame(f.full),
+    trk: pendingTrk,
     presence: f.raw ? KEYS.map((k) => (typeof f.raw![k]?.presence === "number" ? Math.round(f.raw![k]!.presence! * 100) / 100 : null)) : null,
     smoothMs: f.smoothMs,
     onFrameMs: f.onFrameMs,
     shownCapture: f.shownCapture,
     presentedFrames: f.presentedFrames,
   });
+  pendingTrk = null;
 }

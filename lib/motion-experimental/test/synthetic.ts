@@ -73,9 +73,14 @@ export function makeFrame(t: number, o: PoseParams = {}): PoseFrame {
     w[LM[`${side}FootIndex`]] = p(an.x + sign * 0.02, an.y + 0.05, -0.15);
   }
 
+  // Feet stay planted (7 Dec 2026, P3-1 / D-MR-1): bending the knees lowers the body, as in a real squat, instead of
+  // lifting the ankles. A raised foot (liftL / liftR) stays relative to the planted one.
+  const drop = (thigh + shin) * (1 - Math.cos(half));
+  if (drop) for (const i of [LM.leftShoulder, LM.rightShoulder, LM.leftHip, LM.rightHip, LM.leftElbow, LM.rightElbow, LM.leftWrist, LM.rightWrist, LM.leftIndex, LM.rightIndex, LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle, LM.leftHeel, LM.rightHeel, LM.leftFootIndex, LM.rightFootIndex]) w[i] = { ...w[i]!, y: w[i]!.y + drop };
+
   // Head.
   const yaw = (o.headYaw ?? 0) * RAD;
-  const headY = shY - 0.25;
+  const headY = shY - 0.25 + drop;
   w[LM.nose] = p(0.09 * Math.sin(yaw), headY, -0.09 * Math.cos(yaw));
   w[LM.leftEar] = p(0.08 * Math.cos(yaw), headY - 0.02, 0.08 * Math.sin(yaw));
   w[LM.rightEar] = p(-0.08 * Math.cos(yaw), headY - 0.02, -0.08 * Math.sin(yaw));

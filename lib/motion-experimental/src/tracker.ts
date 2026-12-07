@@ -1,6 +1,6 @@
 import { countingPoints, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
-import type { Side } from "./landmarks.ts";
+import { LM, type Side } from "./landmarks.ts";
 import type {
   ExerciseDefinition,
   ExerciseOverrides,
@@ -253,6 +253,16 @@ interface SecondaryAcc {
   sumSq: number;
 }
 
+/** D-MR-1: midpoint of the ankles in the picture (x corrected for aspect) and the shoulders-to-ankles height. */
+function feetOf(f: PoseFrame): { x: number; y: number; h: number } | null {
+  const la = f.image[LM.leftAnkle], ra = f.image[LM.rightAnkle], ls = f.image[LM.leftShoulder], rs = f.image[LM.rightShoulder];
+  if (!la || !ra || !ls || !rs) return null;
+  const a = f.aspect || 1;
+  const x = ((la.x + ra.x) / 2) * a, y = (la.y + ra.y) / 2;
+  const h = Math.abs(y - (ls.y + rs.y) / 2);
+  return h > 0.05 ? { x, y, h } : null;
+}
+
 class SideMachine {
   phase: "rest" | "active" = "rest";
   startT = 0;
@@ -286,6 +296,9 @@ class SideMachine {
   /** Lowest progress since the bottom of the current rep, and when (turning-point detection). */
   troughP = Infinity;
   troughT = 0;
+  /** D-MR-1: where the feet were when this rep started (picture, aspect-corrected), and whether they moved since. */
+  feet: { x: number; y: number; h: number } | null = null;
+  stepped = false;
   readonly side: Side;
 
   constructor(side: Side) {
@@ -293,6 +306,8 @@ class SideMachine {
   }
 
   resetRep(): void {
+    this.feet = null;
+    this.stepped = false;
     this.peakP = -Infinity;
     this.peakV = NaN;
     this.atPeakSince = null;
@@ -394,6 +409,7 @@ export class ExerciseTracker {
           minRepMs: 500,
           holdMs: 0,
           restAdapt: 0,
+          plantedFeet: 0,
           ...def.reps,
           ...options.overrides?.reps,
         }
@@ -538,7 +554,7 @@ export class ExerciseTracker {
       this.evaluateFaults(m, f, side, dt, events);
 
       if (this.repRule) {
-        this.stepReps(m, f.t, events);
+        this.stepReps(m, f.t, events, f);
         if (m.phase === "active") anyActive = true;
       }
       if (this.holdRule) {
@@ -720,7 +736,7 @@ export class ExerciseTracker {
     m.restP = Math.max(0, Math.min(maxP, sum / buf.length));
   }
 
-  private stepReps(m: SideMachine, t: number, events: TrackerEvent[]): void {
+  private stepReps(m: SideMachine, t: number, events: TrackerEvent[], f: PoseFrame): void {
     const r = this.repRule!;
     const v = m.value!;
     const p = this.progressOf(v);
@@ -733,7 +749,13 @@ export class ExerciseTracker {
         m.phase = "active";
         m.startT = t;
         m.resetRep();
+        if (r.plantedFeet) m.feet = feetOf(f);
       }
+    }
+    if (m.phase === "active" && r.plantedFeet && m.feet && !m.stepped) {
+      // D-MR-1: the feet moved during the rep: a step, not a rep.
+      const now = feetOf(f);
+      if (now && Math.hypot(now.x - m.feet.x, now.y - m.feet.y) > r.plantedFeet * m.feet.h) m.stepped = true;
     }
     if (m.phase === "active") {
       if (p > m.peakP) {
@@ -761,6 +783,7 @@ export class ExerciseTracker {
           m.startT = top;
           m.peakP = p;
           m.peakV = v;
+          if (r.plantedFeet) m.feet = feetOf(f);
           return;
         }
       }
@@ -775,7 +798,8 @@ export class ExerciseTracker {
   private closeRep(m: SideMachine, t: number, events: TrackerEvent[]): void {
     const r = this.repRule!;
     const dur = t - m.startT;
-    if (dur >= r.minRepMs && m.peakP >= r.partial) {
+    // D-MR-1: a movement during which the feet moved is not recorded at all.
+    if (dur >= r.minRepMs && m.peakP >= r.partial && !m.stepped) {
       const reachedFull = m.peakP >= r.full;
       const heldEnough = m.heldMs >= r.holdMs;
       // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,

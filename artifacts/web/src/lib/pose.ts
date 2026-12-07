@@ -163,7 +163,7 @@ export function useCamera(
           onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
-              start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+              full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
               smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
             });
           }
