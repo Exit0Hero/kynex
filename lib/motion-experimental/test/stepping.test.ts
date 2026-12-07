@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getExercise } from "../src/exercises/index.ts";
-import { ExerciseTracker, STEPPING_TEST_LIMIT } from "../src/tracker.ts";
+import { ExerciseTracker, STEPPING_TEST_LIMIT, type TrackerOptions } from "../src/tracker.ts";
 import type { PoseFrame } from "../src/types.ts";
 import { makeFrame, run, wave } from "./synthetic.ts";
 
@@ -16,7 +16,7 @@ function shift(f: PoseFrame, dx: number, dy: number, scale = 1): PoseFrame {
 }
 // The rule is behind a test switch (off by default since 7 Dec 2026, SR1 not met): these tests switch it on.
 const RULE_ON = { overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } };
-const outcome = (frames: PoseFrame[], opts = RULE_ON) => {
+const outcome = (frames: PoseFrame[], opts: TrackerOptions = RULE_ON) => {
   const tr = new ExerciseTracker(getExercise("squat")!, opts);
   for (const f of frames) tr.update(f);
   const reps = tr.finish().reps;
