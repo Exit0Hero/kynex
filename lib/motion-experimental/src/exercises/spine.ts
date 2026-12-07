@@ -252,7 +252,13 @@ export const gluteBridge: ExerciseDefinition = {
   ],
   precautions: [t("Don't over-arch your lower back.", "कमर को ज़्यादा मत मोड़िए।")],
   required: req("Shoulder", "Hip", "Knee", "Ankle"),
-  metric: { label: "Hip extension", unit: "deg", compute: (f, s) => joint(f, s, "Shoulder", "Hip", "Knee") },
+  metric: {
+    label: "Hip extension",
+    unit: "deg",
+    compute: (f, s) => joint(f, s, "Shoulder", "Hip", "Knee"),
+    // Phase 3 EX2 / LR3: each side's hip angle, reported per rep (analysis only; counting unchanged).
+    perSide: (f, s) => joint(f, s, "Shoulder", "Hip", "Knee"),
+  },
   // Full rep: hips up to about 160 degrees (shoulders-hips-knees nearly straight), held 1.5 s.
   reps: { rest: 125, target: 165, holdMs: 1500, minRepMs: 1200 },
   faults: [
