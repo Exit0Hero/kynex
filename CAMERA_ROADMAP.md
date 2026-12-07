@@ -914,7 +914,8 @@ value changed by p50 0.9, p95 2.7, max 4.4 deg. Reported, not changed (any chang
 | seated-knee-extension | unilateral / side | yes (EX) | licensed leg extension (machine, oblique) |
 | glute-bridge | bilateral / side | yes (EX) | none |
 | forward-lunge | alternating / side | yes (EX) | none usable (Phase 1 verdict) |
-| sit-to-stand, side-bend | bilateral / side, alternating / front | no | recordings exist (licensed stand-to-sit, Mendeley side bend), not yet replayed for Phase 4 |
+| sit-to-stand | bilateral / side | no | licensed stand-to-sit (1 clip, looped sitting-down phases): 15 full reps, analysis on all 15 (Phase 4 step 2) |
+| side-bend | alternating / front | no | Mendeley side bend development subjects 001-004 (16 clips): see Phase 4 step 2; held-out 005-008 not opened |
 | the other 15 (neck-rotation, neck-side-bend, chin-tuck, elbow-flexion, shoulder-shrug, forward-bend, trunk-rotation, back-extension, bird-dog, straight-leg-raise, hip-abduction, marching, hip-extension, calf-raise, hamstring-curl) | as defined | no | none |
 Hold exercises (plank, single-leg stance) have no per-rep analysis.
 
@@ -948,7 +949,7 @@ almost always available. The "rest before the rep" concept therefore cannot desc
 | Cycle start | The observed reliable sample with the least progress between the end of the previous movement cycle (or 3 s before) and the rep's peak: where this movement cycle started | `cycle.start` |
 | Within-cycle excursion | Peak minus cycle start: how far this movement went, whatever the person did before it | `cycle.excursion` |
 | Range from session reference | Peak minus session reference posture | `rom.fromSession` |
-| Stationary noise | Scatter of the metric in stationary windows (UN) | `noise` |
+| Stationary noise | Scatter of the metric in stationary windows (UN). NOT implemented: UN4 not demonstrable, see results | (none) |
 None is interpolated across missing frames: a value comes from observed reliable samples, and is not assessed (null, with
 a reason) when the samples it needs are missing, unreliable, or separated by a gap longer than CONF_MAX_GAP_MS.
 
@@ -1048,3 +1049,26 @@ known view-dependent bias. Nothing in the engine was changed and no offset is ap
 knee values must carry the view (front, diagonal, side) and should be compared only within the same view; absolute
 standing angles from a front view are not clinically interpretable. Validation needs the goniometer protocol
 (docs/validation/joint_angle_rom_protocol.md, VP1) recorded from front, diagonal and side at the same time.
+
+### Sit-to-stand and side-bend replay (Priority 5; RECORDED VIDEO; no ground truth; no engine change)
+Script: research repository `experiments/phase4/replay_more.ts`; output `D:/dev/scratch-p2/p3/replay_more.json`.
+Full-model logs. Side-bend subjects 005-008 are held-out validation and were not opened. The content notes in each
+recording's LICENSE.md come from an earlier visual review; they are context, not verified counts.
+| Recording | Exercise | Engine result | Measurements |
+|---|---|---|---|
+| licensed stand-to-sit (side view, 105 s; note says 15 sitting-down cycles, looped) | sit-to-stand | 15 full, 0 partial, no fault cues, view turn 80-84 deg | rest-before-rep, within-cycle 15/15 (excursion 70-82 deg), session reference 9/15; confidence ok 15/15. Rising is not natural motion in this clip (it loops), so speed and rising form are not interpretable |
+| licensed squat, side view | squat | 0 reps; "wrong view" (squat is defined front-facing) | as designed |
+| CDC half squat (front/oblique, turn 42 deg) | squat | 2 full; the clip note describes 3 half squats in the reviewed segment, the replay uses the whole log | all measures ok on both |
+| Mendeley side bend, 16 development clips | side-bend | 4 full and 89 partial reps in total; 3 clips 0 reps, 2 clips 1 rep | see below |
+
+Side-bend findings:
+1. The clips with 0-1 reps never obtain the start reading (16-19 baseline retries): the person bends from the first
+   frame, while the exercise's first step is "Stand tall and still for a moment". Protocol behaviour, not a counting
+   defect; unchanged.
+2. Most reps are partial because the existing target is 30 deg and these bends peak about 13-43 deg (whole-clip
+   diagnostic). The target is an existing clinical setting and was not changed.
+3. Fault cues: "knees bent" mostly on front views and "twisting" on diagonal views (turn 37-48 deg). The twisting cue on
+   diagonal views is expected because the shoulder-yaw test cannot separate camera angle from twisting; this is the
+   same family of view limitation as the oblique side-lean issue (held back, 6f80fdf). Recorded, not changed.
+4. Within-cycle excursion is assessed on every confidence-ok rep; rest-before-rep is missing only on each clip's first
+   rep.
