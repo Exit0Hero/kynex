@@ -723,7 +723,7 @@ atan(tan(forward lean 3D) x sin(body turn)) is half its threshold or more; such 
 |---|---|---|
 | DFM1 | Cause recorded above: camera orientation x 2D projection of the forward hip hinge; not landmark geometry, not the threshold | met |
 | DFM2 | 11 front clips: trunk-side-lean faults and counting identical to before. 3 of 168 front reps now also list the check as unassessed (frames with enough body turn); none changed outcome | met |
-| DFM3 | Good-form diagonal clips (010, 011, 013, 014, 018, 019 good): 0 reps with trunk-side-lean (before: the cause of most non-counted reps there); the check is reported unassessed where it could not be judged | met |
+| DFM3 | Good-form diagonal clips (010, 011, 013, 014, 018, 019 good): 0 reps with trunk-side-lean; the check is reported unassessed where it could not be judged | met |
 | DFM4 | Synthetic, 15 and 30 fps: real 15 deg side lean from the front = fault; 40 deg forward lean from the front = no fault, assessed; the same at 35 deg turn = no fault, unassessed (the picture shows > 12 deg there) | met |
 | DFM5 | Abduction and flexion tests unchanged; the owner's arm recordings: same faults and counts as before | met |
 | DFM6 | Thresholds unchanged (code check: squat 12, abduction 10). All tests pass. Count changes, diagonal clips only (full reps before -> after): 001 bad 3 -> 15, 010 good 0 -> 16, 014 good 0 -> 15, 018 good 5 -> 13, 019 bad 0 -> 3, 019 good 8 -> 10 (+56) | met |
