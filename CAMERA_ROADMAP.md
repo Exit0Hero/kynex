@@ -860,3 +860,67 @@ so this is development evidence, not independent validation.
 | E2E1 | Automated: frames -> experimental tracker -> saved format -> API schema, save and read back -> identical values; Original reps save no analysis; a session saved with the earlier analysis format (no Phase 4 fields) still accepted | tests |
 | E2E2 | Running app (local server, test account): a session with analysis shows the experimental section in the doctor report and nothing in the patient view; a session without analysis shows no section | app (browser, local) |
 | VP1 | Validation protocol for joint-angle and ROM accuracy against reference measurements (clinician goniometry and/or inertial or optical motion capture): positions, sample, procedure, statistics; acceptance limits left to QI Spine | document |
+
+### Phase 4 results (1b8d467, 7 Dec 2026; criteria as frozen in 969b583, none changed)
+**LR-TIE: met (attempt 1)**
+| # | Result | Verdict |
+|---|---|---|
+| LT1 | Leg extension, 18 replays, 66 reps: 0 mismatch flags (before: 4 on lite, all within 0.18 relative), 24 reps ambiguous, 0 flags inside SIDE_TIE_REL | met |
+| LT2 | Owner's abduction: all 10 reps (both arms raised, relative difference <= 0.20) ambiguous, no side named (before: a side named on each); repeat flag unchanged | met |
+| LT3 | Synthetic 15/30 fps: LR1 tests unchanged and passing; both arms equal (0.97): ambiguous, no mismatch | met |
+| LT4 | Counting identical on the 36 recordings and the leg extension; `lib/motion` unchanged since ff09a23 | met |
+| LT5 | `sideCheck.ambiguous` optional in the saved format; sessions without it accepted (API tests) | met |
+Development evidence only: LT1 and LT2 data were seen during the investigation.
+
+**Measurements**
+| # | Result | Verdict |
+|---|---|---|
+| BM1 | Duration on every assessed rep; phases add up to it | met |
+| BM2 | Synthetic squat (90 deg/s down and up): out and return speed within 9 deg/s at 15 and 30 fps | met |
+| BM3 | Eccentric = out, concentric = return on squats; shoulder flexion concentric going out; exercises outside OUT_DIRECTION: null | met |
+| BM4 | hold.peakMs = phases.peakMs, hold.heldMs = tracker hold time; PH2/HD1 unchanged | met |
+| BM5 | Equal knees: within; right knee bending half as far: above (rel > 0.3); glute bridge: not assessed (side view). Recordings (front-view squats, 143 reps): 138 within, 5 above; given the measured left/right bias these 5 are not evidence of asymmetry | met |
+| BM6 | Attempt 1 not met (shallow reps: rest value pulled by the start of the movement, 174 instead of 180; and CV rounded to 3 decimals showed 1.97% as 2.0%). Attempt 2 (rest value from rest-zone frames only; CV to 4 decimals): identical reps CV < 2% (duration 1.97% at 15 fps, frame quantisation), alternating 60/90: within 1 point | met (attempt 2) |
+Side effect of BM6 attempt 2 on recordings (analysis only, counting identical): reps with no rest value, so range and
+speed not assessed, rose from 85 to 135 of 314 (continuous reps with no frames back at rest); for the others the rest
+value changed by p50 0.9, p95 2.7, max 4.4 deg. Reported, not changed (any change is a new attempt needing approval).
+
+**Perspective, uncertainty**
+| # | Result | Verdict |
+|---|---|---|
+| PV1 | Every rep reports range / speed / timing (and symmetry for bilateral per-side exercises) as ok or a reason; not-assessed values are null. Recordings: range ok 176, no-rest 134, low-confidence 4; timing ok 310, low-confidence 4 | met |
+| PV2 | Median body turn per rep: synthetic 0 and 35 deg within 2 deg | met |
+| PV3 | 700 ms gap inside a rep: range, speed, timing not assessed and null; still counted | met |
+| UC1 | Attempt 1 (robust frame-to-frame jitter) measured 4.19 for +-2 deg alternating jitter; attempt 2 (detrended SD over the rest window) 3.8-4.4, because the rest window still includes the start of the movement up to the exit level. **Not met after two attempts; reverted, no noise value is reported.** Needs independent review / owner decision before a third approach | **not met** |
+| UC2 | Uncertainty sources recorded (investigation above); no absolute ROM accuracy claimed | met |
+
+**Compensations, catalogue, data flow, validation**
+| # | Result | Verdict |
+|---|---|---|
+| CP1 | Every rule of the exercise reported fault / ok / not-assessed; synthetic side lean = fault, angled forward lean = not-assessed; recordings: 314 reps, 0 states inconsistent with faults/unassessed; no rule or threshold changed | met |
+| CP2 | Clinician section: "Form checks" column (seen / none seen / not assessed, existing rule names), doctor view only | met (code review, app doctor view) |
+| CAT1 | All 23 rep exercises (metric-level simulation, own rep rules): >= 3 reps each, every rep with the analysis | met (SIMULATED, metric-level) |
+| CAT2 | Table below | met |
+| E2E1 | api-server `analysis-flow.test.ts`: synthetic frames -> experimental tracker -> toSavedAnalysis -> API save -> report: identical; Original tracker on the same frames: reps, none with analysis; earlier-format analysis still accepted | met |
+| E2E2 | Running app (local server, throwaway database, fictional test accounts): doctor report shows the section with not-assessed values and the symmetry flag; a session without analysis shows no section. Patient view not checked in the browser (the fresh test account stops at onboarding consent; not accepted on its behalf); patient side verified by code review (section rendered for viewer "doctor" only) | partly met (doctor side in app; patient side code review) |
+| VP1 | docs/validation/joint_angle_rom_protocol.md (draft for QI Spine) | met |
+
+**Catalogue: evidence level per exercise** (all 23 rep exercises: CAT1 metric-level simulation)
+| Exercise | Laterality / view | Pose-level simulation | Real recordings replayed |
+|---|---|---|---|
+| squat | bilateral / front | yes (Phase 3-4 tests) | Mendeley development front and diagonal (33 logs); side clips give 0 reps (view gate) |
+| shoulder-flexion | unilateral / side | yes | owner 5 Dec (2 recordings) |
+| shoulder-abduction | alternating / front | yes | owner 5 Dec |
+| seated-knee-extension | unilateral / side | yes (EX) | licensed leg extension (machine, oblique) |
+| glute-bridge | bilateral / side | yes (EX) | none |
+| forward-lunge | alternating / side | yes (EX) | none usable (Phase 1 verdict) |
+| sit-to-stand, side-bend | bilateral / side, alternating / front | no | recordings exist (licensed stand-to-sit, Mendeley side bend), not yet replayed for Phase 4 |
+| the other 15 (neck-rotation, neck-side-bend, chin-tuck, elbow-flexion, shoulder-shrug, forward-bend, trunk-rotation, back-extension, bird-dog, straight-leg-raise, hip-abduction, marching, hip-extension, calf-raise, hamstring-curl) | as defined | no | none |
+Hold exercises (plank, single-leg stance) have no per-rep analysis.
+
+### Operational note (7 Dec 2026)
+While restarting the local development server for E2E2, the previous server process survived the stop and a second
+instance briefly opened the same local database (`.local-db`); after the old process was force-stopped the database no
+longer opens (PGlite: "could not locate a valid checkpoint record"). It holds only local test-account data. A copy is
+kept at D:/dev/tmp/local-db-backup-2026-12-07; nothing was deleted. Repair (pg_resetwal) or a fresh database is the
+owner's decision. The phone relay's server (port 3000) is down until then.
