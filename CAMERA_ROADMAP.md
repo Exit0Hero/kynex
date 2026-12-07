@@ -328,6 +328,45 @@ confirmation and Hindi native review pending; G8 met (15 vs 30 fps differences <
 attempt 2); G9 met in the recorded cases and P2-F1 replay (23.8 s to 2.6 s, SIMULATED); G10 met (reps identical; Original
 runs match baseline); **G11 PHYSICAL pending.**
 
+**2.5 Block A: three configurations, same sitting (7 Dec 2026, PHYSICAL, owner's phone, front camera 19-20 fps: 50 ms
+auto-exposure in daylight, not the agreed 30 fps condition; owner's approval: run at ~20 fps).** Same position, lighting
+and camera settings; squat 8 and shoulder abduction 8 per arm alternating (16 single-arm raises). Evidence:
+scratch-p2/blockA (diagnostics and reports of every set). Builds: set 1 594c4c1-dirty (contains 948c56d), sets 2-3 404f1fb;
+identical code (all 12 assets equal after removing version stamps).
+
+| Measure (squat / abduction) | Original (set 1) | Experimental, no worker (set 2) | Experimental, worker (set 3) |
+|---|---|---|---|
+| App count | 8 / 16 + 2 partial | 8 / 16 | 8 + 1 partial / 16 |
+| Owner's count | 8 / 16 | pending | pending |
+| Model runs per second (camera ~19.5-20) | 27.8 (frames analysed twice) | 19.9 | 17.5 |
+| Camera frames never analysed | 0% | 0% | **13.6% / 12.0%** |
+| Skeleton updates more than 1.5 frames apart | 1.6% | 1.7% / 2.5% | **16.4% / 14.0%** |
+| Capture to skeleton drawn, median / p95 | 61 / 86 ms | **40 / 75 ms** | 47 / 84 ms; 48 / 82 ms |
+| Main-thread long tasks per minute (longest) | 60-67 (92-159 ms) | 61-69 (83-93 ms) | **0-2.1 (50 ms)** |
+| Long tasks in the first 3 s of each exercise | 99-143 ms | 108-644 ms (model load on the main thread) | 103-124 ms |
+| Drawn skeleton jitter, p95 (raw / drawn) | 1.7 / 0.4 | 1.2-1.4 / 0.9 | 1.2-1.8 / 0.9-1.2 |
+| Tracking losses | 0 | squat 1 (1.9 s) | squat 1 (3.8 s) |
+
+A second Original session (562ecc20, 06:52, recorded while the phone was off USB) is kept as extra evidence, not as the
+baseline: squat 8 + 2 partial, visible 77%, 2 losses (5.5 s); abduction 19 + 1. Owner's count for it pending.
+
+**W1-W8 for the worker (set 3, unbuffered, ~20 fps; thresholds unchanged; the 30 fps criteria stay open):** W1 met
+(worker-gpu). W2 met on proxy evidence (0-2.1 long tasks/min, max 50 ms; the animation-frame measure does not apply to
+camera-frame scheduling). **W3 not met** (17.5/s; 12-14% never analysed; the 27/s target cannot be reached by a 20 fps
+camera and is not marked passed). **W4 not met** (median 47-48 ms met; p95 82-84 > 77 ms). **W5 not met** (one frame in
+flight, none twice: met; drawn age p95 82-84 > 80 ms). **W6 not met** (start-up blocks 103-124 ms > 100 ms; cause to be
+checked with a phone CPU profile; the desktop profile points at the 3D avatar). W7 pending (Block B). W8 pending the
+owner's counts. **Verdict: not accepted on this evidence.**
+
+**Cause of the worker's skipped frames (from the set 3 diagnostics):** the worker was busy 59% of the time and 99% of runs
+took < 50 ms, yet 12-15% of frames were skipped. Frames reach the page on the 60 Hz grid, alternately 33 and 67 ms apart
+(14-18% < 35 ms); a frame arriving 33 ms after the previous one finds the 32-40 ms run still busy and was dropped. This is
+the case the approved latest-frame buffer addresses. **Final 2.5 attempt implemented (fda538b):** one-slot buffer, newer
+frame replaces it; still one frame in flight, none analysed twice. Desktop functional check (SIMULATED, 30 fps recorded
+video): worker-gpu, 10 reps (unchanged), 0.2% never analysed, 0 long tasks. **Physical verification pending (one clean
+worker set, same conditions).** If it does not meet W3 (never-analysed <= 10%), W4 and W5, the worker is not accepted and
+the experimental engine without the worker is the 20 fps candidate; the main-thread long tasks remain its weakness.
+
 ### R-LL: criteria for 15-30 fps and irregular frames (frozen 7 Dec 2026, before any R-LL change)
 Two evidence types, kept separate:
 - **SIMULATED:** deterministic replay of the same poses at different rates and spacing. It only shows the timing logic is
