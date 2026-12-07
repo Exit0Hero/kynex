@@ -661,3 +661,57 @@ fault that should stop a rep counting at all?
 **Open:** SR1 (above); P3-1 (still not reproduced); D-FORM-1; the owner's description of when the one-second delay is
 seen; MR4 and PHYSICAL checks of all Phase 3 items in the next combined session (diagnostics now record each rep's
 analysis and `wrong-side` events).
+
+### Owner's decisions (7 Dec 2026, after step 2)
+- **SR1:** the stepping rule is off by default; D-MR-1 attempt 2 stays behind a test switch (experimental engine, squat,
+  localStorage `kynex-stepping-rule` = `on`). SR1 verdict kept: **not met**. No third attempt. The disputed clip is
+  prepared for independent human review (research repository, `experiments/validation/review/packages/focused/`), with
+  two D-FORM-1 diagonal clips for the trunk question. Neutral questions; no engine output in the packages.
+- **D-FORM-1:** investigation and a targeted correction approved; criteria frozen below first.
+- Backward-compatible integration of the measurements into session data and the clinician report (not as findings).
+- Lunge, seated knee extension and glute bridge join the movement architecture where evidence allows.
+
+### D-FORM-1: cause (RECORDED VIDEO, 23 Mendeley development squat logs, front and diagonal; no ground truth)
+Per rep frame: body turn (3D hip line), the picture-plane trunk lean the rule uses, and the trunk's sideways and forward
+lean in body coordinates (3D world landmarks).
+- On the 12 diagonal clips (body turned 27-49 deg, median per clip) the picture lean follows forward lean x sin(turn)
+  (correlation 0.80-0.99 on 11 clips; 0.26 and 0.60 on 017/021, which have little forward lean). The same people seen from
+  the front: picture lean p90 2-7 deg with forward lean 13-57 deg.
+- **Cause: camera orientation x 2D projection.** A squat leans the trunk forward (hip hinge, 13-57 deg here); seen from
+  an angle, that forward lean appears in the picture as a sideways tilt. The landmarks and the threshold are not the
+  cause; the rule assumes a front view, and the view gate lets up to 55 deg turn count as "front".
+- The 3D side lean is not a usable substitute: it reaches 13-14 deg (p90) on two good-form diagonal clips (013, 001).
+- Predicted projection error, atan(tan(forward lean) x sin(turn)), per frame: front clips p50 0.4-3.7 deg; diagonal
+  clips p50 4.7-21.4 deg.
+
+### D-FORM-1: frozen acceptance criteria (before implementation)
+Correction scope: the picture-plane trunk side-lean check (`trunkSideLean`, used by squat, shoulder abduction, hip
+abduction and others). Clinical thresholds unchanged (squat 12 deg, abduction 10 deg, ...). On frames where the camera
+angle can produce a false lean of half the threshold or more (predicted projection error, engineering limit), the
+check is not assessed on that frame (as for hidden landmarks, CF2/FA1); a rep where it could not be assessed for most of
+its time reports it as unassessed, and a not-assessed check does not fail the rep (existing FA1/FA2 behaviour). Whether a
+form fault should stop a rep counting at all stays a QI Spine question.
+
+| # | Criterion | Evidence |
+|---|---|---|
+| DFM1 | Cause identified and recorded (above) | RECORDED VIDEO |
+| DFM2 | Front-view recordings (11 front clips): trunk-side-lean outcomes and counting identical to before | RECORDED VIDEO |
+| DFM3 | Good-form diagonal recordings (010, 011, 013, 014, 018, 019 good diagonal): no rep marked with trunk-side-lean; reps whose check could not be assessed report it as unassessed | RECORDED VIDEO |
+| DFM4 | Synthetic: a real 15 deg sideways lean seen from the front is still a fault (control); the same squat seen from the front with a 40 deg forward lean and no side lean: no fault, assessed; seen at 35 deg turn with a 40 deg forward lean and no side lean: no fault, unassessed; 15 and 30 fps | SIMULATED |
+| DFM5 | Shoulder abduction (front, upright trunk): the existing trunk-lean tests pass unchanged; the owner's abduction recording: same faults as before | SIMULATED, RECORDED VIDEO |
+| DFM6 | Thresholds unchanged (code check); all other tests pass; every rep whose count changes is listed with its clip (expected: diagonal clips only) | SIMULATED, RECORDED VIDEO |
+
+### Integration of measurements: frozen criteria (before implementation)
+| # | Criterion | Evidence |
+|---|---|---|
+| IN1 | API: optional `analysis` per rep in the session schema; old clients and stored sessions without it are accepted and read unchanged (API tests: a session saved without `analysis` and one with it) | API tests |
+| IN2 | Patient-facing counting, wording and session summary unchanged (same counts; no new patient text) | tests, code review |
+| IN3 | Clinician report: measurements shown only in a section marked "Experimental measurements, not clinically validated", only when present; no finding, score or clinical wording derived from them | code review, build |
+| IN4 | Original engine sessions: no `analysis` field written; report unchanged | tests |
+
+### Other exercises: frozen criteria (before implementation)
+| # | Criterion | Evidence |
+|---|---|---|
+| EX1 | Seated knee extension, glute bridge, forward lunge: every recorded rep carries the analysis (DF2, PH1, TR1, CF1 hold) on synthetic movements at 15 and 30 fps | SIMULATED |
+| EX2 | Glute bridge: per-side hip extremes (LR3); lunge (alternating): the repeat flag (LR2); knee extension (one leg per set): the other leg alone gives `wrong-side`, not a rep (LR1) | SIMULATED |
+| EX3 | Seated knee extension recording (Wikimedia Commons, CC BY-SA 4.0, oblique view, machine): counting unchanged by this work; analysis present on every rep. The lunge recording available was judged inconclusive in Phase 1 (kettlebells hide the ankles; the legs swap) and is not used; no glute-bridge recording exists | RECORDED VIDEO |
