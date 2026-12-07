@@ -1297,3 +1297,43 @@ word): experimental, 8 reps 1.5/2/2.5/3/4 s apart, English and Hindi: every coun
 the rep, never over another line; a count behind a long tip is dropped if over 2.5 s late (no stale count), never cut by
 the gate; tips keep the 6 s gap; Original unchanged (reps 2.5 s apart: "1, 4, 7" as on the phone). Web package now has
 a test script (14 tests). D4 (physical: every count heard) still pending.
+
+### Other false partials in the phone replays (investigation; no change)
+The partials at 73.9, 84.0 and 179.4 s (Original walk-out run, experimental replay) and 23.7 s (Experimental unrelated
+movement run, also live) are knee bends with the feet planted (ankle x fixed), hip lowering 6-10% of the picture height,
+0.6-0.8 of the squat range, over 1-3 s; the 23.7 s one also bends the trunk toward the camera (torso image length -30%).
+By the exercise definition these are partial squat movements; whether the owner meant them is unknown. Blocked on the
+owner's annotation; whether "Not complete" should be said for such movements between reps is a product and clinical
+decision. No rule invented.
+
+### Synthetic robustness matrix (SIMULATED; research `experiments/sprint/robustness.ts`)
+24 scenarios x 15/20/30 fps (jitter up to 1.7% body height, 10-30% random frame drops, irregular timing, low leg
+confidence at the bottom, all confidence 0.6, pose lost 0.5/1.2/3 s, walk out of frame fully/half-way, too close with and
+without a crouch, stepping with a knee bend, arm raises, a 60 deg turn, shallow dips, half squats, continuous reps).
+d626098: all 72 runs as expected. d503aa1: 69/72 (pose lost 1.2 s at the bottom gives a false partial at every rate;
+fixed by A). Limitation: the synthetic body stays anatomically consistent, so it does not reproduce defect E (the
+model's bunched landmarks close to the camera); E is visible only in the phone replay.
+
+### Measurement reliability record (Section 6): frozen criteria (before implementation)
+Each rep's analysis gets a `reliability` record describing what its numbers are and how far the view supports them.
+No value is corrected or offset, existing fields keep their meaning, and nothing is called clinically validated.
+- quantity: always "relative-range" (change of the metric within the session; never an absolute clinical angle);
+- angleSource: "estimated-3d" (MediaPipe world landmarks: joint and arm-elevation metrics) or "image-2d" (image-plane
+  metrics, e.g. side-bend trunk lean); "other" otherwise;
+- plane: the anatomical plane of the movement, declared per exercise for the eight priority exercises (squat, lunge,
+  sit-to-stand, seated knee extension, glute bridge, shoulder flexion: sagittal; shoulder abduction, side bend: frontal);
+  "unknown" for the others;
+- view: from the rep's median body turn: front < 30 deg, diagonal 30-60, side > 60 (between the development recordings'
+  front, 37-48 deg diagonal and 80-84 deg side clips); null when no turn was measured;
+- observability (geometric): movement plane parallel to the image ("image-plane"), at an angle ("partly-depth") or along
+  the camera axis ("depth": the value depends on the model's depth estimate); "unknown" without view or plane;
+- supported: false when an image-2d metric moves along the camera axis (it cannot see that movement), with a reason;
+  estimated-3d metrics stay supported but carry their observability;
+- evidence: "measured-view-bias" only for squat knee values (Phase 4 geometry study: front view understates range 10-35 deg
+  against a side-view proxy, no ground truth); "geometric-rule-only" for everything else.
+| # | Criterion | Evidence |
+|---|---|---|
+| RL1 | Record present on every analysed rep, fields as above; saved optionally (API schema and types); older sessions valid | tests, API tests |
+| RL2 | Synthetic squats at turn 0/45/80 deg give view front/diagonal/side and observability depth/partly-depth/image-plane; side bend at turn 80 gives supported false | SIMULATED |
+| RL3 | 36 recordings: counting and every existing analysis field identical | RECORDED VIDEO |
+| RL4 | Full check passes; Original unchanged | tests |
