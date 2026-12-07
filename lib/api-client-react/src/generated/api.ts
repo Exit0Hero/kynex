@@ -1106,6 +1106,10 @@ export const AssessedState = {
   'no-rest': 'no-rest',
   'side-view': 'side-view',
   'side-not-seen': 'side-not-seen',
+  'no-cycle-start': 'no-cycle-start',
+  gap: 'gap',
+  'no-reference': 'no-reference',
+  'no-stationary': 'no-stationary',
 } as const;
 
 export type RepAnalysisConfidenceLevel = typeof RepAnalysisConfidenceLevel[keyof typeof RepAnalysisConfidenceLevel];
@@ -1159,6 +1163,28 @@ export type RepAnalysisAssessed = {
   speed: AssessedState;
   timing: AssessedState;
   symmetry?: AssessedState;
+};
+
+/**
+ * Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).
+ */
+export type RepAnalysisCycle = {
+  /** @nullable */
+  start: number | null;
+  /** @nullable */
+  excursion: number | null;
+  assessed: AssessedState;
+};
+
+/**
+ * Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep's peak.
+ */
+export type RepAnalysisSession = {
+  /** @nullable */
+  reference: number | null;
+  /** @nullable */
+  excursion: number | null;
+  assessed: AssessedState;
 };
 
 /**
@@ -1263,6 +1289,10 @@ export interface RepAnalysis {
      * @nullable
      */
   turnDeg?: number | null;
+  /** Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps). */
+  cycle?: RepAnalysisCycle;
+  /** Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep's peak. */
+  session?: RepAnalysisSession;
   /**
      * Phase 4 (optional): each side's excursion; within = inside the measurement uncertainty. Engineering value.
      * @nullable

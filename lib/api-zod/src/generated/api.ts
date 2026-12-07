@@ -1485,12 +1485,22 @@ export const GetSessionResponse = zod.object({
   "heldMs": zod.number()
 }).optional(),
   "assessed": zod.object({
-  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
   "symmetry": zod.object({
   "left": zod.number(),
   "right": zod.number(),
@@ -1707,12 +1717,22 @@ export const SaveSessionExerciseBody = zod.object({
   "heldMs": zod.number()
 }).optional(),
   "assessed": zod.object({
-  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
   "symmetry": zod.object({
   "left": zod.number(),
   "right": zod.number(),
@@ -1941,12 +1961,22 @@ export const FinishSessionResponse = zod.object({
   "heldMs": zod.number()
 }).optional(),
   "assessed": zod.object({
-  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
   "symmetry": zod.object({
   "left": zod.number(),
   "right": zod.number(),
@@ -2177,12 +2207,22 @@ export const ReviewSessionResponse = zod.object({
   "heldMs": zod.number()
 }).optional(),
   "assessed": zod.object({
-  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
-  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
   "symmetry": zod.object({
   "left": zod.number(),
   "right": zod.number(),

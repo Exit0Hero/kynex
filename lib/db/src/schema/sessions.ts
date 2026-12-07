@@ -86,11 +86,14 @@ export interface SavedRepAnalysis {
   hold?: { peakMs: number | null; heldMs: number };
   assessed?: { range: AssessedState; speed: AssessedState; timing: AssessedState; symmetry?: AssessedState };
   turnDeg?: number | null;
+  /** Phase 4 step 2 (optional): within-cycle excursion and range from the session reference posture. */
+  cycle?: { start: number | null; excursion: number | null; assessed: AssessedState };
+  session?: { reference: number | null; excursion: number | null; assessed: AssessedState };
   symmetry?: { left: number; right: number; diff: number; rel: number; within: boolean } | null;
   formChecks?: Record<string, "fault" | "ok" | "not-assessed">;
 }
 
-export type AssessedState = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen";
+export type AssessedState = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen" | "no-cycle-start" | "gap" | "no-reference" | "no-stationary";
 
 export interface SavedHold {
   set: number;

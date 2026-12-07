@@ -23,6 +23,8 @@ export interface SavedRepAnalysisV1 {
   hold?: { peakMs: number | null; heldMs: number };
   assessed?: { range: Assessed; speed: Assessed; timing: Assessed; symmetry?: Assessed };
   turnDeg?: number | null;
+  cycle?: { start: number | null; excursion: number | null; assessed: Assessed };
+  session?: { reference: number | null; excursion: number | null; assessed: Assessed };
   symmetry?: { left: number; right: number; diff: number; rel: number; within: boolean } | null;
   formChecks?: Record<string, "fault" | "ok" | "not-assessed">;
 }
@@ -59,6 +61,8 @@ export function toSavedAnalysis(a: RepAnalysis): SavedRepAnalysisV1 {
     hold: a.hold,
     assessed: a.assessed,
     turnDeg: a.view.turnDeg,
+    cycle: a.cycle,
+    session: a.session,
     ...(a.symmetry !== undefined ? { symmetry: a.symmetry } : {}),
     formChecks: Object.fromEntries(checks),
   };

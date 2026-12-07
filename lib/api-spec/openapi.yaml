@@ -1958,6 +1958,24 @@ components:
             timing: {$ref: "#/components/schemas/AssessedState"}
             symmetry: {$ref: "#/components/schemas/AssessedState"}
         turnDeg: {type: [number, "null"], description: "Phase 4 (optional): median body turn during the rep, degrees."}
+        cycle:
+          type: object
+          additionalProperties: false
+          required: [start, excursion, assessed]
+          description: "Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps)."
+          properties:
+            start: {type: [number, "null"]}
+            excursion: {type: [number, "null"]}
+            assessed: {$ref: "#/components/schemas/AssessedState"}
+        session:
+          type: object
+          additionalProperties: false
+          required: [reference, excursion, assessed]
+          description: "Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep's peak."
+          properties:
+            reference: {type: [number, "null"]}
+            excursion: {type: [number, "null"]}
+            assessed: {$ref: "#/components/schemas/AssessedState"}
         symmetry:
           type: [object, "null"]
           additionalProperties: false
@@ -2007,7 +2025,7 @@ components:
             mismatch: {type: boolean}
             ambiguous: {type: boolean, description: "Phase 4 (optional): both sides moved within the measurement uncertainty; no side named."}
             sameAsPrevious: {type: boolean}
-    AssessedState: {type: string, enum: [ok, low-confidence, no-rest, side-view, side-not-seen]}
+    AssessedState: {type: string, enum: [ok, low-confidence, no-rest, side-view, side-not-seen, no-cycle-start, gap, no-reference, no-stationary]}
     SavedHold:
       type: object
       additionalProperties: false

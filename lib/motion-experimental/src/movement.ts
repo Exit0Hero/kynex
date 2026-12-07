@@ -16,7 +16,7 @@ import type { PoseFrame } from "./types.ts";
 export type MovePhase = "rest" | "out" | "peak" | "return";
 
 /** Phase 4 PV1: "ok", or why a measurement was not assessed (it then carries no value). */
-export type Assessed = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen";
+export type Assessed = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen" | "no-cycle-start" | "gap" | "no-reference" | "no-stationary";
 
 export interface RepAnalysis {
   /** Movement detection and depth, without form: "full" = reached full range (and the required hold), else "partial". */
@@ -36,6 +36,17 @@ export interface RepAnalysis {
   trajectory: number[];
   /** Range relative to the person: resting value before the rep, excursion from it, fraction of the session's best. */
   rom: { rest: number | null; excursion: number | null; ofTarget: number; ofSessionBest: number | null };
+  /**
+   * Phase 4 step 2 (AV): how far this movement cycle went, from where it started (the observed reliable sample with the
+   * least progress since the previous cycle ended, at most CYCLE_LOOKBACK_MS before the rep) to the rep's peak. Available
+   * for continuous reps that never return to rest. Not interpolated: null with a reason when not assessed.
+   */
+  cycle: { start: number | null; excursion: number | null; assessed: Assessed };
+  /**
+   * Phase 4 step 2 (AV): range from the session reference posture (the first stationary window at rest level this
+   * session). Null with a reason when no reference exists yet or confidence is low.
+   */
+  session: { reference: number | null; excursion: number | null; assessed: Assessed };
   /** Phase 4 BM1: rep duration, ms (null when timing is not assessed). */
   durationMs: number | null;
   /** Phase 4 BM2: mean speed going out and coming back, metric units per second (null when not assessed). */
@@ -104,6 +115,56 @@ export const CONF_MIN_SEEN = 0.8;
 export const CONF_MAX_GAP_MS = 500;
 /** Landmark reliability for analysis and form checks: the visibility limit the form checks already use. */
 export const RELIABLE_VISIBILITY = 0.5;
+
+/** Phase 4 AV: how far back (before the rep starts) the cycle start is looked for. */
+export const CYCLE_LOOKBACK_MS = 3000;
+/** Phase 4 UN: stationary window length and fewest frames in it. */
+export const STATIONARY_WINDOW_MS = 1000;
+export const STATIONARY_MIN_FRAMES = 8;
+
+/** A metric sample for the stationary detector and the cycle start. */
+export interface SignalSample {
+  t: number;
+  v: number;
+  p: number;
+  ok: boolean;
+}
+
+/**
+ * Phase 4 UN (UC1 redesign): is this window stationary? Used for the session reference posture. The noise measurement
+ * built on it was not accepted (UN4 could not be shown on recordings: CAMERA_ROADMAP.md) and is not reported. Every frame reliable, no gap longer than CONF_MAX_GAP_MS, and a
+ * quadratic fit over the window changes by no more than the residual standard deviation (no movement beyond the signal's
+ * own scatter; no absolute speed limit). Returns the residual SD (noise) and the median value, or null.
+ */
+export function stationaryWindow(w: SignalSample[]): { noise: number; value: number } | null {
+  const n = w.length;
+  if (n < STATIONARY_MIN_FRAMES || !w.every((x) => x.ok)) return null;
+  for (let k = 1; k < n; k++) if (w[k]!.t - w[k - 1]!.t > CONF_MAX_GAP_MS) return null;
+  const t0 = (w[0]!.t + w[n - 1]!.t) / 2, sc = Math.max(1, (w[n - 1]!.t - w[0]!.t) / 2);
+  // Least squares v = a + b x + c x^2, x = (t - t0) / sc in [-1, 1].
+  let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
+  for (const q of w) {
+    const x = (q.t - t0) / sc, x2 = x * x;
+    s0 += 1; s1 += x; s2 += x2; s3 += x2 * x; s4 += x2 * x2;
+    y0 += q.v; y1 += q.v * x; y2 += q.v * x2;
+  }
+  const det = (m: number[][]) => m[0]![0]! * (m[1]![1]! * m[2]![2]! - m[1]![2]! * m[2]![1]!) - m[0]![1]! * (m[1]![0]! * m[2]![2]! - m[1]![2]! * m[2]![0]!) + m[0]![2]! * (m[1]![0]! * m[2]![1]! - m[1]![1]! * m[2]![0]!);
+  const A = [[s0, s1, s2], [s1, s2, s3], [s2, s3, s4]];
+  const D = det(A);
+  if (Math.abs(D) < 1e-12) return null;
+  const col = (j: number, y: number[]) => A.map((row, i) => row.map((c, k) => (k === j ? y[i]! : c)));
+  const Y = [y0, y1, y2];
+  const a = det(col(0, Y)) / D, b = det(col(1, Y)) / D, c = det(col(2, Y)) / D;
+  let ss = 0, lo = Infinity, hi = -Infinity;
+  for (const q of w) {
+    const x = (q.t - t0) / sc, fit = a + b * x + c * x * x;
+    ss += (q.v - fit) ** 2;
+    lo = Math.min(lo, fit); hi = Math.max(hi, fit);
+  }
+  const noise = Math.sqrt(ss / Math.max(1, n - 3));
+  if (hi - lo > noise) return null;
+  return { noise, value: median(w.map((q) => q.v)) };
+}
 
 /** One frame of a rep, as the analysis needs it. */
 export interface RepSample {

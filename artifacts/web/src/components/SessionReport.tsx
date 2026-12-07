@@ -526,8 +526,10 @@ function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
       <summary className="cursor-pointer font-semibold">Experimental measurements, not clinically validated</summary>
       <p className="mt-1">
         Engineering values from the camera for development and review. They are not clinical findings and have not been checked
-        against a reference measurement. Range is relative to the person's own resting position in this session; values from
-        different camera angles are not comparable. "Not assessed" means the camera view did not allow a reliable value.
+        against a reference measurement. Ranges are changes in the person's own joint angle, not absolute angles, measured three
+        ways: from the rest position just before the rep, within the movement itself, and from the first still moment of the
+        session. Values from different camera angles are not comparable. "Not assessed" means the camera did not allow a
+        reliable value; "-" means the session was saved before that measurement existed.
       </p>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left tabular-nums">
@@ -537,7 +539,9 @@ function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
               <th className="pr-2">Side</th>
               <th className="pr-2">Counted</th>
               <th className="pr-2">Range reached</th>
-              <th className="pr-2">Moved from rest</th>
+              <th className="pr-2" title="From the rest position held just before this rep">From rest before rep</th>
+              <th className="pr-2" title="From where this movement started to its peak (also for continuous reps)">This movement</th>
+              <th className="pr-2" title="From the first still moment at rest in this session">From session start posture</th>
               <th className="pr-2">Out / top / back (s)</th>
               <th className="pr-2">Speed out / back</th>
               <th className="pr-2">Camera view</th>
@@ -576,6 +580,8 @@ function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
                   <td className="pr-2">{a.counted ? "yes" : "no"}</td>
                   <td className="pr-2">{Math.round(a.depth * 100)}% of target</td>
                   <td className="pr-2">{a.rom.excursion === null ? (as ? why(as.range) : "-") : `${a.rom.excursion}${unit}`}</td>
+                  <td className="pr-2">{a.cycle ? (a.cycle.excursion === null ? why(a.cycle.assessed) : `${a.cycle.excursion}${unit}`) : "-"}</td>
+                  <td className="pr-2">{a.session ? (a.session.excursion === null ? why(a.session.assessed) : `${a.session.excursion}${unit}`) : "-"}</td>
                   <td className="pr-2">
                     {a.phases ? `${s(a.phases.outMs)} / ${s(a.phases.peakMs)} / ${s(a.phases.returnMs)}` : why(as?.timing)}
                   </td>
@@ -598,7 +604,7 @@ function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
       </div>
       {consRows.length > 0 && (
         <p className="mt-2" data-experimental-consistency>
-          Rep-to-rep variation (coefficient of variation):{" "}
+          Rep-to-rep variation (coefficient of variation; range from rest before each rep):{" "}
           {consRows
             .map((k) => `${k === "both" ? "" : `${k}: `}range ${pct(cons[k].excursionCv)}, duration ${pct(cons[k].durationCv)}`)
             .join("; ")}

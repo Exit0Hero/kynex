@@ -49,6 +49,8 @@ export interface ReplayResult {
   result: SessionResult;
   /** Frames given to the tracker. */
   fed: number;
+  /** Phase 4 UN: stationary segments the tracker found. */
+  stationary: ReturnType<ExerciseTracker["stationarySegments"]>;
 }
 
 /** Replays frames (null = no pose) as the app does. `smooth: false` feeds raw model output (diagnosis only). */
@@ -67,5 +69,5 @@ export function replay(
     fed++;
     for (const e of tr.update(f)) events.push({ ...e, at: f.t });
   }
-  return { events, result: tr.finish(), fed };
+  return { events, result: tr.finish(), fed, stationary: tr.stationarySegments() };
 }

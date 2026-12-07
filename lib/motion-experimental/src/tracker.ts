@@ -10,7 +10,12 @@ import {
   phasesOf,
   type RepAnalysis,
   type RepSample,
+  CYCLE_LOOKBACK_MS,
+  CONF_MAX_GAP_MS,
   reliable,
+  type SignalSample,
+  STATIONARY_WINDOW_MS,
+  stationaryWindow,
   sidesTie,
   trajectoryOf,
   valueAt,
@@ -338,6 +343,12 @@ class SideMachine {
   samples: RepSample[] = [];
   restBuf: { t: number; v: number }[] = [];
   restValue: number | null = null;
+  /** Phase 4 AV: frames since the previous movement cycle ended (rest phase), for the cycle start. */
+  cycleBuf: SignalSample[] = [];
+  /** Phase 4 UN: the last STATIONARY_WINDOW_MS of the metric, the stationary windows found, the session reference. */
+  statBuf: SignalSample[] = [];
+  stationary: { t0: number; t1: number; noise: number; value: number; windows: number }[] = [];
+  sessionRef: { t: number; value: number } | null = null;
   /** Live phase (PH3): the running top of the movement and when it last rose. */
   livePhase: MovePhase = "rest";
   topP = -Infinity;
@@ -664,6 +675,8 @@ export class ExerciseTracker {
       m.resetRep();
       m.livePhase = "rest";
       m.restBuf = [];
+      m.cycleBuf = [];
+      m.statBuf = [];
       m.shadow = null;
       if (m.holdStart !== null) {
         if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
@@ -798,7 +811,13 @@ export class ExerciseTracker {
     this.learnRest(m, t, p);
     const exitP = r.exit + m.restP;
     const enterP = Math.max(r.enter, exitP + REST_HYSTERESIS);
+    // Phase 4 UN: stationary windows, independent of the rep state (analysis only).
+    const sig: SignalSample = { t, v, p, ok: reliable(f, this.def.required(this.sideFor(m, f))) };
+    this.stepStationary(m, sig, exitP);
     if (m.phase === "rest") {
+      // Phase 4 AV: frames since the previous cycle, for the cycle start.
+      m.cycleBuf.push(sig);
+      while (m.cycleBuf.length && m.cycleBuf[0]!.t < t - CYCLE_LOOKBACK_MS) m.cycleBuf.shift();
       // TR2: the person's own resting value, from the last REST_WINDOW_MS before a rep.
       // Phase 4 attempt 2 (BM6): only frames in the rest zone (progress at or below the exit level), so the start of the
       // movement toward the rep's start level does not pull the resting value (seen on shallow reps).
@@ -871,8 +890,37 @@ export class ExerciseTracker {
         m.phase = "rest";
         m.livePhase = "rest";
         m.restBuf = [];
+        m.cycleBuf = [];
       }
     }
+  }
+
+  /** Phase 4 UN: tests the last STATIONARY_WINDOW_MS for stillness; merges overlapping stationary windows into segments. */
+  private stepStationary(m: SideMachine, sig: SignalSample, exitP: number): void {
+    m.statBuf.push(sig);
+    while (m.statBuf.length && m.statBuf[0]!.t < sig.t - STATIONARY_WINDOW_MS) m.statBuf.shift();
+    if (sig.t - m.statBuf[0]!.t < STATIONARY_WINDOW_MS * 0.9) return;
+    const w = stationaryWindow(m.statBuf);
+    if (!w) return;
+    const t0 = m.statBuf[0]!.t;
+    const last = m.stationary[m.stationary.length - 1];
+    if (last && t0 <= last.t1) {
+      // Overlapping windows form one segment; its noise and value are the means over its windows.
+      last.noise = (last.noise * last.windows + w.noise) / (last.windows + 1);
+      last.value = (last.value * last.windows + w.value) / (last.windows + 1);
+      last.windows++;
+      last.t1 = sig.t;
+    } else {
+      m.stationary.push({ t0, t1: sig.t, noise: w.noise, value: w.value, windows: 1 });
+      if (m.stationary.length > 200) m.stationary.shift();
+    }
+    // Session reference posture: the first stationary window at rest level.
+    if (!m.sessionRef && this.progressOf(w.value) <= exitP) m.sessionRef = { t: sig.t, value: w.value };
+  }
+
+  /** Phase 4 UN: stationary segments found so far, per side (diagnostics and replay checks). */
+  stationarySegments(): { side: Side; t0: number; t1: number; noise: number; value: number }[] {
+    return this.machines.flatMap((m) => m.stationary.map((x) => ({ side: m.side, t0: x.t0, t1: x.t1, noise: Math.round(x.noise * 100) / 100, value: Math.round(x.value * 10) / 10 })));
   }
 
   /** One frame of the rep for the analysis: counting landmarks reliable, and the per-side metric where it applies. */
@@ -993,6 +1041,21 @@ export class ExerciseTracker {
       };
       speed = { out: per(rep.startMs, ta), return: per(tb, rep.endMs) };
     }
+    // Phase 4 AV: cycle start = least-progress reliable observed sample from the previous cycle's end up to the peak.
+    const peakT = S.reduce((b, x) => (x.p > b.p ? x : b), S[0] ?? { t: rep.startMs, p: -Infinity }).t;
+    const span: SignalSample[] = [...m.cycleBuf.filter((x) => x.t >= rep.startMs - CYCLE_LOOKBACK_MS && x.t < rep.startMs), ...S.filter((x) => x.t <= peakT).map((x) => ({ t: x.t, v: x.v, p: x.p, ok: x.ok }))];
+    const okSpan = span.filter((x) => x.ok);
+    const startS = okSpan.length ? okSpan.reduce((b, x) => (x.p < b.p ? x : b)) : null;
+    let cycleA: Assessed = low ? "low-confidence" : startS ? "ok" : "no-cycle-start";
+    if (cycleA === "ok") {
+      const from = span.filter((x) => x.t >= startS!.t);
+      for (let k = 1; k < from.length; k++) if (from[k]!.t - from[k - 1]!.t > CONF_MAX_GAP_MS) cycleA = "gap";
+    }
+    const r1 = (x: number) => Math.round(x * 10) / 10;
+    const cycle: RepAnalysis["cycle"] = cycleA === "ok" ? { start: r1(startS!.v), excursion: r1(Math.abs(rep.peak - startS!.v)), assessed: "ok" } : { start: null, excursion: null, assessed: cycleA };
+    const ref = m.sessionRef && m.sessionRef.t <= rep.startMs ? m.sessionRef.value : null;
+    const sessA: Assessed = low ? "low-confidence" : ref === null ? "no-reference" : "ok";
+    const session: RepAnalysis["session"] = sessA === "ok" ? { reference: r1(ref!), excursion: r1(Math.abs(rep.peak - ref!)), assessed: "ok" } : { reference: null, excursion: null, assessed: sessA };
     const dir = OUT_DIRECTION[this.def.id];
     const turns = S.map((s) => s.turn).filter((v): v is number => typeof v === "number").map(Math.abs);
     const checks: RepAnalysis["form"]["checks"] = {};
@@ -1010,6 +1073,8 @@ export class ExerciseTracker {
         ofTarget: Math.round(rep.progress * 1000) / 1000,
         ofSessionBest: excursion !== null && best ? Math.round((excursion / best) * 1000) / 1000 : null,
       },
+      cycle,
+      session,
       durationMs: timing === "ok" ? Math.round(rep.endMs - rep.startMs) : null,
       speed,
       muscle:
