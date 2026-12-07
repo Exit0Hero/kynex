@@ -1156,3 +1156,7 @@ tools in the research repository `experiments/sprint/`.
 Per the two-attempt rule the engine is back at the baseline; awaiting the owner's decision.
 Separate observation for the owner (not a criterion): replaying the Original sets through Experimental counts 11 (squat
 set, Original 8) and 14 (first run, Original 8); ground truth is the owner's count.
+Owner's decision (8 Dec 2026): attempt 1 accepted. Re-applied with its tests: full check passes (Original 40,
+Experimental 155, API 99, build); identical counting on every recording; check_analysis 314 reps pass; phone replay:
+Experimental re-entry reps removed, everything else unchanged. A1 stays partly met: the legs-out-of-view path (Original
+run 120.6 s) moves to Priority 4 with its own frozen criteria. A6 (physical) pending the consolidated retest.

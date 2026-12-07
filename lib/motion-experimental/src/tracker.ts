@@ -259,6 +259,14 @@ const REST_HYSTERESIS = 0.1;
 const REST_REVERSAL = 0.2;
 /** Joints may drop out for this long (and this many frames) before tracking says it can't see them. R-LL-2: frame minimum was 8. */
 const HIDDEN_GRACE_MS = 350;
+/**
+ * Camera sprint, defect A (attempt 1, accepted by the owner 8 Dec 2026): a gap of at least this long between frames given
+ * to the tracker (no pose: the person left the picture or tracking was lost; or counting was paused) abandons the rep
+ * under way and requires the rest zone to be seen before the next rep. The app only passes frames with a pose, so without this a re-entry glitch (first frames read as deep) closed
+ * a rep. Above every gap inside real squat sets (max 192 ms on the owner's phone) and E2E1's 700 ms; below the app's
+ * 1.5 s "lost" line. Engineering timing, not a clinical threshold.
+ */
+export const TRACKING_GAP_MS = 1000;
 const HIDDEN_GRACE_FRAMES = 3;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
@@ -355,6 +363,8 @@ class SideMachine {
   topT = 0;
   /** LR1: the other arm's movement while this (one-arm) set's arm rests. */
   shadow: { startT: number; peakP: number } | null = null;
+  /** Defect A: after a tracking gap, no rep may start until a rest-zone frame is seen. */
+  rearm = false;
   readonly side: Side;
 
   constructor(side: Side) {
@@ -502,6 +512,7 @@ export class ExerciseTracker {
     const events: TrackerEvent[] = [];
     if (this.firstT === null) this.firstT = f.t;
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
+    if (this.frames > 0 && f.t - this.lastT >= TRACKING_GAP_MS) this.abandonAfterGap();
     this.lastT = f.t;
     this.frames++;
     this.ensureMachines(f);
@@ -602,6 +613,8 @@ export class ExerciseTracker {
       return events;
     }
 
+    // Defect A (attempt 2): measured from the last frame the reps could be counted on, so a gap in frames, joints out of
+    // view, the wrong view or being out of place all count as a tracking gap.
     let anyActive = false;
     let anyHolding = false;
     for (const m of this.machines) {
@@ -803,6 +816,20 @@ export class ExerciseTracker {
     m.restP = Math.max(0, Math.min(maxP, sum / buf.length));
   }
 
+  /** Defect A: drop the rep under way (no rep, no partial) and wait for the rest zone before the next one. */
+  private abandonAfterGap(): void {
+    for (const m of this.machines) {
+      m.phase = "rest";
+      m.livePhase = "rest";
+      m.resetRep();
+      m.shadow = null;
+      m.restBuf = [];
+      m.cycleBuf = [];
+      m.statBuf = [];
+      m.rearm = true;
+    }
+  }
+
   private stepReps(m: SideMachine, t: number, events: TrackerEvent[], f: PoseFrame): void {
     const r = this.repRule!;
     const v = m.value!;
@@ -826,7 +853,8 @@ export class ExerciseTracker {
         while (m.restBuf.length && m.restBuf[0]!.t < t - REST_WINDOW_MS) m.restBuf.shift();
       }
       this.stepShadow(m, f, t, enterP, exitP, events);
-      if (p >= enterP) {
+      if (m.rearm && p <= exitP) m.rearm = false;
+      if (p >= enterP && !m.rearm) {
         m.phase = "active";
         m.startT = t;
         m.resetRep();
