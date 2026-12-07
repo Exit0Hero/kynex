@@ -26,7 +26,8 @@ Needs Node 22.18+ and pnpm (`corepack enable`).
 
 ```
 pnpm install
-pnpm dev          # http://localhost:3000, uses a local test database in .local-db/
+pnpm dev          # http://localhost:3000, uses a local test database in .local-db/ (or LOCAL_DB_DIR)
+node artifacts/api-server/scripts/dev-stop.mjs [dir]   # stop it gracefully (closes the database); one server per database directory
 pnpm check        # type checks, tests and production build (same as GitHub Checks)
 ```
 
