@@ -1207,3 +1207,19 @@ not separable within a frame or two, so every switch between rest and movement s
 two-attempt rule; DisplaySmoother unchanged. Finding: on identical input the current display filter is already about as
 steady as Original's smoother (p95 0.23 vs 0.23 and 0.35 vs 0.30) with a sixth of its lag; the larger live difference
 came mostly from noisier raw input during the Experimental sets (conditions), plus Original's 95 ms lag and overshoot.
+
+### C. Reacquisition: cause and frozen criteria (before implementation)
+Cause (PHYSICAL, Experimental walk-in at 84.7 s; research repository `experiments/sprint/placement_trace.ts`): first
+pose 84.72 s; walking in turned 60-80 deg and not yet upright-facing for about 1.2 s; dropouts and feet briefly out while
+turning, 0.4 s; in frame, facing and in the start position from 86.29 s; placed 87.29 s (PLACE_IN_MS = 1000 ms debounce);
+spoken at once. Model reacquisition and speech add nothing measurable; the app's own wait is the 1.0 s debounce; the rest
+is the person walking in.
+Change (one attempt): after the first placement of a set, coming back into place needs REPLACE_IN_MS = 500 ms of good
+framing in the start position instead of 1000 ms. The framing and start-position tests are unchanged; the first
+placement keeps 1000 ms. Engineering timing, not a clinical threshold.
+| # | Criterion | Evidence |
+|---|---|---|
+| C1 | Phone replay: every re-placement happens 0.5 s after framing and start position are first continuously met (was 1.0 s); first placements unchanged | PHYSICAL replay |
+| C2 | Phone replay: reps and partials identical; placement on/off events no more than 10% above baseline across all runs | PHYSICAL replay |
+| C3 | 36 recordings identical counting; full check passes; Original unchanged | RECORDED VIDEO, tests |
+| C4 | Physical retest: after walking back in, "in place" within about 1 s of standing in position (owner's view and diagnostics) | PHYSICAL |
