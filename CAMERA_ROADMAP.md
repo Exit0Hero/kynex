@@ -1059,7 +1059,7 @@ recording's LICENSE.md come from an earlier visual review; they are context, not
 | licensed stand-to-sit (side view, 105 s; note says 15 sitting-down cycles, looped) | sit-to-stand | 15 full, 0 partial, no fault cues, view turn 80-84 deg | rest-before-rep, within-cycle 15/15 (excursion 70-82 deg), session reference 9/15; confidence ok 15/15. Rising is not natural motion in this clip (it loops), so speed and rising form are not interpretable |
 | licensed squat, side view | squat | 0 reps; "wrong view" (squat is defined front-facing) | as designed |
 | CDC half squat (front/oblique, turn 42 deg) | squat | 2 full; the clip note describes 3 half squats in the reviewed segment, the replay uses the whole log | all measures ok on both |
-| Mendeley side bend, 16 development clips | side-bend | 4 full and 89 partial reps in total; 3 clips 0 reps, 2 clips 1 rep | see below |
+| Mendeley side bend, 16 development clips | side-bend | 2 full and 88 partial reps in total; 3 clips 0 reps, 2 clips 1 rep | see below |
 
 Side-bend findings:
 1. The clips with 0-1 reps never obtain the start reading (16-19 baseline retries): the person bends from the first
