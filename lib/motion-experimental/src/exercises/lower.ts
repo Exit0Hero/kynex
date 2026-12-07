@@ -74,9 +74,9 @@ export const squat: ExerciseDefinition = {
   },
   // restAdapt: a straight standing knee read 142-157 deg in 3D on real front-view squat videos
   // (Mendeley CC BY 4.0, CDC public domain), so without it reps stopped being counted (see RepRule).
-  // plantedFeet: stepping toward or away from the phone bends the knees; a rep during which the feet moved is dropped
-  // (P3-1 / D-MR-1, CAMERA_ROADMAP.md MR1-MR5).
-  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20, plantedFeet: 0.2 },
+  // No stepping rule by default (owner's decision, 7 Dec 2026): D-MR-1 attempt 2 failed SR1 and is available only through
+  // the test switch (STEPPING_TEST_LIMIT, tracker.ts; CAMERA_ROADMAP.md).
+  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20 },
   faults: [
     {
       id: "knee-valgus",

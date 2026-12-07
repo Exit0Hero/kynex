@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getExercise } from "../src/exercises/index.ts";
-import { ExerciseTracker } from "../src/tracker.ts";
+import { ExerciseTracker, STEPPING_TEST_LIMIT } from "../src/tracker.ts";
 import type { PoseFrame } from "../src/types.ts";
 import { makeFrame, run, wave } from "./synthetic.ts";
 
@@ -14,8 +14,10 @@ function shift(f: PoseFrame, dx: number, dy: number, scale = 1): PoseFrame {
   const ax = (f.image[27]!.x + f.image[28]!.x) / 2, ay = (f.image[27]!.y + f.image[28]!.y) / 2;
   return { ...f, image: f.image.map((p) => ({ ...p, x: ax + (p.x - ax) * scale + dx, y: ay + (p.y - ay) * scale + dy })) };
 }
-const outcome = (frames: PoseFrame[]) => {
-  const tr = new ExerciseTracker(getExercise("squat")!);
+// The rule is behind a test switch (off by default since 7 Dec 2026, SR1 not met): these tests switch it on.
+const RULE_ON = { overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } };
+const outcome = (frames: PoseFrame[], opts = RULE_ON) => {
+  const tr = new ExerciseTracker(getExercise("squat")!, opts);
   for (const f of frames) tr.update(f);
   const reps = tr.finish().reps;
   return { full: reps.filter((r) => r.full).length, partial: reps.filter((r) => !r.full).length };
@@ -71,3 +73,11 @@ for (const fps of [30, 15]) {
     assert.deepEqual(outcome(sway), base);
   });
 }
+
+test("SR1 decision: the stepping rule is off by default (a step with a knee bend is recorded as before)", () => {
+  assert.equal(getExercise("squat")!.reps!.plantedFeet, undefined);
+  const frames = run(6000, (t) => ({ kneeFlex: t < 2000 || t > 4000 ? 0 : wave(t - 2000, 0, 80, 2000) }), 30).map((f) =>
+    f.t < 2000 ? f : shift(f, Math.min(1, (f.t - 2000) / 2000) * 0.6 * H, 0),
+  );
+  assert.equal(outcome(frames, {}).full + outcome(frames, {}).partial, 1);
+});

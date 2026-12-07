@@ -1,7 +1,7 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue } from "@kynex/motion-experimental";
+import { STEPPING_TEST_LIMIT, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
@@ -57,6 +57,15 @@ function countOf(def: ExerciseDefinition, s: TrackerSnapshot): number {
 
 const SIDE_WORD = { left: W("left side", "बायाँ"), right: W("right side", "दायाँ") };
 const SIDE_LABEL = { left: W("Left side", "बायाँ हिस्सा"), right: W("Right side", "दायाँ हिस्सा") };
+
+/** Test switch (test devices only, never set for patients): localStorage "kynex-stepping-rule" = "on". */
+function steppingTestSwitch(): boolean {
+  try {
+    return localStorage.getItem("kynex-stepping-rule") === "on";
+  } catch {
+    return false;
+  }
+}
 
 export function ExerciseRun(props: Props) {
   return props.mode === "camera" ? <CameraRun {...props} /> : <ManualRun {...props} />;
@@ -168,6 +177,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         framing: framingFor(def),
         ...(side ? { side } : {}),
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
+        // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
+        ...(routed && def.id === "squat" && steppingTestSwitch() ? { overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } : {}),
       });
       coach.current = makeCoach();
       setStart.current = 0;

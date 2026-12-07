@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getExercise } from "../src/exercises/index.ts";
 import { LM } from "../src/landmarks.ts";
-import { ExerciseTracker, type RepRecord, type TrackerEvent, type TrackerOptions } from "../src/tracker.ts";
+import { ExerciseTracker, STEPPING_TEST_LIMIT, type RepRecord, type TrackerEvent, type TrackerOptions } from "../src/tracker.ts";
 import type { PoseFrame } from "../src/types.ts";
 import { makeFrame, run, wave } from "./synthetic.ts";
 
@@ -117,10 +117,11 @@ for (const fps of [30, 15]) {
   /* ------------------------------ SR3 / SR4: stepping rule against legitimate squats ------------------------------ */
 
   const noFeet = { overrides: { reps: { plantedFeet: 0 } } };
+  const ruleOn = { overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } };
   const H = (() => { const f = makeFrame(0); return (f.image[27]!.y + f.image[28]!.y) / 2 - (f.image[11]!.y + f.image[12]!.y) / 2; })();
   const waveSquats = (n = 5) => run(1500 + 2500 * n, (t) => ({ kneeFlex: t < 1500 ? 0 : wave((t - 1500) % 2500, 0, 90, 2500) }), fps);
   const sameWithRule = (frames: PoseFrame[], label: string) => {
-    const on = counts(feed("squat", frames).reps), off = counts(feed("squat", frames, noFeet).reps);
+    const on = counts(feed("squat", frames, ruleOn).reps), off = counts(feed("squat", frames, noFeet).reps);
     assert.ok(off.full >= 4, `${label}: control ${JSON.stringify(off)}`);
     assert.deepEqual(on, off, label);
   };

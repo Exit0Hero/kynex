@@ -255,6 +255,11 @@ const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
 /** Phase 3 (engineering): resting value window (TR2); feet averaged over the first/last part of a rep (D-MR-1 attempt 2). */
 const REST_WINDOW_MS = 1000;
+/**
+ * D-MR-1 attempt 2 (stepping is not a squat rep): net feet travel limit, body heights. Engineering limit, not clinical.
+ * **Off by default**: it failed SR1 (CAMERA_ROADMAP.md). Test switch only: `overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } }`.
+ */
+export const STEPPING_TEST_LIMIT = 0.2;
 const FEET_END_MS = 300;
 /** PH3 live phase: a rise this large restarts "out"; no rise for this long means "peak". */
 const LIVE_RISE = 0.02;
