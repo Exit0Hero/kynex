@@ -1160,3 +1160,35 @@ Owner's decision (8 Dec 2026): attempt 1 accepted. Re-applied with its tests: fu
 Experimental 155, API 99, build); identical counting on every recording; check_analysis 314 reps pass; phone replay:
 Experimental re-entry reps removed, everything else unchanged. A1 stays partly met: the legs-out-of-view path (Original
 run 120.6 s) moves to Priority 4 with its own frozen criteria. A6 (physical) pending the consolidated retest.
+
+### B. Skeleton stabilization: audit, diagnosis and frozen evaluation (before implementation)
+Audit: the drawn skeleton uses DisplaySmoother (One Euro 2.0 / 20, fix 2.1, two parameter attempts; failed physical
+acceptance 7 Dec: lag low, still jitter high). Counting, form and framing use PoseSmoother (One Euro 1.2 / 0.05) and stay
+unchanged. Not repeated: One Euro parameter tuning.
+Diagnosis (PHYSICAL, raw model output while still): the shake is raw model noise; not linked to landmark confidence
+(no large step at visibility < 0.9); frame timing a minor factor (steps after > 45 ms gaps p95 0.49 vs 0.35 % body);
+hips flicker frame to frame (lag-1 autocorrelation -0.27), wrists wander. The raw noise in the Experimental sets was
+about twice that of the Original sets (camera 20 fps in part, conditions), so the live baseline confounds filter and
+conditions: filters are compared offline on identical raw streams.
+Change (one design; at most two attempts): a new display-only filter. Per joint, an online noise estimate; a
+stationary/moving decision from the joint's displacement over a short window relative to its own noise (not from the
+instantaneous derivative); strong smoothing while stationary, near pass-through while moving, a short blend at the
+switch; landmarks of low confidence smoothed more. Output used for drawing only.
+Evaluation method (offline, raw model output of the five phone diagnostics; every filter run on the same raw stream;
+image coordinates aspect-corrected; % of body height = median nose-to-ankle height of the segment):
+- Still segments: Original run 2 4-17 s; Experimental run 1 87-132 s. Jitter J = frame-to-frame step of the 8 body joints
+  (shoulders, hips, knees, ankles), RMS over joints, median and p95 over frames.
+- Movement segments: the two 8-squat sets (Original run 3 15-55 s; Experimental squat run 10-43 s). Lag L = cross-
+  correlation lag of drawn vs raw hip height and knee height (1 ms grid, parabolic refinement), median of the four.
+- Overshoot O: drawn hip/knee height beyond the raw range of the surrounding +-100 ms, p99 over frames.
+- Frozen joints Z: episodes where a joint's raw position moves > 3% body height within 300 ms while the drawn moves < 0.5%.
+- Distortion D: drawn thigh and shin length / raw length during movement, p1 and p99.
+| # | Criterion | Evidence |
+|---|---|---|
+| B1 | J p95 at least 30% below the current DisplaySmoother on both still segments | offline PHYSICAL raw |
+| B2 | L median below 25 ms | offline PHYSICAL raw |
+| B3 | O p99 <= 0.5% body height; Z = 0; D within 0.95-1.05 | offline PHYSICAL raw |
+| B4 | Filter cost <= 0.3 ms per frame (desktop); on the phone smoothing p95 no more than 0.5 ms above baseline | timing |
+| B5 | Counting, form and framing unchanged (display output never evaluated): replay counts identical; full check passes | tests |
+| B6 | Physical retest: owner judges the skeleton steadier when still and not slower when moving; J and L from the live diagnostics reported | PHYSICAL |
+Reference values (same method) for the current DisplaySmoother and Original's PoseSmoother are reported alongside.
