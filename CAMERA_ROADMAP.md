@@ -1275,3 +1275,16 @@ A). Engineering signal limit; no clinical threshold, target or depth changes; co
 | E2 | Phone replay: every other rep and partial identical in all runs | PHYSICAL replay |
 | E3 | 36 recordings identical counting; check_analysis passes; full check passes; Original unchanged | RECORDED VIDEO, tests |
 | E4 | Synthetic: a one-frame jump from standing to a deep squat after a short pose dropout (< 1 s) gives no rep at 15 and 30 fps; fast legitimate squats (0.5 s descent) with one dropped frame still count at 15 and 30 fps | SIMULATED |
+
+### E. Results (8 Dec 2026; criteria as frozen in 648a99b, none changed; both attempts reverted; UNRESOLVED)
+Attempt 1 (a rise of more than 0.5 progress between consecutive measured frames cannot start a rep): E1 and E2 met;
+E3 NOT met: the owner's arm recordings lose reps (abduction 7+3 -> 5+3, flexion 2+1 -> 1+0); arm raises legitimately
+rise up to 0.56 per frame (52 ms). Evidence `D:/dev/scratch-p2/final/defectE_attempt1.patch`.
+Attempt 2 (the same limit only across a whole-pose dropout of at least 150 ms): E1 met (the 120.6 s full rep gone), E2 met
+(every other phone rep and partial identical), 36 recordings identical, E4 synthetic tests pass; E3 NOT met: the existing
+test L3 (single 300 ms gaps in delivery neither create nor lose squat reps, 15 fps) fails: a 300 ms hole during a normal
+descent at 15 fps already rises more than 0.5. Evidence `D:/dev/scratch-p2/final/defectE_attempt2.patch` and
+`sprint-e.test.ts` (same folder). On the phone, whole-pose dropouts of 150 ms or more never happened during the three
+squat sets (only in walk-outs and unrelated movement), but L3 is an established requirement and is not changed.
+Two attempts failed: stopped and reverted, per the attempt rule. A third approach (for example a rate limit, rise per
+millisecond of the hole, or exercise-specific essential-landmark visibility) needs the owner's approval.
