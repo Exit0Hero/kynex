@@ -478,7 +478,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         setSeen(false);
       }
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
-      if (cue) sayInSet(cue.text, now, !!(cue as { framing?: boolean }).framing);
+      // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
+      // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
+      if (cue) sayInSet(cue.text, now, !!(cue as { framing?: boolean }).framing || (coach.current instanceof RoutedCoach && cue.kind === "count"));
       if (canvas.current) {
         const placed = tracker.current?.snapshot().placed ?? false;
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.

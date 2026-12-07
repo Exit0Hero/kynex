@@ -1235,3 +1235,18 @@ of good framing, and after re-placement a rep needs the rest zone first, as in A
 | C2 | Met: reps, partials and the placement on/off sequence identical to the baseline (24 events) | PHYSICAL replay |
 | C3 | Met: identical counting on every recording; check_analysis 314 reps pass; full check (Original 40, Experimental 155, API 99, build) | RECORDED VIDEO, tests |
 | C4 | Pending: consolidated physical retest | PHYSICAL |
+
+### D. Spoken counts: cause and frozen criteria (before implementation)
+Cause (PHYSICAL speech log): every count was generated, queued and taken, then dropped at the app's in-set voice gate
+with reason "voice gap": VOICE_GAP_MS = 6000 ms between in-set lines, meant for form cues and tips, also applies to rep
+counts. Reps 2-4 s apart: every other count dropped (Experimental 1, 3, 5, 7, 8). The same gate dropped Original's "2"
+(shared app screen); Original stays unchanged, so the change is for the experimental coach only (as D-FB-1).
+Change (one attempt): with the experimental coach, a rep count is not held back by the voice gap. Still never spoken over
+a line that is playing; still dropped if it waited longer than COUNT_MAX_WAIT_MS (no stale counts); tips and form cues
+keep the 6 s gap.
+| # | Criterion | Evidence |
+|---|---|---|
+| D1 | Experimental: no count suppressed for "voice gap"; counts dropped only while a line is playing or after waiting too long | code review; physical speech log |
+| D2 | Tips and form cues: gate unchanged | code review |
+| D3 | Original: unchanged (same gate) | code review |
+| D4 | Physical retest: every count heard in an 8-rep set (owner) and in the speech log | PHYSICAL |
