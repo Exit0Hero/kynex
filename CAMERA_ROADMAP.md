@@ -1369,3 +1369,36 @@ noise. PHYSICAL, pending.
 - Original engine: no change since d503aa1. Phone URL https://192.168.31.75:3443 serves the final build (200).
 - Not verified this sprint: camera start and stop (the automated browser has no camera, and no real camera was turned
   on); all PHYSICAL items (A1 re-check, C4, D4, Section 3 lighting hypothesis, Section 7 targets).
+
+## Sprint closed (8 Dec 2026). Final camera improvement candidate: 4a27912 (tag sprint-final-candidate)
+Checkpoints: d503aa1 (tag sprint-baseline-d503aa1, physical comparison baseline, PR #11 head, draft), d626098 (tag
+sprint-candidate-d626098), 4a27912 (tag sprint-final-candidate). Reproduce with research
+`experiments/sprint/compare_three.sh`. Nothing merged upstream or deployed. Defect E: no further attempt without approval.
+
+### Outstanding physical validation (owner present; Experimental engine; diagnostics on; owner's own counts are the truth)
+| # | What | Item |
+|---|---|---|
+| PV-1 | Still standing 20 s in normal and in dim light: frame rate, exposure, brightness against landmark noise | Section 3 hypothesis |
+| PV-2 | 8 squats at own pace, owner counts and notes every spoken number | D4, counting vs owner's count |
+| PV-3 | Walk out, walk back, squat: "in place" within about 1 s; no rep from the re-entry | C4, A1 |
+| PV-4 | Crouch close to the phone with legs out of view, stand back up | defect E (expected to still fail) |
+| PV-5 | Capture-to-drawn latency, presented fps and long tasks in the same session | Section 7 targets |
+| PV-6 | Owner's counts for the 7-8 Dec squat sets (replay gives 11 and 14 against live 8 and 8) | ground truth |
+| PV-7 | Owner's annotation of the four partials between reps (73.9, 84.0, 179.4 s; 23.7 s) | intent unknown |
+| PV-8 | Camera start, stop and switch on the phone with the final build | not re-checked this sprint |
+| PV-9 | Shoulder flexion/abduction, seated knee extension, glute bridge, lunge, sit-to-stand on the phone | no physical evidence yet |
+
+### Outstanding clinical decisions (QI Spine)
+| # | Question |
+|---|---|
+| CV-1 | Should "Not complete" be spoken for knee bends between reps that the person may not mean as reps? |
+| CV-2 | Side bend: the 30 deg target against observed 13-43 deg bends; the start-still step; diagonal-view twisting cue |
+| CV-3 | Knee values from a front view understate range 10-35 deg (no ground truth): may they be shown, and only within the same view? |
+| CV-4 | Wording "within measurement uncertainty" on reps whose range is not assessed |
+| CV-5 | P3-2 and all draft engineering thresholds remain unconfirmed; goniometer protocol (docs/validation/joint_angle_rom_protocol.md, VP1) front, diagonal and side at once |
+| CV-6 | Nothing measured by the camera is clinically validated; the reliability record says so on every rep |
+
+### Next engineering focus (owner, 8 Dec 2026)
+Pose-estimation reliability, anatomical landmark accuracy, confidence-aware tracking, and an isolated comparative
+benchmark of pose-estimation approaches, to decide whether the MediaPipe foundation can be improved enough. The existing
+model is not replaced without evidence.
