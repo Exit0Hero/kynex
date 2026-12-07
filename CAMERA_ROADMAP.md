@@ -1337,3 +1337,22 @@ No value is corrected or offset, existing fields keep their meaning, and nothing
 | RL2 | Synthetic squats at turn 0/45/80 deg give view front/diagonal/side and observability depth/partly-depth/image-plane; side bend at turn 80 gives supported false | SIMULATED |
 | RL3 | 36 recordings: counting and every existing analysis field identical | RECORDED VIDEO |
 | RL4 | Full check passes; Original unchanged | tests |
+
+### Measurement reliability record: results (criteria as frozen in 2d34ad3, none changed)
+| # | Result | Evidence |
+|---|---|---|
+| RL1 | Met: `analysis.reliability` on every analysed rep (`lib/motion-experimental/src/reliability.ts`); saved as an optional field (OpenAPI, generated client and zod, database type); API tests pass (99) | tests, API tests |
+| RL2 | Met: 4 tests (squat 0/45/80 deg -> front/diagonal/side, depth/partly-depth/image-plane; side bend side-on unsupported; unknown never claimed) | SIMULATED |
+| RL3 | Met: counting identical, every existing analysis field identical on all 314 reps, check_analysis passes | RECORDED VIDEO |
+| RL4 | Met: full check (Original 40, Experimental 159, web 14, API 99, build) | tests |
+On the recordings: front clips 143 reps front/depth; dataset "diagonal" clips 115 reps diagonal/partly-depth and 36 front
+(measured turn under 30 deg); the owner's arm recordings image-plane. The clinician report does not show the record yet
+(UI not changed in this sprint).
+
+### Section 3: camera diagnostics (no behaviour change)
+The phone diagnostics never recorded the camera's actual settings (`stream` event value was null), so the 2x raw noise of
+the Experimental sets (20 fps against 27-28 fps for Original) cannot be attributed to lighting or exposure from the
+existing data. Diagnostics now log the track's settings at start and every 5 s (frame rate, size, exposure mode and time,
+ISO, white balance, focus, zoom; no device ids) and the picture's mean brightness once a second (32 x 24 copy). Hypothesis
+for the next physical session: dim light lowers the frame rate and lengthens exposure (motion blur), raising landmark
+noise. PHYSICAL, pending.

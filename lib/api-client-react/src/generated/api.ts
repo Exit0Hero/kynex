@@ -1112,6 +1112,62 @@ export const AssessedState = {
   'no-stationary': 'no-stationary',
 } as const;
 
+export type RepAnalysisReliabilityQuantity = typeof RepAnalysisReliabilityQuantity[keyof typeof RepAnalysisReliabilityQuantity];
+
+
+export const RepAnalysisReliabilityQuantity = {
+  'relative-range': 'relative-range',
+} as const;
+
+export type RepAnalysisReliabilityAngleSource = typeof RepAnalysisReliabilityAngleSource[keyof typeof RepAnalysisReliabilityAngleSource];
+
+
+export const RepAnalysisReliabilityAngleSource = {
+  'estimated-3d': 'estimated-3d',
+  'image-2d': 'image-2d',
+  other: 'other',
+} as const;
+
+export type RepAnalysisReliabilityPlane = typeof RepAnalysisReliabilityPlane[keyof typeof RepAnalysisReliabilityPlane];
+
+
+export const RepAnalysisReliabilityPlane = {
+  sagittal: 'sagittal',
+  frontal: 'frontal',
+  transverse: 'transverse',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RepAnalysisReliabilityView = typeof RepAnalysisReliabilityView[keyof typeof RepAnalysisReliabilityView] | null;
+
+
+export const RepAnalysisReliabilityView = {
+  front: 'front',
+  diagonal: 'diagonal',
+  side: 'side',
+} as const;
+
+export type RepAnalysisReliabilityObservability = typeof RepAnalysisReliabilityObservability[keyof typeof RepAnalysisReliabilityObservability];
+
+
+export const RepAnalysisReliabilityObservability = {
+  'image-plane': 'image-plane',
+  'partly-depth': 'partly-depth',
+  depth: 'depth',
+  unknown: 'unknown',
+} as const;
+
+export type RepAnalysisReliabilityEvidence = typeof RepAnalysisReliabilityEvidence[keyof typeof RepAnalysisReliabilityEvidence];
+
+
+export const RepAnalysisReliabilityEvidence = {
+  'measured-view-bias': 'measured-view-bias',
+  'geometric-rule-only': 'geometric-rule-only',
+} as const;
+
 export type RepAnalysisConfidenceLevel = typeof RepAnalysisConfidenceLevel[keyof typeof RepAnalysisConfidenceLevel];
 
 
@@ -1163,6 +1219,23 @@ export type RepAnalysisAssessed = {
   speed: AssessedState;
   timing: AssessedState;
   symmetry?: AssessedState;
+};
+
+/**
+ * Final camera sprint (optional): what the rep's measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.
+ */
+export type RepAnalysisReliability = {
+  quantity: RepAnalysisReliabilityQuantity;
+  angleSource: RepAnalysisReliabilityAngleSource;
+  plane: RepAnalysisReliabilityPlane;
+  /** @nullable */
+  view: RepAnalysisReliabilityView;
+  observability: RepAnalysisReliabilityObservability;
+  supported: boolean;
+  /** @maxLength 120 */
+  reason?: string;
+  evidence: RepAnalysisReliabilityEvidence;
+  clinicallyValidated: false;
 };
 
 /**
@@ -1289,6 +1362,8 @@ export interface RepAnalysis {
      * @nullable
      */
   turnDeg?: number | null;
+  /** Final camera sprint (optional): what the rep's measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated. */
+  reliability?: RepAnalysisReliability;
   /** Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps). */
   cycle?: RepAnalysisCycle;
   /** Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep's peak. */

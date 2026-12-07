@@ -1,3 +1,4 @@
+import { reliabilityOf } from "./reliability.ts";
 import { countingPoints, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
 import { LM, type Side } from "./landmarks.ts";
@@ -1135,6 +1136,7 @@ export class ExerciseTracker {
       hold: { peakMs: phases ? phases.peakMs : null, heldMs: Math.round(rep.heldMs) },
       assessed: { range, speed: range, timing },
       view: { turnDeg: turns.length ? Math.round(medianOf(turns)) : null },
+      reliability: reliabilityOf(this.def.id, turns.length ? Math.round(medianOf(turns)) : null),
       confidence,
     };
     if (this.repRule!.plantedFeet) a.feetTravel = x.feetTravel;

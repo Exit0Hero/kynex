@@ -86,6 +86,18 @@ export interface SavedRepAnalysis {
   hold?: { peakMs: number | null; heldMs: number };
   assessed?: { range: AssessedState; speed: AssessedState; timing: AssessedState; symmetry?: AssessedState };
   turnDeg?: number | null;
+  /** Final camera sprint (optional): what the measurements are and how far the view supports them (never clinically validated). */
+  reliability?: {
+    quantity: "relative-range";
+    angleSource: "estimated-3d" | "image-2d" | "other";
+    plane: "sagittal" | "frontal" | "transverse" | "unknown";
+    view: "front" | "diagonal" | "side" | null;
+    observability: "image-plane" | "partly-depth" | "depth" | "unknown";
+    supported: boolean;
+    reason?: string;
+    evidence: "measured-view-bias" | "geometric-rule-only";
+    clinicallyValidated: false;
+  };
   /** Phase 4 step 2 (optional): within-cycle excursion and range from the session reference posture. */
   cycle?: { start: number | null; excursion: number | null; assessed: AssessedState };
   session?: { reference: number | null; excursion: number | null; assessed: AssessedState };

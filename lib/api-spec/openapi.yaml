@@ -1958,6 +1958,23 @@ components:
             timing: {$ref: "#/components/schemas/AssessedState"}
             symmetry: {$ref: "#/components/schemas/AssessedState"}
         turnDeg: {type: [number, "null"], description: "Phase 4 (optional): median body turn during the rep, degrees."}
+        reliability:
+          type: object
+          additionalProperties: false
+          description: >-
+            Final camera sprint (optional): what the rep's measurements are and how far the camera view supports them.
+            Describes; never corrects. Never clinically validated.
+          required: [quantity, angleSource, plane, view, observability, supported, evidence, clinicallyValidated]
+          properties:
+            quantity: {type: string, enum: [relative-range]}
+            angleSource: {type: string, enum: [estimated-3d, image-2d, other]}
+            plane: {type: string, enum: [sagittal, frontal, transverse, unknown]}
+            view: {type: [string, "null"], enum: [front, diagonal, side, null]}
+            observability: {type: string, enum: [image-plane, partly-depth, depth, unknown]}
+            supported: {type: boolean}
+            reason: {type: string, maxLength: 120}
+            evidence: {type: string, enum: [measured-view-bias, geometric-rule-only]}
+            clinicallyValidated: {type: boolean, enum: [false]}
         cycle:
           type: object
           additionalProperties: false

@@ -4,6 +4,7 @@
  * tested is what is saved. Engineering values: never clinical findings.
  */
 import type { Assessed, RepAnalysis } from "./movement.ts";
+import type { MeasurementReliability } from "./reliability.ts";
 
 export interface SavedRepAnalysisV1 {
   v: 1;
@@ -23,6 +24,7 @@ export interface SavedRepAnalysisV1 {
   hold?: { peakMs: number | null; heldMs: number };
   assessed?: { range: Assessed; speed: Assessed; timing: Assessed; symmetry?: Assessed };
   turnDeg?: number | null;
+  reliability?: MeasurementReliability;
   cycle?: { start: number | null; excursion: number | null; assessed: Assessed };
   session?: { reference: number | null; excursion: number | null; assessed: Assessed };
   symmetry?: { left: number; right: number; diff: number; rel: number; within: boolean } | null;
@@ -61,6 +63,7 @@ export function toSavedAnalysis(a: RepAnalysis): SavedRepAnalysisV1 {
     hold: a.hold,
     assessed: a.assessed,
     turnDeg: a.view.turnDeg,
+    reliability: a.reliability,
     cycle: a.cycle,
     session: a.session,
     ...(a.symmetry !== undefined ? { symmetry: a.symmetry } : {}),

@@ -7,6 +7,7 @@
  * Every limit here is an engineering signal limit, not a clinical one. Ranges are relative to the person's own resting
  * value; no absolute accuracy is claimed.
  */
+import type { MeasurementReliability } from "./reliability.ts";
 import { PRESENCE_MIN } from "./framing.ts";
 import { hiddenLandmarks } from "./geometry.ts";
 import type { Side } from "./landmarks.ts";
@@ -62,6 +63,8 @@ export interface RepAnalysis {
   assessed: { range: Assessed; speed: Assessed; timing: Assessed; symmetry?: Assessed };
   /** Phase 4 PV2: median body turn during the rep, degrees (0 = facing the camera, 90 = side-on). */
   view: { turnDeg: number | null };
+  /** Final sprint, Section 6: what these measurements are and how far the view supports them (describes; never corrects). */
+  reliability: MeasurementReliability;
   /**
    * Phase 4 BM5: bilateral exercises with a per-side metric: each side's excursion during the rep, their difference and
    * relative difference; `within` = inside the measurement uncertainty (SIDE_TIE_REL). Engineering values: the camera

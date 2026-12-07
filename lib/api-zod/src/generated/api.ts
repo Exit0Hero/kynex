@@ -1359,6 +1359,8 @@ export const getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 
 
 export const getSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
 
+export const getSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax = 120;
+
 export const getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
 export const getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
 
@@ -1491,6 +1493,17 @@ export const GetSessionResponse = zod.object({
   "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(getSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
   "cycle": zod.object({
   "start": zod.number().nullable(),
   "excursion": zod.number().nullable(),
@@ -1617,6 +1630,8 @@ export const saveSessionExerciseBodyRepsItemAnalysisFormUnassessedMax = 10;
 
 export const saveSessionExerciseBodyRepsItemAnalysisTrajectoryMax = 50;
 
+export const saveSessionExerciseBodyRepsItemAnalysisReliabilityReasonMax = 120;
+
 export const saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMin = 0;
 export const saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMax = 1;
 
@@ -1723,6 +1738,17 @@ export const SaveSessionExerciseBody = zod.object({
   "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(saveSessionExerciseBodyRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
   "cycle": zod.object({
   "start": zod.number().nullable(),
   "excursion": zod.number().nullable(),
@@ -1834,6 +1860,8 @@ export const finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedIte
 export const finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
 
 export const finishSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax = 120;
 
 export const finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
 export const finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
@@ -1967,6 +1995,17 @@ export const FinishSessionResponse = zod.object({
   "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(finishSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
   "cycle": zod.object({
   "start": zod.number().nullable(),
   "excursion": zod.number().nullable(),
@@ -2080,6 +2119,8 @@ export const reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedIte
 export const reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
 
 export const reviewSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax = 120;
 
 export const reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
 export const reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
@@ -2213,6 +2254,17 @@ export const ReviewSessionResponse = zod.object({
   "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
 }).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
   "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(reviewSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
   "cycle": zod.object({
   "start": zod.number().nullable(),
   "excursion": zod.number().nullable(),

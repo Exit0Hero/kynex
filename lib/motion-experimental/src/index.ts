@@ -11,3 +11,4 @@ export { VoiceCoach, type CoachOptions, type Cue, type CueKind, type Sound } fro
 export { framesFromReplayLog, replay, unpackDiagFrame, type ReplayLogV1, type ReplayResult } from "./replay.ts";
 export { type Assessed, confidenceOf, CYCLE_LOOKBACK_MS, type SignalSample, STATIONARY_WINDOW_MS, stationaryWindow, consistencyOf, type Consistency, type ConsistencyInput, OUT_DIRECTION, phasesOf, reliable, SIDE_TIE_REL, sidesTie, trajectoryOf, TRAJECTORY_POINTS, valueAt, type MovePhase, type RepAnalysis, type RepSample } from "./movement.ts";
 export { toSavedAnalysis, type SavedRepAnalysisV1 } from "./saved.ts";
+export { observabilityOf, reliabilityOf, viewOf, VIEW_FRONT_MAX, VIEW_SIDE_MIN, type AnatomicalPlane, type AngleSource, type MeasurementReliability, type Observability, type ViewClass } from "./reliability.ts";
