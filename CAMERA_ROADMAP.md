@@ -1223,3 +1223,15 @@ placement keeps 1000 ms. Engineering timing, not a clinical threshold.
 | C2 | Phone replay: reps and partials identical; placement on/off events no more than 10% above baseline across all runs | PHYSICAL replay |
 | C3 | 36 recordings identical counting; full check passes; Original unchanged | RECORDED VIDEO, tests |
 | C4 | Physical retest: after walking back in, "in place" within about 1 s of standing in position (owner's view and diagnostics) | PHYSICAL |
+
+### C. Results (8 Dec 2026; criteria as frozen in 61e01ac)
+Attempt 1 (500 ms re-placement only): C1 met, C2 NOT met: a new false full rep at 49.7 s in the Experimental walk-out
+run. Good framing alternated with no-pose frames while walking out (the tracker never sees those), so 0.5 s looked
+continuous; progress was already 0.5 at placement. Attempt 2 (re-placement only: a frame gap over 250 ms breaks the run
+of good framing, and after re-placement a rep needs the rest zone first, as in A):
+| # | Result | Evidence |
+|---|---|---|
+| C1 | Met: every re-placement 0.50-0.53 s after framing and start position were met (was 1.00-1.04 s); first placements unchanged | PHYSICAL replay |
+| C2 | Met: reps, partials and the placement on/off sequence identical to the baseline (24 events) | PHYSICAL replay |
+| C3 | Met: identical counting on every recording; check_analysis 314 reps pass; full check (Original 40, Experimental 155, API 99, build) | RECORDED VIDEO, tests |
+| C4 | Pending: consolidated physical retest | PHYSICAL |

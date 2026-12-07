@@ -193,6 +193,17 @@ const BOX_POINTS: Record<Position, number[]> = {
 
 /** How long the person must be in place before counting starts, and out of it before it pauses. */
 const PLACE_IN_MS = 1000;
+/**
+ * Camera sprint C: coming back into place after the first placement needs only this long (same framing and start-position
+ * tests; attempt 2: the run must be continuous and the next rep needs the rest zone first). On the owner's phone the app's own wait after walking back in was the full 1 s debounce. Engineering timing.
+ */
+export const REPLACE_IN_MS = 500;
+/**
+ * Camera sprint C (attempt 2): for re-placement, a gap between frames longer than this breaks the run of good framing (the
+ * tracker never sees frames without a pose, so a walk-out with dropouts could look continuous). Above every gap inside
+ * the owner's real squat sets (max 192 ms).
+ */
+const REPLACE_MAX_GAP_MS = 250;
 const PLACE_OUT_MS = 600;
 
 /** Head, shoulders and hips: the box points for upper-body exercises. */
@@ -460,6 +471,10 @@ export class ExerciseTracker {
   private issueSince: number | null = null;
   private announced: FramingIssue | null = null;
   private placeSince: number | null = null;
+  /** Camera sprint C: placed at least once (re-placement uses REPLACE_IN_MS). */
+  private everPlaced = false;
+  /** Camera sprint C: time of the previous frame seen by the placement gate. */
+  private placeLastT: number | null = null;
   private outSince: number | null = null;
   private hiddenSince: number | null = null;
   private hiddenFrames = 0;
@@ -648,12 +663,18 @@ export class ExerciseTracker {
     const issue = framingIssue(f, this.countPts, pos, this.def.view);
     this.framingNow = issue;
     this.formUnseen = this.formPts.filter((i) => outAt(f, i, pos) !== null);
+    const gapBefore = this.placeLastT === null ? 0 : f.t - this.placeLastT;
+    this.placeLastT = f.t;
     if (!this.placed) {
+      if (this.everPlaced && gapBefore > REPLACE_MAX_GAP_MS) this.placeSince = null;
       if (issue === null && inStartPosition(f, pos)) {
         this.issueSince = null;
         this.placeSince ??= f.t;
-        if (f.t - this.placeSince >= PLACE_IN_MS) {
+        if (f.t - this.placeSince >= (this.everPlaced ? REPLACE_IN_MS : PLACE_IN_MS)) {
+          // Camera sprint C (attempt 2): back in place, a rep starts only once the rest zone has been seen.
+          if (this.everPlaced) for (const m of this.machines) m.rearm = true;
           this.placed = true;
+          this.everPlaced = true;
           this.outSince = null;
           this.announced = null;
           events.push({ type: "placement", ok: true });
