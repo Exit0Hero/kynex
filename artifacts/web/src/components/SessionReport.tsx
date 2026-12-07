@@ -255,6 +255,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
         </dl>
       )}
       {showCapture && <CaptureLine e={e} />}
+      {viewer === "doctor" && <ExperimentalMeasurements e={e} />}
       {e.faults.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {e.faults.map((f) => (
@@ -499,5 +500,66 @@ function CaptureLine({ e }: { e: ReportExercise }) {
     <p className="break-words rounded-xl border border-dashed border-field px-3 py-2 text-[11px] text-ink-soft" data-capture={c?.engine ?? "none"}>
       {text}
     </p>
+  );
+}
+
+/**
+ * Phase 3 (IN3): the experimental engine's per-rep measurements, for the clinician only, collapsed and labelled as not
+ * clinically validated. Shown only when the session saved them (experimental engine, from 7 Dec 2026). Plain values:
+ * no finding, score or judgement is derived from them.
+ */
+function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
+  const reps = e.reps.filter((r) => r.analysis);
+  if (!reps.length) return null;
+  const unit = e.target.unit === "deg" ? "°" : e.target.unit ? ` ${e.target.unit}` : "";
+  const s = (ms: number) => (ms / 1000).toFixed(1);
+  return (
+    <details className="rounded-xl border border-dashed border-field px-3 py-2 text-xs text-ink-soft" data-experimental-measurements>
+      <summary className="cursor-pointer font-semibold">Experimental measurements, not clinically validated</summary>
+      <p className="mt-1">
+        Engineering values from the camera for development and review. They are not clinical findings and have not been checked
+        against a reference measurement. Range is relative to the person's own resting position in this session.
+      </p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-left tabular-nums">
+          <thead>
+            <tr>
+              <th className="pr-2">Rep</th>
+              <th className="pr-2">Side</th>
+              <th className="pr-2">Counted</th>
+              <th className="pr-2">Range reached</th>
+              <th className="pr-2">Moved from rest</th>
+              <th className="pr-2">Out / top / back (s)</th>
+              <th className="pr-2">Camera view</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reps.map((r, i) => {
+              const a = r.analysis!;
+              const notes = [
+                a.formUnassessed.length ? `not assessed: ${a.formUnassessed.join(", ")}` : "",
+                a.sideCheck?.sameAsPrevious ? "same side as the previous rep" : "",
+                a.sideCheck?.mismatch ? `the ${a.sideCheck.moved} side moved more` : "",
+              ].filter(Boolean);
+              return (
+                <tr key={i} className="border-t border-field/60">
+                  <td className="pr-2">{i + 1}</td>
+                  <td className="pr-2">{r.side ?? "both"}</td>
+                  <td className="pr-2">{a.counted ? "yes" : "no"}</td>
+                  <td className="pr-2">{Math.round(a.depth * 100)}% of target</td>
+                  <td className="pr-2">{a.rom.excursion === null ? "-" : `${a.rom.excursion}${unit}`}</td>
+                  <td className="pr-2">
+                    {s(a.phases.outMs)} / {s(a.phases.peakMs)} / {s(a.phases.returnMs)}
+                  </td>
+                  <td className="pr-2">{a.confidence.level === "ok" ? "clear" : "unclear"}</td>
+                  <td>{notes.join("; ")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }

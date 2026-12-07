@@ -1353,6 +1353,15 @@ export const getSessionResponseExercisesItemRepsItemFaultsMax = 10;
 export const getSessionResponseExercisesItemRepsItemQualityMin = 0;
 export const getSessionResponseExercisesItemRepsItemQualityMax = 100;
 
+export const getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
+
+export const getSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
+export const getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
+
 export const getSessionResponseExercisesItemHoldsItemSetMax = 20;
 
 export const getSessionResponseExercisesItemHoldsItemFaultsItemMax = 60;
@@ -1449,7 +1458,40 @@ export const GetSessionResponse = zod.object({
   "full": zod.boolean(),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(getSessionResponseExercisesItemRepsItemFaultsItemMax)).max(getSessionResponseExercisesItemRepsItemFaultsMax),
-  "quality": zod.int().min(getSessionResponseExercisesItemRepsItemQualityMin).max(getSessionResponseExercisesItemRepsItemQualityMax)
+  "quality": zod.int().min(getSessionResponseExercisesItemRepsItemQualityMin).max(getSessionResponseExercisesItemRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax)).max(getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}),
+  "trajectory": zod.array(zod.number()).max(getSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin).max(getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')
 })),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(getSessionResponseExercisesItemHoldsItemSetMax),
@@ -1530,6 +1572,15 @@ export const saveSessionExerciseBodyRepsItemFaultsMax = 10;
 export const saveSessionExerciseBodyRepsItemQualityMin = 0;
 export const saveSessionExerciseBodyRepsItemQualityMax = 100;
 
+export const saveSessionExerciseBodyRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const saveSessionExerciseBodyRepsItemAnalysisFormUnassessedMax = 10;
+
+export const saveSessionExerciseBodyRepsItemAnalysisTrajectoryMax = 50;
+
+export const saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMin = 0;
+export const saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMax = 1;
+
 export const saveSessionExerciseBodyRepsMax = 500;
 
 export const saveSessionExerciseBodyHoldsItemSetMax = 20;
@@ -1600,7 +1651,40 @@ export const SaveSessionExerciseBody = zod.object({
   "full": zod.boolean(),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(saveSessionExerciseBodyRepsItemFaultsItemMax)).max(saveSessionExerciseBodyRepsItemFaultsMax),
-  "quality": zod.int().min(saveSessionExerciseBodyRepsItemQualityMin).max(saveSessionExerciseBodyRepsItemQualityMax)
+  "quality": zod.int().min(saveSessionExerciseBodyRepsItemQualityMin).max(saveSessionExerciseBodyRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(saveSessionExerciseBodyRepsItemAnalysisFormUnassessedItemMax)).max(saveSessionExerciseBodyRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}),
+  "trajectory": zod.array(zod.number()).max(saveSessionExerciseBodyRepsItemAnalysisTrajectoryMax),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMin).max(saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')
 })).max(saveSessionExerciseBodyRepsMax),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(saveSessionExerciseBodyHoldsItemSetMax),
@@ -1666,6 +1750,15 @@ export const finishSessionResponseExercisesItemRepsItemFaultsMax = 10;
 
 export const finishSessionResponseExercisesItemRepsItemQualityMin = 0;
 export const finishSessionResponseExercisesItemRepsItemQualityMax = 100;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
+export const finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
 
 export const finishSessionResponseExercisesItemHoldsItemSetMax = 20;
 
@@ -1763,7 +1856,40 @@ export const FinishSessionResponse = zod.object({
   "full": zod.boolean(),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(finishSessionResponseExercisesItemRepsItemFaultsItemMax)).max(finishSessionResponseExercisesItemRepsItemFaultsMax),
-  "quality": zod.int().min(finishSessionResponseExercisesItemRepsItemQualityMin).max(finishSessionResponseExercisesItemRepsItemQualityMax)
+  "quality": zod.int().min(finishSessionResponseExercisesItemRepsItemQualityMin).max(finishSessionResponseExercisesItemRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax)).max(finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}),
+  "trajectory": zod.array(zod.number()).max(finishSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin).max(finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')
 })),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(finishSessionResponseExercisesItemHoldsItemSetMax),
@@ -1831,6 +1957,15 @@ export const reviewSessionResponseExercisesItemRepsItemFaultsMax = 10;
 
 export const reviewSessionResponseExercisesItemRepsItemQualityMin = 0;
 export const reviewSessionResponseExercisesItemRepsItemQualityMax = 100;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
+export const reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
 
 export const reviewSessionResponseExercisesItemHoldsItemSetMax = 20;
 
@@ -1928,7 +2063,40 @@ export const ReviewSessionResponse = zod.object({
   "full": zod.boolean(),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(reviewSessionResponseExercisesItemRepsItemFaultsItemMax)).max(reviewSessionResponseExercisesItemRepsItemFaultsMax),
-  "quality": zod.int().min(reviewSessionResponseExercisesItemRepsItemQualityMin).max(reviewSessionResponseExercisesItemRepsItemQualityMax)
+  "quality": zod.int().min(reviewSessionResponseExercisesItemRepsItemQualityMin).max(reviewSessionResponseExercisesItemRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax)).max(reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}),
+  "trajectory": zod.array(zod.number()).max(reviewSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin).max(reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')
 })),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(reviewSessionResponseExercisesItemHoldsItemSetMax),

@@ -1899,6 +1899,61 @@ components:
         heldMs: {type: number}
         faults: {type: array, maxItems: 10, items: {type: string, maxLength: 60}}
         quality: {type: integer, minimum: 0, maximum: 100}
+        analysis: {$ref: "#/components/schemas/RepAnalysis"}
+    RepAnalysis:
+      type: object
+      additionalProperties: false
+      description: >-
+        Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart
+        from the count. Not clinically validated: not to be shown or used as clinical findings.
+      required: [v, movementDepth, depth, counted, formUnassessed, phases, trajectory, rom, confidence]
+      properties:
+        v: {type: integer, enum: [1], description: Format version.}
+        movementDepth: {type: string, enum: [full, partial], description: "Range (and required hold) reached, ignoring form."}
+        depth: {type: number, description: Fraction of the target range reached.}
+        counted: {type: boolean, description: "Whether the app counted the rep (same as `full`)."}
+        formUnassessed: {type: array, maxItems: 10, items: {type: string, maxLength: 60}}
+        phases:
+          type: object
+          additionalProperties: false
+          required: [outMs, peakMs, returnMs]
+          properties:
+            outMs: {type: number}
+            peakMs: {type: number}
+            returnMs: {type: number}
+        trajectory: {type: array, maxItems: 50, items: {type: number}}
+        rom:
+          type: object
+          additionalProperties: false
+          required: [rest, excursion, ofSessionBest]
+          properties:
+            rest: {type: [number, "null"], description: "The person's own resting value before the rep (metric units)."}
+            excursion: {type: [number, "null"], description: Distance from that resting value to the rep's peak (metric units).}
+            ofSessionBest: {type: [number, "null"]}
+        confidence:
+          type: object
+          additionalProperties: false
+          required: [seen, fps, maxGapMs, level]
+          properties:
+            seen: {type: number, minimum: 0, maximum: 1}
+            fps: {type: number}
+            maxGapMs: {type: number}
+            level: {type: string, enum: [ok, low]}
+        sides:
+          type: object
+          additionalProperties: false
+          required: [left, right]
+          properties:
+            left: {type: [number, "null"]}
+            right: {type: [number, "null"]}
+        sideCheck:
+          type: object
+          additionalProperties: false
+          required: [moved, mismatch]
+          properties:
+            moved: {$ref: "#/components/schemas/Side"}
+            mismatch: {type: boolean}
+            sameAsPrevious: {type: boolean}
     SavedHold:
       type: object
       additionalProperties: false

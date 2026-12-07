@@ -59,6 +59,25 @@ export interface SavedRep {
   heldMs: number;
   faults: string[];
   quality: number;
+  /**
+   * Phase 3 (optional; experimental engine only; absent in older sessions): engineering measurements of the movement
+   * (openapi.yaml RepAnalysis). Not clinically validated.
+   */
+  analysis?: SavedRepAnalysis;
+}
+
+export interface SavedRepAnalysis {
+  v: 1;
+  movementDepth: "full" | "partial";
+  depth: number;
+  counted: boolean;
+  formUnassessed: string[];
+  phases: { outMs: number; peakMs: number; returnMs: number };
+  trajectory: number[];
+  rom: { rest: number | null; excursion: number | null; ofSessionBest: number | null };
+  confidence: { seen: number; fps: number; maxGapMs: number; level: "ok" | "low" };
+  sides?: { left: number | null; right: number | null };
+  sideCheck?: { moved: "left" | "right" | null; mismatch: boolean; sameAsPrevious?: boolean };
 }
 
 export interface SavedHold {

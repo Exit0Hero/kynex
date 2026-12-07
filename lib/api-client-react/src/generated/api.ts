@@ -1076,6 +1076,106 @@ export const Side = {
   right: 'right',
 } as const;
 
+/**
+ * Format version.
+ */
+export type RepAnalysisV = typeof RepAnalysisV[keyof typeof RepAnalysisV];
+
+
+export const RepAnalysisV = {
+  NUMBER_1: 1,
+} as const;
+
+/**
+ * Range (and required hold) reached, ignoring form.
+ */
+export type RepAnalysisMovementDepth = typeof RepAnalysisMovementDepth[keyof typeof RepAnalysisMovementDepth];
+
+
+export const RepAnalysisMovementDepth = {
+  full: 'full',
+  partial: 'partial',
+} as const;
+
+export type RepAnalysisConfidenceLevel = typeof RepAnalysisConfidenceLevel[keyof typeof RepAnalysisConfidenceLevel];
+
+
+export const RepAnalysisConfidenceLevel = {
+  ok: 'ok',
+  low: 'low',
+} as const;
+
+export type RepAnalysisPhases = {
+  outMs: number;
+  peakMs: number;
+  returnMs: number;
+};
+
+export type RepAnalysisRom = {
+  /**
+     * The person's own resting value before the rep (metric units).
+     * @nullable
+     */
+  rest: number | null;
+  /**
+     * Distance from that resting value to the rep's peak (metric units).
+     * @nullable
+     */
+  excursion: number | null;
+  /** @nullable */
+  ofSessionBest: number | null;
+};
+
+export type RepAnalysisConfidence = {
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  seen: number;
+  fps: number;
+  maxGapMs: number;
+  level: RepAnalysisConfidenceLevel;
+};
+
+export type RepAnalysisSides = {
+  /** @nullable */
+  left: number | null;
+  /** @nullable */
+  right: number | null;
+};
+
+export type RepAnalysisSideCheck = {
+  moved: Side | null;
+  mismatch: boolean;
+  sameAsPrevious?: boolean;
+};
+
+/**
+ * Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.
+ */
+export interface RepAnalysis {
+  /** Format version. */
+  v: RepAnalysisV;
+  /** Range (and required hold) reached, ignoring form. */
+  movementDepth: RepAnalysisMovementDepth;
+  /** Fraction of the target range reached. */
+  depth: number;
+  /** Whether the app counted the rep (same as `full`). */
+  counted: boolean;
+  /**
+     * @maxItems 10
+     * @items.maxLength 60
+     */
+  formUnassessed: string[];
+  phases: RepAnalysisPhases;
+  /** @maxItems 50 */
+  trajectory: number[];
+  rom: RepAnalysisRom;
+  confidence: RepAnalysisConfidence;
+  sides?: RepAnalysisSides;
+  sideCheck?: RepAnalysisSideCheck;
+}
+
 export interface SavedRep {
   /**
      * @minimum 1
@@ -1100,6 +1200,7 @@ export interface SavedRep {
      * @maximum 100
      */
   quality: number;
+  analysis?: RepAnalysis;
 }
 
 export interface SavedHold {
