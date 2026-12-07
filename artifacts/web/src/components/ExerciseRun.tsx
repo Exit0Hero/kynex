@@ -178,7 +178,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...(side ? { side } : {}),
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
         // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
-        ...(routed && def.id === "squat" && steppingTestSwitch() ? { overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } : {}),
+        // (The options are typed by the Original engine, which has no plantedFeet.)
+        ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
       });
       coach.current = makeCoach();
       setStart.current = 0;
