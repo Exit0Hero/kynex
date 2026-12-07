@@ -1288,3 +1288,12 @@ descent at 15 fps already rises more than 0.5. Evidence `D:/dev/scratch-p2/final
 squat sets (only in walk-outs and unrelated movement), but L3 is an established requirement and is not changed.
 Two attempts failed: stopped and reverted, per the attempt rule. A third approach (for example a rate limit, rise per
 millisecond of the hole, or exercise-specific essential-landmark visibility) needs the owner's approval.
+
+### D. Deterministic speech-queue tests (final sprint; SIMULATED)
+The in-set gate is moved unchanged from ExerciseRun into `artifacts/web/src/lib/voice-gate.ts` (`inSetGate`,
+`inSetPriority`) so it can be tested; behaviour identical for both engines. `voice-gate.test.ts` reproduces the app's
+per-frame loop (coach.hear -> coach.take every 33 ms -> gate -> a fake voice busy 0.6 s per number, 0.25 s per further
+word): experimental, 8 reps 1.5/2/2.5/3/4 s apart, English and Hindi: every count spoken once, in order, within 2.5 s of
+the rep, never over another line; a count behind a long tip is dropped if over 2.5 s late (no stale count), never cut by
+the gate; tips keep the 6 s gap; Original unchanged (reps 2.5 s apart: "1, 4, 7" as on the phone). Web package now has
+a test script (14 tests). D4 (physical: every count heard) still pending.

@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node scripts/pose-assets.mjs && vite build",
     "pose-assets": "node scripts/pose-assets.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

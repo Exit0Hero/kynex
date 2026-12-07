@@ -13,6 +13,7 @@ import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
 import { isSpeaking, speak, stopSpeaking } from "../lib/voice.ts";
+import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
 import { MOVED_DEG, UPRIGHT_DEG, useTilt } from "../lib/tilt.ts";
 
 type Lang = "en" | "hi";
@@ -20,7 +21,6 @@ const W = (en: string, hi: string) => ({ en, hi });
 
 /** Shortest gap between two spoken in-set lines, in ms. */
 // Fewer spoken cues (approved 3 Dec): at least 6 s between in-set lines.
-const VOICE_GAP_MS = 6000;
 
 /** What one exercise produced, ready to save (the patient adds how it felt). */
 export interface RunOutput {
@@ -169,7 +169,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const lastSpokenAt = useRef(-Infinity);
   // `priority` (D-FB-1, experimental only): framing or tracking-loss guidance is not held back by the gap.
   const sayInSet = (text: LocalisedText, now: number, priority = false) => {
-    const why = !live.current.voiceOn ? "voice off" : isSpeaking() ? "speaking" : !priority && now - lastSpokenAt.current < VOICE_GAP_MS ? "voice gap" : null;
+    const why = inSetGate({ voiceOn: live.current.voiceOn, speaking: live.current.voiceOn && isSpeaking(), now, lastSpokenAt: lastSpokenAt.current, priority });
     if (why) {
       diagEvent("speech", { stage: "suppressed", text: text.en, reason: why });
       return;
@@ -480,7 +480,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
       // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
-      if (cue) sayInSet(cue.text, now, !!(cue as { framing?: boolean }).framing || (coach.current instanceof RoutedCoach && cue.kind === "count"));
+      if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       if (canvas.current) {
         const placed = tracker.current?.snapshot().placed ?? false;
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
