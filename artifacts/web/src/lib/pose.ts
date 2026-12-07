@@ -189,6 +189,41 @@ export function useCamera(
         if ((worker || engine?.perCameraFrame) && "requestVideoFrameCallback" in video) {
           // One model run per new camera frame. While a run is busy, newer frames replace older ones (the browser calls
           // back once, for the latest frame), so nothing queues up and no frame is analysed twice.
+          let pending: { capture: number | null; source: Source } | null = null;
+          const send = (w: PoseWorker, capture: number | null, source: Source) => {
+            const t0 = performance.now();
+            w.infer(video, t0).then(
+              ({ frame, inferMs }) => {
+                if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
+                try {
+                  deliver(frame, t0, inferMs, capture, source);
+                } catch (e) {
+                  fail(e);
+                  return;
+                }
+                const next = pending;
+                pending = null;
+                if (next && id === run.current && worker === w && !w.busy) send(w, next.capture, next.source);
+              },
+              (err: unknown) => {
+                pending = null;
+                if (worker !== w) return;
+                // W7: carry on with the model on this thread; the session is not interrupted.
+                worker = null;
+                discardPoseWorker(w);
+                diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+                void loadLandmarker().then(
+                  (mdl) => {
+                    model = mdl;
+                    diagEvent("delegate", delegate);
+                  },
+                  (e2: unknown) => {
+                    if (id === run.current) fail(e2);
+                  },
+                );
+              },
+            );
+          };
           const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
             if (id !== run.current) return;
             if (diagOn) diagTick(performance.now());
@@ -196,38 +231,14 @@ export function useCamera(
             const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
             const w = worker;
             if (w) {
-              // Fix 2.5: one frame in flight. A frame that arrives while the worker is busy is skipped (stale).
+              // Fix 2.5: one frame in flight. Final 2.5 attempt (latest-frame buffer, queue size one): a frame that
+              // arrives while the worker is busy waits in a single slot and is sent as soon as the worker is free; a
+              // newer frame replaces it (the replaced one is recorded as stale). Nothing else queues; no frame is
+              // analysed twice (the slot is only filled by a new camera frame after the one in flight).
               if (w.busy) {
-                if (diagOn) diagEvent("stale", null);
-              } else {
-                const t0 = performance.now();
-                w.infer(video, t0).then(
-                  ({ frame, inferMs }) => {
-                    if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
-                    try {
-                      deliver(frame, t0, inferMs, capture, source);
-                    } catch (e) {
-                      fail(e);
-                    }
-                  },
-                  (err: unknown) => {
-                    if (worker !== w) return;
-                    // W7: carry on with the model on this thread; the session is not interrupted.
-                    worker = null;
-                    discardPoseWorker(w);
-                    diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-                    void loadLandmarker().then(
-                      (mdl) => {
-                        model = mdl;
-                        diagEvent("delegate", delegate);
-                      },
-                      (e2: unknown) => {
-                        if (id === run.current) fail(e2);
-                      },
-                    );
-                  },
-                );
-              }
+                if (pending && diagOn) diagEvent("stale", null);
+                pending = { capture, source };
+              } else send(w, capture, source);
             } else if (!process(capture, source)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };

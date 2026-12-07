@@ -3,7 +3,7 @@ import type { FromWorker, ToWorker } from "./pose.worker.ts";
 
 /**
  * Fix 2.5: main-thread side of the pose worker. One shared worker (the model loads once per page). At most one frame is
- * in flight: the caller skips camera frames while `busy`, so frames never queue and stale frames are never analysed.
+ * in flight: while `busy`, the caller keeps only the newest camera frame (one slot) and sends it when free; nothing else queues and no frame is analysed twice.
  * Start-up order: GPU worker, then CPU worker, then null (the caller keeps the main-thread model).
  * Test switch (test accounts' devices only, never needed by patients): localStorage "kynex-pose-worker" =
  * "off" | "fail-init" | "fail-after:<frames>".
