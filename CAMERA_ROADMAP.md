@@ -390,6 +390,41 @@ frames and correct app counts in this sitting. Its known cost is main-thread blo
 minute, up to 93 ms, and a 644 ms block when the model first loads); W6-type start-up blocking stays open for every path.
 Original remains the fallback and the production default; nothing is merged upstream.
 
+**Block B (7 Dec 2026, PHYSICAL, ~20 fps, squat only).** Evidence: scratch-p2/blockA (b1_*, b2_*).
+- **B1** (fda538b, worker forced to fail after 200 frames): **W7 mid-session met**: main-thread GPU model 0.44 s after the
+  failure, frames continued (0.5 s gap), counting continued; one 456 ms main-thread block while the fallback model loaded.
+  The framing steps were not captured: 17-46 s the whole body was in frame (head inside, feet inside); 0-17 s mostly
+  nobody in view (model running, no person).
+- **Start-up blocking (W6 cause), phone CPU profile:** the only start-up block over 100 ms was 263 ms in the 3D
+  demonstration avatar's first render (graphics program set-up). Not the pose model or worker. Recorded; not optimised
+  (the product will use real exercise videos). Also 45-50 ms blocks from audio set-up and from copying camera pictures.
+- **B2** (852ecc6, worker forced to fail at start): **W7 start-up met** (main-thread model from the start, session ran).
+  Experimental engine and 2.2 framing confirmed active (engine +948c56d; 5 framing events naming only counting landmarks).
+  - **G11a met:** head above the top of the picture for about 8 s (nose y -0.05 to -0.09) while counting: no pause, 1 rep
+    counted in that stretch.
+  - Front feet crop: paused with the feet named 3 times (49.5 s, 87.2 s, 112.1 s); resumed on return.
+  - Absence: "I can't see you" 118-135 s; resumed on return.
+  - **G11b not exercised:** the side-on stretch in the data (60-75 s, shoulder width 0.03-0.09) had the feet in frame
+    (ankle presence >= 0.9). No side-on feet-out segment was recorded.
+  - App: 8 full + 3 partial; owner: 8 valid front squats (+2 side-on). Rep-by-rep matching pending the owner's
+    confirmation of the order of steps (the data order differs from the described order).
+- **G11c met:** shoulder abduction (sets 2, 3, 3b): 0 framing warnings, no pauses.
+
+**Defects found in Block B (separate from fix 2.2; 2.2's two attempts are not reopened):**
+- **D-FB-1, feedback priority (integration).** VoiceCoach ranks count lines (including "Not complete: <form fault>")
+  above setup lines (RANK count 2 > setup 1); a framing line offered while a count line is pending is dropped, and any
+  setup line spoken in the previous 10 s drops it too. The form-fix replay speaks its fault cue directly. So technique
+  feedback can pre-empt framing guidance. Requirement (owner, 7 Dec): framing feedback takes priority over technique
+  feedback whenever essential landmarks are unavailable.
+- **D-FB-2, stale generic wording (app layer).** The set-up checklist still shows "Whole body in the box" for full-body
+  exercises (the head is no longer required), and the "out" sound is described as "not inside the box". The owner heard
+  this as the guidance in B2 steps 1-2.
+- **D-MR-1, repositioning judged as reps (movement recognition, Phase 3).** Stepping toward or away from the phone while
+  placed produced 3 partial reps; 2 carried "trunk-side-lean" and triggered "Not complete: body is leaning to the side",
+  0.6-1.2 s before the framing pause. Likely related to P3-1 (11 counted for 10).
+- **D-DIAG-1, speech not logged.** The diagnostics do not record which lines were spoken, so audio cannot be verified
+  from the data.
+
 ### R-LL: criteria for 15-30 fps and irregular frames (frozen 7 Dec 2026, before any R-LL change)
 Two evidence types, kept separate:
 - **SIMULATED:** deterministic replay of the same poses at different rates and spacing. It only shows the timing logic is
