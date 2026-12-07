@@ -539,3 +539,25 @@ clinical threshold; it is reported to QI Spine with the other drafts.
 
 Scope: squat only (feet planted by definition), via a per-exercise rule; exercises where the feet move (lunge) are not
 affected. At most two implementation attempts. P3-2 unchanged.
+
+### P3-1 / D-MR-1 attempt 1: results (f4699c3, 7 Dec 2026)
+Change (experimental engine only): the squat's rep rule gets `plantedFeet: 0.2` (body heights). When a rep starts, the
+ankle midpoint is noted; if it moves more than 0.2 shoulder-to-ankle heights before the rep ends, the rep is dropped
+(no rep, no partial). Engineering limit between the measured 0.06 (squats) and 0.37 (steps); not clinical. The
+synthetic test figure now keeps the feet planted while the knees bend (as a real squat), which the old figure did not.
+
+| # | Result | Evidence |
+|---|---|---|
+| MR1 | Met. Away/back steps of 0.7 body heights and a 0.6 sideways step with a knee bend: 0 reps, 0 partials at 30 and 15 fps. The same test with `plantedFeet: 0` fails (control), so it tests the change | SIMULATED |
+| MR2 | Met. All earlier tests pass unchanged (experimental 79, Original 40, API 97); swaying with planted feet still counts | SIMULATED |
+| MR3 | Met. 002/003/004: 10, 15, 8 full; 0 partial (identical to before) | RECORDED VIDEO |
+| MR4 | Pending: next physical session | PHYSICAL |
+| MR5 | Met. Diagnostic frames keep the raw image and world landmarks and the tracker state; offline replay reproduces the app's counts on 002/003/004 | code + RECORDED VIDEO |
+
+P3-1 (11 counted for 10) is still not reproduced; with MR5 any recurrence can now be replayed. Not a claim of accuracy:
+no independent annotation exists.
+
+### Phase 3 foundation (preparation)
+Plan for squat, shoulder flexion and shoulder abduction: docs/phase3_movement_foundation.md (phases, full/partial,
+holds, left/right, per-rep confidence, trajectories, relative range, detection separate from form). Criteria for each
+item are frozen before its implementation; no clinical threshold or P3-2 change.
