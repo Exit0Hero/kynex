@@ -381,3 +381,22 @@ and PHYSICAL (owner's phone). The thresholds below are not changed after measure
 | C4 | No errors | No uncaught page errors over the 20 cycles; every cycle counts and finishes normally | SIMULATED |
 
 A change is made only if a criterion fails, at most two attempts (anti-loop rule). Original engine is not changed.
+
+**2.3 results (SIMULATED: desktop Chromium with GPU, recorded video 002 front at 30 fps as camera, muted; build 948c56d,
+experimental engine with worker; 20 back-to-back cycles of start, 6 s tracking, leave the exercise, home).**
+
+| # | Result | Verdict |
+|---|---|---|
+| S1 | Preview: cold 0.89 s (cycle 1, fresh browser, model not cached); warm 0.16-0.20 s | met |
+| S2 | First pose: cold 0.92 s; warm 0.20-0.26 s | met |
+| S3 | 0 long tasks after the preview appeared, in all 20 cycles. Before the preview: cycle 1 blocks of 470 ms and 145 ms, later cycles one block of 73-94 ms. CPU profile: the **3D demonstration avatar's first render (three.js, avatar chunk)**, not the pose model | met (after-preview rule); the avatar block is recorded below |
+| S4 | "Starting camera..." shown until the preview; first pose within 35 ms of the preview (code reading + timing) | met |
+| C1 | Camera opened once per start (20 of 20); 0 live tracks after each exit | met |
+| C2 | 1 worker created over 20 cycles, 0 terminated (shared worker reused, freed 30 s after the camera stops, by design) | met |
+| C3 | Cycle 20 first pose 0.21 s vs cycle 2 0.22 s; JS heap 15.3 MB (cycle 2) to 19.8 MB (cycle 20), +4.5 MB (includes diagnostic data) | met |
+| C4 | 0 page errors, 0 failed steps; every cycle tracked 155-173 frames. Reps per 6 s cycle were not checked | met (functional) |
+
+The desktop 4-7 s start-up freeze was not reproduced (cold first pose 0.92 s on this build). **Open, not a 2.3 failure:**
+the avatar's first render blocks the main thread 470 ms on the first exercise and about 75 ms on each later one, before
+the camera starts. It may explain part of the phone's W6 start-up blocks (129-168 ms); to be checked with a phone CPU
+profile during Block A, set 3 (no extra exercise). No change made. Not tested: a real phone cycle test, the Original engine.
