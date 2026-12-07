@@ -624,3 +624,40 @@ personal data and are not committed to the fork).
 
 Two implementation attempts per item at most. The per-rep analysis is kept in the engine and written to the diagnostics;
 it is not added to the API or the clinician report (schema change not approved).
+
+### Phase 3, step 2: results (6ce69b3, 7 Dec 2026; criteria as frozen in 5c8a774, none changed)
+Replay set: 36 recordings, 313 replayed reps (Mendeley development squats; the owner's 5 Dec arm recordings). No ground
+truth was used: replay checks engine behaviour, not accuracy.
+
+| # | Result | Evidence |
+|---|---|---|
+| SR1 | **Not met.** Attempt 2 (net feet travel between the first and last 300 ms of the rep, reliable ankle frames only) no longer loses the 2 full reps attempt 1 lost (019 good front, 022 bad diagonal). It still drops 1 partial (019 bad diagonal, 5.5-7.8 s, trunk-lean partial): hips and both ankles move sideways together by about 0.38 body heights at visibility 0.87-0.98 at the end of the clip, which looks like a real step, but it is a rep lost on the frozen set. Needs human review of the clip (not Claude). Largest net feet travel in a counted squat: 0.18 (019 good front, the ankle-jump rep), against the 0.2 limit: **small margin**. Two attempts used: no further change | RECORDED VIDEO |
+| SR2 | Met: MR1 tests pass unchanged (steps toward, away, sideways: 0 reps, 0 partials, 15 and 30 fps) | SIMULATED |
+| SR3 | Met: camera roll +-10 deg, person at 0.6x and 1.4x size: same reps with the rule on and off, 15 and 30 fps; diagonal recordings see SR1 | SIMULATED |
+| SR4 | Met: ankles jumping 0.3 body heights for 200 ms at the bottom, absent for 300 ms at the bottom, or jumping for one frame at the end of the rep: no rep lost, 15 and 30 fps | SIMULATED |
+| SR5 | Met: all earlier tests pass; 002/003/004 replay 10/15/8 full, 0 partial (= app) | SIMULATED, RECORDED VIDEO |
+| DF1 | Met: with the stepping rule off in both, counting identical to the ff09a23 baseline on all 36 recordings; Original 40, experimental 98, API 97 pass | RECORDED VIDEO, SIMULATED |
+| DF2 | Met on all 313 reps (counted = full every time). Full-depth reps not counted because of form: **all from trunk-side-lean on diagonal views** (010 good diagonal 16 of 16, 014 good diagonal 15 of 15, 001 bad diagonal 12, 018 good diagonal 8, 019 good/bad diagonal 2+2), plus elbow-bent on the owner's arm recordings (3). See D-FORM-1 | RECORDED VIDEO |
+| PH1 | Met on all 313 reps | SIMULATED, RECORDED VIDEO |
+| PH2 | Met after attempt 2 (attempt 1 took the first and last frame inside the peak window, cutting up to one frame off each edge: 667 vs 720 ms; attempt 2 interpolates the edges) | SIMULATED |
+| PH3 | Met: rest, out, peak, return per rep at 15 and 30 fps | SIMULATED |
+| TR1 | Met on all 313 reps | SIMULATED, RECORDED VIDEO |
+| TR2 | Met: resting value 180 deg, excursion within 5 deg of 90 at 15 and 30 fps. Relative only | SIMULATED |
+| CF1 | Met after attempt 2. Attempt 1 required both sides' trunk landmarks, so every side-view rep was "low" (the far side is hidden); attempt 2 uses the metric's own landmarks. Replay: 0 low-confidence reps on the squat recordings; the owner's first flexion segment is low on all 3 reps (the counted arm was seen at visibility 0.2-0.5 throughout, i.e. correctly flagged) | SIMULATED, RECORDED VIDEO |
+| CF2 | Met: a lean seen through landmarks scored absent gives no cue and no fault; seen, it gives cues (control) | SIMULATED |
+| LR1 | Met after attempt 2 (synthetic: the other arm alone gives `wrong-side` events and no rep; both arms with the other higher: flagged). Attempt 1 flagged 6 of 7 side-view flexion reps on the owner's recording because the hidden far arm's guessed angle was compared; attempt 2 judges an arm only when its landmarks are reliable on at least half of the rep, and flags mismatch for one-arm sets only. Replay: 0 flags | SIMULATED, RECORDED VIDEO |
+| LR2 | Met: R, R, L gives the repeat flag on the second rep; counting unchanged | SIMULATED |
+| LR3 | Met: each knee's extreme recorded (synthetic 90 deg within 2 deg) | SIMULATED |
+| HD1 | Met: time at the peak recorded per rep (PH1/PH2); hold tests unchanged | SIMULATED |
+| RP1 | Met: replay module gives the app's counts on 002/003/004 | RECORDED VIDEO |
+
+**New defect D-FORM-1 (form assessment, documented, not corrected).** The trunk-side-lean check measures the trunk's
+tilt in the picture. With the camera at a diagonal, a straight trunk appears tilted, so every full-depth squat in two
+"good form" diagonal recordings is marked not complete (31 reps). The view gate accepts up to 55 deg turn as "front".
+Options (each needs a decision; no threshold changed): tilt measured in 3D world coordinates; trunk lean not judged
+beyond a set body turn (unassessed instead); or a narrower front-view gate. QI Spine: is trunk side lean in a squat a
+fault that should stop a rep counting at all?
+
+**Open:** SR1 (above); P3-1 (still not reproduced); D-FORM-1; the owner's description of when the one-second delay is
+seen; MR4 and PHYSICAL checks of all Phase 3 items in the next combined session (diagnostics now record each rep's
+analysis and `wrong-side` events).
