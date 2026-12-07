@@ -339,3 +339,21 @@ Criteria (written with the change, not frozen before it):
 - **FA2:** a session with any such rep reports its form score as "–" (null), not a number. Original unchanged.
 
 Evidence: unit test (close-up shrug; hips out of view). SIMULATED only.
+
+### 2.3 Start-up and camera lifecycle: criteria (frozen 7 Dec 2026, before any 2.3 measurement)
+Background: a 4-7 s first model run froze the page on the desktop; the phone profile showed a 0.6 s first inference and
+start-up blocks of 129-168 ms with the worker (W6 not met). Evidence types: SIMULATED (desktop, simulated camera, muted)
+and PHYSICAL (owner's phone). The thresholds below are not changed after measurement.
+
+| # | Criterion | Threshold | Evidence |
+|---|---|---|---|
+| S1 | Start to camera preview | Preview showing within 1.5 s of the exercise screen opening (model cached) | SIMULATED, then PHYSICAL |
+| S2 | Start to first skeleton | First tracked pose within 3 s with the model cached; within 8 s on a cold load | SIMULATED, then PHYSICAL |
+| S3 | No freeze | No main-thread block over 200 ms after the camera preview appears; the cause of every block over 100 ms is identified from the profile | SIMULATED (CPU profile) |
+| S4 | Feedback while loading | A loading message is shown until the first pose; never a blank or frozen screen without one | SIMULATED |
+| C1 | No leaked camera | After each of 20 back-to-back start/stop cycles: 0 live camera tracks; camera opened exactly once per start | SIMULATED |
+| C2 | No leaked worker | At most 1 pose worker alive at any time over the 20 cycles; workers created minus terminated at most 1 at the end | SIMULATED |
+| C3 | No slow-down | Cycle 20's start (to first pose) within 1.5x of cycle 2's; JS heap after cycle 20 within +20 MB of cycle 2 | SIMULATED |
+| C4 | No errors | No uncaught page errors over the 20 cycles; every cycle counts and finishes normally | SIMULATED |
+
+A change is made only if a criterion fails, at most two attempts (anti-loop rule). Original engine is not changed.
