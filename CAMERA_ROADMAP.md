@@ -561,3 +561,66 @@ no independent annotation exists.
 Plan for squat, shoulder flexion and shoulder abduction: docs/phase3_movement_foundation.md (phases, full/partial,
 holds, left/right, per-rep confidence, trajectories, relative range, detection separate from form). Criteria for each
 item are frozen before its implementation; no clinical threshold or P3-2 change.
+
+### Phase 3, step 1: investigation of the owner's two reports (7 Dec 2026, saved data only; no code change)
+**"About one second" skeleton delay.** Twelve saved phone exercise runs (Block A sets 1-3b, B1, B2, the 2.5 session and
+the two earlier 7 Dec sessions), both engines:
+- During exercise, the skeleton is drawn 39-63 ms after its camera frame (median), p95 73-89 ms, p99 at most 125 ms. The
+  drawn (display-filtered) skeleton is 5-30 ms behind the model output in Experimental and 70-120 ms in Original (lag
+  estimate by least squares on wrist and knee height). Nothing in the pipeline is about a second behind during a set.
+- The delays of about a second are: (a) **start-up**: the first skeleton of the first exercise appears 0.58-1.33 s after
+  the camera starts (first model run 0.42-1.06 s, with a 0.46-0.69 s main-thread block in some runs); later exercises
+  0.07-0.30 s; (b) **re-detection**: when tracking is lost (person leaves or is cropped), the skeleton is absent for
+  0.5-6 s until the model finds the person again.
+- Not measurable from browser data: the camera's own delay (exposure 50 ms at 20 fps, sensor read-out, video display).
+  It applies equally to the video and the skeleton. A physical measurement needs an external high-frame-rate recording
+  of the phone screen and the person together (owner's participation; proposed for the next combined session).
+- Conclusion: no defect in the drawing path is shown; the start-up and re-detection delays are real and remain open
+  (start-up: Phase 2 limitation; re-detection: MediaPipe tracking). The owner's description of when the delay is seen
+  (at the start, after stepping out, or during movement) is needed to tie the report to one of these.
+
+**Initial shoulder abduction detection.** Seven saved abduction runs (raw wrist, shoulder and hip landmarks):
+- The model's left/right labels agree with the image side in every raise of every run (no label swap).
+- In the 2.5 session (owner 6, app 11 + 2 partial) the first two raises are the same physical arm (image left, the
+  person's right; peaks 162 and 170 deg), then the arms alternate. The app recorded both as right-side reps. In the
+  06:52 Original session (562ecc20) the first four raises are the same arm, and the first rep lasted 9.8 s (it spanned a
+  counting pause).
+- The app does not check the alternating pattern, so a repeated arm is counted like any other raise; the screen count
+  for alternating exercises is min(left, right). This is item 6 (left/right recognition) below; P3-2 unchanged.
+
+### Phase 3, step 2: frozen acceptance criteria (7 Dec 2026, before implementation)
+Scope: experimental engine only; Original unchanged; no clinical threshold changed; P3-2 unchanged; counting conventions
+unchanged. Every number below marked "engineering" is a signal-quality limit, not a clinical prescription, and goes to
+QI Spine with the other drafts. Evidence labels: SIMULATED (synthetic unit tests), RECORDED VIDEO (offline replay of
+saved landmark logs: Mendeley development split 001, 010-014, 016-022 squat front/diagonal/side, 33 logs; the owner's
+5 Dec arm-raise phone recordings, 3 segments), PHYSICAL (next combined session).
+
+Replay regression (item 8): `experiments/phase3/regress.ts` (research repository) replays the 36 recordings through an
+engine checkout; `compare.ts` compares counting per rep (start, end, full/partial, side, progress, faults). Baseline
+recorded at ff09a23 before any change. The logs stay in the private research repository (owner's recordings are
+personal data and are not committed to the fork).
+
+| # | Item | Criterion | Evidence |
+|---|---|---|---|
+| SR1 | Stepping rule (D-MR-1 attempt 2) | Mendeley development squats (front, diagonal, side; 33 logs): no rep or partial recorded with the rule off is lost with it on. At ff09a23 attempt 1 loses 2 full reps (019 good front: ankle landmarks jump 0.26 body heights for 133 ms at the bottom of a deep squat; 022 bad diagonal: a one-frame jump at the end of the rep) and 1 partial: **attempt 1 fails SR1** | RECORDED VIDEO |
+| SR2 | Stepping still rejected | MR1 tests unchanged (steps toward, away, sideways with a knee bend: 0 reps, 0 partials at 15 and 30 fps) | SIMULATED |
+| SR3 | Perspective | Planted-feet squats with the camera rolled +-10 deg, the person at 0.6x and 1.4x size, and the diagonal recordings (SR1): same reps with the rule on and off | SIMULATED + RECORDED VIDEO |
+| SR4 | Tracking interruptions | Planted-feet squats with the ankle landmarks jumping 0.3 body heights for 200 ms at the bottom, or scored absent for 300 ms at the bottom: no rep lost, 15 and 30 fps | SIMULATED |
+| SR5 | MR2, MR3 | All existing tests pass; 002/003/004 still 10/15/8 full, 0 partial | SIMULATED, RECORDED VIDEO |
+| DF1 | Detection / depth / form separated, counting unchanged | Replay of all 36 recordings with the stepping rule off in both: per-rep counting identical to the baseline; all existing tests pass | RECORDED VIDEO, SIMULATED |
+| DF2 | Three results per rep | Every rep carries movement depth class (full/partial by range and hold only), depth (fraction of target range), form (faults, unassessed, uncertain) and `counted` (= today's `full`); `counted` equals `full` on every replayed rep; reps with full depth but not counted because of form are listed per recording | RECORDED VIDEO |
+| PH1 | Phases per rep | Every rep: out, peak and return durations >= 0 adding up to the rep duration within 1 ms; peak = time within 0.08 progress of the rep's peak (the existing fault window) | SIMULATED, RECORDED VIDEO |
+| PH2 | Phase timing | Synthetic squat with 1.0 s descent, 0.6 s bottom, 1.0 s ascent: each phase within one frame interval of the analytic value, at 15 and 30 fps | SIMULATED |
+| PH3 | Live phase | The snapshot gives rest / out / peak / return; synthetic reps give exactly rest, out, peak, return, rest per rep at 15 and 30 fps | SIMULATED |
+| TR1 | Trajectory | Every rep: 21 metric values evenly spaced in time from start to end, within the range of the rep's samples; the rep's peak equals the extreme sample | SIMULATED, RECORDED VIDEO |
+| TR2 | Relative range | Every rep: resting value (median metric over the last 1 s of rest before the rep), excursion = abs(peak - resting value), fraction of the target range, fraction of the session's best excursion on that side. Synthetic squat to a known 90 deg knee flexion: excursion within 5 deg of the generated value at 15 and 30 fps. Relative only: no absolute accuracy claim | SIMULATED |
+| CF1 | Per-rep confidence | Every rep: share of rep time with all counting landmarks reliable (visibility >= 0.5, presence >= 0.5 where given, inside the picture), frame rate, longest gap; "low" when the share < 0.8 or a gap > 500 ms (engineering). Low-confidence reps are flagged, not dropped (counting unchanged) | SIMULATED, RECORDED VIDEO |
+| CF2 | No feedback from uncertain landmarks | A form fault is not judged on a frame where a landmark it uses has presence < 0.5 (as already for visibility < 0.5): synthetic fault geometry with those landmarks scored absent gives 0 fault cues; the same geometry with them present gives cues (control). Faults so skipped count as unassessed (FA1) | SIMULATED |
+| LR1 | Unilateral side check | Each rep records the excursion of both arms and which arm moved more; a mismatch with the set's side is flagged, not counted differently. Synthetic: the wrong arm raised gives a flagged rep | SIMULATED |
+| LR2 | Alternating pattern | Each rep of an alternating exercise records whether it is the same side as the previous rep. Synthetic R, R, L: second rep flagged. Counting and P3-2 unchanged | SIMULATED |
+| LR3 | Bilateral sides | Squat reps record the left and right knee peaks separately (no asymmetry threshold) | SIMULATED |
+| HD1 | Hold duration | Each rep records time at the peak (PH1). Hold exercises (HoldRule) unchanged: existing hold tests pass; no hold target added | SIMULATED |
+| RP1 | Replay module | `replay.ts` replays kynex-replay-v1 logs and MR5 diagnostic frames as the app does; on 002/003/004 it gives the app's counts | RECORDED VIDEO |
+
+Two implementation attempts per item at most. The per-rep analysis is kept in the engine and written to the diagnostics;
+it is not added to the API or the clinician report (schema change not approved).
