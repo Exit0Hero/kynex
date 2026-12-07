@@ -36,8 +36,9 @@ Form faults are judged once per rep, at the end. A fault counts against the rep 
 | Evidence available | Mendeley dev-split front videos (rep counts of the app only, no human truth); 3 phone sessions (owner's counts: 10 vs 11 [P3-1], 8 vs 8) | 1 phone session (8 vs 8) | 1 phone session (6 by owner vs 11 + 2 partial [P3-2]) | none beyond synthetic tests | 23 Nov phone test (heel-lift false alarms fixed then) | none beyond synthetic tests |
 
 ## Known defects and limitations
-- **P3-1 (open):** physical session 26da4862 counted 11 squats for 10 performed (Experimental). Not reproduced. The saved
-  landmarks allow a replay; the cause is not yet found.
+- **P3-1 (open):** physical session 26da4862 counted 11 squats for 10 performed (Experimental). Not reproduced. The session's
+  diagnostic landmarks were not saved, so it cannot be replayed; the cause is not yet found. A new physical squat set
+  with diagnostics on is needed to investigate it.
 - **P3-2 (clinical decision):** alternating exercises count each single-arm (or single-leg) movement as a rep. The
   target (e.g. 10) does not say whether it is per side or in total. No change until QI Spine confirms.
 - **Side-view squat counts 0:** the squat is defined front-on; side-on it pauses as wrong view (recorded video
