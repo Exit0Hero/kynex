@@ -304,6 +304,30 @@ abduction-type arm raise near the top edge, if a dev-split clip exists. Also off
     almost the same height (F2 nose 0.33, shoulders 0.32). G1 is therefore checked by the P2-F1 replay, unit tests and
     the physical check G11a.
 
+**2.2 results (RECORDED VIDEO, desktop, muted; criteria above unchanged).** Attempt 1 (07d53d1): 15 of 16 runs, 0 false
+warnings; F4 crop warned after 1.02 s (G3 marginal fail); S2 crop missed in 4 of 4 runs. Cause found afterwards: the
+experimental PoseSmoother dropped MediaPipe's presence score, so framing saw only positions. **Attempt 2 (948c56d, final
+under the anti-loop rule):** presence passed through (no parameter change; unit test fails on the old code). Affected cases
+rerun on build 948c56d:
+
+| Case | Crop warned / resumed after crop | Attempt 1 | Reps |
+|---|---|---|---|
+| F2 002 front 15 fps (regression) | 0.76 / 1.17 s | 0.75 / 1.21 | 10 (same) |
+| F4 004 front 15 / 30 fps | 0.80 / 1.37 s; 0.70 / 1.19 s | 1.02 / 1.18; 0.97 / 1.20 | 8 (same) |
+| 003 side (held-out) | 0.90 / 1.19 s | 0.95 / 1.21 | 0 (wrong view, as baseline) |
+| 004 side (held-out) | 0.70 / 1.31 s | 0.71 / 1.31 | 0 |
+| S2 002 side 15 / 30 fps | warned 0.84 / 0.82 s; **resumed at 29.3 / 29.2 s, while still cropped (crop ends 30 s)** | missed | 0 |
+| S2 Original (missing run) | not warned (Original has no 2.2) | - | 0 |
+
+Verdict per criterion: G1 met (unit, P2-F1 replay); **G2 met on held-out 003/004; not met on S2** (warned in time but
+resumed 0.7 s early: the cropped legs' presence on this clip hovers around 0.5; no rep affected; S2 is the development
+case, not independent evidence; recorded as open limitation, no third attempt); G3 met (all 0.70-0.90 s, resume <= 1.37 s);
+G4 met (0 false warnings, all runs); G5 met (unit); **G6 not met, marginal: absence warned 1.47-1.58 s vs 1.5 s, the same as
+the baseline (shared 1.5 s timer, not changed by 2.2)**; resume after absence 0.02-0.13 s; G7 met at unit level, owner
+confirmation and Hindi native review pending; G8 met (15 vs 30 fps differences <= 0.13 s on attempt 1; F4 0.10 s on
+attempt 2); G9 met in the recorded cases and P2-F1 replay (23.8 s to 2.6 s, SIMULATED); G10 met (reps identical; Original
+runs match baseline); **G11 PHYSICAL pending.**
+
 ### R-LL: criteria for 15-30 fps and irregular frames (frozen 7 Dec 2026, before any R-LL change)
 Two evidence types, kept separate:
 - **SIMULATED:** deterministic replay of the same poses at different rates and spacing. It only shows the timing logic is
