@@ -1192,3 +1192,18 @@ image coordinates aspect-corrected; % of body height = median nose-to-ankle heig
 | B5 | Counting, form and framing unchanged (display output never evaluated): replay counts identical; full check passes | tests |
 | B6 | Physical retest: owner judges the skeleton steadier when still and not slower when moving; J and L from the live diagnostics reported | PHYSICAL |
 Reference values (same method) for the current DisplaySmoother and Original's PoseSmoother are reported alongside.
+
+### B. Results (8 Dec 2026; two attempts, both failed, reverted; evidence `D:/dev/scratch-p2/sprint/defectB_attempt2.patch`)
+Same raw streams, frozen method (research repository `experiments/sprint/eval_display.ts`):
+| Filter | J still O p50/p95 | J still X p50/p95 | L median | O p99 | Z | D p1-p99 |
+|---|---|---|---|---|---|---|
+| raw model output | 0.09/0.27 | 0.16/0.48 | 0 | 0 | 0 | 1.00-1.00 |
+| current DisplaySmoother (One Euro 2.0/20) | 0.05/0.23 | 0.07/0.35 | 16 ms | 0.11 | 0 | 0.95-1.05 |
+| Original PoseSmoother (One Euro 1.2/0.05) | 0.05/0.23 | 0.06/0.30 | 95 ms | 3.9 | 25 | 0.79-1.35 |
+| attempt 1 (noise = mean frame step, snap on movement) | 0.04/0.33 | 0.06/0.48 | 0 | 0.13 | 0 | 0.98-1.01 |
+| attempt 2 (scatter-based band, 2-frame test, fast blend) | 0.04/0.22 | 0.05/0.43 | 1.5 ms | 0.61 | 4 | 0.90-1.08 |
+Both attempts fail B1 (and attempt 2 B3). Cause: standing people sway; at the joint level sway and early movement are
+not separable within a frame or two, so every switch between rest and movement shows as a step. Stopped per the
+two-attempt rule; DisplaySmoother unchanged. Finding: on identical input the current display filter is already about as
+steady as Original's smoother (p95 0.23 vs 0.23 and 0.35 vs 0.30) with a sixth of its lag; the larger live difference
+came mostly from noisier raw input during the Experimental sets (conditions), plus Original's 95 ms lag and overshoot.
