@@ -367,6 +367,29 @@ video): worker-gpu, 10 reps (unchanged), 0.2% never analysed, 0 long tasks. **Ph
 worker set, same conditions).** If it does not meet W3 (never-analysed <= 10%), W4 and W5, the worker is not accepted and
 the experimental engine without the worker is the 20 fps candidate; the main-thread long tasks remain its weakness.
 
+**2.5 final attempt, physical (set 3b, 7 Dec 2026, PHYSICAL, same sitting and conditions, ~20 fps, build fda538b).**
+App count squat 8 / abduction 16 + 1 partial (owner's count pending).
+
+| Measure (squat / abduction) | Worker, unbuffered (set 3) | **Worker, buffered (set 3b)** | No worker (set 2) | Original (set 1) |
+|---|---|---|---|---|
+| Never analysed | 13.6 / 12.0% | **0.1 / 0.0%** | 0 / 0% | 0% |
+| Updates > 1.5 frames apart | 16.4 / 14.0% | **3.4 / 2.5%** | 1.7 / 2.5% | 1.6% |
+| Capture to drawn, median / p95 | 47 / 84; 48 / 82 ms | 49 / 87; 49 / 82 ms | **40 / 75; 41 / 74 ms** | 61 / 86 ms |
+| Long tasks per minute (longest) | 0-2.1 (50 ms) | 3.4 (140 ms); 3.4 (55 ms) | 61-69 (83-93 ms) | 60-67 (92-159 ms) |
+| Start-up blocks (first 3 s) | 103-124 ms | 145-163 ms | 108-644 ms | 99-143 ms |
+
+**W verdict, buffered worker (thresholds unchanged):** W1 met; W2 met (proxy); W3 never-analysed met (0.0-0.1%), rate
+27/s **not met** (camera 20 fps; not marked passed); **W4 not met** (median 48.5-49.3 > 48; p95 82-87 > 77); **W5 not
+met** (age p95 82-87 > 80; one in flight and none twice: met); **W6 not met** (145-163 ms); W7 Block B; W8 pending counts.
+**Worker not accepted. No further worker optimisation attempt (anti-loop limit reached).** The buffer fixed the skipped
+frames; the worker's remaining cost is about 8 ms more delay per frame (inference 32 vs 28 ms plus transfer).
+
+**Architecture recommendation at ~20 fps (pending the owner's decision):** experimental engine with the model on the main
+thread (worker off by default; worker code kept behind the test switch). It has the lowest delay, no skipped or repeated
+frames and correct app counts in this sitting. Its known cost is main-thread blocking (about 60-70 tasks over 50 ms per
+minute, up to 93 ms, and a 644 ms block when the model first loads); W6-type start-up blocking stays open for every path.
+Original remains the fallback and the production default; nothing is merged upstream.
+
 ### R-LL: criteria for 15-30 fps and irregular frames (frozen 7 Dec 2026, before any R-LL change)
 Two evidence types, kept separate:
 - **SIMULATED:** deterministic replay of the same poses at different rates and spacing. It only shows the timing logic is
