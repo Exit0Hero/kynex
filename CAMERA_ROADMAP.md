@@ -787,3 +787,76 @@ re-detection. Criteria are frozen here before measuring; no fix is planned until
 6. Stepping test switch on, one set with a deliberate step (SR1 behaviour on the phone; verdict stays not met).
 7. Doctor report opened afterwards: the experimental measurements section present and collapsed (IN3 in the app).
 Replay of each set through the engine afterwards; owner counts recorded with their status, never inferred from the app.
+
+## Phase 4: biomechanics foundation (approved 7 Dec 2026; experimental engine only)
+Scope: per-rep measurements for development and clinician review, never patient-facing findings. No clinical threshold
+is added or changed; every limit below is an engineering signal limit. No absolute 3D range-of-motion accuracy is
+claimed (no reference measurement exists yet; see VP1). SR1 stays not met and the stepping rule stays off by default.
+P3-1, P3-2, skeleton stability and physical end-to-end latency stay open.
+
+### Phase 4 investigation (RECORDED VIDEO, development data; engine behaviour, no ground truth)
+Script: research repository `experiments/phase4/investigate.ts` (Mendeley development squats, the owner's 5 Dec arm
+recordings, the licensed leg extension). Per rep: each side's excursion (largest change from the rep's first frame, on
+frames where that side's landmarks are reliable), frame jitter at rest, median body turn.
+- **LR-TIE cause:** the side check names whichever side moved more, however small the difference. Where both limbs make
+  the same movement the measured left/right excursions still differ: leg-extension machine (both legs on one pad) 0.8-6.4
+  deg, up to 18% of the larger excursion; the owner's abduction raises with both arms 1.0-17.8 deg, up to 20%; front-view
+  good-form squats (both knees) p95 29%, max 38%. So a difference below about 30% is within what this camera measures for
+  equal movements.
+- **Left/right bias:** in all 6 people with good-form front-view squats the right knee's excursion is larger than the
+  left's (median per person 6-17 deg). Cause not established (model, camera placement or real); a bilateral symmetry value
+  from this camera is therefore not evidence of a real asymmetry.
+- **Absolute angle bias:** the standing knee angle (rest) is 158-162 deg on front and diagonal clips, where a straight knee
+  is about 175-180: absolute angles are offset; only changes from the person's own rest are used.
+- **View dependence:** the same person recorded front and diagonal (separate recordings): median excursion 82 vs 98 deg
+  (013) and 81 vs 85 deg (018), body turn 4 vs 31 deg. Two people only; enough to show that ranges from different views
+  are not interchangeable, not enough to set a view limit.
+- Frame jitter at rest (robust): squat knees p50 3.0 deg, p90 7-9; arms and leg extension 0.4-0.6 deg.
+
+### Phase 4 frozen acceptance criteria (before implementation)
+Engineering limit, fixed here: **SIDE_TIE_REL = 0.3**, from the calibration set only (front-view good-form squats,
+relative left/right difference p95 0.29). Evaluation uses the other sets; they were inspected in the investigation above,
+so this is development evidence, not independent validation.
+
+**LR-TIE (defect; two attempts)**
+| # | Criterion | Evidence |
+|---|---|---|
+| LT1 | Leg extension (3 models x side auto/left/right x placement on/off): no rep flagged as a side mismatch where the two excursions differ by <= SIDE_TIE_REL of the larger; such reps report `ambiguous` with no moved side | RECORDED VIDEO |
+| LT2 | Owner's abduction recording: reps within SIDE_TIE_REL report ambiguous, not a moved side; repeat flag and counting unchanged | RECORDED VIDEO |
+| LT3 | Synthetic, 15 and 30 fps: LR1 unchanged (other arm alone: wrong-side, no rep; both arms, other at 0.6 of it: mismatch, moved = other); both arms equal: ambiguous, no mismatch | SIMULATED |
+| LT4 | Counting identical on the 36 regression recordings and the leg extension; Original unchanged | RECORDED VIDEO, tests |
+| LT5 | Saved format: `sideCheck.ambiguous` optional; sessions without it still accepted and read | API tests |
+
+**Measurements (features; analysis only, counting unchanged)**
+| # | Criterion | Evidence |
+|---|---|---|
+| BM1 | Every rep: duration (end - start); phases add up to it (PH1) | SIMULATED |
+| BM2 | Mean speed going out and coming back (metric change over the phase / phase time, units per second); synthetic squat within 10% of the analytic value at 15 and 30 fps | SIMULATED |
+| BM3 | Concentric / eccentric timing for exercises whose direction is unambiguous under gravity: squat, forward lunge (going out = eccentric); shoulder flexion, shoulder abduction, seated knee extension, glute bridge (going out = concentric). Others: not assessed. Synthetic squat: eccentric = out time, concentric = return time | SIMULATED |
+| BM4 | Peak hold: time within the peak window (phases.peakMs) and the tracker's hold time, both reported; HD1 holds | SIMULATED |
+| BM5 | Bilateral symmetry (bilateral exercises with a per-side metric): each side's excursion, difference, relative difference, and "within measurement uncertainty" when <= SIDE_TIE_REL. Not assessed for side-view exercises or when either side is reliable on fewer than half the rep's frames. Synthetic front squat: equal knees within; one knee bending 50% less: above; glute bridge (side view): not assessed | SIMULATED |
+| BM6 | Consistency across reps (session level, per side): coefficient of variation of excursion and duration over reps whose range and timing are assessed; not assessed with fewer than 3. Synthetic: identical reps CV < 2%; depths alternating 60/90 deg: CV within 1 percentage point of the analytic value | SIMULATED |
+
+**Perspective, confidence and uncertainty**
+| # | Criterion | Evidence |
+|---|---|---|
+| PV1 | Every rep reports, per measurement (range, speed, timing, symmetry), assessed or not assessed with a reason; a not-assessed measurement carries no value (no false precision). Range and speed: not assessed when confidence is low or the rest value is unknown. Timing (duration, phases, concentric/eccentric, hold): not assessed when confidence is low | SIMULATED |
+| PV2 | Every rep reports the median body turn during the rep (degrees), so views can be compared; no new view limit (insufficient evidence, see investigation) | SIMULATED, RECORDED VIDEO |
+| PV3 | Synthetic squat with a 700 ms tracking gap inside a rep: range, speed and timing not assessed; the rep still counted as before | SIMULATED |
+| UC1 | Per rep: metric noise at rest (robust frame-to-frame jitter over the rest window, metric units; null with fewer than 5 rest frames), labelled repeatability, not accuracy. Synthetic: a known +-2 deg alternating jitter at rest measured within 30% | SIMULATED |
+| UC2 | The uncertainty sources measured above (absolute offset, left/right bias, view dependence, jitter) recorded here; no absolute ROM accuracy claimed anywhere | review |
+
+**Compensations (existing approved rules only)**
+| # | Criterion | Evidence |
+|---|---|---|
+| CP1 | Per rep, every existing form rule of the exercise reports fault / no fault / not assessed (`form.checks`); no new rule, no threshold change; counting unchanged | SIMULATED, RECORDED VIDEO |
+| CP2 | Clinician table: compensations seen and checks not assessed, with the existing rule names, in the experimental section only; patient side unchanged | code review, app |
+
+**Catalogue, data flow, validation protocol**
+| # | Criterion | Evidence |
+|---|---|---|
+| CAT1 | Every rep exercise in the catalogue, metric-level simulation (the exercise's own rep rules, hold and laterality; the metric replaced by a time function; no pose): reps recorded and every rep carries the analysis | SIMULATED (metric-level) |
+| CAT2 | Catalogue table: per exercise, evidence level (real recording / pose-level simulation / metric-level simulation only) | review |
+| E2E1 | Automated: frames -> experimental tracker -> saved format -> API schema, save and read back -> identical values; Original reps save no analysis; a session saved with the earlier analysis format (no Phase 4 fields) still accepted | tests |
+| E2E2 | Running app (local server, test account): a session with analysis shows the experimental section in the doctor report and nothing in the patient view; a session without analysis shows no section | app (browser, local) |
+| VP1 | Validation protocol for joint-angle and ROM accuracy against reference measurements (clinician goniometry and/or inertial or optical motion capture): positions, sample, procedure, statistics; acceptance limits left to QI Spine | document |
