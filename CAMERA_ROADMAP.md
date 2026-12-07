@@ -1356,3 +1356,16 @@ existing data. Diagnostics now log the track's settings at start and every 5 s (
 ISO, white balance, focus, zoom; no device ids) and the picture's mean brightness once a second (32 x 24 copy). Hypothesis
 for the next physical session: dim light lowers the frame rate and lengthens exposure (motion blur), raising landmark
 noise. PHYSICAL, pending.
+
+### Final sprint: verification and comparison (8 Dec 2026; final candidate fbc5874; nothing pushed, PR #11 still draft at d503aa1)
+- Full check at fbc5874: Original 40/40, Experimental 159/159, web 14/14, API 99/99, build OK.
+- Three-way comparison (research `experiments/sprint/compare_three.sh`; outputs `D:/dev/scratch-p2/final/compare`):
+  phone replays: d503aa1 -> d626098 removes the two false full reps at re-entry (145.0, 170.8 s); final identical to
+  d626098; 36 recordings identical counting in all three; check_analysis 314/314 in all three; robustness matrix
+  unexpected rows 1 / 0 / 0.
+- Integrated (throwaway server and database, fictional accounts, SIMULATED frames): new-format session saved and read
+  back with the reliability record on 5/5 reps; older format (no cycle/session/reliability) and Original sessions valid
+  and displayed; clinician report renders all three; Original sessions show no experimental section.
+- Original engine: no change since d503aa1. Phone URL https://192.168.31.75:3443 serves the final build (200).
+- Not verified this sprint: camera start and stop (the automated browser has no camera, and no real camera was turned
+  on); all PHYSICAL items (A1 re-check, C4, D4, Section 3 lighting hypothesis, Section 7 targets).
