@@ -1097,6 +1097,17 @@ export const RepAnalysisMovementDepth = {
   partial: 'partial',
 } as const;
 
+export type AssessedState = typeof AssessedState[keyof typeof AssessedState];
+
+
+export const AssessedState = {
+  ok: 'ok',
+  'low-confidence': 'low-confidence',
+  'no-rest': 'no-rest',
+  'side-view': 'side-view',
+  'side-not-seen': 'side-not-seen',
+} as const;
+
 export type RepAnalysisConfidenceLevel = typeof RepAnalysisConfidenceLevel[keyof typeof RepAnalysisConfidenceLevel];
 
 
@@ -1105,11 +1116,67 @@ export const RepAnalysisConfidenceLevel = {
   low: 'low',
 } as const;
 
+/**
+ * Null when timing was not assessed (Phase 4, low confidence).
+ * @nullable
+ */
 export type RepAnalysisPhases = {
   outMs: number;
   peakMs: number;
   returnMs: number;
+} | null;
+
+/**
+ * Phase 4 (optional): mean speed going out and coming back, metric units per second.
+ */
+export type RepAnalysisSpeed = {
+  /** @nullable */
+  out: number | null;
+  /** @nullable */
+  return: number | null;
 };
+
+/**
+ * Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.
+ * @nullable
+ */
+export type RepAnalysisMuscle = {
+  concentricMs: number;
+  eccentricMs: number;
+} | null;
+
+export type RepAnalysisHold = {
+  /** @nullable */
+  peakMs: number | null;
+  heldMs: number;
+};
+
+/**
+ * Phase 4 (optional): per measurement, ok or why it was not assessed.
+ */
+export type RepAnalysisAssessed = {
+  range: AssessedState;
+  speed: AssessedState;
+  timing: AssessedState;
+  symmetry?: AssessedState;
+};
+
+/**
+ * Phase 4 (optional): each side's excursion; within = inside the measurement uncertainty. Engineering value.
+ * @nullable
+ */
+export type RepAnalysisSymmetry = {
+  left: number;
+  right: number;
+  diff: number;
+  rel: number;
+  within: boolean;
+} | null;
+
+/**
+ * Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.
+ */
+export type RepAnalysisFormChecks = {[key: string]: 'fault' | 'ok' | 'not-assessed'};
 
 export type RepAnalysisRom = {
   /**
@@ -1147,6 +1214,8 @@ export type RepAnalysisSides = {
 export type RepAnalysisSideCheck = {
   moved: Side | null;
   mismatch: boolean;
+  /** Phase 4 (optional): both sides moved within the measurement uncertainty; no side named. */
+  ambiguous?: boolean;
   sameAsPrevious?: boolean;
 };
 
@@ -1167,9 +1236,40 @@ export interface RepAnalysis {
      * @items.maxLength 60
      */
   formUnassessed: string[];
+  /**
+     * Null when timing was not assessed (Phase 4, low confidence).
+     * @nullable
+     */
   phases: RepAnalysisPhases;
   /** @maxItems 50 */
   trajectory: number[];
+  /**
+     * Phase 4 (optional): rep duration; null when timing was not assessed.
+     * @nullable
+     */
+  durationMs?: number | null;
+  /** Phase 4 (optional): mean speed going out and coming back, metric units per second. */
+  speed?: RepAnalysisSpeed;
+  /**
+     * Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.
+     * @nullable
+     */
+  muscle?: RepAnalysisMuscle;
+  hold?: RepAnalysisHold;
+  /** Phase 4 (optional): per measurement, ok or why it was not assessed. */
+  assessed?: RepAnalysisAssessed;
+  /**
+     * Phase 4 (optional): median body turn during the rep, degrees.
+     * @nullable
+     */
+  turnDeg?: number | null;
+  /**
+     * Phase 4 (optional): each side's excursion; within = inside the measurement uncertainty. Engineering value.
+     * @nullable
+     */
+  symmetry?: RepAnalysisSymmetry;
+  /** Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed. */
+  formChecks?: RepAnalysisFormChecks;
   rom: RepAnalysisRom;
   confidence: RepAnalysisConfidence;
   sides?: RepAnalysisSides;

@@ -2,14 +2,18 @@ import { countingPoints, type FramingIssue, formPoints, framingIssue, outAt, sam
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
 import { LM, type Side } from "./landmarks.ts";
 import {
+  type Assessed,
   confidenceOf,
   median as medianOf,
   type MovePhase,
+  OUT_DIRECTION,
   phasesOf,
   type RepAnalysis,
   type RepSample,
   reliable,
+  sidesTie,
   trajectoryOf,
+  valueAt,
 } from "./movement.ts";
 import type {
   ExerciseDefinition,
@@ -796,8 +800,12 @@ export class ExerciseTracker {
     const enterP = Math.max(r.enter, exitP + REST_HYSTERESIS);
     if (m.phase === "rest") {
       // TR2: the person's own resting value, from the last REST_WINDOW_MS before a rep.
-      m.restBuf.push({ t, v });
-      while (m.restBuf.length && m.restBuf[0]!.t < t - REST_WINDOW_MS) m.restBuf.shift();
+      // Phase 4 attempt 2 (BM6): only frames in the rest zone (progress at or below the exit level), so the start of the
+      // movement toward the rep's start level does not pull the resting value (seen on shallow reps).
+      if (p <= exitP) {
+        m.restBuf.push({ t, v });
+        while (m.restBuf.length && m.restBuf[0]!.t < t - REST_WINDOW_MS) m.restBuf.shift();
+      }
       this.stepShadow(m, f, t, enterP, exitP, events);
       if (p >= enterP) {
         m.phase = "active";
@@ -871,7 +879,7 @@ export class ExerciseTracker {
   private sampleOf(m: SideMachine, f: PoseFrame, t: number, v: number, p: number): RepSample {
     // CF1 attempt 2: the landmarks the metric uses (the framing points include both sides, and the far side is always
     // hidden in a side view).
-    const s: RepSample = { t, v, p, ok: reliable(f, this.def.required(this.sideFor(m, f))) };
+    const s: RepSample = { t, v, p, ok: reliable(f, this.def.required(this.sideFor(m, f))), turn: this.turn };
     const per = this.def.laterality === "bilateral" ? this.def.metric.perSide : this.def.metric.compute;
     if (per) {
       // LR1 attempt 2: a side counts only on frames where its own landmarks are reliable (a hidden far arm is guessed).
@@ -961,20 +969,40 @@ export class ExerciseTracker {
     return Math.round((Math.hypot(dx, dy) / h) * 1000) / 1000;
   }
 
-  /** Phase 3 per-rep analysis (movement.ts); counting is already decided. */
+  /** Phase 3 / 4 per-rep analysis (movement.ts); counting is already decided. */
   private analyse(m: SideMachine, rep: RepRecord, x: { reachedFull: boolean; heldEnough: boolean; feetTravel: number | null }): RepAnalysis {
     const S = m.samples;
     const side = rep.side ?? m.side;
     const rest = m.restValue;
-    const excursion = rest === null ? null : Math.round(Math.abs(rep.peak - rest) * 10) / 10;
+    const confidence = confidenceOf(S, rep.startMs, rep.endMs);
+    const low = confidence.level === "low";
+    // PV1: what can be assessed for this rep; a measurement not assessed carries no value.
+    const range: Assessed = low ? "low-confidence" : rest === null ? "no-rest" : "ok";
+    const timing: Assessed = low ? "low-confidence" : "ok";
+    const excursion = range === "ok" ? Math.round(Math.abs(rep.peak - rest!) * 10) / 10 : null;
     if (excursion !== null) this.bestExc.set(side, Math.max(this.bestExc.get(side) ?? 0, excursion));
     const best = this.bestExc.get(side);
+    const phases = timing === "ok" ? phasesOf(S, rep.startMs, rep.endMs, rep.progress, PEAK_WINDOW) : null;
+    // BM2: mean speed over the out and return phases (metric change / time), from the interpolated metric.
+    let speed: RepAnalysis["speed"] = { out: null, return: null };
+    if (range === "ok" && phases) {
+      const ta = rep.startMs + phases.outMs, tb = ta + phases.peakMs;
+      const per = (t0: number, t1: number) => {
+        const v0 = valueAt(S, t0), v1 = valueAt(S, t1);
+        return t1 - t0 > 0 && v0 !== null && v1 !== null ? Math.round((Math.abs(v1 - v0) * 1000 * 10) / (t1 - t0)) / 10 : null;
+      };
+      speed = { out: per(rep.startMs, ta), return: per(tb, rep.endMs) };
+    }
+    const dir = OUT_DIRECTION[this.def.id];
+    const turns = S.map((s) => s.turn).filter((v): v is number => typeof v === "number").map(Math.abs);
+    const checks: RepAnalysis["form"]["checks"] = {};
+    for (const rule of this.def.faults) checks[rule.id] = rep.faults.includes(rule.id) ? "fault" : (rep.unassessed ?? []).includes(rule.id) ? "not-assessed" : "ok";
     const a: RepAnalysis = {
       movement: { depth: x.reachedFull && x.heldEnough ? "full" : "partial", reachedFull: x.reachedFull, heldEnough: x.heldEnough },
       depth: Math.round(rep.progress * 1000) / 1000,
-      form: { faults: rep.faults, unassessed: rep.unassessed ?? [] },
+      form: { faults: rep.faults, unassessed: rep.unassessed ?? [], checks },
       counted: rep.full,
-      phases: phasesOf(S, rep.startMs, rep.endMs, rep.progress, PEAK_WINDOW),
+      phases,
       trajectory: trajectoryOf(S, rep.startMs, rep.endMs),
       rom: {
         rest: rest === null ? null : Math.round(rest * 10) / 10,
@@ -982,7 +1010,18 @@ export class ExerciseTracker {
         ofTarget: Math.round(rep.progress * 1000) / 1000,
         ofSessionBest: excursion !== null && best ? Math.round((excursion / best) * 1000) / 1000 : null,
       },
-      confidence: confidenceOf(S, rep.startMs, rep.endMs),
+      durationMs: timing === "ok" ? Math.round(rep.endMs - rep.startMs) : null,
+      speed,
+      muscle:
+        dir && phases
+          ? dir === "concentric"
+            ? { concentricMs: phases.outMs, eccentricMs: phases.returnMs }
+            : { concentricMs: phases.returnMs, eccentricMs: phases.outMs }
+          : null,
+      hold: { peakMs: phases ? phases.peakMs : null, heldMs: Math.round(rep.heldMs) },
+      assessed: { range, speed: range, timing },
+      view: { turnDeg: turns.length ? Math.round(medianOf(turns)) : null },
+      confidence,
     };
     if (this.repRule!.plantedFeet) a.feetTravel = x.feetTravel;
     const extreme = (k: "left" | "right") => {
@@ -992,18 +1031,31 @@ export class ExerciseTracker {
     };
     const moved = (k: "left" | "right") => {
       const vs = S.map((s) => s[k]).filter((v): v is number => typeof v === "number");
-      // An arm seen reliably on fewer than half of the rep's frames is not judged.
+      // A side seen reliably on fewer than half of the rep's frames is not judged.
       return vs.length >= S.length / 2 && vs.length ? Math.round(Math.max(...vs.map((v) => Math.abs(v - vs[0]!))) * 10) / 10 : null;
     };
     if (this.def.laterality === "bilateral") {
-      if (this.def.metric.perSide) a.sides = { left: extreme("left"), right: extreme("right") };
+      if (this.def.metric.perSide) {
+        a.sides = { left: extreme("left"), right: extreme("right") };
+        // BM5: symmetry, only where both sides are in view (not side-view exercises) and each is seen reliably.
+        const l = moved("left"), r = moved("right");
+        const sym: Assessed = this.def.view === "side" ? "side-view" : l === null || r === null ? "side-not-seen" : "ok";
+        a.assessed.symmetry = sym;
+        if (sym === "ok") {
+          const diff = Math.round(Math.abs(l! - r!) * 10) / 10;
+          const big = Math.max(l!, r!);
+          a.symmetry = { left: l!, right: r!, diff, rel: big > 0 ? Math.round((diff / big) * 1000) / 1000 : 0, within: sidesTie(l!, r!) };
+        } else a.symmetry = null;
+      }
     } else {
       const exc = { left: moved("left"), right: moved("right") };
-      const more: Side | null = exc.left === null || exc.right === null ? null : exc.left >= exc.right ? "left" : "right";
+      // LR-TIE: a difference within the measurement uncertainty names no side.
+      const ambiguous = exc.left !== null && exc.right !== null && sidesTie(exc.left, exc.right);
+      const more: Side | null = exc.left === null || exc.right === null || ambiguous ? null : exc.left >= exc.right ? "left" : "right";
       // LR1: a mismatch is flagged for one-arm sets only; in alternating exercises each side has its own machine (and both
       // arms may rise together), so the flag there is the repeat (LR2).
       const mismatch = this.def.laterality === "unilateral" && more !== null && more !== side;
-      a.sideCheck = { expected: side, moved: more, excursion: exc, mismatch };
+      a.sideCheck = { expected: side, moved: more, excursion: exc, mismatch, ambiguous };
       if (this.def.laterality === "alternating") a.sideCheck.sameAsPrevious = this.lastRepSide === side;
     }
     this.lastRepSide = side;

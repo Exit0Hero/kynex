@@ -1,7 +1,7 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STEPPING_TEST_LIMIT, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
@@ -59,28 +59,12 @@ const SIDE_WORD = { left: W("left side", "बायाँ"), right: W("right sid
 const SIDE_LABEL = { left: W("Left side", "बायाँ हिस्सा"), right: W("Right side", "दायाँ हिस्सा") };
 
 /**
- * Phase 3: the experimental engine's RepAnalysis in the saved format (openapi.yaml RepAnalysis, v1); {} when absent.
+ * Phase 3 / 4: the experimental engine's RepAnalysis in the saved format (motion-experimental saved.ts); {} when absent.
  * (Reps are typed by the Original engine; the experimental field is read without changing its types.)
  */
 function savedAnalysis(rep: object): { analysis?: NonNullable<SavedRep["analysis"]> } {
   const a = (rep as { analysis?: ExperimentalAnalysis }).analysis;
-  if (!a) return {};
-  const r1 = (x: number) => Math.round(x * 10) / 10;
-  return {
-    analysis: {
-      v: 1,
-      movementDepth: a.movement.depth,
-      depth: Math.round(a.depth * 1000) / 1000,
-      counted: a.counted,
-      formUnassessed: a.form.unassessed.slice(0, 10),
-      phases: { outMs: Math.round(a.phases.outMs), peakMs: Math.round(a.phases.peakMs), returnMs: Math.round(a.phases.returnMs) },
-      trajectory: a.trajectory.slice(0, 50).map(r1),
-      rom: { rest: a.rom.rest, excursion: a.rom.excursion, ofSessionBest: a.rom.ofSessionBest },
-      confidence: { seen: a.confidence.seen, fps: a.confidence.fps, maxGapMs: a.confidence.maxGapMs, level: a.confidence.level },
-      ...(a.sides ? { sides: a.sides } : {}),
-      ...(a.sideCheck ? { sideCheck: { moved: a.sideCheck.moved, mismatch: a.sideCheck.mismatch, ...(a.sideCheck.sameAsPrevious !== undefined ? { sameAsPrevious: a.sideCheck.sameAsPrevious } : {}) } } : {}),
-    },
-  };
+  return a ? { analysis: toSavedAnalysis(a) } : {};
 }
 
 /** Test switch (test devices only, never set for patients): localStorage "kynex-stepping-rule" = "on". */

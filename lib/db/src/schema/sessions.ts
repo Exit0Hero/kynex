@@ -72,13 +72,25 @@ export interface SavedRepAnalysis {
   depth: number;
   counted: boolean;
   formUnassessed: string[];
-  phases: { outMs: number; peakMs: number; returnMs: number };
+  /** Null when timing was not assessed (Phase 4). */
+  phases: { outMs: number; peakMs: number; returnMs: number } | null;
   trajectory: number[];
   rom: { rest: number | null; excursion: number | null; ofSessionBest: number | null };
   confidence: { seen: number; fps: number; maxGapMs: number; level: "ok" | "low" };
   sides?: { left: number | null; right: number | null };
-  sideCheck?: { moved: "left" | "right" | null; mismatch: boolean; sameAsPrevious?: boolean };
+  sideCheck?: { moved: "left" | "right" | null; mismatch: boolean; ambiguous?: boolean; sameAsPrevious?: boolean };
+  /** Phase 4 (optional; absent in sessions saved before 7 Dec 2026). Engineering values, not clinical findings. */
+  durationMs?: number | null;
+  speed?: { out: number | null; return: number | null };
+  muscle?: { concentricMs: number; eccentricMs: number } | null;
+  hold?: { peakMs: number | null; heldMs: number };
+  assessed?: { range: AssessedState; speed: AssessedState; timing: AssessedState; symmetry?: AssessedState };
+  turnDeg?: number | null;
+  symmetry?: { left: number; right: number; diff: number; rel: number; within: boolean } | null;
+  formChecks?: Record<string, "fault" | "ok" | "not-assessed">;
 }
+
+export type AssessedState = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen";
 
 export interface SavedHold {
   set: number;

@@ -14,6 +14,8 @@ export interface PoseParams {
   abdR?: number;
   /** Knee flexion (0 = straight) for both legs. */
   kneeFlex?: number;
+  /** Phase 4 (BM5): the right knee's flexion when it differs from the left (the body still lowers by kneeFlex). */
+  kneeFlexR?: number;
   /** Lift of each ankle above floor, metres. */
   liftL?: number;
   liftR?: number;
@@ -67,6 +69,7 @@ export function makeFrame(t: number, o: PoseParams = {}): PoseFrame {
     ["left", 1, o.liftL ?? 0],
     ["right", -1, o.liftR ?? 0],
   ] as const) {
+    const half = side === "right" && o.kneeFlexR !== undefined ? (o.kneeFlexR * RAD) / 2 : kf / 2;
     const hp = w[LM[`${side}Hip`]]!;
     const kn = p(hp.x, hp.y + thigh * Math.cos(half), -thigh * Math.sin(half));
     const an = p(hp.x, kn.y + shin * Math.cos(half) - lift, 0);

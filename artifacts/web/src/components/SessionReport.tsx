@@ -1,5 +1,6 @@
 import { getGetMotionTrackQueryKey, useGetMotionTrack, type ReportExercise, type SessionReport } from "@kynex/api-client-react";
 import { getExercise, SKELETON, type Side } from "@kynex/motion";
+import { consistencyOf } from "@kynex/motion-experimental";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ok } from "../lib/api.ts";
 import { dateText, timeText, valueText } from "../lib/format.ts";
@@ -513,12 +514,20 @@ function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
   if (!reps.length) return null;
   const unit = e.target.unit === "deg" ? "°" : e.target.unit ? ` ${e.target.unit}` : "";
   const s = (ms: number) => (ms / 1000).toFixed(1);
+  const NA = "not assessed";
+  const why = (x?: string) => (x && x !== "ok" ? `${NA} (${x.replace(/-/g, " ")})` : NA);
+  const ruleName = (id: string) => getExercise(e.exercise.slug)?.faults.find((f) => f.id === id)?.message.en ?? id;
+  // Phase 4 BM6: rep-to-rep variation per side, over reps whose range / timing were assessed (needs 3 or more).
+  const cons = consistencyOf(reps.map((r) => ({ side: r.side, excursion: r.analysis!.rom.excursion, durationMs: r.analysis!.durationMs ?? null })));
+  const pct = (x: number | null) => (x === null ? NA : `${Math.round(x * 1000) / 10}%`);
+  const consRows = (["both", "left", "right"] as const).filter((k) => cons[k].n > 0);
   return (
     <details className="rounded-xl border border-dashed border-field px-3 py-2 text-xs text-ink-soft" data-experimental-measurements>
       <summary className="cursor-pointer font-semibold">Experimental measurements, not clinically validated</summary>
       <p className="mt-1">
         Engineering values from the camera for development and review. They are not clinical findings and have not been checked
-        against a reference measurement. Range is relative to the person's own resting position in this session.
+        against a reference measurement. Range is relative to the person's own resting position in this session; values from
+        different camera angles are not comparable. "Not assessed" means the camera view did not allow a reliable value.
       </p>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left tabular-nums">
@@ -530,29 +539,56 @@ function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
               <th className="pr-2">Range reached</th>
               <th className="pr-2">Moved from rest</th>
               <th className="pr-2">Out / top / back (s)</th>
+              <th className="pr-2">Speed out / back</th>
               <th className="pr-2">Camera view</th>
+              <th className="pr-2">Form checks</th>
               <th>Notes</th>
             </tr>
           </thead>
           <tbody>
             {reps.map((r, i) => {
               const a = r.analysis!;
+              const as = a.assessed;
+              const checks = Object.entries(a.formChecks ?? {});
+              const seen = checks.filter(([, v]) => v === "fault").map(([id]) => ruleName(id));
+              const notJudged = checks.length
+                ? checks.filter(([, v]) => v === "not-assessed").map(([id]) => ruleName(id))
+                : a.formUnassessed.map(ruleName);
               const notes = [
-                a.formUnassessed.length ? `not assessed: ${a.formUnassessed.join(", ")}` : "",
+                a.sideCheck?.ambiguous ? "both sides moved about equally (side not identified)" : "",
                 a.sideCheck?.sameAsPrevious ? "same side as the previous rep" : "",
                 a.sideCheck?.mismatch ? `the ${a.sideCheck.moved} side moved more` : "",
+                a.symmetry
+                  ? a.symmetry.within
+                    ? "left and right within measurement uncertainty"
+                    : `left ${a.symmetry.left}${unit}, right ${a.symmetry.right}${unit} (difference above measurement uncertainty; unverified)`
+                  : "",
               ].filter(Boolean);
+              const speed = a.speed
+                ? a.speed.out === null || a.speed.return === null
+                  ? why(as?.speed)
+                  : `${a.speed.out} / ${a.speed.return}${unit}/s`
+                : "-";
               return (
-                <tr key={i} className="border-t border-field/60">
+                <tr key={i} className="border-t border-field/60 align-top">
                   <td className="pr-2">{i + 1}</td>
                   <td className="pr-2">{r.side ?? "both"}</td>
                   <td className="pr-2">{a.counted ? "yes" : "no"}</td>
                   <td className="pr-2">{Math.round(a.depth * 100)}% of target</td>
-                  <td className="pr-2">{a.rom.excursion === null ? "-" : `${a.rom.excursion}${unit}`}</td>
+                  <td className="pr-2">{a.rom.excursion === null ? (as ? why(as.range) : "-") : `${a.rom.excursion}${unit}`}</td>
                   <td className="pr-2">
-                    {s(a.phases.outMs)} / {s(a.phases.peakMs)} / {s(a.phases.returnMs)}
+                    {a.phases ? `${s(a.phases.outMs)} / ${s(a.phases.peakMs)} / ${s(a.phases.returnMs)}` : why(as?.timing)}
                   </td>
-                  <td className="pr-2">{a.confidence.level === "ok" ? "clear" : "unclear"}</td>
+                  <td className="pr-2">{speed}</td>
+                  <td className="pr-2">
+                    {a.confidence.level === "ok" ? "clear" : "unclear"}
+                    {typeof a.turnDeg === "number" ? `, turned ${a.turnDeg}°` : ""}
+                  </td>
+                  <td className="pr-2">
+                    {[seen.length ? `seen: ${seen.join(", ")}` : checks.length ? "none seen" : "", notJudged.length ? `${NA}: ${notJudged.join(", ")}` : ""]
+                      .filter(Boolean)
+                      .join("; ")}
+                  </td>
                   <td>{notes.join("; ")}</td>
                 </tr>
               );
@@ -560,6 +596,15 @@ function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
           </tbody>
         </table>
       </div>
+      {consRows.length > 0 && (
+        <p className="mt-2" data-experimental-consistency>
+          Rep-to-rep variation (coefficient of variation):{" "}
+          {consRows
+            .map((k) => `${k === "both" ? "" : `${k}: `}range ${pct(cons[k].excursionCv)}, duration ${pct(cons[k].durationCv)}`)
+            .join("; ")}
+          . Needs three or more reps with an assessed value.
+        </p>
+      )}
     </details>
   );
 }

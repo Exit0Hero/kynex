@@ -58,7 +58,7 @@ for (const fps of [30, 15]) {
       assert.equal(a.movement.depth, "full");
       assert.equal(a.depth, Math.round(r.progress * 1000) / 1000);
       assert.deepEqual(a.form.faults, r.faults);
-      const { outMs, peakMs, returnMs } = a.phases;
+      const { outMs, peakMs, returnMs } = a.phases!;
       assert.ok(outMs >= 0 && peakMs >= 0 && returnMs >= 0);
       assert.ok(Math.abs(outMs + peakMs + returnMs - (r.endMs - r.startMs)) <= 1, "phases add up to the rep");
       assert.equal(a.trajectory.length, 21);
@@ -70,7 +70,7 @@ for (const fps of [30, 15]) {
   test(`PH2/HD1: phase times within one frame of the analytic values (${fps} fps)`, () => {
     const want = analytic();
     for (const r of feed("squat", squats(fps)).reps) {
-      const got = r.analysis!.phases;
+      const got = r.analysis!.phases!;
       for (const k of ["outMs", "peakMs", "returnMs"] as const)
         assert.ok(Math.abs(got[k] - want[k]) <= frame + 1, `${k}: ${got[k]} vs ${want[k]} (frame ${frame.toFixed(0)} ms)`);
     }

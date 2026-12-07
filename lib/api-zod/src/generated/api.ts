@@ -1469,8 +1469,36 @@ export const GetSessionResponse = zod.object({
   "outMs": zod.number(),
   "peakMs": zod.number(),
   "returnMs": zod.number()
-}),
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
   "trajectory": zod.array(zod.number()).max(getSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
   "rom": zod.object({
   "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
   "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
@@ -1489,6 +1517,7 @@ export const GetSessionResponse = zod.object({
   "sideCheck": zod.object({
   "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
   "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
   "sameAsPrevious": zod.boolean().optional()
 }).optional()
 }).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')
@@ -1662,8 +1691,36 @@ export const SaveSessionExerciseBody = zod.object({
   "outMs": zod.number(),
   "peakMs": zod.number(),
   "returnMs": zod.number()
-}),
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
   "trajectory": zod.array(zod.number()).max(saveSessionExerciseBodyRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
   "rom": zod.object({
   "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
   "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
@@ -1682,6 +1739,7 @@ export const SaveSessionExerciseBody = zod.object({
   "sideCheck": zod.object({
   "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
   "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
   "sameAsPrevious": zod.boolean().optional()
 }).optional()
 }).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')
@@ -1867,8 +1925,36 @@ export const FinishSessionResponse = zod.object({
   "outMs": zod.number(),
   "peakMs": zod.number(),
   "returnMs": zod.number()
-}),
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
   "trajectory": zod.array(zod.number()).max(finishSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
   "rom": zod.object({
   "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
   "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
@@ -1887,6 +1973,7 @@ export const FinishSessionResponse = zod.object({
   "sideCheck": zod.object({
   "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
   "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
   "sameAsPrevious": zod.boolean().optional()
 }).optional()
 }).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')
@@ -2074,8 +2161,36 @@ export const ReviewSessionResponse = zod.object({
   "outMs": zod.number(),
   "peakMs": zod.number(),
   "returnMs": zod.number()
-}),
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
   "trajectory": zod.array(zod.number()).max(reviewSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
   "rom": zod.object({
   "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
   "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
@@ -2094,6 +2209,7 @@ export const ReviewSessionResponse = zod.object({
   "sideCheck": zod.object({
   "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
   "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
   "sameAsPrevious": zod.boolean().optional()
 }).optional()
 }).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.')

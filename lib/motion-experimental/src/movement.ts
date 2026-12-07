@@ -15,21 +15,48 @@ import type { PoseFrame } from "./types.ts";
 /** Where a side is in its movement right now. */
 export type MovePhase = "rest" | "out" | "peak" | "return";
 
+/** Phase 4 PV1: "ok", or why a measurement was not assessed (it then carries no value). */
+export type Assessed = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen";
+
 export interface RepAnalysis {
   /** Movement detection and depth, without form: "full" = reached full range (and the required hold), else "partial". */
   movement: { depth: "full" | "partial"; reachedFull: boolean; heldEnough: boolean };
   /** Fraction of the target range reached (the rep's progress). */
   depth: number;
-  /** Form assessment, separate from the movement. */
-  form: { faults: string[]; unassessed: string[] };
+  /**
+   * Form assessment, separate from the movement. Phase 4 CP1: `checks` gives every existing form rule of the exercise as
+   * fault / ok / not-assessed (the approved rules only; no new compensation rule).
+   */
+  form: { faults: string[]; unassessed: string[]; checks: Record<string, "fault" | "ok" | "not-assessed"> };
   /** Whether the app counts this rep: today's rule (full depth, held, no form fault). */
   counted: boolean;
   /** Time going out, at the peak (within PEAK_WINDOW of the rep's peak progress) and coming back, ms. */
-  phases: { outMs: number; peakMs: number; returnMs: number };
+  phases: { outMs: number; peakMs: number; returnMs: number } | null;
   /** The metric at TRAJECTORY_POINTS evenly spaced times from the start to the end of the rep. */
   trajectory: number[];
   /** Range relative to the person: resting value before the rep, excursion from it, fraction of the session's best. */
   rom: { rest: number | null; excursion: number | null; ofTarget: number; ofSessionBest: number | null };
+  /** Phase 4 BM1: rep duration, ms (null when timing is not assessed). */
+  durationMs: number | null;
+  /** Phase 4 BM2: mean speed going out and coming back, metric units per second (null when not assessed). */
+  speed: { out: number | null; return: number | null };
+  /**
+   * Phase 4 BM3: time under concentric and eccentric work, ms, for exercises whose direction under gravity is
+   * unambiguous (OUT_DIRECTION); null otherwise or when timing is not assessed.
+   */
+  muscle: { concentricMs: number; eccentricMs: number } | null;
+  /** Phase 4 BM4: time near the peak (phases.peakMs) and the tracker's hold time at the end position, ms. */
+  hold: { peakMs: number | null; heldMs: number };
+  /** Phase 4 PV1: per measurement, assessed or why not. */
+  assessed: { range: Assessed; speed: Assessed; timing: Assessed; symmetry?: Assessed };
+  /** Phase 4 PV2: median body turn during the rep, degrees (0 = facing the camera, 90 = side-on). */
+  view: { turnDeg: number | null };
+  /**
+   * Phase 4 BM5: bilateral exercises with a per-side metric: each side's excursion during the rep, their difference and
+   * relative difference; `within` = inside the measurement uncertainty (SIDE_TIE_REL). Engineering values: the camera
+   * shows a left/right bias on symmetric movements (CAMERA_ROADMAP.md, Phase 4 investigation).
+   */
+  symmetry?: { left: number; right: number; diff: number; rel: number; within: boolean } | null;
   /** How well the camera saw the counting landmarks during the rep (engineering limits CONF_*). */
   confidence: { seen: number; fps: number; maxGapMs: number; level: "ok" | "low" };
   /** Bilateral exercises with a per-side metric: each side's extreme during the rep. */
@@ -40,6 +67,11 @@ export interface RepAnalysis {
     moved: Side | null;
     excursion: { left: number | null; right: number | null };
     mismatch: boolean;
+    /**
+     * LR-TIE: the two sides moved by amounts within the measurement uncertainty (difference <= SIDE_TIE_REL of the
+     * larger), so no side is named (`moved` null) and no mismatch is flagged.
+     */
+    ambiguous: boolean;
     /** Alternating exercises: the previous recorded rep was the same side. */
     sameAsPrevious?: boolean;
   };
@@ -48,6 +80,24 @@ export interface RepAnalysis {
 }
 
 export const TRAJECTORY_POINTS = 21;
+/**
+ * Phase 4 (engineering limit, frozen in CAMERA_ROADMAP.md before implementation): left and right movements whose
+ * difference is at most this share of the larger are within what the camera measures for equal movements (calibration:
+ * front-view good-form squats, relative left/right knee difference p95 0.29).
+ */
+export const SIDE_TIE_REL = 0.3;
+/**
+ * Phase 4 BM3: whether going out is concentric or eccentric work, only where gravity makes it unambiguous. Lowering into a
+ * squat or lunge is eccentric; lifting an arm, a shin or the hips against gravity is concentric.
+ */
+export const OUT_DIRECTION: Record<string, "concentric" | "eccentric"> = {
+  squat: "eccentric",
+  "forward-lunge": "eccentric",
+  "shoulder-flexion": "concentric",
+  "shoulder-abduction": "concentric",
+  "seated-knee-extension": "concentric",
+  "glute-bridge": "concentric",
+};
 /** A rep is "low confidence" when the counting landmarks were reliable for less than this share of it... */
 export const CONF_MIN_SEEN = 0.8;
 /** ...or when no frame arrived for longer than this. */
@@ -62,6 +112,8 @@ export interface RepSample {
   p: number;
   /** All counting landmarks reliable on this frame. */
   ok: boolean;
+  /** Phase 4 PV2: body turn on this frame, degrees (null = not measurable). */
+  turn?: number | null;
   /** Per-side metric (bilateral) or the other side's metric (one-arm exercises). */
   left?: number | null;
   right?: number | null;
@@ -131,4 +183,49 @@ export function confidenceOf(samples: RepSample[], startT: number, endT: number)
     maxGapMs: Math.round(maxGap),
     level: share < CONF_MIN_SEEN || maxGap > CONF_MAX_GAP_MS ? ("low" as const) : ("ok" as const),
   };
+}
+
+/** The metric at time t (linear between samples; held at the ends). */
+export function valueAt(samples: RepSample[], t: number): number | null {
+  if (!samples.length) return null;
+  let j = 0;
+  while (j < samples.length - 1 && samples[j + 1]!.t <= t) j++;
+  const a = samples[j]!, b = samples[Math.min(j + 1, samples.length - 1)]!;
+  return t <= a.t || b.t === a.t ? a.v : t >= b.t ? b.v : a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t);
+}
+
+/** LR-TIE: two sides' movements within the measurement uncertainty. */
+export function sidesTie(a: number, b: number): boolean {
+  const big = Math.max(Math.abs(a), Math.abs(b));
+  return big === 0 || Math.abs(a - b) <= SIDE_TIE_REL * big;
+}
+
+/** One rep for BM6: its side (null = both) and its assessed excursion and duration (null = not assessed). */
+export interface ConsistencyInput {
+  side: Side | null;
+  excursion: number | null;
+  durationMs: number | null;
+}
+export type Consistency = { n: number; excursionCv: number | null; durationCv: number | null };
+
+/**
+ * Phase 4 BM6: rep-to-rep consistency per side (null side = both): coefficient of variation (SD / mean) of the excursion and
+ * of the duration over reps where each is assessed; null with fewer than 3 such reps.
+ */
+export function consistencyOf(reps: ConsistencyInput[]): Record<"left" | "right" | "both", Consistency> {
+  const cv = (xs: number[]) => {
+    if (xs.length < 3) return null;
+    const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+    if (!(m > 0)) return null;
+    const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1));
+    return Math.round((sd / m) * 10000) / 10000;
+  };
+  const out = {} as Record<"left" | "right" | "both", Consistency>;
+  for (const k of ["left", "right", "both"] as const) {
+    const R = reps.filter((r) => (r.side ?? "both") === k);
+    const exc = R.map((r) => r.excursion).filter((x): x is number => typeof x === "number");
+    const dur = R.map((r) => r.durationMs).filter((x): x is number => typeof x === "number");
+    out[k] = { n: R.length, excursionCv: cv(exc), durationCv: cv(dur) };
+  }
+  return out;
 }

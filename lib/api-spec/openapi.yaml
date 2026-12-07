@@ -1914,7 +1914,8 @@ components:
         counted: {type: boolean, description: "Whether the app counted the rep (same as `full`)."}
         formUnassessed: {type: array, maxItems: 10, items: {type: string, maxLength: 60}}
         phases:
-          type: object
+          type: [object, "null"]
+          description: Null when timing was not assessed (Phase 4, low confidence).
           additionalProperties: false
           required: [outMs, peakMs, returnMs]
           properties:
@@ -1922,6 +1923,57 @@ components:
             peakMs: {type: number}
             returnMs: {type: number}
         trajectory: {type: array, maxItems: 50, items: {type: number}}
+        durationMs: {type: [number, "null"], description: "Phase 4 (optional): rep duration; null when timing was not assessed."}
+        speed:
+          type: object
+          additionalProperties: false
+          required: [out, return]
+          description: "Phase 4 (optional): mean speed going out and coming back, metric units per second."
+          properties:
+            out: {type: [number, "null"]}
+            return: {type: [number, "null"]}
+        muscle:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [concentricMs, eccentricMs]
+          description: "Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous."
+          properties:
+            concentricMs: {type: number}
+            eccentricMs: {type: number}
+        hold:
+          type: object
+          additionalProperties: false
+          required: [peakMs, heldMs]
+          properties:
+            peakMs: {type: [number, "null"]}
+            heldMs: {type: number}
+        assessed:
+          type: object
+          additionalProperties: false
+          required: [range, speed, timing]
+          description: "Phase 4 (optional): per measurement, ok or why it was not assessed."
+          properties:
+            range: {$ref: "#/components/schemas/AssessedState"}
+            speed: {$ref: "#/components/schemas/AssessedState"}
+            timing: {$ref: "#/components/schemas/AssessedState"}
+            symmetry: {$ref: "#/components/schemas/AssessedState"}
+        turnDeg: {type: [number, "null"], description: "Phase 4 (optional): median body turn during the rep, degrees."}
+        symmetry:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [left, right, diff, rel, within]
+          description: "Phase 4 (optional): each side's excursion; within = inside the measurement uncertainty. Engineering value."
+          properties:
+            left: {type: number}
+            right: {type: number}
+            diff: {type: number}
+            rel: {type: number}
+            within: {type: boolean}
+        formChecks:
+          type: object
+          maxProperties: 20
+          description: "Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed."
+          additionalProperties: {type: string, enum: [fault, ok, not-assessed]}
         rom:
           type: object
           additionalProperties: false
@@ -1953,7 +2005,9 @@ components:
           properties:
             moved: {$ref: "#/components/schemas/Side"}
             mismatch: {type: boolean}
+            ambiguous: {type: boolean, description: "Phase 4 (optional): both sides moved within the measurement uncertainty; no side named."}
             sameAsPrevious: {type: boolean}
+    AssessedState: {type: string, enum: [ok, low-confidence, no-rest, side-view, side-not-seen]}
     SavedHold:
       type: object
       additionalProperties: false

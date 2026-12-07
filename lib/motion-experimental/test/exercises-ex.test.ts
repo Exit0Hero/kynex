@@ -48,7 +48,7 @@ function checkAnalysis(r: RepRecord, label: string) {
   assert.equal(a.movement.depth, a.movement.reachedFull && a.movement.heldEnough ? "full" : "partial", label);
   assert.equal(a.depth, Math.round(r.progress * 1000) / 1000, label);
   assert.deepEqual(a.form.faults, r.faults, label);
-  const { outMs, peakMs, returnMs } = a.phases;
+  const { outMs, peakMs, returnMs } = a.phases!;
   assert.ok(outMs >= 0 && peakMs >= 0 && returnMs >= 0, label);
   assert.ok(Math.abs(outMs + peakMs + returnMs - (r.endMs - r.startMs)) <= 1, `${label}: phases add up to the rep`);
   assert.equal(a.trajectory.length, 21, label);
