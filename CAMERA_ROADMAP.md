@@ -924,3 +924,56 @@ instance briefly opened the same local database (`.local-db`); after the old pro
 longer opens (PGlite: "could not locate a valid checkpoint record"). It holds only local test-account data. A copy is
 kept at D:/dev/tmp/local-db-backup-2026-12-07; nothing was deleted. Repair (pg_resetwal) or a fresh database is the
 owner's decision. The phone relay's server (port 3000) is down until then.
+
+## Phase 4, step 2 (approved 7 Dec 2026, after 0d1da48)
+
+### Development environment (Priority 1): done, dbe7305
+Fresh local database in `D:/dev/kynex-localdb/dev-2026-12-07`; the damaged `.local-db` and its copy are preserved and
+untouched; inventory of what was exported before the incident: research repository
+`experiments/environment/2026-12-07_local_db_recovery.md`. Guard: one server per database directory, port checked
+first, graceful stop. Test accounts and Patient One's last plan restored; HTTPS relay verified. Patient One must redo
+onboarding and consent on the phone (never accepted on anyone's behalf).
+
+### Measurement availability: investigation (RECORDED VIDEO, 36 regression recordings, 314 reps)
+Reps with no resting value (range and speed not assessed): 135. Of these 93 are continuous reps split at a turning
+point (the person goes straight into the next rep; 0 ms between reps), 20 are the first rep of a clip (less than three
+frames at rest before it), 22 follow a pause of at most about 330 ms. With a pause of 400 ms or more the rest value is
+almost always available. The "rest before the rep" concept therefore cannot describe continuous exercise.
+
+### Measurement semantics (frozen with the criteria below)
+| Concept | Meaning | Field |
+|---|---|---|
+| Session reference posture | The person's metric value in the first stationary window of the session at rest level (UN detector below) | `ref.session` |
+| Rest before the rep | Median metric over the last second at rest level before the rep (unchanged) | `rom.rest`, `rom.excursion` |
+| Cycle start | The observed reliable sample with the least progress between the end of the previous movement cycle (or 3 s before) and the rep's peak: where this movement cycle started | `cycle.start` |
+| Within-cycle excursion | Peak minus cycle start: how far this movement went, whatever the person did before it | `cycle.excursion` |
+| Range from session reference | Peak minus session reference posture | `rom.fromSession` |
+| Stationary noise | Scatter of the metric in stationary windows (UN) | `noise` |
+None is interpolated across missing frames: a value comes from observed reliable samples, and is not assessed (null, with
+a reason) when the samples it needs are missing, unreliable, or separated by a gap longer than CONF_MAX_GAP_MS.
+
+### Availability: frozen acceptance criteria (before implementation)
+| # | Criterion | Evidence |
+|---|---|---|
+| AV1 | The six concepts above reported with these semantics; existing fields keep their meaning | review, tests |
+| AV2 | Counting identical on the 36 recordings and the leg extension; Original unchanged | RECORDED VIDEO |
+| AV3 | Within-cycle excursion assessed on >= 95% of the reps with confidence ok on the 36 recordings (engineering availability target) | RECORDED VIDEO |
+| AV4 | Synthetic continuous squats (no pause, 90 deg) at 15 and 30 fps: within-cycle excursion and range from session reference within 5 deg of 90; rest-before-rep not assessed (as defined) | SIMULATED |
+| AV5 | A gap > 500 ms between the cycle start and the rep, or no reliable sample: cycle not assessed (synthetic) | SIMULATED |
+| AV6 | Where rest-before-rep and within-cycle excursion both exist on recordings, their difference is reported (distribution; no target) | RECORDED VIDEO |
+| AV7 | Saved format: new fields optional; clinician section labels each measure with its meaning; older sessions unchanged | API tests, app |
+
+### UC1 redesign (one attempt, authorised): stationary-window detector, frozen acceptance criteria
+Design: independent of the rep state machine. A 1 s window of the metric is stationary when every frame in it has
+reliable counting landmarks, frames are no more than CONF_MAX_GAP_MS apart, and the window shows no movement relative to
+its own scatter: a quadratic fit over the window changes by no more than the standard deviation of the residuals
+(temporal consistency; no absolute speed limit). Noise = residual standard deviation. No stationary window: not assessed.
+| # | Criterion | Evidence |
+|---|---|---|
+| UN1 | Known noise at rest, 15 and 30 fps: +-2 deg alternating -> 2 +-30%; Gaussian sigma 1 and 3 deg -> within 30% | SIMULATED |
+| UN2 | Continuous squats with no pause: no stationary window inside the movement; noise not assessed if none exists elsewhere; a slow drift (5 deg/s for 3 s) with sigma 1 deg noise is not reported as noise above 1.3 deg | SIMULATED |
+| UN3 | 36 recordings: no stationary window overlaps the out or return phase of any rep | RECORDED VIDEO |
+| UN4 | Recordings with two or more non-overlapping stationary windows: median over clips of (largest / smallest window noise) <= 2 (repeatability) | RECORDED VIDEO |
+| UN5 | Labelled landmark-signal repeatability, never anatomical accuracy | review |
+If any of UN1-UN4 fails, the noise measurement stays unimplemented and the limitation is documented; no further attempt
+without approval.
