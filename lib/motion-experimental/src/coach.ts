@@ -13,8 +13,13 @@
  *   Order: milestone (set done, begin) > count > setup (step back into the box).
  * - Setup reminders: at most one every 10 s.
  * - A number is only announced once (alternating exercises count a rep when both sides are done).
+ * - D-FB-1 (experimental, 7 Dec 2026): framing and tracking-loss guidance (`framing`) comes before technique feedback.
+ *   It clears a waiting technique line and holds technique lines (form corrections, "Not complete", tips) until the
+ *   person is in place again (`framingRestored`). A changed framing line is not held back by the 10 s setup gap.
+ * - D-DIAG-1: `trace` (diagnostics) reports every line as generated, queued, suppressed (with the reason) or taken.
  */
 import { bodyPartNames } from "./explain.ts";
+import { framingText } from "./framing.ts";
 import { HOLD_CUE, type TrackerEvent } from "./tracker.ts";
 import type { FaultRule, LocalisedText } from "./types.ts";
 
@@ -27,13 +32,30 @@ export interface Cue {
   text: LocalisedText;
   /** When the cue was offered (ms). */
   at: number;
+  /** Movement-technique feedback (a form correction, "Not complete", a tip); held while the person is out of place. */
+  technique?: boolean;
+  /** Framing or tracking-loss guidance (D-FB-1). */
+  framing?: boolean;
 }
+
+/** One step in a line's life, for diagnostics (D-DIAG-1). "taken" = handed to the app to speak. */
+export interface SpeechTrace {
+  stage: "generated" | "queued" | "suppressed" | "taken";
+  kind: CueKind;
+  text: string;
+  reason?: string;
+}
+
+/** What made the person out of place (D-FB-1). */
+export type OutOfPlace = "placement" | "visibility" | "tracking";
 
 export interface CoachOptions {
   tipGapMs?: number;
   sameTipGapMs?: number;
   setupGapMs?: number;
   tipMaxWaitMs?: number;
+  /** Diagnostics only: called for every line generated, queued, suppressed or taken. */
+  trace?: (e: SpeechTrace) => void;
 }
 
 const RANK: Record<CueKind, number> = { milestone: 3, count: 2, setup: 1, tip: 0 };
@@ -49,22 +71,73 @@ export class VoiceCoach {
   private lastSetupAt = -Infinity;
   private lastSaid = new Map<string, number>();
   private lastCount = 0;
-  private readonly o: Required<CoachOptions>;
+  /** D-FB-1: why the person is out of place (placement, visibility, tracking); technique lines are held while any. */
+  private causes = new Set<OutOfPlace>();
+  private get outOfPlace() {
+    return this.causes.size > 0;
+  }
+  /** D-FB-1: true while framing or tracking is lost; the app then skips form replays and form cues. */
+  get heldForFraming(): boolean {
+    return this.outOfPlace;
+  }
+  private readonly o: Required<Omit<CoachOptions, "trace">> & Pick<CoachOptions, "trace">;
 
   constructor(options: CoachOptions = {}) {
     this.o = { tipGapMs: 8000, sameTipGapMs: 20000, setupGapMs: 10000, tipMaxWaitMs: 1500, ...options };
   }
 
-  /** Offer a line. Returns false when the rules drop it straight away. */
-  offer(kind: CueKind, text: LocalisedText, now: number): boolean {
+  private lastLog = "";
+  private log(stage: SpeechTrace["stage"], kind: CueKind, text: LocalisedText, reason?: string) {
+    if (!this.o.trace) return;
+    // The same line offered on every frame (e.g. while nobody is in view) is traced once until something else happens.
+    const key = `${stage}|${kind}|${text.en}|${reason ?? ""}`;
+    const sameLine = (k: string) => k.split("|").slice(1, 3).join("|") === `${kind}|${text.en}` && !k.startsWith("taken|");
+    if (stage !== "taken" && (key === this.lastLog || (stage === "generated" && sameLine(this.lastLog)))) return;
+    this.lastLog = key;
+    this.o.trace({ stage, kind, text: text.en, ...(reason ? { reason } : {}) });
+  }
+
+  /** Offer a line. Returns false when the rules drop it straight away. `technique`: see Cue. */
+  offer(kind: CueKind, text: LocalisedText, now: number, technique = kind === "tip"): boolean {
+    this.log("generated", kind, text);
+    const drop = (reason: string) => (this.log("suppressed", kind, text, reason), false);
+    if (technique && this.outOfPlace) return drop("out of place");
     if (kind === "tip") {
-      if (now - this.lastTipAt < this.o.tipGapMs) return false;
-      if (now - (this.lastSaid.get(text.en) ?? -Infinity) < this.o.sameTipGapMs) return false;
+      if (now - this.lastTipAt < this.o.tipGapMs) return drop("tip gap");
+      if (now - (this.lastSaid.get(text.en) ?? -Infinity) < this.o.sameTipGapMs) return drop("same tip recently");
     }
-    if (kind === "setup" && now - this.lastSetupAt < this.o.setupGapMs) return false;
-    if (this.pending && RANK[this.pending.kind] > RANK[kind]) return false;
-    this.pending = { kind, text, at: now };
+    if (kind === "setup" && now - this.lastSetupAt < this.o.setupGapMs) return drop("setup gap");
+    if (this.pending?.framing && kind !== "milestone") return drop("framing line waiting");
+    if (this.pending && RANK[this.pending.kind] > RANK[kind]) return drop(`outranked by waiting ${this.pending.kind}`);
+    if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, `replaced by ${kind}`);
+    this.pending = { kind, text, at: now, ...(technique ? { technique } : {}) };
+    this.log("queued", kind, text);
     return true;
+  }
+
+  /**
+   * D-FB-1: framing or tracking-loss guidance. Clears whatever is waiting (a technique line or a stale count), holds
+   * technique lines until `framingRestored`, and is not held back by the setup gap unless it repeats the last line.
+   */
+  framing(text: LocalisedText, now: number, cause: OutOfPlace = "placement"): boolean {
+    this.causes.add(cause);
+    this.log("generated", "setup", text);
+    const said = this.lastSaid.get(text.en);
+    if (said !== undefined && now - said < this.o.setupGapMs) return (this.log("suppressed", "setup", text, "same framing line recently"), false);
+    if (this.pending?.framing && this.pending.text.en === text.en) return (this.log("suppressed", "setup", text, "already waiting"), false);
+    if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, "cleared: out of place");
+    this.pending = { kind: "setup", text, at: now, framing: true };
+    this.log("queued", "setup", text);
+    return true;
+  }
+
+  /** D-FB-1: back in place; technique lines may be spoken again. */
+  framingRestored(cause: OutOfPlace = "placement"): void {
+    this.causes.delete(cause);
+    if (this.pending?.framing && !this.outOfPlace) {
+      this.log("suppressed", "setup", this.pending.text, "back in place before it was said");
+      this.pending = null;
+    }
   }
 
   /**
@@ -75,17 +148,19 @@ export class VoiceCoach {
     const cue = this.pending;
     if (!cue || speaking) return null;
     this.pending = null;
-    if (cue.kind === "tip" && now - cue.at > this.o.tipMaxWaitMs) return null;
+    if (cue.kind === "tip" && now - cue.at > this.o.tipMaxWaitMs) return (this.log("suppressed", cue.kind, cue.text, "waited too long"), null);
     // A rep number said late (after a longer line) is confusing: drop it.
-    if (cue.kind === "count" && now - cue.at > COUNT_MAX_WAIT_MS) return null;
+    if (cue.kind === "count" && now - cue.at > COUNT_MAX_WAIT_MS) return (this.log("suppressed", cue.kind, cue.text, "waited too long"), null);
     if (cue.kind === "tip") this.lastTipAt = now;
     if (cue.kind === "setup") this.lastSetupAt = now;
     this.lastSaid.set(cue.text.en, now);
+    this.log("taken", cue.kind, cue.text);
     return cue;
   }
 
   /** Forget everything waiting (e.g. when the camera stops). */
   clear(): void {
+    if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, "cleared");
     this.pending = null;
     this.lastCount = 0;
   }
@@ -104,7 +179,7 @@ export class VoiceCoach {
           this.lastCount = n;
           // One correction after the rep, if it had a problem; otherwise just the number.
           const fix = cueOf(e.rep.faults);
-          this.offer("count", fix ? t(`${n}. ${fix.en}`, `${n}। ${fix.hi}`) : number(n), now);
+          this.offer("count", fix ? t(`${n}. ${fix.en}`, `${n}। ${fix.hi}`) : number(n), now, !!fix);
           break;
         }
         case "partial": {
@@ -116,7 +191,7 @@ export class VoiceCoach {
           const line = t(`Not complete. ${why.en}, and do that one again.`, `पूरा नहीं हुआ। ${why.hi}, और वह फिर से कीजिए।`);
           // The same reason again soon after: the "redo" sound is enough, don't repeat the sentence.
           if (now - (this.lastSaid.get(line.en) ?? -Infinity) < this.o.sameTipGapMs) break;
-          this.offer("count", line, now);
+          this.offer("count", line, now, true);
           break;
         }
         case "hold-complete":
@@ -126,11 +201,14 @@ export class VoiceCoach {
           this.offer("count", t("Foot down. Lift again, the timer starts again.", "पैर नीचे आ गया। फिर उठाइए, टाइमर फिर से शुरू।"), now);
           break;
         case "placement":
-          this.offer(
-            e.ok ? "milestone" : "setup",
-            e.ok ? t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।") : t("Step back into the box.", "बॉक्स में वापस आइए।"),
-            now,
-          );
+          if (e.ok) {
+            this.framingRestored("placement");
+            this.offer("milestone", t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।"), now);
+          } else this.framing(e.issue ? framingText(e.issue) : t("Step back into the box.", "बॉक्स में वापस आइए।"), now, "placement");
+          break;
+        case "framing":
+          // The reason changed while waiting to be placed (fix 2.2): say the new one.
+          this.framing(framingText(e.issue), now, "placement");
           break;
         case "baseline-retry":
           this.offer("setup", t("Hold still in the starting position.", "शुरुआती स्थिति में स्थिर रहिए।"), now);
@@ -139,14 +217,14 @@ export class VoiceCoach {
           if (!e.ok) {
             const en = bodyPartNames(e.missing, "en");
             const hi = bodyPartNames(e.missing, "hi");
-            this.offer(
-              "setup",
+            this.framing(
               en
                 ? t(`I can't see your ${en}. Step back a little.`, `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए।`)
                 : t("I can't see you fully. Step back a little.", "आप पूरे नहीं दिख रहे। थोड़ा पीछे जाइए।"),
               now,
+              "visibility",
             );
-          }
+          } else this.framingRestored("visibility");
           break;
         case "view":
           if (!e.ok) {

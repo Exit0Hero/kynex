@@ -122,3 +122,30 @@ export function framingText(issue: FramingIssue): LocalisedText {
       : t("Move a little to your right, into the middle of the box.", "थोड़ा अपनी दाईं ओर जाइए, बॉक्स के बीच में।");
   return t("Move into the middle of the box.", "बॉक्स के बीच में आइए।");
 }
+
+/**
+ * D-FB-2 (7 Dec 2026): what the set-up checklist asks for, named by the counting landmarks (the head is not needed for
+ * upright exercises; experimental only, QI Spine sign-off pending). Floor exercises keep the whole body.
+ */
+export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
+  if (def.position !== "standing" && def.position !== "seated") return t("Whole body in the box", "पूरा शरीर बॉक्स में");
+  if (framing === "upper") return t("Shoulders and hips in the box", "कंधे और कूल्हे बॉक्स में");
+  return def.position === "seated"
+    ? t("Shoulders to knees in the box", "कंधों से घुटनों तक बॉक्स में")
+    : t("Shoulders to feet in the box", "कंधों से पैरों तक बॉक्स में");
+}
+
+/** D-FB-2: the "Remember" line about where to stand, matching framingLabel. */
+export function framingInstruction(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
+  const end = t(" Counting starts when the box turns green.", " बॉक्स हरा होने पर गिनती शुरू होगी।");
+  if (def.position !== "standing" && def.position !== "seated")
+    return t(`Lie fully inside the box on the screen, head to feet.${end.en}`, `स्क्रीन पर बने बॉक्स के अंदर पूरे लेटिए, सिर से पैर तक।${end.hi}`);
+  const verb = def.position === "seated" ? t("Sit", "बैठिए") : t("Stand", "खड़े होइए");
+  const parts =
+    framing === "upper"
+      ? t("so your shoulders and hips are in it", "ताकि आपके कंधे और कूल्हे उसमें दिखें")
+      : def.position === "seated"
+        ? t("so your shoulders to your knees are in it", "ताकि कंधों से घुटनों तक आप उसमें दिखें")
+        : t("so your shoulders to your feet are in it", "ताकि कंधों से पैरों तक आप उसमें दिखें");
+  return t(`${verb.en} in front of the phone ${parts.en}.${end.en}`, `फ़ोन के सामने ${verb.hi}, ${parts.hi}।${end.hi}`);
+}

@@ -1,7 +1,7 @@
 import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FramingIssue } from "@kynex/motion-experimental";
+import { framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent } from "../lib/camera-diag.ts";
@@ -73,6 +73,10 @@ function CameraRun(props: Props) {
 
 function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine }: Props & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
+  // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
+  // line traced in the camera diagnostics. The original engine keeps the original coach.
+  const routed = engine.choice === "experimental";
+  const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 20;
@@ -95,7 +99,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const live = useRef({ phase, round, set, lang, voiceOn });
   live.current = { phase, round, set, lang, voiceOn };
   const tracker = useRef<InstanceType<MotionEngine["ExerciseTracker"]> | null>(null);
-  const coach = useRef(new VoiceCoach());
+  const coach = useRef<VoiceCoach | RoutedCoach>(makeCoach());
   const setStart = useRef(0);
   const windows = useRef<{ set: number; side: Side | null; start: number; end: number }[]>([]);
   const results = useRef<{ r: SessionResult; side: Side | null }[]>([]);
@@ -136,16 +140,25 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   const say = useCallback((t: { en: string; hi: string }) => {
-    if (live.current.voiceOn) speak(t, live.current.lang);
+    if (live.current.voiceOn) {
+      speak(t, live.current.lang);
+      diagEvent("speech", { stage: "delivered", text: t.en });
+    } else diagEvent("speech", { stage: "suppressed", text: t.en, reason: "voice off" });
   }, []);
 
   // In-set voice lines (form cues, coach tips) go through one gate: never over a line still playing,
   // and at least VOICE_GAP_MS after the last one. A line that comes too soon is dropped (the text stays on screen).
   const lastSpokenAt = useRef(-Infinity);
-  const sayInSet = (text: LocalisedText, now: number) => {
-    if (!live.current.voiceOn || isSpeaking() || now - lastSpokenAt.current < VOICE_GAP_MS) return;
+  // `priority` (D-FB-1, experimental only): framing or tracking-loss guidance is not held back by the gap.
+  const sayInSet = (text: LocalisedText, now: number, priority = false) => {
+    const why = !live.current.voiceOn ? "voice off" : isSpeaking() ? "speaking" : !priority && now - lastSpokenAt.current < VOICE_GAP_MS ? "voice gap" : null;
+    if (why) {
+      diagEvent("speech", { stage: "suppressed", text: text.en, reason: why });
+      return;
+    }
     lastSpokenAt.current = now;
     speak(text, live.current.lang);
+    diagEvent("speech", { stage: "delivered", text: text.en });
   };
 
   const newTracker = useCallback(
@@ -156,7 +169,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...(side ? { side } : {}),
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
       });
-      coach.current = new VoiceCoach();
+      coach.current = makeCoach();
       setStart.current = 0;
     },
     [def, holdSeconds],
@@ -330,6 +343,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           lostMs.current += now - lostSince.current;
           lostSince.current = null;
           diagEvent("lost", false);
+          if (coach.current instanceof RoutedCoach) coach.current.framingRestored("tracking");
         }
         lastSeen.current = now;
         track.current.add(frame);
@@ -356,14 +370,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         if (tr && counting) {
           const events = tr.update(frame);
           const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
+          // Fix 2.2 + D-FB-1 (experimental engine only): the coach says what is out of frame and which way to move, before
+          // any technique line (RoutedCoach.hear). Recorded here for the diagnostics.
           coach.current.hear(events, now, inSet, def.faults);
-          // Fix 2.2 (experimental engine only): say what is out of frame and which way to move, instead of the generic line.
           if (framingText) {
             for (const e of events as { type: string; ok?: boolean; issue?: FramingIssue | null }[]) {
-              if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) {
-                coach.current.offer("setup", framingText(e.issue!), now);
-                diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
-              }
+              if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
             }
           }
           const L = live.current.lang;
@@ -373,7 +385,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             if (sound) playSound(sound);
             if (e.type === "rep" && e.rep.full && e.rep.side) sideDone.current[e.rep.side]++;
             if (e.type === "hold-complete" && e.hold.side) sideDone.current[e.hold.side]++;
-            if (e.type === "fault") {
+            // D-FB-1 (experimental): no form replay or form cue while the person is out of place.
+            if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
+              diagEvent("speech", { stage: "suppressed", kind: "tip", text: e.fault.cue.en, reason: "form fix: out of place" });
+            } else if (e.type === "fault") {
               // Highlight a wrong rep before the next one: full replay the first time in a set,
               // then a quick replay again only if it comes back after 8 s.
               const key = `${live.current.set}:${e.fault.id}`;
@@ -427,11 +442,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           lostCount.current++;
           diagEvent("lost", true);
         }
-        coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
+        const lostLine = W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।");
+        if (coach.current instanceof RoutedCoach) coach.current.framing(lostLine, now, "tracking");
+        else coach.current.offer("setup", lostLine, now);
         setSeen(false);
       }
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
-      if (cue) sayInSet(cue.text, now);
+      if (cue) sayInSet(cue.text, now, !!(cue as { framing?: boolean }).framing);
       if (canvas.current) {
         const placed = tracker.current?.snapshot().placed ?? false;
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
@@ -550,6 +567,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
   const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
   const points = keyPoints(def, lang, holdSeconds);
+  // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
+  if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
 
   return (
     <main className="fixed inset-0 z-20 flex flex-col bg-black text-white">
@@ -633,6 +652,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             levelState={tilt.supported === false ? "none" : levelOk ? "ok" : "wait"}
             placed={placed}
             framing={framing}
+            label={routed ? framingLabel(def, framing)[lang] : undefined}
             hint={framingHint}
             again={everPlaced}
             light={light}
@@ -781,6 +801,7 @@ function SetupChecks({
   levelState,
   placed,
   framing,
+  label,
   hint,
   again,
   light,
@@ -790,6 +811,8 @@ function SetupChecks({
   levelState: "ok" | "wait" | "none";
   placed: boolean;
   framing: "full" | "upper";
+  /** D-FB-2 (experimental engine): the exercise-specific checklist line; default is the original wording. */
+  label?: string;
   /** Specific guidance (experimental engine); replaces the generic distance hint and "step back into the box". */
   hint?: string;
   again: boolean;
@@ -823,7 +846,7 @@ function SetupChecks({
           : row(levelState === "ok", en ? "Phone upright" : "फ़ोन सीधा", levelState === "ok" ? undefined : en ? "Stand it straight up, not leaning." : "फ़ोन को बिना झुकाए सीधा खड़ा कीजिए।")}
         {row(
           placed,
-          framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कमर तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में",
+          label ?? (framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कमर तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में"),
           placed ? undefined : hint ? hint : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
         )}
         {light !== null &&

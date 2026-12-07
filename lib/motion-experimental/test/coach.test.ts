@@ -126,3 +126,76 @@ test("after clear() the next set is counted from 1 again", () => {
   c.hear([{ type: "rep", rep }], 60000, () => 1);
   assert.equal(c.take(60000, false)?.text.en, "1");
 });
+
+/* ---------------- D-FB-1 / D-DIAG-1 (7 Dec 2026): framing before technique; speech trace ---------------- */
+
+const feetOut = { missing: [27, 28], edges: ["bottom" as const], view: "front" as const };
+const lean = { id: "trunk-side-lean", cue: tip("Keep your body upright") } as FaultRule;
+
+test("D-FB-1: losing placement clears a waiting technique line and says the specific framing line instead", () => {
+  const c = new VoiceCoach();
+  c.hear([{ type: "partial", rep: { faults: ["trunk-side-lean"] } as RepRecord, cue: PARTIAL_CUE }], 0, () => 0, [lean]);
+  c.hear([{ type: "placement", ok: false, issue: feetOut }], 300, () => 0);
+  const said = c.take(400, false)!.text.en;
+  assert.match(said, /can't see your feet/);
+  assert.doesNotMatch(said, /Not complete|Step back into the box/);
+  assert.equal(c.take(500, false), null, "the technique line is gone, not just delayed");
+});
+
+test("D-FB-1: while out of place, form corrections and \"Not complete\" are held; plain counts and milestones are not", () => {
+  const c = new VoiceCoach();
+  c.hear([{ type: "placement", ok: false, issue: feetOut }], 0, () => 0);
+  c.take(0, false);
+  c.hear([{ type: "partial", rep: { faults: ["trunk-side-lean"] } as RepRecord, cue: PARTIAL_CUE }], 1000, () => 0, [lean]);
+  assert.equal(c.take(1000, false), null);
+  assert.equal(c.offer("tip", tip("Slow down"), 1100), false);
+  c.hear([{ type: "placement", ok: true }], 2000, () => 0);
+  assert.equal(c.take(2000, false)?.text.en, "Good, you're in place. Begin.");
+  c.hear([{ type: "rep", rep: { faults: ["trunk-side-lean"] } as RepRecord }], 3000, () => 1, [lean]);
+  assert.equal(c.take(3000, false)?.text.en, "1. Keep your body upright", "technique allowed again once in place");
+});
+
+test("D-FB-1: a changed framing line is not held back by the 10 s setup gap; the same line is", () => {
+  const c = new VoiceCoach();
+  c.hear([{ type: "placement", ok: false, issue: feetOut }], 0, () => 0);
+  assert.match(c.take(0, false)!.text.en, /feet/);
+  c.hear([{ type: "framing", issue: { missing: [11, 23], edges: ["right"], view: "front" } }], 3000, () => 0);
+  assert.match(c.take(3000, false)!.text.en, /to your right/);
+  c.hear([{ type: "framing", issue: feetOut }], 4000, () => 0);
+  assert.equal(c.take(4000, false), null, "same feet line again within 10 s");
+});
+
+test("D-FB-1: technique stays held until every cause is cleared (placement back, tracking still lost)", () => {
+  const c = new VoiceCoach();
+  c.hear([{ type: "placement", ok: false, issue: feetOut }], 0, () => 0);
+  c.framing(tip("I can't see you. Step into the camera view."), 100, "tracking");
+  c.hear([{ type: "placement", ok: true }], 2000, () => 0);
+  c.take(2000, false); // "Good, you're in place."
+  assert.equal(c.offer("count", tip("Not complete"), 2100, true), false);
+  c.framingRestored("tracking");
+  assert.equal(c.offer("count", tip("Not complete"), 2200, true), true);
+});
+
+test("D-DIAG-1: every line is traced as generated, queued, suppressed (with reason) or taken", () => {
+  const log: string[] = [];
+  const c = new VoiceCoach({ trace: (e) => log.push(`${e.stage}:${e.kind}:${e.reason ?? ""}`) });
+  c.hear([{ type: "partial", rep: { faults: [] as string[] } as RepRecord, cue: PARTIAL_CUE }], 0, () => 0);
+  c.hear([{ type: "placement", ok: false, issue: feetOut }], 100, () => 0);
+  c.take(200, false);
+  assert.deepEqual(log, [
+    "generated:count:",
+    "queued:count:",
+    "generated:setup:",
+    "suppressed:count:cleared: out of place",
+    "queued:setup:",
+    "taken:setup:",
+  ]);
+});
+
+test("D-DIAG-1: a line offered on every frame is traced once, not once per frame", () => {
+  const log: string[] = [];
+  const c = new VoiceCoach({ trace: (e) => log.push(`${e.stage}:${e.reason ?? ""}`) });
+  const lost = tip("I can't see you. Step into the camera view.");
+  for (let t = 0; t < 1000; t += 50) c.framing(lost, t, "tracking");
+  assert.deepEqual(log, ["generated:", "queued:", "suppressed:already waiting"]);
+});

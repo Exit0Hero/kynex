@@ -151,3 +151,19 @@ test("G2: presence reaches framing through the PoseSmoother (side-on crop is see
   assert.deepEqual(p.map(([ok]) => ok), [true, false, true], JSON.stringify(p));
   assert.ok(p[1]![1] - 6000 <= 1000, `warned after ${p[1]![1] - 6000} ms`);
 });
+
+/* ------------------------------ D-FB-2: exercise-specific wording ------------------------------ */
+
+test("D-FB-2: set-up wording names the counting landmarks, not the whole body, for upright exercises", async () => {
+  const { framingLabel, framingInstruction } = await import("../src/framing.ts");
+  assert.equal(framingLabel(squat, "full").en, "Shoulders to feet in the box");
+  assert.equal(framingLabel(getExercise("shoulder-abduction")!, "upper").en, "Shoulders and hips in the box");
+  for (const id of ["squat", "shoulder-abduction", "shoulder-flexion"]) {
+    const def = getExercise(id)!;
+    const f = id === "squat" ? "full" : "upper";
+    assert.doesNotMatch(framingLabel(def, f).en + framingInstruction(def, f).en, /whole body|head to|fully inside/i, id);
+    assert.ok(/[ऀ-ॿ]/.test(framingLabel(def, f).hi) && /[ऀ-ॿ]/.test(framingInstruction(def, f).hi), `${id} Hindi`);
+  }
+  const bridge = getExercise("glute-bridge")!;
+  assert.equal(framingLabel(bridge, "full").en, "Whole body in the box", "floor exercises keep head to feet");
+});
