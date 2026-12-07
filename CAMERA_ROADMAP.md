@@ -715,3 +715,75 @@ form fault should stop a rep counting at all stays a QI Spine question.
 | EX1 | Seated knee extension, glute bridge, forward lunge: every recorded rep carries the analysis (DF2, PH1, TR1, CF1 hold) on synthetic movements at 15 and 30 fps | SIMULATED |
 | EX2 | Glute bridge: per-side hip extremes (LR3); lunge (alternating): the repeat flag (LR2); knee extension (one leg per set): the other leg alone gives `wrong-side`, not a rep (LR1) | SIMULATED |
 | EX3 | Seated knee extension recording (Wikimedia Commons, CC BY-SA 4.0, oblique view, machine): counting unchanged by this work; analysis present on every rep. The lunge recording available was judged inconclusive in Phase 1 (kettlebells hide the ankles; the legs swap) and is not used; no glute-bridge recording exists | RECORDED VIDEO |
+
+### D-FORM-1: results (9fc89fe, 7 Dec 2026; criteria as frozen in 34511bc, none changed; attempt 1 of 2)
+Change: `trunkSideLean` is not judged on a frame where the predicted projection error
+atan(tan(forward lean 3D) x sin(body turn)) is half its threshold or more; such frames count as unseen (CF2/FA1).
+| # | Result | Verdict |
+|---|---|---|
+| DFM1 | Cause recorded above: camera orientation x 2D projection of the forward hip hinge; not landmark geometry, not the threshold | met |
+| DFM2 | 11 front clips: trunk-side-lean faults and counting identical to before. 3 of 168 front reps now also list the check as unassessed (frames with enough body turn); none changed outcome | met |
+| DFM3 | Good-form diagonal clips (010, 011, 013, 014, 018, 019 good): 0 reps with trunk-side-lean (before: the cause of most non-counted reps there); the check is reported unassessed where it could not be judged | met |
+| DFM4 | Synthetic, 15 and 30 fps: real 15 deg side lean from the front = fault; 40 deg forward lean from the front = no fault, assessed; the same at 35 deg turn = no fault, unassessed (the picture shows > 12 deg there) | met |
+| DFM5 | Abduction and flexion tests unchanged; the owner's arm recordings: same faults and counts as before | met |
+| DFM6 | Thresholds unchanged (code check: squat 12, abduction 10). All tests pass. Count changes, diagonal clips only (full reps before -> after): 001 bad 3 -> 15, 010 good 0 -> 16, 014 good 0 -> 15, 018 good 5 -> 13, 019 bad 0 -> 3, 019 good 8 -> 10 (+56) | met |
+These are RECORDED VIDEO engine results with no ground truth: they show that the false lean no longer blocks reps on
+diagonal views, not that the counts are correct. The two diagonal clips 010 and 014 are in the human review package.
+Open for QI Spine: should a full-depth rep with a form fault count at all (unchanged today: it does not).
+
+### Integration: results (e40e923)
+| # | Result | Verdict |
+|---|---|---|
+| IN1 | `SavedRep.analysis` (RepAnalysis v1) optional in openapi.yaml, generated clients and db type; bounded sizes (trajectory <= 50, unassessed list <= 10). API tests: a session without it and one with it both save and read back; an oversized trajectory is rejected (400). 97/97 | met |
+| IN2 | Patient-facing counts, words and summary unchanged: no patient component changed; the experimental counting is untouched (36-recording replay identical) | met (code review, tests) |
+| IN3 | Clinician report: collapsed section "Experimental measurements, not clinically validated", doctor view only, only when present; plain values (range reached % of target, movement from rest, phase times, camera view clear/unclear, side notes), no score or clinical wording | met (code review, build) |
+| IN4 | Original engine (`lib/motion`) unchanged since ff09a23; its reps carry no `analysis`, so nothing is written for them | met (code check) |
+Not yet checked in the running app with a real session (needs the next combined session or a test account session).
+
+### Other exercises: results (d3a4021)
+| # | Result | Verdict |
+|---|---|---|
+| EX1 | SIMULATED side-view figures, 15 and 30 fps: every rep of seated knee extension (3), glute bridge (3) and lunge (3) carries the analysis; DF2, PH1, TR1, CF1 hold | met |
+| EX2 | Bridge: per-side extremes match the generated hip angles within 0.5 deg (glute bridge gained `perSide`, analysis only). Knee extension, other leg alone: 3 `wrong-side` events, 0 reps. Lunges R, R, L: repeat flag [no, yes, no], 3 full | met |
+| EX3 | Leg-extension recording, full/lite/heavy models x placement on/off x side auto/left/right (18 replays, 66 reps): counting identical to the pre-Phase-3 engine ff09a23 (0 differences in side, times, full, progress, peak, hold, faults); analysis on every rep | met |
+Observations (EX3, engine behaviour, not reviewed): all reps partial (the video has no hold; the draft rule asks for
+1.5 s), unchanged; full model, left side: confidence low (seen 0.15-0.24; the left shoulder is at the frame edge, as the
+licence notes say); "leaning-back" on some reps (the machine's reclined backrest; existing rule, unchanged).
+**LR-TIE (new, analysis only):** on the machine both legs move together; lite model, right side, rep 1 flags a side
+mismatch at 20.4 vs 20.2 deg. A mismatch on near-equal movement is a false flag; it does not affect counting. Recorded
+for criteria before any change. Lunge: no usable recording (Phase 1 verdict); glute bridge: no recording. Both rest on
+SIMULATED evidence only until recordings exist.
+
+### Status after these items (7 Dec 2026)
+- **SR1:** not met (kept). Stepping rule off by default; attempt 2 behind the test switch. Disputed clip awaiting
+  independent human review.
+- **P3-1:** open (original failure not reproduced). **P3-2:** unchanged, pending QI Spine.
+- **About one-second perceived skeleton delay:** open. Browser timing (skeleton age p50 39-63 ms, p99 <= 125 ms;
+  first skeleton 0.58-1.33 s after camera start; re-detection gaps 0.5-6 s) does not establish physical
+  motion-to-display latency. Plan below.
+
+### Focused physical latency measurement (next combined session; owner present; PHYSICAL)
+Purpose: measure motion-to-skeleton-on-screen delay on the phone, separately for start-up, steady state and
+re-detection. Criteria are frozen here before measuring; no fix is planned until the result exists.
+- Setup: the phone running Kynex (experimental engine, diagnostics on, 30 fps) as in normal use. A second camera
+  recording at >= 120 fps (or the highest the owner has; record the rate) films both the person and the phone screen in
+  one picture. Nothing is recorded by Kynex beyond its normal diagnostics; the external video stays with the owner.
+- Movements (owner performs, about 10 each): (1) sharp arm drop from shoulder height; (2) clap with arms in front;
+  (3) start-up: camera starts with the owner already in view; (4) re-detection: step fully out of view and back in.
+- Measure from the external video, frame by frame: delay = first frame where the drawn skeleton moves (or appears)
+  minus first frame where the body moves (or enters). Resolution = one frame of the external camera (8.3 ms at 120 fps).
+- Report: median and range per movement type and per engine (Original and Experimental, same order both times).
+- Interpretation limits: the owner's "about one second" is compared with steady-state, start-up and re-detection delays
+  separately; whichever matches is investigated next. A steady-state delay under 200 ms with start-up or re-detection
+  near 1 s would point to those paths, not to frame processing.
+- Before the session: the owner describes when the delay is seen (start of a set, after stepping out, or all the time).
+
+### Next combined session (when the owner is available; diagnostics on, full frames saved)
+1. Latency measurement above.
+2. MR4: walk in, step toward and away, turn: expected 0 reps.
+3. Squat 8 front, 8 at about 45 deg (D-FORM-1 physical check: no trunk-lean cue from the angle alone), owner counts.
+4. G11b side-on squat with the feet below the picture (framing line names the feet; D-FB speech).
+5. Shoulder flexion 8 per side, abduction 8 per arm, one deliberate same-arm repeat (LR2 on the phone).
+6. Stepping test switch on, one set with a deliberate step (SR1 behaviour on the phone; verdict stays not met).
+7. Doctor report opened afterwards: the experimental measurements section present and collapsed (IN3 in the app).
+Replay of each set through the engine afterwards; owner counts recorded with their status, never inferred from the app.
