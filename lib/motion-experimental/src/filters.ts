@@ -75,6 +75,8 @@ export class PoseSmoother {
       y: this.f(`${prefix}${i}y`).filter(p.y, t),
       z: this.f(`${prefix}${i}z`).filter(p.z, t),
       visibility: p.visibility,
+      // Fix 2.2: framing needs MediaPipe's presence score; it is passed through, never smoothed.
+      ...(p.presence !== undefined ? { presence: p.presence } : {}),
     }));
   }
 

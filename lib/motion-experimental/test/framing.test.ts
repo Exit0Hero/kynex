@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getExercise } from "../src/exercises/index.ts";
+import { PoseSmoother } from "../src/filters.ts";
 import { countingPoints, formPoints, framingIssue, framingText, PRESENCE_MIN } from "../src/framing.ts";
 import { LM } from "../src/landmarks.ts";
 import { ExerciseTracker, inBox, type TrackerEvent } from "../src/tracker.ts";
@@ -137,4 +138,16 @@ test("G7: while waiting, guidance is repeated only when what is out changes, aft
   const fr = feed("squat", frames).events.filter((e) => e.type === "framing") as unknown as { at: number; issue: { edges: string[] } }[];
   assert.deepEqual(fr.map((e) => e.issue.edges.join()), ["bottom", "right"]);
   assert.ok(fr[0]!.at >= 1000 && fr[1]!.at - 4000 >= 1000);
+});
+
+/* ------------------------------ 2.2 attempt 2: presence survives smoothing ------------------------------ */
+
+test("G2: presence reaches framing through the PoseSmoother (side-on crop is seen on smoothed frames)", () => {
+  const sm = new PoseSmoother();
+  const raw = squats(16000).map((f) => (f.t >= 6000 && f.t < 10000 ? absent(f, LEGS) : absent(f, [])));
+  const smoothed = raw.map((f) => sm.apply(f));
+  assert.equal(smoothed[200]!.image[LM.leftAnkle]!.presence, 0.02);
+  const p = placements(feed("squat", smoothed).events);
+  assert.deepEqual(p.map(([ok]) => ok), [true, false, true], JSON.stringify(p));
+  assert.ok(p[1]![1] - 6000 <= 1000, `warned after ${p[1]![1] - 6000} ms`);
 });
