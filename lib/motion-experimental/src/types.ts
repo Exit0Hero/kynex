@@ -63,6 +63,11 @@ export interface MetricDefinition {
    */
   compute: (f: PoseFrame, side: Side, ctx: MetricContext) => number | null;
   /**
+   * Phase 3 (LR3): for bilateral exercises whose metric combines both sides, the same measure for one side only (reported
+   * per rep, not used for counting).
+   */
+  perSide?: (f: PoseFrame, side: Side, ctx: MetricContext) => number | null;
+  /**
    * If present, the tracker first captures a neutral-pose baseline with this function
    * (median over ~1.5 s while the person stands still) and passes it to compute() as ctx.baseline.
    */

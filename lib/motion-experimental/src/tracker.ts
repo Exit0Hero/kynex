@@ -1,6 +1,16 @@
 import { countingPoints, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
 import { LM, type Side } from "./landmarks.ts";
+import {
+  confidenceOf,
+  median as medianOf,
+  type MovePhase,
+  phasesOf,
+  type RepAnalysis,
+  type RepSample,
+  reliable,
+  trajectoryOf,
+} from "./movement.ts";
 import type {
   ExerciseDefinition,
   ExerciseOverrides,
@@ -32,6 +42,8 @@ export interface RepRecord {
    * half of the rep's active time). The rep is not evidence that these checks passed.
    */
   unassessed?: string[];
+  /** Phase 3: movement, depth, form, phases, trajectory, relative range, confidence and side checks (movement.ts). */
+  analysis?: RepAnalysis;
 }
 
 export interface HoldRecord {
@@ -63,7 +75,9 @@ export type TrackerEvent =
   /** Fix 2.2: while not in place, what is out of frame changed (and stayed changed for a second). */
   | { type: "framing"; issue: FramingIssue }
   /** A hold ended before its target (e.g. the lifted foot touched down): the timer starts again. */
-  | { type: "hold-broken"; seconds: number };
+  | { type: "hold-broken"; seconds: number }
+  /** Phase 3 (LR1): a one-arm exercise, and the other arm made a rep-sized movement while the set's arm stayed still. Not counted. */
+  | { type: "wrong-side"; expected: Side; moved: Side };
 
 export type TrackerStatus = "placing" | "calibrating" | "not-visible" | "wrong-view" | "ready" | "active" | "holding";
 
@@ -91,6 +105,8 @@ export interface TrackerSnapshot {
   turn: number | null;
   best: Partial<Record<Side, number>>;
   calibrationProgress: number;
+  /** Phase 3 (PH3): where the most advanced side is in its movement. */
+  phase?: MovePhase;
 }
 
 export interface SessionResult {
@@ -237,6 +253,12 @@ const HIDDEN_GRACE_MS = 350;
 const HIDDEN_GRACE_FRAMES = 3;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
+/** Phase 3 (engineering): resting value window (TR2); feet averaged over the first/last part of a rep (D-MR-1 attempt 2). */
+const REST_WINDOW_MS = 1000;
+const FEET_END_MS = 300;
+/** PH3 live phase: a rise this large restarts "out"; no rise for this long means "peak". */
+const LIVE_RISE = 0.02;
+const LIVE_PEAK_MS = 200;
 
 interface FaultState {
   since: number | null;
@@ -255,6 +277,8 @@ interface SecondaryAcc {
 
 /** D-MR-1: midpoint of the ankles in the picture (x corrected for aspect) and the shoulders-to-ankles height. */
 function feetOf(f: PoseFrame): { x: number; y: number; h: number } | null {
+  // Attempt 2: only frames where both ankles are reliably seen (a guessed ankle can jump; SR1, SR4).
+  if (!reliable(f, [LM.leftAnkle, LM.rightAnkle])) return null;
   const la = f.image[LM.leftAnkle], ra = f.image[LM.rightAnkle], ls = f.image[LM.leftShoulder], rs = f.image[LM.rightShoulder];
   if (!la || !ra || !ls || !rs) return null;
   const a = f.aspect || 1;
@@ -296,9 +320,21 @@ class SideMachine {
   /** Lowest progress since the bottom of the current rep, and when (turning-point detection). */
   troughP = Infinity;
   troughT = 0;
-  /** D-MR-1: where the feet were when this rep started (picture, aspect-corrected), and whether they moved since. */
-  feet: { x: number; y: number; h: number } | null = null;
-  stepped = false;
+  /**
+   * D-MR-1 attempt 2: reliable feet positions during the rep (picture, aspect-corrected). A step is judged at the end of
+   * the rep: where the feet are now (last 300 ms) against where they were at its start (first 300 ms).
+   */
+  feetS: { t: number; x: number; y: number; h: number }[] = [];
+  /** Phase 3: this rep's frames (movement.ts), and the metric while resting before it. */
+  samples: RepSample[] = [];
+  restBuf: { t: number; v: number }[] = [];
+  restValue: number | null = null;
+  /** Live phase (PH3): the running top of the movement and when it last rose. */
+  livePhase: MovePhase = "rest";
+  topP = -Infinity;
+  topT = 0;
+  /** LR1: the other arm's movement while this (one-arm) set's arm rests. */
+  shadow: { startT: number; peakP: number } | null = null;
   readonly side: Side;
 
   constructor(side: Side) {
@@ -306,8 +342,9 @@ class SideMachine {
   }
 
   resetRep(): void {
-    this.feet = null;
-    this.stepped = false;
+    this.feetS = [];
+    this.samples = [];
+    this.topP = -Infinity;
     this.peakP = -Infinity;
     this.peakV = NaN;
     this.atPeakSince = null;
@@ -396,6 +433,9 @@ export class ExerciseTracker {
   private outSince: number | null = null;
   private hiddenSince: number | null = null;
   private hiddenFrames = 0;
+  /** Phase 3: best excursion per side so far (TR2), and the side of the last recorded rep (LR2). */
+  private bestExc = new Map<Side, number>();
+  private lastRepSide: Side | null = null;
 
   constructor(def: ExerciseDefinition, options: TrackerOptions = {}) {
     this.def = def;
@@ -613,6 +653,9 @@ export class ExerciseTracker {
     for (const m of this.machines) {
       m.phase = "rest";
       m.resetRep();
+      m.livePhase = "rest";
+      m.restBuf = [];
+      m.shadow = null;
       if (m.holdStart !== null) {
         if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
           this.closeHold(m, false);
@@ -652,7 +695,8 @@ export class ExerciseTracker {
       const st = m.faults.get(rule.id) ?? { since: null, frames: 0, active: false, lastCue: -Infinity };
       const applies = rule.phase === "any" || moving;
       let hit = false;
-      const seen = !rule.uses || hiddenLandmarks(f, rule.uses(side), 0.5).length === 0;
+      // CF2: a form check is judged only on frames where its landmarks are reliable (visibility and presence).
+      const seen = !rule.uses || reliable(f, rule.uses(side));
       if (m.phase === "active") {
         const c = m.checkSeenMs.get(rule.id) ?? [0, 0];
         c[seen ? 0 : 1] += dt;
@@ -745,25 +789,38 @@ export class ExerciseTracker {
     const exitP = r.exit + m.restP;
     const enterP = Math.max(r.enter, exitP + REST_HYSTERESIS);
     if (m.phase === "rest") {
+      // TR2: the person's own resting value, from the last REST_WINDOW_MS before a rep.
+      m.restBuf.push({ t, v });
+      while (m.restBuf.length && m.restBuf[0]!.t < t - REST_WINDOW_MS) m.restBuf.shift();
+      this.stepShadow(m, f, t, enterP, exitP, events);
       if (p >= enterP) {
         m.phase = "active";
         m.startT = t;
         m.resetRep();
-        if (r.plantedFeet) m.feet = feetOf(f);
+        m.shadow = null;
+        m.restValue = m.restBuf.length >= 3 ? medianOf(m.restBuf.map((x) => x.v)) : null;
+      } else {
+        m.livePhase = "rest";
       }
     }
-    if (m.phase === "active" && r.plantedFeet && m.feet && !m.stepped) {
-      // D-MR-1: the feet moved during the rep: a step, not a rep.
-      const now = feetOf(f);
-      if (now && Math.hypot(now.x - m.feet.x, now.y - m.feet.y) > r.plantedFeet * m.feet.h) m.stepped = true;
-    }
     if (m.phase === "active") {
+      m.samples.push(this.sampleOf(m, f, t, v, p));
+      if (r.plantedFeet) {
+        const ft = feetOf(f);
+        if (ft) m.feetS.push({ t, ...ft });
+      }
       if (p > m.peakP) {
         // A new top of the movement: the faults that matter are the ones present up here.
         if (p > m.peakP + PEAK_WINDOW) m.peakFaults.clear();
         m.peakP = p;
         m.peakV = v;
       }
+      // PH3: live phase. Out while the movement still goes further; peak once it stops for LIVE_PEAK_MS; return below the window.
+      if (p > m.topP + LIVE_RISE) {
+        m.topP = p;
+        m.topT = t;
+      }
+      m.livePhase = p < m.peakP - PEAK_WINDOW ? "return" : t - m.topT >= LIVE_PEAK_MS ? "peak" : m.livePhase === "return" ? "return" : "out";
       if (p >= m.peakP - PEAK_WINDOW) for (const id of m.activeFaultIds()) m.peakFaults.add(id);
       if (p >= r.full) {
         if (m.atPeakSince === null) m.atPeakSince = t;
@@ -778,19 +835,67 @@ export class ExerciseTracker {
         if (p < m.troughP) { m.troughP = p; m.troughT = t; }
         if (m.troughP <= r.exit + maxP && p >= m.troughP + REST_REVERSAL) {
           const top = m.troughT;
+          // The frames after the top belong to the next rep.
+          const nextSamples = m.samples.filter((x) => x.t >= top);
+          const nextFeet = m.feetS.filter((x) => x.t >= top);
+          m.samples = m.samples.filter((x) => x.t <= top);
           this.closeRep(m, top, events);
           m.phase = "active";
           m.startT = top;
           m.peakP = p;
           m.peakV = v;
-          if (r.plantedFeet) m.feet = feetOf(f);
+          m.samples = nextSamples;
+          m.feetS = nextFeet;
+          m.topP = p;
+          m.topT = t;
+          m.livePhase = "out";
           return;
         }
       }
       if (p <= exitP) {
         this.closeRep(m, t, events);
         m.phase = "rest";
+        m.livePhase = "rest";
+        m.restBuf = [];
       }
+    }
+  }
+
+  /** One frame of the rep for the analysis: counting landmarks reliable, and the per-side metric where it applies. */
+  private sampleOf(m: SideMachine, f: PoseFrame, t: number, v: number, p: number): RepSample {
+    // CF1 attempt 2: the landmarks the metric uses (the framing points include both sides, and the far side is always
+    // hidden in a side view).
+    const s: RepSample = { t, v, p, ok: reliable(f, this.def.required(this.sideFor(m, f))) };
+    const per = this.def.laterality === "bilateral" ? this.def.metric.perSide : this.def.metric.compute;
+    if (per) {
+      // LR1 attempt 2: a side counts only on frames where its own landmarks are reliable (a hidden far arm is guessed).
+      const at = (side: Side) => {
+        if (!reliable(f, this.def.required(side))) return null;
+        const x = per(f, side, { baseline: this.baseline.get(side) ?? this.baseline.get(m.side) ?? null });
+        return x !== null && x !== undefined && Number.isFinite(x) ? x : null;
+      };
+      s.left = at("left");
+      s.right = at("right");
+    }
+    return s;
+  }
+
+  /** LR1: for a one-arm set, the other arm making a rep-sized movement while this arm rests is reported (not counted). */
+  private stepShadow(m: SideMachine, f: PoseFrame, t: number, enterP: number, exitP: number, events: TrackerEvent[]): void {
+    if (this.def.laterality !== "unilateral") return;
+    const other: Side = m.side === "left" ? "right" : "left";
+    const ov = this.def.metric.compute(f, other, { baseline: this.baseline.get(m.side) ?? null });
+    if (ov === null || ov === undefined || !Number.isFinite(ov)) return;
+    const op = this.progressOf(ov);
+    if (!m.shadow) {
+      if (op >= enterP) m.shadow = { startT: t, peakP: op };
+      return;
+    }
+    m.shadow.peakP = Math.max(m.shadow.peakP, op);
+    if (op <= exitP) {
+      const r = this.repRule!;
+      if (m.shadow.peakP >= r.partial && t - m.shadow.startT >= r.minRepMs) events.push({ type: "wrong-side", expected: m.side, moved: other });
+      m.shadow = null;
     }
   }
 
@@ -798,8 +903,10 @@ export class ExerciseTracker {
   private closeRep(m: SideMachine, t: number, events: TrackerEvent[]): void {
     const r = this.repRule!;
     const dur = t - m.startT;
-    // D-MR-1: a movement during which the feet moved is not recorded at all.
-    if (dur >= r.minRepMs && m.peakP >= r.partial && !m.stepped) {
+    // D-MR-1 attempt 2: net feet travel between the start and the end of the rep, on reliable ankle frames only.
+    const feetTravel = r.plantedFeet ? this.feetTravel(m, t) : null;
+    const stepped = feetTravel !== null && feetTravel > r.plantedFeet;
+    if (dur >= r.minRepMs && m.peakP >= r.partial && !stepped) {
       const reachedFull = m.peakP >= r.full;
       const heldEnough = m.heldMs >= r.holdMs;
       // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,
@@ -812,9 +919,11 @@ export class ExerciseTracker {
       const full = reachedFull && heldEnough && !faulty;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
+      const side = this.def.laterality === "bilateral" ? null : m.side;
+      const unassessed = [...m.checkSeenMs].filter(([, [seen, unseen]]) => unseen > seen).map(([id]) => id);
       const rep: RepRecord = {
         index: this.reps.length + 1,
-        side: this.def.laterality === "bilateral" ? null : m.side,
+        side,
         startMs: m.startT,
         endMs: t,
         peak: m.peakV,
@@ -824,14 +933,75 @@ export class ExerciseTracker {
         faults: [...repFaults],
         quality: qualityOf(repFaults, this.def.faults, full),
         secondary,
-        unassessed: [...m.checkSeenMs].filter(([, [seen, unseen]]) => unseen > seen).map(([id]) => id),
+        unassessed,
       };
+      rep.analysis = this.analyse(m, rep, { reachedFull, heldEnough, feetTravel });
       this.reps.push(rep);
       if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
       if (full) events.push({ type: "rep", rep });
       else events.push({ type: "partial", rep, cue: reachedFull && !faulty ? HOLD_CUE : PARTIAL_CUE });
     }
     m.resetRep();
+  }
+
+  /** Net feet travel over the rep in body heights; null when the feet were not reliably seen at both ends. */
+  private feetTravel(m: SideMachine, t: number): number | null {
+    const a = m.feetS.filter((x) => x.t <= m.startT + FEET_END_MS);
+    const b = m.feetS.filter((x) => x.t >= t - FEET_END_MS && x.t <= t);
+    if (!a.length || !b.length) return null;
+    const h = medianOf(a.map((x) => x.h));
+    const dx = medianOf(b.map((x) => x.x)) - medianOf(a.map((x) => x.x));
+    const dy = medianOf(b.map((x) => x.y)) - medianOf(a.map((x) => x.y));
+    return Math.round((Math.hypot(dx, dy) / h) * 1000) / 1000;
+  }
+
+  /** Phase 3 per-rep analysis (movement.ts); counting is already decided. */
+  private analyse(m: SideMachine, rep: RepRecord, x: { reachedFull: boolean; heldEnough: boolean; feetTravel: number | null }): RepAnalysis {
+    const S = m.samples;
+    const side = rep.side ?? m.side;
+    const rest = m.restValue;
+    const excursion = rest === null ? null : Math.round(Math.abs(rep.peak - rest) * 10) / 10;
+    if (excursion !== null) this.bestExc.set(side, Math.max(this.bestExc.get(side) ?? 0, excursion));
+    const best = this.bestExc.get(side);
+    const a: RepAnalysis = {
+      movement: { depth: x.reachedFull && x.heldEnough ? "full" : "partial", reachedFull: x.reachedFull, heldEnough: x.heldEnough },
+      depth: Math.round(rep.progress * 1000) / 1000,
+      form: { faults: rep.faults, unassessed: rep.unassessed ?? [] },
+      counted: rep.full,
+      phases: phasesOf(S, rep.startMs, rep.endMs, rep.progress, PEAK_WINDOW),
+      trajectory: trajectoryOf(S, rep.startMs, rep.endMs),
+      rom: {
+        rest: rest === null ? null : Math.round(rest * 10) / 10,
+        excursion,
+        ofTarget: Math.round(rep.progress * 1000) / 1000,
+        ofSessionBest: excursion !== null && best ? Math.round((excursion / best) * 1000) / 1000 : null,
+      },
+      confidence: confidenceOf(S, rep.startMs, rep.endMs),
+    };
+    if (this.repRule!.plantedFeet) a.feetTravel = x.feetTravel;
+    const extreme = (k: "left" | "right") => {
+      const vs = S.map((s) => s[k]).filter((v): v is number => typeof v === "number");
+      if (!vs.length) return null;
+      return vs.reduce((b, v) => (this.progressOf(v) > this.progressOf(b) ? v : b));
+    };
+    const moved = (k: "left" | "right") => {
+      const vs = S.map((s) => s[k]).filter((v): v is number => typeof v === "number");
+      // An arm seen reliably on fewer than half of the rep's frames is not judged.
+      return vs.length >= S.length / 2 && vs.length ? Math.round(Math.max(...vs.map((v) => Math.abs(v - vs[0]!))) * 10) / 10 : null;
+    };
+    if (this.def.laterality === "bilateral") {
+      if (this.def.metric.perSide) a.sides = { left: extreme("left"), right: extreme("right") };
+    } else {
+      const exc = { left: moved("left"), right: moved("right") };
+      const more: Side | null = exc.left === null || exc.right === null ? null : exc.left >= exc.right ? "left" : "right";
+      // LR1: a mismatch is flagged for one-arm sets only; in alternating exercises each side has its own machine (and both
+      // arms may rise together), so the flag there is the repeat (LR2).
+      const mismatch = this.def.laterality === "unilateral" && more !== null && more !== side;
+      a.sideCheck = { expected: side, moved: more, excursion: exc, mismatch };
+      if (this.def.laterality === "alternating") a.sideCheck.sameAsPrevious = this.lastRepSide === side;
+    }
+    this.lastRepSide = side;
+    return a;
   }
 
   /** Larger progress = better, regardless of whether the metric rises or falls. */
@@ -904,11 +1074,17 @@ export class ExerciseTracker {
     const best: Partial<Record<Side, number>> = {};
     let progress = 0;
     let holdSeconds = 0;
+    let phase: MovePhase = "rest";
+    let phaseP = -Infinity;
     const active = new Map<string, FaultRule>();
     for (const m of this.machines) {
       values[m.side] = m.value;
       if (Number.isFinite(m.best)) best[m.side] = m.best;
       progress = Math.max(progress, m.progress);
+      if (m.phase === "active" && m.progress > phaseP) {
+        phaseP = m.progress;
+        phase = m.livePhase;
+      }
       holdSeconds = Math.max(holdSeconds, m.holdAccMs / 1000);
       for (const [id, st] of m.faults) {
         if (st.active) {
@@ -949,6 +1125,7 @@ export class ExerciseTracker {
       turn: this.turn,
       best,
       calibrationProgress,
+      phase,
     };
   }
 

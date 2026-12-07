@@ -403,6 +403,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               }
             }
             if (e.type === "placement" || e.type === "rep" || e.type === "partial") diagEvent(e.type, e.type === "placement" ? e.ok : e.rep.full);
+            // Phase 3: per-rep analysis (experimental engine) and wrong-arm movements, for replay and review (diagnostics only).
+            // (Events are typed by the Original engine; the experimental fields are read without changing its types.)
+            const x = e as unknown as { type: string; rep?: { index: number; side: string | null; startMs: number; endMs: number; analysis?: object } };
+            if ((x.type === "rep" || x.type === "partial") && x.rep?.analysis) diagEvent("rep-analysis", { index: x.rep.index, side: x.rep.side, start: x.rep.startMs, end: x.rep.endMs, ...x.rep.analysis });
+            if (x.type === "wrong-side") diagEvent("wrong-side", x);
             if (e.type === "placement") everPlacedRef.current ||= e.ok;
             if (e.type === "placement" && e.ok) setEverPlaced(true);
             // On screen: the same one line the voice says after a rep, never tips during it.

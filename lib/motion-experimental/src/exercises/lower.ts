@@ -70,6 +70,7 @@ export const squat: ExerciseDefinition = {
     label: "Knee flexion",
     unit: "deg",
     compute: (f) => mean(joint(f, "left", "Hip", "Knee", "Ankle"), joint(f, "right", "Hip", "Knee", "Ankle")),
+    perSide: (f, s) => joint(f, s, "Hip", "Knee", "Ankle"),
   },
   // restAdapt: a straight standing knee read 142-157 deg in 3D on real front-view squat videos
   // (Mendeley CC BY 4.0, CDC public domain), so without it reps stopped being counted (see RepRule).

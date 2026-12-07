@@ -8,3 +8,5 @@ export { EXERCISES, getExercise, REGION_LABELS } from "./exercises/index.ts";
 export { DEMOS, getDemo, samplePose, type DemoClip, type DemoJoint, type DemoKey, type DemoPose, type DemoSegment } from "./demos.ts";
 export { bodyPartNames, explainExercise, type ExerciseExplanation } from "./explain.ts";
 export { VoiceCoach, type CoachOptions, type Cue, type CueKind, type Sound } from "./coach.ts";
+export { framesFromReplayLog, replay, unpackDiagFrame, type ReplayLogV1, type ReplayResult } from "./replay.ts";
+export { confidenceOf, phasesOf, reliable, trajectoryOf, TRAJECTORY_POINTS, type MovePhase, type RepAnalysis, type RepSample } from "./movement.ts";
