@@ -1142,3 +1142,17 @@ every gap inside the owner's real squat sets (max 192 ms) and the 700 ms synthet
 | A4 | Synthetic: a rep interrupted by a >= 1 s gap is not completed; after the gap a rep counts only after the rest zone is seen; a 700 ms gap mid-rep is still counted (E2E1 unchanged) | SIMULATED |
 | A5 | Full check passes; Original unchanged | tests |
 | A6 | Physical retest: walking out and back, repeated: 0 reps (owner observes) | PHYSICAL |
+
+### A. Results (8 Dec 2026; two attempts, both reverted; evidence kept)
+Evidence: `D:/dev/scratch-p2/sprint/` (defectA_attempt1_tracker.ts, defectA_attempt2.patch, sprint-a.test.ts); replay
+tools in the research repository `experiments/sprint/`.
+| # | Attempt 1: gap between frames given to the tracker >= 1000 ms | Attempt 2: gap since the last countable frame >= 1000 ms |
+|---|---|---|
+| A1 | Partly met: Experimental re-entry reps 145.0 and 170.8 s removed; Original's run replayed through Experimental still counts 120.6 s (that path has no frame gap: legs out of view for 1-3.5 s while close to the phone, a one-frame jump to progress 1.0, then back in place) | Met: all three removed |
+| A2 | Met: every other replayed rep unchanged | Met |
+| A3 | Met: identical counting on every recording | NOT met: owner_0512_flexion 2 full + 1 partial -> 1 full + 0 partial (the arm landmarks leave view mid-raise for about 1.0 s including the 350 ms grace, so a real rep is abandoned) |
+| A4 | Met (8 synthetic tests; they fail without the change) | Met |
+| A5 | not run as a full check | Met (Original 40, Experimental 155, API 99, build) |
+Per the two-attempt rule the engine is back at the baseline; awaiting the owner's decision.
+Separate observation for the owner (not a criterion): replaying the Original sets through Experimental counts 11 (squat
+set, Original 8) and 14 (first run, Original 8); ground truth is the owner's count.
