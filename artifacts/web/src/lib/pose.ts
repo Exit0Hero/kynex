@@ -1,7 +1,7 @@
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
+import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
@@ -152,6 +152,7 @@ export function useCamera(
         setStatus("running");
         diagEvent("running", null);
         diagEvent("delegate", worker ? worker.backend : delegate);
+        diagCamera(media.getVideoTracks()[0], video, () => id === run.current);
         const meta = watchVideoFrames(video, () => id === run.current);
         type Source = "captureTime" | "receiveTime" | null;
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */

@@ -177,3 +177,42 @@ export function diagFrame(f: {
   });
   pendingTrk = null;
 }
+
+/** Camera settings worth comparing between sessions; device and group ids are deliberately left out. */
+const SETTING_KEYS = ["width", "height", "frameRate", "aspectRatio", "facingMode", "resizeMode", "zoom", "exposureMode", "exposureTime", "exposureCompensation", "iso", "whiteBalanceMode", "colorTemperature", "focusMode", "brightness", "contrast"] as const;
+
+/**
+ * Final sprint, Section 3 (diagnostics only): the camera track's actual settings at start and every 5 s ("camera" events;
+ * phones lower the frame rate and lengthen exposure in dim light), and the picture's mean brightness once a second from a
+ * 32 x 24 copy ("luma" events, 0-255). Lets session-to-session landmark noise be compared with frame rate and lighting.
+ * Nothing runs unless diagnostics are on.
+ */
+export function diagCamera(track: MediaStreamTrack | undefined, video: HTMLVideoElement, alive: () => boolean): void {
+  if (!diagOn || !track) return;
+  const settings = () => {
+    const s = (track.getSettings?.() ?? {}) as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const k of SETTING_KEYS) if (s[k] !== undefined) out[k] = s[k];
+    return out;
+  };
+  diagEvent("camera", settings());
+  let canvas: HTMLCanvasElement | null = null;
+  let n = 0;
+  const timer = setInterval(() => {
+    if (!alive() || track.readyState === "ended") return clearInterval(timer);
+    n++;
+    if (n % 5 === 0) diagEvent("camera", settings());
+    try {
+      canvas ??= Object.assign(document.createElement("canvas"), { width: 32, height: 24 });
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx || video.readyState < 2) return;
+      ctx.drawImage(video, 0, 0, 32, 24);
+      const px = ctx.getImageData(0, 0, 32, 24).data;
+      let sum = 0;
+      for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!;
+      diagEvent("luma", Math.round((sum / (px.length / 4)) * 10) / 10);
+    } catch {
+      /* the picture can't be read (e.g. not ready): skip this second */
+    }
+  }, 1000);
+}
