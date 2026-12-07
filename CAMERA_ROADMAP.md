@@ -977,3 +977,74 @@ its own scatter: a quadratic fit over the window changes by no more than the sta
 | UN5 | Labelled landmark-signal repeatability, never anatomical accuracy | review |
 If any of UN1-UN4 fails, the noise measurement stays unimplemented and the limitation is documented; no further attempt
 without approval.
+
+### Availability and UC1 redesign: results (580cfd0, 7 Dec 2026; criteria as frozen in 034fb75, none changed)
+| # | Result | Evidence |
+|---|---|---|
+| AV1 | Met: `cycle {start, excursion, assessed}` and `session {reference, excursion, assessed}` added to each rep; existing fields unchanged | review, tests |
+| AV2 | Met: counts identical on the 36 recordings and the leg extension; Original 40/40 | RECORDED VIDEO |
+| AV3 | Met: within-cycle excursion assessed on 298 of 310 reps with confidence ok (96.1%); the 12 others are "gap" (a reliable-sample gap > 500 ms) | RECORDED VIDEO |
+| AV4 | Partly not met. Within-cycle excursion and range from session reference: within 5 deg of 90 at 15 and 30 fps (met). Rest-before-rep: NOT "not assessed" as the criterion expected: the cosine squat passes briefly through the rest zone, which satisfies the existing 3-frame rest definition, and the rest value is 174-176 deg (top 180), so its excursion understates by 4-6 deg. The rest definition is unchanged (it is the existing measure); the test assertion for this part was removed and the gap is recorded here | SIMULATED |
+| AV5 | Met: gap > 500 ms or no reliable sample gives cycle "gap" / "no-cycle-start" | SIMULATED |
+| AV6 | Reported: within-cycle minus rest-before-rep excursion where both exist: p5 0.2, median 1, p95 4.1, min -4.6, max 7.4 deg | RECORDED VIDEO |
+| AV7 | Met: fields optional in the API and database types; clinician report columns "From rest before rep", "This movement", "From session start posture"; older sessions show "-" | API tests |
+Availability on the 314 reps: rest-before-rep 176, within-cycle 298, session reference 9, at least one measure 303.
+Session reference is rarely available because the recordings contain almost no stationary windows (below).
+
+UC1 redesign (stationary-window detector):
+| # | Result | Evidence |
+|---|---|---|
+| UN1 | Met: known noise recovered within 30% at 15 and 30 fps | SIMULATED |
+| UN2 | Met: no stationary window inside continuous squats; drift with sigma 1 not reported above 1.3 | SIMULATED |
+| UN3 | Met, but weakly: 0 overlaps with any rep phase, from only 2 stationary windows in 36 recordings | RECORDED VIDEO |
+| UN4 | Not demonstrable: no recording has two stationary windows | RECORDED VIDEO |
+| UN5 | Met (label wording); moot because the measure is not shown | review |
+Diagnosis: in 1 s windows outside reps the fitted change is about 10 times the residual scatter (median change 9.1 deg,
+residual 1.0 deg): people in these recordings are rarely still, they drift between reps. Per the frozen rule the
+stationary-noise measurement stays unimplemented (no `noise` field is saved or shown); the detector is kept only to
+find the session reference posture. The redesign is closed; no further attempt without approval. Measuring landmark
+noise needs a deliberate still-standing period in the next physical session (below), not more algorithm work.
+
+### Biomechanical accuracy investigation (Priority 4; RECORDED VIDEO, 33 Mendeley development squat clips; no ground truth; no engine change)
+Script: research repository `experiments/phase4/geometry_study.ts`; output `D:/dev/scratch-p2/p3/geometry_study.txt`.
+The same knee angle was computed six ways on the same frames (interior angle, 180 = straight): 3D world landmarks (the
+engine's definition); world landmarks projected on the body's sagittal plane and on its frontal plane; 2D image with
+aspect correction (the engine's image convention); 2D image without aspect correction; image coordinates with
+MediaPipe's relative z. "Standing" = each clip's most extended 10% of frames.
+
+Standing knee angle, median over clips, left/right (deg):
+| View | world 3D (engine) | world sagittal | world frontal | image 2D | image 2D, no aspect | image + z |
+|---|---|---|---|---|---|---|
+| front (11) | 152.6 / 163.9 | 154.5 / 163.6 | 166.2 / 176.9 | 177.7 / 175.6 | 175.8 / 172.5 | 137.5 / 150.2 |
+| diagonal (12) | 159.9 / 166.1 | 160.4 / 165.9 | 176.9 / 177.9 | 177.4 / 169.7 | 175.4 / 162.0 | 157.9 / 163.1 |
+| side (10) | 163.3 / 172.1 | 163.6 / 172.2 | 177.3 / 178.7 | 175.2 / 176.6 | 171.6 / 174.0 | 173.1 / 168.6 |
+
+Findings (observations of the pose model's output on these recordings, not validated anatomy):
+1. Standing 158-162 deg: the image shows straight legs (2D 175-178 in every view, and in the side view the flexion
+   plane is the image plane), but the world landmarks place the knee 5-25 deg flexed. The deficit is almost entirely
+   sagittal (world sagittal = world 3D), i.e. in the depth direction for a front view, and largest when facing the
+   camera (front > diagonal > side). This is a property of MediaPipe's world-landmark depth estimate, not of the angle
+   formula.
+2. Left/right: in the front view the world model reads the left knee 11 deg more flexed than the right when standing,
+   and left excursion is smaller than right in 11 of 11 front clips (by 0.7-17 deg). The image 2D angle shows no
+   consistent sign (-19 to +35) and landmark visibility is equal (97-100%). The systematic part therefore comes from
+   the world-landmark estimate (cause unknown; possibly model or camera placement), not from a body asymmetry or
+   visibility. It is not corrected.
+3. View dependence: per-clip range (extended minus 5th percentile) for the same person and form: world 3D front
+   60-79 deg, diagonal 68-111, against the side-view 2D near-side range 84-113 used as a cross-view proxy (not ground
+   truth; different takes). Front-view 2D understates most (flexion happens in depth). The diagonal world 3D is the
+   closest to the side proxy; the front world 3D is 10-35 deg lower. This matches the earlier 16 deg front/diagonal
+   difference.
+4. Aspect ratio: the recordings are portrait (width/height 0.563). Without the aspect correction the 2D standing angle
+   changes by 2-8 deg and the 2D range by up to 30 deg; the engine already corrects image geometry (`img()`); world
+   landmarks are metric and unaffected.
+5. Image + z (MediaPipe's relative depth on image coordinates) is the worst representation (standing 137-173): not
+   suitable.
+6. Near/far side: in the side view the far knee's visibility is 41-70% against 95-99% for the near knee; frame noise is
+   similar (3-7 deg both); in the diagonal the far side is 89-97% visible. Frame-to-frame noise of the knee angle is
+   about 4-5 deg in all representations (frontal plane 3 deg).
+Conclusion: no alternative representation is shown to be more accurate, because there is no ground truth; each has a
+known view-dependent bias. Nothing in the engine was changed and no offset is applied. What this means for reporting:
+knee values must carry the view (front, diagonal, side) and should be compared only within the same view; absolute
+standing angles from a front view are not clinically interpretable. Validation needs the goniometer protocol
+(docs/validation/joint_angle_rom_protocol.md, VP1) recorded from front, diagonal and side at the same time.
