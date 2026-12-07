@@ -5,8 +5,9 @@ import type { FromWorker, ToWorker } from "./pose.worker.ts";
  * Fix 2.5: main-thread side of the pose worker. One shared worker (the model loads once per page). At most one frame is
  * in flight: while `busy`, the caller keeps only the newest camera frame (one slot) and sends it when free; nothing else queues and no frame is analysed twice.
  * Start-up order: GPU worker, then CPU worker, then null (the caller keeps the main-thread model).
- * Test switch (test accounts' devices only, never needed by patients): localStorage "kynex-pose-worker" =
- * "off" | "fail-init" | "fail-after:<frames>".
+ * Off by default (owner's decision, 7 Dec 2026: the worker did not pass W4-W6 on the phone; CAMERA_ROADMAP.md). Test
+ * switch (test accounts' devices only, never needed by patients): localStorage "kynex-pose-worker" =
+ * "on" | "fail-init" | "fail-after:<frames>"; anything else (or nothing) keeps the model on the main thread.
  */
 export type WorkerBackend = "worker-gpu" | "worker-cpu";
 
@@ -130,7 +131,8 @@ export function poseWorker(): Promise<PoseWorker | null> {
   if (releaseTimer !== null) clearTimeout(releaseTimer);
   releaseTimer = null;
   const sw = testSwitch();
-  if (sw === "off" || typeof Worker === "undefined" || !("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return Promise.resolve(null);
+  const wanted = sw === "on" || sw.startsWith("fail-");
+  if (!wanted || typeof Worker === "undefined" || !("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return Promise.resolve(null);
   shared ??= (async () => {
     if (typeof OffscreenCanvas !== "undefined") {
       const gpu = await startWorker("GPU", sw);
