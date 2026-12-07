@@ -778,7 +778,7 @@ re-detection. Criteria are frozen here before measuring; no fix is planned until
   near 1 s would point to those paths, not to frame processing.
 - Before the session: the owner describes when the delay is seen (start of a set, after stepping out, or all the time).
 
-### Next combined session (when the owner is available; diagnostics on, full frames saved)
+### Next combined session (superseded by the consolidated plan in Phase 4 step 2 below)
 1. Latency measurement above.
 2. MR4: walk in, step toward and away, turn: expected 0 reps.
 3. Squat 8 front, 8 at about 45 deg (D-FORM-1 physical check: no trunk-lean cue from the angle alone), owner counts.
@@ -1072,3 +1072,51 @@ Side-bend findings:
    same family of view limitation as the oblique side-lean issue (held back, 6f80fdf). Recorded, not changed.
 4. Within-cycle excursion is assessed on every confidence-ok rep; rest-before-rep is missing only on each clip's first
    rep.
+
+### Integrated product verification (Priority 6; running app, throwaway database, fictional accounts; SIMULATED frames)
+Throwaway server on port 3001 with its own database directory (`D:/dev/tmp/e2e-p6-2026-12-07`) and a throwaway demo
+password; the development server and Patient One's data were not touched. Three sessions saved for the fictional
+account patient2 through the real API (script `D:/dev/scratch-p2/p6/seed_sessions.mts`): A, current format from
+synthetic continuous then paused squats with a 700 ms tracking gap; B, the Phase 4 step-1 format (no cycle/session);
+C, Original engine reps (no analysis).
+| Check | Result |
+|---|---|
+| Experimental measurements saved and displayed (doctor, A) | Met: section present, collapsed, labelled "not clinically validated"; the three range columns filled (rest 90 / 84.9, this movement 90, session start 90); the gap rep shows "not assessed (low confidence)" in every measure |
+| Historical compatibility (doctor, B) | Met: "This movement" and "From session start posture" show "-" (saved before the measure existed); other values unchanged |
+| Original sessions unaffected (doctor, C) | Met: no experimental section; counts, range and replay as before |
+| Patient-facing screens (patient2) | Met: home, Progress, the session list and an attempt to open the doctor report route show no experimental wording or values. Reaching them needed patient2's onboarding: consent was ticked in the browser and the profile saved through the API for this fictional account on the throwaway database only. No real person's consent was given, and Patient One must still do their own onboarding |
+| Missing or uncertain values | Met as above. Observation for the clinician-report review: on the gap rep the left/right note still reads "within measurement uncertainty", because symmetry compares both knees on the same observed frames (assessed ok by design) while range and timing are not assessed. This is not changed; it is a wording question for QI Spine |
+| AV4 limitation visible in the app | The rest-before-rep column shows 84.9 deg on continuous reps where this movement shows 90: the documented understatement |
+Graceful stop through `dev-stop.mjs` released the directory and the port both times; the throwaway database is left in
+place (not used by anything).
+
+### Consolidated plan for the next physical session (Priority 7; owner present; PHYSICAL; nothing starts without the owner)
+The phone camera is only used when the owner starts it. Kynex diagnostics on, full frames saved; the external
+high-speed video stays with the owner. The owner counts each set and says the count aloud; counts are recorded as the
+owner's, never inferred from the app. Original and Experimental in the same order for every comparison. Criteria are
+the frozen ones referenced; nothing here changes them.
+0. Before starting (owner): Patient One onboarding and consent on the phone, done by the owner; the development server
+   with the fresh database and the HTTPS relay running; disk space checked; phone battery and temperature noted.
+1. Motion-to-display latency: the focused protocol above (external camera >= 120 fps; arm drop, clap, start-up,
+   re-detection; about 10 each; median and range per type and engine).
+2. Skeleton stability and stationary noise: 20 s standing still facing the camera, then 20 s at about 45 deg, then 20 s
+   side-on (arms relaxed). Gives the still periods the recordings lack (UN4), so landmark noise can be described,
+   labelled as landmark-signal repeatability only. Analysis offline; no app change in the session.
+3. Tracking recovery: step fully out of the picture and back, 5 times; partly out (to the side, then too close), 3 times
+   each. Recovery time from the diagnostics and from the external video.
+4. Stepping and unrelated movement: walk in, step toward and away, turn, pick something up: expected 0 reps (MR4). Then
+   one squat set with a deliberate step, stepping test switch on (SR1 behaviour on the phone; SR1 stays not met).
+5. Diagonal squat: 8 at about 45 deg and 8 front (D-FORM-1 physical check: no trunk-lean cue from the angle alone;
+   front versus diagonal range difference observed, not corrected).
+6. Continuous reps: 8 squats with no pause at the top, then 8 with a 2 s pause (AV: within-cycle excursion and the
+   rest-before-rep understatement on a real person).
+7. Shoulder flexion 8 per side and abduction 8 per arm, one deliberate same-arm repeat (LR2 on the phone).
+8. Side-on squat with the feet below the picture (G11b framing line and speech).
+9. Clinician report: opened by the owner (doctor account) after the session. Check that the experimental section is
+   collapsed and labelled, that the three range columns and "not assessed" reasons make sense to a clinician, and note
+   the symmetry wording question. Patient screens checked for no experimental content.
+10. Optional, if QI Spine agrees and a goniometer and assessor are available: one VP1 trial (front, diagonal and side
+   recorded together), to start the independent validation; otherwise VP1 stays a draft.
+Afterwards: each set replayed through both engines; results labelled PHYSICAL; anything compared with the owner's
+counts reported with those counts. Open items it can close or inform: physical latency, skeleton stability, UN4, P3-1
+(reproduction attempt), LR2, D-FORM-1 physical check. It cannot close P3-2 (QI Spine) or SR1 (independent review).
