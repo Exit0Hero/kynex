@@ -1120,3 +1120,25 @@ the frozen ones referenced; nothing here changes them.
 Afterwards: each set replayed through both engines; results labelled PHYSICAL; anything compared with the owner's
 counts reported with those counts. Open items it can close or inform: physical latency, skeleton stability, UN4, P3-1
 (reproduction attempt), LR2, D-FORM-1 physical check. It cannot close P3-2 (QI Spine) or SR1 (independent review).
+
+## Camera sprint (8 Dec 2026; baseline d503aa1, tag sprint-baseline-d503aa1; experimental engine only)
+Physical baseline: owner's phone, Original then Experimental, same place (diagnostics in `D:/dev/scratch-p2/sprint/`).
+Owner's own counts and observations are supplied separately and are the only ground truth for real reps.
+
+### A. False reps after tracking loss: cause and frozen criteria (before implementation)
+Cause (PHYSICAL diagnostics, replay reproduces the live result exactly): the app passes only frames with a pose to the
+tracker, so a tracking gap is invisible to it. The rep state carries across the gap; on re-entry the first frames read
+progress 1.00 (partial landmarks), then fall to rest, and the tracker closes a full rep (Experimental 145.0 s and
+170.8 s; the same pattern in Original's run at 120.6 s).
+Change (one attempt): a gap of at least TRACKING_GAP_MS = 1000 ms between frames given to the tracker abandons any rep
+under way (no rep, no partial) and requires an observed rest-zone frame before the next rep can start. 1000 ms: above
+every gap inside the owner's real squat sets (max 192 ms) and the 700 ms synthetic gap of E2E1; below the app's 1.5 s
+"lost" line. An engineering timing value, not a clinical threshold. Placement and framing rules unchanged.
+| # | Criterion | Evidence |
+|---|---|---|
+| A1 | Replay of the owner's phone runs: the Experimental re-entry reps at 145.0 and 170.8 s are not counted; Original's run replayed through Experimental: no rep at 120.6 s | PHYSICAL replay |
+| A2 | Experimental squat set: still 8 full (the live count; owner's count to confirm); every other replayed rep unchanged unless it starts within 1 s after a gap >= 1000 ms (each listed) | PHYSICAL replay |
+| A3 | 36 regression recordings and the leg extension: identical counting; check_analysis passes | RECORDED VIDEO |
+| A4 | Synthetic: a rep interrupted by a >= 1 s gap is not completed; after the gap a rep counts only after the rest zone is seen; a 700 ms gap mid-rep is still counted (E2E1 unchanged) | SIMULATED |
+| A5 | Full check passes; Original unchanged | tests |
+| A6 | Physical retest: walking out and back, repeated: 0 reps (owner observes) | PHYSICAL |
