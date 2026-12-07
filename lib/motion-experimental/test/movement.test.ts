@@ -204,3 +204,28 @@ test("LR2: alternating arms R, R, L: the second rep is flagged as the same side 
   assert.deepEqual(reps.map((r) => r.analysis!.sideCheck!.sameAsPrevious), [false, true, false]);
   assert.deepEqual(counts(reps), { full: 3, partial: 0 });
 });
+
+/* ------------------------------ D-FORM-1: trunk side lean and the camera angle ------------------------------ */
+
+for (const fps of [30, 15]) {
+  test(`DFM4: a real side lean seen from the front is a fault; a forward lean seen from 35 deg is not judged (${fps} fps)`, async () => {
+    const { trunkLean } = await import("../src/exercises/helpers.ts");
+    const flex = (t: number) => (t < 1500 ? 0 : wave((t - 1500) % 2500, 0, 90, 2500));
+    const sq = (o: (k: number) => object) => run(1500 + 2500 * 4, (t) => ({ kneeFlex: flex(t), ...o(flex(t)) }), fps);
+    const lean = (r: RepRecord) => r.faults.includes("trunk-side-lean");
+    const unassessed = (r: RepRecord) => (r.unassessed ?? []).includes("trunk-side-lean");
+    // (a) control: 15 deg sideways lean (limit 12) while bent, facing the camera.
+    const a = feed("squat", sq((k) => ({ trunkSide: k > 20 ? 15 : 0 }))).reps;
+    assert.ok(a.length >= 3 && a.every(lean), `side lean: ${JSON.stringify(a.map((r) => r.faults))}`);
+    // (b) 40 deg forward lean, facing the camera: no fault, assessed.
+    const b = feed("squat", sq((k) => ({ trunkFwd: (40 * k) / 90 }))).reps;
+    assert.ok(b.length >= 3 && b.every((r) => !lean(r) && !unassessed(r)), JSON.stringify(b.map((r) => [r.faults, r.unassessed])));
+    // (c) the same forward lean seen with the body turned 35 deg: the picture shows a lean over the limit...
+    const c = sq((k) => ({ trunkFwd: (40 * k) / 90, turn: 35 }));
+    const deepest = c.reduce((x, f) => (Math.abs(trunkLean(f)) > Math.abs(trunkLean(x)) ? f : x));
+    assert.ok(Math.abs(trunkLean(deepest)) > 12, `picture lean ${trunkLean(deepest).toFixed(1)}: the case shows the defect`);
+    // ...but the check is not judged there: no fault, reported unassessed, reps counted as before for an unassessed check.
+    const cr = feed("squat", c).reps;
+    assert.ok(cr.length >= 3 && cr.every((r) => !lean(r) && unassessed(r) && r.full), JSON.stringify(cr.map((r) => [r.full, r.faults, r.unassessed])));
+  });
+}

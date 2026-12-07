@@ -701,7 +701,8 @@ export class ExerciseTracker {
       const applies = rule.phase === "any" || moving;
       let hit = false;
       // CF2: a form check is judged only on frames where its landmarks are reliable (visibility and presence).
-      const seen = !rule.uses || reliable(f, rule.uses(side));
+      // D-FORM-1: or where the camera view does not allow the check (rule.assessable).
+      const seen = (!rule.uses || reliable(f, rule.uses(side))) && (rule.assessable?.(f, side) ?? true);
       if (m.phase === "active") {
         const c = m.checkSeenMs.get(rule.id) ?? [0, 0];
         c[seen ? 0 : 1] += dt;

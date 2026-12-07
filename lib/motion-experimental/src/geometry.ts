@@ -178,3 +178,30 @@ export function nearSide(f: PoseFrame): Side {
 }
 
 export const finite = (n: number): number | null => (Number.isFinite(n) ? n : null);
+
+/**
+ * D-FORM-1: forward lean of the trunk (hips to shoulders) in body coordinates, degrees (0 = upright), from the 3D world
+ * landmarks; null when the hips are not seen. Body axes: lateral = right hip to left hip, levelled; up = world -y.
+ */
+export function trunkForward3D(f: PoseFrame): number | null {
+  const lh = f.world[LM.leftHip], rh = f.world[LM.rightHip], ls = f.world[LM.leftShoulder], rs = f.world[LM.rightShoulder];
+  if (!lh || !rh || !ls || !rs || visibility(f, [LM.leftHip, LM.rightHip, LM.leftShoulder, LM.rightShoulder]) < 0.5) return null;
+  const lx = lh.x - rh.x, lz = lh.z - rh.z;
+  const n = Math.hypot(lx, lz);
+  if (!(n > 0)) return null;
+  // Forward = perpendicular to the levelled lateral axis in the horizontal plane (sign does not matter: absolute angle).
+  const fx = -lz / n, fz = lx / n;
+  const tx = (ls.x + rs.x - lh.x - rh.x) / 2, ty = (ls.y + rs.y - lh.y - rh.y) / 2, tz = (ls.z + rs.z - lh.z - rh.z) / 2;
+  return Math.abs(Math.atan2(tx * fx + tz * fz, -ty)) * RAD;
+}
+
+/**
+ * D-FORM-1: the sideways tilt (degrees) a picture-plane trunk measure can show only because the camera sees a forward
+ * lean from an angle: atan(tan(forward lean) x sin(body turn)). 0 when facing the camera; null when unknown.
+ */
+export function leanProjectionError(f: PoseFrame): number | null {
+  const turn = bodyTurn(f);
+  const fwd = trunkForward3D(f);
+  if (turn === null || fwd === null) return null;
+  return Math.abs(Math.atan(Math.tan(Math.min(fwd, 85) / RAD) * Math.sin(turn / RAD))) * RAD;
+}

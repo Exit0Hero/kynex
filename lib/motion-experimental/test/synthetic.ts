@@ -21,6 +21,9 @@ export interface PoseParams {
   headYaw?: number;
   /** Whole-body turn about the vertical axis, degrees (90 = side-on to the camera). */
   turn?: number;
+  /** Trunk (head, shoulders, arms) leaning about the hips: forward toward the camera, and sideways to the person's left. */
+  trunkFwd?: number;
+  trunkSide?: number;
 }
 
 function p(x: number, y: number, z = 0): Point3 {
@@ -86,6 +89,21 @@ export function makeFrame(t: number, o: PoseParams = {}): PoseFrame {
   w[LM.rightEar] = p(-0.08 * Math.cos(yaw), headY - 0.02, -0.08 * Math.sin(yaw));
   w[LM.leftEye] = p(0.03, headY - 0.03, -0.08);
   w[LM.rightEye] = p(-0.03, headY - 0.03, -0.08);
+
+  // Trunk lean about the hip midpoint (upper-body landmarks 0-22): forward = toward the camera (-z), side = +x.
+  if (o.trunkFwd || o.trunkSide) {
+    const hy = (w[LM.leftHip]!.y + w[LM.rightHip]!.y) / 2;
+    const a = (o.trunkFwd ?? 0) * RAD, b = (o.trunkSide ?? 0) * RAD;
+    for (let i = 0; i <= 22; i++) {
+      const q = w[i]!;
+      const dy = q.y - hy;
+      // Forward: rotation in the y-z plane (up = -y, so the shoulders move to -z, toward the camera).
+      const y1 = dy * Math.cos(a) - q.z * Math.sin(a), z1 = q.z * Math.cos(a) + dy * Math.sin(a);
+      // Sideways: rotation in the x-y plane (the shoulders move to +x).
+      const x2 = q.x * Math.cos(b) - y1 * Math.sin(b), y2 = q.x * Math.sin(b) + y1 * Math.cos(b);
+      w[i] = { ...q, x: x2, y: y2 + hy, z: z1 };
+    }
+  }
 
   // Whole-body turn about the vertical axis.
   if (o.turn) {

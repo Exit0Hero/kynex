@@ -145,6 +145,12 @@ export interface FaultRule {
    */
   uses?: (side: Side) => number[];
   /**
+   * D-FORM-1: whether this frame's camera view allows the check at all (e.g. a picture-plane measure seen from an angle).
+   * A frame where it does not is treated like one where the landmarks are hidden: not judged, and counted toward
+   * "unassessed" (FA1). Absent = always assessable.
+   */
+  assessable?: (f: PoseFrame, side: Side) => boolean;
+  /**
    * Optional: judge the fault as a CHANGE from the person's own resting value instead of a
    * fixed limit, so the camera angle and body shape don't matter (e.g. heel height). The
    * fault is hit when `measure` rises more than `rise` above its median over the last

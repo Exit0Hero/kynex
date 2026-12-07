@@ -1,4 +1,4 @@
-import { angle3, facing, finite, fromVertical, img, imgS, mid2, mid3, signedLean, tilt, wld, wldS } from "../geometry.ts";
+import { angle3, facing, finite, fromVertical, img, imgS, leanProjectionError, mid2, mid3, signedLean, tilt, wld, wldS } from "../geometry.ts";
 import { idx, LM, otherSide, type Side, type SidedJoint } from "../landmarks.ts";
 import type { FaultRule, LocalisedText, PoseFrame } from "../types.ts";
 
@@ -119,6 +119,9 @@ export const trunkSideLean = (maxDeg = 10): FaultRule => ({
   severity: "minor",
   phase: "active",
   test: (f) => Math.abs(trunkLean(f)) > maxDeg,
+  // D-FORM-1: measured in the picture, so not judged where the camera angle alone could show half the limit as a lean
+  // (a forward lean seen from the side of the front). Engineering limit; the clinical limit maxDeg is unchanged.
+  assessable: (f) => (leanProjectionError(f) ?? 0) < maxDeg / 2,
 });
 
 export const leaningBack = (maxDeg = 12): FaultRule => ({
