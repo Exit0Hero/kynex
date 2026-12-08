@@ -254,11 +254,23 @@ export function useCamera(
           // Worker remains opt-in; the main-thread path is unchanged.
           const send = (w: PoseWorker, capture: number | null, source: Source) => {
             const t0 = performance.now();
-            w.infer(video, t0).then(
+            const activeRegion = experimental ? regionExercise.current : null;
+            let frozen: HTMLCanvasElement | null = null;
+            let specialist: RegionalLive | null = null;
+            if (activeRegion) {
+              try { regional.current ??= new RegionalLive(activeRegion.startsWith("neck-") || activeRegion === "chin-tuck" || activeRegion === "shoulder-shrug", activeRegion); specialist = regional.current; frozen = specialist.capture(video, t0); }
+              catch { regional.current?.stop(video); regional.current = null; specialist = null; }
+            }
+            w.infer(video, t0, frozen ?? undefined).then(
               ({ candidates, inferMs }) => {
                 if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
                 try {
-                  deliver(subject.select(candidates), t0, inferMs, capture, source);
+                  const raw = subject.select(candidates);
+                  if (activeRegion && specialist && specialist === regional.current) {
+                    try { specialist.publish(video, raw, activeRegion, frozen); }
+                    catch { specialist.stop(video); regional.current = null; }
+                  }
+                  deliver(raw, t0, inferMs, capture, source);
                 } catch (e) {
                   fail(e);
                   return;
@@ -271,7 +283,7 @@ export function useCamera(
                 discardPoseWorker(w);
                 if (id !== run.current) return;
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-                try { deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
+                try { if (activeRegion && specialist && specialist === regional.current) specialist.publish(video, null, activeRegion, null); deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
                 void loadLandmarker().then(
                   (mdl) => {
                     if (id !== run.current) return;
