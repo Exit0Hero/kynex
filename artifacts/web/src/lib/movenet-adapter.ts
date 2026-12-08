@@ -1,5 +1,6 @@
 import type { Point } from "./regional-core.ts";
-export type SecondaryKind="lite"|"heavy"|"lightning"|"thunder";
+export type SecondaryKind="lite"|"heavy"|"lightning"|"thunder"|"rtmpose"|"rtmw";
+export const isRTM=(kind:SecondaryKind):kind is "rtmpose"|"rtmw"=>kind==="rtmpose"||kind==="rtmw";
 export const isIndependentPose=(kind:SecondaryKind)=>kind==="lightning"||kind==="thunder";
 // COCO 17 -> MediaPipe 33. Unsupported landmarks remain explicitly unavailable.
 export const COCO_TO_MEDIAPIPE=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28] as const;
@@ -33,22 +34,29 @@ export class SecondarySchedule{
   private lastThunder=-Infinity;
   private heavyDue=false;
   private lastHeavy=-Infinity;
+  private lastRTM=-Infinity;
+  private lastWhole=-Infinity;
+  private wholeDue=false;
   choose(available:readonly SecondaryKind[],t:number):SecondaryKind|null{
     let kind:SecondaryKind|null=null;
     const heavy=this.heavyDue;this.heavyDue=false; // escalation is consumed, never queued across a cooldown
     if(heavy&&available.includes("heavy")&&t-this.lastHeavy>=30000){kind="heavy";this.lastHeavy=t;}
     else if(this.thunderDue&&available.includes("thunder")&&t-this.lastThunder>=10000){kind="thunder";this.thunderDue=false;this.lastThunder=t;}
+    else if(this.wholeDue&&available.includes("rtmw")&&t-this.lastWhole>=30000){kind="rtmw";this.wholeDue=false;this.lastWhole=t;}
+    else if(available.includes("rtmpose")&&t-this.lastRTM>=8000){kind="rtmpose";this.lastRTM=t;}
     else if(available.includes("lightning")&&this.last!=="lightning")kind="lightning";
     else if(available.includes("lite"))kind="lite";
     else if(available.includes("lightning"))kind="lightning";
     else if(available.includes("thunder"))kind="thunder";
+    else if(available.includes("rtmw")&&t-this.lastWhole>=30000){kind="rtmw";this.lastWhole=t;}
     this.last=kind;return kind;
   }
   observe(kind:SecondaryKind,compared:number,disagreed:number){
     if(compared<4||disagreed/compared<.25)return;
     if(kind==="lightning")this.thunderDue=true;
     if(kind==="thunder")this.heavyDue=true;
+    if(kind==="rtmpose")this.wholeDue=true;
   }
-  clearEvidence(){this.thunderDue=false;this.heavyDue=false;}
-  reset(){this.last=null;this.thunderDue=false;this.lastThunder=-Infinity;this.heavyDue=false;this.lastHeavy=-Infinity;}
+  clearEvidence(){this.thunderDue=false;this.heavyDue=false;this.wholeDue=false;}
+  reset(){this.last=null;this.thunderDue=false;this.lastThunder=-Infinity;this.heavyDue=false;this.lastHeavy=-Infinity;this.lastRTM=-Infinity;this.lastWhole=-Infinity;this.wholeDue=false;}
 }
