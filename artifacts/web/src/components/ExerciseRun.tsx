@@ -499,7 +499,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, endSet, facing, perSet, routed, anatomyDiagnostic],
   );
-  const camera = useCamera(onFrame, engine);
+  const camera = useCamera(onFrame, engine, routed && anatomyDiagnostic ? def.id : null);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
 
   // Start: camera on, recording, first set.

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
+import { RegionalLive, drawRegional } from "./regional-live.ts";
 import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
@@ -44,12 +45,12 @@ function loadLandmarker(): Promise<PoseLandmarker> {
 
 let lastTs = 0;
 
-function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): PoseFrame | null {
+function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, source?: HTMLCanvasElement): PoseFrame | null {
   const ts = Math.max(performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
   lastTs = ts;
   let frame: PoseFrame | null = null;
   const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
-  model.detectForVideo(video, ts, (res) => {
+  model.detectForVideo(source ?? video, ts, (res) => {
     const image = res.landmarks[0];
     const world = res.worldLandmarks[0];
     if (!image || !world) return;
@@ -81,6 +82,7 @@ export function useCamera(
     workerInference?: boolean;
     choice?: string;
   },
+  regionalExercise: string | null = null,
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
@@ -94,6 +96,9 @@ export function useCamera(
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
   const monitorCleanup = useRef<(() => void) | null>(null);
+  const regional = useRef<RegionalLive | null>(null);
+  const regionExercise = useRef(regionalExercise);
+  useEffect(() => { regionExercise.current = regionalExercise; regional.current?.stop(videoRef.current); regional.current = null; }, [regionalExercise]);
 
   useEffect(() => {
     onFrameRef.current = onFrame;
@@ -101,6 +106,8 @@ export function useCamera(
 
   const stop = useCallback(() => {
     run.current++;
+    regional.current?.stop(videoRef.current);
+    regional.current = null;
     monitorCleanup.current?.();
     monitorCleanup.current = null;
     if (raf.current !== null) cancelAnimationFrame(raf.current);
@@ -212,8 +219,19 @@ export function useCamera(
           try {
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
-            const raw = detect(model, video, t0);
-            deliver(raw, t0, performance.now() - t0, capture, captureSource);
+            const activeRegion = experimental ? regionExercise.current : null;
+            let source: HTMLCanvasElement | null = null;
+            if (activeRegion) {
+              try { regional.current ??= new RegionalLive(activeRegion.startsWith("neck-") || activeRegion === "chin-tuck" || activeRegion === "shoulder-shrug"); source = regional.current.capture(video, t0); }
+              catch { regional.current?.stop(video); regional.current = null; }
+            }
+            const raw = detect(model, video, t0, source ?? undefined);
+            const inferMs = performance.now() - t0;
+            if (activeRegion && regional.current) {
+              try { regional.current.publish(video, raw, activeRegion, source); }
+              catch { regional.current.stop(video); regional.current = null; }
+            }
+            deliver(raw, t0, inferMs, capture, captureSource);
             return true;
           } catch (e) {
             fail(e);
@@ -362,6 +380,7 @@ export function drawPose(
   if (!frame) return;
   if (o.anatomyDiagnostic) {
     drawAnatomyOverlay(ctx, frame, w, h, vw, vh, o.mirror);
+    try { drawRegional(ctx, video, w, h, vw, vh, o.mirror); } catch { /* research overlay must not interrupt a session */ }
     return;
   }
   const at = (i: number) => {

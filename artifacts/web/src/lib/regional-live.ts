@@ -1,0 +1,63 @@
+import {anchors,cropFor,remap,metrics,matchedFace,faceRollProxy,TemporalGate,diagnosticCue,groups,type Frame,type FaceSample,type Region,type XY} from './regional-core.ts';
+import type {Request,Reply} from './regional-face.worker.ts';
+const snapshots=new WeakMap<HTMLVideoElement,{frame:Frame;face:XY[]|null;status:string;cue:string}>();
+/** One session, one frame in flight. The global pose and face crop share a frozen source image.
+ * Does not publish to the patient tracker, save images or send network requests other than model assets. */
+export class RegionalLive {
+  private worker:Worker|null=null; private ready=false;private dead=false;private timer:number|null=null;
+  private seq=0;private next=0;private pending:(Omit<FaceSample,'points'>&{id:number;invalid?:boolean})|null=null;
+  private face:FaceSample|null=null;private gate=new TemporalGate();private canvas=document.createElement('canvas');
+  private status='Face specialist loading';
+  constructor(enableFace:boolean){if(!enableFace){this.status='Global pose diagnostics';return;}try{this.worker=new Worker(new URL('./regional-face.worker.ts',import.meta.url));
+    this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
+    this.worker.onerror=()=>this.fail('Face specialist unavailable');
+    this.worker.postMessage({type:'init',base:location.origin} satisfies Request);this.arm(20000);
+  }catch{this.fail('Face specialist unavailable');}}
+  private arm(ms:number){this.disarm();this.timer=window.setTimeout(()=>this.fail('Face specialist timed out'),ms);}
+  private disarm(){if(this.timer!==null)clearTimeout(this.timer);this.timer=null;}
+  private fail(status:string){this.disarm();this.worker?.terminate();this.worker=null;this.ready=false;this.dead=true;this.face=null;this.pending=null;this.status=status;}
+  private receive(m:Reply){if(this.dead)return;if(m.type==='error'){this.fail('Face specialist unavailable');return;}
+    if(m.type==='ready'){this.disarm();this.ready=true;this.status='Face specialist ready';return;}
+    const p=this.pending;if(!p||m.id!==p.id)return;this.disarm();this.pending=null;
+    const points=m.points?.map(q=>remap(p.crop,q));
+    const nose=points?.[0], anchor=p.anchors[0];
+    const associated=!!nose&&!!anchor&&Math.hypot((nose.x-anchor.x)*p.aspect,nose.y-anchor.y)<=Math.min(p.crop.width*p.aspect,p.crop.height)*.20;
+    this.face=!p.invalid&&associated&&points&&points.length===12&&points.every((q):q is XY=>q!==null)?{...p,points}:null;
+    this.status=this.face?`Face specialist ${Math.round(m.inferMs)} ms`:'Face not located';
+  }
+  capture(video:HTMLVideoElement,t:number):HTMLCanvasElement|null {
+    if(!this.ready||this.pending||t<this.next||typeof OffscreenCanvas==='undefined')return null;
+    this.next=t+200; // max 5 Hz, drop busy frames; no queue
+    try{if(!video.videoWidth||!video.videoHeight)return null;
+      this.canvas.width=video.videoWidth;this.canvas.height=video.videoHeight;
+      const ctx=this.canvas.getContext('2d');if(!ctx)return null;ctx.drawImage(video,0,0);return this.canvas;
+    }catch{return null;}
+  }
+  publish(video:HTMLVideoElement,f:Frame|null,exercise:string,source:HTMLCanvasElement|null){
+    if(!f){this.gate.reset();this.face=null;if(this.pending)this.pending.invalid=true;snapshots.delete(video);return;}
+    const a=anchors(f),crop=cropFor(f,'head');
+    if(source&&a&&crop&&this.worker&&this.ready&&!this.pending){let bitmap:ImageBitmap|null=null;try{
+      const c=new OffscreenCanvas(256,256),ctx=c.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
+      ctx.drawImage(source,crop.x*source.width,crop.y*source.height,crop.width*source.width,crop.height*source.height,0,0,256,256);
+      bitmap=c.transferToImageBitmap();const id=++this.seq;
+      this.pending={id,t:f.t,aspect:f.aspect,crop,anchors:a};
+      this.worker.postMessage({type:'frame',id,image:bitmap,ts:f.t} satisfies Request,[bitmap]);bitmap=null;this.arm(2000);
+    }catch{bitmap?.close();this.fail('Face capture unavailable');}}
+    const m=metrics(f),stable=this.gate.update(f.t,exercise.startsWith('neck-')||exercise==='chin-tuck'?m.relativeNeckYawProxy!==null:cropFor(f,'trunk')!==null);
+    snapshots.set(video,{frame:f,face:matchedFace(this.face,f),status:this.status,cue:diagnosticCue(exercise,stable,m)});
+  }
+  stop(video:HTMLVideoElement|null){this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
+}
+export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,vw:number,vh:number,mirror:boolean){
+  const s=snapshots.get(video);if(!s)return;
+  const scale=Math.min(w/vw,h/vh),dw=vw*scale,dh=vh*scale,ox=(w-dw)/2,oy=(h-dh)/2;
+  const at=(p:XY)=>({x:ox+(mirror?1-p.x:p.x)*dw,y:oy+p.y*dh});
+  const colors:Record<Region,string>={head:'#f9b848',arms:'#65c8ff',trunk:'#81e6ae',legs:'#cda8ff'};
+  ctx.save();try{ctx.lineWidth=Math.max(1,w/320);ctx.setLineDash([5,5]);
+    for(const k of Object.keys(groups) as Region[]){const r=cropFor(s.frame,k);if(!r)continue;ctx.strokeStyle=colors[k];const p=at({x:mirror?r.x+r.width:r.x,y:r.y});ctx.strokeRect(p.x,p.y,r.width*dw,r.height*dh);}
+    ctx.setLineDash([]);ctx.fillStyle='#f9b848';for(const p of s.face??[]){const q=at(p);ctx.beginPath();ctx.arc(q.x,q.y,Math.max(2,w/260),0,2*Math.PI);ctx.fill();}
+    const m=metrics(s.frame),fmt=(n:number|null)=>n===null?'--':`${Math.round(n)} deg`;
+    const font=Math.max(11,Math.min(20,w/35));ctx.font=`${font}px sans-serif`;const lines=['Research only | '+s.status,s.cue,`Neck yaw proxy: ${fmt(m.relativeNeckYawProxy)} | Trunk: ${fmt(m.trunkYawProxy)}`,`Face roll proxy: ${fmt(faceRollProxy(s.frame,s.face))} | Knee L/R: ${fmt(m.leftKneeProjected)} / ${fmt(m.rightKneeProjected)}`];
+    ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,h-font*5,w,font*5);ctx.fillStyle='white';for(let i=0;i<lines.length;i++)ctx.fillText(lines[i]!,5,h-font*(4-i)+3,w-10);
+  }finally{ctx.restore();}
+}
