@@ -6,6 +6,7 @@ import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts"
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
+import { observationValid } from "../lib/measurement-frame.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { InstructorDemo, instructorClip } from "./demo/InstructorDemo.tsx";
@@ -364,7 +365,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
       const physicalFrame = raw ?? frame;
-      const currentFramed = !!physicalFrame && (!routed || !checkFramingIssue(physicalFrame, countingPoints(def, framing), def.position, def.view));
+      const currentFramed = !!physicalFrame && (!routed || (!!frame && !checkFramingIssue(frame, countingPoints(def, framing), def.position, def.view) && countingPoints(def, framing).every(i => observationValid(physicalFrame.image[i]))));
       if (currentFramed !== liveFramedRef.current) { liveFramedRef.current = currentFramed; setLiveFramed(currentFramed); }
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
@@ -491,7 +492,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       if (canvas.current) {
         const current = tracker.current?.snapshot();
-        const placed = !!current?.placed && (!routed || currentFramed);
+        const placed = !!current?.placed && (!routed || (currentFramed && current.status !== "not-visible" && current.status !== "wrong-view" && current.status !== "placing"));
         if (routed && !placed) state = "idle";
         else if (routed && state === "idle" && (current?.status === "ready" || current?.status === "active" || current?.status === "holding")) state = "good";
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
@@ -607,7 +608,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const count = s ? Math.max(0, countOf(def, s) - setStart.current) : 0;
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
-  const placed = !!s?.placed && (!routed || liveFramed);
+  const placed = !!s?.placed && (!routed || (liveFramed && s.status !== "not-visible" && s.status !== "wrong-view" && s.status !== "placing"));
   // Fix 2.2: the experimental engine says why the person is not in place.
   const framingIssue = (s as { framing?: FramingIssue | null } | null)?.framing ?? null;
   const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : routed && !liveFramed ? (lang === "en" ? "Keep the required joints inside the camera view." : "ज़रूरी जोड़ कैमरे के दृश्य में रखें।") : undefined;
