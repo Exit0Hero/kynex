@@ -4,7 +4,7 @@ Place approved local MP4 assets in this directory. They are served at /exercise-
 
 ## Squat
 
-- File: squat.mp4 (binary asset supplied separately, not present in this commit)
+- File: squat.mp4 (uploaded by owner; Git blob e6810e69b0d3f09b0726351cfea7234d30314ba3 verified against optimized local file)
 - Source: owner-supplied 8837221-uhd_2160_4096_25fps.mp4
 - Selected interval: 4.00–8.52 s, one repetition, cropped to remove excess headroom
 - Output: 576x784, H.264, 25 fps, muted, fast start, 4.52 seconds, 263388 bytes
