@@ -14,6 +14,7 @@ import { framesFromReplayLog, unpackDiagFrame, type ReplayLogV1 } from "../../..
 import type { PoseFrame } from "../../../lib/motion-experimental/src/types.ts";
 import { makeFrame, wave } from "../../../lib/motion-experimental/test/synthetic.ts";
 import { MovementEvidenceSession } from "../src/lib/movement-evidence.ts";
+import { measurementFrame } from "../src/lib/measurement-frame.ts";
 import type { Consensus } from "../src/lib/multi-model.ts";
 
 type Sample={frame:PoseFrame|null;consensus:Consensus|null;inferMs:number|null};
@@ -43,13 +44,6 @@ function readSamples(path:string):Sample[]{
     return {frame,consensus,inferMs:finite(d.inferMs)&&d.inferMs>=0?d.inferMs:null};
   });
 }
-function candidateFrame(raw:PoseFrame,smoothed:PoseFrame):PoseFrame{
-  return {...smoothed,image:smoothed.image.map((p,i)=>{
-    const r=raw.image[i];
-    return !r||!finite(r.x)||!finite(r.y)||r.x<0||r.x>1||r.y<0||r.y>1||
-      (r.presence!==undefined&&(!finite(r.presence)||r.presence<.5||r.presence>1))?{...p,presence:0}:p;
-  })};
-}
 const [id,path,truthText,sideText]=process.argv.slice(2);
 if(!id||!path)throw Error("Usage: camera-benchmark.ts <exercise> <file|--synthetic> [human-full-reps] [left|right]");
 if(sideText!==undefined&&sideText!=="left"&&sideText!=="right")throw Error("Side must be left or right");
@@ -75,7 +69,7 @@ for(const sample of samples){
  if(!f){projected=evidence.update(null);continue;}
  if(f.t<=last)throw Error("Replay timestamps must be strictly increasing");last=f.t;seen++;
  let t=performance.now();original.update(os.apply(f));originalMs+=performance.now()-t;
- t=performance.now();candidate.update(candidateFrame(f,cs.apply(f)));candidateMs+=performance.now()-t;
+ t=performance.now();candidate.update(measurementFrame(f,cs.apply(f),sample.consensus));candidateMs+=performance.now()-t;
  projected=evidence.update(f,sample.consensus);
  if(sample.consensus?.status==="compared"){compared++;if((sample.consensus.independentAgreed??0)>0)independent++;if(sample.consensus.disagreed>0)disputed++;}
 }
