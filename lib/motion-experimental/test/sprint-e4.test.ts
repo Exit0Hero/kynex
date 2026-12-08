@@ -13,7 +13,7 @@ import { ExerciseTracker, type TrackerEvent } from "../src/tracker.ts";
 import type { PoseFrame } from "../src/types.ts";
 import { run } from "./synthetic.ts";
 
-const ANKLES = [LM.leftAnkle, LM.rightAnkle, LM.leftHeel, LM.rightHeel, LM.leftFootIndex, LM.rightFootIndex];
+const ANKLES: number[] = [LM.leftAnkle, LM.rightAnkle, LM.leftHeel, LM.rightHeel, LM.leftFootIndex, LM.rightFootIndex];
 const dimLegs = (f: PoseFrame, vis: number, ids = ANKLES): PoseFrame => ({ ...f, image: f.image.map((p, i) => (ids.includes(i) ? { ...p, visibility: vis } : p)) });
 function feed(frames: PoseFrame[]) {
   const tr = new ExerciseTracker(getExercise("squat")!, {});
