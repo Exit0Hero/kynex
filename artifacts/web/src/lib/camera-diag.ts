@@ -3,6 +3,8 @@
  * Records each processed camera frame in memory; nothing is shown on screen or sent anywhere. Read it from the page
  * (DevTools): window.__kynexDiag.runs. Each camera start begins a new run.
  */
+import type { Consensus } from "./multi-model.ts";
+import type { MovementEvidence } from "./movement-evidence.ts";
 const KEYS = [0, 11, 12, 15, 16, 23, 24, 25, 26, 27, 28] as const; // nose, shoulders, wrists, hips, knees, ankles
 
 export interface DiagFrame {
@@ -32,6 +34,9 @@ export interface DiagFrame {
   /** Capture time of the newest camera frame the video element had presented when drawing finished. */
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  /** Optional research observations; no images. */
+  consensus?: Consensus | null;
+  movementEvidence?: MovementEvidence | null;
 }
 
 interface DiagRun {
@@ -155,6 +160,8 @@ export function diagFrame(f: {
   onFrameMs?: number;
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  consensus?: Consensus | null;
+  movementEvidence?: MovementEvidence | null;
 }) {
   if (!diagOn) return;
   const r = current();
@@ -176,6 +183,8 @@ export function diagFrame(f: {
     onFrameMs: f.onFrameMs,
     shownCapture: f.shownCapture,
     presentedFrames: f.presentedFrames,
+    consensus: f.consensus,
+    movementEvidence: f.movementEvidence,
   });
   pendingTrk = null;
 }
