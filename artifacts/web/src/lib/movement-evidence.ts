@@ -29,7 +29,8 @@ export class MovementEvidenceSession{
   private peak=0;
   private cycles=0;
   private prevDepth:number|null=null;
-  constructor(readonly exercise:string){}
+  readonly exercise:string;
+  constructor(exercise:string){this.exercise=exercise;}
   private discontinuity(){this.ref=null;this.samples=[];this.last=null;this.cycleStart=null;this.prevDepth=null;this.peak=0;}
   reset(){this.discontinuity();this.cycles=0;}
   update(f:Frame|null,c:Consensus|null=null):MovementEvidence{
