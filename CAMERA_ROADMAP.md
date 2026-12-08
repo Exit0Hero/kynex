@@ -1475,3 +1475,11 @@ Evaluation record (written before Agent D's evaluation): criteria version = this
 failed without it). Candidate = branch candidate/defect-e4 commit 5a8face (patch scratch-p2/final/defectE_attempt4.patch),
 baseline = 097fa9a. Decision rule (owner, 8 Dec): verified -> integrate, squat-only, status "replay-verified, awaiting
 physical confirmation"; failed -> revert and close defect E until genuinely new evidence. No further E engineering either way.
+
+### 8 Dec 2026 handover: E4 integration and anatomical diagnostic experiment
+- Checkpoint 6a4f8da: integrated E4 and built-web conflict resolution; owner supplied clean pnpm check (322 tests; both builds).
+- Independent E4 replay log for candidate 5a8face: E4-1..6 PASS; E4-7 and E4-8 mechanically failed only because the QA worktree lacked node_modules. Owner then ran a clean full check on 5a8face and the integrated checkpoint. Keep physical confirmation outstanding. Q3 confidence differs at 15/30 fps; Q6/Q7 intermittent loss still allows flagged reps. No further E4 attempt without genuinely new evidence.
+- Isolated branch experiment/anatomical-reference-layer only: canonical 33 MediaPipe model names plus 20 geometric references; no extra independently observed anatomy. COCO-17 2D adapter keeps unknown depth and native scores distinct. Landmarks diagnostic toggle for Experimental test accounts, off by default; visualization uses display-filtered pose, does not affect measurement or coaching.
+- 17 isolated Node tests passed, standalone strict TS source and overlay type checks passed; full workspace check still required on this branch. Desktop Node calculation benchmark 10,000 iterations, mean 0.02687 ms/frame (53 reference marks, excludes inference and canvas drawing). Not a mobile timing measurement.
+- Offline validation-score.ts measures exact-labelled-frame coverage and PCK (missing landmarks remain in denominator), and one-to-one rep precision/recall with frozen timing tolerance. Fixture-tested only. No independent labels or clinical validation run; model downloads inaccessible in handover environment.
+- Protect 6a4f8da and Original. No patient deployment. Phase 2/4 actual accuracy, Phase 3 physical replay confirmation, Phase 5 validated coaching and Phase 6 clinical validation remain evidence-gated.
