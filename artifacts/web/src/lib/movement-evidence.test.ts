@@ -21,3 +21,13 @@ test("foot movement resets reference; cropped joints and disputed joints fail cl
  const b=f(1400);assert.equal(s.update(b,{t:b.t,status:"compared",agreed:0,compared:1,disagreed:1,points:[{id:25,point:b.image[25]!,state:"disagreed"}]}).verification,"disputed");
 });
 test("incomplete cycle, missing reference and unsupported exercises never invent a rep",()=>{const s=new MovementEvidenceSession("squat");base(s);for(let i=1;i<=10;i++)s.update(f(1100+i*100,.045*Math.sin(Math.PI*i/10)));assert.equal(s.update(f(2200)).cycles,0);assert.equal(new MovementEvidenceSession("neck-rotation").update(f(0)).phase,"unsupported");});
+test("intermittent specialist disagreement does not interrupt valid projected squat evidence",()=>{
+ const s=new MovementEvidenceSession("squat");base(s);
+ s.update(f(1200));let out=s.update(f(1300));
+ for(let i=1;i<=10;i++){
+  const a=f(1300+i*100,.13*Math.sin(Math.PI*i/10));
+  out=s.update(a,i===5?{t:a.t,status:"compared",agreed:0,compared:1,disagreed:1,points:[{id:25,point:a.image[25]!,state:"disagreed"}]}:null);
+  if(i===5){assert.equal(out.verification,"disputed");assert.notEqual(out.depth,null);}
+ }
+ assert.equal(out.cycles,1);
+});
