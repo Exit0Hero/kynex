@@ -21,3 +21,14 @@ test("raw cropped and model-disputed joints never draw even when smoothed positi
  assert.ok(!arcs.includes(smooth[13]!.x));
  assert.ok(arcs.includes(smooth[11]!.x));
 });
+
+test("frame-aligned consensus corrects the visual joint without modifying input",()=>{
+ const p={x:.5,y:.5,visibility:.9,presence:.9};
+ const raw=Array.from({length:33},(_,i)=>({...p,x:i/34}));
+ const smooth=raw.map(q=>({...q}));smooth[13]!.x+=.005;
+ const arcs:number[]=[];const noop=()=>{};
+ const ctx={save:noop,restore:noop,setLineDash:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop,fill:noop,arc:(x:number)=>arcs.push(x)} as unknown as CanvasRenderingContext2D;
+ const original=smooth[13]!.x;
+ drawCoachJoints(ctx,smooth,raw,q=>q,300,"good",[],{t:0,agreed:1,compared:1,disagreed:0,status:"compared",points:[{id:13,point:{x:raw[13]!.x+.004,y:raw[13]!.y},state:"agreed"}]});
+ assert.ok(arcs.some(x=>Math.abs(x-original-.004)<1e-9));assert.equal(smooth[13]!.x,original);
+});
