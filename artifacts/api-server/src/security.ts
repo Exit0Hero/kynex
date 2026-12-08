@@ -101,8 +101,16 @@ export const sameSiteOnly: RequestHandler = (req, res, next) => {
   if (origin) {
     try {
       const parsed = new URL(origin);
+      // The private Codespaces proxy may rewrite Origin to the local listener.
+      // Require the exact configured forwarded host AND browser same-origin
+      // metadata; never allow localhost as a general cross-origin exception.
+      const forwardedLocal = !config.isProduction && allowedOrigin !== null &&
+        site === "same-origin" &&
+        req.get("x-forwarded-host") === new URL(allowedOrigin).host &&
+        req.get("host") === `localhost:${config.port}` &&
+        origin === `http://localhost:${config.port}`;
       otherOrigin = allowedOrigin
-        ? parsed.origin !== allowedOrigin
+        ? parsed.origin !== allowedOrigin && !forwardedLocal
         : parsed.host !== host;
     } catch {
       otherOrigin = true;
