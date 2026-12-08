@@ -15,8 +15,13 @@ export class MultiModelLive {
   private seq=0;
   private next=0;
   private output:Consensus|null=null;
-  status="Secondary model loading";
-  constructor(){
+  private started=false;
+  private loading=false;
+  status="Secondary models standby";
+  canStart(){return !this.started;}
+  start(){
+    if(this.started)return;
+    this.started=true;this.loading=true;this.status="Secondary model loading";
     try{
       this.worker=new Worker(new URL("./multi-model.worker.ts",import.meta.url));
       this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
@@ -29,7 +34,7 @@ export class MultiModelLive {
   private arm(ms:number){this.clear();this.timer=window.setTimeout(()=>this.stop("Secondary model timeout"),ms);}
   private receive(m:Reply){
     if(!this.worker)return;
-    if(m.type==="ready"){this.clear();this.available=m.available;this.ready=this.available.length>0;this.status="Ready: "+this.available.join(", ");return;}
+    if(m.type==="ready"){this.loading=false;this.clear();this.available=m.available;this.ready=this.available.length>0;this.status="Ready: "+this.available.join(", ");return;}
     const p=this.pending;
     if(m.type==="error"){
       if(m.id===undefined){this.stop("Secondary model unavailable");return;}
@@ -52,7 +57,7 @@ export class MultiModelLive {
     if(m.inferMs>200)this.next=Math.max(this.next,p.source.t+1600);
     this.status=m.kind+" "+Math.round(m.inferMs)+" ms";
   }
-  busy(){return this.pending!==null;}
+  busy(){return this.loading||this.pending!==null;}
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
     if(!f){this.samples.clear();this.output=null;if(this.pending)this.pending.invalid=true;return;}
@@ -83,5 +88,5 @@ export class MultiModelLive {
     finally{ctx.restore();}
     return this.status+" | consensus "+o.agreed+"/"+o.compared+" | independent "+(o.independentAgreed??0)+" | disagree "+o.disagreed+" | "+o.status;
   }
-  stop(status="Stopped"){this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.available=[];this.schedule.reset();this.pending=null;this.samples.clear();this.output=null;this.status=status;}
+  stop(status="Stopped"){this.started=true;this.loading=false;this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.available=[];this.schedule.reset();this.pending=null;this.samples.clear();this.output=null;this.status=status;}
 }
