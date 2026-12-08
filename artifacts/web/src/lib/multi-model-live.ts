@@ -1,7 +1,8 @@
 import type { Frame, XY } from "./regional-core.ts";
 import { compareModels, arbitrateModels, type Consensus, type ModelSample } from "./multi-model.ts";
 import type { Request, Reply } from "./multi-model.worker.ts";
-import { SecondarySchedule, type SecondaryKind } from "./movenet-adapter.ts";
+import {subjectCrop,WHOLEBODY_REGIONS} from "./rtm-adapter.ts";
+import { SecondarySchedule, isRTM, type SecondaryKind } from "./movenet-adapter.ts";
 
 /** One bounded, optional research worker. Never alters the patient tracker. */
 export class MultiModelLive {
@@ -48,7 +49,7 @@ export class MultiModelLive {
     this.clear();this.pending=null;
     if(p.invalid){this.samples.delete(m.kind); }
     else {
-      const sample={source:p.source,candidates:m.candidates};this.samples.set(m.kind,sample);
+      const sample={source:p.source,candidates:m.candidates};if(!isRTM(m.kind))this.samples.set(m.kind,sample); // RTM is research-only until response calibration and phone validation
       // Evaluate the identical source image even if the result arrived too late for live correction.
       const sourceComparison=compareModels(p.source,sample);
       if(sourceComparison.status==="compared")this.schedule.observe(m.kind,sourceComparison.compared,sourceComparison.disagreed);
@@ -56,6 +57,14 @@ export class MultiModelLive {
     // Long inference is evidence to reduce the secondary workload, not to lower tracking thresholds.
     if(m.inferMs>200)this.next=Math.max(this.next,p.source.t+1600);
     this.status=m.kind+" "+Math.round(m.inferMs)+" ms";
+    if(m.wholebody&&!p.invalid){
+      const match=compareModels(p.source,{source:p.source,candidates:m.candidates});
+      if(match.status==="compared"&&match.compared>=4&&match.disagreed===0){
+        const visible=m.wholebody.filter(q=>q&&q.response>=.6).length;
+        this.status+=" | research "+visible+"/"+m.wholebody.length+" landmarks";
+        if(m.kind==="rtmw")this.status+=" | hands "+m.wholebody.slice(WHOLEBODY_REGIONS.leftHand[0]).filter(q=>q&&q.response>=.6).length+"/42";
+      }else this.status+=" | subject/geometry check rejected";
+    }
   }
   busy(){return this.loading||this.pending!==null;}
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
@@ -69,13 +78,15 @@ export class MultiModelLive {
     let bitmap:ImageBitmap|null=null;
     try{
       if(source.width<96||source.height<96)return;
+      const roi=isRTM(kind)?subjectCrop(f):undefined;
+      if(isRTM(kind)&&!roi)return;
       const scale=Math.min(1,512/Math.max(source.width,source.height));
       const c=new OffscreenCanvas(Math.max(1,Math.round(source.width*scale)),Math.max(1,Math.round(source.height*scale)));
       const ctx=c.getContext("2d");if(!ctx)throw Error("No canvas");
       ctx.drawImage(source,0,0,c.width,c.height);
       bitmap=c.transferToImageBitmap();
       const id=++this.seq;this.pending={id,source:f,kind,invalid:false};
-      this.worker.postMessage({type:"frame",id,image:bitmap,kind} satisfies Request,[bitmap]);bitmap=null;this.arm(kind==="lite"?3000:15000);
+      this.worker.postMessage({type:"frame",id,image:bitmap,kind,...(roi?{roi}:{})} satisfies Request,[bitmap]);bitmap=null;this.arm(kind==="lite"?3000:isRTM(kind)?30000:15000);
     }catch{bitmap?.close();this.stop("Secondary capture unavailable");}
   }
   consensus(t:number):Consensus|null{return this.output?.t===t?this.output:null;}
