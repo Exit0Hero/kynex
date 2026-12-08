@@ -1437,3 +1437,36 @@ fails (squats seen with ankles at visibility 0.3 during the bend must be flagged
 Remaining limitation: a squat "seen" through legs the model cannot see is counted, by design (CF1). Resolving E needs a
 product/clinical decision between CF1 ("count low-confidence reps, flag them") and E ("a pose the model must guess cannot
 count"), e.g. count only if some reliable depth frames exist. No further attempt without that decision.
+
+### Defect E, attempt 4 (owner's revised requirement, 8 Dec 2026; one attempt): evidence study and frozen criteria (before implementation)
+Revised requirement (owner): (1) count normally with sufficient reliable evidence; (2) count and flag when some landmarks
+or measures are unreliable but the evidence establishes a valid movement cycle; (3) do not count when the model has
+insufficient reliable evidence that the movement occurred; (4) give repositioning guidance when essential evidence is
+missing. Partial ankle visibility alone must not invalidate a squat. CF1 (movement.test.ts) is kept unchanged; its
+intended behaviour: a squat seen through ankles at visibility 0.3 (tracked: above the 0.2 tracking gate, below the 0.5
+reliability level) is counted and flagged "low".
+Evidence study (research `experiments/sprint/evidence.ts`; per rep: longest interval with no tracked frame for that side,
+i.e. the required landmarks failed the existing tracking gate or no pose; reliable share of tracked frames):
+- 331 legitimate-looking squat reps (33 development recordings + phone replays): longest untracked interval <= 333 ms,
+  reliable share 1.00;
+- the defect E rep: untracked 3999 ms, reliable share 0.00;
+- the owner's shoulder-flexion reps: untracked up to 1084 ms, reliable share 0.00 (the arm leaves the top of the picture
+  at the top of a correct raise): the rule must be exercise-specific.
+Design (one attempt): evidence of a movement cycle = the cycle is tracked through its phases. For exercises whose required
+landmarks stay in view through a correct rep (declared per exercise; squat only, the one with evidence), a rep under way
+is abandoned (no rep, no partial; rest zone needed before the next) when its side goes TRACKING_GAP_MS (existing 1000 ms,
+defect A) without a tracked frame. Frames below the reliability level but above the tracking gate keep the cycle
+evidenced (counted and flagged, CF1). No new threshold, no clinical depth or angle threshold. Relation to earlier work:
+defect A attempt 2 measured the gap from the last countable frame for every exercise and failed on the shoulder-flexion
+recording; this attempt is restricted by exercise declaration for that reason.
+| # | Criterion | Evidence |
+|---|---|---|
+| E4-1 | The known false full rep (Original walk-out run, 110.5-120.6 s) is not counted | PHYSICAL replay |
+| E4-2 | Every other phone-replay rep and partial identical | PHYSICAL replay |
+| E4-3 | 36 recordings identical counting (fast arm raises included); check_analysis passes | RECORDED VIDEO |
+| E4-4 | New tests sprint-e4.test.ts T1-T5 pass at 15 and 30 fps (T1-T3 valid partially visible / intermittent loss counted; T4 inferred movement not counted with a visibility event; T5 1.5 s unseen bottom not counted); written and committed before the change (T4, T5 fail on the current engine) | SIMULATED |
+| E4-5 | All existing tests unchanged and passing, including CF1, L3 (300 ms gaps at 15 fps), continuous reps, sprint-a | SIMULATED |
+| E4-6 | Robustness matrices: squat 72/72 and eight-exercise 192/192 | SIMULATED |
+| E4-7 | Full check passes; Original unchanged | tests |
+| E4-8 | Independent QA (Agent D) confirms E4-1..E4-7 on the candidate before integration | QA |
+If any criterion fails: revert, keep the patch, mark defect E as requiring further evidence.
