@@ -222,7 +222,7 @@ export function useCamera(
             const activeRegion = experimental ? regionExercise.current : null;
             let source: HTMLCanvasElement | null = null;
             if (activeRegion) {
-              try { regional.current ??= new RegionalLive(activeRegion.startsWith("neck-") || activeRegion === "chin-tuck" || activeRegion === "shoulder-shrug"); source = regional.current.capture(video, t0); }
+              try { regional.current ??= new RegionalLive(activeRegion.startsWith("neck-") || activeRegion === "chin-tuck" || activeRegion === "shoulder-shrug", activeRegion); source = regional.current.capture(video, t0); }
               catch { regional.current?.stop(video); regional.current = null; }
             }
             const raw = detect(model, video, t0, source ?? undefined);
