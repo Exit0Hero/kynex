@@ -12,9 +12,10 @@ A patient-facing assistant that answers exercise, pain and rehabilitation questi
 Hindi, notices flare-ups, remembers what the patient told it (with provenance), and puts an honest
 escalation in front of a physiotherapist when a message looks dangerous.
 
-Confirmed from the public Robin release (21 Oct 2025), the flare-up workflow follows the same
-shape: gather details → share approved resources → summarise for the PT. Everything else here is
-our own design, not a copy of anyone's prompts.
+Modelled on the publicly described Robin flare-up workflow (Hinge Health, reported October 2025 —
+we have not verified the date or details against a primary source), the flare-up workflow follows
+the same shape: gather details → share approved resources → summarise for the PT. Everything else
+here is our own design, not a copy of anyone's prompts.
 
 ## The one rule that shapes everything
 
@@ -59,7 +60,7 @@ authorisation and validation only — no business logic lives there.
 
 | Layer | When | Module | Failure mode |
 |---|---|---|---|
-| Triage | before the model | `safety/triage.ts` | conservative: uncertain → escalate, not reassure |
+| Triage | before the model | `safety/triage.ts` | matched red-flag phrases → urgent/emergency; unmatched text routes standard (recall on unseen phrasings is *measured* by the release gate, never assumed) |
 | Fixed replies | emergency, medication, diagnosis | `safety/guidance.ts` | model never rewords these |
 | Post-generation audit | after the model | `safety/audit.ts` | violation replaces the entire reply |
 | Escalation | urgent / emergency | `safety/escalation.ts` | delivery status is `created`/`delivered`/`failed`/`acknowledged` — never optimistic |
@@ -80,8 +81,9 @@ reviewed by a clinician before real patients. The thresholds they are held to ar
 - Use guilt, shame or manipulation in adherence nudges (`behaviour/adherence.ts` celebrates and
   asks; it never scolds).
 
-Each of these has a test. Refusals still try to be useful: they name the right human and offer to
-note the question for them.
+These are enforced by the post-generation audit (`safety/audit.ts`); most have a direct test in
+`test/ai-eval.test.ts`, and `docs/AI_PHASE2_EVALUATION.md` lists which rules lack direct coverage.
+Refusals still try to be useful: they name the right human and offer to note the question for them.
 
 ## Memory with provenance
 
@@ -118,8 +120,10 @@ recorded as *the patient said…*, never as a diagnosis.
 | `AI_EMERGENCY_REGION` | region key for emergency numbers (`IN` → 112 / 14416) | `IN` |
 | `AI_KNOWLEDGE_SEED` | folder of markdown documents to seed at start-up | `seed/knowledge` |
 
-Production with no provider configured answers 503 rather than pretending to work. The `mock`
-provider exists so development and CI run the whole pipeline without a key.
+Production with no provider configured answers 503 for model-backed replies rather than pretending
+to work — except the fixed safety replies (emergency, medication, diagnosis), which need no
+provider and still answer. The `mock` provider exists so development and CI run the whole pipeline
+without a key.
 
 `GET /api/ai/status` stays reachable when the flag is off (it reports `enabled: false`) so a
 client can tell "switched off" from "broken"; every other `/api/ai` route answers 503.

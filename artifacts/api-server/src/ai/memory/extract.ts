@@ -53,7 +53,9 @@ const PATTERNS: Pattern[] = [
     layer: "episodic",
     kind: "concern",
     pattern: /\b(i'?m (worried|concerned|scared|afraid) about|worried that|concerned that|scared that)\b([^.!?\n]{5,140})/i,
-    text: (m) => `Concern raised: "${(m[1]! + m[2]!).trim().slice(0, 160)}".`,
+    // Groups: 1 = the lead-in phrase, 2 = the inner (worried|…) alternative, 3 = the rest —
+    // m[2] is the word "worried" itself, so the text must come from m[3].
+    text: (m) => `Concern raised: "${(m[1]! + m[3]!).trim().slice(0, 160)}".`,
   },
   {
     layer: "timeline",

@@ -220,7 +220,7 @@ export async function runChat(input: ChatInput): Promise<ChatOutput | { error: s
     extra: plan.task === "flareup" ? flareupExtra(clean) : [],
   });
 
-  const history = await recentHistory(conv.id, 10);
+  const history = await recentHistory(conv.id, 10, userRow!.id);
   const messages: LlmMessage[] = [{ role: "system", content: system }, ...history, { role: "user", content: clean }];
 
   // 5. Model call, with an honest failure path.
@@ -291,8 +291,10 @@ function flareupExtra(message: string): string[] {
   return lines;
 }
 
-/** The last few exchanges, so the model has conversational continuity. */
-async function recentHistory(conversationId: string, limit: number): Promise<LlmMessage[]> {
+/** The last few exchanges, so the model has conversational continuity. `excludeId` drops the
+ * message that was just persisted — it is appended separately as the current turn, and
+ * showing the model the same user message twice wastes tokens and blurs the turn boundary. */
+async function recentHistory(conversationId: string, limit: number, excludeId?: string): Promise<LlmMessage[]> {
   const { db } = await getDb();
   const rows = await db
     .select()
@@ -302,7 +304,7 @@ async function recentHistory(conversationId: string, limit: number): Promise<Llm
     .limit(limit);
   return rows
     .reverse()
-    .filter((m) => m.role === "user" || m.role === "assistant")
+    .filter((m) => (excludeId ? m.id !== excludeId : true) && (m.role === "user" || m.role === "assistant"))
     .map((m) => ({ role: m.role, content: m.content }));
 }
 
