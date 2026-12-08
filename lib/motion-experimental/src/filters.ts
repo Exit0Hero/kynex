@@ -121,7 +121,7 @@ export class DisplaySmoother {
   apply(frame: PoseFrame): PoseFrame {
     return {
       ...frame,
-      image: frame.image.map((p, i) => ({ x: this.f(`${i}x`).filter(p.x, frame.t), y: this.f(`${i}y`).filter(p.y, frame.t), z: p.z, visibility: p.visibility })),
+      image: frame.image.map((p, i) => ({ x: this.f(`${i}x`).filter(p.x, frame.t), y: this.f(`${i}y`).filter(p.y, frame.t), z: p.z, visibility: p.visibility, ...(p.presence !== undefined ? { presence: p.presence } : {}) })),
     };
   }
 
