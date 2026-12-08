@@ -1,5 +1,5 @@
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
-import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
+import { PoseSmoother, PoseSubjectGuard, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
@@ -24,7 +24,7 @@ function loadLandmarker(): Promise<PoseLandmarker> {
       PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate },
         runningMode: "VIDEO",
-        numPoses: 1,
+        numPoses: 2,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -45,22 +45,23 @@ function loadLandmarker(): Promise<PoseLandmarker> {
 
 let lastTs = 0;
 
-function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, source?: HTMLCanvasElement): PoseFrame | null {
+function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, subject: PoseSubjectGuard, source?: HTMLCanvasElement): PoseFrame | null {
   const ts = Math.max(performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
   lastTs = ts;
   let frame: PoseFrame | null = null;
   const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
   model.detectForVideo(source ?? video, ts, (res) => {
-    const image = res.landmarks[0];
-    const world = res.worldLandmarks[0];
-    if (!image || !world) return;
-    // Copy: the result is only valid inside this callback.
-    frame = {
-      t,
-      aspect,
-      image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility, presence: p.presence })),
-      world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
-    };
+    const candidates: PoseFrame[] = [];
+    for (let i = 0; i < res.landmarks.length; i++) {
+      const image = res.landmarks[i], world = res.worldLandmarks[i];
+      if (!image || !world) continue;
+      candidates.push({
+        t, aspect,
+        image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility, presence: p.presence })),
+        world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
+      });
+    }
+    frame = subject.select(candidates);
   });
   return frame;
 }
@@ -152,7 +153,8 @@ export function useCamera(
         stream.current = media;
         diagEvent("stream", null);
         await widestZoom(media);
-        if (id !== run.current || !videoRef.current) return;
+        if (id !== run.current) return;
+        if (!videoRef.current) { stop(); return; }
         const video = videoRef.current;
         video.srcObject = media;
         video.muted = true;
@@ -169,6 +171,7 @@ export function useCamera(
         type Source = "captureTime" | "receiveTime" | null;
         const experimental = engine?.choice === "experimental";
         let previousDisplay: DisplayStamp | null = null;
+        const subject = new PoseSubjectGuard();
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
@@ -225,7 +228,7 @@ export function useCamera(
               try { regional.current ??= new RegionalLive(activeRegion.startsWith("neck-") || activeRegion === "chin-tuck" || activeRegion === "shoulder-shrug", activeRegion); source = regional.current.capture(video, t0); }
               catch { regional.current?.stop(video); regional.current = null; }
             }
-            const raw = detect(model, video, t0, source ?? undefined);
+            const raw = detect(model, video, t0, subject, source ?? undefined);
             const inferMs = performance.now() - t0;
             if (activeRegion && regional.current) {
               try { regional.current.publish(video, raw, activeRegion, source); }
@@ -244,10 +247,10 @@ export function useCamera(
           const send = (w: PoseWorker, capture: number | null, source: Source) => {
             const t0 = performance.now();
             w.infer(video, t0).then(
-              ({ frame, inferMs }) => {
+              ({ candidates, inferMs }) => {
                 if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
                 try {
-                  deliver(frame, t0, inferMs, capture, source);
+                  deliver(subject.select(candidates), t0, inferMs, capture, source);
                 } catch (e) {
                   fail(e);
                   return;
@@ -260,6 +263,7 @@ export function useCamera(
                 discardPoseWorker(w);
                 if (id !== run.current) return;
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+                try { deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
                 void loadLandmarker().then(
                   (mdl) => {
                     if (id !== run.current) return;
