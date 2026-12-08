@@ -8,6 +8,7 @@ type Graph={execute(input:Tensor):Tensor|Tensor[];dispose():void};
 type TF={ready():Promise<void>;setBackend(name:string):Promise<boolean>;loadGraphModel(url:string):Promise<Graph>;tensor4d(values:Int32Array,shape:[number,number,number,number],dtype:"int32"):Tensor};
 const scope=self as unknown as {onmessage:((e:MessageEvent<Request>)=>void)|null;postMessage(m:Reply):void;importScripts(...urls:string[]):void;tf?:TF};
 let lite:PoseLandmarker|null=null,tf:TF|null=null,base="";
+let visionFiles:Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>|null=null;
 let graph:Graph|null=null,graphKind:"lightning"|"thunder"|null=null;
 async function exists(url:string){try{const r=await fetch(url,{method:"HEAD",cache:"no-store"});return r.ok&&!r.headers.get("content-type")?.includes("text/html");}catch{return false;}}
 async function moveNet(image:ImageBitmap,kind:"lightning"|"thunder"):Promise<Point[][]>{
@@ -30,14 +31,22 @@ async function moveNet(image:ImageBitmap,kind:"lightning"|"thunder"):Promise<Poi
     return [decodeMoveNet(await outputs[0]!.data(),b)];
   }finally{input.dispose();for(const o of outputs)o.dispose();}
 }
+async function heavyCandidates(image:ImageBitmap):Promise<Point[][]>{
+  if(!visionFiles)throw Error("Heavy model runtime unavailable");
+  // One on-demand precision pass. Do not retain the 30 MB specialist in memory.
+  const model=await PoseLandmarker.createFromOptions(visionFiles,{baseOptions:{modelAssetPath:base+"/models/pose_landmarker_heavy.task",delegate:"CPU"},runningMode:"IMAGE",numPoses:2,minPoseDetectionConfidence:.6,minPosePresenceConfidence:.6});
+  try{return model.detect(image).landmarks.map(p=>p.map(q=>({x:q.x,y:q.y,z:q.z,visibility:q.visibility,presence:q.presence})));}
+  finally{model.close();}
+}
 function liteCandidates(image:ImageBitmap):Point[][]{if(!lite)throw Error("Lite model unavailable");return lite.detect(image).landmarks.map(p=>p.map(q=>({x:q.x,y:q.y,z:q.z,visibility:q.visibility,presence:q.presence})));}
 scope.onmessage=async({data:m})=>{
   if(m.type==="init"){
     base=m.base;const available:SecondaryKind[]=[];
     try{
-      const files=await FilesetResolver.forVisionTasks(base+"/mediapipe/wasm");
+      const files=await FilesetResolver.forVisionTasks(base+"/mediapipe/wasm");visionFiles=files;
       lite=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:base+"/models/pose_landmarker_lite.task",delegate:"CPU"},runningMode:"IMAGE",numPoses:2,minPoseDetectionConfidence:.6,minPosePresenceConfidence:.6});
       available.push("lite");
+      if(await exists(base+"/models/pose_landmarker_heavy.task"))available.push("heavy");
     }catch{/* optional */}
     try{
       const root=base+"/models/movenet";
@@ -58,6 +67,7 @@ scope.onmessage=async({data:m})=>{
     const t=performance.now();
     let candidates:Point[][];
     if(m.kind==="lite")candidates=liteCandidates(m.image);
+    else if(m.kind==="heavy")candidates=await heavyCandidates(m.image);
     else candidates=await moveNet(m.image,m.kind);
     scope.postMessage({type:"result",id:m.id,kind:m.kind,candidates,inferMs:performance.now()-t});
   }catch(e){scope.postMessage({type:"error",id:m.id,kind:m.kind,message:String(e)});}
