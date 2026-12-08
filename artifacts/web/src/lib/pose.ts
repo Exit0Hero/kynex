@@ -7,6 +7,7 @@ import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
 import { RegionalLive, drawRegional, regionalConsensus, regionalMovementEvidence } from "./regional-live.ts";
 import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
 import { drawCoachJoints } from "./coach-overlay.ts";
+import { measurementFrame } from "./measurement-frame.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -177,12 +178,8 @@ export function useCamera(
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
           const base = raw ? smoother.current.apply(raw) : null;
-          // Filtering must never turn a physically cropped observation into an observable measurement.
-          const smoothed = experimental && raw && base ? { ...base, image: base.image.map((p,i) => {
-            const q = raw.image[i] as (typeof p & { presence?: number }) | undefined;
-            return !q || !Number.isFinite(q.x) || !Number.isFinite(q.y) || q.x < 0 || q.x > 1 || q.y < 0 || q.y > 1 ||
-              (q.presence !== undefined && (!Number.isFinite(q.presence) || q.presence < .5 || q.presence > 1)) ? { ...p, presence: 0 } : p;
-          }) } : base;
+          const consensus=experimental&&raw?regionalConsensus(video,raw.t):null;
+          const smoothed=experimental&&raw&&base?measurementFrame(raw,base,consensus):base;
           // Preserve the evaluation filter. Reset only the drawn pose after a genuine time/geometry discontinuity.
           if (experimental && !raw) { displaySmoother.current?.reset(); previousDisplay = null; }
           if (experimental && raw && displaySmoother.current) {
