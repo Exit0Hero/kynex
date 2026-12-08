@@ -34,7 +34,7 @@ export async function buildPatientContext(patientId: string, clinicId: string): 
     .where(and(eq(sessions.patientId, patientId), gte(sessions.day, from)))
     .orderBy(desc(sessions.startedAt));
   const rows = await sessionRows(recent);
-  const days = adherence(plan, recent, addDays(t, -13), t);
+  const days = adherence(plan, recent, addDays(t, -14), t);
   const pct = adherencePercent(days);
 
   // Per-exercise feedback tags (barriers the patient marked during sessions).

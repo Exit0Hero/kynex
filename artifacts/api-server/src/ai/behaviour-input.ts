@@ -40,13 +40,18 @@ export async function planBehaviourInput(patientId: string, clinicId: string): P
 
   const pain = recent.map((s) => ({ day: s.day, before: s.checkIn?.pain ?? null, after: s.painAfter })).reverse();
 
-  const all = await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.patientId, patientId));
+  // Lifetime count for milestones: only sessions that count as done (completed or stopped
+  // part-way) — a never-finished or red-flag row must never be reported as "completed".
+  const all = await db
+    .select({ status: sessions.status })
+    .from(sessions)
+    .where(eq(sessions.patientId, patientId));
 
   return {
     plan,
     sessions: recent.map((s) => ({ day: s.day, status: s.status })),
     feedback: feedbackByDay,
     pain,
-    totalSessions: all.length,
+    totalSessions: all.filter((s) => s.status === "completed" || s.status === "stopped").length,
   };
 }

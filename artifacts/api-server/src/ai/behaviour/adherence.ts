@@ -58,7 +58,9 @@ const counts = (s: { status: string }) => s.status === "completed" || s.status =
 
 export function analyseBehaviour(input: BehaviourInput): BehaviourInsight {
   const t = today();
-  const days = adherence(input.plan, input.sessions, addDays(t, -13), t);
+  // -14..t so adherencePercent's own filter (day < today, day >= today-14) sees the full
+  // 14 days the UI and the prompt both claim.
+  const days = adherence(input.plan, input.sessions, addDays(t, -14), t);
   const plannedToday = plannedOn(input.plan, t);
   const doneToday = input.sessions.filter((s) => s.day === t && counts(s)).length;
 
