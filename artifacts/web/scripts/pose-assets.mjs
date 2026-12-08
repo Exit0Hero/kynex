@@ -45,30 +45,38 @@ if (existsSync(modelPath) && fingerprint(readFileSync(modelPath)) === MODEL.sha2
   console.log("[pose-assets] ready");
 }
 
- // 3. Optional research secondary model. A failed download must not break the original engine.
- // Google-hosted version 1; checksum independently published for the upstream Lite bundle.
- // https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite
-const lite = {
-  file: "pose_landmarker_lite.task",
-  url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-  sha256: "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
-};
-const litePath = join(modelDir, lite.file);
-try {
-  if (!existsSync(litePath) || fingerprint(readFileSync(litePath)) !== lite.sha256) {
-    const res = await fetch(lite.url, { signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error("Lite model download HTTP " + res.status);
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (fingerprint(buf) !== lite.sha256) throw new Error("Lite model fingerprint mismatch");
-    writeFileSync(litePath + ".part", buf);
-    renameSync(litePath + ".part", litePath);
+ // 3. Optional research specialists. A failed download must not break the original engine.
+const optionalModels = [
+  {
+    file: "pose_landmarker_lite.task",
+    url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+    sha256: "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+    // https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite
+  },
+  {
+    file: "face_landmarker_v1.task",
+    url: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+    sha256: "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    // https://huggingface.co/litert-community/MediaPipe-FaceLandmarker
+  },
+];
+const { unlinkSync } = await import("node:fs");
+for (const model of optionalModels) {
+  const path = join(modelDir, model.file);
+  const valid = () => existsSync(path) && fingerprint(readFileSync(path)) === model.sha256;
+  try {
+    if (!valid()) {
+      const res = await fetch(model.url, { signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error("Download HTTP " + res.status);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (fingerprint(buf) !== model.sha256) throw new Error("Model fingerprint mismatch");
+      writeFileSync(path + ".part", buf);
+      renameSync(path + ".part", path);
+    }
+    console.log("[pose-assets] " + model.file + " ready");
+  } catch (e) {
+    if (existsSync(path) && !valid()) unlinkSync(path);
+    if (existsSync(path + ".part")) unlinkSync(path + ".part");
+    console.warn("[pose-assets] " + model.file + " unavailable; original tracking unaffected:", e);
   }
-  console.log("[pose-assets] secondary model ready");
-} catch (e) {
-  // A bad cached file must not be served as a model.
-  if (existsSync(litePath) && fingerprint(readFileSync(litePath)) !== lite.sha256) {
-    const { unlinkSync } = await import("node:fs");
-    unlinkSync(litePath);
-  }
-  console.warn("[pose-assets] secondary model unavailable; original tracking unaffected:", e);
 }
