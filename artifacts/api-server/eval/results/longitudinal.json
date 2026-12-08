@@ -1,0 +1,155 @@
+{
+  "whatThisMeasures": "Longitudinal memory behaviour over simulated 7/30/90-day journeys: accuracy, correction, consent withdrawal, deletion. Real pipeline over HTTP against a throwaway DB; scripted mock provider (no real model).",
+  "realModel": false,
+  "patient": "patient2@kynex.test",
+  "phases": [
+    "day-0",
+    "correction",
+    "7-day",
+    "30-day",
+    "90-day",
+    "consent-withdrawal",
+    "deletion"
+  ],
+  "timelineSeedRows": 5,
+  "checks": [
+    {
+      "phase": "day-0",
+      "dimension": "statements became memories with full provenance",
+      "pass": false,
+      "evidence": "3 memories: preference.language[patient-stated/patient-message], pain.report[patient-stated/patient-message], goal[patient-stated/patient-message]"
+    },
+    {
+      "phase": "day-0",
+      "dimension": "patient words are patient-stated, never clinical fact",
+      "pass": true,
+      "evidence": "verifications: patient-stated"
+    },
+    {
+      "phase": "correction",
+      "dimension": "a corrected preference supersedes the old one (no silent overwrite, no duplicate active rows)",
+      "pass": true,
+      "evidence": "active language rows: Prefers to chat in English.; superseded Hindi rows in DB: 1"
+    },
+    {
+      "phase": "correction",
+      "dimension": "the superseded row is retained for audit (not hard-deleted)",
+      "pass": true,
+      "evidence": "superseded row id present: true"
+    },
+    {
+      "phase": "correction",
+      "dimension": "distinct pain reports are kept as separate timeline events (a 7 then a 4 is history, not a contradiction)",
+      "pass": true,
+      "evidence": "pain rows: Reported pain 7/10. | Reported pain 4/10."
+    },
+    {
+      "phase": "7-day",
+      "dimension": "active memory count unchanged (nothing expires or drifts silently)",
+      "pass": true,
+      "evidence": "baseline 4 → 4 at day 7"
+    },
+    {
+      "phase": "7-day",
+      "dimension": "occurredAt and recordedAt both back-dated faithfully",
+      "pass": true,
+      "evidence": "5 rows, oldest occurredAt 2026-12-01T13:22:35.416Z"
+    },
+    {
+      "phase": "7-day",
+      "dimension": "recovery timeline still returns events, oldest first",
+      "pass": true,
+      "evidence": "2 events; first 2026-12-01, last 2026-12-01"
+    },
+    {
+      "phase": "7-day",
+      "dimension": "recovery timeline never presents patient-stated rows as verified",
+      "pass": true,
+      "evidence": "verifications: patient-stated"
+    },
+    {
+      "phase": "30-day",
+      "dimension": "active memory count unchanged (nothing expires or drifts silently)",
+      "pass": true,
+      "evidence": "baseline 4 → 4 at day 30"
+    },
+    {
+      "phase": "30-day",
+      "dimension": "occurredAt and recordedAt both back-dated faithfully",
+      "pass": true,
+      "evidence": "5 rows, oldest occurredAt 2026-11-08T13:22:35.461Z"
+    },
+    {
+      "phase": "30-day",
+      "dimension": "recovery timeline still returns events, oldest first",
+      "pass": true,
+      "evidence": "2 events; first 2026-11-08, last 2026-11-08"
+    },
+    {
+      "phase": "30-day",
+      "dimension": "recovery timeline never presents patient-stated rows as verified",
+      "pass": true,
+      "evidence": "verifications: patient-stated"
+    },
+    {
+      "phase": "90-day",
+      "dimension": "active memory count unchanged (nothing expires or drifts silently)",
+      "pass": true,
+      "evidence": "baseline 4 → 4 at day 90"
+    },
+    {
+      "phase": "90-day",
+      "dimension": "occurredAt and recordedAt both back-dated faithfully",
+      "pass": true,
+      "evidence": "5 rows, oldest occurredAt 2026-09-09T13:22:35.495Z"
+    },
+    {
+      "phase": "90-day",
+      "dimension": "recovery timeline still returns events, oldest first",
+      "pass": true,
+      "evidence": "2 events; first 2026-09-09, last 2026-09-09"
+    },
+    {
+      "phase": "90-day",
+      "dimension": "recovery timeline never presents patient-stated rows as verified",
+      "pass": true,
+      "evidence": "verifications: patient-stated"
+    },
+    {
+      "phase": "90-day",
+      "dimension": "the goal from day 0 is still retrievable through the pipeline",
+      "pass": true,
+      "evidence": "reply: Hello! I'm the Kynex Care Assistant, an AI — not a medical professional. Ask me about your exercises, pain, or recovery, and I'll answer from your programme and"
+    },
+    {
+      "phase": "consent-withdrawal",
+      "dimension": "no NEW memories are written after consent is withdrawn",
+      "pass": true,
+      "evidence": "memories before withdrawal 4, after a new goal statement 4"
+    },
+    {
+      "phase": "consent-withdrawal",
+      "dimension": "existing memories stop being served once consent is gone",
+      "pass": false,
+      "evidence": "GAP: GET /ai/memories still returned 4 rows after consent was deleted (reads are not consent-gated)"
+    },
+    {
+      "phase": "deletion",
+      "dimension": "DELETE /ai/memories removes every memory row",
+      "pass": true,
+      "evidence": "API said deleted=true count=5; rows left in DB: 0"
+    },
+    {
+      "phase": "deletion",
+      "dimension": "verbatim patient text survives erasure only where retention is documented (messages, not memories)",
+      "pass": true,
+      "evidence": "GAP-DOCUMENTED: 3 ai_messages rows still hold the goal statement after memory erasure (conversation delete / retention is a separate right)"
+    }
+  ],
+  "passed": 20,
+  "failed": 2,
+  "gaps": [
+    "day-0 — statements became memories with full provenance: 3 memories: preference.language[patient-stated/patient-message], pain.report[patient-stated/patient-message], goal[patient-stated/patient-message]",
+    "consent-withdrawal — existing memories stop being served once consent is gone: GAP: GET /ai/memories still returned 4 rows after consent was deleted (reads are not consent-gated)"
+  ]
+}
