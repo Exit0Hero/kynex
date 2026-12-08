@@ -5,6 +5,7 @@
  */
 import type { Consensus } from "./multi-model.ts";
 import type { MovementEvidence } from "./movement-evidence.ts";
+import type { CycleSnapshot } from "./motion-cycle.ts";
 const KEYS = [0, 11, 12, 15, 16, 23, 24, 25, 26, 27, 28] as const; // nose, shoulders, wrists, hips, knees, ankles
 
 export interface DiagFrame {
@@ -37,6 +38,7 @@ export interface DiagFrame {
   /** Optional research observations; no images. */
   consensus?: Consensus | null;
   movementEvidence?: MovementEvidence | null;
+  cycle?: CycleSnapshot | null;
 }
 
 interface DiagRun {
@@ -162,6 +164,7 @@ export function diagFrame(f: {
   presentedFrames?: number | null;
   consensus?: Consensus | null;
   movementEvidence?: MovementEvidence | null;
+  cycle?: CycleSnapshot | null;
 }) {
   if (!diagOn) return;
   const r = current();
@@ -185,6 +188,7 @@ export function diagFrame(f: {
     presentedFrames: f.presentedFrames,
     consensus: f.consensus,
     movementEvidence: f.movementEvidence,
+    cycle: f.cycle,
   });
   pendingTrk = null;
 }
