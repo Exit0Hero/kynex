@@ -67,13 +67,13 @@ export class PoseWorker {
   }
 
   /** Analyses the frame the video shows now. `t` is the frame time used for smoothing (performance.now() clock). */
-  async infer(video: HTMLVideoElement, t: number): Promise<{ candidates: PoseFrame[]; inferMs: number }> {
+  async infer(video: HTMLVideoElement, t: number, source?: HTMLCanvasElement): Promise<{ candidates: PoseFrame[]; inferMs: number }> {
     if (this.dead) throw this.dead;
     if (this.busy) throw new Error("pose worker already has a frame in flight");
     this.busy = true;
     try {
       const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
-      const image = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(t * 1000) }) : await createImageBitmap(video);
+      const image = typeof VideoFrame !== "undefined" ? new VideoFrame(source ?? video, { timestamp: Math.round(t * 1000) }) : await createImageBitmap(source ?? video);
       if (this.dead) { image.close(); throw this.dead; }
       const id = ++this.seq;
       const ts = Math.max(t, this.lastTs + 1); // MediaPipe needs strictly increasing times
