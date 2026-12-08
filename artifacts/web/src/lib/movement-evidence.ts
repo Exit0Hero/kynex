@@ -41,7 +41,7 @@ export class MovementEvidenceSession{
     if(matched?.points.some(p=>IDS.includes(p.id)&&p.state==="disagreed")){
       this.discontinuity();return blank("unavailable","Required joint disputed","disputed");
     }
-    const verification=matched?.points.filter(p=>IDS.includes(p.id)&&p.state==="agreed").length===IDS.length&&(matched.independentAgreed??0)>=IDS.length?"corroborated":"primary";
+    const verification=matched&&IDS.every(id=>matched.points.some(p=>p.id===id&&p.state==="agreed"&&p.independent===true))?"corroborated":"primary";
     if(this.last&&(o.t<=this.last.t||o.t-this.last.t>300||Math.abs(o.aspect-this.last.aspect)>.01))this.discontinuity();
     this.last=o;
     if(!this.ref){
