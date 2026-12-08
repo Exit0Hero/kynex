@@ -9,9 +9,10 @@ test("cropped and absent raw observations cannot be revived by smoothing",()=>{
  for(const i of [25,27,13]){assert.equal(out.image[i]!.visibility,0);assert.equal(out.image[i]!.presence,0);assert.equal(out.world[i]!.visibility,0);}
  assert.equal(smooth.image[25]!.visibility,.95);assert.equal(out.image[11]!.visibility,.95);
 });
-test("only current explicit disagreements suppress measurement and no 3D coordinate is replaced",()=>{
+test("a secondary disagreement cannot erase valid primary measurements or replace 3D coordinates",()=>{
  const raw=frame(),smooth=frame(),c={t:100,status:"compared" as const,agreed:1,disagreed:1,compared:2,points:[{id:25,point:{x:.4,y:.4},state:"disagreed" as const},{id:26,point:{x:.4,y:.4},state:"agreed" as const}]};
- assert.equal(measurementFrame(raw,smooth,c).image[25]!.visibility,0);
+ assert.equal(measurementFrame(raw,smooth,c).image[25]!.visibility,.95);
+ assert.deepEqual(measurementFrame(raw,smooth,c).world[25],smooth.world[25]);
  assert.deepEqual(measurementFrame(raw,smooth,c).world[26],smooth.world[26]);
  assert.equal(measurementFrame(raw,smooth,{...c,t:99}).image[25]!.visibility,.95);
 });
