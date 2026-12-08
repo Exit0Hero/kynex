@@ -8,8 +8,8 @@ export type CompletedCycle={direction:1|-1;start:number;end:number;peak:number;o
 export type CycleSnapshot={phase:CyclePhase;total:number;positive:number;negative:number;direction:1|-1|null;excursion:number|null;peak:number|null;lastCycle:CompletedCycle|null;clinicalValidated:false};
 export const SQUAT_CYCLE:CycleConfig={enter:.055,peak:.12,exit:.025,direction:"positive"};
 export const ANGLE_CYCLE:CycleConfig={enter:5,peak:12,exit:3,direction:"both"};
-const ONSET_MS=100,NEUTRAL_MS=120,MIN_MS=650,MAX_MS=12000,MAX_GAP=250;
-type Active={start:number;direction:1|-1;peak:number;confirmed:boolean;settle:number|null;observations:number;corroborated:number;disputed:number;compensationObserved:boolean};
+const ONSET_MS=100,PEAK_MS=60,NEUTRAL_MS=120,MIN_MS=650,MAX_MS=12000,MAX_GAP=250;
+type Active={start:number;direction:1|-1;peak:number;peakStart:number|null;peakConfirmed:boolean;confirmed:boolean;settle:number|null;observations:number;corroborated:number;disputed:number;compensationObserved:boolean};
 export class MotionCycle {
  private last:{t:number;aspect:number;magnitude:number}|null=null;
  private neutral:number|null=null;
@@ -40,7 +40,7 @@ export class MotionCycle {
    if(magnitude<this.cfg.enter)return this.snapshot("ready",s.value);
    if(this.cfg.direction==="positive"&&s.value<0){this.armed=false;return this.snapshot("reference",s.value);}
    this.armed=false;
-   this.active={start:s.t,direction:s.value>0?1:-1,peak:magnitude,confirmed:false,settle:null,observations:0,corroborated:0,disputed:0,compensationObserved:false};
+   this.active={start:s.t,direction:s.value>0?1:-1,peak:magnitude,peakStart:null,peakConfirmed:false,confirmed:false,settle:null,observations:0,corroborated:0,disputed:0,compensationObserved:false};
   }
   const a=this.active;
   const elapsed=s.t-a.start;
@@ -51,6 +51,8 @@ export class MotionCycle {
   if(s.verification==="disputed")a.disputed++;
   if(s.compensation===true)a.compensationObserved=true;
   a.peak=Math.max(a.peak,magnitude);
+  if(magnitude>=this.cfg.peak){a.peakStart??=s.t;if(s.t-a.peakStart>=PEAK_MS)a.peakConfirmed=true;}
+  else a.peakStart=null;
   if(!a.confirmed){
    if(magnitude<this.cfg.enter){this.active=null;this.neutral=neutral?s.t:null;return this.snapshot("reference",s.value);}
    if(elapsed<ONSET_MS)return this.snapshot("initiating",s.value);
@@ -59,7 +61,7 @@ export class MotionCycle {
   if(neutral){
    a.settle??=s.t;
    if(s.t-a.settle<NEUTRAL_MS)return this.snapshot("settling",s.value);
-   if(a.peak>=this.cfg.peak&&elapsed>=MIN_MS){
+   if(a.peakConfirmed&&elapsed>=MIN_MS){
     this.completed={direction:a.direction,start:a.start,end:s.t,peak:a.peak,observations:a.observations,corroborated:a.corroborated,disputed:a.disputed,compensationObserved:a.compensationObserved,clinicalValidated:false};
     if(a.direction===1)this.positive++;else this.negative++;
    }
