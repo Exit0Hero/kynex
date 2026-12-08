@@ -2,6 +2,7 @@ import {anchors,cropFor,remap,metrics,matchedFace,faceRollProxy,TemporalGate,dia
 import type {Request,Reply} from './regional-face.worker.ts';
 import { RegionalBody } from './regional-body-live.ts';
 import { MultiModelLive } from './multi-model-live.ts';
+import { SpecialistScheduler, type Specialist } from './specialist-scheduler.ts';
 import { MovementEvidenceSession, type MovementEvidence } from './movement-evidence.ts';
 import { regionOf } from './regional-refinement.ts';
 import { MovementSession, supportsMovement, type MotionSnapshot } from './regional-movement.ts';
@@ -34,43 +35,29 @@ export class RegionalLive {
     this.face=!p.invalid&&associated&&points&&points.length===12&&points.every((q):q is XY=>q!==null)?{...p,points}:null;
     this.status=this.face?`Face specialist ${Math.round(m.inferMs)} ms`:'Face not located';
   }
-  private lastCaptureTick:number|null=null;
-  private slowTicks=0;
-  private pauseUntil=0;
-  private selected:'multi'|'regional'|null=null;
-  private lastSelected:'multi'|'regional'='regional';
+  private scheduler=new SpecialistScheduler();
+  private selected:Specialist|null=null;
   capture(video:HTMLVideoElement,t:number):HTMLCanvasElement|null {
     this.selected=null;
-    // Protect the continuous primary stream. Sustained intervals above 85 ms
-    // pause all extra captures, and normal cadence allows them to resume.
-    if(this.lastCaptureTick!==null){
-      const gap=t-this.lastCaptureTick;
-      if(gap>85&&gap<1000)this.slowTicks++;
-      else this.slowTicks=0;
-      if(this.slowTicks>=3)this.pauseUntil=t+2000;
-      if(gap>=1000)this.pauseUntil=t+1000;
-    }
-    this.lastCaptureTick=t;
-    // A shared inference budget, not just one request per individual worker.
-    if(t<this.pauseUntil||this.pending||this.body?.busy()||this.multi.busy()||typeof OffscreenCanvas==='undefined')return null;
-    const regionalDue=(this.ready&&t>=this.next)||!!this.body?.due(t);
-    const multiDue=this.multi.due(t);
-    if(!regionalDue&&!multiDue)return null;
-    // Alternate when both specialists are eligible; neither can starve the other.
-    const selected=regionalDue&&multiDue?(this.lastSelected==='multi'?'regional':'multi'):multiDue?'multi':'regional';
+    if(typeof OffscreenCanvas==='undefined')return null;
+    const selected=this.scheduler.admit(t,[
+      {kind:'multi',ready:this.multi.due(t),busy:this.multi.busy()},
+      {kind:'body',ready:!!this.body?.due(t),busy:!!this.body?.busy()},
+      {kind:'face',ready:this.ready&&t>=this.next,busy:!!this.pending},
+    ]);
+    if(!selected)return null;
     try{if(!video.videoWidth||!video.videoHeight)return null;
       if(this.canvas.width!==video.videoWidth)this.canvas.width=video.videoWidth;
       if(this.canvas.height!==video.videoHeight)this.canvas.height=video.videoHeight;
       const ctx=this.canvas.getContext('2d');if(!ctx)return null;ctx.drawImage(video,0,0);
-      this.selected=selected;this.lastSelected=selected;return this.canvas;
+      this.selected=selected;return this.canvas;
     }catch{return null;}
   }
   publish(video:HTMLVideoElement,f:Frame|null,exercise:string,source:HTMLCanvasElement|null){
     const selected=this.selected;this.selected=null;
-    const regionalSource=selected==='regional'?source:null;
     this.multi.publish(f,selected==='multi'?source:null);
-    this.body?.publish(f,regionalSource);
-    source=regionalSource;
+    this.body?.publish(f,selected==='body'?source:null);
+    source=selected==='face'?source:null;
     const movement=supportsMovement(exercise)?this.movement.update(f):null;
     const evidence=this.evidence.update(f,f?this.multi.consensus(f.t):null);
     if(!f){this.gate.reset();this.face=null;if(this.pending)this.pending.invalid=true;snapshots.delete(video);return;}
