@@ -8,6 +8,7 @@ import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
+import { InstructorDemo, instructorClip } from "./demo/InstructorDemo.tsx";
 import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
@@ -115,7 +116,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const guideRef = useRef(guide);
   guideRef.current = guide;
   const [introKey, setIntroKey] = useState(0);
-  const oneRepMs = Math.min(8000, Math.max(3000, (getDemo(def.id)?.seconds ?? 5) * 1000));
+  const clip = routed ? instructorClip(def.id, rounds[round]) : undefined;
+  const oneRepMs = clip ? clip.seconds * 1000 : Math.min(8000, Math.max(3000, (getDemo(def.id)?.seconds ?? 5) * 1000));
 
   const live = useRef({ phase, round, set, lang, voiceOn });
   live.current = { phase, round, set, lang, voiceOn };
@@ -509,7 +511,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, endSet, facing, perSet, routed, anatomyDiagnostic, framing],
   );
-  const camera = useCamera(onFrame, engine, routed && anatomyDiagnostic ? def.id : null);
+  const camera = useCamera(onFrame, engine, routed ? def.id : null);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
 
   // Start: camera on, recording, first set.
@@ -820,7 +822,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side, split = false }: { 
         </p>
       )}
       {pane && <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold"><span>{lang === "en" ? "Follow the demonstration" : "प्रदर्शन का अनुसरण करें"}</span><button type="button" onClick={onOpen} className="rounded-full border border-emerald-900/20 px-3 py-1.5">{lang === "en" ? "Enlarge" : "बड़ा करें"}</button></div>}
-      <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark={!pane} className={small && !pane ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
+      {split ? <InstructorDemo exerciseId={exerciseId} side={side} lang={lang} compact={small} dark={!pane} className="min-h-0 flex-1" /> : <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark={!pane} className={small && !pane ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />}
       {small && !pane && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
       {mode === "big" && (
         <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
