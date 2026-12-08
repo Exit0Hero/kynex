@@ -3,7 +3,7 @@ import type { SecondaryKind } from "./movenet-adapter.ts";
 
 /** Research-only, image-plane consensus. Scores are model agreement, not clinical confidence. */
 export type ModelSample = { source: Frame; candidates: Point[][] };
-export type ConsensusPoint = { id: number; point: XY; state: "agreed" | "primary-only" | "disagreed" };
+export type ConsensusPoint = { id: number; point: XY; state: "agreed" | "primary-only" | "disagreed"; independent?: boolean };
 export type Consensus = { t: number; points: ConsensusPoint[]; agreed: number; compared: number; disagreed: number; status: "unavailable" | "ambiguous" | "stale" | "compared"; models?: SecondaryKind[]; independentAgreed?: number };
 const anchors = [11, 12, 23, 24];
 const ids = [0,7,8,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32];
@@ -64,11 +64,12 @@ export function arbitrateModels(f:Frame,samples:ReadonlyArray<{kind:SecondaryKin
     compared++;
     if(observations.some(e=>e.q.state==="disagreed")){disagreed++;return {...p,state:"disagreed" as const};}
     agreed++;
-    if(observations.some(e=>e.kind!=="lite"))independentAgreed++;
+    const independent=observations.some(e=>e.kind!=="lite");
+    if(independent)independentAgreed++;
     // Average within model family first, so Lightning+Thunder cannot outvote Lite.
     const groups=[observations.filter(e=>e.kind==="lite"),observations.filter(e=>e.kind!=="lite")].filter(g=>g.length);
     const means=groups.map(g=>({x:g.reduce((v,e)=>v+e.q.point.x,0)/g.length,y:g.reduce((v,e)=>v+e.q.point.y,0)/g.length}));
-    return {...p,state:"agreed" as const,point:{x:means.reduce((v,q)=>v+q.x,0)/means.length,y:means.reduce((v,q)=>v+q.y,0)/means.length}};
+    return {...p,state:"agreed" as const,independent,point:{x:means.reduce((v,q)=>v+q.x,0)/means.length,y:means.reduce((v,q)=>v+q.y,0)/means.length}};
   });
   return {t:f.t,points,agreed,compared,disagreed,status:"compared",models:active.map(e=>e.kind),independentAgreed};
 }
