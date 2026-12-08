@@ -1,8 +1,8 @@
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type { Point } from "./regional-core.ts";
 import { decodeMoveNet,letterbox,type SecondaryKind } from "./movenet-adapter.ts";
-export type Request={type:"init";base:string}|{type:"frame";id:number;image:ImageBitmap;kind:SecondaryKind;corroborate?:boolean};
-export type Reply={type:"ready";available:SecondaryKind[]}|{type:"error";message:string;kind?:SecondaryKind;id?:number}|{type:"result";id:number;kind:SecondaryKind;candidates:Point[][];inferMs:number;companion?:{kind:"lite";candidates:Point[][]};companionError?:boolean};
+export type Request={type:"init";base:string}|{type:"frame";id:number;image:ImageBitmap;kind:SecondaryKind};
+export type Reply={type:"ready";available:SecondaryKind[]}|{type:"error";message:string;kind?:SecondaryKind;id?:number}|{type:"result";id:number;kind:SecondaryKind;candidates:Point[][];inferMs:number};
 type Tensor={shape:readonly number[];data():Promise<ArrayLike<number>>;dispose():void};
 type Graph={execute(input:Tensor):Tensor|Tensor[];dispose():void};
 type TF={ready():Promise<void>;setBackend(name:string):Promise<boolean>;loadGraphModel(url:string):Promise<Graph>;tensor4d(values:Int32Array,shape:[number,number,number,number],dtype:"int32"):Tensor};
@@ -59,12 +59,7 @@ scope.onmessage=async({data:m})=>{
     let candidates:Point[][];
     if(m.kind==="lite")candidates=liteCandidates(m.image);
     else candidates=await moveNet(m.image,m.kind);
-    // Occasional paired observation: identical immutable bitmap, sequential inference, no extra frame queue.
-    let companion:{kind:"lite";candidates:Point[][]}|undefined,companionError=false;
-    if(m.kind!=="lite"&&m.corroborate){
-      try{companion={kind:"lite",candidates:liteCandidates(m.image)};}catch{companionError=true;}
-    }
-    scope.postMessage({type:"result",id:m.id,kind:m.kind,candidates,inferMs:performance.now()-t,...(companion?{companion}:{}),...(companionError?{companionError:true}:{})});
+    scope.postMessage({type:"result",id:m.id,kind:m.kind,candidates,inferMs:performance.now()-t});
   }catch(e){scope.postMessage({type:"error",id:m.id,kind:m.kind,message:String(e)});}
   finally{m.image.close();}
 };
