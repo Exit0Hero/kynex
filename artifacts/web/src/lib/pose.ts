@@ -2,7 +2,7 @@ import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
-import { perfSwitches } from "./perf.ts";
+import { perfCapture640, perfSwitches } from "./perf.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
@@ -131,7 +131,8 @@ export function useCamera(
         if (id !== run.current || !videoRef.current) return;
         const media = await navigator.mediaDevices.getUserMedia({
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
-            video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
+            // kynex-perf-capture=640 (test switch, PERF_DAY1.md): 640 x 480; the model works on 256 x 256 crops either way.
+            video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: perfCapture640 ? 640 : 1280 }, height: { ideal: perfCapture640 ? 480 : 960 }, frameRate: { ideal: 30 } },
             audio: false,
         });
         if (id !== run.current || !videoRef.current) {
