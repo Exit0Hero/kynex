@@ -2,6 +2,7 @@ import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
+import { perfSwitches } from "./perf.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
@@ -139,6 +140,7 @@ export function useCamera(
         }
         stream.current = media;
         diagEvent("stream", null);
+        diagEvent("perf-switches", perfSwitches());
         await widestZoom(media);
         if (id !== run.current || !videoRef.current) return;
         const video = videoRef.current;

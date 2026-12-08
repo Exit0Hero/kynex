@@ -1,3 +1,5 @@
+import { perfLightAsync, smallPicture } from "./perf.ts";
+
 /**
  * Phase 2 measurement (CAMERA_ROADMAP.md, M1-M5). Off unless localStorage["kynex-camera-diag"] === "1" (test use only).
  * Records each processed camera frame in memory; nothing is shown on screen or sent anywhere. Read it from the page
@@ -202,15 +204,19 @@ export function diagCamera(track: MediaStreamTrack | undefined, video: HTMLVideo
     if (!alive() || track.readyState === "ended") return clearInterval(timer);
     n++;
     if (n % 5 === 0) diagEvent("camera", settings());
-    try {
-      canvas ??= Object.assign(document.createElement("canvas"), { width: 32, height: 24 });
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx || video.readyState < 2) return;
-      ctx.drawImage(video, 0, 0, 32, 24);
-      const px = ctx.getImageData(0, 0, 32, 24).data;
+    const luma = (px: Uint8ClampedArray) => {
       let sum = 0;
       for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!;
       diagEvent("luma", Math.round((sum / (px.length / 4)) * 10) / 10);
+    };
+    try {
+      canvas ??= Object.assign(document.createElement("canvas"), { width: 32, height: 24 });
+      // kynex-perf-light-async: the same small copy as the light check, without a full-frame read-back on this thread.
+      if (perfLightAsync) return void smallPicture(video, canvas).then((px) => px && alive() && luma(px), () => {});
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx || video.readyState < 2) return;
+      ctx.drawImage(video, 0, 0, 32, 24);
+      luma(ctx.getImageData(0, 0, 32, 24).data);
     } catch {
       /* the picture can't be read (e.g. not ready): skip this second */
     }

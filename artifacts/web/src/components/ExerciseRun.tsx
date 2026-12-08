@@ -5,6 +5,7 @@ import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel,
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
+import { perfLightAsync, smallPicture } from "../lib/perf.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
@@ -360,7 +361,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       let state: "good" | "fault" | "idle" = "idle";
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
-        setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
+        const c = (lightCanvas.current ??= document.createElement("canvas"));
+        // kynex-perf-light-async (test switch, PERF_DAY1.md): the full-frame read-back blocked the phone's main thread
+        // ~40 ms once a second; the switch reads a small copy made by the browser, after this frame.
+        if (perfLightAsync) void smallPicture(video, c).then((px) => px && !finished.current && setLight(lightFromPixels(px)), () => {});
+        else setLight(lightOf(video, c));
       }
       if (frame) {
         if (lostSince.current !== null) {
@@ -811,7 +816,11 @@ function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" |
   const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) return "ok";
   ctx.drawImage(video, 0, 0, 32, 24);
-  const d = ctx.getImageData(0, 0, 32, 24).data;
+  return lightFromPixels(ctx.getImageData(0, 0, 32, 24).data);
+}
+
+/** The light classification of a 32 x 24 RGBA picture (shared by lightOf and the kynex-perf-light-async path). */
+function lightFromPixels(d: Uint8ClampedArray): "ok" | "dark" | "backlit" {
   let all = 0, mid = 0, edge = 0, nMid = 0, nEdge = 0;
   for (let y = 0; y < 24; y++)
     for (let x = 0; x < 32; x++) {
