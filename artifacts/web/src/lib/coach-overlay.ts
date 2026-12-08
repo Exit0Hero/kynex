@@ -1,4 +1,5 @@
 import type { Consensus } from "./multi-model.ts";
+import type { AnatomicalSnapshot } from "./anatomical-state.ts";
 /** Patient-facing visual confidence only; not a clinical or measurement confidence score. */
 export type VisualPoint={x:number;y:number;visibility?:number;presence?:number};
 export function visibleJoint(p:VisualPoint|undefined):p is VisualPoint{
@@ -8,14 +9,24 @@ export function visibleJoint(p:VisualPoint|undefined):p is VisualPoint{
 }
 export const COACH_JOINTS=[0,7,8,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32] as const;
 export const COACH_LINKS:readonly (readonly [number,number])[]=[[7,11],[8,12],[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32]];
-export function drawCoachJoints(ctx:CanvasRenderingContext2D,points:readonly VisualPoint[],current:readonly VisualPoint[],at:(p:VisualPoint)=>{x:number;y:number},width:number,state:"good"|"fault"|"idle",focus:readonly number[],consensus?:Consensus|null){
+export function drawCoachJoints(ctx:CanvasRenderingContext2D,points:readonly VisualPoint[],current:readonly VisualPoint[],at:(p:VisualPoint)=>{x:number;y:number},width:number,state:"good"|"fault"|"idle",focus:readonly number[],consensus?:Consensus|null,anatomy?:AnatomicalSnapshot|null){
   const agreement=new Map(consensus?.status==="compared"?consensus.points.map(p=>[p.id,p] as const):[]);
+  const unified=new Map(anatomy?.points.map(p=>[p.id,p] as const)??[]);
   const map=(id:number)=>{
     const p=points[id],raw=current[id],c=agreement.get(id);
     if(!visibleJoint(p)||!visibleJoint(raw))return null;
     // Apply only the bounded correction from a frame-matched observation to the smoothed screen pose.
     // A disagreement is recorded in diagnostics, not a missing limb. Only an independent
     // model may refine the visual joint; never substitute 2D into world coordinates.
+    if(anatomy){
+      const u=unified.get(id);
+      // Crop-only changes remain diagnostic until real-device validation.
+      if(u?.source==="independent-pose"&&!u.disputed){
+        const corrected={...p,x:p.x+u.point.x-u.primary.x,y:p.y+u.point.y-u.primary.y};
+        if(visibleJoint(corrected))return at(corrected);
+      }
+      return at(p);
+    }
     if(c?.state==="agreed"&&c.independent===true){
       const corrected={...p,x:p.x+c.point.x-raw.x,y:p.y+c.point.y-raw.y};
       if(visibleJoint(corrected))return at(corrected);
