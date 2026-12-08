@@ -2,9 +2,10 @@ import {anchors,cropFor,remap,metrics,matchedFace,faceRollProxy,TemporalGate,dia
 import type {Request,Reply} from './regional-face.worker.ts';
 import { RegionalBody } from './regional-body-live.ts';
 import { MultiModelLive } from './multi-model-live.ts';
+import { MovementEvidenceSession, type MovementEvidence } from './movement-evidence.ts';
 import { regionOf } from './regional-refinement.ts';
 import { MovementSession, supportsMovement, type MotionSnapshot } from './regional-movement.ts';
-const snapshots=new WeakMap<HTMLVideoElement,{frame:Frame;face:XY[]|null;status:string;cue:string;body:RegionalBody|null;movement:MotionSnapshot|null;multi:MultiModelLive}>();
+const snapshots=new WeakMap<HTMLVideoElement,{frame:Frame;face:XY[]|null;status:string;cue:string;body:RegionalBody|null;movement:MotionSnapshot|null;multi:MultiModelLive;evidence:MovementEvidence}>();
 /** One session, one frame in flight. The global pose and face crop share a frozen source image.
  * Does not publish to the patient tracker, save images or send network requests other than model assets. */
 export class RegionalLive {
@@ -15,7 +16,8 @@ export class RegionalLive {
   private body:RegionalBody|null=null;
   private movement:MovementSession;
   private multi=new MultiModelLive();
-  constructor(enableFace:boolean,exercise=''){this.movement=new MovementSession(exercise);if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';return;}try{this.worker=new Worker(new URL('./regional-face.worker.ts',import.meta.url));
+  private evidence:MovementEvidenceSession;
+  constructor(enableFace:boolean,exercise=''){this.movement=new MovementSession(exercise);this.evidence=new MovementEvidenceSession(exercise);if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';return;}try{this.worker=new Worker(new URL('./regional-face.worker.ts',import.meta.url));
     this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
     this.worker.onerror=()=>this.fail('Face specialist unavailable');
     this.worker.postMessage({type:'init',base:location.origin} satisfies Request);this.arm(20000);
@@ -48,6 +50,7 @@ export class RegionalLive {
     if(secondaryDue)source=null;
     this.body?.publish(f,source);
     const movement=supportsMovement(exercise)?this.movement.update(f):null;
+    const evidence=this.evidence.update(f,f?this.multi.consensus(f.t):null);
     if(!f){this.gate.reset();this.face=null;if(this.pending)this.pending.invalid=true;snapshots.delete(video);return;}
     const a=anchors(f),crop=cropFor(f,'head');
     if(source&&a&&crop&&this.worker&&this.ready&&!this.pending){let bitmap:ImageBitmap|null=null;try{
@@ -58,10 +61,11 @@ export class RegionalLive {
       this.worker.postMessage({type:'frame',id,image:bitmap,ts:f.t} satisfies Request,[bitmap]);bitmap=null;this.arm(2000);
     }catch{bitmap?.close();this.fail('Face capture unavailable');}}
     const m=metrics(f),stable=this.gate.update(f.t,exercise.startsWith('neck-')||exercise==='chin-tuck'?m.relativeNeckYawProxy!==null:cropFor(f,'trunk')!==null);
-    snapshots.set(video,{frame:f,face:matchedFace(this.face,f),status:this.status,cue:diagnosticCue(exercise,stable,m),body:this.body,movement,multi:this.multi});
+    snapshots.set(video,{frame:f,face:matchedFace(this.face,f),status:this.status,cue:diagnosticCue(exercise,stable,m),body:this.body,movement,multi:this.multi,evidence});
   }
-  stop(video:HTMLVideoElement|null){this.multi.stop();this.movement.reset();this.body?.stop();this.body=null;this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
+  stop(video:HTMLVideoElement|null){this.evidence.reset();this.multi.stop();this.movement.reset();this.body?.stop();this.body=null;this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
 }
+export function regionalMovementEvidence(video:HTMLVideoElement,t:number){const s=snapshots.get(video);return s?.frame.t===t?s.evidence:null;}
 export function regionalConsensus(video:HTMLVideoElement,t:number){return snapshots.get(video)?.multi.consensus(t)??null;}
 export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,vw:number,vh:number,mirror:boolean){
   const s=snapshots.get(video);if(!s)return;
@@ -86,6 +90,12 @@ export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement
     }
     if(bodyStatus)lines.push(bodyStatus);
     lines.push(multiStatus);
+    if(s.evidence.phase!=='unsupported'){
+      const e=s.evidence, pct=(n:number|null)=>n===null?'--':Math.round(n*100)+'%';
+      lines.push('Projected cycles '+e.cycles+' | '+e.phase+' | '+e.verification);
+      lines.push('Hip drop '+pct(e.depth)+' | foot drift '+pct(e.footDrift));
+      lines.push('Knee width ratio '+(e.kneeWidthRatio?.toFixed(2)??'--')+' | lean '+fmt(e.trunkLean));
+    }
     ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,h-font*(lines.length+1),w,font*(lines.length+1));ctx.fillStyle='white';for(let i=0;i<lines.length;i++)ctx.fillText(lines[i]!,5,h-font*(lines.length-i)+3,w-10);
   }finally{ctx.restore();}
 }
