@@ -48,6 +48,11 @@ if (existsSync(modelPath) && fingerprint(readFileSync(modelPath)) === MODEL.sha2
  // 3. Optional research specialists. A failed download must not break the original engine.
 const optionalModels = [
   {
+    file: "hand_landmarker_v1.task",
+    url: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+    sha256: "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  },
+  {
     file: "pose_landmarker_heavy.task",
     url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task",
     sha256: "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
