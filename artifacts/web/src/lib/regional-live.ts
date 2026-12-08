@@ -1,12 +1,14 @@
-import {anchors,cropFor,remap,metrics,matchedFace,faceRollProxy,TemporalGate,diagnosticCue,groups,type Frame,type FaceSample,type Region,type XY} from './regional-core.ts';
+import {anchors,cropFor,remap,metrics,matchedFace,TemporalGate,diagnosticCue,groups,type Frame,type FaceSample,type Region,type XY} from './regional-core.ts';
 import type {Request,Reply} from './regional-face.worker.ts';
 import { RegionalBody } from './regional-body-live.ts';
 import { MultiModelLive } from './multi-model-live.ts';
+import { anatomicalSnapshot, type AnatomicalSnapshot } from './anatomical-state.ts';
+import { FUSION_LINKS } from './regional-fusion.ts';
 import { SpecialistScheduler, type Specialist } from './specialist-scheduler.ts';
 import { MovementEvidenceSession, type MovementEvidence } from './movement-evidence.ts';
 import { regionOf } from './regional-refinement.ts';
 import { MovementSession, supportsMovement, type MotionSnapshot } from './regional-movement.ts';
-const snapshots=new WeakMap<HTMLVideoElement,{frame:Frame;face:XY[]|null;status:string;cue:string;body:RegionalBody|null;movement:MotionSnapshot|null;multi:MultiModelLive;evidence:MovementEvidence}>();
+const snapshots=new WeakMap<HTMLVideoElement,{frame:Frame;face:XY[]|null;status:string;cue:string;body:RegionalBody|null;movement:MotionSnapshot|null;multi:MultiModelLive;evidence:MovementEvidence;anatomy:AnatomicalSnapshot}>();
 /** One session, one frame in flight. The global pose and face crop share a frozen source image.
  * Does not publish to the patient tracker, save images or send network requests other than model assets. */
 export class RegionalLive {
@@ -77,24 +79,32 @@ export class RegionalLive {
       this.worker.postMessage({type:'frame',id,image:bitmap,ts:f.t} satisfies Request,[bitmap]);bitmap=null;this.arm(2000);
     }catch{bitmap?.close();this.fail('Face capture unavailable');}}
     const m=metrics(f),stable=this.gate.update(f.t,exercise.startsWith('neck-')||exercise==='chin-tuck'?m.relativeNeckYawProxy!==null:cropFor(f,'trunk')!==null);
-    snapshots.set(video,{frame:f,face:matchedFace(this.face,f),status:this.status,cue:diagnosticCue(exercise,stable,m),body:this.body,movement,multi:this.multi,evidence});
+    const face=matchedFace(this.face,f);
+    const anatomy=anatomicalSnapshot(f,this.multi.consensus(f.t),this.body?.snapshot(f.t)??null,face,this.multi.distalSamples());
+    snapshots.set(video,{frame:f,face,status:this.status,cue:diagnosticCue(exercise,stable,m),body:this.body,movement,multi:this.multi,evidence,anatomy});
   }
   stop(video:HTMLVideoElement|null){this.evidence.reset();this.multi.stop();this.movement.reset();this.body?.stop();this.body=null;this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
 }
+export function regionalAnatomy(video:HTMLVideoElement,t:number){const s=snapshots.get(video);return s?.frame.t===t?s.anatomy:null;}
 export function regionalMovementEvidence(video:HTMLVideoElement,t:number){const s=snapshots.get(video);return s?.frame.t===t?s.evidence:null;}
 export function regionalConsensus(video:HTMLVideoElement,t:number){return snapshots.get(video)?.multi.consensus(t)??null;}
 export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,vw:number,vh:number,mirror:boolean){
-  const s=snapshots.get(video);if(!s)return;
+  const s=snapshots.get(video);if(!s)return false;
   const scale=Math.min(w/vw,h/vh),dw=vw*scale,dh=vh*scale,ox=(w-dw)/2,oy=(h-dh)/2;
   const at=(p:XY)=>({x:ox+(mirror?1-p.x:p.x)*dw,y:oy+p.y*dh});
   const colors:Record<Region,string>={head:'#f9b848',arms:'#65c8ff',trunk:'#81e6ae',legs:'#cda8ff'};
   ctx.save();try{ctx.lineWidth=Math.max(1,w/320);ctx.setLineDash([5,5]);
     for(const k of Object.keys(groups) as Region[]){const r=cropFor(s.frame,k);if(!r)continue;ctx.strokeStyle=colors[k];const p=at({x:mirror?r.x+r.width:r.x,y:r.y});ctx.strokeRect(p.x,p.y,r.width*dw,r.height*dh);}
     ctx.setLineDash([]);ctx.fillStyle='#f9b848';for(const p of s.face??[]){const q=at(p);ctx.beginPath();ctx.arc(q.x,q.y,Math.max(2,w/260),0,2*Math.PI);ctx.fill();}
-    const bodyStatus=s.body?.draw(ctx,s.frame,at,w);
-    const multiStatus=s.multi.draw(ctx,s.frame,at,w);
+    // Render exactly one anatomical graph, not a second body skeleton or consensus dots.
+    const points=new Map(s.anatomy.points.map(p=>[p.id,p]));
+    ctx.lineWidth=Math.max(1,w/320);ctx.strokeStyle='rgba(220,245,255,.8)';
+    for(const [a,b] of FUSION_LINKS){const p=points.get(a),q=points.get(b);if(!p||!q)continue;const u=at(p.point),v=at(q.point);ctx.beginPath();ctx.moveTo(u.x,u.y);ctx.lineTo(v.x,v.y);ctx.stroke();}
+    for(const p of points.values()){const q=at(p.point);ctx.fillStyle=p.disputed?'#ffb65c':p.source==='independent-pose'?'#76f5bd':p.source==='regional-crop'?'#ff81da':'#dcf5ff';ctx.beginPath();ctx.arc(q.x,q.y,Math.max(2,w/260),0,2*Math.PI);ctx.fill();}
+    const bodyStatus=s.body?.status;
+    const multiStatus=s.multi.status;
     const m=metrics(s.frame),fmt=(n:number|null)=>n===null?'--':`${Math.round(n)} deg`;
-    const font=Math.max(11,Math.min(20,w/35));ctx.font=`${font}px sans-serif`;const lines=['Research only | '+s.status,s.cue,`Neck yaw proxy: ${fmt(m.relativeNeckYawProxy)} | Trunk: ${fmt(m.trunkYawProxy)}`,`Face roll proxy: ${fmt(faceRollProxy(s.frame,s.face))} | Knee L/R: ${fmt(m.leftKneeProjected)} / ${fmt(m.rightKneeProjected)}`];
+    const font=Math.max(11,Math.min(20,w/35));ctx.font=`${font}px sans-serif`;const lines=['Research only | '+s.status,s.cue,`Neck yaw proxy: ${fmt(m.relativeNeckYawProxy)} | Trunk: ${fmt(m.trunkYawProxy)}`,`Face roll proxy: ${fmt(s.anatomy.faceRoll)} | Knee L/R: ${fmt(m.leftKneeProjected)} / ${fmt(m.rightKneeProjected)}`];
     if(s.movement){
       const m=s.movement;
       lines.splice(1,lines.length-1,m.cue);
@@ -106,6 +116,8 @@ export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement
     }
     if(bodyStatus)lines.push(bodyStatus);
     lines.push(multiStatus);
+    lines.push('Unified graph '+s.anatomy.points.length+' landmarks | refined '+s.anatomy.points.filter(p=>p.source!=='primary').length);
+    for(const e of s.anatomy.distal)lines.push(e.side+' '+e.source+' source '+Math.round(s.frame.t-e.t)+' ms | wrist '+fmt(e.wristAngle)+' | ankle '+fmt(e.ankleAngle));
     if(s.evidence.phase!=='unsupported'){
       const e=s.evidence, pct=(n:number|null)=>n===null?'--':Math.round(n*100)+'%';
       lines.push('Projected cycles '+e.cycles+' | '+e.phase+' | '+e.verification);
@@ -114,4 +126,5 @@ export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement
     }
     ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,h-font*(lines.length+1),w,font*(lines.length+1));ctx.fillStyle='white';for(let i=0;i<lines.length;i++)ctx.fillText(lines[i]!,5,h-font*(lines.length-i)+3,w-10);
   }finally{ctx.restore();}
+  return true;
 }
