@@ -28,3 +28,20 @@ test("missing or unready models are skipped; invalid or duplicate time never adm
  assert.equal(s.admit(0,states),null);
  assert.equal(s.admit(33,states),"face");
 });
+test("cold model loads wait for stable primary cadence and share the busy lock",()=>{
+ const s=new SpecialistScheduler();
+ const cold=all.map(a=>({...a,cold:true}));
+ for(let i=0;i<12;i++)assert.equal(s.admit(i*33,cold),null);
+ assert.equal(s.admit(12*33,cold),"multi");
+ const loading=cold.map(a=>({...a,busy:a.kind==="multi"}));
+ assert.equal(s.admit(13*33,loading),null);
+ assert.equal(s.admit(14*33,cold),"body");
+});
+test("a slow interval resets the cold-start stability streak",()=>{
+ const s=new SpecialistScheduler();
+ const cold=all.map(a=>({...a,cold:true}));
+ for(let i=0;i<10;i++)assert.equal(s.admit(i*33,cold),null);
+ assert.equal(s.admit(400,cold),null);
+ for(let i=1;i<12;i++)assert.equal(s.admit(400+i*33,cold),null);
+ assert.equal(s.admit(400+12*33,cold),"multi");
+});
