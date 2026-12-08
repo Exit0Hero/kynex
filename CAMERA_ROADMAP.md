@@ -1470,3 +1470,8 @@ recording; this attempt is restricted by exercise declaration for that reason.
 | E4-7 | Full check passes; Original unchanged | tests |
 | E4-8 | Independent QA (Agent D) confirms E4-1..E4-7 on the candidate before integration | QA |
 If any criterion fails: revert, keep the patch, mark defect E as requiring further evidence.
+Evaluation record (written before Agent D's evaluation): criteria version = this section as committed in 494ecf8
+(unchanged since); test file sprint-e4.test.ts as in 494ecf8 plus type-only fix 097fa9a (`ANKLES: number[]`; typecheck
+failed without it). Candidate = branch candidate/defect-e4 commit 5a8face (patch scratch-p2/final/defectE_attempt4.patch),
+baseline = 097fa9a. Decision rule (owner, 8 Dec): verified -> integrate, squat-only, status "replay-verified, awaiting
+physical confirmation"; failed -> revert and close defect E until genuinely new evidence. No further E engineering either way.
