@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
-import { RegionalLive, drawRegional, regionalConsensus, regionalMovementEvidence } from "./regional-live.ts";
+import { RegionalLive, drawRegional, regionalConsensus, regionalMovementEvidence, regionalAnatomy } from "./regional-live.ts";
 import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
 import { drawCoachJoints } from "./coach-overlay.ts";
 import { measurementFrame } from "./measurement-frame.ts";
@@ -403,15 +403,15 @@ export function drawPose(
   }
   if (!frame) return;
   if (o.anatomyDiagnostic) {
+    try { if(drawRegional(ctx, video, w, h, vw, vh, o.mirror))return; } catch { /* research overlay must not interrupt a session */ }
     drawAnatomyOverlay(ctx, frame, w, h, vw, vh, o.mirror);
-    try { drawRegional(ctx, video, w, h, vw, vh, o.mirror); } catch { /* research overlay must not interrupt a session */ }
     return;
   }
   if (o.coachStyle) {
     ctx.save();
     try {
       ctx.beginPath();ctx.rect(ox,oy,dw,dh);ctx.clip();
-      drawCoachJoints(ctx,frame.image,o.raw?.image ?? [],p=>({x:ox+(o.mirror?1-p.x:p.x)*dw,y:oy+p.y*dh}),dw,o.state,o.focus,o.raw ? regionalConsensus(video,o.raw.t) : null);
+      drawCoachJoints(ctx,frame.image,o.raw?.image ?? [],p=>({x:ox+(o.mirror?1-p.x:p.x)*dw,y:oy+p.y*dh}),dw,o.state,o.focus,null,o.raw ? regionalAnatomy(video,o.raw.t) : null);
     } finally {ctx.restore();}
     return;
   }
