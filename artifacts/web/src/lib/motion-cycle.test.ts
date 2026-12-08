@@ -47,3 +47,8 @@ test("sign reversal without observing neutral cannot count as a completed cycle"
  const s=new MotionCycle(ANGLE_CYCLE);neutral(s);s.update(sample(200,8));s.update(sample(300,20));s.update(sample(400,25));
  assert.equal(s.update(sample(500,-20)).phase,"reference");assert.equal(s.update(sample(600,0)).total,0);
 });
+test("isolated peak spike during otherwise shallow excursion cannot count",()=>{
+ const s=new MotionCycle(ANGLE_CYCLE);neutral(s);
+ for(const [t,v] of [[200,6],[300,7],[400,7],[500,25],[600,8],[700,6],[800,4],[900,2],[1000,0],[1100,0]])s.update(sample(t!,v!));
+ assert.equal(s.update(sample(1200,0)).total,0);
+});
