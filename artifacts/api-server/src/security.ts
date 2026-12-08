@@ -84,17 +84,43 @@ export const sameSiteOnly: RequestHandler = (req, res, next) => {
     forwardingDomain === "app.github.dev"
     ? `https://${codespace}-${config.port}.app.github.dev`
     : null;
+  // An explicit, exact HTTPS origin is useful when forwarding metadata is missing.
+  // Only the development server accepts this operator-supplied configuration.
+  const configured = !config.isProduction ? process.env.KYNEX_DEV_ORIGIN : undefined;
+  let configuredOrigin: string | null = null;
+  if (configured) {
+    try {
+      const u = new URL(configured);
+      if (u.protocol === "https:" && u.hostname.endsWith(".app.github.dev") &&
+          !u.username && !u.password && u.pathname === "/" && !u.search && !u.hash && !u.port)
+        configuredOrigin = u.origin;
+    } catch { /* malformed configuration grants nothing */ }
+  }
+  const allowedOrigin = configuredOrigin ?? expectedOrigin;
   let otherOrigin = false;
   if (origin) {
     try {
       const parsed = new URL(origin);
-      otherOrigin = expectedOrigin
-        ? parsed.origin !== expectedOrigin
+      otherOrigin = allowedOrigin
+        ? parsed.origin !== allowedOrigin
         : parsed.host !== host;
     } catch {
       otherOrigin = true;
     }
   }
-  if (crossSite || otherOrigin) return void res.status(403).json({ error: "Request blocked: it didn't come from the Kynex app." });
+  if (crossSite || otherOrigin) {
+    if (!config.isProduction) {
+      console.warn("[kynex-origin-block]", JSON.stringify({
+        method: req.method,
+        origin: origin?.slice(0, 300) ?? null,
+        host: req.get("host")?.slice(0, 300) ?? null,
+        forwardedHost: req.get("x-forwarded-host")?.slice(0, 300) ?? null,
+        site: site?.slice(0, 40) ?? null,
+        expectedOrigin: allowedOrigin,
+        crossSite, otherOrigin,
+      }));
+    }
+    return void res.status(403).json({ error: "Request blocked: it didn't come from the Kynex app." });
+  }
   next();
 };
