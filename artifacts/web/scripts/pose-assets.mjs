@@ -80,3 +80,7 @@ for (const model of optionalModels) {
     console.warn("[pose-assets] " + model.file + " unavailable; original tracking unaffected:", e);
   }
 }
+
+// Research-only independent pose model; missing assets never block primary tracking.
+const { provisionMoveNet } = await import("./movenet-assets.mjs");
+await provisionMoveNet();
