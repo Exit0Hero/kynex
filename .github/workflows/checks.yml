@@ -30,5 +30,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Multi-model candidate asset and graph verification
+        if: github.ref_name == 'feat/multi-model-movement-engine' || github.head_ref == 'feat/multi-model-movement-engine'
+        run: node artifacts/web/scripts/verify-camera-candidate.mjs
+      - name: Synthetic original versus candidate tracker replay
+        if: github.ref_name == 'feat/multi-model-movement-engine' || github.head_ref == 'feat/multi-model-movement-engine'
+        run: node artifacts/web/scripts/camera-benchmark.ts squat --synthetic
       - name: No known high-severity vulnerabilities in dependencies
         run: pnpm audit --audit-level high
