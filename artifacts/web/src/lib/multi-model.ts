@@ -1,9 +1,10 @@
 import { usable, type Frame, type Point, type XY } from "./regional-core.ts";
+import type { SecondaryKind } from "./movenet-adapter.ts";
 
 /** Research-only, image-plane consensus. Scores are model agreement, not clinical confidence. */
 export type ModelSample = { source: Frame; candidates: Point[][] };
 export type ConsensusPoint = { id: number; point: XY; state: "agreed" | "primary-only" | "disagreed" };
-export type Consensus = { t: number; points: ConsensusPoint[]; agreed: number; compared: number; disagreed: number; status: "unavailable" | "ambiguous" | "stale" | "compared" };
+export type Consensus = { t: number; points: ConsensusPoint[]; agreed: number; compared: number; disagreed: number; status: "unavailable" | "ambiguous" | "stale" | "compared"; models?: SecondaryKind[]; independentAgreed?: number };
 const anchors = [11, 12, 23, 24];
 const ids = [0,7,8,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32];
 const distance = (a: XY, b: XY, aspect: number) => Math.hypot((a.x-b.x)*aspect,a.y-b.y);
@@ -43,4 +44,31 @@ export function compareModels(f: Frame, sample: ModelSample | null): Consensus {
     return {...p,point,state:"agreed" as const};
   });
   return {t:f.t,points,agreed,compared,disagreed,status:"compared"};
+}
+
+/** Combine only source-aligned observations. Related model variants never count as independent votes.
+ * An explicit disagreement is not overwritten by a majority. No hidden point is reconstructed. */
+export function arbitrateModels(f:Frame,samples:ReadonlyArray<{kind:SecondaryKind;sample:ModelSample}>):Consensus{
+  const primary=compareModels(f,null);
+  const evaluated=samples.map(({kind,sample})=>({kind,result:compareModels(f,sample)}));
+  const active=evaluated.filter(e=>e.result.status==="compared"&&e.result.compared>0);
+  if(!active.length){
+    const status=evaluated.some(e=>e.result.status==="ambiguous")?"ambiguous":evaluated.some(e=>e.result.status==="stale")?"stale":"unavailable";
+    return {...primary,status,models:[],independentAgreed:0};
+  }
+  const maps=active.map(e=>({kind:e.kind,points:new Map(e.result.points.map(p=>[p.id,p] as const))}));
+  let agreed=0,disagreed=0,compared=0,independentAgreed=0;
+  const points=primary.points.map(p=>{
+    const observations=maps.flatMap(e=>{const q=e.points.get(p.id);return q&&q.state!=="primary-only"?[{kind:e.kind,q}]:[];});
+    if(!observations.length)return p;
+    compared++;
+    if(observations.some(e=>e.q.state==="disagreed")){disagreed++;return {...p,state:"disagreed" as const};}
+    agreed++;
+    if(observations.some(e=>e.kind!=="lite"))independentAgreed++;
+    // Average within model family first, so Lightning+Thunder cannot outvote Lite.
+    const groups=[observations.filter(e=>e.kind==="lite"),observations.filter(e=>e.kind!=="lite")].filter(g=>g.length);
+    const means=groups.map(g=>({x:g.reduce((v,e)=>v+e.q.point.x,0)/g.length,y:g.reduce((v,e)=>v+e.q.point.y,0)/g.length}));
+    return {...p,state:"agreed" as const,point:{x:means.reduce((v,q)=>v+q.x,0)/means.length,y:means.reduce((v,q)=>v+q.y,0)/means.length}};
+  });
+  return {t:f.t,points,agreed,compared,disagreed,status:"compared",models:active.map(e=>e.kind),independentAgreed};
 }
