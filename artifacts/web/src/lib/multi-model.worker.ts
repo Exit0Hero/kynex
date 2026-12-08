@@ -1,14 +1,17 @@
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
-import type { Point } from "./regional-core.ts";
-import { decodeMoveNet,letterbox,type SecondaryKind } from "./movenet-adapter.ts";
-export type Request={type:"init";base:string}|{type:"frame";id:number;image:ImageBitmap;kind:SecondaryKind};
-export type Reply={type:"ready";available:SecondaryKind[]}|{type:"error";message:string;kind?:SecondaryKind;id?:number}|{type:"result";id:number;kind:SecondaryKind;candidates:Point[][];inferMs:number};
+import type { Point, Crop } from "./regional-core.ts";
+import { RTMRuntime } from "./rtm-runtime.ts";
+import type { RTMPoint } from "./rtm-adapter.ts";
+import { decodeMoveNet,letterbox,isRTM,type SecondaryKind } from "./movenet-adapter.ts";
+export type Request={type:"init";base:string}|{type:"frame";id:number;image:ImageBitmap;kind:SecondaryKind;roi?:Crop};
+export type Reply={type:"ready";available:SecondaryKind[]}|{type:"error";message:string;kind?:SecondaryKind;id?:number}|{type:"result";id:number;kind:SecondaryKind;candidates:Point[][];inferMs:number;wholebody?:Array<RTMPoint|null>};
 type Tensor={shape:readonly number[];data():Promise<ArrayLike<number>>;dispose():void};
 type Graph={execute(input:Tensor):Tensor|Tensor[];dispose():void};
 type TF={ready():Promise<void>;setBackend(name:string):Promise<boolean>;loadGraphModel(url:string):Promise<Graph>;tensor4d(values:Int32Array,shape:[number,number,number,number],dtype:"int32"):Tensor};
 const scope=self as unknown as {onmessage:((e:MessageEvent<Request>)=>void)|null;postMessage(m:Reply):void;importScripts(...urls:string[]):void;tf?:TF};
 let lite:PoseLandmarker|null=null,tf:TF|null=null,base="";
 let visionFiles:Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>|null=null;
+let rtm:RTMRuntime|null=null;
 let graph:Graph|null=null,graphKind:"lightning"|"thunder"|null=null;
 async function exists(url:string){try{const r=await fetch(url,{method:"HEAD",cache:"no-store"});return r.ok&&!r.headers.get("content-type")?.includes("text/html");}catch{return false;}}
 async function moveNet(image:ImageBitmap,kind:"lightning"|"thunder"):Promise<Point[][]>{
@@ -59,17 +62,29 @@ scope.onmessage=async({data:m})=>{
         if(await exists(root+"/thunder/model.json"))available.push("thunder");
       }
     }catch{tf=null;}
+    const rtmRoot=base+"/models/rtm";
+    if(await exists(rtmRoot+"/manifest.json")&&await exists(rtmRoot+"/ort.wasm.min.js")){
+      if(await exists(rtmRoot+"/rtmpose.onnx"))available.push("rtmpose");
+      if(await exists(rtmRoot+"/rtmw.onnx"))available.push("rtmw");
+    }
     if(available.length)scope.postMessage({type:"ready",available});
     else scope.postMessage({type:"error",message:"No secondary models available"});
     return;
   }
   try{
     const t=performance.now();
-    let candidates:Point[][];
-    if(m.kind==="lite")candidates=liteCandidates(m.image);
+    let candidates:Point[][],wholebody:Array<RTMPoint|null>|undefined;
+    if(isRTM(m.kind)){
+      if(!m.roi)throw Error("Missing selected subject ROI");
+      graph?.dispose();graph=null;graphKind=null;
+      rtm??=new RTMRuntime(base+"/models/rtm");
+      try{const result=await rtm.infer(m.kind,m.image,m.roi);candidates=[result.body];wholebody=result.landmarks;}
+      finally{await rtm.release();}
+    }
+    else if(m.kind==="lite")candidates=liteCandidates(m.image);
     else if(m.kind==="heavy")candidates=await heavyCandidates(m.image);
     else candidates=await moveNet(m.image,m.kind);
-    scope.postMessage({type:"result",id:m.id,kind:m.kind,candidates,inferMs:performance.now()-t});
+    scope.postMessage({type:"result",id:m.id,kind:m.kind,candidates,inferMs:performance.now()-t,...(wholebody?{wholebody}:{})});
   }catch(e){scope.postMessage({type:"error",id:m.id,kind:m.kind,message:String(e)});}
   finally{m.image.close();}
 };
