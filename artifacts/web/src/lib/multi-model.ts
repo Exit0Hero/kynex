@@ -1,5 +1,5 @@
 import { usable, type Frame, type Point, type XY } from "./regional-core.ts";
-import type { SecondaryKind } from "./movenet-adapter.ts";
+import {isIndependentPose,type SecondaryKind} from "./movenet-adapter.ts";
 
 /** Research-only, image-plane consensus. Scores are model agreement, not clinical confidence. */
 export type ModelSample = { source: Frame; candidates: Point[][] };
@@ -64,10 +64,10 @@ export function arbitrateModels(f:Frame,samples:ReadonlyArray<{kind:SecondaryKin
     compared++;
     if(observations.some(e=>e.q.state==="disagreed")){disagreed++;return {...p,state:"disagreed" as const};}
     agreed++;
-    const independent=observations.some(e=>e.kind!=="lite");
+    const independent=observations.some(e=>isIndependentPose(e.kind));
     if(independent)independentAgreed++;
-    // Average within model family first, so Lightning+Thunder cannot outvote Lite.
-    const groups=[observations.filter(e=>e.kind==="lite"),observations.filter(e=>e.kind!=="lite")].filter(g=>g.length);
+    // Average within model family first, so no variants of one architecture gain extra votes.
+    const groups=[observations.filter(e=>!isIndependentPose(e.kind)),observations.filter(e=>isIndependentPose(e.kind))].filter(g=>g.length);
     const means=groups.map(g=>({x:g.reduce((v,e)=>v+e.q.point.x,0)/g.length,y:g.reduce((v,e)=>v+e.q.point.y,0)/g.length}));
     return {...p,state:"agreed" as const,independent,point:{x:means.reduce((v,q)=>v+q.x,0)/means.length,y:means.reduce((v,q)=>v+q.y,0)/means.length}};
   });
