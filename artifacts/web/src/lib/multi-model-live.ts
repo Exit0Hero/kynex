@@ -57,6 +57,7 @@ export class MultiModelLive {
     if(m.inferMs>200)this.next=Math.max(this.next,p.source.t+1600);
     this.status=m.kind+(m.companion?"+lite":"")+" "+Math.round(m.inferMs)+" ms";
   }
+  busy(){return this.pending!==null;}
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
     if(!f){this.samples.clear();this.output=null;if(this.pending)this.pending.invalid=true;return;}
