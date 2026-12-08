@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MovementEvidenceSession} from "./movement-evidence.ts";
+import {MotionCycle,SQUAT_CYCLE} from "./motion-cycle.ts";
 import type {Frame,Point} from "./regional-core.ts";
 const p=(x:number,y:number):Point=>({x,y,z:0,visibility:.99,presence:.99});
 function f(t:number,drop=0,foot=0):Frame{
@@ -30,4 +31,16 @@ test("intermittent specialist disagreement does not interrupt valid projected sq
   if(i===5){assert.equal(out.verification,"disputed");assert.notEqual(out.depth,null);}
  }
  assert.equal(out.cycles,1);
+});
+test("shared phase engine completes a projected squat despite intermittent secondary disagreement",()=>{
+ const s=new MovementEvidenceSession("squat"),c=new MotionCycle(SQUAT_CYCLE);
+ const step=(t:number,drop=0,dispute=false)=>{
+  const a=f(t,drop);
+  const e=s.update(a,dispute?{t,status:"compared",agreed:0,compared:1,disagreed:1,points:[{id:25,point:a.image[25]!,state:"disagreed"}]}:null);
+  return c.update({t,aspect:a.aspect,value:e.depth,verification:e.verification,compensation:null});
+ };
+ for(let t=0;t<=1400;t+=100)step(t);
+ for(let i=1;i<=12;i++)step(1400+i*100,.16*Math.sin(Math.PI*i/12),i===6);
+ for(let t=2700;t<=2900;t+=100)step(t);
+ const out=step(3000);assert.equal(out.total,1);assert.equal(out.lastCycle!.disputed,1);
 });
