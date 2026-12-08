@@ -1,9 +1,23 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {visibleJoint} from "./coach-overlay.ts";
+import {visibleJoint,drawCoachJoints} from "./coach-overlay.ts";
 test("only confidently visible in-frame points can render",()=>{
  const p={x:.5,y:.5,visibility:.9,presence:.9};
  assert.equal(visibleJoint(p),true);
  for(const change of [{x:1.01},{y:-.01},{visibility:.59},{presence:.59},{visibility:NaN},{presence:Infinity},{x:NaN},{visibility:undefined}]) assert.equal(visibleJoint({...p,...change}),false);
  assert.equal(visibleJoint({x:.5,y:.5,visibility:.9}),true);
+});
+
+test("raw cropped and model-disputed joints never draw even when smoothed positions look valid",()=>{
+ const p={x:.5,y:.5,visibility:.9,presence:.9};
+ const smooth=Array.from({length:33},(_,i)=>({...p,x:i/34}));
+ const raw=smooth.map(q=>({...q}));
+ raw[27]!.y=1.02;
+ const arcs:number[]=[];
+ const noop=()=>{};
+ const ctx={save:noop,restore:noop,setLineDash:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop,fill:noop,arc:(x:number)=>arcs.push(x)} as unknown as CanvasRenderingContext2D;
+ drawCoachJoints(ctx,smooth,raw,q=>q,300,"good",[],{t:0,agreed:0,compared:1,disagreed:1,status:"compared",points:[{id:13,point:smooth[13]!,state:"disagreed"}]});
+ assert.ok(!arcs.includes(smooth[27]!.x));
+ assert.ok(!arcs.includes(smooth[13]!.x));
+ assert.ok(arcs.includes(smooth[11]!.x));
 });
