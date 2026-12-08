@@ -3,12 +3,13 @@ import type {Request,Reply} from './regional-face.worker.ts';
 import { RegionalBody } from './regional-body-live.ts';
 import { MultiModelLive } from './multi-model-live.ts';
 import { anatomicalSnapshot, type AnatomicalSnapshot } from './anatomical-state.ts';
+import { MotionCycle, SQUAT_CYCLE, ANGLE_CYCLE, type CycleSnapshot, type Verification } from './motion-cycle.ts';
 import { FUSION_LINKS } from './regional-fusion.ts';
 import { SpecialistScheduler, type Specialist } from './specialist-scheduler.ts';
 import { MovementEvidenceSession, type MovementEvidence } from './movement-evidence.ts';
 import { regionOf } from './regional-refinement.ts';
 import { MovementSession, supportsMovement, type MotionSnapshot } from './regional-movement.ts';
-const snapshots=new WeakMap<HTMLVideoElement,{frame:Frame;face:XY[]|null;status:string;cue:string;body:RegionalBody|null;movement:MotionSnapshot|null;multi:MultiModelLive;evidence:MovementEvidence;anatomy:AnatomicalSnapshot}>();
+const snapshots=new WeakMap<HTMLVideoElement,{frame:Frame;face:XY[]|null;status:string;cue:string;body:RegionalBody|null;movement:MotionSnapshot|null;multi:MultiModelLive;evidence:MovementEvidence;anatomy:AnatomicalSnapshot;cycle:CycleSnapshot|null}>();
 /** One session, one frame in flight. The global pose and face crop share a frozen source image.
  * Does not publish to the patient tracker, save images or send network requests other than model assets. */
 export class RegionalLive {
@@ -21,7 +22,8 @@ export class RegionalLive {
   private movement:MovementSession;
   private multi:MultiModelLive;
   private evidence:MovementEvidenceSession;
-  constructor(enableFace:boolean,exercise=''){this.multi=new MultiModelLive(exercise);this.movement=new MovementSession(exercise);this.evidence=new MovementEvidenceSession(exercise);this.faceEnabled=enableFace;if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';}}
+  private cycle:MotionCycle|null;
+  constructor(enableFace:boolean,exercise=''){this.multi=new MultiModelLive(exercise);this.movement=new MovementSession(exercise);this.evidence=new MovementEvidenceSession(exercise);this.cycle=exercise==='squat'?new MotionCycle(SQUAT_CYCLE):supportsMovement(exercise)?new MotionCycle(ANGLE_CYCLE):null;this.faceEnabled=enableFace;if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';}}
   private startFace(){if(!this.faceEnabled||this.faceStarted)return;this.faceStarted=true;this.faceLoading=true;this.status='Face specialist loading';try{this.worker=new Worker(new URL('./regional-face.worker.ts',import.meta.url));
     this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
     this.worker.onerror=()=>this.fail('Face specialist unavailable');
@@ -69,7 +71,7 @@ export class RegionalLive {
     source=selected==='face'?source:null;
     const movement=supportsMovement(exercise)?this.movement.update(f):null;
     const evidence=this.evidence.update(f,f?this.multi.consensus(f.t):null);
-    if(!f){this.gate.reset();this.face=null;if(this.pending)this.pending.invalid=true;snapshots.delete(video);return;}
+    if(!f){this.cycle?.update(null);this.gate.reset();this.face=null;if(this.pending)this.pending.invalid=true;snapshots.delete(video);return;}
     const a=anchors(f),crop=cropFor(f,'head');
     if(source&&a&&crop&&this.worker&&this.ready&&!this.pending){let bitmap:ImageBitmap|null=null;try{
       const c=new OffscreenCanvas(256,256),ctx=c.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
@@ -81,10 +83,15 @@ export class RegionalLive {
     const m=metrics(f),stable=this.gate.update(f.t,exercise.startsWith('neck-')||exercise==='chin-tuck'?m.relativeNeckYawProxy!==null:cropFor(f,'trunk')!==null);
     const face=matchedFace(this.face,f);
     const anatomy=anatomicalSnapshot(f,this.multi.consensus(f.t),this.body?.snapshot(f.t)??null,face,this.multi.distalSamples());
-    snapshots.set(video,{frame:f,face,status:this.status,cue:diagnosticCue(exercise,stable,m),body:this.body,movement,multi:this.multi,evidence,anatomy});
+    const ids=exercise.startsWith('neck-')?[7,8,11,12]:[11,12,23,24];
+    const c=this.multi.consensus(f.t);
+    const verification:Verification=exercise==='squat'?evidence.verification:c?.status==='compared'&&c.points.some(p=>ids.includes(p.id)&&p.state==='disagreed')?'disputed':c?.status==='compared'&&ids.every(id=>c.points.some(p=>p.id===id&&p.independent===true&&p.state==='agreed'))?'corroborated':'primary';
+    const cycle=this.cycle?.update({t:f.t,aspect:f.aspect,value:exercise==='squat'?evidence.depth:movement?.change??null,verification,compensation:movement?movement.change===null?null:movement.cue.startsWith('Check '):null})??null;
+    snapshots.set(video,{frame:f,face,status:this.status,cue:diagnosticCue(exercise,stable,m),body:this.body,movement,multi:this.multi,evidence,anatomy,cycle});
   }
-  stop(video:HTMLVideoElement|null){this.evidence.reset();this.multi.stop();this.movement.reset();this.body?.stop();this.body=null;this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
+  stop(video:HTMLVideoElement|null){this.evidence.reset();this.cycle?.reset();this.multi.stop();this.movement.reset();this.body?.stop();this.body=null;this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
 }
+export function regionalCycle(video:HTMLVideoElement,t:number){const s=snapshots.get(video);return s?.frame.t===t?s.cycle:null;}
 export function regionalAnatomy(video:HTMLVideoElement,t:number){const s=snapshots.get(video);return s?.frame.t===t?s.anatomy:null;}
 export function regionalMovementEvidence(video:HTMLVideoElement,t:number){const s=snapshots.get(video);return s?.frame.t===t?s.evidence:null;}
 export function regionalConsensus(video:HTMLVideoElement,t:number){return snapshots.get(video)?.multi.consensus(t)??null;}
@@ -120,10 +127,11 @@ export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement
     for(const e of s.anatomy.distal)lines.push(e.side+' '+e.source+' source '+Math.round(s.frame.t-e.t)+' ms | wrist '+fmt(e.wristAngle)+' | ankle '+fmt(e.ankleAngle));
     if(s.evidence.phase!=='unsupported'){
       const e=s.evidence, pct=(n:number|null)=>n===null?'--':Math.round(n*100)+'%';
-      lines.push('Projected cycles '+e.cycles+' | '+e.phase+' | '+e.verification);
+      lines.push('Projected evidence | '+e.verification);
       lines.push('Hip drop '+pct(e.depth)+' | foot drift '+pct(e.footDrift));
       lines.push('Knee width ratio '+(e.kneeWidthRatio?.toFixed(2)??'--')+' | lean '+fmt(e.trunkLean));
     }
+    if(s.cycle){const c=s.cycle;lines.push('Research cycles '+c.total+' | '+c.phase);}
     ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,h-font*(lines.length+1),w,font*(lines.length+1));ctx.fillStyle='white';for(let i=0;i<lines.length;i++)ctx.fillText(lines[i]!,5,h-font*(lines.length-i)+3,w-10);
   }finally{ctx.restore();}
   return true;
