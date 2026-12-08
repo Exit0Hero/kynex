@@ -3,6 +3,7 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
+import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -296,7 +297,7 @@ export function drawPose(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   frame: PoseFrame | null,
-  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
+  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; anatomyDiagnostic?: boolean; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
 ) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -333,6 +334,10 @@ export function drawPose(
     ctx.restore();
   }
   if (!frame) return;
+  if (o.anatomyDiagnostic) {
+    drawAnatomyOverlay(ctx, frame, w, h, vw, vh, o.mirror);
+    return;
+  }
   const at = (i: number) => {
     const p = frame.image[i];
     if (!p || (p.visibility ?? 1) < 0.3) return null;

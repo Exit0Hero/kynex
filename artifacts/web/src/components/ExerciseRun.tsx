@@ -94,6 +94,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
+  const [anatomyDiagnostic, setAnatomyDiagnostic] = useState(false);
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
@@ -488,13 +489,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           mirror: facing === "user",
           focus,
           state,
+          anatomyDiagnostic: routed && anatomyDiagnostic,
           box: { rect: boxFor(def.position), state: placed ? "in" : everPlacedRef.current ? "out" : "wait" },
         });
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, endSet, facing, perSet],
+    [def, endSet, facing, perSet, routed, anatomyDiagnostic],
   );
   const camera = useCamera(onFrame, engine);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
@@ -635,6 +637,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                   {lang === "en" ? "Experimental engine" : "प्रायोगिक इंजन"}
                 </span>
               )}
+              {routed && (
+                <button type="button" aria-pressed={anatomyDiagnostic} onClick={() => setAnatomyDiagnostic(v => !v)} className={`rounded-full px-3 py-2 text-xs font-bold ${anatomyDiagnostic ? "bg-white text-brand-900" : "bg-black/60 text-white"}`}>
+                  {lang === "en" ? "Landmarks" : "शरीर बिंदु"}
+                </button>
+              )}
               {item.sets > 1 && (
                 <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>
               )}
@@ -650,6 +657,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                   );
                 })}
             </div>
+            {routed && anatomyDiagnostic && <p className="mt-1 rounded bg-black/65 p-2 text-xs text-white">{lang === "en" ? "Diagnostic only · Filled cyan: filtered model points · Hollow blue: derived · Amber: low score · White: unknown score" : "केवल जाँच के लिए · भरे नीले बिंदु: मॉडल · खोखले नीले: व्युत्पन्न · पीले: कम स्कोर · सफेद: अज्ञात स्कोर"}</p>}
             {!seen && <p className="mt-1 text-sm text-accent-500">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</p>}
             {placed && s?.status === "calibrating" && <p className="mt-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
           </div>
