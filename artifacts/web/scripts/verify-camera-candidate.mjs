@@ -13,6 +13,7 @@ const hash=b=>createHash("sha256").update(b).digest("hex");
 const pinned={
  "exercise-videos/squat.mp4":"11626ebbd5414577754dd775b1fc90c92359a73c53a14dc777c767987ac40d96",
  "models/pose_landmarker_full.task":"5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+ "models/pose_landmarker_heavy.task":"64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
  "models/pose_landmarker_lite.task":"59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
  "models/face_landmarker_v1.task":"64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
 };
