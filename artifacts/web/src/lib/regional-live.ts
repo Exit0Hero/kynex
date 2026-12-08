@@ -62,6 +62,7 @@ export class RegionalLive {
   }
   stop(video:HTMLVideoElement|null){this.multi.stop();this.movement.reset();this.body?.stop();this.body=null;this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
 }
+export function regionalConsensus(video:HTMLVideoElement,t:number){return snapshots.get(video)?.multi.consensus(t)??null;}
 export function drawRegional(ctx:CanvasRenderingContext2D,video:HTMLVideoElement,w:number,h:number,vw:number,vh:number,mirror:boolean){
   const s=snapshots.get(video);if(!s)return;
   const scale=Math.min(w/vw,h/vh),dw=vw*scale,dh=vh*scale,ox=(w-dw)/2,oy=(h-dh)/2;
