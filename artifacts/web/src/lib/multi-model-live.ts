@@ -1,5 +1,5 @@
 import type { Frame, XY } from "./regional-core.ts";
-import { compareModels, type Consensus, type ModelSample } from "./multi-model.ts";
+import { compareModels, arbitrateModels, type Consensus, type ModelSample } from "./multi-model.ts";
 import type { Request, Reply } from "./multi-model.worker.ts";
 import { SecondarySchedule, type SecondaryKind } from "./movenet-adapter.ts";
 
@@ -10,9 +10,7 @@ export class MultiModelLive {
   private available:SecondaryKind[]=[];
   private schedule=new SecondarySchedule();
   private pending:{id:number;source:Frame;kind:SecondaryKind;invalid:boolean}|null=null;
-  private sample:ModelSample|null=null;
-  private sampleKind:SecondaryKind|null=null;
-  private observed=false;
+  private samples=new Map<SecondaryKind,ModelSample>();
   private timer:number|null=null;
   private seq=0;
   private next=0;
@@ -37,23 +35,28 @@ export class MultiModelLive {
       if(m.id===undefined){this.stop("Secondary model unavailable");return;}
       if(!p||p.id!==m.id||p.kind!==m.kind)return;
       this.clear();this.pending=null;this.available=this.available.filter(k=>k!==p.kind);
-      this.sample=null;this.sampleKind=null;this.output=null;this.observed=false;
+      this.samples.delete(p.kind);this.output=null;
       if(!this.available.length){this.stop("Secondary models unavailable");return;}
       this.status=p.kind+" unavailable; fallback "+this.available.join(", ");return;
     }
     if(!p||p.id!==m.id||p.kind!==m.kind)return;
     this.clear();this.pending=null;
-    this.sample=p.invalid?null:{source:p.source,candidates:m.candidates};
-    this.sampleKind=p.invalid?null:m.kind;this.observed=false;
+    if(p.invalid)this.samples.delete(m.kind);
+    else {
+      const sample={source:p.source,candidates:m.candidates};this.samples.set(m.kind,sample);
+      // Evaluate the identical source image even if the result arrived too late for live correction.
+      const sourceComparison=compareModels(p.source,sample);
+      if(sourceComparison.status==="compared")this.schedule.observe(m.kind,sourceComparison.compared,sourceComparison.disagreed);
+    }
     // Long inference is evidence to reduce the secondary workload, not to lower tracking thresholds.
     if(m.inferMs>200)this.next=Math.max(this.next,p.source.t+1600);
     this.status=m.kind+" "+Math.round(m.inferMs)+" ms";
   }
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
-    if(!f){this.sample=null;this.sampleKind=null;this.output=null;this.observed=false;if(this.pending)this.pending.invalid=true;return;}
-    this.output=compareModels(f,this.sample);
-    if(!this.observed&&this.sampleKind&&this.output.status==="compared"){this.schedule.observe(this.sampleKind,this.output.compared,this.output.disagreed);this.observed=true;}
+    if(!f){this.samples.clear();this.output=null;if(this.pending)this.pending.invalid=true;return;}
+    for(const [k,v] of this.samples)if(f.t-v.source.t>250||f.t<v.source.t)this.samples.delete(k);
+    this.output=arbitrateModels(f,[...this.samples].map(([kind,sample])=>({kind,sample})));
     if(!source||!this.due(f.t)||!this.worker)return;
     const kind=this.schedule.choose(this.available,f.t);if(!kind)return;
     this.next=f.t+800; // at most 1.25 Hz; one specialist, no queue
@@ -77,7 +80,7 @@ export class MultiModelLive {
       ctx.strokeStyle=p.state==="agreed"?"#76f5bd":"#ff9c53";ctx.lineWidth=2;
       ctx.beginPath();ctx.arc(q.x,q.y,Math.max(4,w/180),0,2*Math.PI);ctx.stroke();}}
     finally{ctx.restore();}
-    return this.status+" | consensus "+o.agreed+"/"+o.compared+" | disagree "+o.disagreed+" | "+o.status;
+    return this.status+" | consensus "+o.agreed+"/"+o.compared+" | independent "+(o.independentAgreed??0)+" | disagree "+o.disagreed+" | "+o.status;
   }
-  stop(status="Stopped"){this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.available=[];this.schedule.reset();this.pending=null;this.sample=null;this.sampleKind=null;this.output=null;this.observed=false;this.status=status;}
+  stop(status="Stopped"){this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.available=[];this.schedule.reset();this.pending=null;this.samples.clear();this.output=null;this.status=status;}
 }
