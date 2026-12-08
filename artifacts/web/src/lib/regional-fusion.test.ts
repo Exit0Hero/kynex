@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { RegionalFusion, FUSION_LINKS, fusedAngle } from './regional-fusion.ts';
+import { associate, contextCrop, type Refinement } from './regional-refinement.ts';
+import type { Frame, Point } from './regional-core.ts';
+const p=(x:number,y:number):Point=>({x,y,z:0,visibility:.99,presence:.99});
+function frame(t=100):Frame {const image=Array.from({length:33},()=>p(.5,.5));
+  for(const [id,x,y] of [[0,.5,.18],[7,.46,.18],[8,.54,.18],[11,.42,.31],[12,.58,.31],[13,.37,.44],[14,.63,.44],[15,.33,.56],[16,.67,.56],[23,.45,.57],[24,.55,.57],[25,.45,.72],[26,.55,.72],[27,.45,.87],[28,.55,.87],[29,.44,.88],[30,.56,.88],[31,.43,.90],[32,.57,.90]] as const)image[id]=p(x,y);
+  return {t,aspect:4/3,image,world:[]};}
+function sample(f:Frame,dx=0,dy=0,id=25):Refinement {const c=contextCrop(f,'legs')!;assert.ok(c);const local=f.image.map(q=>({...q,x:(q.x-c.x)/c.width,y:(q.y-c.y)/c.height}));local[id]!.x+=dx/c.width;local[id]!.y+=dy/c.height;const r=associate(f,c,'legs',local);assert.ok(r);return r;}
+const at=(f:ReturnType<RegionalFusion['update']>,id:number)=>f.points.find(p=>p.id===id)!;
+const len=(a:{x:number;y:number},b:{x:number;y:number},aspect:number)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
+const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+test('valid global skeleton stays available when specialist has no result',()=>{const f=frame();const s=new RegionalFusion().update(f,null);assert.equal(s.points.length,19);assert.equal(s.blended,0);near(at(s,25).point.x,f.image[25]!.x);});
+test('bounded crop correction blends into same full body skeleton without modifying input',()=>{const f=frame(),old=JSON.stringify(f),r=sample(f,.015);const s=new RegionalFusion().update(f,r);assert.equal(at(s,25).source,'blended');assert.ok(at(s,25).point.x>f.image[25]!.x&&at(s,25).point.x<f.image[25]!.x+.015);assert.equal(at(s,15).source,'global');assert.equal(JSON.stringify(f),old);});
+test('incident bone lengths remain consistent including short foot links',()=>{const f=frame(),r=sample(f,.015,0,29),s=new RegionalFusion().update(f,r);for(const [a,b] of FUSION_LINKS){const u=at(s,a),v=at(s,b);if(!u||!v)continue;const original=len(f.image[a]!,f.image[b]!,f.aspect);const after=len(u.point,v.point,f.aspect);assert.ok(Math.abs(after-original)<=original*.12+1e-9);}assert.equal(at(s,29).source,'global');});
+test('cropped and low confidence joints are not filled from specialist',()=>{const f=frame(),r=sample(f);f.image[25]!.visibility=.2;const s=new RegionalFusion().update(f,r);assert.equal(s.points.some(p=>p.id===25),false);assert.equal(fusedAngle(s,f.aspect,23,25,27),null);});
+test('stale result falls back immediately rather than retaining prior correction',()=>{const f=frame(),r=sample(f,.015),fusion=new RegionalFusion();assert.equal(at(fusion.update(f,r),25).source,'blended');const g=frame(281),s=fusion.update(g,r);assert.equal(s.blended,0);near(at(s,25).point.x,g.image[25]!.x);});
+test('tracking loss and timestamp reversal do not carry correction across discontinuity',()=>{const f=frame(),fusion=new RegionalFusion();fusion.update(f,sample(f,.015));const g=frame(133);g.image=[];assert.equal(fusion.update(g,null).points.length,0);const h=frame(101),r=sample(h,-.015),a=fusion.update(h,r),b=new RegionalFusion().update(h,r);near(at(a,25).point.x,at(b,25).point.x);});
+test('correction filtering attenuates alternating crop noise while global motion stays current',()=>{const fusion=new RegionalFusion();const f=frame(),g=frame(133);const a=fusion.update(f,sample(f,.015)),b=fusion.update(g,sample(g,-.015)),independent=new RegionalFusion().update(g,sample(g,-.015));assert.ok(Math.abs(at(b,25).point.x-at(a,25).point.x)<Math.abs(at(independent,25).point.x-at(a,25).point.x));g.image[15]!.x+=.03;const h={...g,t:166};near(at(fusion.update(h,null),15).point.x,h.image[15]!.x);});
+test('large current movement cancels stale local correction even while other joints stay',()=>{const f=frame(),r=sample(f,.015),fusion=new RegionalFusion();fusion.update(f,r);const g=frame(133);g.image[25]!.x+=.06;const s=fusion.update(g,r);assert.equal(at(s,25).source,'global');near(at(s,25).point.x,g.image[25]!.x);});
+test('fused angle valid only with a complete current joint triplet',()=>{const f=frame(),s=new RegionalFusion().update(f,null);near(fusedAngle(s,f.aspect,23,25,27)!,180);assert.equal(fusedAngle(s,0,23,25,27),null);assert.equal(fusedAngle(s,f.aspect,23,25,100),null);});
+test('invalid timestamp or aspect clears state',()=>{const f=frame(),fusion=new RegionalFusion();fusion.update(f,sample(f,.015));assert.equal(fusion.update({...f,t:NaN},null).points.length,0);assert.equal(fusion.update({...f,aspect:0},null).points.length,0);});

@@ -1,10 +1,12 @@
-import {associate,contextCrop,currentRefinement,linksFor,refinedAngle,type BodyRegion,type Refinement} from './regional-refinement.ts';
+import {associate,contextCrop,type BodyRegion,type Refinement} from './regional-refinement.ts';
+import {RegionalFusion,FUSION_LINKS,fusedAngle,type FusionFrame} from './regional-fusion.ts';
 import type {Frame,Crop} from './regional-core.ts';
 import type {BodyRequest,BodyReply} from './regional-body.worker.ts';
 /** Research-only, bounded extra inference, no camera or database ownership. */
 export class RegionalBody {
   private worker:Worker|null=null;private ready=false;private dead=false;private next=0;private seq=0;
   private timer:number|null=null;private pending:{id:number;f:Frame;crop:Crop}|null=null;private result:Refinement|null=null;
+  private fusion=new RegionalFusion();private fused:FusionFrame|null=null;
   status='Regional body loading';
   constructor(readonly region:BodyRegion){try{this.worker=new Worker(new URL('./regional-body.worker.ts',import.meta.url));
     this.worker.onmessage=({data:m}:MessageEvent<BodyReply>)=>this.receive(m);this.worker.onerror=()=>this.stop('Regional worker unavailable');
@@ -21,6 +23,7 @@ export class RegionalBody {
   due(t:number){return this.ready&&!this.dead&&!this.pending&&t>=this.next&&typeof OffscreenCanvas!=='undefined';}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
     if(!f){this.invalidate();return;}
+    this.fused=this.fusion.update(f,this.result);
     if(!source||!this.due(f.t)||!this.worker)return;
     this.next=f.t+400; // max 2.5 Hz, no queue
     const crop=contextCrop(f,this.region);if(!crop){this.status='No useful context crop';return;}
@@ -32,14 +35,16 @@ export class RegionalBody {
       this.pending={id,f,crop};this.worker.postMessage({type:'frame',id,image:bitmap} satisfies BodyRequest,[bitmap]);bitmap=null;this.arm(3000);
     }catch{bitmap?.close();this.stop('Regional capture failed');}
   }
-  invalidate(){this.result=null;/* Keep an in-flight request owned until reply or timeout; invalidate its source. */if(this.pending)this.pending.f={...this.pending.f,t:NaN};}
-  stop(status='Stopped'){this.clear();this.worker?.terminate();this.worker=null;this.dead=true;this.ready=false;this.pending=null;this.result=null;this.status=status;}
+  invalidate(){this.result=null;this.fusion.reset();this.fused=null;/* Keep an in-flight request owned until reply or timeout; invalidate its source. */if(this.pending)this.pending.f={...this.pending.f,t:NaN};}
+  stop(status='Stopped'){this.clear();this.worker?.terminate();this.worker=null;this.dead=true;this.ready=false;this.pending=null;this.result=null;this.fusion.reset();this.fused=null;this.status=status;}
   draw(ctx:CanvasRenderingContext2D,f:Frame,at:(p:{x:number;y:number})=>{x:number;y:number},w:number){
-    const pts=currentRefinement(this.result,f);ctx.save();try{ctx.strokeStyle='#ff81da';ctx.fillStyle='#ff81da';ctx.lineWidth=Math.max(2,w/250);
-      for(const [a,b] of linksFor(this.region)){const p=pts.find(q=>q.id===a),q=pts.find(q=>q.id===b);if(!p||!q)continue;const u=at(p.point),v=at(q.point);ctx.beginPath();ctx.moveTo(u.x,u.y);ctx.lineTo(v.x,v.y);ctx.stroke();}
-      for(const p of pts){const q=at(p.point);ctx.beginPath();ctx.arc(q.x,q.y,Math.max(2,w/260),0,2*Math.PI);ctx.fill();}
+    const fused=this.fused;if(!fused||fused.t!==f.t)return this.status;
+    const pts=fused.points;ctx.save();try{ctx.lineWidth=Math.max(2,w/250);ctx.lineCap='round';
+      for(const [a,b] of FUSION_LINKS){const p=pts.find(q=>q.id===a),q=pts.find(q=>q.id===b);if(!p||!q)continue;const u=at(p.point),v=at(q.point);
+        ctx.strokeStyle=p.source==='blended'||q.source==='blended'?'#ff81da':'rgba(220,245,255,.8)';ctx.beginPath();ctx.moveTo(u.x,u.y);ctx.lineTo(v.x,v.y);ctx.stroke();}
+      for(const p of pts){const q=at(p.point);ctx.fillStyle=p.source==='blended'?'#ff81da':'#dcf5ff';ctx.beginPath();ctx.arc(q.x,q.y,Math.max(2,w/260),0,2*Math.PI);ctx.fill();}
     }finally{ctx.restore();}
-    const angle=this.region==='legs'?refinedAngle(pts,f.aspect,23,25,27):this.region==='arms'?refinedAngle(pts,f.aspect,11,13,15):null;
-    return `${this.status} | matched ${pts.length}${angle===null?'':` | projected L ${Math.round(angle)} deg`}`;
+    const angle=this.region==='legs'?fusedAngle(fused,f.aspect,23,25,27):this.region==='arms'?fusedAngle(fused,f.aspect,11,13,15):null;
+    return `${this.status} | blend ${fused.blended}/${fused.matched}${angle===null?'':` | 2D L ${Math.round(angle)} deg`}`;
   }
 }
