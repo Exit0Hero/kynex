@@ -12,6 +12,8 @@ import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from ".
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { InstructorDemo, instructorClip } from "./demo/InstructorDemo.tsx";
 import { FormFix } from "./FormFix.tsx";
+import { SessionStrip } from "./SessionStrip.tsx";
+import { liveState, sessionProgress } from "../lib/session-view.ts";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
@@ -618,11 +620,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
   const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
   const points = keyPoints(def, lang, holdSeconds);
+  const sessionState = liveState({camera:camera.status,phase,guide,review:!!formFix,levelOk,placed,seen,status:s?.status});
+  const progress = sessionProgress(round,set,item.sets,rounds.length,phase==="rest");
   // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
   if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
 
   return (
-    <main className="fixed inset-0 z-20 flex flex-col bg-black text-white">
+    <main className={`fixed inset-0 z-20 flex flex-col bg-black text-white ${routed ? "isolate bg-[#0b1714]" : ""}`}>
       {formFix && (
         <FormFix
           frames={formFix.frames}
@@ -646,11 +650,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
           <div className="min-w-0">
-            <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
+            {routed && <p className="mb-1 text-[10px] font-semibold uppercase tracking-[.18em] text-[#b7e4ce]">{lang === "en" ? "Kynex · Guided session" : "Kynex · निर्देशित सत्र"}</p>}
+            <p className={routed ? "break-words text-lg font-semibold leading-tight text-white" : "truncate text-sm text-white/80"}>{def.name[lang]}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
               {engine.choice === "experimental" && (
-                <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-black" data-engine="experimental">
+                <span className="rounded-full border border-amber-200/35 bg-[#392c1b] px-2.5 py-1 text-[11px] font-medium text-[#ffdfaa]" data-engine="experimental">
                   {lang === "en" ? "Experimental engine" : "प्रायोगिक इंजन"}
                 </span>
               )}
@@ -675,15 +680,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 })}
             </div>
             {routed && anatomyDiagnostic && <p className="mt-1 rounded bg-black/65 p-2 text-xs text-white">{lang === "en" ? "Diagnostic only · Filled cyan: filtered model points · Hollow blue: derived · Amber: low score · White: unknown score" : "केवल जाँच के लिए · भरे नीले बिंदु: मॉडल · खोखले नीले: व्युत्पन्न · पीले: कम स्कोर · सफेद: अज्ञात स्कोर"}</p>}
-            {routed && guide === "pip" && camera.status === "running" && <p className="mt-1 text-xs font-semibold text-white/90">{placed && levelOk ? (lang === "en" ? "Tracking available" : "ट्रैकिंग उपलब्ध") : (lang === "en" ? "Adjust your position" : "अपनी स्थिति ठीक करें")}</p>}
             {!seen && <p className="mt-1 text-sm text-accent-500">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</p>}
             {placed && s?.status === "calibrating" && <p className="mt-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
           </div>
           <div className="text-right" aria-live="polite">
             {def.kind === "reps" && routed ? (
-              <div className="relative size-20 shrink-0" aria-label={`${count} / ${perSet}`}>
+              <div className="relative size-[82px] shrink-0" aria-label={`${count} / ${perSet}`}>
                 <svg viewBox="0 0 80 80" className="absolute inset-0 size-full -rotate-90" aria-hidden><circle cx="40" cy="40" r="34" fill="rgba(8,35,25,.75)" stroke="rgba(255,255,255,.35)" strokeWidth="5"/><circle cx="40" cy="40" r="34" fill="none" stroke="#42efa8" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${2*Math.PI*34}`} strokeDashoffset={2*Math.PI*34*(1-Math.min(1,count/Math.max(1,perSet)))}/></svg>
-                <div className="absolute inset-0 grid place-items-center text-lg font-bold tabular-nums">{count}/{perSet}</div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center leading-none"><span className="text-2xl font-semibold tabular-nums">{count}<span className="text-xs font-medium text-white/65">/{perSet}</span></span><span className="mt-1 text-[10px] font-medium text-white/80">{lang==="en"?"Reps":"बार"}</span></div>
               </div>
             ) : def.kind === "reps" ? (
               <p className="text-6xl font-extrabold tabular-nums leading-none">
@@ -708,7 +712,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
         </div>
         {/* One short line at a time, in a slim strip along the bottom of the camera picture. */}
-        {showTip && <p role="status" className="absolute inset-x-0 bottom-0 truncate bg-accent-500/95 px-4 py-2 text-center text-base font-semibold">{showTip}</p>}
+        {showTip && <p role="status" className={routed ? "absolute inset-x-3 bottom-2 rounded-xl border border-amber-200/40 bg-[#33271b] px-3 py-2 text-center text-sm font-medium text-[#ffe1b8]" : "absolute inset-x-0 bottom-0 truncate bg-accent-500/95 px-4 py-2 text-center text-base font-semibold"}>{showTip}</p>}
         {camera.status === "running" && phase === "live" && !level.moved && (!placed || !levelOk) && (
           <SetupChecks
             lang={lang}
@@ -739,8 +743,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         {phase === "rest" && (
           <div className="absolute inset-0 grid place-items-center bg-brand-900/85 text-center">
             <div>
+              {routed && <p className="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-[#b7e4ce]">{lang==="en"?"Set complete":"सेट पूरा"}</p>}
               <p className="text-lg">{lang === "en" ? "Rest" : "आराम"}</p>
               <p className="text-7xl font-bold tabular-nums">{restLeft}</p>
+              {routed && <p className="mt-2 text-sm text-white/75">{lang==="en"?"Recover before the next set":"अगले सेट से पहले आराम करें"}</p>}
               <button type="button" onClick={() => setRestLeft(0)} className="mt-4 rounded-xl bg-white/15 px-4 py-2 font-medium">
                 {lang === "en" ? "Skip rest" : "आराम छोड़ें"}
               </button>
@@ -750,16 +756,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       </div>
       <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} split={routed} />
       </div>
-      <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
+      {routed && <SessionStrip state={sessionState} completed={progress.completed} total={progress.total} lang={lang} />}
+      <div className={routed ? "flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#142a22] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]" : "flex items-center justify-between gap-3 bg-brand-900 p-4"}>
         {guide !== "pip" && (
           <button type="button" onClick={() => setGuide("pip")} className="order-2 rounded-xl bg-white px-5 py-3 font-semibold text-brand-900">
             {guide === "intro" ? (lang === "en" ? "Skip ›" : "छोड़ें ›") : lang === "en" ? "Back to me ↘" : "वापस मुझ पर ↘"}
           </button>
         )}
-        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
+        <button type="button" aria-pressed={voiceOn} onClick={() => setVoiceOn(!voiceOn)} className={routed ? "min-h-11 rounded-xl border border-white/15 bg-white/[.07] px-4 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" : "rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium"}>
           {voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}
         </button>
-        <button type="button" onClick={() => void finish("stopped")} className="rounded-xl bg-bad px-6 py-3 font-semibold">
+        <button type="button" onClick={() => void finish("stopped")} className={routed ? "min-h-11 rounded-xl border border-[#f6b5ae]/40 bg-[#4b2827] px-5 py-2.5 font-semibold text-[#ffd7d3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" : "rounded-xl bg-bad px-6 py-3 font-semibold"}>
           {lang === "en" ? "Stop" : "रोकें"}
         </button>
       </div>
@@ -787,7 +794,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side, split = false }: { 
     <div
       ref={box}
       className={
-        pane ? "relative order-first flex h-[38%] min-h-0 shrink-0 flex-col overflow-hidden border-b-2 border-emerald-300/60 bg-[#eaf4ee] text-[#15372a]" : small
+        pane ? "relative order-first flex h-[34%] min-h-0 shrink-0 flex-col overflow-hidden border-b border-[#b2d8c7] bg-[#edf5ef] text-[#15372a]" : small
           ? `absolute z-30 aspect-[3/4] w-[27%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
           : "absolute inset-0 z-30 flex flex-col bg-brand-900"
       }
@@ -825,7 +832,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side, split = false }: { 
           {sideWord}
         </p>
       )}
-      {pane && <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold"><span>{lang === "en" ? "Follow the demonstration" : "प्रदर्शन का अनुसरण करें"}</span><button type="button" onClick={onOpen} className="rounded-full border border-emerald-900/20 px-3 py-1.5">{lang === "en" ? "Enlarge" : "बड़ा करें"}</button></div>}
+      {pane && <div className="flex items-center justify-between gap-2 border-b border-[#15372a]/10 px-3 py-1.5 text-xs font-semibold"><span className="tracking-wide">{lang === "en" ? "Movement guide" : "व्यायाम मार्गदर्शक"}</span><button type="button" onClick={onOpen} className="min-h-9 rounded-full border border-emerald-900/20 bg-white/75 px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-[#15372a]">{lang === "en" ? "Enlarge" : "बड़ा करें"}</button></div>}
       {split ? <InstructorDemo exerciseId={exerciseId} side={side} lang={lang} compact={small} dark={!pane} className="min-h-0 flex-1" /> : <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark={!pane} className={small && !pane ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />}
       {small && !pane && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
       {mode === "big" && (
