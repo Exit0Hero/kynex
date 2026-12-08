@@ -2,15 +2,22 @@
 import { LM, type LandmarkName } from "./landmarks.ts";
 import type { Point3, PoseFrame } from "./types.ts";
 
+export type ImageCoordinates = Pick<Point3, "x" | "y"> & { z: number | null };
 type Coordinates = Pick<Point3, "x" | "y" | "z">;
-export interface ModelPoint { image?: Point3; world?: Point3 }
+export interface ModelPoint {
+  image?: Pick<Point3, "x" | "y" | "visibility" | "presence"> & { z?: number | null };
+  world?: Point3;
+  /** Native 2D model score; not interchangeable with MediaPipe visibility or presence. */
+  detectorScore?: number;
+}
 export interface AnatomicalPoint {
   provenance: "model-estimated" | "derived" | "unavailable";
   /** Model-specific scores, not calibrated probabilities of anatomical accuracy. */
   visibility: number | null;
   presence: number | null;
+  detectorScore: number | null;
   /** Normalized image coordinates; z is not metric depth. */
-  image: Coordinates | null;
+  image: ImageCoordinates | null;
   /** Model-estimated hip-relative metres for MediaPipe; not validated physical measurements. */
   world: Coordinates | null;
   inFrame: boolean;
@@ -49,6 +56,11 @@ export interface AnatomicalFrame {
   clinicallyValidated: false;
 }
 
+function imageCoordinates(p?: ModelPoint["image"]): ImageCoordinates | null {
+  return p && Number.isFinite(p.x) && Number.isFinite(p.y)
+    ? { x: p.x, y: p.y, z: typeof p.z === "number" && Number.isFinite(p.z) ? p.z : null }
+    : null;
+}
 function coordinates(p?: Point3): Coordinates | null {
   return p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null;
 }
@@ -63,16 +75,23 @@ function center(values: (Coordinates | null)[]): Coordinates | null {
   const n = values.length;
   return { x: values.reduce((s, v) => s + v!.x / n, 0), y: values.reduce((s, v) => s + v!.y / n, 0), z: values.reduce((s, v) => s + v!.z / n, 0) };
 }
-const inFrame = (p: Coordinates | null): boolean => p !== null && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+function imageCenter(values: (ImageCoordinates | null)[]): ImageCoordinates | null {
+  if (!values.length || values.some(v => v === null)) return null;
+  const n = values.length;
+  const z = values.every(v => v?.z !== null) ? values.reduce((s, v) => s + v!.z! / n, 0) : null;
+  return { x: values.reduce((s, v) => s + v!.x / n, 0), y: values.reduce((s, v) => s + v!.y / n, 0), z };
+}
+const inFrame = (p: ImageCoordinates | null): boolean => p !== null && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
 /** Adapters supply only model-estimated canonical names they can actually produce, in PoseFrame coordinate conventions. */
 export function buildAnatomicalFrame(t: number, aspect: number, model: string, input: Partial<Record<LandmarkName, ModelPoint>>): AnatomicalFrame {
   const points = {} as Record<AnatomicalName, AnatomicalPoint>;
   for (const name of Object.keys(LM) as LandmarkName[]) {
     const p = input[name];
-    const image = coordinates(p?.image), world = coordinates(p?.world);
+    const image = imageCoordinates(p?.image), world = coordinates(p?.world);
     points[name] = { provenance: image || world ? "model-estimated" : "unavailable", image, world,
       visibility: image ? score(p?.image?.visibility) : null, presence: image ? score(p?.image?.presence) : null,
+      detectorScore: image ? score(p?.detectorScore) : null,
       inFrame: inFrame(image), sources: [name] };
   }
   for (const name of Object.keys(DERIVED_REFERENCES) as (keyof typeof DERIVED_REFERENCES)[]) {
@@ -80,11 +99,12 @@ export function buildAnatomicalFrame(t: number, aspect: number, model: string, i
     const parents = sources.map(s => points[s]);
     // Never invent a reference from cropped or missing image parents; weak but available scores propagate unchanged.
     const available = parents.every(p => p.inFrame);
-    const image = available ? center(parents.map(p => p.image)) : null;
+    const image = available ? imageCenter(parents.map(p => p.image)) : null;
     const world = available ? center(parents.map(p => p.world)) : null;
     points[name] = { provenance: image ? "derived" : "unavailable", image, world,
       visibility: image ? weakest(parents.map(p => p.visibility)) : null,
       presence: image ? weakest(parents.map(p => p.presence)) : null,
+      detectorScore: image ? weakest(parents.map(p => p.detectorScore)) : null,
       inFrame: inFrame(image), sources };
   }
   return { t, aspect, model, points, clinicallyValidated: false };
