@@ -702,7 +702,8 @@ export class ExerciseTracker {
       return true;
     }
     this.outSince ??= f.t;
-    if (f.t - this.outSince < PLACE_OUT_MS) return true;
+    // Debounce the placement announcement, not measurement: never count on a known invalid frame.
+    if (f.t - this.outSince < PLACE_OUT_MS) return false;
     // Out of the box: pause, and drop the rep or hold that was under way.
     this.placed = false;
     this.placeSince = null;
