@@ -22,3 +22,17 @@ test("alternate independent verifier and Lite; escalate with cooldown only",()=>
  assert.equal(s.choose(a,4000),"lite");assert.equal(s.choose(a,12400),"thunder");
  s.reset();assert.equal(s.choose(["lite"],0),"lite");assert.equal(s.choose([],0),null);
 });
+test("Heavy is on-demand after disputed Thunder, not a routine model or queued cooldown task",()=>{
+ const s=new SecondarySchedule(),a=["lite","lightning","thunder","heavy"] as const;
+ assert.equal(s.choose(a,0),"lightning");
+ s.observe("lightning",8,3);
+ assert.equal(s.choose(a,800),"thunder");
+ s.observe("thunder",8,1);assert.notEqual(s.choose(a,1600),"heavy");
+ s.observe("thunder",8,3);assert.equal(s.choose(a,2400),"heavy");
+ s.observe("thunder",8,3);assert.notEqual(s.choose(a,3200),"heavy");
+ assert.notEqual(s.choose(a,33000),"heavy");
+ s.observe("thunder",8,3);assert.equal(s.choose(a,34000),"heavy");
+ s.observe("thunder",8,3);s.clearEvidence();
+ assert.notEqual(s.choose(a,65000),"heavy");
+ assert.equal(new SecondarySchedule().choose(["heavy"],0),null);
+});
