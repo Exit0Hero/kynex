@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
-import { RegionalLive, drawRegional } from "./regional-live.ts";
+import { RegionalLive, drawRegional, regionalConsensus } from "./regional-live.ts";
 import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
 import { drawCoachJoints } from "./coach-overlay.ts";
 
@@ -412,7 +412,7 @@ export function drawPose(
     ctx.save();
     try {
       ctx.beginPath();ctx.rect(ox,oy,dw,dh);ctx.clip();
-      drawCoachJoints(ctx,frame.image,o.raw?.image ?? [],p=>({x:ox+(o.mirror?1-p.x:p.x)*dw,y:oy+p.y*dh}),dw,o.state,o.focus);
+      drawCoachJoints(ctx,frame.image,o.raw?.image ?? [],p=>({x:ox+(o.mirror?1-p.x:p.x)*dw,y:oy+p.y*dh}),dw,o.state,o.focus,o.raw ? regionalConsensus(video,o.raw.t) : null);
     } finally {ctx.restore();}
     return;
   }
