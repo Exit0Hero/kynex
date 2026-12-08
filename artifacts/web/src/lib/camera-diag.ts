@@ -198,6 +198,16 @@ export function diagCamera(track: MediaStreamTrack | undefined, video: HTMLVideo
     return out;
   };
   diagEvent("camera", settings());
+  // PERF_DAY1 (record only, nothing is changed): what the camera could do, to judge whether a frame-rate floor or an
+  // exposure mode is available on this phone before anyone proposes one.
+  try {
+    const c = (track.getCapabilities?.() ?? {}) as Record<string, unknown>;
+    const caps: Record<string, unknown> = {};
+    for (const k of SETTING_KEYS) if (c[k] !== undefined && k !== "facingMode") caps[k] = c[k];
+    diagEvent("camera-caps", caps);
+  } catch {
+    /* capabilities not available in this browser */
+  }
   let canvas: HTMLCanvasElement | null = null;
   let n = 0;
   const timer = setInterval(() => {
