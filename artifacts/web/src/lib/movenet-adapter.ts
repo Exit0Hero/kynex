@@ -1,5 +1,5 @@
 import type { Point } from "./regional-core.ts";
-export type SecondaryKind="lite"|"heavy"|"lightning"|"thunder"|"rtmpose"|"rtmw";
+export type SecondaryKind="lite"|"heavy"|"lightning"|"thunder"|"rtmpose"|"rtmw"|"hand";
 export const isRTM=(kind:SecondaryKind):kind is "rtmpose"|"rtmw"=>kind==="rtmpose"||kind==="rtmw";
 export const isIndependentPose=(kind:SecondaryKind)=>kind==="lightning"||kind==="thunder";
 // COCO 17 -> MediaPipe 33. Unsupported landmarks remain explicitly unavailable.
@@ -37,6 +37,7 @@ export class SecondarySchedule{
   private lastRTM=-Infinity;
   private lastWhole=-Infinity;
   private wholeDue=false;
+  private lastHand=-Infinity;
   choose(available:readonly SecondaryKind[],t:number):SecondaryKind|null{
     let kind:SecondaryKind|null=null;
     const whole=this.wholeDue;this.wholeDue=false;
@@ -44,6 +45,7 @@ export class SecondarySchedule{
     if(heavy&&available.includes("heavy")&&t-this.lastHeavy>=30000){kind="heavy";this.lastHeavy=t;}
     else if(this.thunderDue&&available.includes("thunder")&&t-this.lastThunder>=10000){kind="thunder";this.thunderDue=false;this.lastThunder=t;}
     else if(whole&&available.includes("rtmw")&&t-this.lastWhole>=30000){kind="rtmw";this.lastWhole=t;}
+    else if(available.includes("hand")&&t-this.lastHand>=4000){kind="hand";this.lastHand=t;}
     else if(available.includes("rtmpose")&&t-this.lastRTM>=8000){kind="rtmpose";this.lastRTM=t;}
     else if(available.includes("lightning")&&this.last!=="lightning")kind="lightning";
     else if(available.includes("lite"))kind="lite";
@@ -59,5 +61,5 @@ export class SecondarySchedule{
     if(kind==="thunder")this.heavyDue=true;
   }
   clearEvidence(){this.thunderDue=false;this.heavyDue=false;this.wholeDue=false;}
-  reset(){this.last=null;this.thunderDue=false;this.lastThunder=-Infinity;this.heavyDue=false;this.lastHeavy=-Infinity;this.lastRTM=-Infinity;this.lastWhole=-Infinity;this.wholeDue=false;}
+  reset(){this.last=null;this.thunderDue=false;this.lastThunder=-Infinity;this.heavyDue=false;this.lastHeavy=-Infinity;this.lastRTM=-Infinity;this.lastWhole=-Infinity;this.wholeDue=false;this.lastHand=-Infinity;}
 }
