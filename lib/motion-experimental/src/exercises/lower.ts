@@ -76,7 +76,7 @@ export const squat: ExerciseDefinition = {
   // (Mendeley CC BY 4.0, CDC public domain), so without it reps stopped being counted (see RepRule).
   // No stepping rule by default (owner's decision, 7 Dec 2026): D-MR-1 attempt 2 failed SR1 and is available only through
   // the test switch (STEPPING_TEST_LIMIT, tracker.ts; CAMERA_ROADMAP.md).
-  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20 },
+  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20, trackedCycle: true },
   faults: [
     {
       id: "knee-valgus",

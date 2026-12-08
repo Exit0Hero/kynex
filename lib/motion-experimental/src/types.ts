@@ -119,6 +119,15 @@ export interface RepRule {
    * moved the feet <= 0.06, steps 0.37-0.67), not a clinical threshold.
    */
   plantedFeet?: number;
+  /**
+   * Defect E attempt 4 (owner's revised requirement, 8 Dec 2026): a rep must be tracked through its phases. When set, a
+   * rep under way is abandoned (no rep, no partial; rest zone needed before the next) once its side has gone
+   * TRACKING_GAP_MS without a tracked frame (required landmarks failed the tracking gate, no pose, wrong view, or no
+   * value). Frames below the reliability level but above the tracking gate still count as evidence (flagged, CF1).
+   * Only for exercises whose required landmarks stay in view through a correct rep (squat); arm raises legitimately
+   * leave the picture at the top. Default false.
+   */
+  trackedCycle?: boolean;
 }
 
 export interface HoldRule {
