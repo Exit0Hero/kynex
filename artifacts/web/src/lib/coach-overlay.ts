@@ -12,10 +12,11 @@ export function drawCoachJoints(ctx:CanvasRenderingContext2D,points:readonly Vis
   const agreement=new Map(consensus?.status==="compared"?consensus.points.map(p=>[p.id,p] as const):[]);
   const map=(id:number)=>{
     const p=points[id],raw=current[id],c=agreement.get(id);
-    if(!visibleJoint(p)||!visibleJoint(raw)||c?.state==="disagreed")return null;
+    if(!visibleJoint(p)||!visibleJoint(raw))return null;
     // Apply only the bounded correction from a frame-matched observation to the smoothed screen pose.
-    // Never substitute the 2D estimate into world coordinates or the exercise tracker.
-    if(c?.state==="agreed"){
+    // A disagreement is recorded in diagnostics, not a missing limb. Only an independent
+    // model may refine the visual joint; never substitute 2D into world coordinates.
+    if(c?.state==="agreed"&&c.independent===true){
       const corrected={...p,x:p.x+c.point.x-raw.x,y:p.y+c.point.y-raw.y};
       if(visibleJoint(corrected))return at(corrected);
     }
