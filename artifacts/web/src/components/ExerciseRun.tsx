@@ -1,7 +1,7 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, countingPoints, framingIssue as checkFramingIssue, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
@@ -95,6 +95,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
   const [anatomyDiagnostic, setAnatomyDiagnostic] = useState(false);
+  const [liveFramed, setLiveFramed] = useState(false);
+  const liveFramedRef = useRef(false);
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
@@ -354,11 +356,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [phase, restLeft, say, startNextSet]);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null, display?: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
+      const physicalFrame = raw ?? frame;
+      const currentFramed = !!physicalFrame && (!routed || !checkFramingIssue(physicalFrame, countingPoints(def, framing), def.position, def.view));
+      if (currentFramed !== liveFramedRef.current) { liveFramedRef.current = currentFramed; setLiveFramed(currentFramed); }
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
         setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
@@ -483,7 +488,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       if (canvas.current) {
-        const placed = tracker.current?.snapshot().placed ?? false;
+        const current = tracker.current?.snapshot();
+        const placed = !!current?.placed && (!routed || currentFramed);
+        if (routed && !placed) state = "idle";
+        else if (routed && state === "idle" && (current?.status === "ready" || current?.status === "active" || current?.status === "holding")) state = "good";
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         drawPose(canvas.current, video, display ?? frame, {
           mirror: facing === "user",
@@ -491,13 +499,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           state,
           anatomyDiagnostic: routed && anatomyDiagnostic,
           experimentalPoints: routed,
+          coachStyle: routed,
+          raw: physicalFrame,
           box: { rect: boxFor(def.position), state: placed ? "in" : everPlacedRef.current ? "out" : "wait" },
         });
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, endSet, facing, perSet, routed, anatomyDiagnostic],
+    [def, endSet, facing, perSet, routed, anatomyDiagnostic, framing],
   );
   const camera = useCamera(onFrame, engine, routed && anatomyDiagnostic ? def.id : null);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
@@ -595,10 +605,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const count = s ? Math.max(0, countOf(def, s) - setStart.current) : 0;
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
-  const placed = s?.placed ?? false;
+  const placed = !!s?.placed && (!routed || liveFramed);
   // Fix 2.2: the experimental engine says why the person is not in place.
   const framingIssue = (s as { framing?: FramingIssue | null } | null)?.framing ?? null;
-  const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
+  const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : routed && !liveFramed ? (lang === "en" ? "Keep the required joints inside the camera view." : "ज़रूरी जोड़ कैमरे के दृश्य में रखें।") : undefined;
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
   const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
   const points = keyPoints(def, lang, holdSeconds);
@@ -624,8 +634,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         />
       )}
       <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Your camera fills the screen; the 3D guide floats over it (see GuideWindow). */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      {/* Experimental view: separate demonstration and live camera panes; no guide hiding joints. */}
+      <div className={`relative min-h-0 flex-1 overflow-hidden ${routed ? "bg-[#10251e]" : ""}`}>
         <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
@@ -659,11 +669,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 })}
             </div>
             {routed && anatomyDiagnostic && <p className="mt-1 rounded bg-black/65 p-2 text-xs text-white">{lang === "en" ? "Diagnostic only · Filled cyan: filtered model points · Hollow blue: derived · Amber: low score · White: unknown score" : "केवल जाँच के लिए · भरे नीले बिंदु: मॉडल · खोखले नीले: व्युत्पन्न · पीले: कम स्कोर · सफेद: अज्ञात स्कोर"}</p>}
+            {routed && guide === "pip" && camera.status === "running" && <p className="mt-1 text-xs font-semibold text-white/90">{placed && levelOk ? (lang === "en" ? "Tracking available" : "ट्रैकिंग उपलब्ध") : (lang === "en" ? "Adjust your position" : "अपनी स्थिति ठीक करें")}</p>}
             {!seen && <p className="mt-1 text-sm text-accent-500">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</p>}
             {placed && s?.status === "calibrating" && <p className="mt-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
           </div>
           <div className="text-right" aria-live="polite">
-            {def.kind === "reps" ? (
+            {def.kind === "reps" && routed ? (
+              <div className="relative size-20 shrink-0" aria-label={`${count} / ${perSet}`}>
+                <svg viewBox="0 0 80 80" className="absolute inset-0 size-full -rotate-90" aria-hidden><circle cx="40" cy="40" r="34" fill="rgba(8,35,25,.75)" stroke="rgba(255,255,255,.35)" strokeWidth="5"/><circle cx="40" cy="40" r="34" fill="none" stroke="#42efa8" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${2*Math.PI*34}`} strokeDashoffset={2*Math.PI*34*(1-Math.min(1,count/Math.max(1,perSet)))}/></svg>
+                <div className="absolute inset-0 grid place-items-center text-lg font-bold tabular-nums">{count}/{perSet}</div>
+              </div>
+            ) : def.kind === "reps" ? (
               <p className="text-6xl font-extrabold tabular-nums leading-none">
                 {count}
                 <span className="text-2xl text-white/60"> / {perSet}</span>
@@ -726,7 +742,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
         )}
       </div>
-      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} />
+      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} split={routed} />
       </div>
       <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
         {guide !== "pip" && (
@@ -753,26 +769,27 @@ const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 t
  * "pip": a small window like the other person in a FaceTime call; drag it to any corner (it snaps),
  * tap it to watch one rep full screen again.
  */
-function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side }) {
+function GuideWindow({ exerciseId, lang, mode, onOpen, side, split = false }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side; split?: boolean }) {
   const [corner, setCorner] = useState<Corner>("br");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const small = mode === "pip";
+  const pane = small && split;
   const sideWord = side ? (side === "left" ? (lang === "en" ? " · left side" : " · बायाँ") : lang === "en" ? " · right side" : " · दायाँ") : "";
   return (
     <div
       ref={box}
       className={
-        small
+        pane ? "relative order-first flex h-[38%] min-h-0 shrink-0 flex-col overflow-hidden border-b-2 border-emerald-300/60 bg-[#eaf4ee] text-[#15372a]" : small
           ? `absolute z-30 aspect-[3/4] w-[27%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
           : "absolute inset-0 z-30 flex flex-col bg-brand-900"
       }
-      style={small && drag ? { left: drag.x, top: drag.y } : undefined}
-      role={small ? "button" : undefined}
-      aria-label={small ? (lang === "en" ? "Watch the exercise again" : "व्यायाम फिर से देखें") : undefined}
+      style={small && !pane && drag ? { left: drag.x, top: drag.y } : undefined}
+      role={small && !pane ? "button" : undefined}
+      aria-label={small && !pane ? (lang === "en" ? "Watch the exercise again" : "व्यायाम फिर से देखें") : undefined}
       onPointerDown={(e) => {
-        if (!small) return;
+        if (!small || pane) return;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         start.current = { x: e.clientX, y: e.clientY, moved: false };
       }}
@@ -802,8 +819,9 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: str
           {sideWord}
         </p>
       )}
-      <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
-      {small && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
+      {pane && <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold"><span>{lang === "en" ? "Follow the demonstration" : "प्रदर्शन का अनुसरण करें"}</span><button type="button" onClick={onOpen} className="rounded-full border border-emerald-900/20 px-3 py-1.5">{lang === "en" ? "Enlarge" : "बड़ा करें"}</button></div>}
+      <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark={!pane} className={small && !pane ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
+      {small && !pane && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
       {mode === "big" && (
         <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
           {lang === "en" ? "Counting paused" : "गिनती रुकी है"}
