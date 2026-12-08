@@ -1,13 +1,18 @@
 import type { Frame, XY } from "./regional-core.ts";
 import { compareModels, type Consensus, type ModelSample } from "./multi-model.ts";
 import type { Request, Reply } from "./multi-model.worker.ts";
+import { SecondarySchedule, type SecondaryKind } from "./movenet-adapter.ts";
 
 /** One bounded, optional research worker. Never alters the patient tracker. */
 export class MultiModelLive {
   private worker:Worker|null=null;
   private ready=false;
-  private pending:{id:number;source:Frame;invalid:boolean}|null=null;
+  private available:SecondaryKind[]=[];
+  private schedule=new SecondarySchedule();
+  private pending:{id:number;source:Frame;kind:SecondaryKind;invalid:boolean}|null=null;
   private sample:ModelSample|null=null;
+  private sampleKind:SecondaryKind|null=null;
+  private observed=false;
   private timer:number|null=null;
   private seq=0;
   private next=0;
@@ -19,26 +24,39 @@ export class MultiModelLive {
       this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
       this.worker.onerror=()=>this.stop("Secondary model unavailable");
       this.worker.postMessage({type:"init",base:location.origin} satisfies Request);
-      this.arm(20000);
+      this.arm(30000);
     }catch{this.stop("Secondary model unavailable");}
   }
   private clear(){if(this.timer!==null)clearTimeout(this.timer);this.timer=null;}
   private arm(ms:number){this.clear();this.timer=window.setTimeout(()=>this.stop("Secondary model timeout"),ms);}
   private receive(m:Reply){
     if(!this.worker)return;
-    if(m.type==="error"){this.stop("Secondary model unavailable");return;}
-    if(m.type==="ready"){this.clear();this.ready=true;this.status="Secondary model ready";return;}
-    const p=this.pending;if(!p||p.id!==m.id)return;
+    if(m.type==="ready"){this.clear();this.available=m.available;this.ready=this.available.length>0;this.status="Ready: "+this.available.join(", ");return;}
+    const p=this.pending;
+    if(m.type==="error"){
+      if(m.id===undefined){this.stop("Secondary model unavailable");return;}
+      if(!p||p.id!==m.id||p.kind!==m.kind)return;
+      this.clear();this.pending=null;this.available=this.available.filter(k=>k!==p.kind);
+      this.sample=null;this.sampleKind=null;this.output=null;this.observed=false;
+      if(!this.available.length){this.stop("Secondary models unavailable");return;}
+      this.status=p.kind+" unavailable; fallback "+this.available.join(", ");return;
+    }
+    if(!p||p.id!==m.id||p.kind!==m.kind)return;
     this.clear();this.pending=null;
     this.sample=p.invalid?null:{source:p.source,candidates:m.candidates};
-    this.status="Lite "+Math.round(m.inferMs)+" ms";
+    this.sampleKind=p.invalid?null:m.kind;this.observed=false;
+    // Long inference is evidence to reduce the secondary workload, not to lower tracking thresholds.
+    if(m.inferMs>200)this.next=Math.max(this.next,p.source.t+1600);
+    this.status=m.kind+" "+Math.round(m.inferMs)+" ms";
   }
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
-    if(!f){this.sample=null;this.output=null;if(this.pending)this.pending.invalid=true;return;}
+    if(!f){this.sample=null;this.sampleKind=null;this.output=null;this.observed=false;if(this.pending)this.pending.invalid=true;return;}
     this.output=compareModels(f,this.sample);
+    if(!this.observed&&this.sampleKind&&this.output.status==="compared"){this.schedule.observe(this.sampleKind,this.output.compared,this.output.disagreed);this.observed=true;}
     if(!source||!this.due(f.t)||!this.worker)return;
-    this.next=f.t+800; // at most 1.25 Hz; never queue or compete for the same specialist capture
+    const kind=this.schedule.choose(this.available,f.t);if(!kind)return;
+    this.next=f.t+800; // at most 1.25 Hz; one specialist, no queue
     let bitmap:ImageBitmap|null=null;
     try{
       if(source.width<96||source.height<96)return;
@@ -47,8 +65,8 @@ export class MultiModelLive {
       const ctx=c.getContext("2d");if(!ctx)throw Error("No canvas");
       ctx.drawImage(source,0,0,c.width,c.height);
       bitmap=c.transferToImageBitmap();
-      const id=++this.seq;this.pending={id,source:f,invalid:false};
-      this.worker.postMessage({type:"frame",id,image:bitmap} satisfies Request,[bitmap]);bitmap=null;this.arm(3000);
+      const id=++this.seq;this.pending={id,source:f,kind,invalid:false};
+      this.worker.postMessage({type:"frame",id,image:bitmap,kind} satisfies Request,[bitmap]);bitmap=null;this.arm(kind==="lite"?3000:15000);
     }catch{bitmap?.close();this.stop("Secondary capture unavailable");}
   }
   consensus(t:number):Consensus|null{return this.output?.t===t?this.output:null;}
@@ -61,5 +79,5 @@ export class MultiModelLive {
     finally{ctx.restore();}
     return this.status+" | consensus "+o.agreed+"/"+o.compared+" | disagree "+o.disagreed+" | "+o.status;
   }
-  stop(status="Stopped"){this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.pending=null;this.sample=null;this.output=null;this.status=status;}
+  stop(status="Stopped"){this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.available=[];this.schedule.reset();this.pending=null;this.sample=null;this.sampleKind=null;this.output=null;this.observed=false;this.status=status;}
 }
