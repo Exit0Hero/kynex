@@ -318,3 +318,21 @@ test("framing: with head-to-hips framing, feet out of the picture still count; f
   const full = feed("shoulder-abduction", frames, { placement: true, framing: "full" });
   assert.ok(!full.events.some((e) => e.type === "placement" && e.ok), "full framing never places without the feet");
 });
+
+test("a timed balance cannot complete by joining segments separated by a camera gap", () => {
+  const def=getExercise("single-leg-stance")!;
+  const tr=new ExerciseTracker(def,{side:"right"});
+  for(const f of run(20000,()=>({liftR:.1})))tr.update(f);
+  for(const f of run(15000,()=>({liftR:.1})))tr.update({...f,t:f.t+25000});
+  assert.equal(tr.snapshot().holdsCompleted,0);
+});
+test("duplicate and reversed timestamps do not advance the experimental tracker",()=>{
+  const def=getExercise("squat")!;
+  const tr=new ExerciseTracker(def);
+  const f=run(1000,()=>({kneeFlex:0})).at(-1)!;
+  tr.update(f);
+  const before=tr.snapshot();
+  assert.deepEqual(tr.update(f),[]);
+  assert.deepEqual(tr.update({...f,t:f.t-1}),[]);
+  assert.deepEqual(tr.snapshot(),before);
+});
