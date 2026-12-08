@@ -48,3 +48,11 @@ test("only current valid observations influence arbitration",()=>{
   assert.deepEqual(r.models,["lite"]);assert.equal(r.independentAgreed,0);
   assert.equal(arbitrateModels(f,[]).status,"unavailable");
 });
+test("Heavy and Lite belong to one family; neither independently corroborates primary pose",()=>{
+ const f=frame();
+ const a=arbitrateModels(f,[{kind:"heavy",sample:{source:f,candidates:[f.image]}},{kind:"lite",sample:{source:f,candidates:[f.image]}}]);
+ assert.equal(a.independentAgreed,0);assert.ok(a.agreed>0);
+ assert.ok(a.points.every(p=>p.independent!==true));
+ const b=arbitrateModels(f,[{kind:"heavy",sample:{source:f,candidates:[f.image]}},{kind:"lightning",sample:{source:f,candidates:[f.image]}}]);
+ assert.equal(b.independentAgreed,b.agreed);
+});
