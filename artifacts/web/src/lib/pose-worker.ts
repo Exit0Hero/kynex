@@ -67,11 +67,14 @@ export class PoseWorker {
   }
 
   /** Analyses the frame the video shows now. `t` is the frame time used for smoothing (performance.now() clock). */
-  async infer(video: HTMLVideoElement, t: number): Promise<{ frame: PoseFrame | null; inferMs: number }> {
+  async infer(video: HTMLVideoElement, t: number): Promise<{ candidates: PoseFrame[]; inferMs: number }> {
     if (this.dead) throw this.dead;
+    if (this.busy) throw new Error("pose worker already has a frame in flight");
     this.busy = true;
     try {
+      const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
       const image = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(t * 1000) }) : await createImageBitmap(video);
+      if (this.dead) { image.close(); throw this.dead; }
       const id = ++this.seq;
       const ts = Math.max(t, this.lastTs + 1); // MediaPipe needs strictly increasing times
       this.lastTs = ts;
@@ -89,9 +92,11 @@ export class PoseWorker {
         }
       });
       if (reply.type !== "result") throw new Error("unexpected pose worker reply");
-      const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
-      const frame = reply.image && reply.world ? { t, aspect, image: unpack(reply.image), world: unpack(reply.world) } : null;
-      return { frame, inferMs: reply.inferMs };
+      const currentAspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0;
+      const candidates: PoseFrame[] = Math.abs(currentAspect - aspect) <= .01
+        ? reply.candidates.map(p => ({ t, aspect, image: unpack(p.image), world: unpack(p.world) }))
+        : [];
+      return { candidates, inferMs: reply.inferMs };
     } finally {
       this.busy = false;
     }
@@ -135,10 +140,10 @@ export function poseWorker(): Promise<PoseWorker | null> {
   if (!wanted || typeof Worker === "undefined" || !("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return Promise.resolve(null);
   shared ??= (async () => {
     if (typeof OffscreenCanvas !== "undefined") {
-      const gpu = await startWorker("GPU", sw);
+      const gpu = await startWorker("GPU", sw).catch(() => null);
       if (gpu) return gpu;
     }
-    return startWorker("CPU", sw);
+    return startWorker("CPU", sw).catch(() => null);
   })();
   const p = shared;
   void p.then((w) => {
