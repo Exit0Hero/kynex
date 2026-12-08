@@ -14,8 +14,6 @@ export class MultiModelLive {
   private timer:number|null=null;
   private seq=0;
   private next=0;
-  private nextPair=0;
-  private lastLatency=0;
   private output:Consensus|null=null;
   status="Secondary model loading";
   constructor(){
@@ -53,7 +51,6 @@ export class MultiModelLive {
       if(sourceComparison.status==="compared")this.schedule.observe(m.kind,sourceComparison.compared,sourceComparison.disagreed);
     }
     // Long inference is evidence to reduce the secondary workload, not to lower tracking thresholds.
-    this.lastLatency=m.inferMs;
     if(m.inferMs>200)this.next=Math.max(this.next,p.source.t+1600);
     this.status=m.kind+(m.companion?"+lite":"")+" "+Math.round(m.inferMs)+" ms";
   }
@@ -65,8 +62,6 @@ export class MultiModelLive {
     this.output=arbitrateModels(f,[...this.samples].map(([kind,sample])=>({kind,sample})));
     if(!source||!this.due(f.t)||!this.worker)return;
     const kind=this.schedule.choose(this.available,f.t);if(!kind)return;
-    const corroborate=kind!=="lite"&&this.available.includes("lite")&&f.t>=this.nextPair&&this.lastLatency<=200;
-    if(corroborate)this.nextPair=f.t+4000;
     this.next=f.t+800; // at most 1.25 Hz; one in-flight capture, no queue
     let bitmap:ImageBitmap|null=null;
     try{
@@ -77,7 +72,7 @@ export class MultiModelLive {
       ctx.drawImage(source,0,0,c.width,c.height);
       bitmap=c.transferToImageBitmap();
       const id=++this.seq;this.pending={id,source:f,kind,invalid:false};
-      this.worker.postMessage({type:"frame",id,image:bitmap,kind,corroborate} satisfies Request,[bitmap]);bitmap=null;this.arm(kind==="lite"?3000:15000);
+      this.worker.postMessage({type:"frame",id,image:bitmap,kind} satisfies Request,[bitmap]);bitmap=null;this.arm(kind==="lite"?3000:15000);
     }catch{bitmap?.close();this.stop("Secondary capture unavailable");}
   }
   consensus(t:number):Consensus|null{return this.output?.t===t?this.output:null;}
