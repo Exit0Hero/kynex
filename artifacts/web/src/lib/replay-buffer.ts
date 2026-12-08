@@ -5,7 +5,12 @@ export class ReplayBuffer {
  private entries:ReplayFrame[]=[];
  private review=new Set<ReplayFrame>();
  private pending=false;
- constructor(private readonly windowMs=2000,private readonly limit=120){}
+ private readonly windowMs:number;
+ private readonly limit:number;
+ constructor(windowMs=2000,limit=120){
+  this.windowMs=Number.isFinite(windowMs)?Math.max(0,windowMs):2000;
+  this.limit=Number.isFinite(limit)?Math.max(1,Math.trunc(limit)):120;
+ }
  get length(){return this.entries.length;}
  private dispose(entry:ReplayFrame){entry.pic?.close();entry.pic=null;}
  private evict(entry:ReplayFrame){if(!this.review.has(entry))this.dispose(entry);}
