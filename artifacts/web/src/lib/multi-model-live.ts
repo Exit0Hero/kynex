@@ -41,18 +41,16 @@ export class MultiModelLive {
     }
     if(!p||p.id!==m.id||p.kind!==m.kind)return;
     this.clear();this.pending=null;
-    if(m.companionError){this.available=this.available.filter(k=>k!=="lite");this.samples.delete("lite");}
-    if(p.invalid){this.samples.delete(m.kind);if(m.companion)this.samples.delete("lite");}
+    if(p.invalid){this.samples.delete(m.kind); }
     else {
       const sample={source:p.source,candidates:m.candidates};this.samples.set(m.kind,sample);
-      if(m.companion)this.samples.set(m.companion.kind,{source:p.source,candidates:m.companion.candidates});
       // Evaluate the identical source image even if the result arrived too late for live correction.
       const sourceComparison=compareModels(p.source,sample);
       if(sourceComparison.status==="compared")this.schedule.observe(m.kind,sourceComparison.compared,sourceComparison.disagreed);
     }
     // Long inference is evidence to reduce the secondary workload, not to lower tracking thresholds.
     if(m.inferMs>200)this.next=Math.max(this.next,p.source.t+1600);
-    this.status=m.kind+(m.companion?"+lite":"")+" "+Math.round(m.inferMs)+" ms";
+    this.status=m.kind+" "+Math.round(m.inferMs)+" ms";
   }
   busy(){return this.pending!==null;}
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
