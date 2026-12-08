@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
-import { RegionalLive, drawRegional, regionalConsensus, regionalMovementEvidence, regionalAnatomy } from "./regional-live.ts";
+import { RegionalLive, drawRegional, regionalConsensus, regionalMovementEvidence, regionalAnatomy, regionalCycle } from "./regional-live.ts";
 import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
 import { drawCoachJoints } from "./coach-overlay.ts";
 import { measurementFrame } from "./measurement-frame.ts";
@@ -195,6 +195,7 @@ export function useCamera(
               smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
               consensus: experimental && raw ? regionalConsensus(video, raw.t) : null,
               movementEvidence: experimental && raw ? regionalMovementEvidence(video, raw.t) : null,
+              cycle: experimental && raw ? regionalCycle(video, raw.t) : null,
             });
           }
         };
