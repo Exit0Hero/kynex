@@ -15,7 +15,7 @@ export class MultiModelLive {
   status="Secondary model loading";
   constructor(){
     try{
-      this.worker=new Worker(new URL("./multi-model.worker.ts",import.meta.url),{type:"module"});
+      this.worker=new Worker(new URL("./multi-model.worker.ts",import.meta.url));
       this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
       this.worker.onerror=()=>this.stop("Secondary model unavailable");
       this.worker.postMessage({type:"init",base:location.origin} satisfies Request);
