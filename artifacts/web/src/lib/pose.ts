@@ -6,6 +6,7 @@ import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker }
 import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
 import { RegionalLive, drawRegional } from "./regional-live.ts";
 import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
+import { drawCoachJoints } from "./coach-overlay.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -73,7 +74,7 @@ export type CameraStatus = "idle" | "loading" | "running" | "error";
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 /** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
 export function useCamera(
-  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null) => void,
+  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => void,
   engine?: {
     PoseSmoother: typeof PoseSmoother;
     DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null;
@@ -175,15 +176,22 @@ export function useCamera(
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
-          const smoothed = raw ? smoother.current.apply(raw) : null;
+          const base = raw ? smoother.current.apply(raw) : null;
+          // Filtering must never turn a physically cropped observation into an observable measurement.
+          const smoothed = experimental && raw && base ? { ...base, image: base.image.map((p,i) => {
+            const q = raw.image[i] as (typeof p & { presence?: number }) | undefined;
+            return !q || !Number.isFinite(q.x) || !Number.isFinite(q.y) || q.x < 0 || q.x > 1 || q.y < 0 || q.y > 1 ||
+              (q.presence !== undefined && (!Number.isFinite(q.presence) || q.presence < .5 || q.presence > 1)) ? { ...p, presence: 0 } : p;
+          }) } : base;
           // Preserve the evaluation filter. Reset only the drawn pose after a genuine time/geometry discontinuity.
+          if (experimental && !raw) { displaySmoother.current?.reset(); previousDisplay = null; }
           if (experimental && raw && displaySmoother.current) {
             if (resetDisplayBetween(previousDisplay, raw)) displaySmoother.current.reset();
             previousDisplay = { t: raw.t, aspect: raw.aspect };
           }
           const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
           const t1 = performance.now();
-          onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
+          onFrameRef.current(smoothed, display, raw); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
@@ -345,7 +353,7 @@ export function drawPose(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   frame: PoseFrame | null,
-  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; anatomyDiagnostic?: boolean; experimentalPoints?: boolean; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
+  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; anatomyDiagnostic?: boolean; experimentalPoints?: boolean; coachStyle?: boolean; raw?: PoseFrame | null; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
 ) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -358,8 +366,9 @@ export function drawPose(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
-  const vw = video.videoWidth || 16;
-  const vh = video.videoHeight || 9;
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || !w || !h) return;
   const scale = Math.min(w / vw, h / vh);
   const dw = vw * scale;
   const dh = vh * scale;
@@ -373,8 +382,8 @@ export function drawPose(
     const bw = (b.x1 - b.x0) * dw;
     const bh = (b.y1 - b.y0) * dh;
     ctx.save();
-    ctx.lineWidth = Math.max(4, dw / 110);
-    ctx.strokeStyle = o.box.state === "in" ? "rgba(61,220,132,0.95)" : o.box.state === "out" ? "rgba(255,90,78,0.95)" : "rgba(255,255,255,0.8)";
+    ctx.lineWidth = o.coachStyle ? Math.max(1.5, dw / 300) : Math.max(4, dw / 110);
+    ctx.strokeStyle = o.box.state === "in" ? (o.coachStyle ? "rgba(61,220,132,0.45)" : "rgba(61,220,132,0.95)") : o.box.state === "out" ? "rgba(255,174,76,0.95)" : "rgba(255,255,255,0.8)";
     if (o.box.state === "wait") ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
     ctx.beginPath();
     ctx.roundRect(x0, y0, bw, bh, Math.max(12, dw / 30));
@@ -385,6 +394,14 @@ export function drawPose(
   if (o.anatomyDiagnostic) {
     drawAnatomyOverlay(ctx, frame, w, h, vw, vh, o.mirror);
     try { drawRegional(ctx, video, w, h, vw, vh, o.mirror); } catch { /* research overlay must not interrupt a session */ }
+    return;
+  }
+  if (o.coachStyle) {
+    ctx.save();
+    try {
+      ctx.beginPath();ctx.rect(ox,oy,dw,dh);ctx.clip();
+      drawCoachJoints(ctx,frame.image,o.raw?.image ?? [],p=>({x:ox+(o.mirror?1-p.x:p.x)*dw,y:oy+p.y*dh}),dw,o.state,o.focus);
+    } finally {ctx.restore();}
     return;
   }
   const at = (i: number) => {
