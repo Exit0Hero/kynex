@@ -8,7 +8,8 @@ export class RegionalBody {
   private timer:number|null=null;private pending:{id:number;f:Frame;crop:Crop}|null=null;private result:Refinement|null=null;
   private fusion=new RegionalFusion();private fused:FusionFrame|null=null;
   status='Regional body loading';
-  constructor(readonly region:BodyRegion){try{this.worker=new Worker(new URL('./regional-body.worker.ts',import.meta.url));
+  readonly region:BodyRegion;
+  constructor(region:BodyRegion){this.region=region;try{this.worker=new Worker(new URL('./regional-body.worker.ts',import.meta.url));
     this.worker.onmessage=({data:m}:MessageEvent<BodyReply>)=>this.receive(m);this.worker.onerror=()=>this.stop('Regional worker unavailable');
     this.worker.postMessage({type:'init',base:location.origin} satisfies BodyRequest);this.arm(20000);
   }catch{this.stop('Regional worker unavailable');}}
