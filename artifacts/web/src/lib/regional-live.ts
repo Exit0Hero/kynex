@@ -34,21 +34,43 @@ export class RegionalLive {
     this.face=!p.invalid&&associated&&points&&points.length===12&&points.every((q):q is XY=>q!==null)?{...p,points}:null;
     this.status=this.face?`Face specialist ${Math.round(m.inferMs)} ms`:'Face not located';
   }
+  private lastCaptureTick:number|null=null;
+  private slowTicks=0;
+  private pauseUntil=0;
+  private selected:'multi'|'regional'|null=null;
+  private lastSelected:'multi'|'regional'='regional';
   capture(video:HTMLVideoElement,t:number):HTMLCanvasElement|null {
-    const faceDue=this.ready&&!this.pending&&t>=this.next;
-    if((!faceDue&&!this.body?.due(t)&&!this.multi.due(t))||typeof OffscreenCanvas==='undefined')return null;
-    this.next=t+200; // max 5 Hz, drop busy frames; no queue
+    this.selected=null;
+    // Protect the continuous primary stream. Sustained intervals above 85 ms
+    // pause all extra captures, and normal cadence allows them to resume.
+    if(this.lastCaptureTick!==null){
+      const gap=t-this.lastCaptureTick;
+      if(gap>85&&gap<1000)this.slowTicks++;
+      else this.slowTicks=0;
+      if(this.slowTicks>=3)this.pauseUntil=t+2000;
+      if(gap>=1000)this.pauseUntil=t+1000;
+    }
+    this.lastCaptureTick=t;
+    // A shared inference budget, not just one request per individual worker.
+    if(t<this.pauseUntil||this.pending||this.body?.busy()||this.multi.busy()||typeof OffscreenCanvas==='undefined')return null;
+    const regionalDue=(this.ready&&t>=this.next)||!!this.body?.due(t);
+    const multiDue=this.multi.due(t);
+    if(!regionalDue&&!multiDue)return null;
+    // Alternate when both specialists are eligible; neither can starve the other.
+    const selected=regionalDue&&multiDue?(this.lastSelected==='multi'?'regional':'multi'):multiDue?'multi':'regional';
     try{if(!video.videoWidth||!video.videoHeight)return null;
-      this.canvas.width=video.videoWidth;this.canvas.height=video.videoHeight;
-      const ctx=this.canvas.getContext('2d');if(!ctx)return null;ctx.drawImage(video,0,0);return this.canvas;
+      if(this.canvas.width!==video.videoWidth)this.canvas.width=video.videoWidth;
+      if(this.canvas.height!==video.videoHeight)this.canvas.height=video.videoHeight;
+      const ctx=this.canvas.getContext('2d');if(!ctx)return null;ctx.drawImage(video,0,0);
+      this.selected=selected;this.lastSelected=selected;return this.canvas;
     }catch{return null;}
   }
   publish(video:HTMLVideoElement,f:Frame|null,exercise:string,source:HTMLCanvasElement|null){
-    const secondaryDue=!!f&&!!source&&this.multi.due(f.t);
-    this.multi.publish(f,secondaryDue?source:null);
-    // Schedule only one new specialist capture on a given source frame.
-    if(secondaryDue)source=null;
-    this.body?.publish(f,source);
+    const selected=this.selected;this.selected=null;
+    const regionalSource=selected==='regional'?source:null;
+    this.multi.publish(f,selected==='multi'?source:null);
+    this.body?.publish(f,regionalSource);
+    source=regionalSource;
     const movement=supportsMovement(exercise)?this.movement.update(f):null;
     const evidence=this.evidence.update(f,f?this.multi.consensus(f.t):null);
     if(!f){this.gate.reset();this.face=null;if(this.pending)this.pending.invalid=true;snapshots.delete(video);return;}
@@ -57,7 +79,7 @@ export class RegionalLive {
       const c=new OffscreenCanvas(256,256),ctx=c.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
       ctx.drawImage(source,crop.x*source.width,crop.y*source.height,crop.width*source.width,crop.height*source.height,0,0,256,256);
       bitmap=c.transferToImageBitmap();const id=++this.seq;
-      this.pending={id,t:f.t,aspect:f.aspect,crop,anchors:a};
+      this.pending={id,t:f.t,aspect:f.aspect,crop,anchors:a};this.next=f.t+400;
       this.worker.postMessage({type:'frame',id,image:bitmap,ts:f.t} satisfies Request,[bitmap]);bitmap=null;this.arm(2000);
     }catch{bitmap?.close();this.fail('Face capture unavailable');}}
     const m=metrics(f),stable=this.gate.update(f.t,exercise.startsWith('neck-')||exercise==='chin-tuck'?m.relativeNeckYawProxy!==null:cropFor(f,'trunk')!==null);
