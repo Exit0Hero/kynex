@@ -42,6 +42,7 @@ export class RegionalBody {
   }
   invalidate(){this.result=null;this.fusion.reset();this.fused=null;/* Keep an in-flight request owned until reply or timeout; invalidate its source. */if(this.pending)this.pending.f={...this.pending.f,t:NaN};}
   stop(status='Stopped'){this.started=true;this.loading=false;this.clear();this.worker?.terminate();this.worker=null;this.dead=true;this.ready=false;this.pending=null;this.result=null;this.fusion.reset();this.fused=null;this.status=status;}
+  snapshot(t:number):FusionFrame|null{return this.fused?.t===t?this.fused:null;}
   draw(ctx:CanvasRenderingContext2D,f:Frame,at:(p:{x:number;y:number})=>{x:number;y:number},w:number){
     const fused=this.fused;if(!fused||fused.t!==f.t)return this.status;
     const pts=fused.points;ctx.save();try{ctx.lineWidth=Math.max(2,w/250);ctx.lineCap='round';
