@@ -13,21 +13,23 @@ export class RegionalLive {
   private worker:Worker|null=null; private ready=false;private dead=false;private timer:number|null=null;
   private seq=0;private next=0;private pending:(Omit<FaceSample,'points'>&{id:number;invalid?:boolean})|null=null;
   private face:FaceSample|null=null;private gate=new TemporalGate();private canvas=document.createElement('canvas');
-  private status='Face specialist loading';
+  private status='Face specialist standby';
+  private faceEnabled=false;private faceStarted=false;private faceLoading=false;
   private body:RegionalBody|null=null;
   private movement:MovementSession;
   private multi=new MultiModelLive();
   private evidence:MovementEvidenceSession;
-  constructor(enableFace:boolean,exercise=''){this.movement=new MovementSession(exercise);this.evidence=new MovementEvidenceSession(exercise);if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';return;}try{this.worker=new Worker(new URL('./regional-face.worker.ts',import.meta.url));
+  constructor(enableFace:boolean,exercise=''){this.movement=new MovementSession(exercise);this.evidence=new MovementEvidenceSession(exercise);this.faceEnabled=enableFace;if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';}}
+  private startFace(){if(!this.faceEnabled||this.faceStarted)return;this.faceStarted=true;this.faceLoading=true;this.status='Face specialist loading';try{this.worker=new Worker(new URL('./regional-face.worker.ts',import.meta.url));
     this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
     this.worker.onerror=()=>this.fail('Face specialist unavailable');
     this.worker.postMessage({type:'init',base:location.origin} satisfies Request);this.arm(20000);
   }catch{this.fail('Face specialist unavailable');}}
   private arm(ms:number){this.disarm();this.timer=window.setTimeout(()=>this.fail('Face specialist timed out'),ms);}
   private disarm(){if(this.timer!==null)clearTimeout(this.timer);this.timer=null;}
-  private fail(status:string){this.disarm();this.worker?.terminate();this.worker=null;this.ready=false;this.dead=true;this.face=null;this.pending=null;this.status=status;}
+  private fail(status:string){this.faceStarted=true;this.faceLoading=false;this.disarm();this.worker?.terminate();this.worker=null;this.ready=false;this.dead=true;this.face=null;this.pending=null;this.status=status;}
   private receive(m:Reply){if(this.dead)return;if(m.type==='error'){this.fail('Face specialist unavailable');return;}
-    if(m.type==='ready'){this.disarm();this.ready=true;this.status='Face specialist ready';return;}
+    if(m.type==='ready'){this.faceLoading=false;this.disarm();this.ready=true;this.status='Face specialist ready';return;}
     const p=this.pending;if(!p||m.id!==p.id)return;this.disarm();this.pending=null;
     const points=m.points?.map(q=>remap(p.crop,q));
     const nose=points?.[0], anchor=p.anchors[0];
@@ -41,11 +43,16 @@ export class RegionalLive {
     this.selected=null;
     if(typeof OffscreenCanvas==='undefined')return null;
     const selected=this.scheduler.admit(t,[
-      {kind:'multi',ready:this.multi.due(t),busy:this.multi.busy()},
-      {kind:'body',ready:!!this.body?.due(t),busy:!!this.body?.busy()},
-      {kind:'face',ready:this.ready&&t>=this.next,busy:!!this.pending},
+      {kind:'multi',ready:this.multi.canStart()||this.multi.due(t),busy:this.multi.busy(),cold:this.multi.canStart()},
+      {kind:'body',ready:!!this.body&&(this.body.canStart()||this.body.due(t)),busy:!!this.body?.busy(),cold:this.body?.canStart()??false},
+      {kind:'face',ready:this.faceEnabled&&(!this.faceStarted||(this.ready&&t>=this.next)),busy:this.faceLoading||!!this.pending,cold:!this.faceStarted},
     ]);
     if(!selected)return null;
+    // Initialization consumes the same exclusive slot as inference. It never
+    // takes a camera capture, and waits until primary cadence has stabilized.
+    if(selected==='multi'&&this.multi.canStart()){this.multi.start();return null;}
+    if(selected==='body'&&this.body?.canStart()){this.body.start();return null;}
+    if(selected==='face'&&!this.faceStarted){this.startFace();return null;}
     try{if(!video.videoWidth||!video.videoHeight)return null;
       if(this.canvas.width!==video.videoWidth)this.canvas.width=video.videoWidth;
       if(this.canvas.height!==video.videoHeight)this.canvas.height=video.videoHeight;
