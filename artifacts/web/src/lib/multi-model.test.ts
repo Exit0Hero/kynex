@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareModels } from "./multi-model.ts";
+import { compareModels, arbitrateModels } from "./multi-model.ts";
 import type { Frame, Point } from "./regional-core.ts";
 const p=(x:number,y:number):Point=>({x,y,z:0,visibility:.95,presence:.95});
 function frame(t=1000):Frame{
@@ -30,4 +30,21 @@ test("a moving joint and rotated frame cannot reuse stale correction",()=>{
   const f=frame(), next=frame(1100);next.image[13]!.x+=.04;
   assert.equal(compareModels(next,{source:f,candidates:[f.image]}).points.find(q=>q.id===13)?.state,"primary-only");
   assert.equal(compareModels({...next,aspect:1.5},{source:f,candidates:[f.image]}).status,"stale");
+});
+
+test("independent agreement is counted once per joint and cannot override disagreement",()=>{
+  const f=frame(), lite=f.image.map(q=>({...q})), light=f.image.map(q=>({...q})), thunder=f.image.map(q=>({...q}));
+  light[13]!.x+=.15;
+  const r=arbitrateModels(f,[{kind:"lite",sample:{source:f,candidates:[lite]}},{kind:"lightning",sample:{source:f,candidates:[light]}},{kind:"thunder",sample:{source:f,candidates:[thunder]}}]);
+  assert.equal(r.points.find(q=>q.id===13)?.state,"disagreed");
+  assert.equal(r.points.find(q=>q.id===13)?.point.x,.3);
+  assert.equal(r.independentAgreed,r.agreed);
+  assert.equal(r.models?.length,3);
+  assert.equal(r.compared,r.agreed+r.disagreed);
+});
+test("only current valid observations influence arbitration",()=>{
+  const f=frame(), old=frame(600);
+  const r=arbitrateModels(f,[{kind:"lightning",sample:{source:old,candidates:[old.image]}},{kind:"lite",sample:{source:f,candidates:[f.image]}}]);
+  assert.deepEqual(r.models,["lite"]);assert.equal(r.independentAgreed,0);
+  assert.equal(arbitrateModels(f,[]).status,"unavailable");
 });
