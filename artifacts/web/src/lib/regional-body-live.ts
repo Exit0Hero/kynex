@@ -7,21 +7,24 @@ export class RegionalBody {
   private worker:Worker|null=null;private ready=false;private dead=false;private next=0;private seq=0;
   private timer:number|null=null;private pending:{id:number;f:Frame;crop:Crop}|null=null;private result:Refinement|null=null;
   private fusion=new RegionalFusion();private fused:FusionFrame|null=null;
-  status='Regional body loading';
+  private started=false;private loading=false;
+  status='Regional body standby';
   readonly region:BodyRegion;
-  constructor(region:BodyRegion){this.region=region;try{this.worker=new Worker(new URL('./regional-body.worker.ts',import.meta.url));
+  constructor(region:BodyRegion){this.region=region;}
+  canStart(){return !this.started;}
+  start(){if(this.started)return;this.started=true;this.loading=true;this.status='Regional body loading';try{this.worker=new Worker(new URL('./regional-body.worker.ts',import.meta.url));
     this.worker.onmessage=({data:m}:MessageEvent<BodyReply>)=>this.receive(m);this.worker.onerror=()=>this.stop('Regional worker unavailable');
     this.worker.postMessage({type:'init',base:location.origin} satisfies BodyRequest);this.arm(20000);
   }catch{this.stop('Regional worker unavailable');}}
   private clear(){if(this.timer!==null)clearTimeout(this.timer);this.timer=null;}
   private arm(ms:number){this.clear();this.timer=window.setTimeout(()=>this.stop('Regional worker timed out'),ms);}
   private receive(m:BodyReply){if(this.dead)return;if(m.type==='error'){this.stop('Regional worker unavailable');return;}
-    if(m.type==='ready'){this.clear();this.ready=true;this.status='Regional body ready';return;}
+    if(m.type==='ready'){this.loading=false;this.clear();this.ready=true;this.status='Regional body ready';return;}
     const p=this.pending;if(!p||p.id!==m.id)return;this.clear();this.pending=null;
     this.result=m.points?associate(p.f,p.crop,this.region,m.points):null;
     this.status=this.result?`Crop inference ${Math.round(m.inferMs)} ms`:'Crop estimate rejected';
   }
-  busy(){return this.pending!==null;}
+  busy(){return this.loading||this.pending!==null;}
   due(t:number){return this.ready&&!this.dead&&!this.pending&&t>=this.next&&typeof OffscreenCanvas!=='undefined';}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
     if(!f){this.invalidate();return;}
@@ -38,7 +41,7 @@ export class RegionalBody {
     }catch{bitmap?.close();this.stop('Regional capture failed');}
   }
   invalidate(){this.result=null;this.fusion.reset();this.fused=null;/* Keep an in-flight request owned until reply or timeout; invalidate its source. */if(this.pending)this.pending.f={...this.pending.f,t:NaN};}
-  stop(status='Stopped'){this.clear();this.worker?.terminate();this.worker=null;this.dead=true;this.ready=false;this.pending=null;this.result=null;this.fusion.reset();this.fused=null;this.status=status;}
+  stop(status='Stopped'){this.started=true;this.loading=false;this.clear();this.worker?.terminate();this.worker=null;this.dead=true;this.ready=false;this.pending=null;this.result=null;this.fusion.reset();this.fused=null;this.status=status;}
   draw(ctx:CanvasRenderingContext2D,f:Frame,at:(p:{x:number;y:number})=>{x:number;y:number},w:number){
     const fused=this.fused;if(!fused||fused.t!==f.t)return this.status;
     const pts=fused.points;ctx.save();try{ctx.lineWidth=Math.max(2,w/250);ctx.lineCap='round';
