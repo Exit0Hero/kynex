@@ -35,7 +35,8 @@ export class SecondarySchedule{
   private lastHeavy=-Infinity;
   choose(available:readonly SecondaryKind[],t:number):SecondaryKind|null{
     let kind:SecondaryKind|null=null;
-    if(this.heavyDue&&available.includes("heavy")&&t-this.lastHeavy>=30000){kind="heavy";this.heavyDue=false;this.lastHeavy=t;}
+    const heavy=this.heavyDue;this.heavyDue=false; // escalation is consumed, never queued across a cooldown
+    if(heavy&&available.includes("heavy")&&t-this.lastHeavy>=30000){kind="heavy";this.lastHeavy=t;}
     else if(this.thunderDue&&available.includes("thunder")&&t-this.lastThunder>=10000){kind="thunder";this.thunderDue=false;this.lastThunder=t;}
     else if(available.includes("lightning")&&this.last!=="lightning")kind="lightning";
     else if(available.includes("lite"))kind="lite";
@@ -48,5 +49,6 @@ export class SecondarySchedule{
     if(kind==="lightning")this.thunderDue=true;
     if(kind==="thunder")this.heavyDue=true;
   }
+  clearEvidence(){this.thunderDue=false;this.heavyDue=false;}
   reset(){this.last=null;this.thunderDue=false;this.lastThunder=-Infinity;this.heavyDue=false;this.lastHeavy=-Infinity;}
 }
