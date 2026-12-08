@@ -17,9 +17,9 @@ export class RegionalLive {
   private faceEnabled=false;private faceStarted=false;private faceLoading=false;
   private body:RegionalBody|null=null;
   private movement:MovementSession;
-  private multi=new MultiModelLive();
+  private multi:MultiModelLive;
   private evidence:MovementEvidenceSession;
-  constructor(enableFace:boolean,exercise=''){this.movement=new MovementSession(exercise);this.evidence=new MovementEvidenceSession(exercise);this.faceEnabled=enableFace;if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';}}
+  constructor(enableFace:boolean,exercise=''){this.multi=new MultiModelLive(exercise);this.movement=new MovementSession(exercise);this.evidence=new MovementEvidenceSession(exercise);this.faceEnabled=enableFace;if(!enableFace){const region=regionOf(exercise);if(region)this.body=new RegionalBody(region);this.status='Global pose diagnostics';}}
   private startFace(){if(!this.faceEnabled||this.faceStarted)return;this.faceStarted=true;this.faceLoading=true;this.status='Face specialist loading';try{this.worker=new Worker(new URL('./regional-face.worker.ts',import.meta.url));
     this.worker.onmessage=({data:m}:MessageEvent<Reply>)=>this.receive(m);
     this.worker.onerror=()=>this.fail('Face specialist unavailable');
