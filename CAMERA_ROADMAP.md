@@ -1402,3 +1402,24 @@ sprint-candidate-d626098), 4a27912 (tag sprint-final-candidate). Reproduce with 
 Pose-estimation reliability, anatomical landmark accuracy, confidence-aware tracking, and an isolated comparative
 benchmark of pose-estimation approaches, to decide whether the MediaPipe foundation can be improved enough. The existing
 model is not replaced without evidence.
+
+## 14-day accelerated programme, day 1 (8 Dec 2026; base 4b89f00 = 4a27912 + documentation)
+Workstreams: A computer vision (isolated benchmark, `D:/dev/posebench` + research `experiments/posebench`; no engine
+change), B movement intelligence (coordinator; `lib/motion-experimental` in this worktree), C real-time performance
+(isolated worktree `D:/dev/kynex-wt/perf`; nothing integrated until validated), D independent QA (evaluation scripts in
+research `experiments/qa`; read-only on engines). Only the coordinator edits this file and integrates.
+Data rules: Mendeley validation/test subjects 009, 015, 023, 024, 026 and held-out side-bend subjects 005-008 (including
+`D:/dev/scratch-p2/devin/005|007|008_side.y4m`) are never opened. Personal recordings never leave the machine.
+
+### Defect E, attempt 3 (authorised by the owner 8 Dec 2026, one attempt): frozen criteria (before implementation)
+Approach class: exercise-specific landmark validity and movement-state continuity (is the pose after a short interruption
+anatomically plausible and visible enough to count?). Not a progress-jump limit (attempts 1-2, not repeated). No clinical
+movement threshold introduced.
+| # | Criterion | Evidence |
+|---|---|---|
+| E3-1 | The known false full rep (Original walk-out run, rep starting 110.5 s, ending 120.6 s) is not counted by the experimental engine | PHYSICAL replay |
+| E3-2 | Every other phone-replay rep and partial identical (all runs in original_diag_1/2, experimental_diag_3) | PHYSICAL replay |
+| E3-3 | 36 recordings: identical counting (includes the fast arm raises: abduction 7+3, flexion 2+1, rec1); check_analysis passes | RECORDED VIDEO |
+| E3-4 | Existing tests unchanged and passing, including L3 (300 ms gaps at 15 fps) and continuous-rep tests; synthetic robustness matrix 72/72 | SIMULATED |
+| E3-5 | Full check passes; Original unchanged | tests |
+If any criterion fails: revert, keep the patch, report the limitation. No further attempt.
