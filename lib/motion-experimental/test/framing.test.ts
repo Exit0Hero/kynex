@@ -167,3 +167,11 @@ test("D-FB-2: set-up wording names the counting landmarks, not the whole body, f
   const bridge = getExercise("glute-bridge")!;
   assert.equal(framingLabel(bridge, "full").en, "Whole body in the box", "floor exercises keep head to feet");
 });
+
+test("physical frame edges cannot be widened by placement slack", () => {
+  const f=makeFrame(0), pts=countingPoints(squat,"full");
+  const cropped={...f,image:f.image.map((p,i)=>i===LM.leftAnkle?{...p,y:1.01,presence:.99}:p)};
+  assert.deepEqual(framingIssue(cropped,pts,"standing","front")?.edges,["bottom"]);
+  const invalid={...f,image:f.image.map((p,i)=>i===LM.leftAnkle?{...p,y:NaN}:p)};
+  assert.ok(framingIssue(invalid,pts,"standing","front")?.missing.includes(LM.leftAnkle));
+});
