@@ -10,7 +10,7 @@ import { config } from "./config.ts";
  */
 export async function attachWebApp(app: Express) {
   // Phone testing can use compiled assets without enabling production database/auth settings.
-  if (!config.isProduction && process.env.KYNEX_SERVE_BUILT_WEB !== "1") {
+  if (!config.isProduction && process.env.KYNEX_SERVE_BUILT_WEB !== "1" && process.env.KYNEX_WEB !== "built") {
     const { createServer } = await import("vite");
     const vite = await createServer({ root: config.webRoot, server: { middlewareMode: true }, appType: "spa" });
     app.use(vite.middlewares);

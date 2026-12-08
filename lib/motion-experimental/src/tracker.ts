@@ -347,6 +347,8 @@ class SideMachine {
   holdBest = NaN;
   holdDoneThisSegment = false;
   best = NaN;
+  /** RepRule.trackedCycle: time of the last frame this side's reps were stepped on (a tracked frame). */
+  lastStepT: number | null = null;
   /** Learned resting progress (RepRule.restAdapt): 0 = rests at the definition's `rest`. */
   restP = 0;
   /** Recent progress samples, for detecting a steady resting position. */
@@ -496,6 +498,7 @@ export class ExerciseTracker {
           holdMs: 0,
           restAdapt: 0,
           plantedFeet: 0,
+          trackedCycle: false,
           ...def.reps,
           ...options.overrides?.reps,
         }
@@ -840,20 +843,25 @@ export class ExerciseTracker {
 
   /** Defect A: drop the rep under way (no rep, no partial) and wait for the rest zone before the next one. */
   private abandonAfterGap(): void {
-    for (const m of this.machines) {
-      m.phase = "rest";
-      m.livePhase = "rest";
-      m.resetRep();
-      m.shadow = null;
-      m.restBuf = [];
-      m.cycleBuf = [];
-      m.statBuf = [];
-      m.rearm = true;
-    }
+    for (const m of this.machines) this.abandonRep(m);
+  }
+
+  private abandonRep(m: SideMachine): void {
+    m.phase = "rest";
+    m.livePhase = "rest";
+    m.resetRep();
+    m.shadow = null;
+    m.restBuf = [];
+    m.cycleBuf = [];
+    m.statBuf = [];
+    m.rearm = true;
   }
 
   private stepReps(m: SideMachine, t: number, events: TrackerEvent[], f: PoseFrame): void {
     const r = this.repRule!;
+    // Defect E attempt 4: a rep whose cycle went unseen for TRACKING_GAP_MS has no evidence it happened.
+    if (r.trackedCycle && m.phase === "active" && m.lastStepT !== null && t - m.lastStepT >= TRACKING_GAP_MS) this.abandonRep(m);
+    m.lastStepT = t;
     const v = m.value!;
     const p = this.progressOf(v);
     m.progress = p;
