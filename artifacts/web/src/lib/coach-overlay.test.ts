@@ -8,7 +8,7 @@ test("only confidently visible in-frame points can render",()=>{
  assert.equal(visibleJoint({x:.5,y:.5,visibility:.9}),true);
 });
 
-test("raw cropped and model-disputed joints never draw even when smoothed positions look valid",()=>{
+test("cropped joints stay hidden but disagreement alone does not erase a visible primary joint",()=>{
  const p={x:.5,y:.5,visibility:.9,presence:.9};
  const smooth=Array.from({length:33},(_,i)=>({...p,x:i/34}));
  const raw=smooth.map(q=>({...q}));
@@ -18,7 +18,7 @@ test("raw cropped and model-disputed joints never draw even when smoothed positi
  const ctx={save:noop,restore:noop,setLineDash:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop,fill:noop,arc:(x:number)=>arcs.push(x)} as unknown as CanvasRenderingContext2D;
  drawCoachJoints(ctx,smooth,raw,q=>q,300,"good",[],{t:0,agreed:0,compared:1,disagreed:1,status:"compared",points:[{id:13,point:smooth[13]!,state:"disagreed"}]});
  assert.ok(!arcs.includes(smooth[27]!.x));
- assert.ok(!arcs.includes(smooth[13]!.x));
+ assert.ok(arcs.includes(smooth[13]!.x));
  assert.ok(arcs.includes(smooth[11]!.x));
 });
 
@@ -29,6 +29,9 @@ test("frame-aligned consensus corrects the visual joint without modifying input"
  const arcs:number[]=[];const noop=()=>{};
  const ctx={save:noop,restore:noop,setLineDash:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop,fill:noop,arc:(x:number)=>arcs.push(x)} as unknown as CanvasRenderingContext2D;
  const original=smooth[13]!.x;
- drawCoachJoints(ctx,smooth,raw,q=>q,300,"good",[],{t:0,agreed:1,compared:1,disagreed:0,status:"compared",points:[{id:13,point:{x:raw[13]!.x+.004,y:raw[13]!.y},state:"agreed"}]});
+ drawCoachJoints(ctx,smooth,raw,q=>q,300,"good",[],{t:0,agreed:1,compared:1,disagreed:0,status:"compared",points:[{id:13,point:{x:raw[13]!.x+.004,y:raw[13]!.y},state:"agreed",independent:true}]});
  assert.ok(arcs.some(x=>Math.abs(x-original-.004)<1e-9));assert.equal(smooth[13]!.x,original);
+ arcs.length=0;
+ drawCoachJoints(ctx,smooth,raw,q=>q,300,"good",[],{t:0,agreed:1,compared:1,disagreed:0,status:"compared",points:[{id:13,point:{x:raw[13]!.x+.004,y:raw[13]!.y},state:"agreed",independent:false}]});
+ assert.ok(arcs.includes(original));
 });
