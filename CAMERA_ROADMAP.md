@@ -1423,3 +1423,17 @@ movement threshold introduced.
 | E3-4 | Existing tests unchanged and passing, including L3 (300 ms gaps at 15 fps) and continuous-rep tests; synthetic robustness matrix 72/72 | SIMULATED |
 | E3-5 | Full check passes; Original unchanged | tests |
 If any criterion fails: revert, keep the patch, report the limitation. No further attempt.
+
+### Defect E, attempt 3: results (criteria as frozen in 8a15715, none changed; reverted; UNRESOLVED)
+Finding: the false rep (110.5-120.6 s) has no reliable frame at all (confidence seen = 0, both ankles at visibility
+0.10-0.27 throughout), while every legitimate phone-replay rep has seen = 1. World bone lengths do not separate it (thigh
+0.42 -> 0.28 m, shank 0.36 -> 0.30 m: MediaPipe's body prior keeps limbs plausible), so visibility, not geometry, marks
+the invalid pose.
+Change tried: RepRule.reliableDepth (squat only): depth and hold counted only on frames whose required landmarks are
+reliable (existing definition; no new threshold). E3-1 met (false rep gone); E3-2 met (all other phone reps identical);
+E3-3 met (36 recordings identical, check_analysis 314/314); robustness 72/72; **E3-4 NOT met**: the existing CF1 test
+fails (squats seen with ankles at visibility 0.3 during the bend must be flagged low confidence and still counted:
+"flagged, not dropped" is an established requirement). Reverted; patch `D:/dev/scratch-p2/final/defectE_attempt3.patch`.
+Remaining limitation: a squat "seen" through legs the model cannot see is counted, by design (CF1). Resolving E needs a
+product/clinical decision between CF1 ("count low-confidence reps, flag them") and E ("a pose the model must guess cannot
+count"), e.g. count only if some reliable depth frames exist. No further attempt without that decision.
