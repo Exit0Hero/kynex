@@ -82,7 +82,8 @@ scope.onmessage=async({data:m})=>{
       if(![roi.x,roi.y,roi.width,roi.height].every(Number.isFinite)||roi.x<0||roi.y<0||roi.width<=0||roi.height<=0||roi.x+roi.width>1||roi.y+roi.height>1)throw Error("Invalid hand ROI");
       handModel??=await HandLandmarker.createFromOptions(visionFiles,{baseOptions:{modelAssetPath:base+"/models/hand_landmarker_v1.task",delegate:"CPU"},runningMode:"IMAGE",numHands:2,minHandDetectionConfidence:.65,minHandPresenceConfidence:.65});
       const c=new OffscreenCanvas(256,256),ctx=c.getContext("2d");if(!ctx)throw Error("Hand canvas unavailable");
-      ctx.drawImage(m.image,roi.x*m.image.width,roi.y*m.image.height,roi.width*m.image.width,roi.height*m.image.height,0,0,256,256);
+      // Hand images arrive already cropped at native camera resolution.
+      ctx.drawImage(m.image,0,0,256,256);
       const found=handModel.detect(c).landmarks;
       if(found.length===1&&found[0]!.length===21){
         const mapped=found[0]!.map(p=>({x:roi.x+p.x*roi.width,y:roi.y+p.y*roi.height}));
