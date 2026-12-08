@@ -89,3 +89,7 @@ for (const model of optionalModels) {
 // Research-only independent pose model; missing assets never block primary tracking.
 const { provisionMoveNet } = await import("./movenet-assets.mjs");
 await provisionMoveNet();
+
+// RTM models are opt-in research assets; ordinary builds do not activate them.
+const { provisionRTM } = await import("./rtm-assets.mjs");
+await provisionRTM();
