@@ -21,6 +21,7 @@ export class RegionalBody {
     this.result=m.points?associate(p.f,p.crop,this.region,m.points):null;
     this.status=this.result?`Crop inference ${Math.round(m.inferMs)} ms`:'Crop estimate rejected';
   }
+  busy(){return this.pending!==null;}
   due(t:number){return this.ready&&!this.dead&&!this.pending&&t>=this.next&&typeof OffscreenCanvas!=='undefined';}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
     if(!f){this.invalidate();return;}
