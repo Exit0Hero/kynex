@@ -44,3 +44,31 @@ if (existsSync(modelPath) && fingerprint(readFileSync(modelPath)) === MODEL.sha2
   renameSync(`${modelPath}.part`, modelPath);
   console.log("[pose-assets] ready");
 }
+
+ // 3. Optional research secondary model. A failed download must not break the original engine.
+ // Google-hosted version 1; checksum independently published for the upstream Lite bundle.
+ // https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite
+const lite = {
+  file: "pose_landmarker_lite.task",
+  url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+  sha256: "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+};
+const litePath = join(modelDir, lite.file);
+try {
+  if (!existsSync(litePath) || fingerprint(readFileSync(litePath)) !== lite.sha256) {
+    const res = await fetch(lite.url, { signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error("Lite model download HTTP " + res.status);
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (fingerprint(buf) !== lite.sha256) throw new Error("Lite model fingerprint mismatch");
+    writeFileSync(litePath + ".part", buf);
+    renameSync(litePath + ".part", litePath);
+  }
+  console.log("[pose-assets] secondary model ready");
+} catch (e) {
+  // A bad cached file must not be served as a model.
+  if (existsSync(litePath) && fingerprint(readFileSync(litePath)) !== lite.sha256) {
+    const { unlinkSync } = await import("node:fs");
+    unlinkSync(litePath);
+  }
+  console.warn("[pose-assets] secondary model unavailable; original tracking unaffected:", e);
+}
