@@ -74,10 +74,23 @@ export const sameSiteOnly: RequestHandler = (req, res, next) => {
   const origin = req.get("origin");
   const host = req.get("x-forwarded-host") ?? req.get("host");
   const crossSite = site !== undefined && site !== "same-origin" && site !== "none";
+  // Codespaces can rewrite the upstream Host header. Derive the exact public
+  // development origin from the trusted runtime environment, never request headers.
+  // Production keeps the existing host check; no wildcard or cross-site exception.
+  const codespace = process.env.CODESPACE_NAME;
+  const forwardingDomain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
+  const expectedOrigin = !config.isProduction && process.env.CODESPACES === "true" &&
+    codespace && /^[a-z0-9-]+$/.test(codespace) &&
+    forwardingDomain === "app.github.dev"
+    ? `https://${codespace}-${config.port}.app.github.dev`
+    : null;
   let otherOrigin = false;
   if (origin) {
     try {
-      otherOrigin = new URL(origin).host !== host;
+      const parsed = new URL(origin);
+      otherOrigin = expectedOrigin
+        ? parsed.origin !== expectedOrigin
+        : parsed.host !== host;
     } catch {
       otherOrigin = true;
     }
