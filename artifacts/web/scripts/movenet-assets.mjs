@@ -57,7 +57,15 @@ export async function provisionMoveNet(){
     const [alg,digest]=item.integrity.split("-");
     if(alg!=="sha512"||createHash("sha512").update(readFileSync(archive)).digest("base64")!==digest)throw Error("TFJS package integrity mismatch");
     put("tf.min.js",execFileSync("tar",["-xOf",archive,"package/dist/tf.min.js"],{maxBuffer:16*1024*1024,timeout:30000}));
-    put("TFJS-LICENSE",execFileSync("tar",["-xOf",archive,"package/LICENSE"],{maxBuffer:256*1024,timeout:30000}));
+    // The published 4.22.0 archive may omit LICENSE. Retain the upstream
+    // release's actual Apache-2.0 text rather than disabling license handling.
+    const entries=execFileSync("tar",["-tf",archive],{encoding:"utf8",maxBuffer:8*1024*1024,timeout:30000}).split(/\r?\n/);
+    const license=entries.find(p=>/^package\/(?:LICENSE|LICENSE\.txt|LICENSE\.md)$/i.test(p));
+    const licenseBytes=license
+      ? execFileSync("tar",["-xOf",archive,license],{maxBuffer:256*1024,timeout:30000})
+      : await download("https://raw.githubusercontent.com/tensorflow/tfjs/tfjs-v4.22.0/LICENSE",256*1024);
+    if(!licenseBytes.toString("utf8").includes("Apache License")||!licenseBytes.toString("utf8").includes("Version 2.0"))throw Error("Unexpected TFJS license");
+    put("TFJS-LICENSE",licenseBytes);
     for(const [kind,base] of Object.entries(sources)){
       const buf=await download(base+"model.json",4*1024*1024);
       const model=JSON.parse(buf.toString("utf8"));
