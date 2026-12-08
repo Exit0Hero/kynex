@@ -51,6 +51,7 @@ export class MultiModelLive {
       this.worker.postMessage({type:"frame",id,image:bitmap} satisfies Request,[bitmap]);bitmap=null;this.arm(3000);
     }catch{bitmap?.close();this.stop("Secondary capture unavailable");}
   }
+  consensus(t:number):Consensus|null{return this.output?.t===t?this.output:null;}
   draw(ctx:CanvasRenderingContext2D,f:Frame,at:(p:XY)=>XY,w:number):string{
     const o=this.output;if(!o||o.t!==f.t)return this.status;
     ctx.save();
