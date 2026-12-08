@@ -63,17 +63,18 @@ export function formPoints(def: ExerciseDefinition, counting: number[]): number[
 /** Out of frame: low presence, or outside the widened box. Returns the edge it is out at, or null if in frame. */
 export function outAt(f: PoseFrame, i: number, position: Position, slack = BOX_SLACK): Edge | "unseen" | null {
   const p = f.image[i];
-  if (!p) return "unseen";
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return "unseen";
   const b = framingBox(position);
+  // Box slack may extend into the image margin, never beyond the physical camera image.
   const over: [Edge, number][] = [
-    ["top", b.y0 - slack - p.y],
-    ["bottom", p.y - (b.y1 + slack)],
-    ["left", b.x0 - slack - p.x],
-    ["right", p.x - (b.x1 + slack)],
+    ["top", Math.max(0, b.y0 - slack) - p.y],
+    ["bottom", p.y - Math.min(1, b.y1 + slack)],
+    ["left", Math.max(0, b.x0 - slack) - p.x],
+    ["right", p.x - Math.min(1, b.x1 + slack)],
   ];
   const worst = over.reduce((a, c) => (c[1] > a[1] ? c : a));
   if (worst[1] > 0) return worst[0];
-  if ((p.presence ?? 1) < PRESENCE_MIN) return "unseen";
+  if (p.presence !== undefined && (!Number.isFinite(p.presence) || p.presence < PRESENCE_MIN || p.presence > 1)) return "unseen";
   return null;
 }
 
