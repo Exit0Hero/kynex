@@ -1,5 +1,6 @@
 import type { Point } from "./regional-core.ts";
-export type SecondaryKind="lite"|"lightning"|"thunder";
+export type SecondaryKind="lite"|"heavy"|"lightning"|"thunder";
+export const isIndependentPose=(kind:SecondaryKind)=>kind==="lightning"||kind==="thunder";
 // COCO 17 -> MediaPipe 33. Unsupported landmarks remain explicitly unavailable.
 export const COCO_TO_MEDIAPIPE=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28] as const;
 export type Letterbox={size:number;x:number;y:number;width:number;height:number};
@@ -30,9 +31,12 @@ export class SecondarySchedule{
   private last:SecondaryKind|null=null;
   private thunderDue=false;
   private lastThunder=-Infinity;
+  private heavyDue=false;
+  private lastHeavy=-Infinity;
   choose(available:readonly SecondaryKind[],t:number):SecondaryKind|null{
     let kind:SecondaryKind|null=null;
-    if(this.thunderDue&&available.includes("thunder")&&t-this.lastThunder>=10000){kind="thunder";this.thunderDue=false;this.lastThunder=t;}
+    if(this.heavyDue&&available.includes("heavy")&&t-this.lastHeavy>=30000){kind="heavy";this.heavyDue=false;this.lastHeavy=t;}
+    else if(this.thunderDue&&available.includes("thunder")&&t-this.lastThunder>=10000){kind="thunder";this.thunderDue=false;this.lastThunder=t;}
     else if(available.includes("lightning")&&this.last!=="lightning")kind="lightning";
     else if(available.includes("lite"))kind="lite";
     else if(available.includes("lightning"))kind="lightning";
@@ -40,7 +44,9 @@ export class SecondarySchedule{
     this.last=kind;return kind;
   }
   observe(kind:SecondaryKind,compared:number,disagreed:number){
-    if(kind==="lightning"&&compared>=4&&disagreed/compared>=.25)this.thunderDue=true;
+    if(compared<4||disagreed/compared<.25)return;
+    if(kind==="lightning")this.thunderDue=true;
+    if(kind==="thunder")this.heavyDue=true;
   }
-  reset(){this.last=null;this.thunderDue=false;this.lastThunder=-Infinity;}
+  reset(){this.last=null;this.thunderDue=false;this.lastThunder=-Infinity;this.heavyDue=false;this.lastHeavy=-Infinity;}
 }
