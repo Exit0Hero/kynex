@@ -1,0 +1,24 @@
+/** Patient-facing visual confidence only; not a clinical or measurement confidence score. */
+export type VisualPoint={x:number;y:number;visibility?:number;presence?:number};
+export function visibleJoint(p:VisualPoint|undefined):p is VisualPoint{
+  return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&
+    typeof p.visibility==="number"&&Number.isFinite(p.visibility)&&p.visibility>=.6&&p.visibility<=1&&
+    (p.presence===undefined||(Number.isFinite(p.presence)&&p.presence>=.6&&p.presence<=1));
+}
+export const COACH_JOINTS=[0,7,8,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32] as const;
+export const COACH_LINKS:readonly (readonly [number,number])[]=[[7,11],[8,12],[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32]];
+export function drawCoachJoints(ctx:CanvasRenderingContext2D,points:readonly VisualPoint[],current:readonly VisualPoint[],at:(p:VisualPoint)=>{x:number;y:number},width:number,state:"good"|"fault"|"idle",focus:readonly number[]){
+  const map=(id:number)=>{const p=points[id];return visibleJoint(p)&&visibleJoint(current[id])?at(p):null;};
+  const r=Math.max(3,Math.min(8,width/95)); const relevant=new Set(focus);
+  ctx.save();
+  try{
+    ctx.lineCap="round";ctx.lineWidth=Math.max(1,width/400);ctx.strokeStyle="rgba(255,255,255,.8)";ctx.setLineDash([1,Math.max(4,width/85)]);
+    for(const [a,b] of COACH_LINKS){const p=map(a),q=map(b);if(!p||!q)continue;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}
+    ctx.setLineDash([]);
+    for(const id of COACH_JOINTS){const p=map(id);if(!p)continue;
+      ctx.beginPath();ctx.arc(p.x,p.y,relevant.has(id)?r:r*.72,0,2*Math.PI);
+      ctx.fillStyle=state==="fault"&&relevant.has(id)?"#ffb65c":state==="good"?"#42efa8":"#e8fff5";
+      ctx.fill();ctx.strokeStyle="rgba(10,55,38,.9)";ctx.lineWidth=Math.max(1.5,r*.3);ctx.stroke();
+    }
+  }finally{ctx.restore();}
+}
