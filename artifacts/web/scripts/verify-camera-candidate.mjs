@@ -15,6 +15,7 @@ const pinned={
  "models/pose_landmarker_full.task":"5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
  "models/pose_landmarker_heavy.task":"64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
  "models/pose_landmarker_lite.task":"59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+ "models/hand_landmarker_v1.task":"fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
  "models/face_landmarker_v1.task":"64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
 };
 for(const [name,digest] of Object.entries(pinned)){
