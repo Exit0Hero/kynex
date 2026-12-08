@@ -1209,7 +1209,7 @@ export class ExerciseTracker {
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
     // A hold must be continuously observed. Never bridge a long visibility or camera gap.
-    if (m.holdStart !== null && t - m.lastInZone > HOLD_DROPOUT_MS) {
+    if (m.holdStart !== null && t - m.lastInZone >= TRACKING_GAP_MS) {
       if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
         const seconds = Math.round(m.holdAccMs / 100) / 10;
         this.closeHold(m, false);
