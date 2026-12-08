@@ -11,8 +11,8 @@ const root=join(dirname(fileURLToPath(import.meta.url)),"..","public","models");
 const dest=join(root,"movenet");
 const version="4.22.0";
 const sources={
-  lightning:"https://storage.googleapis.com/tfhub-tfjs-modules/google/tfjs-model/movenet/singlepose/lightning/4/",
-  thunder:"https://storage.googleapis.com/tfhub-tfjs-modules/google/tfjs-model/movenet/singlepose/thunder/4/",
+  lightning:"https://www.kaggle.com/api/v1/models/google/movenet/tfJs/singlepose-lightning/4/download",
+  thunder:"https://www.kaggle.com/api/v1/models/google/movenet/tfJs/singlepose-thunder/4/download",
 };
 const sha=b=>createHash("sha256").update(b).digest("hex");
 const safePath=p=>/^(tf\.min\.js|TFJS-LICENSE|(?:lightning|thunder)\/(?:model\.json|[A-Za-z0-9_-]+\.bin))$/.test(p);
@@ -67,7 +67,15 @@ export async function provisionMoveNet(){
     if(!licenseBytes.toString("utf8").includes("Apache License")||!licenseBytes.toString("utf8").includes("Version 2.0"))throw Error("Unexpected TFJS license");
     put("TFJS-LICENSE",licenseBytes);
     for(const [kind,base] of Object.entries(sources)){
-      const buf=await download(base+"model.json",4*1024*1024);
+      const archivePath=join(pack,kind+".tar.gz");
+      writeFileSync(archivePath,await download(base,64*1024*1024));
+      // Read selected files via stdout; never extract arbitrary archive paths.
+      const members=execFileSync("tar",["-tzf",archivePath],{encoding:"utf8",maxBuffer:1024*1024,timeout:30000}).split(/\r?\n/).filter(Boolean);
+      const modelPaths=members.filter(p=>/^(?:\.\/)?(?:[A-Za-z0-9_-]+\/)*model\.json$/.test(p));
+      if(modelPaths.length!==1)throw Error("Expected exactly one MoveNet model.json in "+kind);
+      const modelPath=modelPaths[0],prefix=modelPath.slice(0,-"model.json".length);
+      const extract=(name,maxBuffer)=>{const entry=prefix+name;if(!members.includes(entry))throw Error("Missing MoveNet archive member "+name);return execFileSync("tar",["-xOzf",archivePath,entry],{maxBuffer,timeout:30000});};
+      const buf=extract("model.json",4*1024*1024);
       const model=JSON.parse(buf.toString("utf8"));
       if(!model.modelTopology||!Array.isArray(model.weightsManifest)||!model.weightsManifest.length)throw Error("Invalid MoveNet graph");
       put(kind+"/model.json",buf);
@@ -80,7 +88,7 @@ export async function provisionMoveNet(){
         }
       }
       if(!names.size||names.size>32)throw Error("Unexpected shard count");
-      for(const name of names)put(kind+"/"+name,await download(base+name,32*1024*1024));
+      for(const name of names)put(kind+"/"+name,extract(name,32*1024*1024));
     }
     rmSync(pack,{recursive:true,force:true});
     writeFileSync(join(staging,"manifest.json"),JSON.stringify({tfjs:version,movenet:4,sources,files},null,2));
