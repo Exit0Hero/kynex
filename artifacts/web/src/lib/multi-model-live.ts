@@ -60,7 +60,7 @@ export class MultiModelLive {
   busy(){return this.loading||this.pending!==null;}
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
-    if(!f){this.samples.clear();this.output=null;if(this.pending)this.pending.invalid=true;return;}
+    if(!f){this.schedule.clearEvidence();this.samples.clear();this.output=null;if(this.pending)this.pending.invalid=true;return;}
     for(const [k,v] of this.samples)if(f.t-v.source.t>250||f.t<v.source.t)this.samples.delete(k);
     this.output=arbitrateModels(f,[...this.samples].map(([kind,sample])=>({kind,sample})));
     if(!source||!this.due(f.t)||!this.worker)return;
