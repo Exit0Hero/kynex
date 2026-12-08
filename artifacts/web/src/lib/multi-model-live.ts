@@ -4,6 +4,7 @@ import type { Request, Reply } from "./multi-model.worker.ts";
 import {subjectCrop,WHOLEBODY_REGIONS} from "./rtm-adapter.ts";
 import {handRelevant,handTarget,handEvidence,wholebodyEvidence,type Side} from "./distal-anatomy.ts";
 import {diagEvent} from "./camera-diag.ts";
+import type {DistalSample} from "./anatomical-state.ts";
 import { SecondarySchedule, isRTM, type SecondaryKind } from "./movenet-adapter.ts";
 
 /** One bounded, optional research worker. Never alters the patient tracker. */
@@ -14,6 +15,8 @@ export class MultiModelLive {
   private schedule=new SecondarySchedule();
   private pending:{id:number;source:Frame;kind:SecondaryKind;invalid:boolean;side?:Side}|null=null;
   private samples=new Map<SecondaryKind,ModelSample>();
+  private distal:DistalSample[]=[];
+  private previous:Frame|null=null;
   private timer:number|null=null;
   private seq=0;
   private next=0;
@@ -47,6 +50,7 @@ export class MultiModelLive {
       if(!p||p.id!==m.id||p.kind!==m.kind)return;
       this.clear();this.pending=null;this.available=this.available.filter(k=>k!==p.kind);
       this.samples.delete(p.kind);this.output=null;
+      this.distal=this.distal.filter(s=>s.evidence.source!==p.kind);
       if(!this.available.length){this.stop("Secondary models unavailable");return;}
       this.status=p.kind+" unavailable; fallback "+this.available.join(", ");return;
     }
@@ -65,8 +69,10 @@ export class MultiModelLive {
     if(m.kind==="hand"&&!p.invalid&&p.side){
       const e=m.hand?handEvidence(p.source,p.side,m.hand):null;
       this.status+=e?" | "+p.side+" hand associated":" | hand not reliably observed";
-      if(e)diagEvent("distal-evidence",e);
+      this.distal=this.distal.filter(s=>s.evidence.source!=="hand"||s.evidence.side!==p.side);
+      if(e){this.distal.push({source:p.source,evidence:e});diagEvent("distal-evidence",e);}
     }
+    if(m.kind==="rtmw")this.distal=this.distal.filter(s=>s.evidence.source!=="rtmw");
     if(m.wholebody&&!p.invalid){
       const match=compareModels(p.source,{source:p.source,candidates:m.candidates});
       if(match.status==="compared"&&match.compared>=4&&match.disagreed===0){
@@ -74,7 +80,7 @@ export class MultiModelLive {
         this.status+=" | research "+visible+"/"+m.wholebody.length+" landmarks";
         if(m.kind==="rtmw"){
           this.status+=" | hands "+m.wholebody.slice(WHOLEBODY_REGIONS.leftHand[0]).filter(q=>q&&q.response>=.6).length+"/42";
-          for(const e of wholebodyEvidence(p.source,m.wholebody))diagEvent("distal-evidence",e);
+          for(const e of wholebodyEvidence(p.source,m.wholebody)){this.distal.push({source:p.source,evidence:e});diagEvent("distal-evidence",e);}
         }
       }else this.status+=" | subject/geometry check rejected";
     }
@@ -82,7 +88,11 @@ export class MultiModelLive {
   busy(){return this.loading||this.pending!==null;}
   due(t:number){return this.ready&&!!this.worker&&!this.pending&&Number.isFinite(t)&&t>=this.next&&typeof OffscreenCanvas!=="undefined";}
   publish(f:Frame|null,source:HTMLCanvasElement|null){
-    if(!f){this.schedule.clearEvidence();this.samples.clear();this.output=null;if(this.pending)this.pending.invalid=true;return;}
+    const discontinuity=!f||!!this.previous&&(f.t<=this.previous.t||f.t-this.previous.t>250||Math.abs(f.aspect-this.previous.aspect)>.01);
+    if(discontinuity){this.schedule.clearEvidence();this.samples.clear();this.distal=[];this.output=null;if(this.pending)this.pending.invalid=true;}
+    this.previous=f;
+    if(!f)return;
+    this.distal=this.distal.filter(s=>f.t>=s.source.t&&f.t-s.source.t<=180);
     for(const [k,v] of this.samples)if(f.t-v.source.t>250||f.t<v.source.t)this.samples.delete(k);
     this.output=arbitrateModels(f,[...this.samples].map(([kind,sample])=>({kind,sample})));
     if(!source||!this.due(f.t)||!this.worker)return;
@@ -108,6 +118,7 @@ export class MultiModelLive {
       this.worker.postMessage({type:"frame",id,image:bitmap,kind,...(roi?{roi}:{})} satisfies Request,[bitmap]);bitmap=null;this.arm(kind==="lite"?3000:isRTM(kind)?30000:15000);
     }catch{bitmap?.close();this.stop("Secondary capture unavailable");}
   }
+  distalSamples():readonly DistalSample[]{return this.distal;}
   consensus(t:number):Consensus|null{return this.output?.t===t?this.output:null;}
   draw(ctx:CanvasRenderingContext2D,f:Frame,at:(p:XY)=>XY,w:number):string{
     const o=this.output;if(!o||o.t!==f.t)return this.status;
@@ -118,5 +129,5 @@ export class MultiModelLive {
     finally{ctx.restore();}
     return this.status+" | consensus "+o.agreed+"/"+o.compared+" | independent "+(o.independentAgreed??0)+" | disagree "+o.disagreed+" | "+o.status;
   }
-  stop(status="Stopped"){this.started=true;this.loading=false;this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.available=[];this.schedule.reset();this.pending=null;this.samples.clear();this.output=null;this.status=status;}
+  stop(status="Stopped"){this.started=true;this.loading=false;this.clear();this.worker?.terminate();this.worker=null;this.ready=false;this.available=[];this.schedule.reset();this.pending=null;this.samples.clear();this.distal=[];this.previous=null;this.output=null;this.status=status;}
 }
