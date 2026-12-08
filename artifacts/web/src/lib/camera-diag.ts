@@ -99,7 +99,9 @@ export function diagEvent(kind: string, value: unknown) {
 export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) {
   const meta = { mediaTime: -1, capture: null as number | null, source: null as DiagFrame["captureSource"], presented: null as number | null };
   if (!diagOn || !("requestVideoFrameCallback" in video)) return meta;
+  const owner = current();
   const cb = (_now: number, m: VideoFrameCallbackMetadata) => {
+    if (!alive()) return;
     meta.mediaTime = m.mediaTime;
     if (typeof m.captureTime === "number") {
       meta.capture = m.captureTime;
@@ -112,7 +114,7 @@ export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) 
       meta.source = null;
     }
     meta.presented = m.presentedFrames;
-    const r = current();
+    const r = owner;
     if (r && r.videoFrames.length < MAX_FRAMES * 2) r.videoFrames.push([_now, meta.capture, m.presentedFrames]);
     if (alive()) video.requestVideoFrameCallback(cb);
   };

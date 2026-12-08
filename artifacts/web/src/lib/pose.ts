@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
+import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -92,6 +93,7 @@ export function useCamera(
   const displaySmoother = useRef(engine?.DisplaySmoother ? new engine.DisplaySmoother() : null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
+  const monitorCleanup = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onFrameRef.current = onFrame;
@@ -99,6 +101,8 @@ export function useCamera(
 
   const stop = useCallback(() => {
     run.current++;
+    monitorCleanup.current?.();
+    monitorCleanup.current = null;
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
     if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
@@ -156,10 +160,17 @@ export function useCamera(
         diagCamera(media.getVideoTracks()[0], video, () => id === run.current);
         const meta = watchVideoFrames(video, () => id === run.current);
         type Source = "captureTime" | "receiveTime" | null;
+        const experimental = engine?.choice === "experimental";
+        let previousDisplay: DisplayStamp | null = null;
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
           const smoothed = raw ? smoother.current.apply(raw) : null;
+          // Preserve the evaluation filter. Reset only the drawn pose after a genuine time/geometry discontinuity.
+          if (experimental && raw && displaySmoother.current) {
+            if (resetDisplayBetween(previousDisplay, raw)) displaySmoother.current.reset();
+            previousDisplay = { t: raw.t, aspect: raw.aspect };
+          }
           const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
           const t1 = performance.now();
           onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
@@ -171,10 +182,31 @@ export function useCamera(
           }
         };
         const fail = (e: unknown) => {
+          if (id !== run.current) return;
           stop();
           setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
           setStatus("error");
         };
+        // Detect a dead stream separately from an empty pose; do not auto-restart and lose a patient's progress.
+        const watch = experimental ? new CameraFrameWatch(performance.now(), document.visibilityState === "visible") : null;
+        if (watch) {
+          const track = media.getVideoTracks()[0];
+          const onVisibility = () => watch.visibility(performance.now(), document.visibilityState === "visible");
+          const onEnded = () => fail(new Error("Camera disconnected. Use the manual option or finish this session."));
+          const timer = window.setInterval(() => {
+            if (id !== run.current) return;
+            onVisibility();
+            if (watch.stalled(performance.now())) fail(new Error("Camera stopped supplying frames. Use the manual option or finish this session."));
+          }, 500);
+          track?.addEventListener("ended", onEnded);
+          document.addEventListener("visibilitychange", onVisibility);
+          monitorCleanup.current = () => {
+            window.clearInterval(timer);
+            track?.removeEventListener("ended", onEnded);
+            document.removeEventListener("visibilitychange", onVisibility);
+          };
+          if (!track || track.readyState === "ended") { onEnded(); return; }
+        }
         /** Model on this thread -> deliver. False if tracking had to stop. */
         const process = (capture: number | null, captureSource: Source): boolean => {
           try {
@@ -189,9 +221,8 @@ export function useCamera(
           }
         };
         if ((worker || engine?.perCameraFrame) && "requestVideoFrameCallback" in video) {
-          // One model run per new camera frame. While a run is busy, newer frames replace older ones (the browser calls
-          // back once, for the latest frame), so nothing queues up and no frame is analysed twice.
-          let pending: { capture: number | null; source: Source } | null = null;
+          // Never send a live video image using an older queued frame's metadata. Wait for the next actual callback.
+          // Worker remains opt-in; the main-thread path is unchanged.
           const send = (w: PoseWorker, capture: number | null, source: Source) => {
             const t0 = performance.now();
             w.infer(video, t0).then(
@@ -203,19 +234,17 @@ export function useCamera(
                   fail(e);
                   return;
                 }
-                const next = pending;
-                pending = null;
-                if (next && id === run.current && worker === w && !w.busy) send(w, next.capture, next.source);
               },
               (err: unknown) => {
-                pending = null;
                 if (worker !== w) return;
                 // W7: carry on with the model on this thread; the session is not interrupted.
                 worker = null;
                 discardPoseWorker(w);
+                if (id !== run.current) return;
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
                 void loadLandmarker().then(
                   (mdl) => {
+                    if (id !== run.current) return;
                     model = mdl;
                     diagEvent("delegate", delegate);
                   },
@@ -228,18 +257,14 @@ export function useCamera(
           };
           const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
             if (id !== run.current) return;
+            watch?.frame(performance.now());
             if (diagOn) diagTick(performance.now());
             const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
             const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
             const w = worker;
             if (w) {
-              // Fix 2.5: one frame in flight. Final 2.5 attempt (latest-frame buffer, queue size one): a frame that
-              // arrives while the worker is busy waits in a single slot and is sent as soon as the worker is free; a
-              // newer frame replaces it (the replaced one is recorded as stale). Nothing else queues; no frame is
-              // analysed twice (the slot is only filled by a new camera frame after the one in flight).
               if (w.busy) {
-                if (pending && diagOn) diagEvent("stale", null);
-                pending = { capture, source };
+                if (diagOn) diagEvent("stale", null);
               } else send(w, capture, source);
             } else if (!process(capture, source)) return;
             if (id !== run.current) return;
@@ -255,6 +280,7 @@ export function useCamera(
             if (diagOn) diagTick(performance.now());
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
               lastVideoTime = video.currentTime;
+              watch?.frame(performance.now());
               if (!process(meta.capture, meta.source)) return;
             }
             if (id === run.current) raf.current = requestAnimationFrame(tick);
@@ -297,7 +323,7 @@ export function drawPose(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   frame: PoseFrame | null,
-  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; anatomyDiagnostic?: boolean; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
+  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; anatomyDiagnostic?: boolean; experimentalPoints?: boolean; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
 ) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -340,7 +366,7 @@ export function drawPose(
   }
   const at = (i: number) => {
     const p = frame.image[i];
-    if (!p || (p.visibility ?? 1) < 0.3) return null;
+    if (!p || (p.visibility ?? 1) < 0.3 || (o.experimentalPoints && !canDrawExperimentalPoint(p))) return null;
     return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh };
   };
   const focus = new Set(o.focus);

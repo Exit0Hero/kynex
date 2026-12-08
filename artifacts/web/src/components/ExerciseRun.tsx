@@ -490,6 +490,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           focus,
           state,
           anatomyDiagnostic: routed && anatomyDiagnostic,
+          experimentalPoints: routed,
           box: { rect: boxFor(def.position), state: placed ? "in" : everPlacedRef.current ? "out" : "wait" },
         });
       }
