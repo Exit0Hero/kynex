@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, countingPoints, framingIssue as checkFramingIssue, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
+import { perfLightAsync, smallPicture } from "../lib/perf.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { observationValid } from "../lib/measurement-frame.ts";
@@ -369,7 +370,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (currentFramed !== liveFramedRef.current) { liveFramedRef.current = currentFramed; setLiveFramed(currentFramed); }
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
-        setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
+        const c = (lightCanvas.current ??= document.createElement("canvas"));
+        if (perfLightAsync) void smallPicture(video, c).then(px => { if (px && !finished.current && camera.videoRef.current === video) setLight(lightFromPixels(px)); });
+        else setLight(lightOf(video, c));
       }
       if (frame) {
         if (lostSince.current !== null) {
@@ -841,7 +844,9 @@ function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" |
   const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) return "ok";
   ctx.drawImage(video, 0, 0, 32, 24);
-  const d = ctx.getImageData(0, 0, 32, 24).data;
+  return lightFromPixels(ctx.getImageData(0, 0, 32, 24).data);
+}
+function lightFromPixels(d: Uint8ClampedArray): "ok" | "dark" | "backlit" {
   let all = 0, mid = 0, edge = 0, nMid = 0, nEdge = 0;
   for (let y = 0; y < 24; y++)
     for (let x = 0; x < 32; x++) {
