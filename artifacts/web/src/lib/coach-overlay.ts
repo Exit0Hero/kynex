@@ -10,7 +10,17 @@ export const COACH_JOINTS=[0,7,8,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32
 export const COACH_LINKS:readonly (readonly [number,number])[]=[[7,11],[8,12],[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32]];
 export function drawCoachJoints(ctx:CanvasRenderingContext2D,points:readonly VisualPoint[],current:readonly VisualPoint[],at:(p:VisualPoint)=>{x:number;y:number},width:number,state:"good"|"fault"|"idle",focus:readonly number[],consensus?:Consensus|null){
   const agreement=new Map(consensus?.status==="compared"?consensus.points.map(p=>[p.id,p] as const):[]);
-  const map=(id:number)=>{const p=points[id];const c=agreement.get(id);return visibleJoint(p)&&visibleJoint(current[id])&&c?.state!=="disagreed"?at(p):null;};
+  const map=(id:number)=>{
+    const p=points[id],raw=current[id],c=agreement.get(id);
+    if(!visibleJoint(p)||!visibleJoint(raw)||c?.state==="disagreed")return null;
+    // Apply only the bounded correction from a frame-matched observation to the smoothed screen pose.
+    // Never substitute the 2D estimate into world coordinates or the exercise tracker.
+    if(c?.state==="agreed"){
+      const corrected={...p,x:p.x+c.point.x-raw.x,y:p.y+c.point.y-raw.y};
+      if(visibleJoint(corrected))return at(corrected);
+    }
+    return at(p);
+  };
   const r=Math.max(3,Math.min(8,width/95)); const relevant=new Set(focus);
   ctx.save();
   try{
