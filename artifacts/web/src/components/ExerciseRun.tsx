@@ -622,7 +622,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
 
   return (
-    <main className="fixed inset-0 z-20 flex flex-col bg-black text-white">
+    <main data-engine={engine.choice} className="fixed inset-0 z-20 flex flex-col bg-black text-white">
       {formFix && (
         <FormFix
           frames={formFix.frames}
@@ -650,11 +650,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
-              {engine.choice === "experimental" && (
-                <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-black" data-engine="experimental">
-                  {lang === "en" ? "Experimental engine" : "प्रायोगिक इंजन"}
-                </span>
-              )}
               {item.sets > 1 && (
                 <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>
               )}
