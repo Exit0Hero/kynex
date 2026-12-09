@@ -521,14 +521,22 @@ export const QUESTIONS: TalkQuestion[] = [
   },
   {
     id: "surgery_which",
-    kind: "text",
+    kind: "one",
     topic: "health",
     qi: "16b",
-    en: "Which surgery did you have, and when?",
-    hi: "कौन सा ऑपरेशन हुआ था, और कब?",
+    en: "Which surgery did you have?",
+    hi: "कौन सा ऑपरेशन हुआ था?",
     short: { en: "Which surgery", hi: "कौन सा ऑपरेशन" },
+    choices: [
+      { id: "disc", en: "Disc surgery (discectomy)", hi: "डिस्क का ऑपरेशन" },
+      { id: "decompression", en: "Decompression (laminectomy)", hi: "नस का दबाव हटाने का ऑपरेशन" },
+      { id: "fusion", en: "Fusion (rods and screws)", hi: "फ्यूज़न (रॉड और स्क्रू)" },
+      { id: "not_sure", en: "Not sure of the name", hi: "नाम पता नहीं" },
+    ],
     when: (a) => has(a, "surgery", "done"),
     source: "qi",
+    // The document has a dropdown here whose options were not captured; this list is ours.
+    standIn: true,
   },
   {
     id: "specialists",

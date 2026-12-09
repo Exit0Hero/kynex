@@ -1,9 +1,6 @@
 import type { LiveServerMessage, Session } from "@google/genai";
 import { gaps, QUESTIONS, type Answers, type Lang, type TalkQuestion } from "./questions.ts";
 
-/** How the patient is taking part: speaking and listening, or typing and reading. */
-export type TalkMode = "voice" | "type";
-
 /**
  * The live line to the voice service for "Talk to Kynex".
  *
@@ -46,7 +43,7 @@ export function describe(q: TalkQuestion, lang: Lang, answers?: Answers): Record
   };
 }
 
-function instructions(lang: Lang, name: string | undefined, mode: TalkMode): string {
+function instructions(lang: Lang, name: string | undefined): string {
   const speak =
     lang === "hi"
       ? "Speak natural, everyday spoken Hindi with an Indian accent, the way a caring physiotherapist in India talks to a patient. Use simple words; common English words such as 'pain', 'doctor' or 'physio' are fine. If the patient answers in English or mixes Hindi and English, understand them and keep going; reply in the language they are using."
@@ -56,9 +53,6 @@ function instructions(lang: Lang, name: string | undefined, mode: TalkMode): str
     speak,
     "Tone: calm, kind, unhurried, clear. Short sentences. Never more than two sentences before you let the patient answer (the only exception is a question that has say_it_like).",
     name ? `The patient's first name is ${name}. Use it in the greeting and only now and then afterwards.` : "",
-    mode === "type"
-      ? "THE PATIENT IS TYPING, NOT SPEAKING. They cannot hear you: your words appear as text on their screen, and they type their replies. Keep every reply to one or two short, plain sentences. Never mention speaking, listening or hearing."
-      : "",
     "",
     "WHAT THIS SHOULD FEEL LIKE",
     "- A conversation with a kind physiotherapist, not a form. Every question in the list below must end up with an answer, because each one affects the patient's care plan. But most answers should come from what the patient tells you naturally, not from asking the questions one by one.",
@@ -77,7 +71,7 @@ function instructions(lang: Lang, name: string | undefined, mode: TalkMode): str
     "- If two things the patient has said do not fit together (for example no pain right now, and later six out of ten right now), ask once, gently, which is right, and save the corrected answer.",
     "- If the patient tells you something useful that belongs to no question, call add_note with it.",
     "- Only ask again if you truly could not tell what they meant. Do not guess, and do not press them to choose an option. If you need one answer where they gave two, simply ask which troubles them most.",
-    "- If a question says read_back_and_confirm_before_saving and the patient is speaking, repeat the answer back in a few words and save it only after the patient agrees. If they already said it plainly twice, or they are typing, save it straight away with patient_confirmed true.",
+    "- If a question says read_back_and_confirm_before_saving and the patient is speaking, repeat the answer back in a few words and save it only after the patient agrees. If they already said it plainly twice, or they typed it, save it straight away with patient_confirmed true.",
     "- If the patient corrects an earlier answer and tells you the new one, simply call save_answer for that question with the new answer, then carry on with the question on their screen.",
     "- If the patient wants to go back without having given a new answer, call go_back (give question_id if you know which question they mean). The old answer is cleared. Ask that question again and wait for their new answer. Never save the earlier answer again yourself.",
     "- Until the app says all_done, every reply you give ends with a question for the patient: the one on their screen. Never stop on a statement, or the patient will not know what to do next.",
@@ -111,7 +105,7 @@ export class TalkLine {
   ) {}
 
   /** Gets a short-lived pass from the Kynex server and opens the line. Throws a plain-English Error if it can't. */
-  static async open(lang: Lang, name: string | undefined, mode: TalkMode, hooks: TalkHooks): Promise<TalkLine> {
+  static async open(lang: Lang, name: string | undefined, hooks: TalkHooks): Promise<TalkLine> {
     let res: Response;
     try {
       res = await fetch("/api/voice/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -135,7 +129,7 @@ export class TalkLine {
           ...(pass.voice ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: pass.voice } } } : {}),
           languageCode: lang === "hi" ? "hi" : "en-IN",
         },
-        systemInstruction: instructions(lang, name, mode),
+        systemInstruction: instructions(lang, name),
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         // How long a silence counts as "the patient has finished". In the first test (0.9 s) Kynex cut in
