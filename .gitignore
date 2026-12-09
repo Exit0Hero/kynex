@@ -11,6 +11,7 @@ coverage/
 # Body-tracking files, put in place by artifacts/web/scripts/pose-assets.mjs
 artifacts/web/public/mediapipe/
 artifacts/web/public/models/
+artifacts/web/public/tfjs/
 
 # Local assistant/editor settings
 .claude/

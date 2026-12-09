@@ -81,3 +81,34 @@ export function projectRTM(points: readonly (RTMPoint | null)[]): Point3[] {
   }
   return out;
 }
+
+/** MoveNet input size per model. */
+export const MOVENET_SIZE = { "movenet-lightning": 192, "movenet-thunder": 256 } as const;
+
+/**
+ * Raw MoveNet output (17 x [y, x, score] in the size x size input) -> MediaPipe-33 indexed points in NORMALISED SOURCE
+ * IMAGE coordinates, for an analysis of region `roi` (normalised, default whole image) of a width x height image,
+ * letterboxed into the input exactly as letterbox() describes. z is NaN (MoveNet has no depth; none is invented).
+ */
+export function decodeMoveNetRoi(values: ArrayLike<number>, size: number, width: number, height: number, roi: { x: number; y: number; width: number; height: number } = { x: 0, y: 0, width: 1, height: 1 }): Point3[] {
+  const box = letterbox(roi.width * width, roi.height * height, size);
+  return decodeMoveNet(values, box).map((p) => (p.visibility ? { ...p, x: roi.x + p.x * roi.width, y: roi.y + p.y * roi.height } : p));
+}
+
+/**
+ * Square analysis region around a primary pose: bounding box of its confidently seen landmarks, expanded by `margin`,
+ * squared in pixels. Null when fewer than 6 landmarks are seen. Uses only WHERE the person is (not joint positions
+ * inside the box), so the secondary's joint estimates stay independent; a wrong person box is caught by judge()'s
+ * subject check (no-subject) rather than producing a veto.
+ */
+export function roiAround(image: readonly Point3[], aspect: number, margin = 1.3, minScore = 0.5): { x: number; y: number; width: number; height: number } | null {
+  const pts = image.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && (p.visibility ?? 1) >= minScore);
+  if (pts.length < 6) return null;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  // Side in "height units": x spans are multiplied by the aspect ratio.
+  const side = Math.max((Math.max(...xs) - Math.min(...xs)) * aspect, Math.max(...ys) - Math.min(...ys)) * margin;
+  if (!(side > 0)) return null;
+  const w = side / aspect, h = side;
+  return { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
+}

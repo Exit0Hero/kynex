@@ -83,3 +83,23 @@ test("a joint the primary did not observe is never filled in from the secondary"
   assert.equal(out.frame.image[27]!.visibility, 0.1);
   assert.equal(out.frame, cur, "same object: nothing added");
 });
+
+import { decodeMoveNetRoi, roiAround } from "../src/secondary/adapters.ts";
+test("decodeMoveNetRoi maps crop outputs back to source image coordinates", () => {
+  // 640x480 image, square ROI centred at (0.5, 0.5), 0.375 wide (=240 px) and 0.5 high (=240 px).
+  const roi = { x: 0.3125, y: 0.25, width: 0.375, height: 0.5 };
+  const v = new Float32Array(51);
+  v[5 * 3] = 0.25; v[5 * 3 + 1] = 0.75; v[5 * 3 + 2] = 0.9; // left shoulder at crop (x 0.75, y 0.25)
+  const out = decodeMoveNetRoi(v, 192, 640, 480, roi);
+  assert.ok(Math.abs(out[11]!.x - (0.3125 + 0.75 * 0.375)) < 1e-6);
+  assert.ok(Math.abs(out[11]!.y - (0.25 + 0.25 * 0.5)) < 1e-6);
+  assert.ok(Number.isNaN(out[11]!.z), "no depth invented");
+  assert.equal(out[12]!.visibility, 0, "score 0 joints are not observed");
+});
+test("roiAround: square in pixels around seen landmarks, null with too few", () => {
+  const pts = Array.from({ length: 33 }, (_, i) => ({ x: 0.4 + (i % 5) * 0.05, y: 0.2 + (i % 7) * 0.1, z: 0, visibility: 0.9 }));
+  const r = roiAround(pts, 4 / 3)!;
+  assert.ok(Math.abs(r.width * (4 / 3) - r.height) < 1e-9, "square in pixels");
+  assert.ok(r.x <= 0.4 && r.x + r.width >= 0.6 && r.y <= 0.2 && r.y + r.height >= 0.8);
+  assert.equal(roiAround(pts.map((p, i) => (i < 28 ? { ...p, visibility: 0.1 } : p)), 4 / 3), null);
+});
