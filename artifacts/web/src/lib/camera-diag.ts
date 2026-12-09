@@ -32,10 +32,16 @@ export interface DiagFrame {
   /** Capture time of the newest camera frame the video element had presented when drawing finished. */
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  /** Frame clock (frame-clock.ts): the time the frame carries, its source, and the expected display time. */
+  t?: number;
+  clock?: string;
+  presentation?: number | null;
 }
 
 interface DiagRun {
   engine: string;
+  /** Per-change camera switches for this run (camera-switches.ts), or null where the caller gave none. */
+  switches: Record<string, boolean> | null;
   startedAt: number;
   running: number | null;
   ua: string;
@@ -64,9 +70,9 @@ type W = Window & { __kynexDiag?: { runs: DiagRun[] } };
 const store = (): { runs: DiagRun[] } => ((window as W).__kynexDiag ??= { runs: [] });
 const current = () => store().runs.at(-1);
 
-export function diagStart(engine: string) {
+export function diagStart(engine: string, switches?: object | null) {
   if (!diagOn) return;
-  const run: DiagRun = { engine, startedAt: performance.now(), running: null, ua: navigator.userAgent, videoSize: null, frames: [], events: [], videoFrames: [], ticks: [], longTasks: [] };
+  const run: DiagRun = { engine, switches: switches ? { ...(switches as Record<string, boolean>) } : null, startedAt: performance.now(), running: null, ua: navigator.userAgent, videoSize: null, frames: [], events: [], videoFrames: [], ticks: [], longTasks: [] };
   store().runs.push(run);
   try {
     longTaskObserver?.disconnect();
@@ -153,6 +159,7 @@ export function diagFrame(f: {
   onFrameMs?: number;
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  stamp?: { t: number; source: string; presentation: number | null };
 }) {
   if (!diagOn) return;
   const r = current();
@@ -174,6 +181,7 @@ export function diagFrame(f: {
     onFrameMs: f.onFrameMs,
     shownCapture: f.shownCapture,
     presentedFrames: f.presentedFrames,
+    ...(f.stamp ? { t: f.stamp.t, clock: f.stamp.source, presentation: f.stamp.presentation } : {}),
   });
   pendingTrk = null;
 }

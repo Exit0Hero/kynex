@@ -20,6 +20,12 @@ export interface PoseFrame {
   world: Point3[];
   /** Frame width / height, used to make image-space angles isotropic. */
   aspect: number;
+  /**
+   * The landmarks this frame was smoothed from, after the same hidden-joint gate (hidden joints visibility 0).
+   * Set only by PoseSmoother({ keepUnsmoothed: true }), for rep peak refinement (TrackerOptions.peakRefinement).
+   * Never drawn and never used for live decisions.
+   */
+  unsmoothed?: { image: Point3[]; world: Point3[] };
 }
 
 export type Region =

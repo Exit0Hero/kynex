@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "erasableSyntaxOnly": true,
+    "types": ["node"],
+    "typeRoots": ["../lib/motion-experimental/node_modules/@types"]
+  },
+  "include": ["src", "test", "filters", "*.ts"]
+}

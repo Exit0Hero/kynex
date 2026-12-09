@@ -106,7 +106,7 @@ export class PoseWorker {
   }
 }
 
-async function startWorker(delegate: "GPU" | "CPU", sw: string): Promise<PoseWorker | null> {
+async function startWorker(delegate: "GPU" | "CPU", sw: string, numPoses: 1 | 2): Promise<PoseWorker | null> {
   const worker = new Worker(new URL("./pose.worker.ts", import.meta.url));
   const failAfter = sw.startsWith("fail-after:") ? Number(sw.slice(11)) || 0 : null;
   const ok = await new Promise<boolean>((resolve) => {
@@ -119,7 +119,7 @@ async function startWorker(delegate: "GPU" | "CPU", sw: string): Promise<PoseWor
       clearTimeout(timer);
       resolve(false);
     };
-    worker.postMessage({ type: "init", base: location.origin, delegate, failInit: sw === "fail-init", failAfter } satisfies ToWorker);
+    worker.postMessage({ type: "init", base: location.origin, delegate, numPoses, failInit: sw === "fail-init", failAfter } satisfies ToWorker);
   });
   if (ok) return new PoseWorker(worker, delegate === "GPU" ? "worker-gpu" : "worker-cpu");
   worker.terminate();
@@ -127,21 +127,30 @@ async function startWorker(delegate: "GPU" | "CPU", sw: string): Promise<PoseWor
 }
 
 let shared: Promise<PoseWorker | null> | null = null;
+/** How many people the shared worker's model was started for (camera-switches.ts, twoPersonDetection). */
+let sharedPoses: 1 | 2 | null = null;
 let releaseTimer: number | null = null;
 
 /** The shared pose worker, or null where workers can't run the model (the caller then uses the main thread). */
-export function poseWorker(): Promise<PoseWorker | null> {
+export function poseWorker(numPoses: 1 | 2 = 2): Promise<PoseWorker | null> {
   if (releaseTimer !== null) clearTimeout(releaseTimer);
   releaseTimer = null;
   const sw = testSwitch();
   const wanted = sw === "on" || sw.startsWith("fail-");
   if (!wanted || typeof Worker === "undefined" || !("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return Promise.resolve(null);
+  if (shared && sharedPoses !== numPoses) {
+    // A different person count needs a differently configured model: replace the worker, never reuse it.
+    const old = shared;
+    shared = null;
+    void old.then((w) => w?.terminate());
+  }
+  sharedPoses = numPoses;
   shared ??= (async () => {
     if (typeof OffscreenCanvas !== "undefined") {
-      const gpu = await startWorker("GPU", sw).catch(() => null);
+      const gpu = await startWorker("GPU", sw, numPoses).catch(() => null);
       if (gpu) return gpu;
     }
-    return startWorker("CPU", sw).catch(() => null);
+    return startWorker("CPU", sw, numPoses).catch(() => null);
   })();
   const p = shared;
   void p.then((w) => {

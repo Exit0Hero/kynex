@@ -17,6 +17,9 @@ import { isSpeaking, speak, stopSpeaking } from "../lib/voice.ts";
 import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
 import { MOVED_DEG, UPRIGHT_DEG, useTilt } from "../lib/tilt.ts";
 
+/** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
+const SWAP_GROUPS = ["arms", "legs"] as const;
+
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
 
@@ -191,6 +194,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
         // (The options are typed by the Original engine, which has no plantedFeet.)
         ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
+        // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
+        ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
       });
       coach.current = makeCoach();
       setStart.current = 0;
@@ -502,7 +507,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, endSet, facing, perSet, routed],
   );
-  const camera = useCamera(onFrame, engine);
+  // Switch limbSwapGuard: only where left and right matter (one-sided or alternating exercises).
+  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
 
   // Start: camera on, recording, first set.

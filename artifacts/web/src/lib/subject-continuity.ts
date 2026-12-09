@@ -4,25 +4,83 @@ type Anchor = { x: number; y: number; scale: number; aspect: number; t: number }
 const TORSO = [[11,23],[12,24]] as const;
 const MAX_GAP_MS = 1000;
 
-/** Spatial continuity only, not identity recognition. Never choose among multiple people.
- * Missing/ambiguous frames are withheld; a similar-looking replacement can still evade this guard. */
+/**
+ * With continuity selection, how long after the last accepted frame a lock may still be resumed while another person is
+ * in view (e.g. after someone walked past in front of the patient). Longer gaps need the patient alone again.
+ */
+export const MULTI_RECOVERY_MS = 2000;
+/** Separation, in torso lengths of the larger body, below which two candidates overlap (one may occlude the other). */
+export const OVERLAP = 0.6;
+/** A runner-up whose continuity score is within this of the best makes the choice ambiguous: the frame is withheld. */
+export const AMBIGUITY_MARGIN = 0.35;
+
+export interface SubjectOptions {
+  /**
+   * What to do when the model reports more than one person while a subject is already locked:
+   * - "withhold" (default, the behaviour before this option): withhold the frame.
+   * - "continuity" (camera switch continuitySelection): keep the candidate that is spatially continuous with the locked
+   *   subject, if exactly one is and it is clearly closer than any other and not overlapping another person;
+   *   otherwise withhold. Never used to acquire a subject: locking still needs exactly one person.
+   */
+  multiple?: "withhold" | "continuity";
+}
+
+/** Spatial continuity only, not identity recognition: it does not recognise who anyone is.
+ * It never chooses among people at acquisition. Missing/ambiguous frames are withheld; a similar-looking person who
+ * takes the patient's exact place (same position and size) can still evade this guard. */
 export class SubjectContinuity {
   private anchor: Anchor | null = null;
   private recovery = 0;
   private interrupted = false;
+  private readonly multiple: "withhold" | "continuity";
+  /** Diagnostics: why the last multi-person frame was decided as it was. */
+  lastDecision: "single" | "kept-continuous" | "ambiguous" | "overlap" | "none-continuous" | "acquire-multiple" | null = null;
+
+  constructor(opts: SubjectOptions = {}) {
+    this.multiple = opts.multiple ?? "withhold";
+  }
+
+  /** Continuity of a candidate with the anchor: null when outside the gate, else a score (lower = more continuous). */
+  private continuity(prev: Anchor, next: Anchor): number | null {
+    if (next.t <= prev.t || Math.abs(next.aspect - prev.aspect) > .01) return null;
+    const ratio = next.scale / prev.scale;
+    const displacement = Math.hypot(next.x-prev.x,next.y-prev.y) / Math.max(prev.scale,next.scale);
+    // Allow normal torso movement and foreshortening; never expand the spatial gate after loss.
+    if (ratio < .45 || ratio > 2.2 || displacement > .95) return null;
+    return displacement + Math.abs(Math.log(ratio));
+  }
+
+  private pick(frames: readonly PoseFrame[]): PoseFrame | null {
+    const prev = this.anchor;
+    if (!prev) { this.lastDecision = "acquire-multiple"; return null; }
+    const described = frames.map((f) => ({ f, a: this.describe(f) }));
+    // A malformed candidate could be anyone, including an occluder: never decide around it.
+    if (described.some((d) => !d.a)) { this.lastDecision = "ambiguous"; return null; }
+    const scored = described.map((d) => ({ ...d, s: this.continuity(prev, d.a!) })).sort((x, y) => (x.s ?? Infinity) - (y.s ?? Infinity));
+    const best = scored[0]!, second = scored[1]!;
+    if (best.s === null) { this.lastDecision = "none-continuous"; return null; }
+    if (second.s !== null && second.s - best.s < AMBIGUITY_MARGIN) { this.lastDecision = "ambiguous"; return null; }
+    for (const o of scored.slice(1)) {
+      const sep = Math.hypot(o.a!.x - best.a!.x, o.a!.y - best.a!.y) / Math.max(o.a!.scale, best.a!.scale);
+      if (sep < OVERLAP) { this.lastDecision = "overlap"; return null; }
+    }
+    this.lastDecision = "kept-continuous";
+    return best.f;
+  }
 
   select(frames: readonly PoseFrame[]): PoseFrame | null {
-    if (frames.length !== 1) return this.reject();
-    const frame = frames[0]!;
+    let frame: PoseFrame;
+    if (frames.length === 1) { frame = frames[0]!; this.lastDecision = "single"; }
+    else if (frames.length > 1 && this.multiple === "continuity" && this.canPickAmongMany(frames[0]!.t)) {
+      const chosen = this.pick(frames);
+      if (!chosen) return this.reject();
+      frame = chosen;
+    } else return this.reject();
     const next = this.describe(frame);
     if (!next) return this.reject();
     const prev = this.anchor;
     if (!prev) { this.anchor = next; return frame; }
-    if (next.t <= prev.t || Math.abs(next.aspect - prev.aspect) > .01) return this.reject();
-    const ratio = next.scale / prev.scale;
-    const displacement = Math.hypot(next.x-prev.x,next.y-prev.y) / Math.max(prev.scale,next.scale);
-    // Allow normal torso movement and foreshortening; never expand the spatial gate after loss.
-    if (ratio < .45 || ratio > 2.2 || displacement > .95) return this.reject();
+    if (this.continuity(prev, next) === null) return this.reject();
     if (next.t-prev.t >= MAX_GAP_MS) this.interrupted = true;
     if (this.interrupted) {
       // Require three successive accepted observations before resuming measurement.
@@ -33,6 +91,16 @@ export class SubjectContinuity {
       this.recovery = 0;
     } else this.anchor = next;
     return frame;
+  }
+
+  /**
+   * Multi-person frames may be decided only while the lock is fresh: not interrupted, or interrupted (e.g. by an overlap)
+   * for less than MULTI_RECOVERY_MS since the last accepted frame. Resuming still takes three consecutive accepted frames,
+   * each continuous with the last accepted position and clearly closer to it than anyone else.
+   */
+  private canPickAmongMany(t: number): boolean {
+    if (!this.anchor) return true; // pick() refuses acquisition itself
+    return !this.interrupted || (Number.isFinite(t) && t - this.anchor.t < MULTI_RECOVERY_MS);
   }
 
   private reject(): null {

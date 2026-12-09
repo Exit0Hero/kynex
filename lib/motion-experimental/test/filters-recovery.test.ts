@@ -31,3 +31,17 @@ test("display keeps world geometry untouched and does not mutate input",()=>{
   const d=new DisplaySmoother(),f=frame(0);f.image[15]!.presence=.1;
   const before=structuredClone(f),out=d.apply(f);assert.deepEqual(f,before);assert.equal(out.world,f.world);
 });
+
+test("camera switch measurementSmoothing off: raw coordinates, same hidden-joint gating", () => {
+  const raw = new PoseSmoother({ passThrough: true });
+  const smooth = new PoseSmoother();
+  for (let i = 0; i < 10; i++) {
+    const f = frame(i * 33, 0.4 + 0.02 * i);
+    f.image[15]!.visibility = 0.1; // hidden wrist
+    const a = raw.apply(f), b = smooth.apply(f);
+    assert.equal(a.image[0]!.x, f.image[0]!.x); // unfiltered
+    assert.equal(a.image[15]!.visibility, 0); // still marked not observed
+    assert.equal(b.image[15]!.visibility, 0);
+    assert.equal(a.image[0]!.presence, 0.9); // presence passed through
+  }
+});
