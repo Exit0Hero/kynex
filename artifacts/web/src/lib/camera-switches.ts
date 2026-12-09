@@ -33,6 +33,11 @@ export interface CameraSwitches {
    * subject instead of withholding the frame (subject-continuity.ts, multiple: "continuity"). Off by default.
    */
   continuitySelection: boolean;
+  /**
+   * Re-estimate each rep's peak from its unsmoothed metric when the rep closes (TrackerOptions.peakRefinement):
+   * full/partial and reported depth without the measurement smoother's flattening. Counting itself unchanged. Off by default.
+   */
+  repPeakRefinement: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -45,6 +50,7 @@ export const SWITCH_KEYS = [
   "workerInference",
   "captureTimestamps",
   "continuitySelection",
+  "repPeakRefinement",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -57,6 +63,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   workerInference: false,
   captureTimestamps: false,
   continuitySelection: false,
+  repPeakRefinement: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -69,6 +76,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   workerInference: true,
   captureTimestamps: false,
   continuitySelection: false,
+  repPeakRefinement: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -117,6 +125,7 @@ export function switchesLabel(s: CameraSwitches): string {
     workerInference: "WI",
     captureTimestamps: "CT",
     continuitySelection: "CS",
+    repPeakRefinement: "PR",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

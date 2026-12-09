@@ -144,7 +144,7 @@ export function useCamera(
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
-        else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)();
+        else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)((sw.repPeakRefinement ? { keepUnsmoothed: true } : {}) as never);
         let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
         // Frame clock (frame-clock.ts): capture time where the browser gives one, else as before.
         const clockOn = experimental && sw.captureTimestamps;

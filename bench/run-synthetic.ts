@@ -23,7 +23,9 @@ const seedsArg = args.get("seeds") ?? "101-110";
 const [s0, s1] = seedsArg.split("-").map(Number);
 const seeds = Array.from({ length: (s1 ?? s0!) - s0! + 1 }, (_, i) => s0! + i);
 const filterName = args.get("filter") ?? "experimental";
-const makeFilter = (): FrameFilter | null => (filterName === "none" ? null : new PoseSmoother());
+// experimental-refined: the engine's smoother keeping unsmoothed landmarks + tracker rep peak refinement.
+const refine = filterName === "experimental-refined";
+const makeFilter = (): FrameFilter | null => (filterName === "none" ? null : new PoseSmoother(refine ? { keepUnsmoothed: true } : {}));
 
 const rows: { key: string; scores: SequenceScore[] }[] = [];
 const all: SequenceScore[] = [];
@@ -34,14 +36,14 @@ for (const exercise of list("exercise", "squat,shoulder-abduction") as ScenarioS
         const scores: SequenceScore[] = [];
         for (const seed of seeds) {
           const seq = generate({ exercise, fps, speed, seed, perturb: PERTURBATIONS[perturb] });
-          const out = runPipeline(exercise, seq.frames, { filter: makeFilter() });
+          const out = runPipeline(exercise, seq.frames, { filter: makeFilter(), peakRefinement: refine });
           scores.push(scoreSequence(out, seq.labels));
         }
         rows.push({ key: `${exercise} ${perturb} ${speed} ${fps}fps`, scores });
         all.push(...scores);
       }
 
-const meta = nodeMeta({ pipeline: `filter=${filterName}`, dataset: `synthetic seeds ${seedsArg}`, switches: { measurementSmoothing: filterName !== "none" } });
+const meta = nodeMeta({ pipeline: `filter=${filterName}`, dataset: `synthetic seeds ${seedsArg}`, switches: { measurementSmoothing: filterName !== "none", repPeakRefinement: refine } });
 const name = args.get("name") ?? `synthetic-${filterName}`;
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "out");
 mkdirSync(outDir, { recursive: true });

@@ -191,6 +191,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
         // (The options are typed by the Original engine, which has no plantedFeet.)
         ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
+        // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
+        ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
       });
       coach.current = makeCoach();
       setStart.current = 0;

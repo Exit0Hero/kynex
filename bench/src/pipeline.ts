@@ -17,6 +17,8 @@ export interface FrameFilter {
 export interface PipelineOptions {
   filter?: FrameFilter | null;
   placement?: boolean;
+  /** Rep peak refinement (TrackerOptions.peakRefinement); the filter must keep unsmoothed landmarks. */
+  peakRefinement?: boolean;
 }
 
 export interface PredRep {
@@ -41,7 +43,10 @@ export interface PipelineOutput {
 export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>, opts: PipelineOptions = {}): PipelineOutput {
   const def = getExercise(exercise);
   if (!def) throw new Error(`unknown exercise ${exercise}`);
-  const tracker = new ExerciseTracker(def, opts.placement ? { placement: true, framing: framingFor(def) } : {});
+  const tracker = new ExerciseTracker(def, {
+    ...(opts.placement ? { placement: true, framing: framingFor(def) } : {}),
+    ...(opts.peakRefinement ? { peakRefinement: true } : {}),
+  });
   const filter = opts.filter === undefined ? new PoseSmoother() : opts.filter;
   const events: (TrackerEvent & { at: number })[] = [];
   const trace: PipelineOutput["trace"] = [];

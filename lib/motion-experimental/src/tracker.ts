@@ -54,6 +54,13 @@ export interface RepRecord {
   unassessed?: string[];
   /** Phase 3: movement, depth, form, phases, trajectory, relative range, confidence and side checks (movement.ts). */
   analysis?: RepAnalysis;
+  /**
+   * Present only with TrackerOptions.peakRefinement: "refined" means `peak`, `progress`, `full` and `heldMs` come from the
+   * rep's unsmoothed metric (local quadratic fit); `causalPeak` is the live smoothed peak it replaced. Absent: the live
+   * smoothed peak, as in every earlier session (historical values stay comparable with those).
+   */
+  peakMethod?: "refined";
+  causalPeak?: number;
 }
 
 export interface HoldRecord {
@@ -156,6 +163,43 @@ export interface TrackerOptions {
    * hips, for upper-body exercises, so the phone can stand closer). Defaults to "full".
    */
   framing?: Framing;
+  /**
+   * Rep peak refinement (camera switch repPeakRefinement; off by default). When a rep closes, its peak is re-estimated
+   * from the rep's UNSMOOTHED metric (PoseFrame.unsmoothed, same hidden-joint gate) with a local quadratic fit, which
+   * neither lags nor flattens the peak as the causal measurement smoother does. Only the full/partial decision, the
+   * reported peak and the hold time use it; whether a rep is counted at all, and when, is unchanged.
+   */
+  peakRefinement?: boolean;
+}
+
+/** Half-width of the local quadratic fit used by rep peak refinement: at least this, and at least 2.5 frame intervals. */
+export const REFINE_HALF_WIDTH_MS = 100;
+
+/**
+ * Local quadratic (Savitzky-Golay-like) smoothing for unevenly timed samples: each value is replaced by the constant term
+ * of a least-squares quadratic fitted to the samples within +-halfWidth ms. Zero phase; preserves peaks far better than a
+ * causal low-pass. Falls back to a linear fit, then the mean, when a window has too few samples.
+ */
+export function localQuadratic(s: readonly { t: number; v: number }[], halfWidth: number): number[] {
+  return s.map((c) => {
+    const w = s.filter((x) => Math.abs(x.t - c.t) <= halfWidth);
+    const n = w.length;
+    if (n < 3) return w.reduce((a, x) => a + x.v, 0) / n;
+    // Normal equations in u = (t - tc) / halfWidth.
+    let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
+    for (const x of w) {
+      const u = (x.t - c.t) / halfWidth;
+      const u2 = u * u;
+      s0 += 1; s1 += u; s2 += u2; s3 += u2 * u; s4 += u2 * u2;
+      y0 += x.v; y1 += x.v * u; y2 += x.v * u2;
+    }
+    const det3 = (a: number[]) => a[0]! * (a[4]! * a[8]! - a[5]! * a[7]!) - a[1]! * (a[3]! * a[8]! - a[5]! * a[6]!) + a[2]! * (a[3]! * a[7]! - a[4]! * a[6]!);
+    const D = det3([s0, s1, s2, s1, s2, s3, s2, s3, s4]);
+    if (n >= 5 && Math.abs(D) > 1e-9) return det3([y0, s1, s2, y1, s2, s3, y2, s3, s4]) / D;
+    const d2 = s0 * s2 - s1 * s1;
+    if (Math.abs(d2) > 1e-9) return (y0 * s2 - s1 * y1) / d2;
+    return y0 / s0;
+  });
 }
 
 /** How much of the body the camera must see. */
@@ -363,6 +407,9 @@ class SideMachine {
   feetS: { t: number; x: number; y: number; h: number }[] = [];
   /** Phase 3: this rep's frames (movement.ts), and the metric while resting before it. */
   samples: RepSample[] = [];
+  /** Peak refinement: this frame's metric on the unsmoothed landmarks (null when unavailable), and this rep's series. */
+  rawValue: number | null = null;
+  rawS: { t: number; v: number }[] = [];
   restBuf: { t: number; v: number }[] = [];
   restValue: number | null = null;
   /** Phase 4 AV: frames since the previous movement cycle ended (rest phase), for the cycle start. */
@@ -388,6 +435,7 @@ class SideMachine {
   resetRep(): void {
     this.feetS = [];
     this.samples = [];
+    this.rawS = [];
     this.topP = -Infinity;
     this.peakP = -Infinity;
     this.peakV = NaN;
@@ -641,6 +689,11 @@ export class ExerciseTracker {
       const v = this.def.metric.compute(f, side, { baseline: this.baseline.get(m.side) ?? null });
       m.value = v !== null && Number.isFinite(v) ? v : null;
       if (m.value === null) continue;
+      m.rawValue = null;
+      if (this.opts.peakRefinement && f.unsmoothed) {
+        const rv = this.def.metric.compute({ ...f, image: f.unsmoothed.image, world: f.unsmoothed.world }, side, { baseline: this.baseline.get(m.side) ?? null });
+        m.rawValue = rv !== null && Number.isFinite(rv) ? rv : null;
+      }
 
       this.updateSecondary(m, f, side);
       this.evaluateFaults(m, f, side, dt, events);
@@ -896,6 +949,7 @@ export class ExerciseTracker {
     }
     if (m.phase === "active") {
       m.samples.push(this.sampleOf(m, f, t, v, p));
+      if (m.rawValue !== null) m.rawS.push({ t, v: m.rawValue });
       if (r.plantedFeet) {
         const ft = feetOf(f);
         if (ft) m.feetS.push({ t, ...ft });
@@ -929,7 +983,9 @@ export class ExerciseTracker {
           // The frames after the top belong to the next rep.
           const nextSamples = m.samples.filter((x) => x.t >= top);
           const nextFeet = m.feetS.filter((x) => x.t >= top);
+          const nextRaw = m.rawS.filter((x) => x.t >= top);
           m.samples = m.samples.filter((x) => x.t <= top);
+          m.rawS = m.rawS.filter((x) => x.t <= top);
           this.closeRep(m, top, events);
           m.phase = "active";
           m.startT = top;
@@ -937,6 +993,7 @@ export class ExerciseTracker {
           m.peakV = v;
           m.samples = nextSamples;
           m.feetS = nextFeet;
+          m.rawS = nextRaw;
           m.topP = p;
           m.topT = t;
           m.livePhase = "out";
@@ -1027,8 +1084,12 @@ export class ExerciseTracker {
     const feetTravel = r.plantedFeet ? this.feetTravel(m, t) : null;
     const stepped = feetTravel !== null && feetTravel > r.plantedFeet;
     if (dur >= r.minRepMs && m.peakP >= r.partial && !stepped) {
-      const reachedFull = m.peakP >= r.full;
-      const heldEnough = m.heldMs >= r.holdMs;
+      const refined = this.refinePeak(m);
+      const peakV = refined ? refined.peak : m.peakV;
+      const peakP = refined ? refined.progress : m.peakP;
+      const heldMs = refined ? Math.max(m.heldMs, refined.heldMs) : m.heldMs;
+      const reachedFull = peakP >= r.full;
+      const heldEnough = heldMs >= r.holdMs;
       // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,
       // means the rep is not counted ("not complete", do it again). Brief wobbles on the way don't.
       const repFaults = new Set<string>();
@@ -1046,10 +1107,11 @@ export class ExerciseTracker {
         side,
         startMs: m.startT,
         endMs: t,
-        peak: m.peakV,
-        progress: m.peakP,
+        peak: peakV,
+        progress: peakP,
         full,
-        heldMs: m.heldMs,
+        heldMs,
+        ...(refined ? { peakMethod: "refined" as const, causalPeak: m.peakV } : {}),
         faults: [...repFaults],
         quality: qualityOf(repFaults, this.def.faults, full),
         secondary,
@@ -1057,11 +1119,34 @@ export class ExerciseTracker {
       };
       rep.analysis = this.analyse(m, rep, { reachedFull, heldEnough, feetTravel });
       this.reps.push(rep);
-      if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
+      if (this.isBetter(peakV, m.best)) m.best = peakV;
       if (full) events.push({ type: "rep", rep });
       else events.push({ type: "partial", rep, cue: reachedFull && !faulty ? HOLD_CUE : PARTIAL_CUE });
     }
     m.resetRep();
+  }
+
+  /**
+   * Rep peak refinement (TrackerOptions.peakRefinement): the rep's unsmoothed metric, locally quadratic-smoothed, its
+   * best value, that value's progress, and the longest time it stayed at or past the full level. Null when off or when
+   * fewer than 5 unsmoothed samples were seen (the causal peak is then used, as without refinement).
+   */
+  private refinePeak(m: SideMachine): { peak: number; progress: number; heldMs: number } | null {
+    if (!this.opts.peakRefinement || m.rawS.length < 5) return null;
+    const S = m.rawS;
+    const dts = S.slice(1).map((x, i) => x.t - S[i]!.t).sort((a, b) => a - b);
+    const dt = dts[Math.floor(dts.length / 2)] ?? 33;
+    const sm = localQuadratic(S, Math.max(REFINE_HALF_WIDTH_MS, 2.5 * dt));
+    let best = NaN;
+    for (const v of sm) if (Number.isFinite(v) && (Number.isNaN(best) || this.isBetter(v, best))) best = v;
+    if (!Number.isFinite(best)) return null;
+    const full = this.repRule!.full;
+    let held = 0, since: number | null = null;
+    for (let i = 0; i < sm.length; i++) {
+      if (this.progressOf(sm[i]!) >= full) { since ??= S[i]!.t; held = Math.max(held, S[i]!.t - since); }
+      else since = null;
+    }
+    return { peak: best, progress: this.progressOf(best), heldMs: held };
   }
 
   /** Net feet travel over the rep in body heights; null when the feet were not reliably seen at both ends. */

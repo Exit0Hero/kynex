@@ -63,6 +63,8 @@ export interface SmootherOptions {
    * are still marked visibility 0 exactly as when smoothing, so switching smoothing off never exposes a hidden joint.
    */
   passThrough?: boolean;
+  /** Attach the gated, unsmoothed landmarks to each output frame (PoseFrame.unsmoothed) for rep peak refinement. */
+  keepUnsmoothed?: boolean;
 }
 
 /** Smooths every coordinate of every landmark of a pose stream. */
@@ -71,11 +73,13 @@ export class PoseSmoother {
   private readonly minCutoff: number;
   private readonly beta: number;
   private readonly passThrough: boolean;
+  private readonly keepUnsmoothed: boolean;
 
   constructor(opts: SmootherOptions = {}) {
     this.minCutoff = opts.minCutoff ?? 1.2;
     this.beta = opts.beta ?? 0.05;
     this.passThrough = opts.passThrough ?? false;
+    this.keepUnsmoothed = opts.keepUnsmoothed ?? false;
   }
 
   private f(key: string): OneEuro {
@@ -106,12 +110,18 @@ export class PoseSmoother {
   }
 
   apply(frame: PoseFrame): PoseFrame {
-    return {
+    const out: PoseFrame = {
       t: frame.t,
       aspect: frame.aspect,
       image: this.smoothSet("i", frame.image, frame.t, frame.image),
       world: this.smoothSet("w", frame.world, frame.t, frame.image),
     };
+    if (this.keepUnsmoothed) {
+      // The same hidden-joint gate as the smoothed landmarks, with the model's own coordinates.
+      const gate = (pts: Point3[]) => pts.map((p, i) => (usable(p) && usable(frame.image[i]) ? { ...p } : { ...p, visibility: 0 }));
+      out.unsmoothed = { image: gate(frame.image), world: gate(frame.world) };
+    }
+    return out;
   }
 
   reset(): void {
