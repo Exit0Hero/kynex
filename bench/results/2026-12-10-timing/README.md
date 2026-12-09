@@ -4,7 +4,7 @@
 5-60 fps and at 30 fps with random drops, variable intervals, duplicate and out-of-order timestamps, short and long
 freezes, and a slow->fast speed change. Smooth movement and injected confident errors are scored separately.
 
-Findings (`timing-suite.md`):
+Findings (`timing-suite.md`, re-run after the cascade fix a65af1e; changes only under drops / variable intervals):
 - Smooth-movement false flags: D 0.0% in all 14 cases; B up to 5.0% (drops / variable intervals); C up to 1.4%.
   Synthetic smooth motion understates real jitter: on real streams C flagged 30% (bench/realvideo).
 - Injected errors accepted: D is better than B under every timing fault (e.g. duplicates 10.5% vs 46.5%, out-of-order
