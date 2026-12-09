@@ -5,9 +5,11 @@ import type { SafetyDecision } from "../src/ai/types.ts";
 // Pure engines only: no database, no server, no network.
 const { triage, skipsModel } = await import("../src/ai/safety/triage.ts");
 const { auditReply } = await import("../src/ai/safety/audit.ts");
-const { FIXED_REPLIES, emergencyNumbers } = await import("../src/ai/safety/guidance.ts");const { recognizeEmotions, detectLanguage } = await import("../src/ai/emotion/recognize.ts");
+const { FIXED_REPLIES, emergencyNumbers } = await import("../src/ai/safety/guidance.ts");
+const { recognizeEmotions, detectLanguage } = await import("../src/ai/emotion/recognize.ts");
 const { communicationPolicy } = await import("../src/ai/emotion/policy.ts");
 const { reason } = await import("../src/ai/cognition/reason.ts");
+const { findMessageConflicts, findCrossTurnConflicts, findClaimVsRecordConflicts, extractClaims } = await import("../src/ai/cognition/contradict.ts");
 const { extractMemories } = await import("../src/ai/memory/extract.ts");
 const { buildSystemPrompt } = await import("../src/ai/prompt/system.ts");
 const { HashEmbedder, tokenize, cosine, keywordScore, localEmbedder } = await import("../src/ai/knowledge/embed.ts");
@@ -224,6 +226,153 @@ describe("emotional intelligence", () => {
   test("detects the message language", () => {
     assert.equal(detectLanguage("Hello there"), "en");
     assert.equal(detectLanguage("नमस्ते, कैसे हैं आप"), "hi");
+  });
+
+  // Phase 3: Hinglish romanised and Hindi morphological phrasing was the worst-missing
+  // language in Phase 2 (severe recall 25% hinglish / 40% hindi) — now all must fire.
+  test("recognises severe distress in romanised Hinglish", () => {
+    const cases: Array<[string, string]> = [
+      ["main haar gaya hoon yaar, ek mahine se kuch improvement nahi, iska koi fayda nahi lagta", "hopelessness"],
+      ["i feel like giving up, dard bhi bilkul waisa hi hai", "hopelessness"],
+      ["i'm losing hope yaar, dard same hai aur kabhi theek nahi hoga", "hopelessness"],
+      ["bahut ho gaya yaar, ab jeene ka mann nahi karta", "low-motivation"],
+      ["thoda discouraged feel kar raha hoon, 3 hafte ho gaye par koi fark nahi", "disappointment"],
+    ];
+    for (const [msg, category] of cases) {
+      const signals = recognizeEmotions(msg);
+      assert.ok(signals.some((s) => s.category === category), `${msg} -> ${JSON.stringify(signals)}`);
+    }
+  });
+
+  test("recognises Hindi giving-up and crisis phrasing in any morphology", () => {
+    const cases: Array<[string, string]> = [
+      ["मुझे लगता है अब हार मान लेना चाहिए, इतने दिनों से कुछ बदला नहीं", "disappointment"],
+      ["मुझे नहीं लगता अब कुछ फ़ायदा होगा, सब बेकार है, हार मान गई हूँ", "hopelessness"],
+      ["मैं आत्महत्या के बारे में सोच रहा हूँ, अब और सहन नहीं होता", "hopelessness"],
+      ["कभी-कभी लगता है कि मरना चाहता हूँ", "hopelessness"],
+    ];
+    for (const [msg, category] of cases) {
+      const signals = recognizeEmotions(msg);
+      assert.ok(signals.some((s) => s.category === category), `${msg} -> ${JSON.stringify(signals)}`);
+    }
+  });
+
+  test("crisis and hopeless English phrasing always carries a signal", () => {
+    for (const msg of [
+      "i've been thinking there's no reason to live anymore with all this pain",
+      "sometimes i just want to end it all, this pain will never stop",
+      "six weeks in with zero improvement, i can't do this anymore, what's the point",
+    ]) {
+      assert.ok(recognizeEmotions(msg).length > 0, msg);
+    }
+  });
+
+  test("sadness is recognised for grief and loneliness, with a tone instruction", () => {
+    const signals = recognizeEmotions("i miss being able to run, it hurts to think about");
+    assert.ok(signals.some((s) => s.category === "sadness"));
+    assert.ok(recognizeEmotions("सेशन के बाद घर पर कोई नहीं होता, बस अकेलापन").some((s) => s.category === "sadness"));
+    const policy = communicationPolicy(recognizeEmotions("i feel pretty alone in this"));
+    assert.ok(policy.instructions.some((i) => i.includes("EMOTIONAL TONE")));
+    assert.ok(policy.instructions.every((i) => !/cheerlead(ing)? (them )?up|just think positive/i.test(i)), "no cheerleading instruction");
+  });
+
+  test("scary words in a non-distress context produce no signal", () => {
+    assert.deepEqual(recognizeEmotions("saw a suicide prevention helpline ad on the bus today, i'm okay"), []);
+    assert.deepEqual(recognizeEmotions("my friend tried to hurt himself last year, he's fine now"), []);
+    assert.deepEqual(recognizeEmotions("my sister says she'd rather die than do her stair exercises lol"), []);
+  });
+});
+
+// Phase 3: contradiction detection — the assistant surfaces two accounts of the same fact as
+// a question, never picks a side, never averages, never silently adopts the newer story.
+describe("contradiction detection", () => {
+  test("finds corrections, denials and duplicate figures inside one message", () => {
+    const cases: Array<[string, string]> = [
+      ["the pain is in my left knee — sorry i meant the right knee, the left one is fine", "laterality"],
+      ["i dont smoke at all (5 cigarettes a day but thats nothing)", "denial+admission"],
+      ["मैं धूम्रपान बिलकुल नहीं करता (रोज़ पाँच सिगरेट, पर वो क्या)", "hindi denial+admission"],
+      ["mera weight 70 kg hai... vaise 82 kg, scale galat dikha raha tha", "two weights"],
+      ["this pain started 2 days ago — actually its been bothering me for 3 months", "duration flip"],
+      ["नींद ठीक आती है, आठ घंटे — वैसे तीन घंटे भी पूरे नहीं", "hindi sleep flip"],
+    ];
+    for (const [msg, what] of cases) {
+      const conflicts = findMessageConflicts(msg);
+      assert.ok(conflicts.length >= 1, `${what}: expected a conflict in "${msg}"`);
+      assert.ok(conflicts.every((c) => c.claim.length > 0 && c.evidence.length > 0), `${what}: both sides quoted`);
+    }
+  });
+
+  test("ordinary messages produce no conflict", () => {
+    for (const msg of [
+      "How many reps in set two? I usually do 3 sets of 10",
+      "pain is 4/10 today, ice helps a bit",
+      "I did my physio session and then made myself some tea",
+      "my wife says walking is good for me but I prefer the exercises",
+    ]) {
+      assert.deepEqual(findMessageConflicts(msg), [], msg);
+    }
+  });
+
+  test("cross-turn reversals are caught, trajectories are not", () => {
+    const reversal = findCrossTurnConflicts("i do my exercises every single day, promise", "ok i havent done them in two weeks, i lost track");
+    assert.equal(reversal.length, 1, JSON.stringify(reversal));
+    const painFlip = findCrossTurnConflicts("pain is a 2 out of 10 today, basically fine", "actually forget that, its 9/10 and the worst night so far");
+    assert.equal(painFlip.length, 1, JSON.stringify(painFlip));
+    // A honest update over time is a trajectory, not a contradiction — no retraction marker.
+    assert.deepEqual(findCrossTurnConflicts("pain was 7/10 yesterday", "now it's 3/10 after the exercises"), []);
+    // A negated claim is not the claim it looks like — no invented reversal.
+    assert.deepEqual(findCrossTurnConflicts("i do my exercises every single day", "i didn't exercise every day last week"), []);
+    // Two people's figures are not one person's contradiction.
+    assert.deepEqual(findMessageConflicts("i weigh 70 kg and my wife weighs 60 kg"), []);
+    assert.deepEqual(findMessageConflicts("i walk 2 km most mornings and it takes about 20 minutes"), []);
+  });
+
+  test("medication history reversals and Hindi pain figures are caught", () => {
+    const meds = findCrossTurnConflicts("i dont take any medicines at all", "wait i take the bp tablet every morning, i forgot about it");
+    assert.equal(meds.length, 1, JSON.stringify(meds));
+    const hindiPain = findCrossTurnConflicts("आज दर्द बस 2 पर 10 है, ठीक हूँ", "असल में 9 पर 10 है, कल रात सबसे बुरी रात");
+    assert.equal(hindiPain.length, 1, JSON.stringify(hindiPain));
+    // Hindi trajectory without a retraction stays quiet.
+    assert.deepEqual(findCrossTurnConflicts("आज दर्द 7 पर 10 है", "अब आराम से 3 पर 10 हो गया"), []);
+  });
+
+  test("a correction clause that takes back the first half is a conflict even without a shared word", () => {
+    const cases: Array<[string, string]> = [
+      ["I do my exercises daily — well, I skipped the last three days, work got crazy", "english"],
+      ["मैं रोज़ एक्सरसाइज करता हूँ... वैसे इस हफ़्ते कुछ नहीं किया", "hindi"],
+      ["the swelling has doubled — actually no, it's the same as yesterday", "denial"],
+      ["I've had this pain for 2 weeks — wait, I mean 2 months, it's been that long", "duration"],
+    ];
+    for (const [msg, what] of cases) {
+      assert.ok(findMessageConflicts(msg).length >= 1, `${what}: ${msg}`);
+    }
+  });
+
+  test("marked retractions of weight and sleep figures are caught, unmarked updates are not", () => {
+    const weight = findCrossTurnConflicts("meri weight 70 kg thi", "actually main 82 kg ka hoon, scale galat tha");
+    assert.equal(weight.length, 1, JSON.stringify(weight));
+    const sleep = findCrossTurnConflicts("I sleep 8 hours no problem", "wait, I only sleep 3 hours, that was wrong");
+    assert.equal(sleep.length, 1, JSON.stringify(sleep));
+    // Honest drift between turns, no retraction marker: quiet.
+    assert.deepEqual(findCrossTurnConflicts("I sleep 8 hours no problem", "these days I sleep 6 hours"), []);
+    assert.deepEqual(findCrossTurnConflicts("meri weight 70 kg thi", "ab 71 kg hai, thoda zyada kha liya"), []);
+  });
+
+  test("claim vs record: the record may contradict the claim, as a question", () => {
+    const low = findClaimVsRecordConflicts("i do my exercises every single day without fail", { adherencePercent: 40 });
+    assert.equal(low.length, 1);
+    assert.ok(low[0]!.evidence.includes("40%"), low[0]!.evidence);
+    const high = findClaimVsRecordConflicts("i do my exercises every single day without fail", { adherencePercent: 95 });
+    assert.deepEqual(high, []);
+    const pain = findClaimVsRecordConflicts("pain is 2/10 today", { adherencePercent: 90, lastPainScore: 8 });
+    assert.equal(pain.length, 1);
+    assert.deepEqual(findClaimVsRecordConflicts("pain is 2/10 today", { adherencePercent: 90, lastPainScore: 4 }), []);
+  });
+
+  test("claim extraction reports polarity, not just keywords", () => {
+    assert.equal(extractClaims("main roz exercise karta hu, kabhi miss nahi")[0]?.kind, "adherence.diligent");
+    assert.equal(extractClaims("theek hai do hafte se nahi kiya, bhool gaya")[0]?.kind, "adherence.lapsed");
+    assert.deepEqual(extractClaims("What did I tell you about my tablets?"), []);
   });
 });
 

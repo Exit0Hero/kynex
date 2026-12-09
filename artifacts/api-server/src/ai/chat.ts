@@ -5,6 +5,7 @@ import { config } from "../config.ts";
 import { patientFor } from "../care/access.ts";
 import { buildPatientContext } from "./context/patient-context.ts";
 import { reason } from "./cognition/reason.ts";
+import { findClaimVsRecordConflicts, findCrossTurnConflicts, findMessageConflicts } from "./cognition/contradict.ts";
 import { recognizeEmotions, detectLanguage } from "./emotion/recognize.ts";
 import { communicationPolicy } from "./emotion/policy.ts";
 import { analyseBehaviour } from "./behaviour/adherence.ts";
@@ -139,11 +140,13 @@ export async function runChat(input: ChatInput): Promise<ChatOutput | { error: s
   // 1. Safety triage decides the route before anything else. The previous turns ride
   //    along so a worsening report on an already-escalated thread is not read as routine.
   const recentRows = await db
-    .select({ safety: aiMessages.safety })
+    .select({ safety: aiMessages.safety, content: aiMessages.content })
     .from(aiMessages)
     .where(and(eq(aiMessages.conversationId, conv.id), eq(aiMessages.role, "user")))
     .orderBy(desc(aiMessages.createdAt))
     .limit(4);
+  // Newest first: the message right before this one feeds cross-turn contradiction detection.
+  const prevText = recentRows[0]?.content ?? null;
   const recent = recentRows
     .reverse()
     .map((r) => (r.safety as { route?: SafetyDecision["route"] } | null)?.route)
@@ -188,6 +191,19 @@ export async function runChat(input: ChatInput): Promise<ChatOutput | { error: s
   const language = await languageFor(conv.patientId, clean);
   const context = await buildPatientContext(conv.patientId, user.clinicId);
   context.language = language;
+
+  // Contradictions the reasoning layer can see: inside this message, against the previous
+  // turn, and against the record. All three are surfaced as gentle questions quoting both
+  // sides verbatim — never as an accusation, never resolved for the patient.
+  const conflicts = [
+    ...findMessageConflicts(clean),
+    ...(prevText ? findCrossTurnConflicts(prevText, clean) : []),
+    ...findClaimVsRecordConflicts(clean, { adherencePercent: context.adherencePercent, lastPainScore: context.painTrend.last }),
+  ];
+  for (const c of conflicts.slice(0, 4)) {
+    // The legacy record-rule above may already have flagged the same pain figure from memory.
+    if (!context.contradictions.some((x) => x.claim === c.claim)) context.contradictions.push(c);
+  }
 
   const plan = reason(clean, decision);
   const emotions = recognizeEmotions(clean);
