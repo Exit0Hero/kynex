@@ -44,6 +44,17 @@ class OneEuro {
   }
 }
 
+/** Match the existing tracker visibility and presence floors. Do not teach a filter from hidden joints. */
+function usable(p: Point3 | undefined): boolean {
+  return !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) &&
+    Number.isFinite(p.visibility ?? 1) && (p.visibility ?? 1) >= 0.2 &&
+    Number.isFinite(p.presence ?? 1) && (p.presence ?? 1) >= 0.5;
+}
+
+function clearJoint(filters: Map<string, OneEuro>, key: string): void {
+  for (const axis of ["x", "y", "z"]) filters.delete(key + axis);
+}
+
 export interface SmootherOptions {
   minCutoff?: number;
   beta?: number;
@@ -69,23 +80,29 @@ export class PoseSmoother {
     return v;
   }
 
-  private smoothSet(prefix: string, pts: Point3[], t: number): Point3[] {
-    return pts.map((p, i) => ({
+  private smoothSet(prefix: string, pts: Point3[], t: number, image: Point3[]): Point3[] {
+    return pts.map((p, i) => {
+      if (!usable(p) || !usable(image[i])) {
+        clearJoint(this.filters, `${prefix}${i}`);
+        return { ...p, visibility: 0 };
+      }
+      return {
       x: this.f(`${prefix}${i}x`).filter(p.x, t),
       y: this.f(`${prefix}${i}y`).filter(p.y, t),
       z: this.f(`${prefix}${i}z`).filter(p.z, t),
       visibility: p.visibility,
       // Fix 2.2: framing needs MediaPipe's presence score; it is passed through, never smoothed.
       ...(p.presence !== undefined ? { presence: p.presence } : {}),
-    }));
+      };
+    });
   }
 
   apply(frame: PoseFrame): PoseFrame {
     return {
       t: frame.t,
       aspect: frame.aspect,
-      image: this.smoothSet("i", frame.image, frame.t),
-      world: this.smoothSet("w", frame.world, frame.t),
+      image: this.smoothSet("i", frame.image, frame.t, frame.image),
+      world: this.smoothSet("w", frame.world, frame.t, frame.image),
     };
   }
 
@@ -121,7 +138,13 @@ export class DisplaySmoother {
   apply(frame: PoseFrame): PoseFrame {
     return {
       ...frame,
-      image: frame.image.map((p, i) => ({ x: this.f(`${i}x`).filter(p.x, frame.t), y: this.f(`${i}y`).filter(p.y, frame.t), z: p.z, visibility: p.visibility })),
+      image: frame.image.map((p, i) => {
+        if (!usable(p)) {
+          clearJoint(this.filters, `${i}`);
+          return { ...p, visibility: 0 };
+        }
+        return { ...p, x: this.f(`${i}x`).filter(p.x, frame.t), y: this.f(`${i}y`).filter(p.y, frame.t) };
+      }),
     };
   }
 
