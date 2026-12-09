@@ -21,6 +21,8 @@ export interface PipelineOptions {
   placement?: boolean;
   /** Rep peak refinement (TrackerOptions.peakRefinement); the filter must keep unsmoothed landmarks. */
   peakRefinement?: boolean;
+  /** Extra experimental tracker options (e.g. sideContinuity). */
+  trackerOptions?: Record<string, unknown>;
   /** Limb swap guard (lib/motion-experimental limb-swap.ts) applied before the filter. */
   swapGuard?: boolean;
   /** "original": the reference engine (lib/motion) tracker and exercise definitions. Default "experimental". */
@@ -60,6 +62,7 @@ export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>
   const tracker = new ExerciseTracker(def, {
     ...(opts.placement ? { placement: true, framing: framingFor(def) } : {}),
     ...(opts.peakRefinement ? { peakRefinement: true } : {}),
+    ...(opts.trackerOptions ?? {}),
   });
   const filter = opts.filter === undefined ? new PoseSmoother() : opts.filter;
   const events: (TrackerEvent & { at: number })[] = [];

@@ -48,6 +48,11 @@ export interface CameraSwitches {
    * than 0.25 torso lengths in one frame is marked not observed until it returns (at most 1 s). Off by default.
    */
   jointJumpGuard: boolean;
+  /**
+   * Measurement-side continuity (TrackerOptions.sideContinuity): both-sided exercises measured on the near side keep
+   * one side, change it only on a clear, persistent visibility difference, and never during a rep. Off by default.
+   */
+  measurementSideContinuity: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -63,6 +68,7 @@ export const SWITCH_KEYS = [
   "repPeakRefinement",
   "limbSwapGuard",
   "jointJumpGuard",
+  "measurementSideContinuity",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -78,6 +84,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   repPeakRefinement: false,
   limbSwapGuard: false,
   jointJumpGuard: false,
+  measurementSideContinuity: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -93,6 +100,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   repPeakRefinement: false,
   limbSwapGuard: false,
   jointJumpGuard: false,
+  measurementSideContinuity: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -144,6 +152,7 @@ export function switchesLabel(s: CameraSwitches): string {
     repPeakRefinement: "PR",
     limbSwapGuard: "LS",
     jointJumpGuard: "JJ",
+    measurementSideContinuity: "MC",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

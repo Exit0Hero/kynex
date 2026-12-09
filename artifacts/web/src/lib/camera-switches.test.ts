@@ -5,11 +5,11 @@ import { EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES, parseOverrides, resolveSwitch
 test("defaults reproduce the previous bundles exactly", () => {
   assert.deepEqual(resolveSwitches("original"), {
     subjectContinuity: false, twoPersonDetection: false, outlierRejection: false, measurementSmoothing: true,
-    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false,
+    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false,
   });
   assert.deepEqual(resolveSwitches("experimental"), {
     subjectContinuity: true, twoPersonDetection: true, outlierRejection: true, measurementSmoothing: true,
-    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false,
+    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false,
   });
 });
 
@@ -31,6 +31,6 @@ test("malformed overrides are ignored, never thrown", () => {
 });
 
 test("label is stable and complete", () => {
-  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0 CS0 PR0 LS0 JJ0");
-  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0");
+  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0 CS0 PR0 LS0 JJ0 MC0");
+  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0");
 });
