@@ -40,7 +40,10 @@ export function casePicture(answers: Answers, lang: Lang, age: number | undefine
   // Main area, in the patient's choice.
   const whereQ = byId.get("where_most")!;
   const where = answers.where_most;
-  add("area", [...chosenLabels(whereQ, where, lang), ...(where?.other ? [where.other] : [])].join(", ") || undefined);
+  const main = [...chosenLabels(whereQ, where, lang), ...(where?.other ? [where.other] : [])].join(", ");
+  const elsewhere = answers.other_areas;
+  const also = [...chosenLabels(byId.get("other_areas")!, elsewhere, lang).filter((_, i) => elsewhere?.choices?.[i] !== "none"), ...(elsewhere?.other ? [elsewhere.other] : [])].join(", ");
+  add("area", main ? (also ? `${main}; ${en ? "also" : "साथ में"} ${also.toLowerCase()}` : main) : also || undefined);
 
   // How long: the doctor's spec sorts this as acute (up to 3 weeks), subacute (3 weeks to 3 months), chronic (over 3 months).
   const long = pick(answers, "how_long");
@@ -102,6 +105,8 @@ export function casePicture(answers: Answers, lang: Lang, age: number | undefine
   const worse = (answers.worse?.choices ?? []).filter((c) => c !== "none");
   const better = (answers.better?.choices ?? []).filter((c) => c !== "none");
   if (worse.length && better.length) behaviour.push(en ? "changes with position and movement" : "हरकत और स्थिति से बदलता है");
+  if (has(answers, "pattern", "constant")) behaviour.push(en ? "always there" : "लगातार रहता है");
+  if (has(answers, "pattern", "intermittent")) behaviour.push(en ? "comes and goes" : "आता-जाता रहता है");
   if (has(answers, "morning_stiffness", "lt30")) behaviour.push(en ? "short morning stiffness" : "सुबह थोड़ी अकड़न");
   if (has(answers, "trend", "worsening")) behaviour.push(en ? "getting worse" : "बढ़ रहा है");
   if (has(answers, "trend", "improving")) behaviour.push(en ? "improving" : "कम हो रहा है");

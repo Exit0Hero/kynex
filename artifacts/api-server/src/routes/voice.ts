@@ -67,5 +67,7 @@ voiceRouter.post("/voice/token", requireRole(), async (req, res) => {
     token: body.name,
     model: process.env.KYNEX_VOICE_MODEL || "gemini-4-live",
     voice: process.env.KYNEX_VOICE_NAME || "Fola",
+    // How long a silence counts as "the patient has finished speaking", in milliseconds.
+    pauseMs: Number(process.env.KYNEX_VOICE_PAUSE_MS) || 1800,
   });
 });

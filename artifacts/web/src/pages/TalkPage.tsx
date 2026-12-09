@@ -6,14 +6,18 @@ import { PainScale } from "../components/ui.tsx";
 import { VoiceMark } from "../components/VoiceMark.tsx";
 import { useLang } from "../lib/lang.ts";
 import { TalkAudio } from "../lib/talk/audio.ts";
-import { describe, TalkLine } from "../lib/talk/live.ts";
+import { describe, TalkLine, type TalkMode } from "../lib/talk/live.ts";
 import { casePicture } from "../lib/talk/case.ts";
-import { answerText, applicable, byId, checkAnswer, nextUnanswered, QUESTIONS, type Answer, type Answers, type Lang, type TalkQuestion } from "../lib/talk/questions.ts";
+import { answerText, applicable, byId, checkAnswer, isDue, nextUnanswered, QUESTIONS, type Answer, type Answers, type Lang, type TalkQuestion } from "../lib/talk/questions.ts";
 
 /**
- * "Talk to Kynex" (voice trial, D-061 / D-065): Kynex asks each question aloud and the
- * patient answers by speaking, tapping or typing. Every answer lands in the same place
- * whichever way it was given. Answers are flexible: words that fit no choice are kept as
+ * "Talk to Kynex" (voice trial, D-061 / D-065): a short conversation that covers QI Spine's
+ * questions. The patient can speak, tap or type, and can do the whole thing by typing with
+ * no sound at all. Every answer lands in the same place whichever way it was given.
+ *
+ * The question on the screen and the question Kynex asks must always be the same one. The
+ * page owns that: it only moves on when an answer is really saved, and it refuses a save
+ * that would move the screen without the patient having answered. Answers are flexible: words that fit no choice are kept as
  * "other", extra detail is kept in the patient's own words, and the summary ends with a
  * plain "case picture" for the physio (fixed rules, not a diagnosis).
  *
@@ -40,16 +44,51 @@ export function TalkPage({ me }: { me: Me }) {
   const [said, setSaid] = useState("");
   const [notice, setNotice] = useState<string>();
   const [typing, setTyping] = useState(false);
+  const [mode, setMode] = useState<TalkMode>("voice");
+  const [replying, setReplying] = useState(false);
 
   const audio = useRef<TalkAudio | null>(null);
   const line = useRef<TalkLine | null>(null);
   // The live line's callbacks need the latest values straight away, not after the next redraw.
-  const now = useRef({ answers: {} as Answers, notes: [] as string[], currentId: FIRST, lang: lang as Lang, phase: "intro" as Phase, typed: false, newSaid: true, newHeard: true, drops: 0 });
+  const now = useRef({
+    answers: {} as Answers,
+    notes: [] as string[],
+    currentId: FIRST,
+    lang: lang as Lang,
+    phase: "intro" as Phase,
+    mode: "voice" as TalkMode,
+    /** A conversation with Kynex is on (so topic openers make sense). */
+    live: false,
+    /** How things stood before each of the patient's answers, so "go back" can undo the last one. */
+    undo: [] as { answers: Answers; currentId: string }[],
+    /** Answers are being saved for the patient's current reply (one undo step covers all of them). */
+    turnOpen: false,
+    /** After "go back": nothing may be saved until Kynex has asked again or the patient has answered. */
+    hold: false,
+    /** The question that was on the screen when the patient began their current reply. */
+    askedId: FIRST,
+    /** What the patient said or typed in their current reply. */
+    heardText: "",
+    /** What Kynex has said in its current reply. */
+    saidText: "",
+    /** Kynex is in the middle of a reply. */
+    busy: false,
+    /** The reply in progress was cut short by the patient, so it proves nothing about what Kynex asked. */
+    cutShort: false,
+    /** The question Kynex was last reminded to ask (one reminder per question). */
+    remindedFor: null as string | null,
+    /** An open question the page closed itself, whose words are still arriving. */
+    autoText: null as string | null,
+    typed: false,
+    newSaid: true,
+    newHeard: true,
+    drops: 0,
+  });
   now.current.lang = lang;
 
   const firstName = me.displayName.trim().split(/\s+/)[0] || undefined;
   // Some questions are asked only after a certain answer, so the total can change as the patient answers.
-  const asked = applicable(answers);
+  const asked = applicable(answers, voiceOn);
   const total = asked.length;
   const answered = asked.filter((q) => answers[q.id]).length;
   const age = ageFrom(me.dateOfBirth);
@@ -79,10 +118,16 @@ export function TalkPage({ me }: { me: Me }) {
   /** Stores an answer and moves to the next question that has none. */
   function put(q: TalkQuestion, value: Omit<Answer, "how">, how: Answer["how"]) {
     const s = now.current;
+    if (!s.turnOpen) {
+      s.undo = [...s.undo.slice(-40), { answers: s.answers, currentId: s.currentId }];
+      s.turnOpen = true;
+    }
     s.answers = { ...s.answers, [q.id]: { ...value, how } };
     setAnswers(s.answers);
-    if (!s.answers[s.currentId]) return;
-    const next = nextUnanswered(s.answers, s.currentId);
+    // Stay on the question on screen until it has an answer (or is no longer needed:
+    // a topic opener drops out once enough of its topic has been answered another way).
+    if (!s.answers[s.currentId] && isDue(byId.get(s.currentId)!, s.answers, s.live)) return;
+    const next = nextUnanswered(s.answers, s.currentId, s.live);
     if (next) {
       s.currentId = next.id;
       setCurrentId(next.id);
@@ -94,37 +139,70 @@ export function TalkPage({ me }: { me: Me }) {
     }
   }
 
-  /** Goes back one question and forgets its answer, so it is asked again. */
-  function back(): TalkQuestion | undefined {
+  /**
+   * Goes back. With a question named, that answer is cleared and asked again. Otherwise the
+   * patient's last reply is undone: everything saved from it is cleared, and the question
+   * that was on the screen then is asked again.
+   */
+  function back(targetId?: string): TalkQuestion | undefined {
     const s = now.current;
-    const list = applicable(s.answers);
-    const i = list.findIndex((q) => q.id === s.currentId);
-    const prev = list[i - 1];
-    if (!prev) return undefined;
-    const rest = { ...s.answers };
-    delete rest[prev.id];
-    s.answers = rest;
-    setAnswers(rest);
-    s.currentId = prev.id;
-    setCurrentId(prev.id);
-    return prev;
+    if (s.phase !== "talking") return undefined;
+    if (targetId && targetId !== s.currentId && s.answers[targetId] && byId.has(targetId)) {
+      const rest = { ...s.answers };
+      delete rest[targetId];
+      s.answers = rest;
+      s.currentId = targetId;
+    } else {
+      const before = s.undo[s.undo.length - 1];
+      if (!before) return undefined;
+      s.undo = s.undo.slice(0, -1);
+      s.answers = before.answers;
+      s.currentId = before.currentId;
+    }
+    s.turnOpen = false;
+    s.askedId = s.currentId;
+    s.hold = line.current !== null;
+    setAnswers(s.answers);
+    setCurrentId(s.currentId);
+    return byId.get(s.currentId);
   }
 
   /** What the voice service is told after each save: where things stand and what to ask next. */
   function whatNext(): Record<string, unknown> {
     const s = now.current;
-    const list = applicable(s.answers);
-    const count = { answered: list.filter((q) => s.answers[q.id]).length, total: list.length };
+    const list = applicable(s.answers, s.live);
+    const answered = list.filter((q) => s.answers[q.id]).length;
+    const count = { answered, total: list.length };
     if (s.phase === "done") return { all_done: true, ...count };
-    return { next_question: describe(byId.get(s.currentId)!, s.lang), ...count };
+    return { all_done: false, next_question: describe(byId.get(s.currentId)!, s.lang, s.answers), ...count, ...(list.length - answered === 1 ? { last_question: true } : {}) };
+  }
+
+  /**
+   * Puts a question on the screen. Used when Kynex has to talk to the patient about one that
+   * is not on the screen (to read an answer back, or to sort out an unclear one), so that the
+   * screen always shows what Kynex is talking about.
+   */
+  function show(q: TalkQuestion) {
+    const s = now.current;
+    if (s.currentId === q.id) return;
+    s.currentId = q.id;
+    setCurrentId(q.id);
+  }
+
+  /** Told to the voice service whenever a save is refused: it must not move on by itself. */
+  function stay(): Record<string, unknown> {
+    const s = now.current;
+    return { on_the_patients_screen: describe(byId.get(s.currentId)!, s.lang, s.answers), rule: "Nothing was saved. Stay on the question on the patient's screen until it is saved or skipped." };
   }
 
   /** The voice service asks to save, skip or go back. The same checks apply as for a tap. */
   function onTool(name: string, args: Record<string, unknown>): Record<string, unknown> {
     const s = now.current;
     if (name === "go_back") {
-      const prev = back();
-      return prev ? { question_to_ask_again: describe(prev, s.lang) } : { error: "This is already the first question.", ...whatNext() };
+      const prev = back(typeof args.question_id === "string" ? args.question_id : undefined);
+      return prev
+        ? { question_to_ask_again: describe(prev, s.lang, s.answers), rule: "What the patient said last time is cleared. Ask this question again now and wait for their new answer." }
+        : { error: "There is no earlier answer to change.", ...whatNext() };
     }
     if (name === "add_note") {
       const text = typeof args.text === "string" ? args.text.trim().slice(0, 300) : "";
@@ -136,80 +214,160 @@ export function TalkPage({ me }: { me: Me }) {
     }
     if (name !== "save_answer" && name !== "skip_question") return { error: "Unknown request." };
     const q = byId.get(String(args.question_id ?? ""));
-    if (!q) return { saved: false, error: "Unknown question_id. Use an id from the list.", ...whatNext() };
+    if (!q) return { saved: false, error: "Unknown question_id. Use an id from the list.", ...stay() };
+    // After "go back" the question has to be asked again first. This stops earlier answers being
+    // saved straight back, which would move the screen on while the patient is still thinking.
+    if (s.hold) {
+      return {
+        saved: false,
+        error: "The patient went back and has not answered again yet. Ask the question on their screen now and wait for their new answer. Do not save earlier answers yourself.",
+        question_to_ask_again: describe(byId.get(s.currentId)!, s.lang, s.answers),
+      };
+    }
     const how = s.typed ? "typed" : "voice";
+    // An open question keeps the patient's own words once it has them: a later summary must not replace them.
+    if ((q.opener || q.topic === "story") && s.answers[q.id]?.text) return { saved: true, ...whatNext() };
     if (name === "skip_question") {
       put(q, { skipped: true }, how);
       return { saved: true, skipped: true, ...whatNext() };
     }
     const checked = checkAnswer(q, { choices: args.option_ids, number: args.number, text: args.text, other: args.other_text, said: args.patient_words });
-    if (!checked.ok) return { saved: false, error: checked.error, question: describe(q, s.lang) };
+    if (!checked.ok) {
+      show(q);
+      return { saved: false, error: checked.error, ...stay() };
+    }
     // If the patient already gave this same answer on the screen, it stays recorded as a tap.
     const before = s.answers[q.id];
     const same = before && !before.skipped && JSON.stringify([before.choices, before.number, before.text, before.other]) === JSON.stringify([checked.value.choices, checked.value.number, checked.value.text, checked.value.other]);
     if (same) return { saved: true, ...whatNext() };
-    // Important answers are read back first: Kynex must say the patient agreed.
-    if (q.confirm && args.patient_confirmed !== true) {
-      return { saved: false, error: "Not saved yet. Read this answer back to the patient in a few words, wait for them to agree, then call save_answer again with patient_confirmed true." };
+    // Important answers are read back first when they were spoken (speech can be misheard;
+    // typing cannot): Kynex must say the patient agreed.
+    if (q.confirm && how === "voice" && args.patient_confirmed !== true) {
+      show(q);
+      return { saved: false, error: "Not saved yet. Read this answer back to the patient in a few words, wait for them to agree, then call save_answer again with patient_confirmed true.", ...stay() };
     }
+    closeOpenQuestion(q, how);
     put(q, checked.value, how);
     return { saved: true, ...whatNext() };
+  }
+
+  /**
+   * The open questions ("tell me about it") are finished by the patient talking, whatever
+   * Kynex saves from it. So when an answer to another question is saved while an open
+   * question is on the screen, the page keeps the patient's words as its answer and lets
+   * the screen move on with the conversation, instead of waiting for Kynex to save it.
+   */
+  function closeOpenQuestion(saving: TalkQuestion, how: Answer["how"]) {
+    const s = now.current;
+    const cur = byId.get(s.currentId)!;
+    // Only the open question the patient was actually replying to, not one they have not seen yet.
+    if (!(cur.opener || cur.topic === "story") || cur.id !== s.askedId || cur.id === saving.id || s.answers[cur.id]) return;
+    put(cur, { text: s.heardText.trim().slice(0, 800) }, how);
+    s.autoText = cur.id;
   }
 
   /** The patient answered on the screen: save it, stop Kynex mid-sentence, and tell it what to ask next. */
   function tapped(q: TalkQuestion, value: Omit<Answer, "how">, how: Answer["how"] = "tap") {
     hush();
+    // A tap is the patient's own answer, and its own step for "go back".
+    now.current.hold = false;
+    now.current.turnOpen = false;
+    if (now.current.busy) now.current.cutShort = true;
     put(q, value, how);
     const s = now.current;
     const did = value.skipped ? `skipped "${q.id}"` : `answered "${q.id}": ${answerText(q, s.answers[q.id], "en")}`;
     line.current?.tell(
       s.phase === "done"
         ? `The patient ${did} on the screen. That was the last question (all_done). Thank them in one sentence and stop.`
-        : `The patient ${did} on the screen. Go straight on and ask: ${JSON.stringify(describe(byId.get(s.currentId)!, s.lang))}`,
+        : `The patient ${did} on the screen. Go straight on and ask: ${JSON.stringify(describe(byId.get(s.currentId)!, s.lang, s.answers))}`,
     );
   }
 
   function tappedBack() {
     hush();
+    if (now.current.busy) now.current.cutShort = true;
     const prev = back();
-    if (prev) line.current?.tell(`The patient went back on the screen. Ask this question again: ${JSON.stringify(describe(prev, now.current.lang))}`);
+    if (!prev) return;
+    line.current?.tell(`The patient went back on the screen. What they said last time is cleared. Ask this question again and wait for their new answer: ${JSON.stringify(describe(prev, now.current.lang, now.current.answers))}`);
   }
 
   async function openLine(first: boolean) {
     const s = now.current;
     try {
-      const opened = await TalkLine.open(s.lang, firstName, {
+      const opened = await TalkLine.open(s.lang, firstName, s.mode, {
         onAudio: (b) => audio.current?.play(b),
-        onInterrupted: hush,
+        onInterrupted: () => {
+          // The patient spoke over Kynex: whatever they say now is a new answer.
+          s.hold = false;
+          s.turnOpen = false;
+          s.askedId = s.currentId;
+          if (s.busy) s.cutShort = true;
+          hush();
+        },
         onHeard: (t) => {
           s.typed = false;
           const fresh = s.newHeard;
           s.newHeard = false;
+          s.heardText = fresh ? t : s.heardText + t;
           setHeard((h) => (fresh ? t : h + t));
         },
         onSaid: (t) => {
           const fresh = s.newSaid;
           s.newSaid = false;
+          s.busy = true;
+          s.saidText = fresh ? t : s.saidText + t;
           setSaid((x) => (fresh ? t : x + t));
+          setReplying(true);
         },
         onTurnDone: () => {
           s.newSaid = true;
           s.newHeard = true;
+          // Kynex has spoken since "go back", so the question has been asked again.
+          s.hold = false;
+          s.turnOpen = false;
+          // The words of a spoken reply can arrive after its answers: add them now.
+          const open = s.autoText && s.answers[s.autoText];
+          if (open && s.autoText && s.heardText.trim()) {
+            s.answers = { ...s.answers, [s.autoText]: { ...open, text: s.heardText.trim().slice(0, 800) } };
+            setAnswers(s.answers);
+          }
+          s.autoText = null;
+          // Kynex has finished asking: this is the question the patient's next reply belongs to.
+          s.askedId = s.currentId;
+          // Safety net: Kynex stopped on a statement (or said goodbye) while a question is still open
+          // on the patient's screen. Remind it once, so the patient is never left with nothing to answer.
+          const finished = s.saidText.trim();
+          const full = !s.cutShort;
+          s.busy = false;
+          s.cutShort = false;
+          s.saidText = "";
+          if (full && finished && !/[?？]/.test(finished) && s.phase === "talking" && s.remindedFor !== s.currentId && !s.answers[s.currentId]) {
+            s.remindedFor = s.currentId;
+            line.current?.tell(
+              `You stopped without asking a question, but the conversation is not finished: this question is on the patient's screen and has no answer yet. Do not apologise or explain. Ask it now: ${JSON.stringify(describe(byId.get(s.currentId)!, s.lang, s.answers))}`,
+            );
+          }
+          setReplying(false);
         },
         onTool,
         onClosed: (expected) => {
           line.current = null;
           setVoiceOn(false);
+          setReplying(false);
           if (!expected && s.phase === "talking" && s.drops < 3) {
             s.drops += 1;
             void openLine(false);
+          } else {
+            s.live = false;
+            s.hold = false;
           }
         },
       });
       line.current = opened;
+      s.live = true;
       setVoiceOn(true);
       if (audio.current) audio.current.onMicAudio = (b) => line.current?.sendMic(b);
-      const ask = JSON.stringify(describe(byId.get(s.currentId)!, s.lang));
+      const ask = JSON.stringify(describe(byId.get(s.currentId)!, s.lang, s.answers));
       const hour = new Date().getHours();
       const partOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
       opened.tell(
@@ -218,36 +376,60 @@ export function TalkPage({ me }: { me: Me }) {
           : `The line dropped for a moment and is back. Do not greet again. Carry on from where you were. In a few words say you are back, then ask: ${ask}`,
       );
     } catch (err) {
+      s.live = false;
       setVoiceOn(false);
       const why = err instanceof Error ? err.message : "Voice couldn't start.";
       setNotice(`${why} ${now.current.lang === "en" ? "You can still answer by tapping." : "आप टैप करके जवाब दे सकते हैं।"}`);
     }
   }
 
-  async function start() {
-    setPhase("starting");
-    setNotice(undefined);
+  /** Sound and microphone, for speaking and listening. Must be called from a tap. */
+  async function soundOn(): Promise<boolean> {
     const a = new TalkAudio();
     audio.current = a;
     a.onSpeaking = setSpeaking;
     try {
       await a.start();
     } catch {
-      /* no sound on this device: the questions still work by tapping */
+      /* no sound on this device: the questions still work by tapping and typing */
     }
     const mic = await a.startMic();
     setMicOn(mic.ok);
     if (!mic.ok) setNotice(en ? `${mic.reason} You can still listen, tap and type.` : "माइक चालू नहीं हुआ। आप सुन सकते हैं, टैप या टाइप कर सकते हैं।");
+    a.onMicAudio = (b) => line.current?.sendMic(b);
+    return mic.ok;
+  }
+
+  /** Starts the conversation: by voice, or by typing with no sound and no microphone at all. */
+  async function start(how: TalkMode) {
+    setPhase("starting");
+    setNotice(undefined);
+    now.current.mode = how;
+    setMode(how);
+    setTyping(how === "type");
+    if (how === "voice") await soundOn();
     now.current.phase = "talking";
     await openLine(true);
     setPhase("talking");
+  }
+
+  /** From typing to speaking, part-way through. */
+  async function speakInstead() {
+    setNotice(undefined);
+    now.current.mode = "voice";
+    setMode("voice");
+    const ok = await soundOn();
+    if (ok) {
+      setTyping(false);
+      line.current?.tell("The patient has switched from typing to speaking. They can hear you now. Carry on from the question on their screen.");
+    }
   }
 
   function startAgain() {
     closeLine();
     audio.current?.stop();
     audio.current = null;
-    now.current = { ...now.current, answers: {}, notes: [], currentId: FIRST, phase: "intro", typed: false, newSaid: true, newHeard: true, drops: 0 };
+    now.current = { ...now.current, answers: {}, notes: [], currentId: FIRST, phase: "intro", mode: "voice", live: false, undo: [], turnOpen: false, hold: false, askedId: FIRST, heardText: "", saidText: "", busy: false, cutShort: false, remindedFor: null, autoText: null, typed: false, newSaid: true, newHeard: true, drops: 0 };
     setAnswers({});
     setNotes([]);
     setCurrentId(FIRST);
@@ -257,6 +439,9 @@ export function TalkPage({ me }: { me: Me }) {
     setSpeaking(false);
     setMicOn(false);
     setMuted(false);
+    setMode("voice");
+    setTyping(false);
+    setReplying(false);
     setPhase("intro");
   }
 
@@ -272,7 +457,13 @@ export function TalkPage({ me }: { me: Me }) {
     hush();
     if (line.current) {
       now.current.typed = true;
+      now.current.hold = false;
+      now.current.turnOpen = false;
+      now.current.askedId = now.current.currentId;
+      now.current.heardText = clean;
+      if (now.current.busy) now.current.cutShort = true;
       setHeard(clean);
+      setReplying(true);
       line.current.say(clean);
     } else if (question.kind === "text") {
       tapped(question, { text: clean.slice(0, 600) }, "typed");
@@ -287,14 +478,14 @@ export function TalkPage({ me }: { me: Me }) {
         <Link href="/" className="flex items-center gap-1 self-start text-sm font-semibold text-ink-soft">
           <Ico name="back" size={18} /> {en ? "Back" : "वापस"}
         </Link>
-        <div className="mt-4 flex flex-col items-center gap-5 text-center">
-          <VoiceMark className="size-36" />
+        <div className="flex flex-col items-center gap-3 text-center lg:mt-4 lg:gap-5">
+          <VoiceMark className="size-24 lg:size-36" />
           <h1 className="h-display text-[30px]">{en ? "Talk to Kynex" : "काइनेक्स से बात करें"}</h1>
           <p className="text-[17px] text-ink-soft">
-            {en ? "Kynex asks a few questions aloud. Answer by speaking, tapping or typing, whichever is easiest." : "काइनेक्स कुछ सवाल बोलकर पूछेगा। आप बोलकर, टैप करके या लिखकर जवाब दें, जो आसान लगे।"}
+            {en ? "A short conversation about what is troubling you. Speak, tap or type, whichever is easiest right now." : "आपकी तकलीफ़ के बारे में एक छोटी सी बातचीत। बोलकर, टैप करके या लिखकर बताएँ, जो अभी आसान लगे।"}
           </p>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-2.5 lg:mt-2">
           {(
             [
               { icon: "mic", t: en ? "Speak" : "बोलें" },
@@ -302,15 +493,15 @@ export function TalkPage({ me }: { me: Me }) {
               { icon: "edit", t: en ? "Type" : "लिखें" },
             ] as { icon: IconName; t: string }[]
           ).map((w) => (
-            <div key={w.t} className="card flex flex-col items-center gap-2 p-4">
-              <span className="grid size-12 place-items-center rounded-2xl bg-accent-50 text-accent-600">
-                <Ico name={w.icon} size={24} />
+            <div key={w.t} className="card flex flex-col items-center gap-1.5 p-3 lg:gap-2 lg:p-4">
+              <span className="grid size-10 place-items-center rounded-2xl bg-accent-50 text-accent-600 lg:size-12">
+                <Ico name={w.icon} size={22} />
               </span>
               <span className="text-[15px] font-semibold">{w.t}</span>
             </div>
           ))}
         </div>
-        <div className="mt-2 flex flex-col gap-2">
+        <div className="flex flex-col gap-2 lg:mt-2">
           <p className="text-sm font-semibold text-ink-soft">{en ? "Language" : "भाषा"}</p>
           <div className="grid grid-cols-2 gap-2.5">
             {(["en", "hi"] as Lang[]).map((l) => (
@@ -322,12 +513,15 @@ export function TalkPage({ me }: { me: Me }) {
         </div>
         <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
           {en
-            ? `Trial for the Kynex team: about ${QUESTIONS.length} questions, fewer if you tell Kynex a lot at the start. Use a made-up patient. Answers are shown at the end and are not saved to any record.`
-            : `काइनेक्स टीम के लिए ट्रायल: लगभग ${QUESTIONS.length} सवाल; शुरू में ज़्यादा बताने पर कम। काल्पनिक मरीज़ के जवाब दें। जवाब आख़िर में दिखेंगे और किसी रिकॉर्ड में सेव नहीं होंगे।`}
+            ? "Trial for the Kynex team: Kynex covers every question in QI Spine's patient questionnaire, but only asks what you have not already told it. Use a made-up patient. Answers are shown at the end and are not saved to any record."
+            : "काइनेक्स टीम के लिए ट्रायल: QI Spine की मरीज़ प्रश्नावली का हर सवाल शामिल है, पर काइनेक्स वही पूछेगा जो आपने अभी तक नहीं बताया। काल्पनिक मरीज़ के जवाब दें। जवाब आख़िर में दिखेंगे और किसी रिकॉर्ड में सेव नहीं होंगे।"}
         </p>
         <div className="flex-1 lg:flex-none" />
-        <button type="button" onClick={() => void start()} disabled={phase === "starting"} className="btn-primary">
-          <Ico name="mic" size={20} /> {phase === "starting" ? (en ? "Starting…" : "शुरू हो रहा है…") : en ? "Start talking" : "बात शुरू करें"}
+        <button type="button" onClick={() => void start("voice")} disabled={phase === "starting"} className="btn-primary">
+          <Ico name="mic" size={20} /> {phase === "starting" && mode === "voice" ? (en ? "Starting…" : "शुरू हो रहा है…") : en ? "Start talking" : "बात शुरू करें"}
+        </button>
+        <button type="button" onClick={() => void start("type")} disabled={phase === "starting"} className="btn-secondary">
+          <Ico name="edit" size={20} /> {phase === "starting" && mode === "type" ? (en ? "Starting…" : "शुरू हो रहा है…") : en ? "Type instead, no sound" : "लिखकर बताएँ, बिना आवाज़"}
         </button>
       </main>
     );
@@ -398,33 +592,28 @@ export function TalkPage({ me }: { me: Me }) {
     );
   }
 
-  const mood = speaking ? "speaking" : !voiceOn ? "off" : micOn && !muted ? "listening" : "idle";
-  const status = speaking
-    ? en
-      ? "Kynex is speaking"
-      : "काइनेक्स बोल रहा है"
-    : !voiceOn
-      ? en
-        ? "Voice is off. Tap your answers."
-        : "आवाज़ बंद है। जवाब पर टैप करें।"
-      : micOn && !muted
-        ? en
-          ? "Listening…"
-          : "सुन रहा हूँ…"
-        : !micOn
-          ? en
-            ? "Tap or type your answer"
-            : "जवाब टैप करें या लिखें"
-          : en
-            ? "Microphone off"
-            : "माइक बंद है";
+  const reading = mode === "type";
+  const mood = speaking ? "speaking" : !voiceOn ? "off" : reading ? "idle" : micOn && !muted ? "listening" : "idle";
+  const status = !voiceOn
+    ? en ? "Kynex is off. Tap your answers." : "काइनेक्स बंद है। जवाब पर टैप करें।"
+    : reading
+      ? replying
+        ? en ? "Kynex is replying…" : "काइनेक्स जवाब दे रहा है…"
+        : en ? "Type or tap your answer" : "जवाब लिखें या टैप करें"
+      : speaking
+        ? en ? "Kynex is speaking" : "काइनेक्स बोल रहा है"
+        : micOn && !muted
+          ? en ? "Listening… take your time" : "सुन रहा हूँ… आराम से बताइए"
+          : !micOn
+            ? en ? "Tap or type your answer" : "जवाब टैप करें या लिखें"
+            : en ? "Microphone off" : "माइक बंद है";
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-5 pb-5 pt-5 lg:grid lg:max-w-5xl lg:grid-cols-[340px_minmax(0,1fr)] lg:items-center lg:gap-12 lg:px-10">
       {/* The question and its answers */}
       <section className="order-1 flex flex-col gap-4 lg:order-2">
         <div className="flex items-center gap-3">
-          <button type="button" onClick={tappedBack} disabled={currentId === FIRST} aria-label={en ? "Previous question" : "पिछला सवाल"} className="grid size-11 place-items-center rounded-full border border-field bg-white text-ink disabled:opacity-40">
+          <button type="button" onClick={tappedBack} disabled={answered === 0} aria-label={en ? "Previous question" : "पिछला सवाल"} className="grid size-11 place-items-center rounded-full border border-field bg-white text-ink disabled:opacity-40">
             <Ico name="back" size={20} />
           </button>
           <div className="flex-1">
@@ -442,7 +631,11 @@ export function TalkPage({ me }: { me: Me }) {
 
         <h1 className="h-display text-[26px] leading-tight lg:text-[32px]">{question[lang]}</h1>
 
-        <AnswerInput key={question.id} q={question} lang={lang} saved={answers[question.id]} onAnswer={(v) => tapped(question, v)} />
+        {reading && voiceOn && question.kind === "text" ? (
+          <p className="text-[16px] text-ink-soft">{en ? "Write your answer in the box below." : "अपना जवाब नीचे के बॉक्स में लिखें।"}</p>
+        ) : (
+          <AnswerInput key={question.id} q={question} lang={lang} saved={answers[question.id]} onAnswer={(v) => tapped(question, v)} />
+        )}
 
         {notice && <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700">{notice}</p>}
 
@@ -460,7 +653,7 @@ export function TalkPage({ me }: { me: Me }) {
         <VoiceMark className="size-14 lg:size-40" mood={mood} />
         <div className="min-w-0 flex-1 lg:flex-none">
           <p className="text-[15px] font-semibold">{status}</p>
-          {said && <p className="line-clamp-1 text-sm text-ink-soft lg:line-clamp-4">{said}</p>}
+          {said && <p className={reading ? "text-[15px] text-ink" : "line-clamp-1 text-sm text-ink-soft lg:line-clamp-4"}>{said}</p>}
           {heard && (
             <p className="mt-1 line-clamp-2 text-sm text-brand-700 lg:line-clamp-4">
               <span className="font-semibold">{en ? "You: " : "आप: "}</span>
@@ -472,7 +665,8 @@ export function TalkPage({ me }: { me: Me }) {
           {micOn && (
             <IconButton icon="mic" on={!muted} label={muted ? (en ? "Turn microphone on" : "माइक चालू करें") : en ? "Turn microphone off" : "माइक बंद करें"} onClick={toggleMute} />
           )}
-          <IconButton icon="edit" on={typing} label={en ? "Type instead" : "लिखकर बताएँ"} onClick={() => setTyping((t) => !t)} />
+          {reading && voiceOn && <IconButton icon="mic" on={false} label={en ? "Speak instead" : "बोलकर बताएँ"} onClick={() => void speakInstead()} />}
+          {!reading && <IconButton icon="edit" on={typing} label={en ? "Type instead" : "लिखकर बताएँ"} onClick={() => setTyping((t) => !t)} />}
         </div>
         </div>
       </section>

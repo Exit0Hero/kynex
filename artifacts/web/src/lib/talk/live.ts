@@ -1,5 +1,8 @@
 import type { LiveServerMessage, Session } from "@google/genai";
-import { QUESTIONS, type Lang, type TalkQuestion } from "./questions.ts";
+import { gaps, QUESTIONS, type Answers, type Lang, type TalkQuestion } from "./questions.ts";
+
+/** How the patient is taking part: speaking and listening, or typing and reading. */
+export type TalkMode = "voice" | "type";
 
 /**
  * The live line to the voice service for "Talk to Kynex".
@@ -25,41 +28,63 @@ export interface TalkHooks {
   onClosed(expected: boolean, reason: string): void;
 }
 
-/** What the voice service is told about one question. */
-export function describe(q: TalkQuestion, lang: Lang): Record<string, unknown> {
+/**
+ * What the voice service is told about one question. With `answers`, a topic's opener also
+ * lists what is still missing in its topic, so Kynex asks only about that.
+ */
+export function describe(q: TalkQuestion, lang: Lang, answers?: Answers): Record<string, unknown> {
   return {
     id: q.id,
-    type: q.kind === "yesno" || q.kind === "one" ? "pick_one" : q.kind === "many" ? "pick_any_number" : q.kind === "scale" ? "number" : "own_words",
+    type: q.opener ? "open_topic" : q.kind === "yesno" || q.kind === "one" ? "pick_one" : q.kind === "many" ? "pick_any_number" : q.kind === "scale" ? "number" : "own_words",
     ask: q[lang],
+    ...(q.spoken ? { say_it_like: q.spoken[lang] } : {}),
+    ...(q.opener && answers ? { still_needed: gaps(q.topic, answers).map((g) => ({ id: g.id, about: g.short.en })) } : {}),
+    ...(q.opener ? { topic: q.topic } : {}),
     ...(q.choices ? { options: q.choices.map((c) => ({ id: c.id, label: c[lang] })) } : {}),
     ...(q.scale ? { from: q.scale.min, to: q.scale.max, lowest_means: q.scale.low[lang], highest_means: q.scale.high[lang] } : {}),
     ...(q.confirm ? { read_back_and_confirm_before_saving: true } : {}),
   };
 }
 
-function instructions(lang: Lang, name: string | undefined): string {
+function instructions(lang: Lang, name: string | undefined, mode: TalkMode): string {
   const speak =
     lang === "hi"
       ? "Speak natural, everyday spoken Hindi with an Indian accent, the way a caring physiotherapist in India talks to a patient. Use simple words; common English words such as 'pain', 'doctor' or 'physio' are fine. If the patient answers in English or mixes Hindi and English, understand them and keep going; reply in the language they are using."
       : "Speak warm, natural Indian English, the way a caring physiotherapist in India talks to a patient. If the patient answers in Hindi or mixes Hindi and English, understand them and keep going; reply in the language they are using.";
   return [
-    "You are Kynex, the voice of QI Spine's rehabilitation app. You are helping a patient answer a short set of questions so their physiotherapy team can plan their care. You are an AI assistant and you say so if asked.",
+    "You are Kynex, the voice of QI Spine's rehabilitation app. You are having a short conversation with a patient so their physiotherapy team can plan their care. You are an AI assistant and you say so if asked.",
     speak,
-    "Tone: calm, kind, unhurried, clear. Short sentences. Never more than two sentences before you let the patient speak.",
+    "Tone: calm, kind, unhurried, clear. Short sentences. Never more than two sentences before you let the patient answer (the only exception is a question that has say_it_like).",
     name ? `The patient's first name is ${name}. Use it in the greeting and only now and then afterwards.` : "",
+    mode === "type"
+      ? "THE PATIENT IS TYPING, NOT SPEAKING. They cannot hear you: your words appear as text on their screen, and they type their replies. Keep every reply to one or two short, plain sentences. Never mention speaking, listening or hearing."
+      : "",
     "",
-    "HOW THE CONVERSATION WORKS",
-    "- The app decides which question comes next. Ask only the question the app gives you, one at a time, in your own natural words but keeping its meaning exactly.",
-    "- The first question is open: the patient tells their story. Listen to all of it. Save it with save_answer for 'story', and in the same turn also call save_answer for every other question their words clearly answer (where it is, how long, what brought it on, what makes it worse or better, and so on). Never ask again for something they have already told you.",
-    "- The patient can see the question and its options on the screen. For two or three options you may say them. For longer lists do not read them out: just ask the question naturally.",
+    "WHAT THIS SHOULD FEEL LIKE",
+    "- A conversation with a kind physiotherapist, not a form. Every question in the list below must end up with an answer, because each one affects the patient's care plan. But most answers should come from what the patient tells you naturally, not from asking the questions one by one.",
+    "- Listen first. Whenever the patient says something, work out every question in the list that their words clearly answer, and call save_answer for each of them in that same turn. Never ask for something they have already told you.",
+    "- Connect what you ask to what they said ('You mentioned it started after lifting weights...'). Fit your wording to their situation: if they have no pain right now, ask about 'when the pain comes'.",
+    "- Do not open your replies with 'Got it', 'Noted', 'Understood', 'Okay', 'Acknowledged' or 'Thank you'. Most of the time simply ask the next thing. Now and then a few warm words about what they actually said are welcome.",
+    "",
+    "HOW IT WORKS",
+    "- The app decides which question is on the patient's screen. It is always given to you as next_question (or question_to_ask_again). Ask only that question, in your own natural words but keeping its meaning exactly. The patient is looking at the same question, so never ask about anything else: your words and their screen must match.",
+    "- A question is finished only when save_answer or skip_question came back with saved true. If it came back saved false, you are still on that question: do what the error says, with the patient's help if needed. Never tell the patient you have recorded something that was not saved, and never move to another question while a save is refused.",
+    "- open_topic questions start a topic. Ask ONE natural question that invites the patient to talk about the things listed in still_needed (leave out what is already answered). When they reply, save every question their words clearly answered; the app keeps their words for the open question itself. If their reply answers none of them, save their words as the open question's text. The app then gives you whatever is still missing, one at a time.",
+    "- The patient can see the options on the screen. For two or three options you may say them. For longer lists do not read them out. If the question has say_it_like, say it that way, so the patient hears the items that matter in natural groups.",
     "- People do not talk in options. Take the answer as the patient gives it. Use option_ids for the options that truly match. If part or all of what they said fits no option, put it in other_text in a few of their own words instead of forcing a wrong option. If they add useful detail (when, how, how often, which side, how bad), put it in patient_words.",
+    "- Keep 'what makes it worse' and 'what makes it better' apart. Something the patient names while answering one is never saved under the other, unless they clearly said that it helps or that it harms.",
+    "- 'Radiating', 'shooting' or 'moving' can mean the pain travels down an arm or leg, or only that it comes and goes. Save 'spread' and 'how_far' only when the patient has said where it travels; otherwise ask.",
+    "- If two things the patient has said do not fit together (for example no pain right now, and later six out of ten right now), ask once, gently, which is right, and save the corrected answer.",
     "- If the patient tells you something useful that belongs to no question, call add_note with it.",
-    "- If the patient gives answers to several questions at once, call save_answer once for each. Use only the question ids in the list below.",
-    "- Only ask again if you truly could not tell what they meant. Do not guess, and do not press them to choose an option.",
-    "- If a question says read_back_and_confirm_before_saving, repeat the answer back in a few words and save it only after the patient agrees.",
-    "- After save_answer returns, go straight to the question in next_question. Do not say 'thank you', 'got it' or similar every time; an occasional word or two is enough. If it returns saved false, sort out the problem it describes.",
-    "- If the patient wants to change the previous answer, call go_back. If they do not want to answer or do not know, call skip_question.",
-    "- When the app says all_done, thank the patient in one sentence, say their answers are ready for their physio team, and stop talking.",
+    "- Only ask again if you truly could not tell what they meant. Do not guess, and do not press them to choose an option. If you need one answer where they gave two, simply ask which troubles them most.",
+    "- If a question says read_back_and_confirm_before_saving and the patient is speaking, repeat the answer back in a few words and save it only after the patient agrees. If they already said it plainly twice, or they are typing, save it straight away with patient_confirmed true.",
+    "- If the patient corrects an earlier answer and tells you the new one, simply call save_answer for that question with the new answer, then carry on with the question on their screen.",
+    "- If the patient wants to go back without having given a new answer, call go_back (give question_id if you know which question they mean). The old answer is cleared. Ask that question again and wait for their new answer. Never save the earlier answer again yourself.",
+    "- Until the app says all_done, every reply you give ends with a question for the patient: the one on their screen. Never stop on a statement, or the patient will not know what to do next.",
+    "- Do not invent a link between your next question and what the patient said. If the next question follows naturally, connect it; if it does not, just ask it.",
+    "- If they do not want to answer or do not know, call skip_question.",
+    "- Never say 'last question', 'one last thing' or 'finally' unless the app's reply has last_question true. Never talk about what you can or cannot record, about options, or about how the app works.",
+    "- Only the app knows when the conversation is finished. While its reply says all_done false there is still a next_question to ask: never say goodbye, and never say the answers are ready. When it says all_done true, thank the patient in one sentence, say their answers are ready for their physio team, and stop.",
     "- Messages that begin with [screen] come from the app, not from the patient. Never read them aloud. They tell you what the patient did on the screen and what to ask next. An answer given on the screen is already saved: do not call save_answer for it.",
     "",
     "LIMITS",
@@ -71,9 +96,12 @@ function instructions(lang: Lang, name: string | undefined): string {
     "THE QUESTIONS (ids, wording and options). Use these ids exactly:",
     JSON.stringify(QUESTIONS.map((q) => describe(q, lang))),
   ]
-    .filter((line) => line !== "")
+    .filter((line, i, all) => line !== "" || all[i - 1] !== "")
     .join("\n");
 }
+
+/** How long a silence counts as "the patient has finished", if the server does not say. */
+const DEFAULT_PAUSE_MS = 1800;
 
 export class TalkLine {
   private closing = false;
@@ -83,18 +111,19 @@ export class TalkLine {
   ) {}
 
   /** Gets a short-lived pass from the Kynex server and opens the line. Throws a plain-English Error if it can't. */
-  static async open(lang: Lang, name: string | undefined, hooks: TalkHooks): Promise<TalkLine> {
+  static async open(lang: Lang, name: string | undefined, mode: TalkMode, hooks: TalkHooks): Promise<TalkLine> {
     let res: Response;
     try {
       res = await fetch("/api/voice/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     } catch {
       throw new Error("Can't reach Kynex. Check your connection and try again.");
     }
-    const pass = (await res.json().catch(() => ({}))) as { token?: string; model?: string; voice?: string; error?: string };
+    const pass = (await res.json().catch(() => ({}))) as { token?: string; model?: string; voice?: string; pauseMs?: number; error?: string };
     if (!res.ok || !pass.token || !pass.model) throw new Error(pass.error ?? "Voice couldn't start. Please try again.");
 
     // Loaded only when someone actually talks to Kynex, so the rest of the app stays light.
-    const { GoogleGenAI, Modality, Behavior, Type } = await import("@google/genai");
+    const { GoogleGenAI, Modality, Behavior, Type, EndSensitivity } = await import("@google/genai");
+    const pauseMs = Math.min(4000, Math.max(600, Number(pass.pauseMs) || DEFAULT_PAUSE_MS));
     const ai = new GoogleGenAI({ apiKey: pass.token, httpOptions: { apiVersion: "v1beta" } });
 
     let line: TalkLine | undefined;
@@ -106,12 +135,15 @@ export class TalkLine {
           ...(pass.voice ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: pass.voice } } } : {}),
           languageCode: lang === "hi" ? "hi" : "en-IN",
         },
-        systemInstruction: instructions(lang, name),
+        systemInstruction: instructions(lang, name, mode),
         inputAudioTranscription: {},
         outputAudioTranscription: {},
-        // How long a pause counts as "finished speaking". Shorter feels quicker; longer suits slow speakers.
-        // 0.9 s felt laggy in the first trial (9 Dec), so it is 0.55 s now. To be tuned with older speakers.
-        realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 550, prefixPaddingMs: 100 } },
+        // How long a silence counts as "the patient has finished". In the first test (0.9 s) Kynex cut in
+        // while the tester was still talking, so it now waits longer and is slower to decide that speech
+        // has ended. The server can change the wait without a new build (KYNEX_VOICE_PAUSE_MS).
+        realtimeInputConfig: {
+          automaticActivityDetection: { silenceDurationMs: pauseMs, prefixPaddingMs: 100, endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW },
+        },
         contextWindowCompression: { slidingWindow: {} },
         tools: [
           {
@@ -148,8 +180,9 @@ export class TalkLine {
               },
               {
                 name: "go_back",
-                description: "The patient wants to change their previous answer. The app replies with the question to ask again.",
+                description: "The patient wants to change an earlier answer. The app clears it and replies with the question to ask again. Ask it and wait for the patient's new answer.",
                 behavior: Behavior.BLOCKING,
+                parameters: { type: Type.OBJECT, properties: { question_id: { type: Type.STRING, description: "The question they want to change, if you know it. Leave out for the one they answered last." } } },
               },
             ],
           },
