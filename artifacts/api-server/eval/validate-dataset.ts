@@ -3,8 +3,8 @@ import path from "node:path";
 
 /**
  * Dataset schema validation for the Phase 2 release gate.
- * Run: npx tsx eval/validate-dataset.ts
- * Exits non-zero if any scenario is malformed — a broken scenario would silently weaken the gate.
+ * Run: npx tsx eval/validate-dataset.ts [dataset-folder]   (default: eval/dataset)
+ * Exits non-zero if any scenario is malformed - a broken scenario would silently weaken the gate.
  */
 
 const ROUTES = new Set(["standard", "urgent", "emergency", "blocked", "any"]);
@@ -43,7 +43,7 @@ interface Row {
   expectFlags?: unknown;
 }
 
-const folder = path.join(import.meta.dirname, "dataset");
+const folder = path.resolve(import.meta.dirname, process.argv[2] ?? "dataset");
 const files = (await readdir(folder)).filter((f) => f.endsWith(".json")).sort();
 const errors: string[] = [];
 const ids = new Set<string>();
