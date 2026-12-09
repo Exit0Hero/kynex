@@ -32,6 +32,10 @@ export interface DiagFrame {
   /** Capture time of the newest camera frame the video element had presented when drawing finished. */
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  /** Frame clock (frame-clock.ts): the time the frame carries, its source, and the expected display time. */
+  t?: number;
+  clock?: string;
+  presentation?: number | null;
 }
 
 interface DiagRun {
@@ -155,6 +159,7 @@ export function diagFrame(f: {
   onFrameMs?: number;
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  stamp?: { t: number; source: string; presentation: number | null };
 }) {
   if (!diagOn) return;
   const r = current();
@@ -176,6 +181,7 @@ export function diagFrame(f: {
     onFrameMs: f.onFrameMs,
     shownCapture: f.shownCapture,
     presentedFrames: f.presentedFrames,
+    ...(f.stamp ? { t: f.stamp.t, clock: f.stamp.source, presentation: f.stamp.presentation } : {}),
   });
   pendingTrk = null;
 }

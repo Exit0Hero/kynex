@@ -7,6 +7,7 @@ import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type S
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
+import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -48,8 +49,9 @@ function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
 
 let lastTs = 0;
 
-function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): PoseFrame[] {
-  const ts = Math.max(performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
+/** `mpTs`: the model's timestamp when the frame clock is on (capture-time stamps); otherwise the current time, as before. */
+function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, mpTs?: number): PoseFrame[] {
+  const ts = Math.max(mpTs ?? performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
   lastTs = ts;
   const frames: PoseFrame[] = [];
   const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
@@ -144,6 +146,15 @@ export function useCamera(
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
         else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)();
         let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
+        // Frame clock (frame-clock.ts): capture time where the browser gives one, else as before.
+        const clockOn = experimental && sw.captureTimestamps;
+        const clock = new FrameClock(clockOn);
+        let clockReported = false;
+        const stampFrame = (meta: FrameMeta | null, t0: number): FrameStamp => {
+          const st = clock.stamp(meta, t0);
+          if (!clockReported) { clockReported = true; diagEvent("clock", { enabled: clockOn, source: clock.source }); }
+          return st;
+        };
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
         const media = await navigator.mediaDevices.getUserMedia({
@@ -189,7 +200,7 @@ export function useCamera(
           return selected;
         };
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
-        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
+        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp) => {
           const ts = performance.now();
           const checked = raw && integrity ? integrity.apply(raw) : raw;
           if (experimental && checked) {
@@ -208,7 +219,7 @@ export function useCamera(
           onFrameRef.current(smoothed, display, checked); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
-              full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+              full: raw, start: t0, inferMs, capture, captureSource, stamp, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
               smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
             });
           }
@@ -239,13 +250,14 @@ export function useCamera(
           if (!track || track.readyState === "ended") { onEnded(); return; }
         }
         /** Model on this thread -> deliver. False if tracking had to stop. */
-        const process = (capture: number | null, captureSource: Source): boolean => {
+        const process = (capture: number | null, captureSource: Source, frameMeta: FrameMeta | null): boolean => {
           try {
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
-            const candidates = detect(model, video, t0);
+            const stamp = stampFrame(frameMeta, t0);
+            const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
             const raw = selectSubject(candidates);
-            deliver(raw, t0, performance.now() - t0, capture, captureSource);
+            deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp);
             return true;
           } catch (e) {
             fail(e);
@@ -254,10 +266,11 @@ export function useCamera(
         };
         if ((worker || (experimental && sw.cameraFrameScheduling)) && "requestVideoFrameCallback" in video) {
           // Never pair a current video image with metadata from a previously queued callback.
-          const send = (w: PoseWorker, capture: number | null, source: Source) => {
+          const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null) => {
             const t0 = performance.now();
+            const stamp = stampFrame(frameMeta, t0);
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
-            w.infer(video, t0).then(
+            w.infer(video, stamp.t).then(
               ({ frames, inferMs }) => {
                 if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
                 try {
@@ -266,7 +279,7 @@ export function useCamera(
                   if (!fresh) diagEvent("worker-stale-result", null);
                   const candidates = fresh ? frames : [];
                   const raw = selectSubject(candidates);
-                  deliver(raw, t0, inferMs, capture, source);
+                  deliver(raw, t0, inferMs, capture, source, stamp);
                 } catch (e) {
                   fail(e);
                   return;
@@ -280,7 +293,7 @@ export function useCamera(
                 discardPoseWorker(w);
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
                 selectSubject([]);
-                try { deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
+                try { deliver(null, t0, 0, capture, source, stamp); } catch (e) { fail(e); return; }
                 void loadLandmarker(numPoses).then(
                   (mdl) => {
                     if (id !== run.current) return;
@@ -300,11 +313,13 @@ export function useCamera(
             if (diagOn) diagTick(performance.now());
             const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
             const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
+            // Metadata of THIS frame (the callback's own), never a previous callback's.
+            const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime };
             const w = worker;
             if (w) {
               if (w.busy) { if (diagOn) diagEvent("stale", null); }
-              else send(w, capture, source);
-            } else if (!process(capture, source)) return;
+              else send(w, capture, source, frameMeta);
+            } else if (!process(capture, source, frameMeta)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
           };
@@ -319,7 +334,9 @@ export function useCamera(
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
               lastVideoTime = video.currentTime;
               watch?.frame(performance.now());
-              if (!process(meta.capture, meta.source)) return;
+              // Screen-refresh path: video.currentTime is the media time of the frame being analysed (paired, unlike
+              // `meta`, which may describe a later frame).
+              if (!process(meta.capture, meta.source, { mediaTime: video.currentTime })) return;
             }
             if (id === run.current) raf.current = requestAnimationFrame(tick);
           };
