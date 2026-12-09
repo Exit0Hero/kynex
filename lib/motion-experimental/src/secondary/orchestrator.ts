@@ -141,6 +141,9 @@ export class AdaptiveOrchestrator {
 
   modelState(kind: SecondaryKind): ModelState | undefined { return this.state.get(kind); }
 
+  /** P5.1: a model was loaded ahead of need (preload): mark it loaded without using a dispatch. */
+  markLoaded(kind: SecondaryKind): void { if (this.state.get(kind) === "available" || this.state.get(kind) === "loading") this.state.set(kind, "loaded"); }
+
   /** Relative-budget baseline (P4.8), when measured. */
   relativeBaseline(): { cost: number; gap: number } | null { return this.relBase; }
 

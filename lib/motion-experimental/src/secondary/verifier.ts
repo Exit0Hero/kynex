@@ -19,7 +19,7 @@
  */
 import type { PoseFrame } from "../types.ts";
 import { decodeMoveNetRoi, MOVENET_SIZE, roiAround } from "./adapters.ts";
-import { AdaptiveOrchestrator, DEFAULT_BUDGETS, type Budgets, type Decision, type ExerciseNeed, type SecondaryKind } from "./orchestrator.ts";
+import { AdaptiveOrchestrator, DEFAULT_BUDGETS, PROFILES, type Budgets, type Decision, type ExerciseNeed, type SecondaryKind } from "./orchestrator.ts";
 import { applyVeto, judge, MAX_AGE_MS, MOVED, type Arbitration, type SecondarySample } from "./arbitration.ts";
 import type { Releasable, SecondaryClient } from "./client.ts";
 
@@ -33,11 +33,20 @@ export interface VerifierOptions {
   relative?: boolean;
   /** P4.3: leave-one-out subject matching, so shoulder and hip errors can be judged (arbitration judgeRobust). */
   robustIdentity?: boolean;
+  /** P5.1: load the cheapest enabled model when the session starts, so the FIRST trigger can already verify. */
+  preload?: boolean;
 }
 
 export interface VerifierEvent { type: "dispatch" | "result" | "veto" | "confirm" | "load" | "load-failed" | "timeout" | "error"; detail: unknown }
 
-export interface StepResult { frame: PoseFrame | null; vetoed: number[]; confirmed: number[]; dispatched: Decision | null; events: VerifierEvent[] }
+export interface StepResult {
+  frame: PoseFrame | null; vetoed: number[]; confirmed: number[]; dispatched: Decision | null; events: VerifierEvent[];
+  /**
+   * P5.1: a NEW verdict arrived since the previous step: the joints it confirmed AT ITS SOURCE FRAME (time sourceT),
+   * regardless of movement since. For JointJumpGuard.confirmAt (a confirmation inside a hold proves the jump was real).
+   */
+  verdict?: { sourceT: number; confirmed: number[]; disputed: number[] };
+}
 
 const MOVENET: readonly SecondaryKind[] = ["movenet-lightning", "movenet-thunder"];
 
@@ -47,6 +56,7 @@ export class SecondaryVerifier {
   private readonly budgets: Budgets;
   private readonly robust: boolean;
   private latest: { sample: SecondarySample; judged: Arbitration } | null = null;
+  private fresh = false;
   private pendingEvents: VerifierEvent[] = [];
   private ended = false;
   readonly stats = { dispatches: 0, results: 0, vetoes: 0, confirms: 0, timeouts: 0, failures: 0, noImage: 0, statuses: {} as Record<string, number>, inferMs: [] as number[] };
@@ -56,6 +66,14 @@ export class SecondaryVerifier {
     this.budgets = { ...DEFAULT_BUDGETS, ...opts.budgets };
     this.robust = opts.robustIdentity ?? false;
     this.orchestrator = new AdaptiveOrchestrator(opts.kinds.filter((k) => MOVENET.includes(k)), opts.need, { budgets: this.budgets, audit: opts.audit ?? false, relative: opts.relative ?? false, ...(opts.auditIntervalMs ? { auditIntervalMs: opts.auditIntervalMs } : {}) });
+    if (opts.preload) {
+      const k = this.orchestrator.usable().sort((a, b) => PROFILES[a].rank - PROFILES[b].rank)[0];
+      if (k) void this.client.load(k).then((r) => {
+        if (this.ended) return;
+        if (r.ok) this.orchestrator.markLoaded(k);
+        else { this.stats.failures++; this.orchestrator.failed(k); this.pendingEvents.push({ type: "load-failed", detail: r.message ?? "" }); }
+      });
+    }
   }
 
   /** True when a dispatch could happen on the next frame (so the caller keeps that frame's image ready). */
@@ -86,7 +104,13 @@ export class SecondaryVerifier {
     }
     if (vetoed.length) { this.stats.vetoes++; events.push({ type: "veto", detail: vetoed }); }
     if (confirmed.length) { this.stats.confirms++; events.push({ type: "confirm", detail: confirmed }); }
-    return { frame, vetoed, confirmed, dispatched, events };
+    let verdict: StepResult["verdict"];
+    if (this.fresh && this.latest) {
+      this.fresh = false;
+      const vs = [...this.latest.judged.verdicts];
+      verdict = { sourceT: this.latest.sample.source.t, confirmed: vs.filter(([, v]) => v === "confirmed").map(([i]) => i), disputed: vs.filter(([, v]) => v === "disputed").map(([i]) => i) };
+    }
+    return { frame, vetoed, confirmed, dispatched, events, ...(verdict ? { verdict } : {}) };
   }
 
   /** Confirmed joints still applicable to `raw` (fresh, not moved since the analysed frame). */
@@ -134,6 +158,7 @@ export class SecondaryVerifier {
         const sample: SecondarySample = { kind: d.kind, source, candidates: [pts] };
         const judged = judge(sample, { robust: this.robust });
         this.latest = { sample, judged };
+        this.fresh = true;
         this.stats.results++;
         this.stats.inferMs.push(res.inferMs);
         if (this.stats.inferMs.length > 200) this.stats.inferMs.shift();
