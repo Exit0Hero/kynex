@@ -15,6 +15,7 @@ import { InstructorDemo, instructorClip } from "./demo/InstructorDemo.tsx";
 import { FormFix } from "./FormFix.tsx";
 import { SessionStrip } from "./SessionStrip.tsx";
 import { liveState, sessionProgress } from "../lib/session-view.ts";
+import { rangeFeedback } from "../lib/range-feedback.ts";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
@@ -112,6 +113,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [set, setSet] = useState(1);
   const [restLeft, setRestLeft] = useState(0);
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
+  const rangeAt = useRef(-Infinity);
+  const [rangeFresh, setRangeFresh] = useState(false);
+  useEffect(() => {
+    if (!routed) return;
+    const timer = window.setInterval(() => {
+      if (performance.now() - rangeAt.current > 350) setRangeFresh(false);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [routed]);
   const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
   const [seen, setSeen] = useState(true);
   const [everPlaced, setEverPlaced] = useState(false);
@@ -202,6 +212,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       });
       coach.current = makeCoach();
       setStart.current = 0;
+      if (routed) { rangeAt.current = -Infinity; setRangeFresh(false); setSnap(null); }
     },
     [def, holdSeconds],
   );
@@ -469,6 +480,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           const s = tr.snapshot();
           diagTrack(s.status, s.progress, s.reps.total);
           state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
+          if (routed && currentFramed) { rangeAt.current = now; setRangeFresh(true); }
           if (inSet() >= perSet) {
             setSnap(s);
             endSet(now);
@@ -634,6 +646,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const points = keyPoints(def, lang, holdSeconds);
   const sessionState = liveState({camera:camera.status,phase,guide,review:!!formFix,levelOk,placed,seen,status:s?.status});
   const progress = sessionProgress(round,set,item.sets,rounds.length,phase==="rest");
+  const observed = s as (TrackerSnapshot & { phase?: string; formUnseen?: number[] }) | null;
+  const range = routed && def.kind === "reps" ? rangeFeedback({
+    state: sessionState, fresh: rangeFresh && liveFramed,
+    measurable: !!s && Object.values(s.values).some(v => typeof v === "number" && Number.isFinite(v)),
+    progress: s?.progress, threshold: def.reps?.full, phase: observed?.phase,
+    fault: !!s?.activeFaults.length, formUnseen: !!observed?.formUnseen?.length, laterality: def.laterality,
+  }) : null;
   // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
   if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
 
@@ -698,9 +717,30 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
           <div className="text-right" aria-live="polite">
             {def.kind === "reps" && routed ? (
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
               <div className="relative size-[82px] shrink-0" aria-label={`${count} / ${perSet}`}>
                 <svg viewBox="0 0 80 80" className="absolute inset-0 size-full -rotate-90" aria-hidden><circle cx="40" cy="40" r="34" fill="rgba(8,35,25,.75)" stroke="rgba(255,255,255,.35)" strokeWidth="5"/><circle cx="40" cy="40" r="34" fill="none" stroke="#42efa8" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${2*Math.PI*34}`} strokeDashoffset={2*Math.PI*34*(1-Math.min(1,count/Math.max(1,perSet)))}/></svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center leading-none"><span className="text-2xl font-semibold tabular-nums">{count}<span className="text-xs font-medium text-white/65">/{perSet}</span></span><span className="mt-1 text-[10px] font-medium text-white/80">{lang==="en"?"Reps":"बार"}</span></div>
+              </div>
+              {range && (
+                <div className="w-[112px] rounded-xl border border-white/15 bg-black/65 px-2.5 py-2 text-left" data-range-feedback>
+                  <div className="flex items-center justify-between gap-1 text-[10px] font-medium text-white/85">
+                    <span>{lang === "en" ? "Movement range" : "गति सीमा"}</span>
+                  </div>
+                  <div className="relative mt-1.5 h-2 rounded-full bg-white/20" role="progressbar" aria-label={lang === "en" ? "Relative movement towards exercise target" : "व्यायाम लक्ष्य की ओर गति"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(range.fraction*100)}>
+                    <div className={`h-full rounded-full ${range.status === "form-review" ? "bg-amber-300" : range.status === "target" ? "bg-[#42efa8]" : "bg-white/80"}`} style={{width: `${range.fraction*100}%`}}/>
+                    <div className="absolute -top-1 h-4 w-0.5 bg-white" style={{left: `calc(${range.target*100}% - 1px)`}} aria-hidden/>
+                  </div>
+                  <p className="mt-1.5 text-[10px] font-semibold leading-tight text-white/90">
+                    {range.status === "form-review" ? (lang === "en" ? "Check form" : "तकनीक देखें")
+                      : range.status === "form-unavailable" ? (lang === "en" ? "Form not assessed" : "तकनीक का आकलन नहीं")
+                      : range.status === "target" ? (lang === "en" ? "Range target reached" : "गति लक्ष्य तक")
+                      : range.phase === "return" ? (lang === "en" ? "Returning" : "वापस आ रहे हैं")
+                      : range.phase === "peak" ? (lang === "en" ? "At peak" : "अधिकतम गति")
+                      : range.phase === "out" ? (lang === "en" ? "Moving" : "गति में") : (lang === "en" ? "Ready" : "तैयार")}
+                  </p>
+                </div>
+              )}
               </div>
             ) : def.kind === "reps" ? (
               <p className="text-6xl font-extrabold tabular-nums leading-none">
