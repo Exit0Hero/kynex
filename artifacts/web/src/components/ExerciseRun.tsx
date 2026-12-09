@@ -85,6 +85,7 @@ export function ExerciseRun(props: Props) {
 
 function CameraRun(props: Props) {
   const engine = useMotionEngine();
+  if (!engine) return <div className="fixed inset-0 grid place-items-center bg-black text-white/80" role="status">{props.lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</div>;
   // The chosen engine's own definition of this exercise (the experimental engine may measure it differently).
   const def = engine.getExercise(props.def.id) ?? props.def;
   return <CameraRunWith {...props} def={def} engine={engine} />;
@@ -359,6 +360,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (!video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
+      let snapshotForFrame: TrackerSnapshot | null = null;
+      let snapshotTracker: typeof tracker.current = null;
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
         setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
@@ -391,7 +394,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         }
         if (tr && counting) {
           const events = tr.update(frame);
-          const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
+          // Snapshot is a derived read of the tracker, not a live mutable object. Reuse it for this frame.
+          const s = tr.snapshot();
+          snapshotForFrame = s;
+          snapshotTracker = tr;
+          const inSet = () => countOf(def, s) - setStart.current;
           // Fix 2.2 + D-FB-1 (experimental engine only): the coach says what is out of frame and which way to move, before
           // any technique line (RoutedCoach.hear). Recorded here for the diagnostics.
           coach.current.hear(events, now, inSet, def.faults);
@@ -452,7 +459,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               setTip({ text, at: now });
             }
           }
-          const s = tr.snapshot();
           diagTrack(s.status, s.progress, s.reps.total);
           state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
           if (inSet() >= perSet) {
@@ -480,7 +486,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       if (canvas.current) {
-        const placed = tracker.current?.snapshot().placed ?? false;
+        const placed = (snapshotTracker === tracker.current && snapshotForFrame ? snapshotForFrame.placed : tracker.current?.snapshot().placed) ?? false;
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         drawPose(canvas.current, video, display ?? frame, {
           mirror: facing === "user",
