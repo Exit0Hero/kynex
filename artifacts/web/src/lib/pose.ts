@@ -165,6 +165,18 @@ export function useCamera(
         const meta = watchVideoFrames(video, () => id === run.current);
         type Source = "captureTime" | "receiveTime" | null;
         let previousDisplay: Stamp | null = null;
+        let lastSubjectState: string | null = null;
+        const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
+          if (!subject) {
+            const first = candidates[0];
+            return first && first.image.length && first.world.length ? first : null;
+          }
+          const selected = subject.select(candidates);
+          const state = selected ? "accepted" : candidates.length > 1 ? "ambiguous" : candidates.length === 0 ? "missing" : "withheld";
+          if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
+          lastSubjectState = state;
+          return selected;
+        };
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
@@ -215,8 +227,7 @@ export function useCamera(
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
             const candidates = detect(model, video, t0);
-            const raw = subject ? subject.select(candidates) : candidates[0] ?? null;
-            if (diagOn && subject && candidates.length > 1) diagEvent("subject-ambiguous", candidates.length);
+            const raw = selectSubject(candidates);
             deliver(raw, t0, performance.now() - t0, capture, captureSource);
             return true;
           } catch (e) {
@@ -237,8 +248,7 @@ export function useCamera(
                   const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect);
                   if (!fresh) diagEvent("worker-stale-result", null);
                   const candidates = fresh ? frames : [];
-                  const raw = subject ? subject.select(candidates) : candidates[0] ?? null;
-                  if (diagOn && subject && candidates.length > 1) diagEvent("subject-ambiguous", candidates.length);
+                  const raw = selectSubject(candidates);
                   deliver(raw, t0, inferMs, capture, source);
                 } catch (e) {
                   fail(e);
@@ -252,7 +262,7 @@ export function useCamera(
                 worker = null;
                 discardPoseWorker(w);
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-                subject?.select([]);
+                selectSubject([]);
                 try { deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
                 void loadLandmarker(numPoses).then(
                   (mdl) => {
