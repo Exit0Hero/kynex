@@ -12,7 +12,7 @@ export type ToWorker =
 export type FromWorker =
   | { type: "ready" }
   | { type: "init-error"; message: string }
-  | { type: "result"; id: number; inferMs: number; image: Float32Array | null; world: Float32Array | null }
+  | { type: "result"; id: number; inferMs: number; poses: { image: Float32Array; world: Float32Array }[] }
   | { type: "frame-error"; id: number; message: string };
 
 const ctx = self as unknown as { onmessage: ((e: MessageEvent<ToWorker>) => void) | null; postMessage(m: FromWorker, transfer?: Transferable[]): void };
@@ -39,7 +39,7 @@ ctx.onmessage = async (e) => {
         baseOptions: { modelAssetPath: `${m.base}/models/pose_landmarker_full.task`, delegate: m.delegate },
         ...(m.delegate === "GPU" ? { canvas: new OffscreenCanvas(1, 1) } : {}),
         runningMode: "VIDEO",
-        numPoses: 1,
+        numPoses: 2,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -54,17 +54,17 @@ ctx.onmessage = async (e) => {
     if (!model) throw new Error("pose model not ready");
     if (failAfter !== null && ++frames > failAfter) throw new Error("forced model failure (test switch)");
     const t0 = performance.now();
-    const got: { image: Float32Array | null; world: Float32Array | null } = { image: null, world: null };
+    const poses: { image: Float32Array; world: Float32Array }[] = [];
     model.detectForVideo(m.image, m.ts, (res) => {
-      const a = res.landmarks[0];
-      const w = res.worldLandmarks[0];
-      if (a && w) {
-        got.image = pack(a);
-        got.world = pack(w);
+      for (let i = 0; i < res.landmarks.length; i++) {
+        const a = res.landmarks[i];
+        const w = res.worldLandmarks[i];
+        // Keep malformed candidates visible to the ambiguity gate, rather than silently dropping one.
+        poses.push({ image: pack(a ?? []), world: pack(w ?? []) });
       }
     });
-    const transfer = got.image && got.world ? [got.image.buffer, got.world.buffer] : [];
-    ctx.postMessage({ type: "result", id: m.id, inferMs: performance.now() - t0, image: got.image, world: got.world }, transfer);
+    const transfer = poses.flatMap(p => [p.image.buffer, p.world.buffer]);
+    ctx.postMessage({ type: "result", id: m.id, inferMs: performance.now() - t0, poses }, transfer);
   } catch (err) {
     ctx.postMessage({ type: "frame-error", id: m.id, message: message(err) });
   } finally {
