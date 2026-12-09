@@ -109,7 +109,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [everPlaced, setEverPlaced] = useState(false);
   // The 3D guide (approved 5 Dec): one rep full screen first ("intro"), then a small window in a corner
   // like a video call ("pip"); tapping it shows one rep full screen again ("big"). Counting runs only in "pip".
-  const [guide, setGuide] = useState<"intro" | "pip" | "big" | "paused">("intro");
+  const [guide, setGuide] = useState<"intro" | "pip" | "big">("intro");
   const guideRef = useRef(guide);
   guideRef.current = guide;
   const [introKey, setIntroKey] = useState(0);
@@ -338,20 +338,20 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     setGuide("intro");
   }, [introKey]);
   useEffect(() => {
-    if (guide === "pip" || guide === "paused") return;
+    if (guide === "pip") return;
     const id = setTimeout(() => setGuide("pip"), oneRepMs);
     return () => clearTimeout(id);
   }, [guide, introKey, oneRepMs]);
 
   // Rest countdown.
   useEffect(() => {
-    if (phase !== "rest" || guide === "paused") return;
+    if (phase !== "rest") return;
     if (restLeft <= 0) return startNextSet();
     const id = setTimeout(() => {
       setRestLeft((v) => v - 1);
     }, 1000);
     return () => clearTimeout(id);
-  }, [phase, restLeft, say, startNextSet, guide]);
+  }, [phase, restLeft, say, startNextSet]);
 
   const onFrame = useCallback(
     (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
@@ -475,7 +475,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         else coach.current.offer("setup", lostLine, now);
         setSeen(false);
       }
-      const cue = guideRef.current === "paused" ? null : coach.current.take(now, live.current.voiceOn && isSpeaking());
+      const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
       // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
@@ -611,14 +611,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
   const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
-  // Relative tracker progress only. Never imply a clinical angle or completed rep from this ring.
-  const liveRange = def.kind === "reps" && def.laterality !== "alternating" && guide === "pip" && phase === "live" && !formFix && levelOk && seen && placed && camera.status === "running" && performance.now()-lastSeen.current < 350 && s && (s.status === "ready" || s.status === "active") && Number.isFinite(s.progress) ? Math.max(0,Math.min(1,s.progress)) : null;
   const points = keyPoints(def, lang, holdSeconds);
   // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
   if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
 
   return (
-    <main className="fixed inset-0 z-20 flex flex-col bg-[#f6f7f2] text-[#183b30]">
+    <main className="fixed inset-0 z-20 flex flex-col bg-black text-white">
       {formFix && (
         <FormFix
           frames={formFix.frames}
@@ -636,14 +634,64 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           }}
         />
       )}
-      <header className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]"><div className="min-w-0"><h1 className="truncate text-lg font-semibold">{def.name[lang]}</h1><p className="text-xs text-[#45675a]">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}{side ? ` · ${SIDE_LABEL[side][lang]}` : ""}</p></div><span className="shrink-0 text-xs font-medium text-[#45675a]" data-engine={engine.choice}>{routed ? (lang === "en" ? "Camera test" : "कैमरा परीक्षण") : ""}</span></header>
-      <div className="relative flex min-h-0 flex-1 flex-col gap-1 bg-[#f6f7f2] px-2">
-      {/* Separate instruction and camera panes. Neither contains permanent metric panels. */}
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-black text-white">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* Your camera fills the screen; the 3D guide floats over it (see GuideWindow). */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
+          <div className="min-w-0">
+            <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
+              {engine.choice === "experimental" && (
+                <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-black" data-engine="experimental">
+                  {lang === "en" ? "Experimental engine" : "प्रायोगिक इंजन"}
+                </span>
+              )}
+              {item.sets > 1 && (
+                <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>
+              )}
+              {rounds.length > 1 &&
+                rounds.map((sd) => {
+                  const total = perSet * item.sets;
+                  const done = Math.min(total, sideDone.current[sd!]);
+                  return (
+                    <span key={sd} className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${done >= total ? "bg-good" : "bg-black/55"}`}>
+                      {sd === "left" ? (lang === "en" ? "L" : "बायाँ") : lang === "en" ? "R" : "दायाँ"} {done}/{total}
+                      {done >= total ? " ✓" : ""}
+                    </span>
+                  );
+                })}
+            </div>
+            {!seen && <p className="mt-1 text-sm text-accent-500">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</p>}
+            {placed && s?.status === "calibrating" && <p className="mt-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
+          </div>
+          <div className="text-right" aria-live="polite">
+            {def.kind === "reps" ? (
+              <p className="text-6xl font-extrabold tabular-nums leading-none">
+                {count}
+                <span className="text-2xl text-white/60"> / {perSet}</span>
+              </p>
+            ) : (
+              // Hold timer: as big as the rep count, in its own colour, counting down with a ring that empties.
+              <div className="relative size-28" role="timer" aria-label={lang === "en" ? `${holdLeft} seconds left` : `${holdLeft} सेकंड बाकी`}>
+                <svg viewBox="0 0 120 120" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+                  <circle cx="60" cy="60" r="52" fill="rgba(11,36,51,0.6)" stroke="rgba(255,255,255,0.2)" strokeWidth="10" />
+                  <circle cx="60" cy="60" r="52" fill="none" stroke="#ffc23d" strokeWidth="10" strokeLinecap="round" strokeDasharray="326.7" strokeDashoffset={326.7 * holdFrac} />
+                </svg>
+                <div className="absolute inset-0 grid place-items-center text-center leading-none">
+                  <div>
+                    <p className="text-5xl font-extrabold tabular-nums text-[#ffc23d]">{holdLeft}</p>
+                    <p className="text-xs font-semibold text-white/80">{lang === "en" ? "seconds" : "सेकंड"}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
         {/* One short line at a time, in a slim strip along the bottom of the camera picture. */}
-        {showTip && guide === "pip" && phase === "live" && <p role="status" className="absolute inset-x-0 bottom-0 bg-black/75 px-4 py-2 text-center text-sm font-semibold">{showTip}</p>}
+        {showTip && <p role="status" className="absolute inset-x-0 bottom-0 truncate bg-accent-500/95 px-4 py-2 text-center text-base font-semibold">{showTip}</p>}
         {camera.status === "running" && phase === "live" && !level.moved && (!placed || !levelOk) && (
           <SetupChecks
             lang={lang}
@@ -683,39 +731,23 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
         )}
       </div>
-      <GuideWindow exerciseId={def.id} lang={lang} mode={guide === "paused" ? "pip" : guide} onOpen={() => setGuide("big")} side={side} split />
+      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} />
       </div>
-      <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-        <SimpleCounter lang={lang} count={count} total={perSet} isReps={def.kind === "reps"} holdLeft={holdLeft} fraction={def.kind === "reps" ? liveRange : holdFrac} target={def.kind === "reps" ? (def.reps?.full ?? .85) : 1} available={def.kind !== "reps" || liveRange !== null}/>
-        <div className="min-w-0 flex-1 text-center text-sm font-medium leading-snug text-[#45675a]" role="status">
-          {camera.error ? (lang === "en" ? "Camera unavailable" : "कैमरा उपलब्ध नहीं") : camera.status !== "running" ? (lang === "en" ? "Connecting camera" : "कैमरा जुड़ रहा है") : phase === "rest" ? (lang === "en" ? "Rest" : "आराम") : guide !== "pip" ? (lang === "en" ? "Watch the guide" : "मार्गदर्शक देखें") : !seen || !placed || !levelOk ? (lang === "en" ? "Get into position" : "स्थिति में आएँ") : s?.status === "calibrating" ? (lang === "en" ? "Hold still" : "स्थिर रहें") : (lang === "en" ? "Follow at your own pace" : "अपनी गति से करें")}
-        </div>
-        {guide === "intro" || guide === "big" ? <button type="button" onClick={() => { guideRef.current = "pip"; setGuide("pip"); }} className="min-h-12 rounded-full bg-[#235b45] px-4 font-semibold text-white">{lang === "en" ? "Start" : "शुरू"}</button> :
-          <button type="button" aria-label={lang === "en" ? "Pause exercise" : "व्यायाम रोकें"} onClick={() => { guideRef.current = "paused"; setGuide("paused"); coach.current.clear(); stopSpeaking(); }} className="grid size-14 shrink-0 place-items-center rounded-full bg-[#235b45] text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#235b45]"><svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>}
+      <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
+        {guide !== "pip" && (
+          <button type="button" onClick={() => setGuide("pip")} className="order-2 rounded-xl bg-white px-5 py-3 font-semibold text-brand-900">
+            {guide === "intro" ? (lang === "en" ? "Skip ›" : "छोड़ें ›") : lang === "en" ? "Back to me ↘" : "वापस मुझ पर ↘"}
+          </button>
+        )}
+        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
+          {voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}
+        </button>
+        <button type="button" onClick={() => void finish("stopped")} className="rounded-xl bg-bad px-6 py-3 font-semibold">
+          {lang === "en" ? "Stop" : "रोकें"}
+        </button>
       </div>
-      {guide === "paused" && <div className="absolute inset-0 z-40 flex items-end bg-black/50" role="dialog" aria-modal="true" aria-label={lang === "en" ? "Exercise paused" : "व्यायाम रुका"}>
-        <div className="w-full rounded-t-3xl bg-[#f6f7f2] p-5 pb-[max(20px,env(safe-area-inset-bottom))] text-[#183b30]">
-          <h2 className="mb-4 text-xl font-semibold">{lang === "en" ? "Exercise paused" : "व्यायाम रुका"}</h2>
-          <div className="grid gap-2">
-            <button type="button" onClick={() => { guideRef.current = "pip"; setGuide("pip"); }} className="min-h-12 rounded-full bg-[#235b45] px-4 font-semibold text-white">{lang === "en" ? "Resume" : "जारी रखें"}</button>
-            <button type="button" onClick={() => setGuide("big")} className="min-h-12 rounded-xl border border-[#235b45]/20 px-4 text-left font-medium">{lang === "en" ? "Video instructions" : "वीडियो निर्देश"}</button>
-            <button type="button" aria-pressed={voiceOn} onClick={() => setVoiceOn(!voiceOn)} className="min-h-12 rounded-xl border border-[#235b45]/20 px-4 text-left font-medium">{voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : (lang === "en" ? "Voice off" : "आवाज़ बंद")}</button>
-            <button type="button" onClick={() => void finish("stopped")} className="min-h-12 rounded-xl border border-red-900/20 px-4 text-left font-medium text-red-800">{lang === "en" ? "End exercise" : "व्यायाम समाप्त करें"}</button>
-          </div>
-        </div>
-      </div>}
     </main>
   );
-}
-
-function SimpleCounter({lang,count,total,isReps,holdLeft,fraction,target,available}:{lang:Lang;count:number;total:number;isReps:boolean;holdLeft:number;fraction:number|null;target:number;available:boolean}){
-  const f=available&&typeof fraction==="number"&&Number.isFinite(fraction)?Math.max(0,Math.min(1,fraction)):0;
-  const threshold=Number.isFinite(target)?Math.max(0,Math.min(1,target)):.85;
-  const angle=threshold*2*Math.PI-Math.PI/2;
-  return <div className="relative size-[88px] shrink-0" role={isReps?"img":"timer"} aria-label={isReps?`${count}/${total} ${lang==="en"?"repetitions":"बार"}`:`${holdLeft} ${lang==="en"?"seconds left":"सेकंड बाकी"}`}>
-    <svg viewBox="0 0 88 88" className="absolute inset-0 size-full" aria-hidden><circle cx="44" cy="44" r="35" fill="none" stroke="#d8e0d9" strokeWidth="5"/><circle cx="44" cy="44" r="35" fill="none" stroke={isReps&&f<threshold?"#81988a":"#235b45"} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${2*Math.PI*35}`} strokeDashoffset={2*Math.PI*35*(1-f)} transform="rotate(-90 44 44)"/>{isReps&&available&&<circle cx={44+35*Math.cos(angle)} cy={44+35*Math.sin(angle)} r="3.5" fill="#183b30" stroke="#f6f7f2" strokeWidth="1.5"/>}</svg>
-    <div className="absolute inset-0 flex flex-col items-center justify-center leading-none" aria-hidden><span className="text-[24px] font-semibold tabular-nums">{isReps?count:holdLeft}{isReps&&<span className="text-sm text-[#45675a]">/{total}</span>}</span><span className="mt-1 text-[11px] text-[#45675a]">{isReps?(lang==="en"?"reps":"बार"):(lang==="en"?"sec":"सेकंड")}</span></div>
-  </div>;
 }
 
 type Corner = "tl" | "tr" | "bl" | "br";
@@ -726,13 +758,12 @@ const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 t
  * "pip": a small window like the other person in a FaceTime call; drag it to any corner (it snaps),
  * tap it to watch one rep full screen again.
  */
-function GuideWindow({ exerciseId, lang, mode, onOpen, side, split = false }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side; split?: boolean }) {
+function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side }) {
   const [corner, setCorner] = useState<Corner>("br");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const small = mode === "pip";
-  if (split) return <div className="relative order-first flex h-[43%] min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl bg-white"><ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} className="min-h-0 flex-1 !rounded-none"/>{small && <button type="button" onClick={onOpen} aria-label={lang === "en" ? "Watch instructions" : "निर्देश देखें"} className="absolute right-2 top-2 grid size-11 place-items-center rounded-full border border-[#183b30]/20 bg-white text-[#183b30]"><span aria-hidden className="text-xl">↗</span></button>}</div>;
   const sideWord = side ? (side === "left" ? (lang === "en" ? " · left side" : " · बायाँ") : lang === "en" ? " · right side" : " · दायाँ") : "";
   return (
     <div
