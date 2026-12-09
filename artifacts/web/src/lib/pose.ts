@@ -6,7 +6,8 @@ import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker }
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
-import { JointJumpGuard, LimbSwapGuard, type LimbGroup } from "@kynex/motion-experimental";
+import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
+import { createSecondaryClient } from "./secondary/secondary-worker.ts";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 
@@ -35,6 +36,8 @@ function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
         minTrackingConfidence: 0.5,
       });
     try {
+      // DEV BUILDS ONLY (sandbox without a GPU): localStorage "kynex-pose-delegate" = "CPU" skips the GPU attempt.
+      if (import.meta.env.DEV && (() => { try { return localStorage.getItem("kynex-pose-delegate") === "CPU"; } catch { return false; } })()) throw new Error("dev: CPU delegate requested");
       const m = await make("GPU");
       delegate = "GPU";
       return m;
@@ -69,6 +72,17 @@ function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, mpTs?
   return frames;
 }
 
+/** DEV BUILDS ONLY (stress measurement): localStorage "kynex-secondary-audit-ms" shortens the audit interval. */
+function devAuditInterval(): { auditIntervalMs?: number; budgets?: { primaryCostMs: number } } {
+  if (!import.meta.env.DEV) return {};
+  try {
+    const v = Number(localStorage.getItem("kynex-secondary-audit-ms"));
+    // Also dev only: "kynex-secondary-primary-budget-ms" raises the primary-cost budget (slow sandbox CPUs).
+    const b = Number(localStorage.getItem("kynex-secondary-primary-budget-ms"));
+    return { ...(v > 0 ? { auditIntervalMs: v } : {}), ...(b > 0 ? { budgets: { primaryCostMs: b } } : {}) };
+  } catch { return {}; }
+}
+
 /* ------------------------------ Camera loop ----------------------------- */
 
 export type CameraStatus = "idle" | "loading" | "running" | "error";
@@ -90,6 +104,8 @@ export function useCamera(
   },
   /** Limb groups whose left/right matters for this exercise (switch limbSwapGuard); empty for both-sided exercises. */
   swapGroups?: readonly LimbGroup[],
+  /** P3.4: MediaPipe indices the exercise measures (secondary verification's need); absent = all limb joints. */
+  measuredJoints?: readonly number[],
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
@@ -103,6 +119,10 @@ export function useCamera(
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
   const monitorCleanup = useRef<(() => void) | null>(null);
+  /** P3.4: live secondary verification of the current session (switch secondaryVerification). */
+  const verifierRef = useRef<secondary.SecondaryVerifier | null>(null);
+  const measuredRef = useRef(measuredJoints);
+  measuredRef.current = measuredJoints;
 
   useEffect(() => {
     onFrameRef.current = onFrame;
@@ -118,6 +138,9 @@ export function useCamera(
     vfc.current = null;
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
+    if (verifierRef.current) diagEvent("secondary-summary", verifierRef.current.summary());
+    verifierRef.current?.end(); // terminates the secondary worker and releases its models
+    verifierRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     releasePoseWorkerSoon();
     setStatus("idle");
@@ -148,6 +171,22 @@ export function useCamera(
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
         const jumpGuard = experimental && (sw.jointJumpGuard || sw.jointJumpAdaptive) ? new JointJumpGuard({ adaptive: sw.jointJumpAdaptive }) : null;
+        // P3.4: live secondary verification (MoveNet in its own worker, veto-only). Never blocks the primary.
+        const kinds: secondary.SecondaryKind[] = [...(sw.secondaryLightning ? ["movenet-lightning" as const] : []), ...(sw.secondaryThunder ? ["movenet-thunder" as const] : [])];
+        const canGrab = typeof VideoFrame !== "undefined";
+        let verifier: secondary.SecondaryVerifier | null = null;
+        if (experimental && sw.secondaryVerification && kinds.length) {
+          if (!canGrab) diagEvent("secondary", { unavailable: "VideoFrame not supported" });
+          else {
+            const client = createSecondaryClient();
+            client.begin();
+            verifier = new secondary.SecondaryVerifier(client, {
+              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit,
+              ...devAuditInterval(),
+            });
+            verifierRef.current = verifier;
+          }
+        }
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
         else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)((sw.repPeakRefinement ? { keepUnsmoothed: true } : {}) as never);
@@ -206,7 +245,11 @@ export function useCamera(
           return selected;
         };
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
-        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp) => {
+        /**
+         * `image`: the camera image this result was computed from (worker path: captured when the frame was sent), or
+         * null. Taken by the verifier when it dispatches; otherwise closed here.
+         */
+        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null) => {
           const ts = performance.now();
           const intact = raw && integrity ? integrity.apply(raw) : raw;
           let checked = intact;
@@ -215,11 +258,21 @@ export function useCamera(
             checked = d.frame;
             if (diagOn && d.swapped.length) diagEvent("limb-swap", d.swapped);
           }
+          let jumped: number[] = [];
           if (jumpGuard && checked) {
             const j = jumpGuard.apply(checked);
             checked = j.frame;
+            jumped = j.jumped;
             if (diagOn && j.jumped.length) diagEvent("joint-jump", j.jumped);
           }
+          if (verifier && verifierRef.current === verifier) {
+            let taken = false;
+            const v = verifier.step(raw, checked, { costMs: inferMs, jumped }, () => { taken = true; return image ?? null; });
+            if (!taken) image?.close();
+            checked = v.frame;
+            if (jumpGuard && v.confirmed.length) jumpGuard.confirm(v.confirmed);
+            if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
+          } else image?.close();
           if (experimental && checked) {
             if (resetDisplay(previousMeasurement, checked)) smoother.current.reset();
             previousMeasurement = { t: checked.t, aspect: checked.aspect };
@@ -274,7 +327,9 @@ export function useCamera(
             const stamp = stampFrame(frameMeta, t0);
             const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
             const raw = selectSubject(candidates);
-            deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp);
+            // Main-thread path: the video still shows the frame just analysed.
+            const image = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image);
             return true;
           } catch (e) {
             fail(e);
@@ -287,16 +342,19 @@ export function useCamera(
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
+            // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
+            let image: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
             w.infer(video, stamp.t).then(
               ({ frames, inferMs }) => {
-                if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
+                if (id !== run.current || worker !== w) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
                 try {
                   const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
                   const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect);
                   if (!fresh) diagEvent("worker-stale-result", null);
                   const candidates = fresh ? frames : [];
                   const raw = selectSubject(candidates);
-                  deliver(raw, t0, inferMs, capture, source, stamp);
+                  const held = image; image = null;
+                  deliver(raw, t0, inferMs, capture, source, stamp, held);
                 } catch (e) {
                   fail(e);
                   return;
@@ -304,6 +362,7 @@ export function useCamera(
 
               },
               (err: unknown) => {
+                image?.close(); image = null;
                 if (id !== run.current || worker !== w) return;
                 // W7: carry on with the model on this thread; the session is not interrupted.
                 worker = null;

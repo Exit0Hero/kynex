@@ -28,3 +28,9 @@ Trade-offs and limits:
   20% is accepted as movement after 200 ms, and its correct child joint is then hidden until 1 s. Proposed next step:
   accept early only when the joint was still moving at the start of the hold.
 - Thresholds are engineering values tuned on synthetic data only.
+
+## UPDATE (same day, real development video): does NOT transfer to real input
+Live and offline runs on real MediaPipe output (bench/results/2026-12-10-live) show the adaptive guard flags far more
+than the Phase 2 guard at the live loop's irregular ~17 fps: 33% of frames vs 0% offline on pose_1, 64-69% vs 22-25%
+live on looping input. The synthetic result above does not hold on real input. **Do not enable jointJumpAdaptive for
+real use**; see the live README for cause and the proposed fix.

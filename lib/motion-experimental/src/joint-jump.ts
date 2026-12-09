@@ -34,6 +34,8 @@ interface JointState { t: number; rx: number; ry: number; vx: number; vy: number
 
 /**
  * Phase 3 (P3.1), JointJumpGuard({ adaptive: true }): movement-aware recovery. Off = the Phase 2 guard above, unchanged.
+ * WARNING (real development video, bench/results/2026-12-10-live): at irregular ~17 fps it flags 33-69% of frames
+ * (Phase 2 guard 0-25%); the synthetic gains below do not transfer. Research only until fixed.
  * Defects of the Phase 2 guard (bench/multimodel, SYNTHETIC; 12.5% of contaminated frames still accepted, 155
  * interruptions):
  *   1. while a joint was held, its prediction kept extrapolating the old velocity, so a sustained error drifted back
@@ -76,7 +78,15 @@ export class JointJumpGuard {
 
   constructor(opts: { adaptive?: boolean } = {}) { this.adaptive = opts.adaptive ?? false; }
 
-  reset(): void { this.s.clear(); this.v2.clear(); this.lastT = null; }
+  private confirmed = new Set<number>();
+
+  reset(): void { this.s.clear(); this.v2.clear(); this.lastT = null; this.confirmed.clear(); }
+
+  /**
+   * P3.5: an independent model confirmed these joints' primary positions (fresh, unmoved). Adaptive guard only: a held
+   * joint among them is accepted on the next frame instead of waiting for return / early acceptance / HOLD_MS.
+   */
+  confirm(joints: readonly number[]): void { if (this.adaptive) for (const j of joints) this.confirmed.add(j); }
 
   apply(f: PoseFrame): { frame: PoseFrame; jumped: number[] } {
     if (this.lastT !== null && (f.t <= this.lastT || f.t - this.lastT > MAX_DT_MS)) { this.s.clear(); this.v2.clear(); }
@@ -87,6 +97,7 @@ export class JointJumpGuard {
     const scale = Math.hypot(((a!.x + b!.x - c!.x - d!.x) / 2) * ax, (a!.y + b!.y - c!.y - d!.y) / 2);
     if (!(scale > 0.02)) return { frame: f, jumped: [] };
     const jumped = this.adaptive ? this.applyV2(f, ax, scale) : this.applyV1(f, ax, scale);
+    this.confirmed.clear();
     if (!jumped.length) return { frame: f, jumped };
     const hide = new Set(jumped);
     const mark = (pts: Point3[]) => pts.map((p, i) => (hide.has(i) ? { ...p, visibility: 0 } : p));
@@ -181,7 +192,8 @@ export class JointJumpGuard {
         // segment cannot tell a rotation from a sideways error, so it waits for return or HOLD_MS.
         const checkable = lp !== null && lc !== null && st.lenP !== null && st.lenC !== null;
         const early = checkable && !anomaly && steady && f.t - st.hold!.since >= JUMP_V2.EARLY_MS;
-        flag = !back && !early && f.t - st.heldSince! < HOLD_MS;
+        const confirmed = this.confirmed.has(j);
+        flag = !back && !early && !confirmed && f.t - st.heldSince! < HOLD_MS;
       }
       st.lastSeen = f.t;
       if (flag) {

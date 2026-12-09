@@ -512,8 +512,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     [def, endSet, facing, perSet, routed],
   );
   // Switch limbSwapGuard: only where left and right matter (one-sided or alternating exercises).
-  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
+  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus);
 
   // Start: camera on, recording, first set.
   useEffect(() => {

@@ -88,6 +88,7 @@ export class AdaptiveOrchestrator {
   private readonly need: ExerciseNeed;
   private readonly budgets: Budgets;
   private readonly audit: boolean;
+  private readonly auditIntervalMs: number;
   private readonly state = new Map<SecondaryKind, ModelState>();
   private readonly strikes = new Map<SecondaryKind, number>();
   private readonly lastUsed = new Map<SecondaryKind, number>();
@@ -109,11 +110,12 @@ export class AdaptiveOrchestrator {
   suspendReason: string | null = null;
   readonly dispatches: Record<Trigger, number> = { "low-confidence": 0, anatomy: 0, distal: 0, audit: 0 };
 
-  constructor(enabled: Iterable<SecondaryKind>, need: ExerciseNeed, opts: { budgets?: Partial<Budgets>; audit?: boolean } = {}) {
+  constructor(enabled: Iterable<SecondaryKind>, need: ExerciseNeed, opts: { budgets?: Partial<Budgets>; audit?: boolean; auditIntervalMs?: number } = {}) {
     for (const k of enabled) this.state.set(k, "available");
     this.need = need;
     this.budgets = { ...DEFAULT_BUDGETS, ...opts.budgets };
     this.audit = opts.audit ?? false;
+    this.auditIntervalMs = Math.max(MIN_INTERVAL_MS, opts.auditIntervalMs ?? AUDIT_INTERVAL_MS);
   }
 
   /** Models still usable this session. */
@@ -178,7 +180,7 @@ export class AdaptiveOrchestrator {
     if (t - this.lastAnatomy <= ANATOMY_MS) return "anatomy";
     if (this.lowSince !== null && t - this.lowSince >= LOW_CONF_MS) return "low-confidence";
     if ((this.need.feet || this.need.hands) && t - this.lastDistal >= DISTAL_INTERVAL_MS) return "distal";
-    if (this.audit && t - this.lastAudit >= AUDIT_INTERVAL_MS) return "audit";
+    if (this.audit && t - this.lastAudit >= this.auditIntervalMs) return "audit";
     return null;
   }
 
@@ -193,6 +195,11 @@ export class AdaptiveOrchestrator {
     // Escalate past the cheapest verifier when its last result was inconclusive or disputed.
     if (this.escalate && cands.length > 1) return cands[1]!;
     return cands[0]!;
+  }
+
+  /** Cheap, side-effect-free: could decide() dispatch at time t (slot free, spacing passed, a model usable, not suspended)? */
+  eligible(t: number): boolean {
+    return !this.inFlight && t - this.lastDispatch >= MIN_INTERVAL_MS && t >= this.suspendedUntil && this.usable().length > 0;
   }
 
   /** What to run now, or null. Call once per primary frame, after observePrimary. */
