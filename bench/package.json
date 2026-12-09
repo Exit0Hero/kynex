@@ -1,0 +1,11 @@
+{
+  "name": "kynex-bench",
+  "private": true,
+  "description": "Shared camera benchmark (not a workspace package; no dependencies). See README.md.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "synthetic": "node run-synthetic.ts",
+    "recording": "node run-recording.ts"
+  }
+}
