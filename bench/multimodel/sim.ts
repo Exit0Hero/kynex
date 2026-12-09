@@ -15,6 +15,8 @@
  *  GD G + adaptive orchestration triggered by the guard's flags + veto-only arbitration
  *  G2 Phase 3 adaptive joint-jump guard (JointJumpGuard({ adaptive: true }))
  *  G2T G2 + tracker bridging of guard-suspect joints (TrackerOptions.suspectGraceMs = HOLD_MS)
+ *  G3 Phase 4 time-aware guard (JointJumpGuard({ adaptive: true }); G2 is now { adaptive: "v2" })
+ *  G3T G3 + tracker bridging
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -33,7 +35,7 @@ import type { Point3, PoseFrame } from "../../lib/motion-experimental/src/types.
 import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
 import { HOLD_MS, JointJumpGuard } from "../../lib/motion-experimental/src/joint-jump.ts";
 
-type Cond = "B" | "D" | "Da" | "G" | "GD" | "G2" | "G2T";
+type Cond = "B" | "D" | "Da" | "G" | "GD" | "G2" | "G2T" | "G3" | "G3T";
 const ERR_JOINTS: Record<ScenarioSpec["exercise"], number[]> = { squat: [25, 26, 27, 28], "shoulder-abduction": [13, 14, 15, 16] };
 
 export interface SimResult { score: SequenceScore; errorFrames: number; contaminated: number; frames: number; available: number; dispatches: number; durationS: number }
@@ -60,8 +62,8 @@ export function simulate(spec: ScenarioSpec, cond: Cond): SimResult {
   const integrity = new PoseIntegrity();
   const def = getExercise(spec.exercise)!;
   const need = { requiredJoints: [...new Set([...def.required("left"), ...def.required("right")])] };
-  const guard = cond === "G" || cond === "GD" ? new JointJumpGuard() : cond === "G2" || cond === "G2T" ? new JointJumpGuard({ adaptive: true }) : null;
-  const orch = cond === "B" || cond === "G" || cond === "G2" || cond === "G2T" ? null : new AdaptiveOrchestrator(["movenet-lightning", "rtmpose"] as SecondaryKind[], need, { audit: cond === "Da" });
+  const guard = cond === "G" || cond === "GD" ? new JointJumpGuard() : cond === "G2" || cond === "G2T" ? new JointJumpGuard({ adaptive: "v2" }) : cond === "G3" || cond === "G3T" ? new JointJumpGuard({ adaptive: true }) : null;
+  const orch = cond === "B" || cond === "G" || cond === "G2" || cond === "G2T" || cond === "G3" || cond === "G3T" ? null : new AdaptiveOrchestrator(["movenet-lightning", "rtmpose"] as SecondaryKind[], need, { audit: cond === "Da" });
   let pending: { kind: SecondaryKind; source: PoseFrame; k: number; arrive: number; lat: number } | null = null;
   let latest: { sample: SecondarySample; judged: Arbitration } | null = null;
   const out: PoseFrame[] = [];
@@ -97,7 +99,7 @@ export function simulate(spec: ScenarioSpec, cond: Cond): SimResult {
     if (j !== undefined && (cur.image[j]!.visibility ?? 0) >= 0.5) contaminated++;
     out.push(cur);
   });
-  const res = runPipeline(spec.exercise, out, cond === "G2T" ? { trackerOptions: { suspectGraceMs: HOLD_MS } } : {});
+  const res = runPipeline(spec.exercise, out, cond === "G2T" || cond === "G3T" ? { trackerOptions: { suspectGraceMs: HOLD_MS } } : {});
   const available = res.trace.filter((p) => Number.isFinite(spec.exercise === "squat" ? p.l : Math.max(p.l, p.r))).length;
   return { score: scoreSequence(res, base.labels), errorFrames: err.size, contaminated, frames: out.length, available, dispatches: orch ? Object.values(orch.dispatches).reduce((a, b) => a + b, 0) : 0, durationS: dur / 1000 };
 }

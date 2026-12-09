@@ -270,7 +270,7 @@ export function useCamera(
             const v = verifier.step(raw, checked, { costMs: inferMs, jumped }, () => { taken = true; return image ?? null; });
             if (!taken) image?.close();
             checked = v.frame;
-            if (jumpGuard && v.confirmed.length) jumpGuard.confirm(v.confirmed);
+            if (jumpGuard && v.confirmed.length && checked) jumpGuard.confirm(v.confirmed, checked.t); // expires after 250 ms
             if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
           } else image?.close();
           if (experimental && checked) {

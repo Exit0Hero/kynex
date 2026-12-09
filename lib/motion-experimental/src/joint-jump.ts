@@ -76,19 +76,36 @@ export class JointJumpGuard {
   private readonly adaptive: boolean;
   readonly flagged = new Map<number, number>();
 
-  constructor(opts: { adaptive?: boolean } = {}) { this.adaptive = opts.adaptive ?? false; }
+  private readonly v2only: boolean;
+  private readonly v3 = new Map<number, V3State>();
+  private v3Torso: number | null = null;
+  private v3Hidden = new Set<number>();
+  private confirmedAt = new Map<number, number>();
+  /** Diagnostics (time-aware guard): transitions by reason. */
+  readonly transitions: Record<string, number> = {};
+
+  /**
+   * adaptive: true -> Phase 4 time-aware guard (P4.1); "v2" -> the Phase 3 adaptive guard, kept only to reproduce its
+   * benchmarks (over-flags on real video); false/absent -> Phase 2 guard.
+   */
+  constructor(opts: { adaptive?: boolean | "v2" } = {}) { this.adaptive = !!opts.adaptive; this.v2only = opts.adaptive === "v2"; }
 
   private confirmed = new Set<number>();
 
-  reset(): void { this.s.clear(); this.v2.clear(); this.lastT = null; this.confirmed.clear(); }
+  reset(): void { this.s.clear(); this.v2.clear(); this.lastT = null; this.confirmed.clear(); this.v3.clear(); this.v3Torso = null; this.v3Hidden.clear(); this.confirmedAt.clear(); }
 
   /**
    * P3.5: an independent model confirmed these joints' primary positions (fresh, unmoved). Adaptive guard only: a held
    * joint among them is accepted on the next frame instead of waiting for return / early acceptance / HOLD_MS.
    */
-  confirm(joints: readonly number[]): void { if (this.adaptive) for (const j of joints) this.confirmed.add(j); }
+  confirm(joints: readonly number[], t?: number): void {
+    if (!this.adaptive) return;
+    // Timestamped confirmations expire after CONFIRM_MS (time-aware guard); untimed ones apply to the next frame only.
+    for (const j of joints) { if (t !== undefined) this.confirmedAt.set(j, t); else this.confirmed.add(j); }
+  }
 
   apply(f: PoseFrame): { frame: PoseFrame; jumped: number[] } {
+    if (this.adaptive && !this.v2only) return this.applyV3(f);
     if (this.lastT !== null && (f.t <= this.lastT || f.t - this.lastT > MAX_DT_MS)) { this.s.clear(); this.v2.clear(); }
     this.lastT = f.t;
     const [a, b, c, d] = [f.image[11], f.image[12], f.image[23], f.image[24]];
@@ -215,4 +232,154 @@ export class JointJumpGuard {
     }
     return jumped;
   }
+
+  /** Phase 4 time-aware guard (see JUMP_V3 below). */
+  private applyV3(f: PoseFrame): { frame: PoseFrame; jumped: number[] } {
+    const self = this;
+    const C = JUMP_V3;
+    const hide = (frame: PoseFrame, joints: number[]) => {
+      if (!joints.length) return { frame, jumped: joints };
+      const h = new Set(joints);
+      const mark = (pts: Point3[]) => pts.map((p, i) => (h.has(i) ? { ...p, visibility: 0 } : p));
+      return { frame: { ...frame, image: mark(frame.image), world: mark(frame.world), suspect: joints }, jumped: joints };
+    };
+    // Timing: duplicates and out-of-order frames repeat the previous decisions and change nothing.
+    if (self.lastT !== null && f.t <= self.lastT) { bump(self.transitions, "timing-skip"); return hide(f, [...self.v3Hidden].filter((j) => ok(f.image[j]))); }
+    if (self.lastT !== null && f.t - self.lastT > C.RESET_MS) { self.v3.clear(); self.v3Hidden.clear(); bump(self.transitions, "gap-reset"); }
+    self.lastT = f.t;
+    for (const [j, t] of self.confirmedAt) if (f.t - t > C.CONFIRM_MS) { self.confirmedAt.delete(j); bump(self.transitions, "confirm-expired"); }
+    const [a, b, c, d] = [f.image[11], f.image[12], f.image[23], f.image[24]];
+    const ax = f.aspect || 1;
+    const torso = [a, b, c, d].every(ok) ? Math.hypot(((a!.x + b!.x - c!.x - d!.x) / 2) * ax, (a!.y + b!.y - c!.y - d!.y) / 2) : 0;
+    const torsoOk = torso > 0.02 && (self.v3Torso === null || Math.abs(torso / self.v3Torso - 1) <= C.TORSO_JUMP);
+    if (!torsoOk) {
+      bump(self.transitions, "torso-skip");
+      if (torso > 0.02 && self.v3Torso !== null) self.v3Torso = 0.8 * self.v3Torso + 0.2 * torso; // adapt slowly to real changes
+      return hide(f, [...self.v3Hidden].filter((j) => ok(f.image[j])));
+    }
+    self.v3Torso = self.v3Torso === null ? torso : 0.9 * self.v3Torso + 0.1 * torso;
+    const rel = (j: number, k: number) => ({ x: ((f.image[j]!.x - f.image[k]!.x) * ax) / torso, y: (f.image[j]!.y - f.image[k]!.y) / torso });
+    const tol = (dt: number, speed: number, noise: number) =>
+      C.FLOOR + C.NOISE_K * noise + 0.5 * C.A_MAX * dt * dt + C.V_K * speed * dt + Math.max(0, dt - C.EXTRAP_S) * speed;
+    const predict = (tr: Track, t: number) => { const dt = Math.min(Math.max(0, (t - tr.t) / 1000), C.EXTRAP_S); return { x: tr.rx + tr.vx * dt, y: tr.ry + tr.vy * dt }; };
+    const learn = (tr: Track | null, r: { x: number; y: number }): Track => {
+      if (!tr) return { t: f.t, rx: r.x, ry: r.y, vx: 0, vy: 0 };
+      const dt = (f.t - tr.t) / 1000;
+      if (!(dt > 0) || dt > C.EXTRAP_S * 2) return { t: f.t, rx: r.x, ry: r.y, vx: 0, vy: 0 };
+      const al = 1 - Math.exp(-dt / C.TAU_S); // time-normalised smoothing of the velocity
+      return { t: f.t, rx: r.x, ry: r.y, vx: (1 - al) * tr.vx + al * (r.x - tr.rx) / dt, vy: (1 - al) * tr.vy + al * (r.y - tr.ry) / dt };
+    };
+    const suspect: number[] = [];
+    for (const [j, parent] of JUMP_LINKS) {
+      let st = self.v3.get(j);
+      const p = f.image[j];
+      if (!ok(p) || !ok(f.image[parent])) {
+        if (st) {
+          if (st.phase !== "occluded") { st.phase = "occluded"; st.since = f.t; st.onset = null; bump(self.transitions, "occluded"); }
+          else if (f.t - st.since > C.OCCLUSION_MS) { self.v3.delete(j); bump(self.transitions, "occlusion-reset"); }
+        }
+        continue;
+      }
+      const gp = GRANDPARENT[j];
+      const rP = rel(j, parent), rG = gp !== undefined && ok(f.image[gp]) ? rel(j, gp) : null;
+      if (!st) { self.v3.set(j, { phase: "observed", p: learn(null, rP), g: rG ? learn(null, rG) : null, noise: 0.03, since: f.t, onset: null }); continue; }
+      const parentSuspect = suspect.includes(parent);
+      const useG = parentSuspect && !!rG && !!st.g;
+      if (parentSuspect && !useG) { if (st.phase === "suspect") suspect.push(j); continue; } // cannot judge; no learning
+      const tr = useG ? st.g! : st.p, r = useG ? rG! : rP;
+      const accept = (reason: string) => {
+        if (st!.phase !== "observed") bump(self.transitions, reason);
+        const fresh = st!.phase === "observed";
+        st!.p = useG ? { ...st!.p, t: f.t, vx: 0, vy: 0 } : fresh ? learn(st!.p, rP) : { t: f.t, rx: rP.x, ry: rP.y, vx: st!.onset?.vx ?? 0, vy: st!.onset?.vy ?? 0 };
+        if (rG) st!.g = fresh ? learn(st!.g, rG) : { t: f.t, rx: rG.x, ry: rG.y, vx: 0, vy: 0 };
+        st!.phase = "observed"; st!.onset = null; st!.since = f.t;
+      };
+      const dt = (f.t - tr.t) / 1000;
+      const speed = Math.hypot(tr.vx, tr.vy);
+      const T = tol(dt, speed, st.noise);
+      if (st.phase !== "suspect") {
+        // observed or reappearing after an occlusion
+        if (T > C.JUDGE_LIMIT) { accept(st.phase === "occluded" ? "occlusion-abstain" : "abstain"); continue; }
+        const pr = predict(tr, f.t);
+        const res = Math.hypot(r.x - pr.x, r.y - pr.y);
+        if (res <= T) {
+          if (st.phase === "observed" && dt <= C.EXTRAP_S) st.noise = 0.9 * st.noise + 0.1 * Math.min(res, C.FLOOR);
+          accept(st.phase === "occluded" ? "occlusion-recovered" : "observed");
+          continue;
+        }
+        st.phase = "suspect"; st.since = f.t;
+        st.onset = { t: f.t, sx: r.x - pr.x, sy: r.y - pr.y, base: { ...tr }, useG, last: { t: f.t, rx: r.x, ry: r.y }, vx: 0, vy: 0, n: 1 };
+        bump(self.transitions, "suspect");
+        suspect.push(j); self.flagged.set(j, (self.flagged.get(j) ?? 0) + 1);
+        continue;
+      }
+      // suspect
+      const o = st.onset!;
+      if (o.useG !== useG) { o.useG = useG; } // reference changed (parent state): judge with what is available
+      const dl = (f.t - o.last.t) / 1000;
+      const shadow = { x: o.last.rx + o.vx * Math.min(dl, C.EXTRAP_S), y: o.last.ry + o.vy * Math.min(dl, C.EXTRAP_S) };
+      const dev = { x: r.x - shadow.x, y: r.y - shadow.y };
+      const stepLen = Math.hypot(o.sx, o.sy);
+      const returned = Math.hypot(dev.x + o.sx, dev.y + o.sy) <= C.RETURN_K * stepLen && Math.hypot(dev.x, dev.y) > 0.5 * stepLen;
+      // Continuous trajectory: the suspect track's own velocity, extrapolated back to the onset, meets the trusted track.
+      let continuous = false;
+      if (o.n >= 2 && dl > 0) {
+        const back = (f.t - o.base.t) / 1000;
+        const bx = r.x - o.vx * back, by = r.y - o.vy * back;
+        continuous = back <= 0.35 && Math.hypot(bx - o.base.rx, by - o.base.ry) <= C.CONNECT + C.NOISE_K * st.noise;
+      }
+      const confirmedT = self.confirmedAt.get(j);
+      const confirmed = (confirmedT !== undefined && f.t - confirmedT <= C.CONFIRM_MS) || (confirmedT === undefined && self.confirmed.has(j));
+      if (returned) { st.p = useG ? st.p : { t: f.t, rx: rP.x, ry: rP.y, vx: o.base.vx, vy: o.base.vy }; st.phase = "observed"; st.onset = null; st.since = f.t; bump(self.transitions, "returned"); if (rG) st.g = { t: f.t, rx: rG.x, ry: rG.y, vx: 0, vy: 0 }; continue; }
+      if (continuous) { accept("released-continuous"); continue; }
+      if (confirmed) { self.confirmedAt.delete(j); accept("released-confirmed"); continue; }
+      if (f.t - o.t >= HOLD_MS) { accept("expired"); continue; }
+      // Still suspect: update the shadow track (time-normalised), never the trusted history.
+      if (dl > 0) {
+        const al = 1 - Math.exp(-dl / C.TAU_S);
+        const nvx = (r.x - o.last.rx) / dl, nvy = (r.y - o.last.ry) / dl;
+        o.vx = o.n === 1 ? nvx : (1 - al) * o.vx + al * nvx; o.vy = o.n === 1 ? nvy : (1 - al) * o.vy + al * nvy;
+        o.last = { t: f.t, rx: r.x, ry: r.y }; o.n++;
+      }
+      suspect.push(j); self.flagged.set(j, (self.flagged.get(j) ?? 0) + 1);
+    }
+    self.confirmed.clear();
+    self.v3Hidden = new Set(suspect);
+    return hide(f, suspect);
+  }
 }
+
+/**
+ * Phase 4 (P4.1): time-aware joint-jump guard, JointJumpGuard({ adaptive: true }). Replaces the Phase 3 adaptive guard,
+ * which flagged 30% of frames of unmodified real landmark streams (Phase 2 guard: 8%; bench/realvideo/guard.ts) because
+ * its tolerance ignored the frame interval and a held, still-moving joint could neither "return" nor be "steady".
+ *
+ * Per limb joint, in the image plane relative to its parent (grandparent while the parent is suspect), torso lengths,
+ * explicit states: observed -> suspect -> (observed | released) ; observed -> occluded -> observed.
+ *   tolerance(dt) = FLOOR + NOISE_K*noise + 0.5*A_MAX*dt^2 + V_K*speed*dt  (+ speed*(dt - EXTRAP) beyond the
+ *   extrapolation bound): elapsed TIME, not frames. A_MAX covers real limb accelerations (development video p99 67
+ *   torso/s^2, noise included). When tolerance exceeds JUDGE_LIMIT (about 5 fps, or after an occlusion) the guard
+ *   abstains: a jump test cannot judge such gaps.
+ * A suspect joint is hidden (visibility 0, coordinates untouched) until:
+ *   returned   - a reverse step undoes the onset step (the error ended);
+ *   continuous - its suspect track, extrapolated back to the onset time, connects to the last trusted position: a real
+ *                fast movement whose acceleration exceeded A_MAX. A held position that merely stays put proves nothing
+ *                and never releases (an offset error never connects);
+ *   confirmed  - an independent model confirmed it within CONFIRM_MS (stale confirmations expire);
+ *   expired    - HOLD_MS passed (a persistent change cannot be judged by a jump test).
+ * Suspect frames never update history (no contamination). Duplicate or out-of-order timestamps change no state (the
+ * previous decisions are repeated); gaps over RESET_MS reset everything; an implausible torso (anchor missing or its
+ * length changing abruptly) skips judgement and learning for that frame.
+ */
+export const JUMP_V3 = {
+  FLOOR: 0.1, NOISE_K: 2, A_MAX: 20, V_K: 0.3, EXTRAP_S: 0.1, JUDGE_LIMIT: 0.6,
+  CONNECT: 0.15, RETURN_K: 0.5, CONFIRM_MS: 250, RESET_MS: 500, OCCLUSION_MS: 700, TORSO_JUMP: 0.3, TAU_S: 0.06,
+} as const;
+type V3Phase = "observed" | "suspect" | "occluded";
+interface Track { t: number; rx: number; ry: number; vx: number; vy: number }
+interface V3State {
+  phase: V3Phase; p: Track; g: Track | null; noise: number; since: number;
+  onset: { t: number; sx: number; sy: number; base: Track; useG: boolean; last: { t: number; rx: number; ry: number }; vx: number; vy: number; n: number } | null;
+}
+const bump = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
+
