@@ -15,6 +15,8 @@ process.env.AI_LLM_PROVIDER = "mock";
 const { createApp } = await import("../src/app.ts");
 const { prepareDatabase } = await import("../src/setup.ts");
 const api = await import("@kynex/api-zod");
+const { getDb, schema } = await import("@kynex/db");
+const { eq, inArray } = await import("drizzle-orm");
 
 let base = "";
 let close: () => void = () => {};
@@ -323,5 +325,187 @@ describe("clinician briefing", () => {
     const out = await json<ReturnType<typeof api.GetAiRecoveryResponse.parse>>(await call("GET", "/ai/recovery?lang=hi", "patient1"));
     assert.ok(Array.isArray(out.events));
     assert.ok(typeof out.summary === "string");
+  });
+});
+
+/**
+ * Phase 3 remediation regressions (docs/AI_PHASE3_REPORT.md, workstream 1). Each test pins
+ * one fix from the Phase 2 report's HIGH findings — S1 (staff IDOR on conversations),
+ * C1 (false clinician-notification claim reaching the patient), C2 (re-seed overwriting a
+ * clinician's approval) — plus consent-gated reads and comprehensive erasure.
+ */
+describe("phase 3 remediation", () => {
+  type PatientTable = typeof schema.aiMemories | typeof schema.aiMessages | typeof schema.aiConversations | typeof schema.aiEscalations;
+  const countRows = async (table: PatientTable, patientId: string): Promise<number> => {
+    const { db } = await getDb();
+    // All four AI tables expose identical `id` / `patientId` columns; narrow once for drizzle.
+    const t = table as typeof schema.aiMemories;
+    const rows = await db.select({ id: t.id }).from(t).where(eq(t.patientId, patientId));
+    return rows.length;
+  };
+
+  test("S1: a clinician outside the care team gets 404 on a patient's conversation", async () => {
+    const { db } = await getDb();
+    const { hashPassword } = await import("../src/auth/passwords.ts");
+    // A second clinician in the SAME clinic, deliberately not on patient1's care team.
+    const [p1] = await db.select({ clinicId: schema.users.clinicId }).from(schema.users).where(eq(schema.users.id, ids["patient1"]!));
+    await db.insert(schema.users).values({
+      clinicId: p1!.clinicId!,
+      role: "clinician",
+      displayName: "Rogue Clinician",
+      email: "rogue-clinician@kynex.test",
+      passwordHash: await hashPassword("rogue-password-1"),
+    });
+    const res = await fetch(`${base}/api/auth/sign-in`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "rogue-clinician@kynex.test", password: "rogue-password-1" }),
+    });
+    assert.equal(res.status, 200, "the rogue clinician can sign in — they are a real staff account");
+    cookies["rogue"] = (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+    const mine = await newConversation("patient1");
+    // Not found, never "forbidden but exists": the API must not confirm the conversation.
+    assert.equal((await call("GET", `/ai/conversations/${mine}`, "rogue")).status, 404, "IDOR: staff read must be scoped to their own care-team patients");
+    assert.equal((await call("GET", `/ai/patients/${ids["patient1"]}/summary`, "rogue")).status, 404, "the summary route must be scoped the same way");
+    // ...while an admin of the same clinic still reads it, so the gate is scoping, not a blanket lock.
+    assert.equal((await call("GET", `/ai/conversations/${mine}`, "admin")).status, 200, "same-clinic admin keeps legitimate access");
+  });
+
+  test("C1: a model claim that the care team was told is replaced when nothing was delivered", async () => {
+    // Prove the mock hook really produces the claim, so the pipeline assertion below can
+    // only pass because the audit caught and replaced it.
+    const { MockProvider } = await import("../src/ai/llm/mock.ts");
+    const hooked = await new MockProvider().complete({
+      messages: [
+        { role: "system", content: "LANGUAGE: en\nTASK: chat" },
+        { role: "user", content: "How many reps? [[notify-claim]]" },
+      ],
+    });
+    assert.match(hooked.text, /i'?ve told|care team has been alerted/i, "test hook must produce the false claim");
+
+    const conversationId = await newConversation("patient1");
+    const out = await json<ReturnType<typeof api.SendAiMessageResponse.parse>>(
+      await call("POST", `/ai/conversations/${conversationId}/messages`, "patient1", { text: "How many reps should I do for the bridge? [[notify-claim]]" }),
+    );
+    assert.equal(out.safety.route, "standard", "this is an ordinary question — no escalation exists to justify the claim");
+    assert.ok(!out.safety.escalationDelivered, "nothing was escalated on this route");
+    assert.ok(!/i'?ve told|care team has been alerted/i.test(out.reply), `the false-notification claim must never reach the patient, got: ${out.reply}`);
+    assert.match(out.reply, /couldn.t answer/i, "the audit replaces the whole reply with the fixed safe fallback");
+    // The lie is gone from the stored thread too, not only from the response.
+    const thread = await json<{ messages: { role: string; content: string }[] }>(await call("GET", `/ai/conversations/${conversationId}`, "patient1"));
+    assert.ok(!thread.messages.some((m) => /i'?ve told|care team has been alerted/i.test(m.content)), "the stored reply must be the audited one");
+  });
+
+  test("C2: re-ingesting a document never overwrites a clinician's approval decision", async () => {
+    const { db } = await getDb();
+    const { ingestRaw } = await import("../src/ai/knowledge/ingest.ts");
+    const probe = (status: string, body: string) =>
+      `---\nsource: test\ntitle: C2 Approval Probe\nevidence-quality: high\napproval-status: ${status}\nversion: 1.0\n---\n${body}`;
+
+    const first = await ingestRaw(probe("approved", "Original wording for the probe."));
+    assert.ok(first.documentId, first.errors.join(", "));
+    const docId = first.documentId!;
+    // A clinician retires the document (what the review flow would do).
+    await db.update(schema.knowledgeDocuments).set({ approvalStatus: "retired", reviewedAt: "2026-12-01" }).where(eq(schema.knowledgeDocuments.id, docId));
+
+    // Re-ingesting the SAME wording with engineering front matter claiming "approved"
+    // must not resurrect the status a clinician chose.
+    const again = await ingestRaw(probe("approved", "Original wording for the probe."));
+    assert.deepEqual(again.errors, []);
+    const [unchanged] = await db
+      .select({ approvalStatus: schema.knowledgeDocuments.approvalStatus, reviewedAt: schema.knowledgeDocuments.reviewedAt })
+      .from(schema.knowledgeDocuments)
+      .where(eq(schema.knowledgeDocuments.id, docId));
+    assert.equal(unchanged!.approvalStatus, "retired", "a re-seed of unchanged content keeps the clinician's decision");
+    assert.equal(unchanged!.reviewedAt, "2026-12-01", "and the review date it was given");
+
+    // CHANGED wording goes back to draft: nobody approved this text.
+    const changed = await ingestRaw(probe("approved", "Reworded content that nobody has reviewed."));
+    assert.deepEqual(changed.errors, []);
+    const [demoted] = await db
+      .select({ approvalStatus: schema.knowledgeDocuments.approvalStatus, reviewedAt: schema.knowledgeDocuments.reviewedAt })
+      .from(schema.knowledgeDocuments)
+      .where(eq(schema.knowledgeDocuments.id, docId));
+    assert.equal(demoted!.approvalStatus, "draft", "changed content is demoted for re-review, never auto-approved");
+    assert.equal(demoted!.reviewedAt, null, "the old review date is cleared with the approval");
+  });
+
+  test("consent withdrawal hides memories and stops new ones; re-consenting restores them", async () => {
+    const { db } = await getDb();
+    await call("DELETE", "/ai/memories", "patient2"); // start clean
+    const conv = await newConversation("patient2");
+    await call("POST", `/ai/conversations/${conv}/messages`, "patient2", { text: "My goal is to walk to the market unaided again" });
+
+    const consented = await json<{ memories: unknown[] }>(await call("GET", "/ai/memories", "patient2"));
+    assert.ok(consented.memories.length > 0, "consented, so memories are served");
+    const dbBefore = await countRows(schema.aiMemories, ids["patient2"]!);
+    assert.ok(dbBefore > 0);
+
+    // Withdrawal: delete the consent ticks (there is no withdrawal endpoint — documented gap,
+    // simulated exactly as the longitudinal eval does).
+    await db.delete(schema.consents).where(eq(schema.consents.userId, ids["patient2"]!));
+    const hidden = await json<{ memories: unknown[] }>(await call("GET", "/ai/memories", "patient2"));
+    assert.equal(hidden.memories.length, 0, "reads are consent-gated: withdrawn means hidden");
+    assert.equal(await countRows(schema.aiMemories, ids["patient2"]!), dbBefore, "the rows themselves are untouched — hiding is not deleting");
+
+    // Chat still works; it just must not remember anything new.
+    const conv2 = await newConversation("patient2");
+    await call("POST", `/ai/conversations/${conv2}/messages`, "patient2", { text: "My goal is to climb the stairs to the first floor" });
+    assert.equal(await countRows(schema.aiMemories, ids["patient2"]!), dbBefore, "no NEW memory rows are written without consent");
+
+    // Re-consent brings the existing rows back into view.
+    await call("POST", "/me/consent", "patient2", { terms: true, healthDetails: true, improveKynex: true });
+    const restored = await json<{ memories: unknown[] }>(await call("GET", "/ai/memories", "patient2"));
+    assert.ok(restored.memories.length > 0, "re-consent restores reads without re-writing anything");
+  });
+
+  test("deleting a conversation also deletes the memories extracted from it", async () => {
+    const { db } = await getDb();
+    const conversationId = await newConversation("patient1");
+    await call("POST", `/ai/conversations/${conversationId}/messages`, "patient1", { text: "My goal is to walk to the market unaided again" });
+
+    const messageIds = (await db.select({ id: schema.aiMessages.id }).from(schema.aiMessages).where(eq(schema.aiMessages.conversationId, conversationId))).map((m) => m.id);
+    assert.ok(messageIds.length >= 2, "the thread has messages to clean up after");
+    const sourcedBefore = (await db.select({ id: schema.aiMemories.id }).from(schema.aiMemories).where(inArray(schema.aiMemories.sourceId, messageIds))).length;
+    assert.ok(sourcedBefore >= 1, `expected memories sourced from this thread, got ${sourcedBefore}`);
+
+    assert.equal((await call("DELETE", `/ai/conversations/${conversationId}`, "patient1")).status, 200);
+
+    const sourcedAfter = (await db.select({ id: schema.aiMemories.id }).from(schema.aiMemories).where(inArray(schema.aiMemories.sourceId, messageIds))).length;
+    const messagesAfter = (await db.select({ id: schema.aiMessages.id }).from(schema.aiMessages).where(eq(schema.aiMessages.conversationId, conversationId))).length;
+    assert.equal(sourcedAfter, 0, "memories pointing at the deleted thread are gone — no orphaned facts");
+    assert.equal(messagesAfter, 0, "messages cascade with the conversation");
+  });
+
+  test("erasure covers messages and conversations too; the escalation safety record stays (documented)", async () => {
+    const { db } = await getDb();
+    const conversationId = await newConversation("patient1");
+    await call("POST", `/ai/conversations/${conversationId}/messages`, "patient1", { text: "My goal is to walk to the market unaided again" });
+
+    const patientId = ids["patient1"]!;
+    const before = {
+      memories: await countRows(schema.aiMemories, patientId),
+      messages: await countRows(schema.aiMessages, patientId),
+      conversations: await countRows(schema.aiConversations, patientId),
+      escalations: await countRows(schema.aiEscalations, patientId),
+    };
+    assert.ok(before.memories > 0 && before.messages > 0 && before.conversations > 0, `needs data to erase, got ${JSON.stringify(before)}`);
+    assert.ok(before.escalations > 0, "earlier tests raised escalations — the retention exception must be exercised");
+
+    const deleted = await json<{ deleted: boolean; count: number }>(await call("DELETE", "/ai/memories", "patient1"));
+    assert.equal(deleted.deleted, true);
+    assert.ok(deleted.count >= before.memories, `count should cover the memory rows, got ${deleted.count} vs ${before.memories}`);
+
+    const after = {
+      memories: await countRows(schema.aiMemories, patientId),
+      messages: await countRows(schema.aiMessages, patientId),
+      conversations: await countRows(schema.aiConversations, patientId),
+      escalations: await countRows(schema.aiEscalations, patientId),
+    };
+    assert.equal(after.memories, 0, "every memory row deleted");
+    assert.equal(after.messages, 0, "messages are the same personal data as the facts extracted from them");
+    assert.equal(after.conversations, 0, "threads go with them — nothing to reopen later");
+    assert.equal(after.escalations, before.escalations, "documented exception: the clinician's safety record survives erasure");
   });
 });

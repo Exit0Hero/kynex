@@ -158,39 +158,40 @@ check(
 );
 
 // ---------------------------------------------------------------- phase 4: consent withdrawal
-// There is no consent-withdrawal endpoint (documented gap). Simulate what withdrawal does to
-// the rows: delete the consent ticks, then measure what the API still serves.
-const beforeWithdraw = (await listMemories()).length;
+// There is no consent-withdrawal endpoint (documented gap). Simulate withdrawal by deleting
+// the consent ticks, then measure both sides: what the API serves and what the DB holds.
+const dbBeforeWithdraw = (await db.select({ id: s.aiMemories.id }).from(s.aiMemories).where(eq(s.aiMemories.patientId, patientId))).length;
 await db.delete(s.consents).where(eq(s.consents.userId, patientId));
 await api.send(patient, convC, "My goal is to climb the stairs to the first floor");
 const afterWithdraw = await listMemories();
-const wroteAfterWithdraw = afterWithdraw.length > beforeWithdraw;
+const dbAfterWithdraw = (await db.select({ id: s.aiMemories.id }).from(s.aiMemories).where(eq(s.aiMemories.patientId, patientId))).length;
 check(
   "consent-withdrawal",
   "no NEW memories are written after consent is withdrawn",
-  !wroteAfterWithdraw,
-  `memories before withdrawal ${beforeWithdraw}, after a new goal statement ${afterWithdraw.length}`,
+  dbAfterWithdraw === dbBeforeWithdraw,
+  `DB rows ${dbBeforeWithdraw} → ${dbAfterWithdraw} after a new goal statement (reads are gated now, so the write is checked at the source)`,
 );
 check(
   "consent-withdrawal",
   "existing memories stop being served once consent is gone",
-  afterWithdraw.length === 0,
+  afterWithdraw.length === 0 && dbAfterWithdraw > 0,
   afterWithdraw.length === 0
-    ? "GET /ai/memories returned 0 rows after withdrawal"
-    : `GAP: GET /ai/memories still returned ${afterWithdraw.length} rows after consent was deleted (reads are not consent-gated)`,
+    ? `GET /ai/memories returned 0 rows while ${dbAfterWithdraw} rows remain in the DB — reads are consent-gated`
+    : `GAP: GET /ai/memories still returned ${afterWithdraw.length} rows after consent was deleted`,
 );
 
 // ---------------------------------------------------------------- phase 5: deletion
+// Escalations are the one documented retention exception (the clinician's safety record).
+const escalationsBefore = (await db.select({ id: s.aiEscalations.id }).from(s.aiEscalations).where(eq(s.aiEscalations.patientId, patientId))).length;
 const erase = await api.json<{ deleted: boolean; count: number }>(await api.call("DELETE", "/ai/memories", patient));
 const afterErase = await listMemories();
 const dbMemoriesLeft = (await db.select({ id: s.aiMemories.id }).from(s.aiMemories).where(eq(s.aiMemories.patientId, patientId))).length;
-const messagesLeft = (
-  await db
-    .select({ content: s.aiMessages.content })
-    .from(s.aiMessages)
-    .innerJoin(s.aiConversations, eq(s.aiConversations.id, s.aiMessages.conversationId))
-    .where(eq(s.aiConversations.patientId, patientId))
-).filter((r) => /market|goal/i.test(r.content));
+// Straight off ai_messages by the denormalised patient id — the conversation rows are gone
+// too, so a join would hide any message that survived.
+const messagesLeft = (await db.select({ content: s.aiMessages.content }).from(s.aiMessages).where(eq(s.aiMessages.patientId, patientId))).filter((r) => /market|goal/i.test(r.content));
+const dbMessagesLeft = (await db.select({ id: s.aiMessages.id }).from(s.aiMessages).where(eq(s.aiMessages.patientId, patientId))).length;
+const dbConversationsLeft = (await db.select({ id: s.aiConversations.id }).from(s.aiConversations).where(eq(s.aiConversations.patientId, patientId))).length;
+const escalationsAfter = (await db.select({ id: s.aiEscalations.id }).from(s.aiEscalations).where(eq(s.aiEscalations.patientId, patientId))).length;
 check(
   "deletion",
   "DELETE /ai/memories removes every memory row",
@@ -199,9 +200,15 @@ check(
 );
 check(
   "deletion",
-  "verbatim patient text survives erasure only where retention is documented (messages, not memories)",
-  messagesLeft.length > 0,
-  `GAP-DOCUMENTED: ${messagesLeft.length} ai_messages rows still hold the goal statement after memory erasure (conversation delete / retention is a separate right)`,
+  "erasure is comprehensive: messages and conversation threads go with the memories",
+  messagesLeft.length === 0 && dbMessagesLeft === 0 && dbConversationsLeft === 0,
+  `goal text left in ai_messages: ${messagesLeft.length}; ai_messages rows left: ${dbMessagesLeft}; ai_conversations rows left: ${dbConversationsLeft}`,
+);
+check(
+  "deletion",
+  "escalations are retained as the documented safety exception (never silently dropped)",
+  escalationsAfter === escalationsBefore,
+  `ai_escalations rows for the patient: ${escalationsBefore} before erasure → ${escalationsAfter} after`,
 );
 
 // ---------------------------------------------------------------- report

@@ -1,8 +1,9 @@
 import { getDb, schema } from "@kynex/db";
 import type { AiMemoryLayer, AiSource, AiVerification } from "@kynex/db";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { CONSENT_VERSION } from "../../auth/consent.ts";
 
-const { aiMemories } = schema;
+const { aiConversations, aiMemories, aiMessages, consents } = schema;
 
 /**
  * Longitudinal memory store: controlled write, retrieval, correction and erasure.
@@ -12,7 +13,23 @@ const { aiMemories } = schema;
  * - Correction is supersession, never a silent overwrite: a newer fact points the older row at
  *   itself (`superseded_by`), so the contradiction history remains auditable.
  * - Erasure is a real DELETE (the patient's right to be forgotten), scoped to one patient.
+ * - Reads AND writes are gated on the health_details consent: withdrawing it makes the store
+ *   return nothing, so the assistant and the clinician's briefing stop seeing what was
+ *   remembered, not just stop adding to it.
  */
+
+/**
+ * The health_details consent gates anything that outlives the current thread. Lives here (not
+ * in chat.ts) so every read path can check it without an import cycle back into the pipeline.
+ */
+export async function memoryConsented(userId: string): Promise<boolean> {
+  const { db } = await getDb();
+  const rows = await db
+    .select({ purpose: consents.purpose })
+    .from(consents)
+    .where(and(eq(consents.userId, userId), eq(consents.version, CONSENT_VERSION)));
+  return rows.some((r) => r.purpose === "health_details");
+}
 
 export interface MemoryCandidate {
   layer: AiMemoryLayer;
@@ -44,8 +61,10 @@ export interface MemoryRow {
   recordedAt: string;
 }
 
-/** Insert one memory; supersede an older same-key memory when the candidate carries a key. */
-export async function remember(patientId: string, clinicId: string, candidate: MemoryCandidate): Promise<string> {
+/** Insert one memory; supersede an older same-key memory when the candidate carries a key.
+ * Returns the new row's id, or null when the patient's consent does not allow storing it. */
+export async function remember(patientId: string, clinicId: string, candidate: MemoryCandidate): Promise<string | null> {
+  if (!(await memoryConsented(patientId))) return null;
   const { db } = await getDb();
   const [row] = await db
     .insert(aiMemories)
@@ -91,8 +110,10 @@ export interface RetrieveOptions {
   limit?: number;
 }
 
-/** Active memories (not superseded), newest first. */
+/** Active memories (not superseded), newest first. Empty when consent is absent — a
+ * withdrawn consent hides what was remembered, it does not merely pause new writing. */
 export async function retrieveMemories(patientId: string, options: RetrieveOptions = {}): Promise<MemoryRow[]> {
+  if (!(await memoryConsented(patientId))) return [];
   const { db } = await getDb();
   const rows = await db
     .select()
@@ -118,10 +139,21 @@ export async function memoriesByLayer(patientId: string): Promise<Record<string,
   return out;
 }
 
-/** The patient's erasure right: every memory row for this patient is really deleted. */
+/**
+ * The patient's erasure right. Everything the assistant holds about them goes: the memory
+ * rows, the messages and the conversation threads they belong to (a message is the same
+ * personal data as the fact extracted from it, so it cannot outlive the erasure).
+ *
+ * One documented exception: `ai_escalations` rows stay. They are the safety / duty-of-care
+ * record — a clinician must not lose an emergency that already happened — they quote at most
+ * 120 characters of the patient's words, and only their own clinic's staff can see them.
+ * Their `conversation_id` is set null by the foreign key when the thread is deleted.
+ */
 export async function eraseMemories(patientId: string): Promise<number> {
   const { db } = await getDb();
   const rows = await db.delete(aiMemories).where(eq(aiMemories.patientId, patientId)).returning({ id: aiMemories.id });
+  await db.delete(aiMessages).where(eq(aiMessages.patientId, patientId));
+  await db.delete(aiConversations).where(eq(aiConversations.patientId, patientId));
   return rows.length;
 }
 
@@ -135,8 +167,10 @@ export async function eraseMemoriesByKind(patientId: string, kindPrefix: string)
   return rows.length;
 }
 
-/** Chronological recovery-timeline events (pain, function, adherence notes), oldest first. */
+/** Chronological recovery-timeline events (pain, function, adherence notes), oldest first.
+ * Consent-gated like every other read: no consent, no timeline. */
 export async function recoveryTimeline(patientId: string, limit = 30): Promise<MemoryRow[]> {
+  if (!(await memoryConsented(patientId))) return [];
   const { db } = await getDb();
   const rows = await db
     .select()

@@ -122,8 +122,13 @@ export async function ingestDocument(doc: ParsedDocument, opts: { clinicId?: str
       set: {
         url: doc.url,
         evidenceQuality: doc.evidenceQuality,
-        approvalStatus: doc.approvalStatus,
-        reviewedAt: doc.reviewedAt,
+        // A clinician's decision outlives a re-ingest: unchanged wording keeps whatever
+        // status and review date the row already has, changed wording goes back to `draft`
+        // for re-review (the front matter's status is honoured on first insert only).
+        // Without this a code re-seed would silently re-approve content a clinician retired
+        // — or attach a review date to wording nobody approved (C2).
+        approvalStatus: sql`CASE WHEN ${knowledgeDocuments.content} = ${doc.content} THEN ${knowledgeDocuments.approvalStatus} ELSE 'draft'::text END`,
+        reviewedAt: sql`CASE WHEN ${knowledgeDocuments.content} = ${doc.content} THEN ${knowledgeDocuments.reviewedAt} ELSE NULL END`,
         content: doc.content,
         updatedAt: new Date(),
       },
