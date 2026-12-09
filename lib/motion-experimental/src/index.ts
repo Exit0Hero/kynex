@@ -14,3 +14,4 @@ export { toSavedAnalysis, type SavedRepAnalysisV1 } from "./saved.ts";
 export { observabilityOf, reliabilityOf, viewOf, VIEW_FRONT_MAX, VIEW_SIDE_MIN, type AnatomicalPlane, type AngleSource, type MeasurementReliability, type Observability, type ViewClass } from "./reliability.ts";
 export * from "./limb-swap.ts";
 export * as secondary from "./secondary/index.ts";
+export * from "./joint-jump.ts";
