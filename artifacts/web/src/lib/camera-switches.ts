@@ -1,0 +1,113 @@
+/**
+ * Camera feature switches (development only). The experimental engine's camera changes used to share one on/off flag,
+ * so a phone A/B result could not be attributed to any single change. Each change now has its own switch.
+ *
+ * Defaults reproduce the behaviour before this file existed, exactly:
+ * - Original engine: every switch off except measurement smoothing (the original pipeline). Overrides are ignored.
+ * - Experimental engine: the same bundle as before (two-person detection, subject continuity, outlier rejection,
+ *   measurement and display smoothing, camera-frame scheduling, worker allowed). Capture timestamps stay off.
+ *
+ * Overrides: test accounts on the experimental engine only, localStorage "kynex-camera-switches" = a JSON object with
+ * any of the keys below, e.g. {"twoPersonDetection": false}. Unknown keys and non-boolean values are ignored.
+ * Real patients always get the original engine (engine.ts), so they can never receive an override.
+ */
+export interface CameraSwitches {
+  /** SubjectContinuity: withhold frames that are not spatially continuous with the tracked person. */
+  subjectContinuity: boolean;
+  /** Ask the model for up to two people (needed to notice a second person). Off = one person. */
+  twoPersonDetection: boolean;
+  /** PoseIntegrity: mark isolated, extreme limb distortions as not observed (never moves a joint). */
+  outlierRejection: boolean;
+  /** PoseSmoother on the landmarks used for counting and form checks. Off = raw coordinates (same visibility gating). */
+  measurementSmoothing: boolean;
+  /** DisplaySmoother for the drawn skeleton only. */
+  displaySmoothing: boolean;
+  /** Run the model once per new camera frame (requestVideoFrameCallback) instead of on every screen refresh. */
+  cameraFrameScheduling: boolean;
+  /** Allow the pose model in a Web Worker. The device test switch "kynex-pose-worker" = "on" is still required. */
+  workerInference: boolean;
+  /** Use the camera's capture time as the frame clock where the browser gives one (implemented in a separate change). */
+  captureTimestamps: boolean;
+}
+
+export const SWITCH_KEYS = [
+  "subjectContinuity",
+  "twoPersonDetection",
+  "outlierRejection",
+  "measurementSmoothing",
+  "displaySmoothing",
+  "cameraFrameScheduling",
+  "workerInference",
+  "captureTimestamps",
+] as const satisfies readonly (keyof CameraSwitches)[];
+
+export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
+  subjectContinuity: false,
+  twoPersonDetection: false,
+  outlierRejection: false,
+  measurementSmoothing: true,
+  displaySmoothing: false,
+  cameraFrameScheduling: false,
+  workerInference: false,
+  captureTimestamps: false,
+});
+
+export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
+  subjectContinuity: true,
+  twoPersonDetection: true,
+  outlierRejection: true,
+  measurementSmoothing: true,
+  displaySmoothing: true,
+  cameraFrameScheduling: true,
+  workerInference: true,
+  captureTimestamps: false,
+});
+
+export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
+
+/** Parses an override string. Anything malformed gives {} (no override), never an exception. */
+export function parseOverrides(text: string | null | undefined): Partial<CameraSwitches> {
+  if (!text) return {};
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Partial<CameraSwitches> = {};
+  for (const k of SWITCH_KEYS) {
+    const v = (value as Record<string, unknown>)[k];
+    if (typeof v === "boolean") out[k] = v;
+  }
+  return out;
+}
+
+/** The switches for one camera session. Overrides apply only to the experimental engine. */
+export function resolveSwitches(choice: "original" | "experimental", overrides: Partial<CameraSwitches> = {}): CameraSwitches {
+  if (choice !== "experimental") return { ...ORIGINAL_SWITCHES };
+  return { ...EXPERIMENTAL_SWITCHES, ...overrides };
+}
+
+export function savedOverrides(): Partial<CameraSwitches> {
+  try {
+    return parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
+  } catch {
+    return {};
+  }
+}
+
+/** Short stable label for metadata and benchmark tables, e.g. "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0". */
+export function switchesLabel(s: CameraSwitches): string {
+  const code: Record<keyof CameraSwitches, string> = {
+    subjectContinuity: "SC",
+    twoPersonDetection: "2P",
+    outlierRejection: "OR",
+    measurementSmoothing: "MS",
+    displaySmoothing: "DS",
+    cameraFrameScheduling: "CF",
+    workerInference: "WI",
+    captureTimestamps: "CT",
+  };
+  return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
+}

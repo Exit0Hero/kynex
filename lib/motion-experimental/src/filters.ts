@@ -58,6 +58,11 @@ function clearJoint(filters: Map<string, OneEuro>, key: string): void {
 export interface SmootherOptions {
   minCutoff?: number;
   beta?: number;
+  /**
+   * Camera switch "measurementSmoothing" off: return each usable landmark's raw coordinates. Hidden or unusable joints
+   * are still marked visibility 0 exactly as when smoothing, so switching smoothing off never exposes a hidden joint.
+   */
+  passThrough?: boolean;
 }
 
 /** Smooths every coordinate of every landmark of a pose stream. */
@@ -65,10 +70,12 @@ export class PoseSmoother {
   private filters = new Map<string, OneEuro>();
   private readonly minCutoff: number;
   private readonly beta: number;
+  private readonly passThrough: boolean;
 
   constructor(opts: SmootherOptions = {}) {
     this.minCutoff = opts.minCutoff ?? 1.2;
     this.beta = opts.beta ?? 0.05;
+    this.passThrough = opts.passThrough ?? false;
   }
 
   private f(key: string): OneEuro {
@@ -86,6 +93,7 @@ export class PoseSmoother {
         clearJoint(this.filters, `${prefix}${i}`);
         return { ...p, visibility: 0 };
       }
+      if (this.passThrough) return { x: p.x, y: p.y, z: p.z, visibility: p.visibility, ...(p.presence !== undefined ? { presence: p.presence } : {}) };
       return {
       x: this.f(`${prefix}${i}x`).filter(p.x, t),
       y: this.f(`${prefix}${i}y`).filter(p.y, t),

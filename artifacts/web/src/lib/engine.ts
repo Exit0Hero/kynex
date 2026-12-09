@@ -2,6 +2,7 @@ import { getGetMeQueryKey, useGetMe } from "@kynex/api-client-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as original from "@kynex/motion";
 import * as experimental from "@kynex/motion-experimental";
+import { type CameraSwitches, resolveSwitches, savedOverrides } from "./camera-switches.ts";
 
 /**
  * Development only: test accounts can run exercises on the experimental motion engine
@@ -57,6 +58,8 @@ export interface MotionEngine {
   /** Fix 2.2: specific repositioning guidance for a framing issue (experimental only; null = the original's generic lines). */
   framingText: typeof experimental.framingText | null;
   getExercise: typeof original.getExercise;
+  /** Per-change camera switches for this session (camera-switches.ts); recorded in diagnostics and benchmarks. */
+  switches: CameraSwitches;
 }
 
 /** Only test accounts may use the experimental engine; everyone else always gets the original. */
@@ -64,7 +67,20 @@ export function motionEngine(testAccount: boolean | undefined): MotionEngine {
   const choice: EngineChoice = testAccount ? savedEngine() : "original";
   const m = (choice === "experimental" ? experimental : original) as unknown as typeof original;
   const version = choice === "experimental" ? __KYNEX_ENGINE_VERSION_EXPERIMENTAL__ : __KYNEX_ENGINE_VERSION_ORIGINAL__;
-  return { choice, version, ExerciseTracker: m.ExerciseTracker, PoseSmoother: m.PoseSmoother, DisplaySmoother: choice === "experimental" ? experimental.DisplaySmoother : null, perCameraFrame: choice === "experimental", workerInference: choice === "experimental", framingFor: m.framingFor, framingText: choice === "experimental" ? experimental.framingText : null, getExercise: m.getExercise };
+  const switches = resolveSwitches(choice, choice === "experimental" ? savedOverrides() : {});
+  return {
+    choice,
+    version,
+    ExerciseTracker: m.ExerciseTracker,
+    PoseSmoother: m.PoseSmoother,
+    DisplaySmoother: choice === "experimental" && switches.displaySmoothing ? experimental.DisplaySmoother : null,
+    perCameraFrame: switches.cameraFrameScheduling,
+    workerInference: switches.workerInference,
+    framingFor: m.framingFor,
+    framingText: choice === "experimental" ? experimental.framingText : null,
+    getExercise: m.getExercise,
+    switches,
+  };
 }
 
 /** The engine for one exercise run: chosen once when it starts, so switching mid-session changes nothing. */

@@ -36,6 +36,8 @@ export interface DiagFrame {
 
 interface DiagRun {
   engine: string;
+  /** Per-change camera switches for this run (camera-switches.ts), or null where the caller gave none. */
+  switches: Record<string, boolean> | null;
   startedAt: number;
   running: number | null;
   ua: string;
@@ -64,9 +66,9 @@ type W = Window & { __kynexDiag?: { runs: DiagRun[] } };
 const store = (): { runs: DiagRun[] } => ((window as W).__kynexDiag ??= { runs: [] });
 const current = () => store().runs.at(-1);
 
-export function diagStart(engine: string) {
+export function diagStart(engine: string, switches?: object | null) {
   if (!diagOn) return;
-  const run: DiagRun = { engine, startedAt: performance.now(), running: null, ua: navigator.userAgent, videoSize: null, frames: [], events: [], videoFrames: [], ticks: [], longTasks: [] };
+  const run: DiagRun = { engine, switches: switches ? { ...(switches as Record<string, boolean>) } : null, startedAt: performance.now(), running: null, ua: navigator.userAgent, videoSize: null, frames: [], events: [], videoFrames: [], ticks: [], longTasks: [] };
   store().runs.push(run);
   try {
     longTaskObserver?.disconnect();

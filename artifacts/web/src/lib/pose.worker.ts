@@ -6,7 +6,7 @@
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 
 export type ToWorker =
-  | { type: "init"; base: string; delegate: "GPU" | "CPU"; failInit?: boolean; failAfter?: number | null }
+  | { type: "init"; base: string; delegate: "GPU" | "CPU"; numPoses?: 1 | 2; failInit?: boolean; failAfter?: number | null }
   | { type: "frame"; id: number; image: VideoFrame | ImageBitmap; ts: number };
 
 export type FromWorker =
@@ -39,7 +39,7 @@ ctx.onmessage = async (e) => {
         baseOptions: { modelAssetPath: `${m.base}/models/pose_landmarker_full.task`, delegate: m.delegate },
         ...(m.delegate === "GPU" ? { canvas: new OffscreenCanvas(1, 1) } : {}),
         runningMode: "VIDEO",
-        numPoses: 2,
+        numPoses: m.numPoses ?? 2,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,

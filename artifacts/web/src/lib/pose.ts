@@ -6,6 +6,7 @@ import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker }
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
+import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -81,6 +82,8 @@ export function useCamera(
     /** Fix 2.5: run the model in a Web Worker (GPU, else CPU), falling back to the main thread. */
     workerInference?: boolean;
     choice?: string;
+    /** Per-change switches (camera-switches.ts). Absent: the engine's default bundle. */
+    switches?: CameraSwitches;
   },
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -121,7 +124,8 @@ export function useCamera(
     async (facingMode: "user" | "environment") => {
       stop();
       const id = run.current;
-      diagStart(engine?.choice ?? "original");
+      const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
+      diagStart(engine?.choice ?? "original", sw);
       setError(null);
       setStatus("loading");
       try {
@@ -132,10 +136,14 @@ export function useCamera(
         // must not leave a permission request or an unowned camera stream running.
         // Fix 2.5 (experimental): the model runs in a worker where the device allows it; otherwise on this thread.
         const experimental = engine?.choice === "experimental";
-        const numPoses = experimental ? 2 : 1;
-        const subject = experimental ? new SubjectContinuity() : null;
-        const integrity = experimental ? new PoseIntegrity() : null;
-        let worker: PoseWorker | null = experimental && engine?.workerInference ? await poseWorker() : null;
+        // Each experimental change follows its own switch (camera-switches.ts); defaults equal the previous bundle.
+        const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
+        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity() : null;
+        const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
+        // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
+        if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
+        else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)();
+        let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
         const media = await navigator.mediaDevices.getUserMedia({
@@ -244,7 +252,7 @@ export function useCamera(
             return false;
           }
         };
-        if ((worker || engine?.perCameraFrame) && "requestVideoFrameCallback" in video) {
+        if ((worker || (experimental && sw.cameraFrameScheduling)) && "requestVideoFrameCallback" in video) {
           // Never pair a current video image with metadata from a previously queued callback.
           const send = (w: PoseWorker, capture: number | null, source: Source) => {
             const t0 = performance.now();

@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES, parseOverrides, resolveSwitches, SWITCH_KEYS, switchesLabel } from "./camera-switches.ts";
+
+test("defaults reproduce the previous bundles exactly", () => {
+  assert.deepEqual(resolveSwitches("original"), {
+    subjectContinuity: false, twoPersonDetection: false, outlierRejection: false, measurementSmoothing: true,
+    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false,
+  });
+  assert.deepEqual(resolveSwitches("experimental"), {
+    subjectContinuity: true, twoPersonDetection: true, outlierRejection: true, measurementSmoothing: true,
+    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false,
+  });
+});
+
+test("overrides never reach the original engine (patients)", () => {
+  assert.deepEqual(resolveSwitches("original", { twoPersonDetection: true, measurementSmoothing: false }), { ...ORIGINAL_SWITCHES });
+});
+
+test("one override changes exactly one switch", () => {
+  for (const k of SWITCH_KEYS) {
+    const s = resolveSwitches("experimental", { [k]: !EXPERIMENTAL_SWITCHES[k] });
+    const changed = SWITCH_KEYS.filter((j) => s[j] !== EXPERIMENTAL_SWITCHES[j]);
+    assert.deepEqual(changed, [k]);
+  }
+});
+
+test("malformed overrides are ignored, never thrown", () => {
+  for (const bad of [null, "", "not json", "[]", "42", '"x"', '{"twoPersonDetection":"no"}', '{"unknown":true}']) assert.deepEqual(parseOverrides(bad), {});
+  assert.deepEqual(parseOverrides('{"twoPersonDetection":false,"x":1}'), { twoPersonDetection: false });
+});
+
+test("label is stable and complete", () => {
+  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0");
+  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0");
+});
