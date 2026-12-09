@@ -15,7 +15,7 @@ const set = q.get("set") ?? "squats";
 const n = Number(q.get("n") ?? 65);
 const fps = Number(q.get("fps") ?? (set === "squats" ? 5 : 30));
 const log = (s: string) => { document.getElementById("log")!.textContent += `\n${s}`; };
-type Out = { model: string; set: string; loadMs: number; backend: string; frames: { inferMs: number; pts: number[][] | null }[]; heapMB?: number; error?: string };
+type Out = { model: string; set: string; loadMs: number; backend: string; frames: { inferMs: number; pts: number[][] | null; world?: number[][] }[]; heapMB?: number; error?: string };
 const w = window as unknown as { __bench?: Out };
 
 async function frame(i: number): Promise<ImageBitmap> {
@@ -28,7 +28,29 @@ async function frame(i: number): Promise<ImageBitmap> {
 async function main() {
   const out: Out = { model, set, loadMs: 0, backend: "", frames: [] };
   try {
-    if (model.startsWith("mp-")) {
+    if (model.startsWith("bp-")) {
+      // BlazePose through Google's TF.js pipeline (@tensorflow-models/pose-detection), local model files.
+      const tf = await import("@tensorflow/tfjs-core");
+      const wasm = await import("@tensorflow/tfjs-backend-wasm");
+      wasm.setWasmPaths("/tfjs/wasm/");
+      await tf.setBackend("wasm"); await tf.ready();
+      const pd = await import("@tensorflow-models/pose-detection");
+      const t0 = performance.now();
+      const kind = model.slice(3) as "full" | "heavy";
+      const det = await pd.createDetector(pd.SupportedModels.BlazePose, { runtime: "tfjs", modelType: kind, enableSmoothing: q.get("smooth") === "1",
+        detectorModelUrl: "/models/secondary/blazepose-detector.json", landmarkModelUrl: `/models/secondary/blazepose-${kind}.json` });
+      out.loadMs = performance.now() - t0; out.backend = "tfjs-wasm";
+      for (let i = 0; i < n; i++) {
+        const bmp = await frame(i);
+        const s = performance.now();
+        const poses = await det.estimatePoses(bmp, {}, Math.round(i * (1000 / fps)) * 1000);
+        const inferMs = performance.now() - s;
+        const p = poses[0];
+        out.frames.push({ inferMs, pts: p ? p.keypoints.map((k) => [k.x, k.y, k.score ?? 0]) : null });
+        bmp.close();
+      }
+      det.dispose();
+    } else if (model.startsWith("mp-")) {
       const t0 = performance.now();
       const delegate = (q.get("delegate") ?? "CPU") as "CPU" | "GPU";
       const fileset = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
@@ -43,7 +65,8 @@ async function main() {
         const r = lm.detectForVideo(bmp, Math.round(i * (1000 / fps)) + 1);
         const inferMs = performance.now() - s;
         const p = r.landmarks[0];
-        out.frames.push({ inferMs, pts: p ? p.map((k) => [k.x * bmp.width, k.y * bmp.height, k.visibility ?? 0]) : null });
+        const w = r.worldLandmarks[0];
+        out.frames.push({ inferMs, pts: p ? p.map((k) => [k.x * bmp.width, k.y * bmp.height, k.visibility ?? 0]) : null, ...(w ? { world: w.map((k) => [k.x, k.y, k.z, k.visibility ?? 0]) } : {}) });
         bmp.close();
       }
       lm.close();

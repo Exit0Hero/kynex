@@ -42,7 +42,7 @@ function jitter(a) { // 2nd difference of body joints, torso lengths (lower = st
   return q(v, 0.5);
 }
 const rows = [];
-const files = ["mp-lite-%s-CPU", "mp-full-%s-CPU", "movenet-lightning-%s-wasm", "movenet-thunder-%s-wasm", "movenet-lightning-%s-webgl", "movenet-lightning-%s-wasm-roi", "movenet-thunder-%s-wasm-roi"];
+const files = ["bp-full-%s-tfjs", "bp-heavy-%s-tfjs", "mp-lite-%s-CPU", "mp-full-%s-CPU", "movenet-lightning-%s-wasm", "movenet-thunder-%s-wasm", "movenet-lightning-%s-webgl", "movenet-lightning-%s-wasm-roi", "movenet-thunder-%s-wasm-roi"];
 for (const set of ["squats", "pose1"]) {
   const mpFull = load(`mp-full-${set}-CPU.json`);
   for (const f of files) {
@@ -53,7 +53,7 @@ for (const set of ["squats", "pose1"]) {
     const t = r.frames.map((x) => x.inferMs).filter(Number.isFinite);
     const detected = a.filter(Boolean).length / a.length;
     const lowScore = a.filter(Boolean).flatMap((p) => BODY.map((k) => p[k][2] ?? 0)).filter((s) => !(s >= 0.5)).length / (a.filter(Boolean).length * BODY.length || 1);
-    rows.push(`| ${set} | ${r.model}${f.endsWith("-roi") ? " (person crop)" : ""} | ${r.backend} | ${(detected * 100).toFixed(0)}% | ${(lowScore * 100).toFixed(1)}% | ${g.med.toFixed(3)} / ${g.p95.toFixed(3)} (${g.pxP95.toFixed(0)} px p95, max ${g.pxMax.toFixed(0)}) | ${(g.gross * 100).toFixed(1)}% | ${m ? `${m.med.toFixed(3)} / ${m.p95.toFixed(3)}` : "–"} | ${jitter(a).toFixed(3)} | ${q(t, 0.5).toFixed(1)} / ${q(t, 0.95).toFixed(1)} | ${r.loadMs.toFixed(0)} | ${Number.isFinite(r.rssMB) ? (r.rssMB - r.rssBeforeMB).toFixed(0) : "–"} |`);
+    rows.push(`| ${set} | ${r.model.startsWith("bp-") ? `BlazePose ${r.model.slice(3)} (TF.js conversion)` : r.model}${f.endsWith("-roi") ? " (person crop)" : ""} | ${r.backend} | ${(detected * 100).toFixed(0)}% | ${(lowScore * 100).toFixed(1)}% | ${g.med.toFixed(3)} / ${g.p95.toFixed(3)} (${g.pxP95.toFixed(0)} px p95, max ${g.pxMax.toFixed(0)}) | ${(g.gross * 100).toFixed(1)}% | ${m ? `${m.med.toFixed(3)} / ${m.p95.toFixed(3)}` : "–"} | ${jitter(a).toFixed(3)} | ${q(t, 0.5).toFixed(1)} / ${q(t, 0.95).toFixed(1)} | ${r.loadMs.toFixed(0)} | ${Number.isFinite(r.rssMB) ? (r.rssMB - r.rssBeforeMB).toFixed(0) : "–"} |`);
   }
 }
 const md = [

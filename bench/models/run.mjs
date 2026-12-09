@@ -33,7 +33,7 @@ for (const r of runs) {
     const pid = process.pid; // Chrome runs as a child of this Node process
     const page = await browser.newPage();
     const rssBefore = pid ? rss(pid) : NaN;
-    const q = (model.startsWith("mp-") ? `delegate=${opt}` : `backend=${opt}`) + (roi ? "&roi=primary" : "");
+    const q = (model.startsWith("mp-") ? `delegate=${opt}` : model.startsWith("bp-") ? "b=tfjs" : `backend=${opt}`) + (roi ? "&roi=primary" : "");
     await page.goto(`${base}/dev/model-bench.html?model=${model}&set=${set}&n=${n}&${q}`);
     await page.waitForFunction(() => window.__bench, null, { timeout: 600000, polling: 500 });
     const res = await page.evaluate(() => window.__bench);
