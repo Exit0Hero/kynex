@@ -52,6 +52,17 @@ export interface Budgets {
 /** Engineering defaults (not tuned): budget pressure suspends secondaries before the primary target (p95 <= 150 ms). */
 export const DEFAULT_BUDGETS: Budgets = { primaryCostMs: 45, frameGapMs: 100, secondaryMs: 300, memoryMB: 64, fpsDrop: 0.15 };
 export const MIN_INTERVAL_MS = 800;
+/**
+ * Phase 4 (P4.8) relative budgets (opts.relative): instead of fixed primary-cost / frame-gap limits, the primary is
+ * protected relative to ITS OWN baseline on this device, measured over the first RELATIVE_BASELINE_MS before any
+ * secondary dispatch: dispatch only while primary cost p95 <= baseline x (1 + RELATIVE_SLACK) and frame-gap p95 <=
+ * baseline x (1 + RELATIVE_SLACK), never above the hard ceilings (a primary slower than these gets no verification at
+ * all), and the secondary's share of wall time over the last 10 s stays <= SECONDARY_DUTY.
+ */
+export const RELATIVE_BASELINE_MS = 3000;
+export const RELATIVE_SLACK = 0.25;
+export const RELATIVE_CEILING = { primaryCostMs: 120, frameGapMs: 160 } as const;
+export const SECONDARY_DUTY = 0.1;
 export const LOW_CONF = 0.65;
 export const LOW_CONF_MS = 200;
 export const ANATOMY_MS = 500;
@@ -89,6 +100,10 @@ export class AdaptiveOrchestrator {
   private readonly budgets: Budgets;
   private readonly audit: boolean;
   private readonly auditIntervalMs: number;
+  private readonly relative: boolean;
+  private relBase: { cost: number; gap: number } | null = null;
+  private relStart: number | null = null;
+  private secondaryLog: [number, number][] = [];
   private readonly state = new Map<SecondaryKind, ModelState>();
   private readonly strikes = new Map<SecondaryKind, number>();
   private readonly lastUsed = new Map<SecondaryKind, number>();
@@ -110,7 +125,8 @@ export class AdaptiveOrchestrator {
   suspendReason: string | null = null;
   readonly dispatches: Record<Trigger, number> = { "low-confidence": 0, anatomy: 0, distal: 0, audit: 0 };
 
-  constructor(enabled: Iterable<SecondaryKind>, need: ExerciseNeed, opts: { budgets?: Partial<Budgets>; audit?: boolean; auditIntervalMs?: number } = {}) {
+  constructor(enabled: Iterable<SecondaryKind>, need: ExerciseNeed, opts: { budgets?: Partial<Budgets>; audit?: boolean; auditIntervalMs?: number; relative?: boolean } = {}) {
+    this.relative = opts.relative ?? false;
     for (const k of enabled) this.state.set(k, "available");
     this.need = need;
     this.budgets = { ...DEFAULT_BUDGETS, ...opts.budgets };
@@ -125,6 +141,9 @@ export class AdaptiveOrchestrator {
 
   modelState(kind: SecondaryKind): ModelState | undefined { return this.state.get(kind); }
 
+  /** Relative-budget baseline (P4.8), when measured. */
+  relativeBaseline(): { cost: number; gap: number } | null { return this.relBase; }
+
   observePrimary(o: PrimaryObservation): void {
     if (!Number.isFinite(o.t)) return;
     if (this.lastT !== null && o.t > this.lastT) {
@@ -137,6 +156,11 @@ export class AdaptiveOrchestrator {
     while (this.frameTimes.length && this.frameTimes[0]! < o.t - 10000) this.frameTimes.shift();
     // Baseline frame rate: the first full 10 s of the session.
     if (this.baselineFps === null && this.frameTimes.length > 1 && o.t - this.frameTimes[0]! >= 9900) this.baselineFps = this.fps();
+    if (this.relative && !this.relBase) {
+      this.relStart ??= o.t;
+      if (o.t - this.relStart >= RELATIVE_BASELINE_MS && this.costs.length >= WARM_FRAMES && this.gaps.length >= WARM_FRAMES)
+        this.relBase = { cost: p95(this.costs), gap: p95(this.gaps) };
+    }
     if (o.anatomyFlag) this.lastAnatomy = o.t;
     const vis = o.visibility;
     const low = !vis || this.need.requiredJoints.some((j) => !((vis[j] ?? 0) >= LOW_CONF));
@@ -156,7 +180,17 @@ export class AdaptiveOrchestrator {
     // No dispatch before the budgets can be judged: at least WARM_FRAMES primary frames observed.
     if (this.costs.length < WARM_FRAMES || this.gaps.length < WARM_FRAMES) return false;
     let reason: string | null = null;
-    if (p95(this.costs) > this.budgets.primaryCostMs) reason = `primary cost p95 ${p95(this.costs).toFixed(0)} ms`;
+    if (this.relative) {
+      if (!this.relBase) return false; // baseline not measured yet: no dispatch
+      const costLimit = Math.min(this.relBase.cost * (1 + RELATIVE_SLACK), RELATIVE_CEILING.primaryCostMs);
+      const gapLimit = Math.min(this.relBase.gap * (1 + RELATIVE_SLACK), RELATIVE_CEILING.frameGapMs);
+      while (this.secondaryLog.length && this.secondaryLog[0]![0] < t - 10000) this.secondaryLog.shift();
+      const duty = this.secondaryLog.reduce((a, [, ms]) => a + ms, 0) / 10000;
+      if (this.relBase.cost > RELATIVE_CEILING.primaryCostMs || this.relBase.gap > RELATIVE_CEILING.frameGapMs) reason = `device too slow (baseline ${this.relBase.cost.toFixed(0)} ms / ${this.relBase.gap.toFixed(0)} ms)`;
+      else if (p95(this.costs) > costLimit) reason = `primary cost p95 ${p95(this.costs).toFixed(0)} > ${costLimit.toFixed(0)} ms (baseline +${RELATIVE_SLACK * 100}%)`;
+      else if (p95(this.gaps) > gapLimit) reason = `frame gap p95 ${p95(this.gaps).toFixed(0)} > ${gapLimit.toFixed(0)} ms (baseline +${RELATIVE_SLACK * 100}%)`;
+      else if (duty > SECONDARY_DUTY) { this.suspendReason = `secondary duty ${(duty * 100).toFixed(0)}%`; return false; } // wait, no back-off
+    } else if (p95(this.costs) > this.budgets.primaryCostMs) reason = `primary cost p95 ${p95(this.costs).toFixed(0)} ms`;
     else if (p95(this.gaps) > this.budgets.frameGapMs) reason = `frame gap p95 ${p95(this.gaps).toFixed(0)} ms`;
     else if (this.baselineFps && this.frameTimes.length > 1 && t - this.frameTimes[0]! >= 9900 && this.fps() < (1 - this.budgets.fpsDrop) * this.baselineFps)
       reason = `frame rate ${this.fps().toFixed(1)} < ${((1 - this.budgets.fpsDrop) * this.baselineFps).toFixed(1)} fps`;
@@ -241,8 +275,9 @@ export class AdaptiveOrchestrator {
   }
 
   /** A result arrived. `compared`/`disputed` from arbitration (joints compared / joints it disputed). */
-  completed(kind: SecondaryKind, inferMs: number, verdict?: { compared: number; disputed: number }): void {
+  completed(kind: SecondaryKind, inferMs: number, verdict?: { compared: number; disputed: number }, t?: number): void {
     if (this.inFlight === kind) this.inFlight = null;
+    if (t !== undefined && inferMs > 0) this.secondaryLog.push([t, inferMs]);
     if (this.state.get(kind) === "loading") this.state.set(kind, "loaded");
     if (inferMs > this.budgets.secondaryMs) {
       const s = (this.strikes.get(kind) ?? 0) + 1;

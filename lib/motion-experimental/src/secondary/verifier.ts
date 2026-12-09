@@ -29,6 +29,8 @@ export interface VerifierOptions {
   budgets?: Partial<Budgets>;
   audit?: boolean;
   auditIntervalMs?: number;
+  /** P4.8: budgets relative to this device's own primary baseline (see orchestrator RELATIVE_*). */
+  relative?: boolean;
   /** P4.3: leave-one-out subject matching, so shoulder and hip errors can be judged (arbitration judgeRobust). */
   robustIdentity?: boolean;
 }
@@ -53,7 +55,7 @@ export class SecondaryVerifier {
     this.client = client;
     this.budgets = { ...DEFAULT_BUDGETS, ...opts.budgets };
     this.robust = opts.robustIdentity ?? false;
-    this.orchestrator = new AdaptiveOrchestrator(opts.kinds.filter((k) => MOVENET.includes(k)), opts.need, { budgets: this.budgets, audit: opts.audit ?? false, ...(opts.auditIntervalMs ? { auditIntervalMs: opts.auditIntervalMs } : {}) });
+    this.orchestrator = new AdaptiveOrchestrator(opts.kinds.filter((k) => MOVENET.includes(k)), opts.need, { budgets: this.budgets, audit: opts.audit ?? false, relative: opts.relative ?? false, ...(opts.auditIntervalMs ? { auditIntervalMs: opts.auditIntervalMs } : {}) });
   }
 
   /** True when a dispatch could happen on the next frame (so the caller keeps that frame's image ready). */
@@ -136,7 +138,7 @@ export class SecondaryVerifier {
         this.stats.inferMs.push(res.inferMs);
         if (this.stats.inferMs.length > 200) this.stats.inferMs.shift();
         this.stats.statuses[judged.status] = (this.stats.statuses[judged.status] ?? 0) + 1;
-        this.orchestrator.completed(d.kind, res.inferMs, { compared: judged.compared, disputed: judged.disputed });
+        this.orchestrator.completed(d.kind, res.inferMs, { compared: judged.compared, disputed: judged.disputed }, source.t);
         this.pendingEvents.push({ type: "result", detail: { kind: d.kind, inferMs: Math.round(res.inferMs), status: judged.status, compared: judged.compared, disputed: judged.disputed } });
       } else if (res.status === "timeout") {
         this.stats.timeouts++;
@@ -157,7 +159,8 @@ export class SecondaryVerifier {
   summary(): Record<string, unknown> {
     const ms = [...this.stats.inferMs].sort((a, b) => a - b);
     return { ...this.stats, inferMs: undefined, inferMedMs: ms[Math.floor(ms.length / 2)] ?? null, inferP95Ms: ms[Math.floor(ms.length * 0.95)] ?? null,
-      client: { ...this.client.stats, backend: this.client.backend, loadMs: this.client.loadMs }, triggers: { ...this.orchestrator.dispatches }, suspended: this.orchestrator.suspendReason };
+      client: { ...this.client.stats, backend: this.client.backend, loadMs: this.client.loadMs }, triggers: { ...this.orchestrator.dispatches }, suspended: this.orchestrator.suspendReason,
+      relativeBaseline: this.orchestrator.relativeBaseline() };
   }
 
   /** Ends the session: no further dispatches; the client (worker, models) is released. */

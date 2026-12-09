@@ -19,6 +19,9 @@ const ctx = self as unknown as { onmessage: ((e: MessageEvent<ToSecondary>) => v
 const models = new Map<Kind, GraphModel>();
 let backendReady: Promise<string> | null = null;
 let canvas: OffscreenCanvas | null = null;
+/** TEST ONLY: injected fault from the load message (development builds pass it; see secondary-worker.ts). */
+let fault: { crashAfter?: number; delayMs?: number; failLoad?: boolean } = {};
+let served = 0;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function initBackend(base: string, prefer?: string): Promise<string> {
@@ -66,7 +69,9 @@ ctx.onmessage = async (e) => {
   if (m.type === "unload") { models.get(m.kind as Kind)?.dispose(); models.delete(m.kind as Kind); return; }
   if (m.type === "load") {
     const kind = m.kind as Kind;
+    if (m.fault) fault = m.fault.startsWith("crash-after:") ? { crashAfter: Number(m.fault.slice(12)) } : m.fault.startsWith("delay:") ? { delayMs: Number(m.fault.slice(6)) } : m.fault === "fail-load" ? { failLoad: true } : {};
     try {
+      if (fault.failLoad) throw new Error("injected load failure (test)");
       if (!(kind in SIZE)) throw new Error(`unsupported secondary model ${m.kind}`);
       const t0 = performance.now();
       backendReady ??= initBackend(m.base, m.backend);
@@ -94,6 +99,10 @@ ctx.onmessage = async (e) => {
     if (!model) throw new Error("secondary model not loaded");
     const t0 = performance.now();
     const r = run(model, image, SIZE[m.kind as Kind], m.roi);
+    served++;
+    // Killed worker (e.g. out of memory): it stops answering; the client's hard limit must recover (terminate + reload).
+    if (fault.crashAfter !== undefined && served > fault.crashAfter) { self.close(); return; }
+    if (fault.delayMs) await new Promise((res) => setTimeout(res, fault.delayMs));
     ctx.postMessage({ type: "result", kind: m.kind, id: m.id, session: m.session, t: m.t, inferMs: performance.now() - t0, ...r, ...(m.roi ? { roi: m.roi } : {}) }, [r.keypoints.buffer]);
   } catch (err) {
     ctx.postMessage({ type: "infer-error", kind: m.kind, id: m.id, session: m.session, message: message(err) });

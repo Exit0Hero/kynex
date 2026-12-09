@@ -122,3 +122,43 @@ test("distal needs run at a low rate with a model that provides them", () => {
   assert.ok(all.length >= 2 && all.length <= 3, String(all.length));
   assert.ok(all.every((d) => d.kind === "rtmw" && d.trigger === "distal"));
 });
+
+// ---- Phase 4 (P4.8): relative budgets ----
+import { AdaptiveOrchestrator as Orch, RELATIVE_BASELINE_MS } from "../src/secondary/orchestrator.ts";
+const visAll = Array.from({ length: 33 }, () => 0.95);
+function feedRel(o: InstanceType<typeof Orch>, from: number, to: number, cost: number, gap: number, anatomy = false) {
+  for (let t = from; t < to; t += gap) o.observePrimary({ t, costMs: cost, visibility: visAll, anatomyFlag: anatomy });
+  return to;
+}
+test("relative budgets: a slow but steady device (70 ms primary) may verify; the fixed budget never would", () => {
+  const rel = new Orch(["movenet-lightning"], { requiredJoints: [25] }, { relative: true });
+  const abs = new Orch(["movenet-lightning"], { requiredJoints: [25] });
+  let t = feedRel(rel, 0, RELATIVE_BASELINE_MS + 200, 70, 75);
+  feedRel(abs, 0, RELATIVE_BASELINE_MS + 200, 70, 75);
+  t = feedRel(rel, t, t + 300, 70, 75, true); feedRel(abs, t - 300, t, 70, 75, true);
+  assert.ok(rel.decide(t), "relative: dispatch");
+  assert.equal(abs.decide(t), null, "fixed 45 ms budget: suspended");
+  assert.ok(rel.relativeBaseline()!.cost >= 70);
+});
+test("relative budgets: no dispatch before the baseline; suspension when the primary degrades > 25%", () => {
+  const o = new Orch(["movenet-lightning"], { requiredJoints: [25] }, { relative: true });
+  let t = feedRel(o, 0, 1500, 40, 50, true);
+  assert.equal(o.decide(t), null, "baseline not measured yet");
+  t = feedRel(o, t, RELATIVE_BASELINE_MS + 500, 40, 50, true);
+  t = feedRel(o, t, t + 2000, 60, 50, true); // primary now 50% slower than its baseline
+  assert.equal(o.decide(t), null);
+  assert.match(o.suspendReason ?? "", /primary cost/);
+});
+test("relative budgets: hard ceiling (device too slow) and the 10% secondary duty cap", () => {
+  const slow = new Orch(["movenet-lightning"], { requiredJoints: [25] }, { relative: true });
+  let t = feedRel(slow, 0, RELATIVE_BASELINE_MS + 500, 130, 140, true);
+  assert.equal(slow.decide(t), null);
+  assert.match(slow.suspendReason ?? "", /too slow/);
+  const o = new Orch(["movenet-lightning"], { requiredJoints: [25] }, { relative: true });
+  t = feedRel(o, 0, RELATIVE_BASELINE_MS + 500, 40, 50, true);
+  const d = o.decide(t)!; assert.ok(d);
+  o.completed(d.kind, 1200, { compared: 10, disputed: 0 }, t); // 1.2 s of secondary work in 10 s = 12%
+  t = feedRel(o, t, t + 1000, 40, 50, true);
+  assert.equal(o.decide(t), null);
+  assert.match(o.suspendReason ?? "", /duty/);
+});

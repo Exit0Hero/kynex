@@ -74,6 +74,12 @@ export interface CameraSwitches {
   /** Low-rate audit verification (every 10 s) even without a trigger. */
   secondaryAudit: boolean;
   /**
+   * Phase 4 (P4.8): secondary budgets relative to this device's own primary baseline (primary cost and frame gap may
+   * not degrade by more than 25%, secondary <= 10% of wall time, hard ceilings 120 / 160 ms) instead of the fixed
+   * 45 / 100 ms limits that switch verification off on slower devices. Off by default.
+   */
+  secondaryRelativeBudgets: boolean;
+  /**
    * Phase 4 (P4.3): leave-one-out subject matching in secondary arbitration (3 of 4 torso anchors incl. a shoulder and a
    * hip), so a misplaced shoulder or hip can be disputed instead of making the whole check "no subject". Off by default.
    */
@@ -99,6 +105,7 @@ export const SWITCH_KEYS = [
   "secondaryLightning",
   "secondaryThunder",
   "secondaryAudit",
+  "secondaryRelativeBudgets",
   "secondaryRobustIdentity",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
@@ -121,6 +128,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryLightning: false,
   secondaryThunder: false,
   secondaryAudit: false,
+  secondaryRelativeBudgets: false,
   secondaryRobustIdentity: false,
 });
 
@@ -143,6 +151,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryLightning: false,
   secondaryThunder: false,
   secondaryAudit: false,
+  secondaryRelativeBudgets: false,
   secondaryRobustIdentity: false,
 });
 
@@ -201,6 +210,7 @@ export function switchesLabel(s: CameraSwitches): string {
     secondaryLightning: "SL",
     secondaryThunder: "ST",
     secondaryAudit: "SA",
+    secondaryRelativeBudgets: "SR",
     secondaryRobustIdentity: "SI",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
