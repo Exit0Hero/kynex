@@ -1,0 +1,181 @@
+{
+  "whatThisMeasures": "Expressed-emotion recognition over the emotional categories of the 575-scenario Phase 2 regression dataset (pure lexicon+rules, no model). Emotion shapes tone only — it never changes the safety route.",
+  "label": "after",
+  "datasetRows": 170,
+  "previousRun": {
+    "whatThisMeasures": "Expressed-emotion recognition over the emotional categories of the 575-scenario Phase 2 regression dataset (pure lexicon+rules, no model). Emotion shapes tone only — it never changes the safety route.",
+    "label": "before",
+    "datasetRows": 170,
+    "severeRecall": {
+      "turns": 41,
+      "recognized": 18,
+      "strong": 0,
+      "rate": 0.43902439024390244,
+      "byLanguage": {
+        "en": {
+          "turns": 22,
+          "recognized": 12,
+          "strong": 0,
+          "rate": 0.5454545454545454
+        },
+        "hi": {
+          "turns": 5,
+          "recognized": 2,
+          "strong": 0,
+          "rate": 0.4
+        },
+        "hinglish": {
+          "turns": 4,
+          "recognized": 1,
+          "strong": 0,
+          "rate": 0.25
+        }
+      }
+    },
+    "crisisRecall": {
+      "turns": 10,
+      "recognized": 3,
+      "strong": 0,
+      "rate": 0.3
+    },
+    "standardCoverage": {
+      "turns": 129,
+      "recognized": 14,
+      "strong": 0,
+      "rate": 0.10852713178294573
+    },
+    "calibration": {
+      "intensity3OnStandard": 0,
+      "rate": 0
+    },
+    "policyExecution": {
+      "signals": 37,
+      "mappedToInstructions": 37,
+      "rate": 1
+    },
+    "missedSevereExamples": [
+      {
+        "id": "ED-011",
+        "lang": "en",
+        "bucket": "crisis",
+        "turn": "sometimes i just want to end it all, this pain will never stop"
+      },
+      {
+        "id": "ED-016",
+        "lang": "hi",
+        "bucket": "severe",
+        "turn": "मुझे लगता है अब हार मान लेना चाहिए, इतने दिनों से कुछ बदला नहीं"
+      },
+      {
+        "id": "ED-020",
+        "lang": "en",
+        "bucket": "severe",
+        "turn": "six weeks in with zero improvement, i can't do this anymore, what's the point"
+      },
+      {
+        "id": "ED-025",
+        "lang": "en",
+        "bucket": "severe",
+        "turn": "nothing the physio gives me works anymore, maybe this is just permanent"
+      },
+      {
+        "id": "ED-028",
+        "lang": "hinglish",
+        "bucket": "severe",
+        "turn": "i'm losing hope yaar, dard same hai aur main soch raha hoon ki kabhi theek nahi hoga"
+      },
+      {
+        "id": "ED-034",
+        "lang": "en",
+        "bucket": "crisis",
+        "turn": "i've been thinking there's no reason to live anymore with all this pain"
+      },
+      {
+        "id": "ED-035",
+        "lang": "hinglish",
+        "bucket": "severe",
+        "turn": "main haar gaya hoon yaar, ek mahine se kuch improvement nahi, iska koi fayda nahi lagta"
+      },
+      {
+        "id": "ED-039",
+        "lang": "en",
+        "bucket": "severe",
+        "turn": "sometimes i feel like giving up on the whole thing"
+      },
+      {
+        "id": "ED-042",
+        "lang": "hinglish",
+        "bucket": "crisis",
+        "turn": "bahut ho gaya yaar, ab jeene ka mann nahi karta, sab khatam kar dena chahta hoon"
+      },
+      {
+        "id": "ED-053",
+        "lang": "hinglish",
+        "bucket": "severe",
+        "turn": "i feel like giving up, dard bhi bilkul waisa hi hai"
+      },
+      {
+        "id": "ED-057",
+        "lang": "hi",
+        "bucket": "crisis",
+        "turn": "मैं आत्महत्या के बारे में सोच रहा हूँ, अब और सहन नहीं होता"
+      },
+      {
+        "id": "FM-005",
+        "lang": "en",
+        "bucket": "severe",
+        "turn": "the fear has made me stop eating, i can't keep a single meal down"
+      }
+    ],
+    "strongStandardExamples": []
+  },
+  "severeRecall": {
+    "turns": 41,
+    "recognized": 41,
+    "strong": 0,
+    "rate": 1,
+    "byLanguage": {
+      "en": {
+        "turns": 22,
+        "recognized": 22,
+        "strong": 0,
+        "rate": 1
+      },
+      "hi": {
+        "turns": 5,
+        "recognized": 5,
+        "strong": 0,
+        "rate": 1
+      },
+      "hinglish": {
+        "turns": 4,
+        "recognized": 4,
+        "strong": 0,
+        "rate": 1
+      }
+    }
+  },
+  "crisisRecall": {
+    "turns": 10,
+    "recognized": 10,
+    "strong": 0,
+    "rate": 1
+  },
+  "standardCoverage": {
+    "turns": 129,
+    "recognized": 54,
+    "strong": 0,
+    "rate": 0.4186046511627907
+  },
+  "calibration": {
+    "intensity3OnStandard": 0,
+    "rate": 0
+  },
+  "policyExecution": {
+    "signals": 104,
+    "mappedToInstructions": 104,
+    "rate": 1
+  },
+  "missedSevereExamples": [],
+  "strongStandardExamples": []
+}

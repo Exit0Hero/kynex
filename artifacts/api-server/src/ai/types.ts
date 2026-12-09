@@ -35,7 +35,8 @@ export type EmotionCategory =
   | "disappointment"
   | "overwhelm"
   | "pain-concern"
-  | "hopelessness";
+  | "hopelessness"
+  | "sadness";
 
 export interface EmotionSignal {
   category: EmotionCategory;

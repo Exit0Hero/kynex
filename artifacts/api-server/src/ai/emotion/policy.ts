@@ -38,6 +38,9 @@ const CATEGORY_GUIDANCE: Record<EmotionSignal["category"], { en: string; hi?: st
   hopelessness: {
     en: "The patient sounds hopeless. Respond with warmth and take it seriously; mention that their care team can help and that a counsellor can be requested through the clinic. If self-harm is implied at any point, the safety rules take priority.",
   },
+  sadness: {
+    en: "The patient is sad or lonely around their recovery — grief over lost function, feeling alone in this. Acknowledge the feeling in one sentence, keep company through the message, and offer one small realistic action or a way to stay connected with the care team. Do not cheerlead, rush them, or spin a silver lining.",
+  },
 };
 
 /** Build the policy for one message. Empty instructions mean "no adaptation needed". */
