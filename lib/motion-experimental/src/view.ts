@@ -34,7 +34,12 @@ export interface ViewEstimate {
 const seen = (f: PoseFrame, i: number) => { const p = f.image[i]; return !!p && Number.isFinite(p.x) && (p.visibility ?? 1) >= VIS; };
 
 /** Instantaneous view for one frame (no hysteresis). */
-export function viewOf(f: PoseFrame): Omit<ViewEstimate, "view"> & { raw: Exclude<View, "changing"> } {
+/** P5.2: dead band (degrees) around the class boundaries, biased toward the currently committed view. */
+export const VIEW_DEAD_BAND = 8;
+/** P5.2: a change must persist for VIEW_HOLD_MS AND at least this many frames (low frame rates). */
+export const VIEW_HOLD_FRAMES = 3;
+
+export function viewOf(f: PoseFrame, current?: Exclude<View, "changing"> | null): Omit<ViewEstimate, "view"> & { raw: Exclude<View, "changing"> } {
   const ax = f.aspect || 1;
   const anchors = [11, 12, 23, 24].every((i) => seen(f, i));
   if (!anchors) return { raw: "uncertain", confidence: 0, turnDeg: null, widthRatio: null, rollDeg: null, mirroredSuspected: false };
@@ -55,7 +60,11 @@ export function viewOf(f: PoseFrame): Omit<ViewEstimate, "view"> & { raw: Exclud
   const faceSeen = face >= 2;
   const mirroredSuspected = t < FRONT_MAX && orderRear && faceSeen;
   const rear = t < SIDE_MIN && !faceSeen && [0, 2, 5].every((i) => (f.image[i]?.visibility ?? 0) < 0.3);
-  const raw: ViewEstimate["view"] = rear ? "rear" : t < FRONT_MAX ? "front" : t > SIDE_MIN ? "side" : "diagonal";
+  // Boundaries move away from the committed view by the dead band (hysteresis in angle).
+  const db = current ? VIEW_DEAD_BAND : 0;
+  const frontMax = FRONT_MAX + (current === "front" ? db : current === "diagonal" ? -db : 0);
+  const sideMin = SIDE_MIN + (current === "side" ? -db : current === "diagonal" ? db : 0);
+  const raw: ViewEstimate["view"] = rear ? "rear" : t < frontMax ? "front" : t > sideMin ? "side" : "diagonal";
   const margin = raw === "front" ? FRONT_MAX - t : raw === "side" ? t - SIDE_MIN : Math.min(t - FRONT_MAX, SIDE_MIN - t);
   const disagree = turn !== null && turnFromWidth !== null ? Math.abs(turn - turnFromWidth) : 0;
   const confidence = Math.max(0, Math.min(1, margin / 15)) * Math.max(0.25, 1 - disagree / 60);
@@ -64,16 +73,20 @@ export function viewOf(f: PoseFrame): Omit<ViewEstimate, "view"> & { raw: Exclud
 
 export class ViewTracker {
   private current: Exclude<View, "changing"> | null = null;
-  private candidate: { view: Exclude<View, "changing">; since: number } | null = null;
+  private candidate: { view: Exclude<View, "changing">; since: number; frames: number } | null = null;
+  private readonly stable: boolean;
+  /** stable (P5.2): dead band + frame-count persistence; false = the Phase 4 behaviour. */
+  constructor(opts: { stable?: boolean } = {}) { this.stable = opts.stable ?? false; }
   /** Diagnostics: committed view changes. */
   changes = 0;
 
   update(f: PoseFrame): ViewEstimate {
-    const v = viewOf(f);
+    const v = viewOf(f, this.stable ? this.current : null);
     if (this.current === null) { this.current = v.raw; return { ...v, view: v.raw }; }
     if (v.raw === this.current) { this.candidate = null; return { ...v, view: this.current }; }
-    if (!this.candidate || this.candidate.view !== v.raw) this.candidate = { view: v.raw, since: f.t };
-    if (f.t - this.candidate.since >= VIEW_HOLD_MS) { this.current = v.raw; this.candidate = null; this.changes++; return { ...v, view: this.current }; }
+    if (!this.candidate || this.candidate.view !== v.raw) this.candidate = { view: v.raw, since: f.t, frames: 0 };
+    this.candidate.frames++;
+    if (f.t - this.candidate.since >= VIEW_HOLD_MS && (!this.stable || this.candidate.frames >= VIEW_HOLD_FRAMES)) { this.current = v.raw; this.candidate = null; this.changes++; return { ...v, view: this.current }; }
     return { ...v, view: "changing", confidence: Math.min(v.confidence, 0.3) };
   }
 }

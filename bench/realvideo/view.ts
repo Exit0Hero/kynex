@@ -11,12 +11,12 @@ import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rows: string[] = [];
-for (const [set, W, H, fps] of [["pose1", 576, 576, 30], ["squats", 720, 1280, 5]] as const) for (const m of ["mp-full", "mp-lite"]) {
+for (const stable of [false, true]) for (const [set, W, H, fps] of [["pose1", 576, 576, 30], ["squats", 720, 1280, 5]] as const) for (const m of ["mp-full", "mp-lite"]) {
   const p = join(here, "..", "out", "models", `${m}-${set}-CPU.json`);
   if (!existsSync(p)) continue;
   const res = JSON.parse(readFileSync(p, "utf8")) as { frames: { pts: number[][] | null; world?: number[][] }[] };
   if (!res.frames.some((f) => f.world)) { rows.push(`| ${set} | ${m} | no world landmarks in this run | | | | |`); continue; }
-  const tr = new ViewTracker();
+  const tr = new ViewTracker({ stable });
   const dist: Record<string, number> = {}; let rawChanges = 0, prevRaw: string | null = null, conf = 0, n = 0, mirrored = 0;
   res.frames.forEach((f, k) => {
     if (!f.pts || !f.world) return;
@@ -28,7 +28,7 @@ for (const [set, W, H, fps] of [["pose1", 576, 576, 30], ["squats", 720, 1280, 5
     dist[e.view] = (dist[e.view] ?? 0) + 1; conf += e.confidence; n++; if (e.mirroredSuspected) mirrored++;
   });
   const min = (n / fps) / 60;
-  rows.push(`| ${set} (${fps} fps) | ${m} | ${Object.entries(dist).map(([k, v]) => `${k} ${(100 * v / n).toFixed(0)}%`).join(", ")} | ${(rawChanges / min).toFixed(0)} | ${(tr.changes / min).toFixed(0)} | ${(conf / n).toFixed(2)} | ${mirrored} |`);
+  rows.push(`| ${set} (${fps} fps) | ${m}${stable ? " P5 stable" : " P4"} | ${Object.entries(dist).map(([k, v]) => `${k} ${(100 * v / n).toFixed(0)}%`).join(", ")} | ${(rawChanges / min).toFixed(0)} | ${(tr.changes / min).toFixed(0)} | ${(conf / n).toFixed(2)} | ${mirrored} |`);
 }
 const md = ["# View layer on real development video (stability, not accuracy: no view annotation exists)", "",
   "| Clip | Stream | Committed view distribution | Raw class changes / min | Committed changes / min (500 ms hysteresis) | Mean confidence | Mirrored-source frames |", "|---|---|---|---|---|---|---|", ...rows].join("\n");
