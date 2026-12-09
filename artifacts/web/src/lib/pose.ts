@@ -140,7 +140,7 @@ export function useCamera(
         const experimental = engine?.choice === "experimental";
         // Each experimental change follows its own switch (camera-switches.ts); defaults equal the previous bundle.
         const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
-        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity() : null;
+        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold" }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
@@ -194,7 +194,7 @@ export function useCamera(
             return first && first.image.length && first.world.length ? first : null;
           }
           const selected = subject.select(candidates);
-          const state = selected ? "accepted" : candidates.length > 1 ? "ambiguous" : candidates.length === 0 ? "missing" : "withheld";
+          const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           lastSubjectState = state;
           return selected;

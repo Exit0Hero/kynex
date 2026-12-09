@@ -28,6 +28,11 @@ export interface CameraSwitches {
   workerInference: boolean;
   /** Use the camera's capture time as the frame clock where the browser gives one (implemented in a separate change). */
   captureTimestamps: boolean;
+  /**
+   * With two-person detection and subject continuity on: when a second person appears, keep the spatially continuous
+   * subject instead of withholding the frame (subject-continuity.ts, multiple: "continuity"). Off by default.
+   */
+  continuitySelection: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -39,6 +44,7 @@ export const SWITCH_KEYS = [
   "cameraFrameScheduling",
   "workerInference",
   "captureTimestamps",
+  "continuitySelection",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -50,6 +56,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   cameraFrameScheduling: false,
   workerInference: false,
   captureTimestamps: false,
+  continuitySelection: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -61,6 +68,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   cameraFrameScheduling: true,
   workerInference: true,
   captureTimestamps: false,
+  continuitySelection: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -97,7 +105,7 @@ export function savedOverrides(): Partial<CameraSwitches> {
   }
 }
 
-/** Short stable label for metadata and benchmark tables, e.g. "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0". */
+/** Short stable label for metadata and benchmark tables, e.g. "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0 CS0". */
 export function switchesLabel(s: CameraSwitches): string {
   const code: Record<keyof CameraSwitches, string> = {
     subjectContinuity: "SC",
@@ -108,6 +116,7 @@ export function switchesLabel(s: CameraSwitches): string {
     cameraFrameScheduling: "CF",
     workerInference: "WI",
     captureTimestamps: "CT",
+    continuitySelection: "CS",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }
