@@ -196,6 +196,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
         // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
         ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
+        // Camera switch measurementSideContinuity (test accounts, experimental engine only; off by default).
+        ...(routed && engine.switches.measurementSideContinuity ? ({ sideContinuity: true } as object) : {}),
       });
       coach.current = makeCoach();
       setStart.current = 0;

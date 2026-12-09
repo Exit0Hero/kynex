@@ -6,7 +6,7 @@ import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker }
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
-import { LimbSwapGuard, type LimbGroup } from "@kynex/motion-experimental";
+import { JointJumpGuard, LimbSwapGuard, type LimbGroup } from "@kynex/motion-experimental";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 
@@ -146,6 +146,7 @@ export function useCamera(
         const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold" }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
+        const jumpGuard = experimental && sw.jointJumpGuard ? new JointJumpGuard() : null;
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
         else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)((sw.repPeakRefinement ? { keepUnsmoothed: true } : {}) as never);
@@ -212,6 +213,11 @@ export function useCamera(
             const d = swapGuard.apply(intact);
             checked = d.frame;
             if (diagOn && d.swapped.length) diagEvent("limb-swap", d.swapped);
+          }
+          if (jumpGuard && checked) {
+            const j = jumpGuard.apply(checked);
+            checked = j.frame;
+            if (diagOn && j.jumped.length) diagEvent("joint-jump", j.jumped);
           }
           if (experimental && checked) {
             if (resetDisplay(previousMeasurement, checked)) smoother.current.reset();
