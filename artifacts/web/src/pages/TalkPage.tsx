@@ -7,12 +7,15 @@ import { VoiceMark } from "../components/VoiceMark.tsx";
 import { useLang } from "../lib/lang.ts";
 import { TalkAudio } from "../lib/talk/audio.ts";
 import { describe, TalkLine } from "../lib/talk/live.ts";
-import { answerText, byId, checkAnswer, nextUnanswered, QUESTIONS, type Answer, type Lang, type TalkQuestion } from "../lib/talk/questions.ts";
+import { casePicture } from "../lib/talk/case.ts";
+import { answerText, applicable, byId, checkAnswer, nextUnanswered, QUESTIONS, type Answer, type Answers, type Lang, type TalkQuestion } from "../lib/talk/questions.ts";
 
 /**
  * "Talk to Kynex" (voice trial, D-061 / D-065): Kynex asks each question aloud and the
  * patient answers by speaking, tapping or typing. Every answer lands in the same place
- * whichever way it was given.
+ * whichever way it was given. Answers are flexible: words that fit no choice are kept as
+ * "other", extra detail is kept in the patient's own words, and the summary ends with a
+ * plain "case picture" for the physio (fixed rules, not a diagnosis).
  *
  * Internal testing only. Answers stay on this screen: nothing is written to a patient record.
  */
@@ -26,7 +29,8 @@ export function TalkPage({ me }: { me: Me }) {
   const [lang, setLang] = useLang();
   const en = lang === "en";
   const [phase, setPhase] = useState<Phase>("intro");
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [answers, setAnswers] = useState<Answers>({});
+  const [notes, setNotes] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState(FIRST);
   const [speaking, setSpeaking] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
@@ -40,12 +44,15 @@ export function TalkPage({ me }: { me: Me }) {
   const audio = useRef<TalkAudio | null>(null);
   const line = useRef<TalkLine | null>(null);
   // The live line's callbacks need the latest values straight away, not after the next redraw.
-  const now = useRef({ answers: {} as Record<string, Answer>, currentId: FIRST, lang: lang as Lang, phase: "intro" as Phase, typed: false, newSaid: true, newHeard: true, drops: 0 });
+  const now = useRef({ answers: {} as Answers, notes: [] as string[], currentId: FIRST, lang: lang as Lang, phase: "intro" as Phase, typed: false, newSaid: true, newHeard: true, drops: 0 });
   now.current.lang = lang;
 
   const firstName = me.displayName.trim().split(/\s+/)[0] || undefined;
-  const total = QUESTIONS.length;
-  const answered = Object.keys(answers).length;
+  // Some questions are asked only after a certain answer, so the total can change as the patient answers.
+  const asked = applicable(answers);
+  const total = asked.length;
+  const answered = asked.filter((q) => answers[q.id]).length;
+  const age = ageFrom(me.dateOfBirth);
   const question = byId.get(currentId)!;
 
   useEffect(
@@ -90,8 +97,9 @@ export function TalkPage({ me }: { me: Me }) {
   /** Goes back one question and forgets its answer, so it is asked again. */
   function back(): TalkQuestion | undefined {
     const s = now.current;
-    const i = QUESTIONS.findIndex((q) => q.id === s.currentId);
-    const prev = QUESTIONS[i - 1];
+    const list = applicable(s.answers);
+    const i = list.findIndex((q) => q.id === s.currentId);
+    const prev = list[i - 1];
     if (!prev) return undefined;
     const rest = { ...s.answers };
     delete rest[prev.id];
@@ -105,7 +113,8 @@ export function TalkPage({ me }: { me: Me }) {
   /** What the voice service is told after each save: where things stand and what to ask next. */
   function whatNext(): Record<string, unknown> {
     const s = now.current;
-    const count = { answered: Object.keys(s.answers).length, total };
+    const list = applicable(s.answers);
+    const count = { answered: list.filter((q) => s.answers[q.id]).length, total: list.length };
     if (s.phase === "done") return { all_done: true, ...count };
     return { next_question: describe(byId.get(s.currentId)!, s.lang), ...count };
   }
@@ -117,6 +126,14 @@ export function TalkPage({ me }: { me: Me }) {
       const prev = back();
       return prev ? { question_to_ask_again: describe(prev, s.lang) } : { error: "This is already the first question.", ...whatNext() };
     }
+    if (name === "add_note") {
+      const text = typeof args.text === "string" ? args.text.trim().slice(0, 300) : "";
+      if (text) {
+        s.notes = [...s.notes, text];
+        setNotes(s.notes);
+      }
+      return { noted: true };
+    }
     if (name !== "save_answer" && name !== "skip_question") return { error: "Unknown request." };
     const q = byId.get(String(args.question_id ?? ""));
     if (!q) return { saved: false, error: "Unknown question_id. Use an id from the list.", ...whatNext() };
@@ -125,11 +142,11 @@ export function TalkPage({ me }: { me: Me }) {
       put(q, { skipped: true }, how);
       return { saved: true, skipped: true, ...whatNext() };
     }
-    const checked = checkAnswer(q, { choices: args.option_ids, number: args.number, text: args.text });
+    const checked = checkAnswer(q, { choices: args.option_ids, number: args.number, text: args.text, other: args.other_text, said: args.patient_words });
     if (!checked.ok) return { saved: false, error: checked.error, question: describe(q, s.lang) };
     // If the patient already gave this same answer on the screen, it stays recorded as a tap.
     const before = s.answers[q.id];
-    const same = before && !before.skipped && JSON.stringify({ c: before.choices, n: before.number, t: before.text }) === JSON.stringify({ c: checked.value.choices, n: checked.value.number, t: checked.value.text });
+    const same = before && !before.skipped && JSON.stringify([before.choices, before.number, before.text, before.other]) === JSON.stringify([checked.value.choices, checked.value.number, checked.value.text, checked.value.other]);
     if (same) return { saved: true, ...whatNext() };
     // Important answers are read back first: Kynex must say the patient agreed.
     if (q.confirm && args.patient_confirmed !== true) {
@@ -148,7 +165,7 @@ export function TalkPage({ me }: { me: Me }) {
     line.current?.tell(
       s.phase === "done"
         ? `The patient ${did} on the screen. That was the last question (all_done). Thank them in one sentence and stop.`
-        : `The patient ${did} on the screen. Acknowledge in two to four words, then ask: ${JSON.stringify(describe(byId.get(s.currentId)!, s.lang))}`,
+        : `The patient ${did} on the screen. Go straight on and ask: ${JSON.stringify(describe(byId.get(s.currentId)!, s.lang))}`,
     );
   }
 
@@ -197,8 +214,8 @@ export function TalkPage({ me }: { me: Me }) {
       const partOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
       opened.tell(
         first
-          ? `The patient has just opened the conversation. It is ${partOfDay}. Greet them warmly in one short sentence. In one more sentence say you have a few questions and they can answer by speaking, tapping or typing. Then ask the first question: ${ask}`
-          : `The line dropped for a moment and is back. Do not greet again. ${Object.keys(s.answers).length} of ${total} questions are answered. In a few words say you are back, then ask: ${ask}`,
+          ? `The patient has just opened the conversation. It is ${partOfDay}. Greet them warmly in one short sentence, then ask the first question, which is open: they should tell you about their problem in their own words. Do not explain how the app works. First question: ${ask}`
+          : `The line dropped for a moment and is back. Do not greet again. Carry on from where you were. In a few words say you are back, then ask: ${ask}`,
       );
     } catch (err) {
       setVoiceOn(false);
@@ -230,8 +247,9 @@ export function TalkPage({ me }: { me: Me }) {
     closeLine();
     audio.current?.stop();
     audio.current = null;
-    now.current = { ...now.current, answers: {}, currentId: FIRST, phase: "intro", typed: false, newSaid: true, newHeard: true, drops: 0 };
+    now.current = { ...now.current, answers: {}, notes: [], currentId: FIRST, phase: "intro", typed: false, newSaid: true, newHeard: true, drops: 0 };
     setAnswers({});
+    setNotes([]);
     setCurrentId(FIRST);
     setHeard("");
     setSaid("");
@@ -304,8 +322,8 @@ export function TalkPage({ me }: { me: Me }) {
         </div>
         <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
           {en
-            ? `Trial for the Kynex team: ${total} questions, about 5 minutes. Use a made-up patient. Answers are shown at the end and are not saved to any record.`
-            : `काइनेक्स टीम के लिए ट्रायल: ${total} सवाल, लगभग 5 मिनट। काल्पनिक मरीज़ के जवाब दें। जवाब आख़िर में दिखेंगे और किसी रिकॉर्ड में सेव नहीं होंगे।`}
+            ? `Trial for the Kynex team: about ${QUESTIONS.length} questions, fewer if you tell Kynex a lot at the start. Use a made-up patient. Answers are shown at the end and are not saved to any record.`
+            : `काइनेक्स टीम के लिए ट्रायल: लगभग ${QUESTIONS.length} सवाल; शुरू में ज़्यादा बताने पर कम। काल्पनिक मरीज़ के जवाब दें। जवाब आख़िर में दिखेंगे और किसी रिकॉर्ड में सेव नहीं होंगे।`}
         </p>
         <div className="flex-1 lg:flex-none" />
         <button type="button" onClick={() => void start()} disabled={phase === "starting"} className="btn-primary">
@@ -328,8 +346,22 @@ export function TalkPage({ me }: { me: Me }) {
             </p>
           </div>
         </div>
+        <section className="card flex flex-col gap-3 p-4">
+          <div>
+            <p className="eyebrow">{en ? "Case picture for the physio" : "फ़िज़ियो के लिए सार"}</p>
+            <p className="text-xs text-ink-faint">
+              {en ? "A summary of the answers by fixed rules. Not a diagnosis. Draft: to be confirmed by QI Spine's doctor." : "जवाबों का सार, तय नियमों से। यह निदान नहीं है। ड्राफ़्ट: QI Spine के डॉक्टर की पुष्टि बाक़ी।"}
+            </p>
+          </div>
+          {casePicture(answers, lang, age).map((l) => (
+            <div key={l.label} className={`rounded-2xl px-3.5 py-2.5 ${l.tone === "alert" ? "bg-bad-soft" : "bg-brand-50"}`}>
+              <span className={`block text-xs font-semibold ${l.tone === "alert" ? "text-bad" : "text-brand-700"}`}>{l.label}</span>
+              <span className="block text-[15px] font-semibold">{l.value}</span>
+            </div>
+          ))}
+        </section>
         <section className="card px-4 py-1">
-          {QUESTIONS.map((q) => {
+          {asked.map((q) => {
             const a = answers[q.id];
             return (
               <div key={q.id} className="flex items-start gap-3 border-b border-line py-3 last:border-b-0">
@@ -339,11 +371,22 @@ export function TalkPage({ me }: { me: Me }) {
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold text-ink-faint">{q.short[lang]}</span>
                   <span className="block text-[15px] font-semibold">{answerText(q, a, lang) || "–"}</span>
+                  {a?.said && <span className="block text-sm text-ink-soft">&ldquo;{a.said}&rdquo;</span>}
                 </span>
               </div>
             );
           })}
         </section>
+        {notes.length > 0 && (
+          <section className="card flex flex-col gap-2 p-4">
+            <p className="eyebrow">{en ? "Other things you told us" : "आपने और क्या बताया"}</p>
+            {notes.map((n, i) => (
+              <p key={i} className="text-[15px]">
+                {n}
+              </p>
+            ))}
+          </section>
+        )}
         <p className="text-sm text-ink-soft">{en ? "Trial only: these answers are not saved to any record." : "सिर्फ़ ट्रायल: ये जवाब किसी रिकॉर्ड में सेव नहीं हुए हैं।"}</p>
         <button type="button" onClick={startAgain} className="btn-primary">
           {en ? "Start again" : "फिर से शुरू करें"}
@@ -417,9 +460,9 @@ export function TalkPage({ me }: { me: Me }) {
         <VoiceMark className="size-14 lg:size-40" mood={mood} />
         <div className="min-w-0 flex-1 lg:flex-none">
           <p className="text-[15px] font-semibold">{status}</p>
-          {said && <p className="line-clamp-2 text-sm text-ink-soft lg:line-clamp-4">{said}</p>}
+          {said && <p className="line-clamp-1 text-sm text-ink-soft lg:line-clamp-4">{said}</p>}
           {heard && (
-            <p className="mt-1 hidden text-sm text-brand-700 lg:block">
+            <p className="mt-1 line-clamp-2 text-sm text-brand-700 lg:line-clamp-4">
               <span className="font-semibold">{en ? "You: " : "आप: "}</span>
               {heard}
             </p>
@@ -479,6 +522,17 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
   const en = lang === "en";
   const [draft, setDraft] = useState<string[]>(saved?.choices ?? []);
   const [text, setText] = useState(saved?.text ?? "");
+  const [other, setOther] = useState(saved?.other ?? "");
+  // Never force an option: the patient can always write something else.
+  const otherBox = (
+    <input
+      value={other}
+      maxLength={200}
+      onChange={(e) => setOther(e.target.value)}
+      placeholder={en ? "Something else? Write it here" : "कुछ और? यहाँ लिखें"}
+      className="min-h-12 rounded-2xl border-[1.5px] border-field bg-white px-4 text-[16px] outline-none focus:border-accent-500"
+    />
+  );
 
   if (q.kind === "scale") {
     return <PainScale value={saved?.number ?? null} onChange={(n) => onAnswer({ number: n })} lang={lang} />;
@@ -490,7 +544,7 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
         <textarea
           rows={4}
           value={text}
-          maxLength={600}
+          maxLength={800}
           onChange={(e) => setText(e.target.value)}
           placeholder={en ? "Say it, or write it here" : "बोलकर बताएँ, या यहाँ लिखें"}
           className="resize-none rounded-[20px] border-[1.5px] border-field bg-white px-4 py-3 text-[16px] outline-none focus:border-accent-500"
@@ -503,7 +557,7 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
   }
 
   const choices = q.choices ?? [];
-  if (q.kind === "many" || q.kind === "bodyMany") {
+  if (q.kind === "many") {
     const toggle = (id: string) =>
       setDraft((d) => {
         if (id === "none") return d.includes("none") ? [] : ["none"];
@@ -513,7 +567,7 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-faint">{en ? "Choose all that apply." : "जो भी लागू हो, सब चुनें।"}</p>
-        <div className={q.kind === "bodyMany" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>
+        <div className={choices.length > 8 ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>
           {choices.map((c) => (
             <button key={c.id} type="button" aria-pressed={draft.includes(c.id)} onClick={() => toggle(c.id)} className={`${CARD} flex items-center gap-3 ${picked(draft.includes(c.id))}`}>
               <Tick on={draft.includes(c.id)} />
@@ -521,7 +575,13 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
             </button>
           ))}
         </div>
-        <button type="button" disabled={draft.length === 0} onClick={() => onAnswer({ choices: draft })} className="btn-primary">
+        {otherBox}
+        <button
+          type="button"
+          disabled={draft.length === 0 && !other.trim()}
+          onClick={() => onAnswer({ choices: other.trim() ? draft.filter((d) => d !== "none") : draft, ...(other.trim() ? { other: other.trim() } : {}) })}
+          className="btn-primary"
+        >
           {en ? "Next" : "आगे"}
         </button>
       </div>
@@ -529,8 +589,9 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
   }
 
   const chosen = saved?.choices?.[0];
-  const layout = q.kind === "yesno" ? "grid grid-cols-2 gap-3" : q.kind === "body" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-col gap-2";
+  const layout = q.kind === "yesno" ? "grid grid-cols-2 gap-3" : "flex flex-col gap-2";
   return (
+    <div className="flex flex-col gap-3">
     <div className={layout}>
       {choices.map((c) => (
         <button
@@ -545,7 +606,28 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
         </button>
       ))}
     </div>
+      {q.kind === "one" && (
+        <div className="flex gap-2">
+          <div className="flex flex-1 flex-col">{otherBox}</div>
+          {other.trim() && (
+            <button type="button" onClick={() => onAnswer({ choices: [], other: other.trim() })} className="rounded-2xl bg-accent-500 px-5 font-bold text-ink">
+              {en ? "Next" : "आगे"}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
+}
+
+/** Age in whole years from a date of birth (yyyy-mm-dd), if there is one. */
+function ageFrom(dateOfBirth: string | null | undefined): number | undefined {
+  if (!dateOfBirth) return undefined;
+  const born = new Date(dateOfBirth);
+  if (Number.isNaN(born.getTime())) return undefined;
+  const today = new Date();
+  const hadBirthday = today.getMonth() > born.getMonth() || (today.getMonth() === born.getMonth() && today.getDate() >= born.getDate());
+  return today.getFullYear() - born.getFullYear() - (hadBirthday ? 0 : 1);
 }
 
 function Tick({ on }: { on: boolean }): ReactNode {

@@ -29,7 +29,7 @@ export interface TalkHooks {
 export function describe(q: TalkQuestion, lang: Lang): Record<string, unknown> {
   return {
     id: q.id,
-    type: q.kind === "yesno" || q.kind === "one" || q.kind === "body" ? "pick_one" : q.kind === "many" || q.kind === "bodyMany" ? "pick_any_number" : q.kind === "scale" ? "number" : "own_words",
+    type: q.kind === "yesno" || q.kind === "one" ? "pick_one" : q.kind === "many" ? "pick_any_number" : q.kind === "scale" ? "number" : "own_words",
     ask: q[lang],
     ...(q.choices ? { options: q.choices.map((c) => ({ id: c.id, label: c[lang] })) } : {}),
     ...(q.scale ? { from: q.scale.min, to: q.scale.max, lowest_means: q.scale.low[lang], highest_means: q.scale.high[lang] } : {}),
@@ -50,12 +50,14 @@ function instructions(lang: Lang, name: string | undefined): string {
     "",
     "HOW THE CONVERSATION WORKS",
     "- The app decides which question comes next. Ask only the question the app gives you, one at a time, in your own natural words but keeping its meaning exactly.",
-    "- The patient can see the question and its options on the screen. For two or three options you may say them. For longer lists do not read them all out: ask the question and say they can tell you or tap on the screen.",
-    "- When the patient answers, match what they said to the option ids of that question and call save_answer. For a number question pass the number. For an own-words question pass what they said as text, in their own words.",
-    "- If the patient gives answers to several questions at once, call save_answer once for each question they answered. Use only the questions in the list below.",
-    "- If you are not sure what they meant, or it matches no option, do not guess. Ask once more, briefly, or offer the options.",
+    "- The first question is open: the patient tells their story. Listen to all of it. Save it with save_answer for 'story', and in the same turn also call save_answer for every other question their words clearly answer (where it is, how long, what brought it on, what makes it worse or better, and so on). Never ask again for something they have already told you.",
+    "- The patient can see the question and its options on the screen. For two or three options you may say them. For longer lists do not read them out: just ask the question naturally.",
+    "- People do not talk in options. Take the answer as the patient gives it. Use option_ids for the options that truly match. If part or all of what they said fits no option, put it in other_text in a few of their own words instead of forcing a wrong option. If they add useful detail (when, how, how often, which side, how bad), put it in patient_words.",
+    "- If the patient tells you something useful that belongs to no question, call add_note with it.",
+    "- If the patient gives answers to several questions at once, call save_answer once for each. Use only the question ids in the list below.",
+    "- Only ask again if you truly could not tell what they meant. Do not guess, and do not press them to choose an option.",
     "- If a question says read_back_and_confirm_before_saving, repeat the answer back in a few words and save it only after the patient agrees.",
-    "- After save_answer returns, say a very short acknowledgement (two to four words, varied, no heavy praise) and ask the question given in next_question. If it returns saved false, sort out the problem it describes with the patient.",
+    "- After save_answer returns, go straight to the question in next_question. Do not say 'thank you', 'got it' or similar every time; an occasional word or two is enough. If it returns saved false, sort out the problem it describes.",
     "- If the patient wants to change the previous answer, call go_back. If they do not want to answer or do not know, call skip_question.",
     "- When the app says all_done, thank the patient in one sentence, say their answers are ready for their physio team, and stop talking.",
     "- Messages that begin with [screen] come from the app, not from the patient. Never read them aloud. They tell you what the patient did on the screen and what to ask next. An answer given on the screen is already saved: do not call save_answer for it.",
@@ -92,7 +94,7 @@ export class TalkLine {
     if (!res.ok || !pass.token || !pass.model) throw new Error(pass.error ?? "Voice couldn't start. Please try again.");
 
     // Loaded only when someone actually talks to Kynex, so the rest of the app stays light.
-    const { GoogleGenAI, Modality, Behavior, Type, EndSensitivity } = await import("@google/genai");
+    const { GoogleGenAI, Modality, Behavior, Type } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey: pass.token, httpOptions: { apiVersion: "v1beta" } });
 
     let line: TalkLine | undefined;
@@ -107,8 +109,9 @@ export class TalkLine {
         systemInstruction: instructions(lang, name),
         inputAudioTranscription: {},
         outputAudioTranscription: {},
-        // Wait a little longer before deciding the patient has finished, so slower speakers aren't cut off.
-        realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW, silenceDurationMs: 900, prefixPaddingMs: 100 } },
+        // How long a pause counts as "finished speaking". Shorter feels quicker; longer suits slow speakers.
+        // 0.9 s felt laggy in the first trial (9 Dec), so it is 0.55 s now. To be tuned with older speakers.
+        realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 550, prefixPaddingMs: 100 } },
         contextWindowCompression: { slidingWindow: {} },
         tools: [
           {
@@ -121,7 +124,9 @@ export class TalkLine {
                   type: Type.OBJECT,
                   properties: {
                     question_id: { type: Type.STRING, description: "The id of the question being answered." },
-                    option_ids: { type: Type.ARRAY, items: { type: Type.STRING }, description: "For pick_one and pick_any_number questions: the ids of the chosen options." },
+                    option_ids: { type: Type.ARRAY, items: { type: Type.STRING }, description: "For pick_one and pick_any_number questions: the ids of the options that truly match what the patient said. May be empty if none fits." },
+                    other_text: { type: Type.STRING, description: "For pick_one and pick_any_number questions: what the patient said that fits no option, in a few of their own words." },
+                    patient_words: { type: Type.STRING, description: "Extra detail the patient gave with this answer, in their own words (when, how, which side, how often)." },
                     number: { type: Type.NUMBER, description: "For number questions: the number the patient gave." },
                     text: { type: Type.STRING, description: "For own_words questions: what the patient said, in their words." },
                     patient_confirmed: { type: Type.BOOLEAN, description: "Only for questions marked read_back_and_confirm_before_saving: true once you have read the answer back and the patient agreed." },
@@ -134,6 +139,12 @@ export class TalkLine {
                 description: "The patient doesn't want to answer this question or doesn't know. The app replies with the next question.",
                 behavior: Behavior.BLOCKING,
                 parameters: { type: Type.OBJECT, properties: { question_id: { type: Type.STRING } }, required: ["question_id"] },
+              },
+              {
+                name: "add_note",
+                description: "Keep something useful the patient said that belongs to no question (for example their work, a past injury, a worry).",
+                behavior: Behavior.BLOCKING,
+                parameters: { type: Type.OBJECT, properties: { text: { type: Type.STRING, description: "The note, in the patient's own words." } }, required: ["text"] },
               },
               {
                 name: "go_back",
