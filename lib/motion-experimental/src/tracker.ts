@@ -1199,6 +1199,20 @@ export class ExerciseTracker {
     const inZone = h.comparator === "gte" ? v >= h.threshold : v <= h.threshold;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
+    // Do not resume a continuous hold across an unobserved long gap. Keep the
+    // existing 200 ms credit cap for short delivery jitter; preserve the
+    // shorter observed-out-of-zone dropout rule below.
+    if (m.holdStart !== null && t - m.lastInZone >= TRACKING_GAP_MS) {
+      if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
+        const seconds = Math.round(m.holdAccMs / 100) / 10;
+        this.closeHold(m, false);
+        events.push({ type: "hold-broken", seconds });
+      }
+      m.holdStart = null;
+      m.holdAccMs = 0;
+      m.progress = 0;
+    }
+
     if (inZone) {
       if (m.holdStart === null) {
         m.holdStart = t;
