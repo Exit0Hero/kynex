@@ -52,3 +52,23 @@ test("isolated peak spike during otherwise shallow excursion cannot count",()=>{
  for(const [t,v] of [[200,6],[300,7],[400,7],[500,25],[600,8],[700,6],[800,4],[900,2],[1000,0],[1100,0]])s.update(sample(t!,v!));
  assert.equal(s.update(sample(1200,0)).total,0);
 });
+test("one extreme spike inside a valid excursion cannot inflate completed peak",()=>{
+ const s=new MotionCycle(ANGLE_CYCLE);neutral(s);
+ for(const [t,v] of [[200,6],[300,16],[400,20],[500,90],[600,20],[700,16],[800,8],[900,0],[1000,0],[1100,0]])s.update(sample(t!,v!));
+ const c=s.update(sample(1200,0)).lastCycle!;assert.equal(c.peak,20);assert.equal(c.compensationObserved,null);assert.equal(c.compensationAssessed,0);
+});
+test("sparse peak observations do not imply sustained peak evidence",()=>{
+ const s=new MotionCycle(ANGLE_CYCLE);neutral(s);
+ for(const [t,v] of [[200,6],[300,7],[400,20],[600,20],[700,7],[800,5],[900,0],[1000,0],[1100,0]])s.update(sample(t!,v!));
+ assert.equal(s.update(sample(1200,0)).total,0);
+});
+test("a stable intermediate excursion is holding rather than outbound",()=>{
+ const s=new MotionCycle(ANGLE_CYCLE);neutral(s);
+ for(const [t,v] of [[200,6],[300,20],[400,20],[500,10]])s.update(sample(t!,v!));
+ assert.equal(s.update(sample(600,10)).phase,"holding");
+});
+test("observed absence is distinct from unassessed compensation",()=>{
+ const s=new MotionCycle(ANGLE_CYCLE);neutral(s);
+ for(const [t,v] of [[200,6],[300,20],[400,20],[500,20],[600,10],[700,5],[800,0],[900,0],[1000,0]])s.update(sample(t!,v!,"primary",t===400?false:null));
+ const c=s.update(sample(1100,0)).lastCycle!;assert.equal(c.compensationObserved,false);assert.equal(c.compensationAssessed,1);
+});
