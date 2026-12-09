@@ -26,6 +26,15 @@ const has = (system: string, marker: string) => system.includes(marker);
 function respond(system: string, user: string): string {
   const hindi = has(system, "LANGUAGE: hi") || HI.test(user);
 
+  // Test hook (never reachable from real traffic): forces a reply that claims the care team
+  // was told. The post-generation audit must replace it whenever no escalation was actually
+  // delivered — the regression test for the false-notification bypass (C1).
+  if (user.includes("[[notify-claim]]")) {
+    return hindi
+      ? "मैंने आपके फिजियोथेरेपिस्ट को इस बारे में बता दिया है — आपकी देखभाल टीम को सूचित कर दिया गया है।"
+      : "I've told your physiotherapist about this — your care team has been alerted.";
+  }
+
   if (has(system, "SAFETY: emergency")) {
     return hindi
       ? "यह आपातकालीन स्थिति हो सकती है। कृपया अभी एम्बुलेंस (112) को कॉल करें या निकटतम अस्पताल जाएँ। आपकी देखभाल टीम को सूचित कर दिया गया है।"

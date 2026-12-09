@@ -1,8 +1,8 @@
 import { getDb, schema } from "@kynex/db";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { SignedInUser } from "../auth/sessions.ts";
-import { CONSENT_VERSION } from "../auth/consent.ts";
 import { config } from "../config.ts";
+import { patientFor } from "../care/access.ts";
 import { buildPatientContext } from "./context/patient-context.ts";
 import { reason } from "./cognition/reason.ts";
 import { recognizeEmotions, detectLanguage } from "./emotion/recognize.ts";
@@ -16,11 +16,11 @@ import { FIXED_REPLIES } from "./safety/guidance.ts";
 import { raiseEscalation } from "./safety/escalation.ts";
 import { auditReply } from "./safety/audit.ts";
 import { extractMemories, languageFromMemory } from "./memory/extract.ts";
-import { remember, retrieveMemories } from "./memory/store.ts";
+import { memoryConsented, remember, retrieveMemories } from "./memory/store.ts";
 import type { GroundingSource, Language, SafetyDecision } from "./types.ts";
 import { planBehaviourInput } from "./behaviour-input.ts";
 
-const { aiConversations, aiMessages, consents } = schema;
+const { aiConversations, aiMessages, aiMemories } = schema;
 
 /**
  * The chat pipeline. One patient message flows through, in this order:
@@ -73,6 +73,10 @@ export async function getMessages(user: SignedInUser, conversationId: string) {
     .where(and(eq(aiConversations.id, conversationId), eq(aiConversations.clinicId, user.clinicId)));
   if (!conv) return null;
   if (user.role === "patient" && conv.patientId !== user.id) return null;
+  // Staff reads go through the same access check as every other patient record: a clinician
+  // only sees their own care-team patients, an admin only their clinic's. Anyone else gets
+  // "not found", so the API never confirms another clinician's conversation exists (S1).
+  if (user.role !== "patient" && !(await patientFor(user, conv.patientId))) return null;
   const rows = await db
     .select()
     .from(aiMessages)
@@ -97,6 +101,12 @@ export async function deleteConversation(user: SignedInUser, conversationId: str
   if (!conv) return false;
   // A patient may only delete their own thread; staff may not delete patient records.
   if (conv.patientId !== user.id) return false;
+  // Memories extracted from this thread go with it: their source ids point at messages that
+  // are about to stop existing, and keeping the facts would leave the patient unable to see
+  // or delete them. (Messages cascade with the conversation below; escalations keep their
+  // safety record with `conversation_id` set null.)
+  const messageIds = (await db.select({ id: aiMessages.id }).from(aiMessages).where(eq(aiMessages.conversationId, conversationId))).map((m) => m.id);
+  if (messageIds.length) await db.delete(aiMemories).where(inArray(aiMemories.sourceId, messageIds));
   await db.delete(aiConversations).where(eq(aiConversations.id, conversationId));
   return true;
 }
@@ -109,16 +119,6 @@ export async function createConversation(user: SignedInUser, patientId: string, 
     .values({ clinicId: user.clinicId, patientId, kind, title: title.slice(0, 80) })
     .returning({ id: aiConversations.id });
   return row!.id;
-}
-
-/** The health_details consent gates anything that outlives the current thread. */
-export async function memoryConsented(userId: string): Promise<boolean> {
-  const { db } = await getDb();
-  const rows = await db
-    .select({ purpose: consents.purpose })
-    .from(consents)
-    .where(and(eq(consents.userId, userId), eq(consents.version, CONSENT_VERSION)));
-  return rows.some((r) => r.purpose === "health_details");
 }
 
 /** Run one patient message through the whole pipeline. Patients chat; staff only read. */
@@ -256,8 +256,10 @@ export async function runChat(input: ChatInput): Promise<ChatOutput | { error: s
     };
   }
 
-  // 6. Audit: a reply that breaks a safety rule is replaced wholesale.
-  const audit = auditReply(raw, decision, { escalationDelivered: escalationDelivered ?? decision.route === "standard" });
+  // 6. Audit: a reply that breaks a safety rule is replaced wholesale. No escalation was
+  //    delivered on this path (urgent raises its own escalation above, emergency/blocked
+  //    never reach this code), so a claim that the care team was told is always a lie here.
+  const audit = auditReply(raw, decision, { escalationDelivered: escalationDelivered ?? false });
   const reply = audit.ok ? raw : auditFallback(language, decision);
   const saved = await saveAssistant(conv.id, conv.patientId, reply, { ...decision, escalationDelivered }, sources, providerName, modelName);
   await db.update(aiConversations).set({ updatedAt: new Date(), title: conv.title || clean.slice(0, 60) }).where(eq(aiConversations.id, conv.id));

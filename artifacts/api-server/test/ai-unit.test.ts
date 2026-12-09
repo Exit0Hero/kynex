@@ -197,6 +197,17 @@ describe("memory extraction keeps provenance", () => {
     assert.equal(pain.layer, "timeline");
   });
 
+  test("extracts a concern phrased without 'about' — how patients actually say it", () => {
+    const found = extractMemories("I'm worried the pain gets worse after the bridge exercise", at, "msg-6");
+    const concern = found.find((m) => m.kind === "concern")!;
+    assert.ok(concern, "the natural phrasing must be remembered, not only 'worried about X'");
+    assert.match(concern.text, /I'm worried the pain gets worse/);
+    assert.equal(concern.verification, "patient-stated");
+    // The classic phrasings still work.
+    assert.ok(extractMemories("I'm worried about the swelling in my knee", at, "msg-7").some((m) => m.kind === "concern"));
+    assert.ok(extractMemories("I'm scared that it will never get better", at, "msg-8").some((m) => m.kind === "concern"));
+  });
+
   test("remembers a language preference with a stable key", () => {
     const found = extractMemories("Please reply in Hindi from now on", at, "msg-3");
     const pref = found.find((m) => m.kind === "preference.language")!;

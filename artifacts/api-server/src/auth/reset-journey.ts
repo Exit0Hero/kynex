@@ -5,6 +5,10 @@ import { TEST_ACCOUNTS } from "./test-accounts.ts";
 const {
   activity,
   appointments,
+  aiConversations,
+  aiEscalations,
+  aiMemories,
+  aiMessages,
   consents,
   patientNotes,
   prescriptions,
@@ -26,13 +30,21 @@ export function isTestAccount(mobile: string | null | undefined): boolean {
 /**
  * Clears a patient's journey so it can be tried again from the first step: consents, profile step,
  * questionnaire answers and safety stops, plan, sessions and results, symptom reports, notes, visits,
- * waiting list and activity. Name, mobile and the assigned doctor stay.
+ * waiting list, activity and the AI layer's rows about them (memories, threads, messages and
+ * escalations — an explicit admin reset is a full wipe, unlike the patient's erasure right, which
+ * keeps the escalation safety record). Name, mobile and the assigned doctor stay.
  */
 export async function resetPatientJourney(patientId: string): Promise<void> {
   const { db } = await getDb();
   for (const table of [prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
     await db.delete(table).where(eq(table.patientId, patientId));
   }
+  // AI rows first: messages and memories hang off conversations, which hang off the patient.
+  for (const table of [aiMemories, aiMessages]) {
+    await db.delete(table).where(eq(table.patientId, patientId));
+  }
+  await db.delete(aiEscalations).where(eq(aiEscalations.patientId, patientId));
+  await db.delete(aiConversations).where(eq(aiConversations.patientId, patientId));
   for (const table of [questionnaireAnswers, safetyFlags, consents]) {
     await db.delete(table).where(eq(table.userId, patientId));
   }
