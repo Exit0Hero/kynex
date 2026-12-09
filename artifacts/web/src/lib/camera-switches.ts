@@ -53,6 +53,26 @@ export interface CameraSwitches {
    * one side, change it only on a clear, persistent visibility difference, and never during a rep. Off by default.
    */
   measurementSideContinuity: boolean;
+  /**
+   * Phase 3 (P3.1): adaptive joint-jump guard (JointJumpGuard({ adaptive: true }); implies a guard) plus tracker
+   * bridging of the joints it marks suspect (TrackerOptions.suspectGraceMs). Off by default.
+   * NOT FOR REAL USE YET: better than jointJumpGuard on synthetic data, but on real development video at irregular
+   * ~17 fps it flagged 33-69% of frames (bench/results/2026-12-10-live). Research switch only.
+   */
+  jointJumpAdaptive: boolean;
+  /**
+   * Phase 3 (P3.4/P3.5): live secondary verification. MediaPipe stays authoritative; an independent model (its own Web
+   * Worker, loaded once) checks the primary when the adaptive orchestrator asks (joint-jump flags, sustained low
+   * confidence, optional audit) and can only veto a joint (not observed) or confirm it (releases a jump-guard hold).
+   * Needs at least one model switch below and the files from `pnpm --filter ./artifacts/web secondary-assets`.
+   */
+  secondaryVerification: boolean;
+  /** MoveNet SinglePose Lightning as a secondary model (192 px, ~25 ms on a desktop CPU). */
+  secondaryLightning: boolean;
+  /** MoveNet SinglePose Thunder as a secondary model (256 px, ~4x Lightning's cost). */
+  secondaryThunder: boolean;
+  /** Low-rate audit verification (every 10 s) even without a trigger. */
+  secondaryAudit: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -69,6 +89,11 @@ export const SWITCH_KEYS = [
   "limbSwapGuard",
   "jointJumpGuard",
   "measurementSideContinuity",
+  "jointJumpAdaptive",
+  "secondaryVerification",
+  "secondaryLightning",
+  "secondaryThunder",
+  "secondaryAudit",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -85,6 +110,11 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   limbSwapGuard: false,
   jointJumpGuard: false,
   measurementSideContinuity: false,
+  jointJumpAdaptive: false,
+  secondaryVerification: false,
+  secondaryLightning: false,
+  secondaryThunder: false,
+  secondaryAudit: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -101,6 +131,11 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   limbSwapGuard: false,
   jointJumpGuard: false,
   measurementSideContinuity: false,
+  jointJumpAdaptive: false,
+  secondaryVerification: false,
+  secondaryLightning: false,
+  secondaryThunder: false,
+  secondaryAudit: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -153,6 +188,11 @@ export function switchesLabel(s: CameraSwitches): string {
     limbSwapGuard: "LS",
     jointJumpGuard: "JJ",
     measurementSideContinuity: "MC",
+    jointJumpAdaptive: "JA",
+    secondaryVerification: "SV",
+    secondaryLightning: "SL",
+    secondaryThunder: "ST",
+    secondaryAudit: "SA",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

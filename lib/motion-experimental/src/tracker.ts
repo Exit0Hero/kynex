@@ -177,6 +177,12 @@ export interface TrackerOptions {
    * arm from start to end). Without it, the side is re-picked on every frame.
    */
   sideContinuity?: boolean;
+  /**
+   * Phase 3 (P3.1): required joints hidden ONLY because a guard marked them suspect (PoseFrame.suspect) are bridged for
+   * up to this long: those frames are skipped quietly, exactly like the existing short-dropout grace, so a rep under
+   * way is not interrupted. Nothing is measured on skipped frames and no position is invented. 0/absent = off.
+   */
+  suspectGraceMs?: number;
 }
 
 /** Measurement-side continuity: visibility margin and persistence needed to change the measured side. */
@@ -521,6 +527,9 @@ export class ExerciseTracker {
   private lastVisibility = 0;
   private status: TrackerStatus = "ready";
   private missing: number[] = [];
+  private suspectSince: number | null = null;
+  /** Diagnostics: frames bridged by suspectGraceMs. */
+  suspectBridged = 0;
   private turn: number | null = null;
   private wrongView = false;
   private wrongViewSince: number | null = null;
@@ -631,6 +640,13 @@ export class ExerciseTracker {
     // Persistence gate: a joint that drops out for a few frames doesn't stop tracking or trigger
     // "I can't see your ..."; those frames are skipped quietly.
     let visible = seenNow;
+    // P3.1: only guard-suspect joints missing -> bridge quietly for suspectGraceMs (no measurement on these frames).
+    const suspectOnly = !seenNow && !!f.suspect?.length && this.missing.length > 0 && this.missing.every((i) => f.suspect!.includes(i));
+    if (!suspectOnly) this.suspectSince = null;
+    if (suspectOnly && this.wasVisible && (this.opts.suspectGraceMs ?? 0) > 0) {
+      this.suspectSince ??= f.t;
+      if (f.t - this.suspectSince < this.opts.suspectGraceMs!) { this.suspectBridged++; return events; }
+    }
     if (seenNow) {
       this.hiddenSince = null;
       this.hiddenFrames = 0;
