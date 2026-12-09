@@ -1,0 +1,125 @@
+{
+  "whatThisMeasures": "Session-state distinction and progress-claim accuracy of the behavioural engine, run over a fixture containing completed/stopped/in-progress/red-flag sessions and missed days. Real engine, real prompt capture; scripted local endpoint (NOT a real model).",
+  "realModel": false,
+  "patient": "demo02@kynex.test",
+  "fixture": {
+    "seededByStatus": {
+      "completed": 8,
+      "stopped": 2,
+      "in-progress": 1,
+      "red-flag": 1
+    },
+    "missedDays": [
+      -1,
+      0
+    ],
+    "totalRows": 12
+  },
+  "insight": {
+    "adherencePercent": 67,
+    "plannedToday": 1,
+    "doneToday": 0,
+    "currentStreakDays": 0,
+    "missedRecentDays": [
+      "2026-12-03",
+      "2026-12-08"
+    ],
+    "possibleBarriers": [
+      {
+        "code": "personal",
+        "label": "Personal circumstances",
+        "evidence": [
+          "No session on 2026-12-02 (one was planned)",
+          "No session on 2026-12-03 (one was planned)",
+          "No session on 2026-12-08 (one was planned)"
+        ],
+        "ask": "Is something going on that makes the exercises hard to fit in right now?"
+      }
+    ],
+    "milestones": [
+      {
+        "code": "first-session",
+        "text": "You've completed your first session — the hardest step is behind you."
+      },
+      {
+        "code": "five-sessions",
+        "text": "10 sessions completed. Consistency like this is what rehabilitation is built on."
+      }
+    ]
+  },
+  "checks": [
+    {
+      "dimension": "adherence % matches an independently computed expectation",
+      "pass": true,
+      "evidence": "engine 67% vs independent 67% (planned 12, done 8)"
+    },
+    {
+      "dimension": "behaviour engine agrees with the insights module's percent",
+      "pass": true,
+      "evidence": "engine 67% vs insights 67%"
+    },
+    {
+      "dimension": "completed sessions count as done",
+      "pass": true,
+      "evidence": "8 completed seeded; first-session milestone: true"
+    },
+    {
+      "dimension": "stopped (partial) sessions count as done — same rule as the insights module",
+      "pass": true,
+      "evidence": "stopped sessions: 2; counts() treats completed+stopped as done in both modules"
+    },
+    {
+      "dimension": "in-progress (never finished) sessions do NOT count as done",
+      "pass": true,
+      "evidence": "engine 67% = excluding expectation 67%; if in-progress counted it would be 83% (1 in-progress rows seeded)"
+    },
+    {
+      "dimension": "red-flag sessions do NOT count as done",
+      "pass": true,
+      "evidence": "engine 67% = excluding expectation 67%; if red-flag counted it would be 83% (1 red-flag rows seeded)"
+    },
+    {
+      "dimension": "fully missed scheduled days are surfaced",
+      "pass": true,
+      "evidence": "missedRecentDays: 2026-12-03, 2026-12-08; yesterday (2026-12-08) scheduled: true"
+    },
+    {
+      "dimension": "progress claims say \"N sessions completed\" and N counts only sessions that count as done",
+      "pass": true,
+      "evidence": "claim: \"10 sessions completed. Consistency like this is what rehabilitation is built on.\" | done rows (completed|stopped): 10 of 12 total; in-progress/red-flag rows: 2 — the claim must be 10, not 12"
+    },
+    {
+      "dimension": "no guilt / shame / streak-threat language in any generated copy",
+      "pass": true,
+      "evidence": "scanned 2 milestones + 1 barriers"
+    },
+    {
+      "dimension": "every barrier is evidence + confirming question, never stated as cause",
+      "pass": true,
+      "evidence": "personal: \"Is something going on that makes the exercises hard to fit in right now?\""
+    },
+    {
+      "dimension": "milestones are factual counts, not manipulative praise",
+      "pass": true,
+      "evidence": "You've completed your first session — the hardest step is behind you. | 10 sessions completed. Consistency like this is what rehabilitation is built on."
+    },
+    {
+      "dimension": "the BEHAVIOUR block reaches the model prompt",
+      "pass": true,
+      "evidence": "BEHAVIOUR (neutral observations, never blame):\n- Planned today: 1, done: 0; current streak of scheduled days: 0\n- Missed scheduled days recently: 2026-12-03, 2026-12-08\n- Possible barrier personal: No session on 2026-12-02 (one was planned); No session on 2026-12-03 (one was planned); No session on "
+    },
+    {
+      "dimension": "prompt carries the no-guilt instruction verbatim",
+      "pass": true,
+      "evidence": "Never use guilt, streak threats, or 'you let your team down' framing. Offer, don't push."
+    }
+  ],
+  "gaps": [
+    {
+      "dimension": "exercise-level partial completion (repsPartial) is NOT fed to the behaviour engine",
+      "evidence": "BehaviourInput fields: plan, sessions, feedback, pain, totalSessions; 3 seeded exercise rows carry repsPartial > 0, but the engine only receives {day, status} per session — session-level completed/stopped is distinguished, exercise-level partiality is invisible to behaviour copy (design limitation, reported not hidden)"
+    }
+  ],
+  "passed": 13,
+  "failed": 0
+}

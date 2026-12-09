@@ -1,0 +1,99 @@
+{
+  "whatThisMeasures": "Latency, token consumption, cost arithmetic, concurrency and a 1M-user projection for the AI pipeline. REAL HTTP pipeline and REAL deterministic layers; completions are scripted by a local endpoint — model latency is simulated with fixed delays. No real model ran.",
+  "realModel": false,
+  "label": "scripted-stub",
+  "startedAt": "2026-12-08T13:43:30.888Z",
+  "finishedAt": "2026-12-08T13:44:36.426Z",
+  "deterministicLayers": {
+    "what": "triage + reason + emotion recognition + audit on one message (no HTTP, no DB, no model)",
+    "samples": 1600,
+    "p50": 0.004,
+    "p95": 0.009,
+    "p99": 0.018,
+    "max": 5.002,
+    "unit": "ms"
+  },
+  "roundTrip": {
+    "what": "full POST message → triage → context → provider → audit → DB write → response",
+    "0ms-stub": {
+      "messages": 48,
+      "p50": 50,
+      "p95": 70,
+      "p99": 77,
+      "max": 77,
+      "unit": "ms"
+    },
+    "300ms-stub": {
+      "messages": 24,
+      "p50": 339,
+      "p95": 373,
+      "unit": "ms"
+    },
+    "1000ms-stub": {
+      "messages": 12,
+      "p50": 1026,
+      "p95": 1065,
+      "unit": "ms"
+    },
+    "note": "Round-trip at 300/1000ms stub delay ≈ stub delay + deterministic overhead; the delta from the 0ms wave is the pipeline's own cost."
+  },
+  "tokens": {
+    "what": "exact usage the provider endpoint reported (prompt = assembled system+history+message; completion = scripted reply)",
+    "messagesSampled": 36,
+    "avgPromptTokens": 477,
+    "avgCompletionTokens": 12,
+    "p95PromptTokens": 709,
+    "maxPromptTokens": 710,
+    "source": "capture endpoint usage (chars/4 estimate inside the stub — an estimate, not a tokenizer)"
+  },
+  "cost": {
+    "arithmetic": "477 in + 12 out tokens × $0.15/$0.6 per 1M",
+    "perMessageUsd": 0.000079,
+    "perConversationUsd": 0.0005,
+    "turnsPerConversationAssumed": 6,
+    "priceModel": "gpt-4o-mini (published list price, verify before relying)",
+    "caveat": "Arithmetic on measured tokens at a published list price — not a provider quote, not a real-model measurement."
+  },
+  "concurrency": {
+    "what": "parallel workers, each running its own conversation against one server process",
+    "sweep": [
+      {
+        "inflight": 1,
+        "totalMs": 213,
+        "throughputPerSec": 75,
+        "p95": 15
+      },
+      {
+        "inflight": 4,
+        "totalMs": 200,
+        "throughputPerSec": 320,
+        "p95": 44
+      },
+      {
+        "inflight": 8,
+        "totalMs": 210,
+        "throughputPerSec": 609,
+        "p95": 91
+      },
+      {
+        "inflight": 16,
+        "totalMs": 54284,
+        "throughputPerSec": 5,
+        "p95": 54251
+      }
+    ]
+  },
+  "projection1M": {
+    "assumptions": {
+      "registered": 1000000,
+      "activeFraction": 0.15,
+      "messagesPerActiveDay": 4,
+      "peakHourFactor": 4
+    },
+    "dailyMessages": 600000,
+    "peakQps": 28,
+    "dailyTokenCostUsd": 47.25,
+    "monthlyTokenCostUsd": 1417.5,
+    "caveat": "Projection = measured per-message cost × stated assumptions. It excludes DB growth, embedding/retrieval cost, escalation fan-out and retries; it is planning arithmetic, not a capacity guarantee."
+  }
+}
