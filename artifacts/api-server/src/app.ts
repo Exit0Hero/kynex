@@ -13,6 +13,7 @@ import { libraryRouter } from "./routes/library.ts";
 import { overviewRouter } from "./routes/overview.ts";
 import { placesRouter } from "./routes/places.ts";
 import { sessionsRouter } from "./routes/sessions.ts";
+import { voiceRouter } from "./routes/voice.ts";
 import { applySecurity, sameSiteOnly } from "./security.ts";
 
 /** Builds the server without starting it, so tests can call it directly. */
@@ -39,6 +40,7 @@ export function createApp(): Express {
   api.use(bookingsRouter);
   api.use(overviewRouter);
   api.use(placesRouter);
+  api.use(voiceRouter);
   api.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
   });

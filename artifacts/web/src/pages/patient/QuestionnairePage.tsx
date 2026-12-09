@@ -12,6 +12,7 @@ import { useMemo, useState } from "react";
 import { Ico } from "../../components/icons.tsx";
 import { Link, useLocation } from "wouter";
 import { QuestionInput } from "../../components/questionnaire/QuestionInput.tsx";
+import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { ok, failed } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { ageFromBirth } from "../../lib/goals.ts";
@@ -100,7 +101,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
   if (!started && state.progress.answered === 0) {
     const options = [
       { icon: "hand" as const, t: en ? "Tap through the questions" : "सवालों पर टैप करें", d: en ? "Fastest for most people" : "ज़्यादातर लोगों के लिए सबसे तेज़", on: true },
-      { icon: "mic" as const, t: en ? "Talk to Kynex" : "काइनेक्स से बात करें", d: en ? "Kynex reads each question aloud and you answer by speaking (coming soon)" : "काइनेक्स सवाल पढ़ेगा, आप बोलकर जवाब देंगे (जल्द)", on: false },
+      { icon: "mic" as const, t: en ? "Talk to Kynex" : "काइनेक्स से बात करें", d: en ? "Kynex asks aloud and you answer by speaking. Trial: a short set of questions" : "काइनेक्स बोलकर पूछेगा, आप बोलकर जवाब देंगे। ट्रायल: कुछ ही सवाल", on: false, href: "/talk" },
       { icon: "phone" as const, t: en ? "Get a call from our team" : "हमारी टीम से कॉल", d: en ? "A QI Spine team member asks the questions on a call (coming soon)" : "QI Spine टीम का सदस्य कॉल पर सवाल पूछेगा (जल्द)", on: false },
     ];
     return (
@@ -113,17 +114,34 @@ export function QuestionnairePage({ me }: { me: Me }) {
         <p className="text-ink-soft">{en ? "About 9 minutes. You can stop and come back any time." : "लगभग 9 मिनट। आप कभी भी रुककर लौट सकते हैं।"}</p>
         <h2 className="mt-3 text-[16.5px] font-semibold">{en ? "How would you like to answer?" : "आप कैसे जवाब देना चाहेंगे?"}</h2>
         <div className="flex flex-col gap-2.5">
-          {options.map((o) => (
-            <div key={o.t} className={`card flex items-center gap-3.5 p-4 ${o.on ? "!border-2 !border-accent-500 !bg-[#FFF6EC]" : "opacity-60"}`}>
-              <span className={`grid size-[50px] shrink-0 place-items-center rounded-2xl ${o.on ? "bg-accent-50 text-accent-600" : "bg-brand-50 text-brand-700"}`}>
-                <Ico name={o.icon} size={24} />
-              </span>
-              <span className="flex-1">
-                <span className="block text-[16.5px] font-semibold">{o.t}</span>
-                <span className="block text-sm text-ink-soft">{o.d}</span>
-              </span>
-            </div>
-          ))}
+          {options.map((o) => {
+            const inner = (
+              <>
+                <span className={`grid size-[50px] shrink-0 place-items-center rounded-2xl ${o.on ? "bg-accent-50 text-accent-600" : "bg-brand-50 text-brand-700"}`}>
+                  <Ico name={o.icon} size={24} />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-[16.5px] font-semibold">{o.t}</span>
+                  <span className="block text-sm text-ink-soft">{o.d}</span>
+                </span>
+              </>
+            );
+            // "Talk to Kynex" opens the voice trial; the other choices that aren't ready stay greyed out.
+            return "href" in o && o.href ? (
+              <Link key={o.t} href={o.href} className="card flex items-center gap-3.5 p-4">
+                <VoiceMark className="size-[50px]" />
+                <span className="flex-1">
+                  <span className="block text-[16.5px] font-semibold">{o.t}</span>
+                  <span className="block text-sm text-ink-soft">{o.d}</span>
+                </span>
+                <Ico name="chev" size={18} className="text-ink-faint" />
+              </Link>
+            ) : (
+              <div key={o.t} className={`card flex items-center gap-3.5 p-4 ${o.on ? "!border-2 !border-accent-500 !bg-[#FFF6EC]" : "opacity-60"}`}>
+                {inner}
+              </div>
+            );
+          })}
         </div>
         <div className="flex-1" />
         <button type="button" onClick={() => setStarted(true)} className="btn-primary">

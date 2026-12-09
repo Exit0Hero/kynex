@@ -29,6 +29,7 @@ import { applyLook, useSavedLook } from "./lib/look.ts";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
+import { TalkPage } from "./pages/TalkPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
 import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, KinPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
 
@@ -97,6 +98,8 @@ function PatientRoutes({ me }: { me: Me }) {
   const patient = user.role === "patient";
   return (
     <Switch>
+      {/* "Talk to Kynex" voice trial: open to every signed-in tester while the app is in internal testing. */}
+      <Route path="/talk">{<TalkPage me={user} />}</Route>
       {staff && <Route path="/library">{<LibraryPage me={user} />}</Route>}
       {staff && <Route path="/library/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
       {staff && <Route path="/library/:slug/try">{(p) => <TryItPage slug={p.slug} />}</Route>}

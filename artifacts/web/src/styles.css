@@ -311,3 +311,142 @@ html[data-look="consultant"] .text-good {
 html[data-look="consultant"] .text-bad {
   color: #f87171;
 }
+
+/*
+ * Kynex voice button (design option A, chosen 9 Dec 2026): the QI Spine dot plus sign on deep navy,
+ * brought to life. The dots pulse outwards, a ring of light turns slowly around the button, and
+ * while Kynex speaks the dots move like a voice. Used wherever the patient talks to Kynex.
+ */
+.kx-voice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 9999px;
+  color: #fff;
+  background: radial-gradient(120% 120% at 30% 16%, #48699a, #28405d 54%, #1c2e46);
+  box-shadow: 0 10px 22px rgb(40 64 93 / 0.34);
+}
+.kx-voice::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgb(244 128 32 / 0) 0deg, #f48020 120deg, #ffdcc0 180deg, #a8c8b1 240deg, rgb(168 200 177 / 0) 330deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+  animation: kx-voice-spin 5s linear infinite;
+  pointer-events: none;
+}
+.kx-voice.is-listening::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgb(244 128 32 / 0.45);
+  animation: kx-voice-ring 2.8s ease-out infinite;
+  pointer-events: none;
+}
+.kx-voice.is-off {
+  background: #8f99a3;
+  box-shadow: none;
+}
+.kx-voice.is-off::before {
+  display: none;
+}
+.kx-voice-mark {
+  display: block;
+  width: 52%;
+  height: 52%;
+  overflow: visible;
+  filter: drop-shadow(0 0 3px rgb(244 128 32 / 0.85));
+}
+.kx-voice-mark circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kx-voice-pulse 2.6s ease-in-out infinite;
+}
+.kx-voice-mark .r0 {
+  fill: #fff;
+}
+.kx-voice-mark .r1 {
+  fill: #ffcfa3;
+  animation-delay: 0.18s;
+}
+.kx-voice-mark .r2 {
+  fill: #f8973f;
+  animation-delay: 0.36s;
+}
+.kx-voice.is-off .kx-voice-mark {
+  filter: none;
+}
+.kx-voice.is-off .kx-voice-mark circle {
+  fill: #fff;
+  animation: none;
+}
+.kx-voice.is-speaking .kx-voice-mark .v {
+  animation: kx-voice-fade 1.2s ease-in-out infinite;
+}
+.kx-voice.is-speaking .kx-voice-mark .hb {
+  animation: kx-voice-wave 1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.13s);
+}
+.kx-voice.is-speaking .kx-voice-mark .hb.r0 {
+  --a: 3.5;
+}
+.kx-voice.is-speaking .kx-voice-mark .hb.r1 {
+  --a: 2.7;
+}
+.kx-voice.is-speaking .kx-voice-mark .hb.r2 {
+  --a: 1.8;
+}
+@keyframes kx-voice-pulse {
+  0%,
+  55%,
+  100% {
+    transform: scale(1);
+  }
+  22% {
+    transform: scale(1.42);
+  }
+}
+@keyframes kx-voice-wave {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(var(--a));
+  }
+}
+@keyframes kx-voice-fade {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes kx-voice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes kx-voice-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-voice::before,
+  .kx-voice::after,
+  .kx-voice-mark circle {
+    animation: none !important;
+  }
+}

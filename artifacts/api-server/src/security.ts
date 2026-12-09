@@ -25,7 +25,8 @@ export function applySecurity(app: Express) {
               styleSrc: ["'self'", "'unsafe-inline'"],
               imgSrc: ["'self'", "data:", "blob:"],
               mediaSrc: ["'self'", "blob:"],
-              connectSrc: ["'self'"],
+              // "Talk to Kynex" (voice trial): the browser holds a live line to Google's voice service.
+              connectSrc: ["'self'", "wss://generativelanguage.googleapis.com"],
               workerSrc: ["'self'", "blob:"],
               manifestSrc: ["'self'"],
               fontSrc: ["'self'"],

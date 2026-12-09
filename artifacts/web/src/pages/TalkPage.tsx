@@ -1,0 +1,565 @@
+import type { Me } from "@kynex/api-client-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "wouter";
+import { Ico, type IconName } from "../components/icons.tsx";
+import { PainScale } from "../components/ui.tsx";
+import { VoiceMark } from "../components/VoiceMark.tsx";
+import { useLang } from "../lib/lang.ts";
+import { TalkAudio } from "../lib/talk/audio.ts";
+import { describe, TalkLine } from "../lib/talk/live.ts";
+import { answerText, byId, checkAnswer, nextUnanswered, QUESTIONS, type Answer, type Lang, type TalkQuestion } from "../lib/talk/questions.ts";
+
+/**
+ * "Talk to Kynex" (voice trial, D-061 / D-065): Kynex asks each question aloud and the
+ * patient answers by speaking, tapping or typing. Every answer lands in the same place
+ * whichever way it was given.
+ *
+ * Internal testing only. Answers stay on this screen: nothing is written to a patient record.
+ */
+type Phase = "intro" | "starting" | "talking" | "done";
+
+const FIRST = QUESTIONS[0]!.id;
+const CARD = "min-h-14 rounded-2xl border-[1.5px] px-4 py-3 text-left text-[16px] font-semibold transition-colors";
+const picked = (on: boolean) => (on ? "border-accent-500 bg-[#FFF6EC] text-accent-700" : "border-field bg-white text-ink");
+
+export function TalkPage({ me }: { me: Me }) {
+  const [lang, setLang] = useLang();
+  const en = lang === "en";
+  const [phase, setPhase] = useState<Phase>("intro");
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [currentId, setCurrentId] = useState(FIRST);
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [micOn, setMicOn] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [said, setSaid] = useState("");
+  const [notice, setNotice] = useState<string>();
+  const [typing, setTyping] = useState(false);
+
+  const audio = useRef<TalkAudio | null>(null);
+  const line = useRef<TalkLine | null>(null);
+  // The live line's callbacks need the latest values straight away, not after the next redraw.
+  const now = useRef({ answers: {} as Record<string, Answer>, currentId: FIRST, lang: lang as Lang, phase: "intro" as Phase, typed: false, newSaid: true, newHeard: true, drops: 0 });
+  now.current.lang = lang;
+
+  const firstName = me.displayName.trim().split(/\s+/)[0] || undefined;
+  const total = QUESTIONS.length;
+  const answered = Object.keys(answers).length;
+  const question = byId.get(currentId)!;
+
+  useEffect(
+    () => () => {
+      line.current?.close();
+      audio.current?.stop();
+    },
+    [],
+  );
+
+  /** Stops Kynex mid-sentence and starts its next caption afresh. */
+  function hush() {
+    audio.current?.hush();
+    now.current.newSaid = true;
+    now.current.newHeard = true;
+  }
+
+  function closeLine() {
+    line.current?.close();
+    line.current = null;
+    setVoiceOn(false);
+  }
+
+  /** Stores an answer and moves to the next question that has none. */
+  function put(q: TalkQuestion, value: Omit<Answer, "how">, how: Answer["how"]) {
+    const s = now.current;
+    s.answers = { ...s.answers, [q.id]: { ...value, how } };
+    setAnswers(s.answers);
+    if (!s.answers[s.currentId]) return;
+    const next = nextUnanswered(s.answers, s.currentId);
+    if (next) {
+      s.currentId = next.id;
+      setCurrentId(next.id);
+    } else {
+      s.phase = "done";
+      setPhase("done");
+      // Let Kynex say thank you, then hang up.
+      window.setTimeout(closeLine, 12_000);
+    }
+  }
+
+  /** Goes back one question and forgets its answer, so it is asked again. */
+  function back(): TalkQuestion | undefined {
+    const s = now.current;
+    const i = QUESTIONS.findIndex((q) => q.id === s.currentId);
+    const prev = QUESTIONS[i - 1];
+    if (!prev) return undefined;
+    const rest = { ...s.answers };
+    delete rest[prev.id];
+    s.answers = rest;
+    setAnswers(rest);
+    s.currentId = prev.id;
+    setCurrentId(prev.id);
+    return prev;
+  }
+
+  /** What the voice service is told after each save: where things stand and what to ask next. */
+  function whatNext(): Record<string, unknown> {
+    const s = now.current;
+    const count = { answered: Object.keys(s.answers).length, total };
+    if (s.phase === "done") return { all_done: true, ...count };
+    return { next_question: describe(byId.get(s.currentId)!, s.lang), ...count };
+  }
+
+  /** The voice service asks to save, skip or go back. The same checks apply as for a tap. */
+  function onTool(name: string, args: Record<string, unknown>): Record<string, unknown> {
+    const s = now.current;
+    if (name === "go_back") {
+      const prev = back();
+      return prev ? { question_to_ask_again: describe(prev, s.lang) } : { error: "This is already the first question.", ...whatNext() };
+    }
+    if (name !== "save_answer" && name !== "skip_question") return { error: "Unknown request." };
+    const q = byId.get(String(args.question_id ?? ""));
+    if (!q) return { saved: false, error: "Unknown question_id. Use an id from the list.", ...whatNext() };
+    const how = s.typed ? "typed" : "voice";
+    if (name === "skip_question") {
+      put(q, { skipped: true }, how);
+      return { saved: true, skipped: true, ...whatNext() };
+    }
+    const checked = checkAnswer(q, { choices: args.option_ids, number: args.number, text: args.text });
+    if (!checked.ok) return { saved: false, error: checked.error, question: describe(q, s.lang) };
+    // If the patient already gave this same answer on the screen, it stays recorded as a tap.
+    const before = s.answers[q.id];
+    const same = before && !before.skipped && JSON.stringify({ c: before.choices, n: before.number, t: before.text }) === JSON.stringify({ c: checked.value.choices, n: checked.value.number, t: checked.value.text });
+    if (same) return { saved: true, ...whatNext() };
+    // Important answers are read back first: Kynex must say the patient agreed.
+    if (q.confirm && args.patient_confirmed !== true) {
+      return { saved: false, error: "Not saved yet. Read this answer back to the patient in a few words, wait for them to agree, then call save_answer again with patient_confirmed true." };
+    }
+    put(q, checked.value, how);
+    return { saved: true, ...whatNext() };
+  }
+
+  /** The patient answered on the screen: save it, stop Kynex mid-sentence, and tell it what to ask next. */
+  function tapped(q: TalkQuestion, value: Omit<Answer, "how">, how: Answer["how"] = "tap") {
+    hush();
+    put(q, value, how);
+    const s = now.current;
+    const did = value.skipped ? `skipped "${q.id}"` : `answered "${q.id}": ${answerText(q, s.answers[q.id], "en")}`;
+    line.current?.tell(
+      s.phase === "done"
+        ? `The patient ${did} on the screen. That was the last question (all_done). Thank them in one sentence and stop.`
+        : `The patient ${did} on the screen. Acknowledge in two to four words, then ask: ${JSON.stringify(describe(byId.get(s.currentId)!, s.lang))}`,
+    );
+  }
+
+  function tappedBack() {
+    hush();
+    const prev = back();
+    if (prev) line.current?.tell(`The patient went back on the screen. Ask this question again: ${JSON.stringify(describe(prev, now.current.lang))}`);
+  }
+
+  async function openLine(first: boolean) {
+    const s = now.current;
+    try {
+      const opened = await TalkLine.open(s.lang, firstName, {
+        onAudio: (b) => audio.current?.play(b),
+        onInterrupted: hush,
+        onHeard: (t) => {
+          s.typed = false;
+          const fresh = s.newHeard;
+          s.newHeard = false;
+          setHeard((h) => (fresh ? t : h + t));
+        },
+        onSaid: (t) => {
+          const fresh = s.newSaid;
+          s.newSaid = false;
+          setSaid((x) => (fresh ? t : x + t));
+        },
+        onTurnDone: () => {
+          s.newSaid = true;
+          s.newHeard = true;
+        },
+        onTool,
+        onClosed: (expected) => {
+          line.current = null;
+          setVoiceOn(false);
+          if (!expected && s.phase === "talking" && s.drops < 3) {
+            s.drops += 1;
+            void openLine(false);
+          }
+        },
+      });
+      line.current = opened;
+      setVoiceOn(true);
+      if (audio.current) audio.current.onMicAudio = (b) => line.current?.sendMic(b);
+      const ask = JSON.stringify(describe(byId.get(s.currentId)!, s.lang));
+      const hour = new Date().getHours();
+      const partOfDay = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+      opened.tell(
+        first
+          ? `The patient has just opened the conversation. It is ${partOfDay}. Greet them warmly in one short sentence. In one more sentence say you have a few questions and they can answer by speaking, tapping or typing. Then ask the first question: ${ask}`
+          : `The line dropped for a moment and is back. Do not greet again. ${Object.keys(s.answers).length} of ${total} questions are answered. In a few words say you are back, then ask: ${ask}`,
+      );
+    } catch (err) {
+      setVoiceOn(false);
+      const why = err instanceof Error ? err.message : "Voice couldn't start.";
+      setNotice(`${why} ${now.current.lang === "en" ? "You can still answer by tapping." : "आप टैप करके जवाब दे सकते हैं।"}`);
+    }
+  }
+
+  async function start() {
+    setPhase("starting");
+    setNotice(undefined);
+    const a = new TalkAudio();
+    audio.current = a;
+    a.onSpeaking = setSpeaking;
+    try {
+      await a.start();
+    } catch {
+      /* no sound on this device: the questions still work by tapping */
+    }
+    const mic = await a.startMic();
+    setMicOn(mic.ok);
+    if (!mic.ok) setNotice(en ? `${mic.reason} You can still listen, tap and type.` : "माइक चालू नहीं हुआ। आप सुन सकते हैं, टैप या टाइप कर सकते हैं।");
+    now.current.phase = "talking";
+    await openLine(true);
+    setPhase("talking");
+  }
+
+  function startAgain() {
+    closeLine();
+    audio.current?.stop();
+    audio.current = null;
+    now.current = { ...now.current, answers: {}, currentId: FIRST, phase: "intro", typed: false, newSaid: true, newHeard: true, drops: 0 };
+    setAnswers({});
+    setCurrentId(FIRST);
+    setHeard("");
+    setSaid("");
+    setNotice(undefined);
+    setSpeaking(false);
+    setMicOn(false);
+    setMuted(false);
+    setPhase("intro");
+  }
+
+  function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    if (audio.current) audio.current.muted = next;
+  }
+
+  function sendTyped(text: string) {
+    const clean = text.trim();
+    if (!clean) return;
+    hush();
+    if (line.current) {
+      now.current.typed = true;
+      setHeard(clean);
+      line.current.say(clean);
+    } else if (question.kind === "text") {
+      tapped(question, { text: clean.slice(0, 600) }, "typed");
+    } else {
+      setNotice(en ? "Voice is off, so please tap an answer." : "आवाज़ बंद है, कृपया जवाब पर टैप करें।");
+    }
+  }
+
+  if (phase === "intro" || phase === "starting") {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-5 pb-8 pt-6 lg:max-w-lg lg:justify-center">
+        <Link href="/" className="flex items-center gap-1 self-start text-sm font-semibold text-ink-soft">
+          <Ico name="back" size={18} /> {en ? "Back" : "वापस"}
+        </Link>
+        <div className="mt-4 flex flex-col items-center gap-5 text-center">
+          <VoiceMark className="size-36" />
+          <h1 className="h-display text-[30px]">{en ? "Talk to Kynex" : "काइनेक्स से बात करें"}</h1>
+          <p className="text-[17px] text-ink-soft">
+            {en ? "Kynex asks a few questions aloud. Answer by speaking, tapping or typing, whichever is easiest." : "काइनेक्स कुछ सवाल बोलकर पूछेगा। आप बोलकर, टैप करके या लिखकर जवाब दें, जो आसान लगे।"}
+          </p>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-2.5">
+          {(
+            [
+              { icon: "mic", t: en ? "Speak" : "बोलें" },
+              { icon: "hand", t: en ? "Tap" : "टैप करें" },
+              { icon: "edit", t: en ? "Type" : "लिखें" },
+            ] as { icon: IconName; t: string }[]
+          ).map((w) => (
+            <div key={w.t} className="card flex flex-col items-center gap-2 p-4">
+              <span className="grid size-12 place-items-center rounded-2xl bg-accent-50 text-accent-600">
+                <Ico name={w.icon} size={24} />
+              </span>
+              <span className="text-[15px] font-semibold">{w.t}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-col gap-2">
+          <p className="text-sm font-semibold text-ink-soft">{en ? "Language" : "भाषा"}</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(["en", "hi"] as Lang[]).map((l) => (
+              <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} className={`${CARD} !text-center ${picked(lang === l)}`}>
+                {l === "en" ? "English" : "हिंदी"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
+          {en
+            ? `Trial for the Kynex team: ${total} questions, about 5 minutes. Use a made-up patient. Answers are shown at the end and are not saved to any record.`
+            : `काइनेक्स टीम के लिए ट्रायल: ${total} सवाल, लगभग 5 मिनट। काल्पनिक मरीज़ के जवाब दें। जवाब आख़िर में दिखेंगे और किसी रिकॉर्ड में सेव नहीं होंगे।`}
+        </p>
+        <div className="flex-1 lg:flex-none" />
+        <button type="button" onClick={() => void start()} disabled={phase === "starting"} className="btn-primary">
+          <Ico name="mic" size={20} /> {phase === "starting" ? (en ? "Starting…" : "शुरू हो रहा है…") : en ? "Start talking" : "बात शुरू करें"}
+        </button>
+      </main>
+    );
+  }
+
+  if (phase === "done") {
+    const by = (how: Answer["how"]) => Object.values(answers).filter((a) => a.how === how && !a.skipped).length;
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-5 pb-8 pt-6 lg:max-w-2xl">
+        <div className="flex items-center gap-4">
+          <VoiceMark className="size-14" mood={speaking ? "speaking" : "idle"} />
+          <div>
+            <h1 className="h-display text-[26px]">{en ? "All your answers are in" : "आपके सभी जवाब मिल गए"}</h1>
+            <p className="text-sm text-ink-soft">
+              {en ? `${by("voice")} by voice · ${by("tap")} by tap · ${by("typed")} typed` : `${by("voice")} बोलकर · ${by("tap")} टैप से · ${by("typed")} लिखकर`}
+            </p>
+          </div>
+        </div>
+        <section className="card px-4 py-1">
+          {QUESTIONS.map((q) => {
+            const a = answers[q.id];
+            return (
+              <div key={q.id} className="flex items-start gap-3 border-b border-line py-3 last:border-b-0">
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700" title={a?.how}>
+                  <Ico name={a?.how === "voice" ? "mic" : a?.how === "typed" ? "edit" : "hand"} size={16} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-ink-faint">{q.short[lang]}</span>
+                  <span className="block text-[15px] font-semibold">{answerText(q, a, lang) || "–"}</span>
+                </span>
+              </div>
+            );
+          })}
+        </section>
+        <p className="text-sm text-ink-soft">{en ? "Trial only: these answers are not saved to any record." : "सिर्फ़ ट्रायल: ये जवाब किसी रिकॉर्ड में सेव नहीं हुए हैं।"}</p>
+        <button type="button" onClick={startAgain} className="btn-primary">
+          {en ? "Start again" : "फिर से शुरू करें"}
+        </button>
+        <Link href="/" className="btn-secondary">
+          {en ? "Back to home" : "होम पर वापस"}
+        </Link>
+      </main>
+    );
+  }
+
+  const mood = speaking ? "speaking" : !voiceOn ? "off" : micOn && !muted ? "listening" : "idle";
+  const status = speaking
+    ? en
+      ? "Kynex is speaking"
+      : "काइनेक्स बोल रहा है"
+    : !voiceOn
+      ? en
+        ? "Voice is off. Tap your answers."
+        : "आवाज़ बंद है। जवाब पर टैप करें।"
+      : micOn && !muted
+        ? en
+          ? "Listening…"
+          : "सुन रहा हूँ…"
+        : !micOn
+          ? en
+            ? "Tap or type your answer"
+            : "जवाब टैप करें या लिखें"
+          : en
+            ? "Microphone off"
+            : "माइक बंद है";
+
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-5 pb-5 pt-5 lg:grid lg:max-w-5xl lg:grid-cols-[340px_minmax(0,1fr)] lg:items-center lg:gap-12 lg:px-10">
+      {/* The question and its answers */}
+      <section className="order-1 flex flex-col gap-4 lg:order-2">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={tappedBack} disabled={currentId === FIRST} aria-label={en ? "Previous question" : "पिछला सवाल"} className="grid size-11 place-items-center rounded-full border border-field bg-white text-ink disabled:opacity-40">
+            <Ico name="back" size={20} />
+          </button>
+          <div className="flex-1">
+            <div className="h-2 overflow-hidden rounded-full bg-cream" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}>
+              <div className="h-full rounded-full bg-accent-500 transition-[width] duration-300" style={{ width: `${(answered / total) * 100}%` }} />
+            </div>
+          </div>
+          <span className="text-sm font-semibold tabular-nums text-ink-soft">
+            {answered + 1 > total ? total : answered + 1}/{total}
+          </span>
+          <Link href="/" aria-label={en ? "Close" : "बंद करें"} className="grid size-11 place-items-center rounded-full border border-field bg-white text-ink">
+            <Ico name="x" size={20} />
+          </Link>
+        </div>
+
+        <h1 className="h-display text-[26px] leading-tight lg:text-[32px]">{question[lang]}</h1>
+
+        <AnswerInput key={question.id} q={question} lang={lang} saved={answers[question.id]} onAnswer={(v) => tapped(question, v)} />
+
+        {notice && <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700">{notice}</p>}
+
+        <button type="button" onClick={() => tapped(question, { skipped: true })} className="self-center px-4 py-2 text-sm font-semibold text-ink-soft underline underline-offset-4">
+          {en ? "Skip this question" : "यह सवाल छोड़ें"}
+        </button>
+      </section>
+
+      <div className="order-2 flex-1 lg:hidden" />
+
+      {/* Kynex: the voice, what it said and what it heard */}
+      <section className="card sticky bottom-3 z-10 order-4 flex flex-col gap-3 p-3.5 lg:static lg:order-1 lg:gap-5 lg:p-8">
+        {typing && <TypeBox en={en} onSend={sendTyped} />}
+        <div className="flex items-center gap-3.5 lg:flex-col lg:gap-5 lg:text-center">
+        <VoiceMark className="size-14 lg:size-40" mood={mood} />
+        <div className="min-w-0 flex-1 lg:flex-none">
+          <p className="text-[15px] font-semibold">{status}</p>
+          {said && <p className="line-clamp-2 text-sm text-ink-soft lg:line-clamp-4">{said}</p>}
+          {heard && (
+            <p className="mt-1 hidden text-sm text-brand-700 lg:block">
+              <span className="font-semibold">{en ? "You: " : "आप: "}</span>
+              {heard}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 gap-2">
+          {micOn && (
+            <IconButton icon="mic" on={!muted} label={muted ? (en ? "Turn microphone on" : "माइक चालू करें") : en ? "Turn microphone off" : "माइक बंद करें"} onClick={toggleMute} />
+          )}
+          <IconButton icon="edit" on={typing} label={en ? "Type instead" : "लिखकर बताएँ"} onClick={() => setTyping((t) => !t)} />
+        </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function IconButton({ icon, on, label, onClick }: { icon: IconName; on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} aria-pressed={on} title={label} onClick={onClick} className={`grid size-12 place-items-center rounded-full border-[1.5px] ${on ? "border-brand-700 bg-brand-700 text-white" : "border-field bg-white text-ink-soft"}`}>
+      <Ico name={icon} size={20} />
+    </button>
+  );
+}
+
+function TypeBox({ en, onSend }: { en: boolean; onSend: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const send = () => {
+    onSend(text);
+    setText("");
+  };
+  return (
+    <form
+      className="flex gap-2 lg:order-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <input
+        autoFocus
+        value={text}
+        maxLength={300}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={en ? "Type your answer" : "अपना जवाब लिखें"}
+        className="min-h-12 flex-1 rounded-full border-[1.5px] border-field bg-white px-5 text-[16px] outline-none focus:border-accent-500"
+      />
+      <button type="submit" aria-label={en ? "Send" : "भेजें"} className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-500 text-ink">
+        <Ico name="send" size={20} />
+      </button>
+    </form>
+  );
+}
+
+/** The on-screen way to answer one question, by its kind. Tapping saves straight away, except where several can be chosen. */
+function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang; saved: Answer | undefined; onAnswer: (value: Omit<Answer, "how">) => void }) {
+  const en = lang === "en";
+  const [draft, setDraft] = useState<string[]>(saved?.choices ?? []);
+  const [text, setText] = useState(saved?.text ?? "");
+
+  if (q.kind === "scale") {
+    return <PainScale value={saved?.number ?? null} onChange={(n) => onAnswer({ number: n })} lang={lang} />;
+  }
+
+  if (q.kind === "text") {
+    return (
+      <div className="flex flex-col gap-3">
+        <textarea
+          rows={4}
+          value={text}
+          maxLength={600}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={en ? "Say it, or write it here" : "बोलकर बताएँ, या यहाँ लिखें"}
+          className="resize-none rounded-[20px] border-[1.5px] border-field bg-white px-4 py-3 text-[16px] outline-none focus:border-accent-500"
+        />
+        <button type="button" disabled={!text.trim()} onClick={() => onAnswer({ text: text.trim() })} className="btn-primary">
+          {en ? "Save" : "सेव करें"}
+        </button>
+      </div>
+    );
+  }
+
+  const choices = q.choices ?? [];
+  if (q.kind === "many" || q.kind === "bodyMany") {
+    const toggle = (id: string) =>
+      setDraft((d) => {
+        if (id === "none") return d.includes("none") ? [] : ["none"];
+        const rest = d.filter((x) => x !== "none");
+        return rest.includes(id) ? rest.filter((x) => x !== id) : [...rest, id];
+      });
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-faint">{en ? "Choose all that apply." : "जो भी लागू हो, सब चुनें।"}</p>
+        <div className={q.kind === "bodyMany" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>
+          {choices.map((c) => (
+            <button key={c.id} type="button" aria-pressed={draft.includes(c.id)} onClick={() => toggle(c.id)} className={`${CARD} flex items-center gap-3 ${picked(draft.includes(c.id))}`}>
+              <Tick on={draft.includes(c.id)} />
+              {c[lang]}
+            </button>
+          ))}
+        </div>
+        <button type="button" disabled={draft.length === 0} onClick={() => onAnswer({ choices: draft })} className="btn-primary">
+          {en ? "Next" : "आगे"}
+        </button>
+      </div>
+    );
+  }
+
+  const chosen = saved?.choices?.[0];
+  const layout = q.kind === "yesno" ? "grid grid-cols-2 gap-3" : q.kind === "body" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-col gap-2";
+  return (
+    <div className={layout}>
+      {choices.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          aria-pressed={chosen === c.id}
+          onClick={() => onAnswer({ choices: [c.id] })}
+          className={`${CARD} ${q.kind === "yesno" ? "flex min-h-24 flex-col items-center justify-center gap-2 text-center text-[19px]" : ""} ${picked(chosen === c.id)}`}
+        >
+          {q.kind === "yesno" && <YesNoMark yes={c.id === "yes"} />}
+          {c[lang]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Tick({ on }: { on: boolean }): ReactNode {
+  return (
+    <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-lg border-2 text-sm ${on ? "border-accent-500 bg-accent-500 text-ink" : "border-[#C9C3B5] bg-white"}`}>
+      {on ? "✓" : ""}
+    </span>
+  );
+}
+
+function YesNoMark({ yes }: { yes: boolean }): ReactNode {
+  return (
+    <span className={`grid size-11 place-items-center rounded-full ${yes ? "bg-good-soft text-good" : "bg-brand-50 text-brand-700"}`}>
+      <Ico name={yes ? "check" : "x"} size={22} stroke={2.4} />
+    </span>
+  );
+}

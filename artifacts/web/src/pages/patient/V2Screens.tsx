@@ -584,6 +584,7 @@ export function AccountPage({ me }: { me: Me }) {
     { icon: "cam", t: en ? "App permissions" : "ऐप अनुमतियाँ", d: en ? "Camera, microphone, contacts, notifications" : "कैमरा, माइक, संपर्क, सूचनाएँ", href: "/permissions" },
     { icon: "shield", t: en ? "Privacy and consent" : "गोपनीयता और सहमति", d: en ? "Consents given at sign-up" : "साइन-अप पर दी गई सहमति", href: "/privacy" },
     { icon: "doc", t: en ? "My questionnaire" : "मेरी प्रश्नावली", d: en ? "Your answers for your physio" : "फ़िज़ियो के लिए आपके जवाब", href: "/questionnaire" },
+    { icon: "mic", t: en ? "Talk to Kynex (trial)" : "काइनेक्स से बात करें (ट्रायल)", d: en ? "Answer questions by speaking" : "बोलकर सवालों के जवाब दें", href: "/talk" },
   ];
   return (
     <Shell me={me} title={en ? "Account" : "खाता"} back={{ href: "/", label: en ? "Today" : "आज" }}>
