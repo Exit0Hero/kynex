@@ -2,46 +2,40 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {SpecialistScheduler,type SpecialistState} from "./specialist-scheduler.ts";
 const all:SpecialistState[]=["multi","body","face"].map(kind=>({kind:kind as SpecialistState["kind"],ready:true,busy:false}));
-test("all specialist types share one admission, fairly rotated",()=>{
- const s=new SpecialistScheduler();
- assert.deepEqual([0,33,66,99].map(t=>s.admit(t,all)),["multi","body","face","multi"]);
+function step(s:SpecialistScheduler,t:number,states=all,cost=25){const a=s.admit(t,states);s.observePrimary(t,cost);return a;}
+function warm(s:SpecialistScheduler,states=all){for(let i=0;i<12;i++)assert.equal(step(s,i*33,states),null);}
+test("warm-up and fair rotation",()=>{
+ const s=new SpecialistScheduler();warm(s);assert.deepEqual([396,429,462,495].map(t=>step(s,t)),["multi","body","face","multi"]);
 });
-test("one outstanding specialist blocks every other specialist",()=>{
- const s=new SpecialistScheduler();
- for(const kind of ["multi","body","face"]){
-  assert.equal(s.admit(kind==="multi"?0:kind==="body"?33:66,all.map(a=>({...a,busy:a.kind===kind}))),null);
- }
- assert.equal(s.admit(99,all),"multi");
+test("one outstanding specialist blocks every other model",()=>{
+ const s=new SpecialistScheduler();warm(s);for(let i=0;i<3;i++)assert.equal(step(s,396+i*33,all.map((a,j)=>({...a,busy:i===j}))),null);
+ assert.equal(step(s,495),"multi");
 });
-test("slow primary stream pauses specialists; clean cadence recovers",()=>{
- const s=new SpecialistScheduler();
- for(const t of [0,100,200])s.admit(t,all);
- assert.equal(s.admit(300,all),null);
- for(let t=333;t<2300;t+=33)assert.equal(s.admit(t,all),null);
- assert.notEqual(s.admit(2300,all),null);
+test("a 20 fps stream never starts optional models",()=>{
+ const s=new SpecialistScheduler();for(let i=0;i<100;i++)assert.equal(step(s,i*50),null);
 });
-test("missing or unready models are skipped; invalid or duplicate time never admits",()=>{
- const s=new SpecialistScheduler();
- const states=all.map(a=>({...a,ready:a.kind==="face"}));
- assert.equal(s.admit(NaN,states),null);
- assert.equal(s.admit(0,states),"face");
- assert.equal(s.admit(0,states),null);
- assert.equal(s.admit(33,states),"face");
+test("fast cadence alone is insufficient if primary processing exceeds budget",()=>{
+ const s=new SpecialistScheduler();for(let i=0;i<100;i++)assert.equal(step(s,i*33,all,45),null);
 });
-test("cold model loads wait for stable primary cadence and share the busy lock",()=>{
- const s=new SpecialistScheduler();
- const cold=all.map(a=>({...a,cold:true}));
- for(let i=0;i<12;i++)assert.equal(s.admit(i*33,cold),null);
- assert.equal(s.admit(12*33,cold),"multi");
- const loading=cold.map(a=>({...a,busy:a.kind==="multi"}));
- assert.equal(s.admit(13*33,loading),null);
- assert.equal(s.admit(14*33,cold),"body");
+test("severe gap suspends optional work until cooldown and warm-up",()=>{
+ const s=new SpecialistScheduler();warm(s);assert.equal(step(s,396),"multi");assert.equal(step(s,500),null);
+ for(let t=533;t<2500;t+=33)assert.equal(step(s,t),null);
+ assert.equal(step(s,2513),"body");
 });
-test("a slow interval resets the cold-start stability streak",()=>{
- const s=new SpecialistScheduler();
- const cold=all.map(a=>({...a,cold:true}));
- for(let i=0;i<10;i++)assert.equal(s.admit(i*33,cold),null);
- assert.equal(s.admit(400,cold),null);
- for(let i=1;i<12;i++)assert.equal(s.admit(400+i*33,cold),null);
- assert.equal(s.admit(400+12*33,cold),"multi");
+test("severe processing time suspends optional work even with fast timestamps",()=>{
+ const s=new SpecialistScheduler();warm(s);assert.equal(step(s,396,all,90),"multi");
+ for(let t=429;t<2396;t+=33)assert.equal(step(s,t),null);
+ assert.equal(step(s,2410),"body");
+});
+test("missing measurements cannot authorize model work",()=>{
+ const s=new SpecialistScheduler();for(let i=0;i<100;i++)assert.equal(s.admit(i*33,all),null);
+});
+test("cold starts obey the same health and busy rules",()=>{
+ const s=new SpecialistScheduler();const cold=all.map(a=>({...a,cold:true}));warm(s,cold);assert.equal(step(s,396,cold),"multi");
+ assert.equal(step(s,429,cold.map(a=>({...a,busy:a.kind==="multi"}))),null);assert.equal(step(s,462,cold),"body");
+});
+test("invalid timestamps and stale or repeated observations are ignored",()=>{
+ const s=new SpecialistScheduler();const states=all.map(a=>({...a,ready:a.kind==="face"}));warm(s,states);
+ assert.equal(s.admit(NaN,states),null);assert.equal(s.admit(396,states),"face");s.observePrimary(396,25);s.observePrimary(396,100);s.observePrimary(363,100);
+ assert.equal(s.admit(396,states),null);assert.equal(step(s,429,states),"face");
 });
