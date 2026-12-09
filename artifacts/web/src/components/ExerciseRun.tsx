@@ -6,7 +6,8 @@ import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts"
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
-import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
+import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
+import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
@@ -133,7 +134,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
   // Form fix: the last two seconds of frames, which mistakes were shown in which set, and the pause.
-  const recent = useRef<ReplayFrame[]>([]);
+  const recent = useRef(new ReplayBuffer());
   const lastPicture = useRef(-Infinity);
   const faultShown = useRef(new Map<string, number>());
   const formFixOn = useRef(false);
@@ -374,15 +375,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         recorder.current.mark(frame.image);
         // Keep a small picture of the camera every ~100 ms for the form-fix replay (the last 2 s only).
         const entry: ReplayFrame = { pose: frame, pic: null };
-        pushRecent(recent.current, entry);
+        recent.current.record(entry);
         if (video.videoWidth && now - lastPicture.current >= PICTURE_EVERY_MS) {
           lastPicture.current = now;
           const height = Math.round(PICTURE_WIDTH / (frame.aspect || 16 / 9));
-          createImageBitmap(video, { resizeWidth: PICTURE_WIDTH, resizeHeight: height })
-            .then((b) => {
-              entry.pic = b;
-            })
-            .catch(() => {});
+          if (typeof createImageBitmap === "function" && Number.isFinite(height) && height > 0 && height <= 960)
+            recent.current.capture(entry, () => createImageBitmap(video, { resizeWidth: PICTURE_WIDTH, resizeHeight: height }));
         }
         const tr = tracker.current;
         // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
@@ -422,7 +420,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 const sides: Side[] = e.side ? [e.side] : ["left", "right"];
                 const joints = [...new Set(sides.flatMap((s) => e.fault.uses?.(s) ?? []))];
                 formFixOn.current = true;
-                setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.slice(), full: last === undefined });
+                setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.retainReview(), full: last === undefined });
                 sayInSet(e.fault.cue, now);
               }
             }
@@ -505,9 +503,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   useEffect(() => {
     newTracker(rounds[0]);
     windows.current = [{ set: 1, side: rounds[0] ?? null, start: performance.now(), end: 0 }];
+    let active = true;
     void camera.start(facing).then(() => {
+      if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
-      recorder.current.start(stream instanceof MediaStream ? stream : null);
+      recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
     });
     say(
       rounds[0]
@@ -515,7 +515,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : W("Get into position.", "अपनी स्थिति में आइए।"),
     );
     return () => {
+      active = false;
+      recorder.current.discard();
       camera.stop();
+      recent.current.clear();
       stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -541,14 +544,22 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   useEffect(() => {
     if (camera.status !== "running" || !("wakeLock" in navigator)) return;
     let lock: WakeLockSentinel | null = null;
+    let active = true;
+    let pending = false;
     const ask = () => {
-      if (document.visibilityState === "visible") navigator.wakeLock.request("screen").then((l) => (lock = l), () => {});
+      if (!active || pending || (lock && !lock.released) || document.visibilityState !== "visible") return;
+      pending = true;
+      void navigator.wakeLock.request("screen").then((l) => {
+        if (!active || document.visibilityState !== "visible") void l.release().catch(() => {});
+        else lock = l;
+      }, () => {}).finally(() => { pending = false; });
     };
     ask();
     document.addEventListener("visibilitychange", ask);
     return () => {
+      active = false;
       document.removeEventListener("visibilitychange", ask);
-      void lock?.release();
+      void lock?.release().catch(() => {});
     };
   }, [camera.status]);
 
@@ -620,6 +631,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           lang={lang}
           onDone={() => {
             formFixOn.current = false;
+            recent.current.releaseReview();
             setFormFix(null);
           }}
         />
