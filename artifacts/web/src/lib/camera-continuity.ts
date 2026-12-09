@@ -1,0 +1,35 @@
+/** Camera/display continuity only; no clinical decisions or inferred landmarks. */
+export type Stamp = { t: number; aspect: number };
+export type Point = { x: number; y: number; visibility?: number; presence?: number };
+export const DISPLAY_GAP_MS = 500;
+export const CAMERA_STALL_MS = 5000;
+export const MAX_WORKER_AGE_MS = 250;
+export function resetDisplay(previous: Stamp | null, next: Stamp): boolean {
+  if (!previous) return false;
+  const dt = next.t - previous.t;
+  return !Number.isFinite(dt) || dt <= 0 || dt >= DISPLAY_GAP_MS || Math.abs(previous.aspect - next.aspect) > .001;
+}
+export function observedPoint(p: Point | undefined): boolean {
+  return !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 &&
+    (p.visibility === undefined || (Number.isFinite(p.visibility) && p.visibility >= .3)) &&
+    (p.presence === undefined || (Number.isFinite(p.presence) && p.presence >= .5));
+}
+export function workerFrameFresh(start: number, now: number, originalAspect: number, currentAspect: number): boolean {
+  const age = now - start;
+  return Number.isFinite(age) && age >= 0 && age <= MAX_WORKER_AGE_MS &&
+    Number.isFinite(originalAspect) && originalAspect > 0 && Number.isFinite(currentAspect) && currentAspect > 0 &&
+    Math.abs(originalAspect - currentAspect) <= .01;
+}
+/** Foreground-only watchdog: absence of a body is not a stalled camera. */
+export class CameraContinuity {
+  private last: number;
+  private visible: boolean;
+  constructor(now: number, visible: boolean) { this.last = now; this.visible = visible; }
+  frame(now: number) { if (Number.isFinite(now) && now >= this.last) this.last = now; }
+  visibility(now: number, visible: boolean) {
+    if (visible !== this.visible) { this.visible = visible; this.last = now; }
+  }
+  stalled(now: number): boolean {
+    return this.visible && Number.isFinite(now) && now - this.last >= CAMERA_STALL_MS;
+  }
+}
