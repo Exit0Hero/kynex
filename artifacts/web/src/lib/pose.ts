@@ -6,6 +6,7 @@ import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker }
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
+import { LimbSwapGuard, type LimbGroup } from "@kynex/motion-experimental";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 
@@ -87,6 +88,8 @@ export function useCamera(
     /** Per-change switches (camera-switches.ts). Absent: the engine's default bundle. */
     switches?: CameraSwitches;
   },
+  /** Limb groups whose left/right matters for this exercise (switch limbSwapGuard); empty for both-sided exercises. */
+  swapGroups?: readonly LimbGroup[],
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
@@ -142,6 +145,7 @@ export function useCamera(
         const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
         const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold" }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
+        const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
         else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)((sw.repPeakRefinement ? { keepUnsmoothed: true } : {}) as never);
@@ -202,7 +206,13 @@ export function useCamera(
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp) => {
           const ts = performance.now();
-          const checked = raw && integrity ? integrity.apply(raw) : raw;
+          const intact = raw && integrity ? integrity.apply(raw) : raw;
+          let checked = intact;
+          if (swapGuard && intact) {
+            const d = swapGuard.apply(intact);
+            checked = d.frame;
+            if (diagOn && d.swapped.length) diagEvent("limb-swap", d.swapped);
+          }
           if (experimental && checked) {
             if (resetDisplay(previousMeasurement, checked)) smoother.current.reset();
             previousMeasurement = { t: checked.t, aspect: checked.aspect };

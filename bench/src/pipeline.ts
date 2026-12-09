@@ -8,6 +8,8 @@ import { ExerciseTracker, framingFor, type TrackerEvent } from "../../lib/motion
 import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
 import { hiddenLandmarks } from "../../lib/motion-experimental/src/geometry.ts";
 import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
+import * as original from "../../lib/motion/src/index.ts";
+import { LimbSwapGuard } from "../../lib/motion-experimental/src/limb-swap.ts";
 
 export interface FrameFilter {
   apply(f: PoseFrame): PoseFrame;
@@ -19,6 +21,10 @@ export interface PipelineOptions {
   placement?: boolean;
   /** Rep peak refinement (TrackerOptions.peakRefinement); the filter must keep unsmoothed landmarks. */
   peakRefinement?: boolean;
+  /** Limb swap guard (lib/motion-experimental limb-swap.ts) applied before the filter. */
+  swapGuard?: boolean;
+  /** "original": the reference engine (lib/motion) tracker and exercise definitions. Default "experimental". */
+  engine?: "original" | "experimental";
 }
 
 export interface PredRep {
@@ -41,6 +47,14 @@ export interface PipelineOutput {
 }
 
 export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>, opts: PipelineOptions = {}): PipelineOutput {
+  if (opts.swapGuard) {
+    // Only the groups whose sides matter for the exercise (one-sided or alternating).
+    const d = getExercise(exercise);
+    const g = new LimbSwapGuard({ groups: d && d.laterality !== "bilateral" ? ["arms", "legs"] : [] });
+    const src = frames;
+    frames = (function* () { for (const f of src) yield f ? g.apply(f).frame : f; })();
+  }
+  if (opts.engine === "original") return runOriginal(exercise, frames, opts);
   const def = getExercise(exercise);
   if (!def) throw new Error(`unknown exercise ${exercise}`);
   const tracker = new ExerciseTracker(def, {
@@ -73,4 +87,33 @@ export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>
     reps.push({ startMs: e.rep.startMs, endMs: e.rep.endMs, full: e.rep.full, side: e.rep.side, peak: e.rep.peak });
   }
   return { reps, events, trace, frames: out, hostMsPerFrame };
+}
+
+/** The reference engine (lib/motion), same scoring outputs. Its own PoseSmoother unless `filter` is given. */
+function runOriginal(exercise: string, frames: Iterable<PoseFrame | null>, opts: PipelineOptions): PipelineOutput {
+  const def = original.getExercise(exercise);
+  if (!def) throw new Error(`unknown exercise ${exercise} (original engine)`);
+  const tracker = new original.ExerciseTracker(def, opts.placement ? { placement: true, framing: original.framingFor(def) } : {});
+  const filter = opts.filter === undefined ? new original.PoseSmoother() : opts.filter;
+  const events: (TrackerEvent & { at: number })[] = [];
+  const trace: PipelineOutput["trace"] = [];
+  const out: PoseFrame[] = [];
+  let n = 0;
+  const t0 = performance.now();
+  for (const raw of frames) {
+    if (!raw) continue;
+    const f = filter ? filter.apply(raw) : raw;
+    n++;
+    out.push(f);
+    for (const e of tracker.update(f as never)) events.push({ ...(e as unknown as TrackerEvent), at: f.t });
+    const val = (side: "left" | "right") => {
+      if (hiddenLandmarks(f, def.required(side), 0.2).length) return NaN;
+      const v = def.metric.compute(f as never, side, { baseline: null });
+      return v === null || !Number.isFinite(v) ? NaN : v;
+    };
+    trace.push({ t: f.t, l: val("left"), r: val("right") });
+  }
+  const reps: PredRep[] = [];
+  for (const e of events) if (e.type === "rep" || e.type === "partial") reps.push({ startMs: e.rep.startMs, endMs: e.rep.endMs, full: e.rep.full, side: e.rep.side, peak: e.rep.peak });
+  return { reps, events, trace, frames: out, hostMsPerFrame: n ? (performance.now() - t0) / n : 0 };
 }

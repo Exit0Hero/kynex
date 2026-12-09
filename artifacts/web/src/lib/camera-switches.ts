@@ -38,6 +38,11 @@ export interface CameraSwitches {
    * full/partial and reported depth without the measurement smoother's flattening. Counting itself unchanged. Off by default.
    */
   repPeakRefinement: boolean;
+  /**
+   * Left/right limb label swap guard (lib/motion-experimental limb-swap.ts): a limb group whose labels the model
+   * exchanged is marked not observed for that frame. One-sided and alternating exercises only. Off by default.
+   */
+  limbSwapGuard: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -51,6 +56,7 @@ export const SWITCH_KEYS = [
   "captureTimestamps",
   "continuitySelection",
   "repPeakRefinement",
+  "limbSwapGuard",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -64,6 +70,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   captureTimestamps: false,
   continuitySelection: false,
   repPeakRefinement: false,
+  limbSwapGuard: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -77,6 +84,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   captureTimestamps: false,
   continuitySelection: false,
   repPeakRefinement: false,
+  limbSwapGuard: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -126,6 +134,7 @@ export function switchesLabel(s: CameraSwitches): string {
     captureTimestamps: "CT",
     continuitySelection: "CS",
     repPeakRefinement: "PR",
+    limbSwapGuard: "LS",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

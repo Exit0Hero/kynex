@@ -30,6 +30,11 @@ export interface Perturbations {
   intervals?: { jitter: number; drop: number };
   /** Occlusion windows at the bottom of randomly chosen reps: joints scored `visibility` and drifting `drift` (image units). */
   occlusion?: { count: number; durationMs: number; visibility: number; drift: number };
+  /**
+   * Left/right label exchange episodes (the model swaps the arm or leg chains while the body has not moved): rate per
+   * second, episode length in frames. Swaps elbows-to-hands or knees-to-feet, image and world, visibility unchanged.
+   */
+  swaps?: { perSecond: number; minFrames: number; maxFrames: number; group: "arms" | "legs" | "both" };
 }
 
 export interface ScenarioSpec {
@@ -128,6 +133,10 @@ export function generate(spec: ScenarioSpec): Sequence {
 
   const frames: PoseFrame[] = [];
   const truth: { t: number; v: number }[] = [];
+  let swapLeft = 0;
+  let swapGroup: "arms" | "legs" = "arms";
+  const ARMS: [number, number][] = [[13, 14], [15, 16], [17, 18], [19, 20], [21, 22]];
+  const LEGS: [number, number][] = [[25, 26], [27, 28], [29, 30], [31, 32]];
   for (const t of times) {
     const { p, l, rr } = paramsAt(t);
     const f = makeFrame(t, p);
@@ -153,6 +162,19 @@ export function generate(spec: ScenarioSpec): Sequence {
         f.world[j] = { ...w, x: w.x + o.dir * P.occlusion.drift * 2.4 * k, visibility: P.occlusion.visibility };
       }
     }
+    if (P.swaps) {
+      if (swapLeft <= 0 && r() < P.swaps.perSecond / spec.fps) {
+        swapLeft = P.swaps.minFrames + Math.floor(r() * (P.swaps.maxFrames - P.swaps.minFrames + 1));
+        swapGroup = P.swaps.group === "both" ? (r() < 0.5 ? "arms" : "legs") : P.swaps.group;
+      }
+      if (swapLeft > 0) {
+        swapLeft--;
+        for (const [a, b] of swapGroup === "arms" ? ARMS : LEGS) {
+          [f.image[a], f.image[b]] = [f.image[b]!, f.image[a]!];
+          [f.world[a], f.world[b]] = [f.world[b]!, f.world[a]!];
+        }
+      }
+    }
     frames.push(f);
   }
 
@@ -174,6 +196,11 @@ function peakValueOf(exercise: ScenarioSpec["exercise"], peak: number): number {
 
 /** Named perturbation sets used by the suites. Noise levels chosen so the raw knee angle jitters about 3-5 deg when
  * still, the frame-to-frame noise the roadmap reports for real recordings (Priority 4 study, finding 6). */
+/** Perturbations outside the default suite (the filter study's suite stays as it was run). */
+export const EXTRA_PERTURBATIONS: Record<string, Perturbations> = {
+  swaps: { noise: 0.004, swaps: { perSecond: 0.5, minFrames: 2, maxFrames: 8, group: "both" } },
+};
+
 export const PERTURBATIONS: Record<string, Perturbations> = {
   clean: {},
   noise: { noise: 0.004 },
