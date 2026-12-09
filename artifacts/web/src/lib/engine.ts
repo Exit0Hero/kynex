@@ -1,5 +1,5 @@
 import { getGetMeQueryKey, useGetMe } from "@kynex/api-client-react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import * as original from "@kynex/motion";
 import * as experimental from "@kynex/motion-experimental";
 
@@ -68,10 +68,15 @@ export function motionEngine(testAccount: boolean | undefined): MotionEngine {
 }
 
 /** The engine for one exercise run: chosen once when it starts, so switching mid-session changes nothing. */
-export function useMotionEngine(): MotionEngine {
+export function useMotionEngine(): MotionEngine | null {
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
   const test = me.data?.status === 200 && me.data.data.role === "patient" && me.data.data.testAccount;
-  const [engine] = useState(() => motionEngine(test));
+  // A cold user query must not permanently lock a test session to Original.
+  // Fail closed if the resolved account is not an authorized test patient.
+  const [engine, setEngine] = useState<MotionEngine | null>(() => me.isPending ? null : motionEngine(test));
+  useEffect(() => {
+    if (!me.isPending) setEngine(previous => previous ?? motionEngine(test));
+  }, [me.isPending, test]);
   return engine;
 }
 
