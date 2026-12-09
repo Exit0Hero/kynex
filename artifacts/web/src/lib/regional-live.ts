@@ -87,7 +87,7 @@ export class RegionalLive {
     const ids=exercise.startsWith('neck-')?[7,8,11,12]:[11,12,23,24];
     const c=this.multi.consensus(f.t);
     const verification:Verification=exercise==='squat'?evidence.verification:c?.status==='compared'&&c.points.some(p=>ids.includes(p.id)&&p.state==='disagreed')?'disputed':c?.status==='compared'&&ids.every(id=>c.points.some(p=>p.id===id&&p.independent===true&&p.state==='agreed'))?'corroborated':'primary';
-    const cycle=this.cycle?.update({t:f.t,aspect:f.aspect,value:exercise==='squat'?evidence.depth:movement?.change??null,verification,compensation:movement?movement.change===null?null:movement.cue.startsWith('Check '):null})??null;
+    const cycle=this.cycle?.update({t:f.t,aspect:f.aspect,value:exercise==='squat'?evidence.depth:movement?.change??null,verification,compensation:movement?.compensationFlag??null})??null;
     snapshots.set(video,{frame:f,face,status:this.status,cue:diagnosticCue(exercise,stable,m),body:this.body,movement,multi:this.multi,evidence,anatomy,cycle});
   }
   stop(video:HTMLVideoElement|null){this.evidence.reset();this.cycle?.reset();this.multi.stop();this.movement.reset();this.body?.stop();this.body=null;this.fail('Stopped');this.gate.reset();if(video)snapshots.delete(video);this.canvas.width=0;this.canvas.height=0;}
