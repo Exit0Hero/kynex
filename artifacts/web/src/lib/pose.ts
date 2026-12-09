@@ -1,11 +1,14 @@
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, PoseSubjectGuard, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { perfCapture640, perfSwitches } from "./perf.ts";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { drawAnatomyOverlay } from "./anatomy-overlay.ts";
-import { RegionalLive, drawRegional } from "./regional-live.ts";
+import { RegionalLive, drawRegional, regionalConsensus, regionalMovementEvidence, regionalAnatomy, regionalCycle } from "./regional-live.ts";
 import { CameraFrameWatch, resetDisplayBetween, canDrawExperimentalPoint, type DisplayStamp } from "./camera-health.ts";
+import { drawCoachJoints } from "./coach-overlay.ts";
+import { measurementFrame } from "./measurement-frame.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -73,7 +76,7 @@ export type CameraStatus = "idle" | "loading" | "running" | "error";
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 /** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
 export function useCamera(
-  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null) => void,
+  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => void,
   engine?: {
     PoseSmoother: typeof PoseSmoother;
     DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null;
@@ -143,7 +146,7 @@ export function useCamera(
         if (id !== run.current || !videoRef.current) return;
         const media = await navigator.mediaDevices.getUserMedia({
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
-            video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
+            video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: perfCapture640 ? 640 : 1280 }, height: { ideal: perfCapture640 ? 480 : 960 }, frameRate: { ideal: 30 } },
             audio: false,
         });
         if (id !== run.current || !videoRef.current) {
@@ -152,6 +155,7 @@ export function useCamera(
         }
         stream.current = media;
         diagEvent("stream", null);
+        diagEvent("perf-switches", perfSwitches());
         await widestZoom(media);
         if (id !== run.current) return;
         if (!videoRef.current) { stop(); return; }
@@ -175,19 +179,26 @@ export function useCamera(
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
-          const smoothed = raw ? smoother.current.apply(raw) : null;
+          const base = raw ? smoother.current.apply(raw) : null;
+          const consensus=experimental&&raw?regionalConsensus(video,raw.t):null;
+          const smoothed=experimental&&raw&&base?measurementFrame(raw,base,consensus):base;
           // Preserve the evaluation filter. Reset only the drawn pose after a genuine time/geometry discontinuity.
+          if (experimental && !raw) { displaySmoother.current?.reset(); previousDisplay = null; }
           if (experimental && raw && displaySmoother.current) {
             if (resetDisplayBetween(previousDisplay, raw)) displaySmoother.current.reset();
             previousDisplay = { t: raw.t, aspect: raw.aspect };
           }
           const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
           const t1 = performance.now();
-          onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
+          onFrameRef.current(smoothed, display, raw); // evaluates `smoothed`, draws `display ?? smoothed`
+          if(experimental) regional.current?.observePrimary(t0,performance.now()-t0);
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
               smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
+              consensus: experimental && raw ? regionalConsensus(video, raw.t) : null,
+              movementEvidence: experimental && raw ? regionalMovementEvidence(video, raw.t) : null,
+              cycle: experimental && raw ? regionalCycle(video, raw.t) : null,
             });
           }
         };
@@ -246,11 +257,23 @@ export function useCamera(
           // Worker remains opt-in; the main-thread path is unchanged.
           const send = (w: PoseWorker, capture: number | null, source: Source) => {
             const t0 = performance.now();
-            w.infer(video, t0).then(
+            const activeRegion = experimental ? regionExercise.current : null;
+            let frozen: HTMLCanvasElement | null = null;
+            let specialist: RegionalLive | null = null;
+            if (activeRegion) {
+              try { regional.current ??= new RegionalLive(activeRegion.startsWith("neck-") || activeRegion === "chin-tuck" || activeRegion === "shoulder-shrug", activeRegion); specialist = regional.current; frozen = specialist.capture(video, t0); }
+              catch { regional.current?.stop(video); regional.current = null; specialist = null; }
+            }
+            w.infer(video, t0, frozen ?? undefined).then(
               ({ candidates, inferMs }) => {
                 if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
                 try {
-                  deliver(subject.select(candidates), t0, inferMs, capture, source);
+                  const raw = subject.select(candidates);
+                  if (activeRegion && specialist && specialist === regional.current) {
+                    try { specialist.publish(video, raw, activeRegion, frozen); }
+                    catch { specialist.stop(video); regional.current = null; }
+                  }
+                  deliver(raw, t0, inferMs, capture, source);
                 } catch (e) {
                   fail(e);
                   return;
@@ -263,7 +286,7 @@ export function useCamera(
                 discardPoseWorker(w);
                 if (id !== run.current) return;
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-                try { deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
+                try { if (activeRegion && specialist && specialist === regional.current) specialist.publish(video, null, activeRegion, null); deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
                 void loadLandmarker().then(
                   (mdl) => {
                     if (id !== run.current) return;
@@ -345,7 +368,7 @@ export function drawPose(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   frame: PoseFrame | null,
-  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; anatomyDiagnostic?: boolean; experimentalPoints?: boolean; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
+  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; anatomyDiagnostic?: boolean; experimentalPoints?: boolean; coachStyle?: boolean; raw?: PoseFrame | null; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
 ) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -358,8 +381,9 @@ export function drawPose(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
-  const vw = video.videoWidth || 16;
-  const vh = video.videoHeight || 9;
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || !w || !h) return;
   const scale = Math.min(w / vw, h / vh);
   const dw = vw * scale;
   const dh = vh * scale;
@@ -373,8 +397,8 @@ export function drawPose(
     const bw = (b.x1 - b.x0) * dw;
     const bh = (b.y1 - b.y0) * dh;
     ctx.save();
-    ctx.lineWidth = Math.max(4, dw / 110);
-    ctx.strokeStyle = o.box.state === "in" ? "rgba(61,220,132,0.95)" : o.box.state === "out" ? "rgba(255,90,78,0.95)" : "rgba(255,255,255,0.8)";
+    ctx.lineWidth = o.coachStyle ? Math.max(1.5, dw / 300) : Math.max(4, dw / 110);
+    ctx.strokeStyle = o.box.state === "in" ? (o.coachStyle ? "rgba(61,220,132,0.45)" : "rgba(61,220,132,0.95)") : o.box.state === "out" ? "rgba(255,174,76,0.95)" : "rgba(255,255,255,0.8)";
     if (o.box.state === "wait") ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
     ctx.beginPath();
     ctx.roundRect(x0, y0, bw, bh, Math.max(12, dw / 30));
@@ -383,8 +407,16 @@ export function drawPose(
   }
   if (!frame) return;
   if (o.anatomyDiagnostic) {
+    try { if(drawRegional(ctx, video, w, h, vw, vh, o.mirror))return; } catch { /* research overlay must not interrupt a session */ }
     drawAnatomyOverlay(ctx, frame, w, h, vw, vh, o.mirror);
-    try { drawRegional(ctx, video, w, h, vw, vh, o.mirror); } catch { /* research overlay must not interrupt a session */ }
+    return;
+  }
+  if (o.coachStyle) {
+    ctx.save();
+    try {
+      ctx.beginPath();ctx.rect(ox,oy,dw,dh);ctx.clip();
+      drawCoachJoints(ctx,frame.image,o.raw?.image ?? [],p=>({x:ox+(o.mirror?1-p.x:p.x)*dw,y:oy+p.y*dh}),dw,o.state,o.focus,null,o.raw ? regionalAnatomy(video,o.raw.t) : null);
+    } finally {ctx.restore();}
     return;
   }
   const at = (i: number) => {

@@ -32,8 +32,8 @@ export function reading(f:Frame,id:string):Reading|null {
 }
 export const supportsMovement=(id:string)=>['neck-rotation','neck-side-bend','trunk-rotation','side-bend'].includes(id);
 export type MotionPhase='reference'|'away'|'return'|'steady'|'unavailable';
-export type MotionSnapshot={phase:MotionPhase;change:number|null;speed:number|null;excursion:number|null;compensation:number|null;cue:string;label:string;compensationLabel:string};
-const empty=(cue:string,phase:MotionPhase='unavailable'):MotionSnapshot=>({phase,change:null,speed:null,excursion:null,compensation:null,cue,label:'',compensationLabel:''});
+export type MotionSnapshot={phase:MotionPhase;change:number|null;speed:number|null;excursion:number|null;compensation:number|null;compensationFlag:boolean|null;cue:string;label:string;compensationLabel:string};
+const empty=(cue:string,phase:MotionPhase='unavailable'):MotionSnapshot=>({phase,change:null,speed:null,excursion:null,compensation:null,compensationFlag:null,cue,label:'',compensationLabel:''});
 const diff=(a:number,b:number,circular:boolean)=>circular?wrap(a-b):a-b;
 const median=(v:number[])=>{const s=[...v].sort((a,b)=>a-b);return s[Math.floor(s.length/2)]!;};
 /** Timestamp-based stable reference capture. Any discontinuity invalidates the reference rather than silently bridging it.
@@ -76,6 +76,6 @@ export class MovementSession {
     else if(Math.abs(c)<8){this.compensationStart=null;this.compensationActive=false;}
     else if(!this.compensationActive)this.compensationStart=null;
     const phase:MotionPhase=this.speed>5?'away':this.speed< -5?'return':'steady';
-    return {phase,change:this.filtered,speed:this.speed,excursion:this.peak,compensation:c,label:r.label,compensationLabel:r.compensationLabel,cue:this.compensationActive?'Check '+r.compensationLabel.toLowerCase()+' (diagnostic)':'Relative motion available (research)'};
+    return {phase,change:this.filtered,speed:this.speed,excursion:this.peak,compensation:c,compensationFlag:this.compensationActive?true:Math.abs(c)<8?false:null,label:r.label,compensationLabel:r.compensationLabel,cue:this.compensationActive?'Check '+r.compensationLabel.toLowerCase()+' (diagnostic)':'Relative motion available (research)'};
   }
 }

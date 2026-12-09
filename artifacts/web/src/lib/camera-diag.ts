@@ -3,6 +3,10 @@
  * Records each processed camera frame in memory; nothing is shown on screen or sent anywhere. Read it from the page
  * (DevTools): window.__kynexDiag.runs. Each camera start begins a new run.
  */
+import { perfLightAsync, smallPicture } from "./perf.ts";
+import type { Consensus } from "./multi-model.ts";
+import type { MovementEvidence } from "./movement-evidence.ts";
+import type { CycleSnapshot } from "./motion-cycle.ts";
 const KEYS = [0, 11, 12, 15, 16, 23, 24, 25, 26, 27, 28] as const; // nose, shoulders, wrists, hips, knees, ankles
 
 export interface DiagFrame {
@@ -32,6 +36,10 @@ export interface DiagFrame {
   /** Capture time of the newest camera frame the video element had presented when drawing finished. */
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  /** Optional research observations; no images. */
+  consensus?: Consensus | null;
+  movementEvidence?: MovementEvidence | null;
+  cycle?: CycleSnapshot | null;
 }
 
 interface DiagRun {
@@ -155,6 +163,9 @@ export function diagFrame(f: {
   onFrameMs?: number;
   shownCapture?: number | null;
   presentedFrames?: number | null;
+  consensus?: Consensus | null;
+  movementEvidence?: MovementEvidence | null;
+  cycle?: CycleSnapshot | null;
 }) {
   if (!diagOn) return;
   const r = current();
@@ -176,6 +187,9 @@ export function diagFrame(f: {
     onFrameMs: f.onFrameMs,
     shownCapture: f.shownCapture,
     presentedFrames: f.presentedFrames,
+    consensus: f.consensus,
+    movementEvidence: f.movementEvidence,
+    cycle: f.cycle,
   });
   pendingTrk = null;
 }
@@ -198,21 +212,30 @@ export function diagCamera(track: MediaStreamTrack | undefined, video: HTMLVideo
     return out;
   };
   diagEvent("camera", settings());
+  try {
+    const c = (track.getCapabilities?.() ?? {}) as Record<string, unknown>;
+    const caps: Record<string, unknown> = {};
+    for (const k of SETTING_KEYS) if (c[k] !== undefined && k !== "facingMode") caps[k] = c[k];
+    diagEvent("camera-caps", caps);
+  } catch { /* unsupported browser */ }
   let canvas: HTMLCanvasElement | null = null;
   let n = 0;
   const timer = setInterval(() => {
     if (!alive() || track.readyState === "ended") return clearInterval(timer);
     n++;
     if (n % 5 === 0) diagEvent("camera", settings());
-    try {
-      canvas ??= Object.assign(document.createElement("canvas"), { width: 32, height: 24 });
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx || video.readyState < 2) return;
-      ctx.drawImage(video, 0, 0, 32, 24);
-      const px = ctx.getImageData(0, 0, 32, 24).data;
+    const luma = (px: Uint8ClampedArray) => {
       let sum = 0;
       for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!;
       diagEvent("luma", Math.round((sum / (px.length / 4)) * 10) / 10);
+    };
+    try {
+      canvas ??= Object.assign(document.createElement("canvas"), { width: 32, height: 24 });
+      if (perfLightAsync) { void smallPicture(video, canvas).then(px => { if (px && alive() && track.readyState !== "ended") luma(px); }); return; }
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx || video.readyState < 2) return;
+      ctx.drawImage(video, 0, 0, 32, 24);
+      luma(ctx.getImageData(0, 0, 32, 24).data);
     } catch {
       /* the picture can't be read (e.g. not ready): skip this second */
     }

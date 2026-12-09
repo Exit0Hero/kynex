@@ -529,9 +529,17 @@ export class ExerciseTracker {
 
   update(f: PoseFrame): TrackerEvent[] {
     const events: TrackerEvent[] = [];
+    // Reject duplicate or reversed timestamps rather than advancing a movement state machine.
+    if (!Number.isFinite(f.t) || (this.frames > 0 && f.t <= this.lastT)) return events;
     if (this.firstT === null) this.firstT = f.t;
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
-    if (this.frames > 0 && f.t - this.lastT >= TRACKING_GAP_MS) this.abandonAfterGap();
+    if (this.frames > 0 && f.t - this.lastT >= TRACKING_GAP_MS) {
+      this.abandonAfterGap();
+      if (!this.baselineDone) { this.baselineStart = null; this.baselineSamples.clear(); }
+      this.placeSince = null;
+      this.rightViewSince = null;
+      this.wrongViewSince = null;
+    }
     this.lastT = f.t;
     this.frames++;
     this.ensureMachines(f);
@@ -613,7 +621,7 @@ export class ExerciseTracker {
         let usable = true;
         for (const m of this.machines) {
           const arr = this.baselineSamples.get(m.side);
-          if (!arr || !arr.length) continue;
+          if (!arr || !arr.length) { usable = false; continue; }
           const mid = median(arr);
           if (!steadyStart(arr, mid, this.def.metric.unit) || Math.abs(mid) > (this.def.metric.baselineLimit ?? Infinity)) usable = false;
           taken.set(m.side, mid);
@@ -702,7 +710,8 @@ export class ExerciseTracker {
       return true;
     }
     this.outSince ??= f.t;
-    if (f.t - this.outSince < PLACE_OUT_MS) return true;
+    // Debounce the placement announcement, not measurement: never count on a known invalid frame.
+    if (f.t - this.outSince < PLACE_OUT_MS) return false;
     // Out of the box: pause, and drop the rep or hold that was under way.
     this.placed = false;
     this.placeSince = null;
@@ -1199,6 +1208,17 @@ export class ExerciseTracker {
     const inZone = h.comparator === "gte" ? v >= h.threshold : v <= h.threshold;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
+    // A hold must be continuously observed. Never bridge a long visibility or camera gap.
+    if (m.holdStart !== null && t - m.lastInZone >= TRACKING_GAP_MS) {
+      if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
+        const seconds = Math.round(m.holdAccMs / 100) / 10;
+        this.closeHold(m, false);
+        events.push({ type: "hold-broken", seconds });
+      }
+      m.holdStart = null;
+      m.holdAccMs = 0;
+      m.progress = 0;
+    }
     if (inZone) {
       if (m.holdStart === null) {
         m.holdStart = t;

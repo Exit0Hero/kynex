@@ -26,3 +26,10 @@ test('unsupported exercises are not silently assigned another movement profile',
 test('neck tilt relative to shoulder tilt cancels common frontal tilt',()=>{const a=f(0);a.image[7]!.y+=.01;a.image[8]!.y-=.01;a.image[11]!.y+=.02;a.image[12]!.y-=.02;near(reading(a,'neck-side-bend')?.angle??null,0);});
 test('trunk lean relative to initial pose uses shoulder-to-pelvis axis',()=>{const a=f(0);a.image[11]!.x+=.07;a.image[12]!.x+=.07;const r=reading(a,'side-bend');assert.ok(r&&r.angle>15&&r.angle<20);near(r!.compensation,0);});
 test('reference completes at roughly same elapsed time at 15 and 30 Hz',()=>{for(const dt of [1000/15,1000/30]){const s=new MovementSession('trunk-rotation');let t=0;while(t<1300&&s.update(f(t)).phase==='reference')t+=dt;assert.ok(t>=1000&&t<=1100);}});
+test('compensation evidence is typed and pending evidence remains unknown',()=>{
+ const s=new MovementSession('neck-rotation');assert.equal(s.update(f(0)).compensationFlag,null);assert.equal(baseline(s).compensationFlag,false);
+ assert.equal(s.update(f(1250,20,20)).compensationFlag,null);
+ let a=s.update(f(1300,20,20));for(let t=1350;t<=1650;t+=50)a=s.update(f(t,20,20));assert.equal(a.compensationFlag,true);
+ assert.equal(s.update(f(1700,20,10)).compensationFlag,true);assert.equal(s.update(f(1750,0,0)).compensationFlag,false);
+ assert.equal(s.update(null).compensationFlag,null);
+});

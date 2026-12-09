@@ -1,14 +1,22 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, countingPoints, framingIssue as checkFramingIssue, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
+import { perfLightAsync, smallPicture } from "../lib/perf.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
-import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
+import { observationValid } from "../lib/measurement-frame.ts";
+import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
+import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
+import { InstructorDemo, instructorClip } from "./demo/InstructorDemo.tsx";
 import { FormFix } from "./FormFix.tsx";
+import { SessionStrip } from "./SessionStrip.tsx";
+import { StudioHeader, StudioDock } from "./MotionStudio.tsx";
+import { liveState, sessionProgress } from "../lib/session-view.ts";
+import { rangeFeedback } from "../lib/range-feedback.ts";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
@@ -95,6 +103,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
   const [anatomyDiagnostic, setAnatomyDiagnostic] = useState(false);
+  const [liveFramed, setLiveFramed] = useState(false);
+  const liveFramedRef = useRef(false);
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
@@ -104,6 +114,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [set, setSet] = useState(1);
   const [restLeft, setRestLeft] = useState(0);
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
+  const rangeAt = useRef(-Infinity);
+  const [rangeFresh, setRangeFresh] = useState(false);
+  useEffect(() => {
+    if (!routed) return;
+    const timer = window.setInterval(() => {
+      if (performance.now() - rangeAt.current > 350) setRangeFresh(false);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [routed]);
   const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
   const [seen, setSeen] = useState(true);
   const [everPlaced, setEverPlaced] = useState(false);
@@ -113,7 +132,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const guideRef = useRef(guide);
   guideRef.current = guide;
   const [introKey, setIntroKey] = useState(0);
-  const oneRepMs = Math.min(8000, Math.max(3000, (getDemo(def.id)?.seconds ?? 5) * 1000));
+  const clip = routed ? instructorClip(def.id, rounds[round]) : undefined;
+  const oneRepMs = clip ? clip.seconds * 1000 : Math.min(8000, Math.max(3000, (getDemo(def.id)?.seconds ?? 5) * 1000));
 
   const live = useRef({ phase, round, set, lang, voiceOn });
   live.current = { phase, round, set, lang, voiceOn };
@@ -134,7 +154,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
   // Form fix: the last two seconds of frames, which mistakes were shown in which set, and the pause.
-  const recent = useRef<ReplayFrame[]>([]);
+  const recent = useRef(new ReplayBuffer());
   const lastPicture = useRef(-Infinity);
   const faultShown = useRef(new Map<string, number>());
   const formFixOn = useRef(false);
@@ -193,6 +213,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       });
       coach.current = makeCoach();
       setStart.current = 0;
+      if (routed) { rangeAt.current = -Infinity; setRangeFresh(false); setSnap(null); }
     },
     [def, holdSeconds],
   );
@@ -354,14 +375,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [phase, restLeft, say, startNextSet]);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null, display?: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
+      const physicalFrame = raw ?? frame;
+      const currentFramed = !!physicalFrame && (!routed || (!!frame && !checkFramingIssue(frame, countingPoints(def, framing), def.position, def.view) && countingPoints(def, framing).every(i => observationValid(physicalFrame.image[i]))));
+      if (currentFramed !== liveFramedRef.current) { liveFramedRef.current = currentFramed; setLiveFramed(currentFramed); }
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
-        setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
+        const c = (lightCanvas.current ??= document.createElement("canvas"));
+        if (perfLightAsync) void smallPicture(video, c).then(px => { if (px && !finished.current && camera.videoRef.current === video) setLight(lightFromPixels(px)); });
+        else setLight(lightOf(video, c));
       }
       if (frame) {
         if (lostSince.current !== null) {
@@ -375,15 +401,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         recorder.current.mark(frame.image);
         // Keep a small picture of the camera every ~100 ms for the form-fix replay (the last 2 s only).
         const entry: ReplayFrame = { pose: frame, pic: null };
-        pushRecent(recent.current, entry);
+        recent.current.record(entry);
         if (video.videoWidth && now - lastPicture.current >= PICTURE_EVERY_MS) {
           lastPicture.current = now;
           const height = Math.round(PICTURE_WIDTH / (frame.aspect || 16 / 9));
-          createImageBitmap(video, { resizeWidth: PICTURE_WIDTH, resizeHeight: height })
-            .then((b) => {
-              entry.pic = b;
-            })
-            .catch(() => {});
+          if (typeof createImageBitmap === "function" && Number.isFinite(height) && height > 0 && height <= 960)
+            recent.current.capture(entry, () => createImageBitmap(video, { resizeWidth: PICTURE_WIDTH, resizeHeight: height }));
         }
         const tr = tracker.current;
         // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
@@ -423,7 +446,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 const sides: Side[] = e.side ? [e.side] : ["left", "right"];
                 const joints = [...new Set(sides.flatMap((s) => e.fault.uses?.(s) ?? []))];
                 formFixOn.current = true;
-                setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.slice(), full: last === undefined });
+                setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.retainReview(), full: last === undefined });
                 sayInSet(e.fault.cue, now);
               }
             }
@@ -458,6 +481,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           const s = tr.snapshot();
           diagTrack(s.status, s.progress, s.reps.total);
           state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
+          if (routed && currentFramed) { rangeAt.current = now; setRangeFresh(true); }
           if (inSet() >= perSet) {
             setSnap(s);
             endSet(now);
@@ -483,7 +507,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       if (canvas.current) {
-        const placed = tracker.current?.snapshot().placed ?? false;
+        const current = tracker.current?.snapshot();
+        const placed = !!current?.placed && (!routed || (currentFramed && current.status !== "not-visible" && current.status !== "wrong-view" && current.status !== "placing"));
+        if (routed && !placed) state = "idle";
+        else if (routed && state === "idle" && (current?.status === "ready" || current?.status === "active" || current?.status === "holding")) state = "good";
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         drawPose(canvas.current, video, display ?? frame, {
           mirror: facing === "user",
@@ -491,24 +518,28 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           state,
           anatomyDiagnostic: routed && anatomyDiagnostic,
           experimentalPoints: routed,
+          coachStyle: routed,
+          raw: physicalFrame,
           box: { rect: boxFor(def.position), state: placed ? "in" : everPlacedRef.current ? "out" : "wait" },
         });
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, endSet, facing, perSet, routed, anatomyDiagnostic],
+    [def, endSet, facing, perSet, routed, anatomyDiagnostic, framing],
   );
-  const camera = useCamera(onFrame, engine, routed && anatomyDiagnostic ? def.id : null);
+  const camera = useCamera(onFrame, engine, routed ? def.id : null);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
 
   // Start: camera on, recording, first set.
   useEffect(() => {
     newTracker(rounds[0]);
     windows.current = [{ set: 1, side: rounds[0] ?? null, start: performance.now(), end: 0 }];
+    let active = true;
     void camera.start(facing).then(() => {
+      if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
-      recorder.current.start(stream instanceof MediaStream ? stream : null);
+      recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
     });
     say(
       rounds[0]
@@ -516,7 +547,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : W("Get into position.", "अपनी स्थिति में आइए।"),
     );
     return () => {
+      active = false;
+      recorder.current.discard();
       camera.stop();
+      recent.current.clear();
       stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -542,14 +576,23 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   useEffect(() => {
     if (camera.status !== "running" || !("wakeLock" in navigator)) return;
     let lock: WakeLockSentinel | null = null;
+    let active = true;
+    let pending = false;
     const ask = () => {
-      if (document.visibilityState === "visible") navigator.wakeLock.request("screen").then((l) => (lock = l), () => {});
+      if (!active || pending || (lock && !lock.released) || document.visibilityState !== "visible") return;
+      pending = true;
+      void navigator.wakeLock.request("screen").then((l) => {
+        if (!active || document.visibilityState !== "visible") {
+          void l.release().catch(() => {});
+        } else lock = l;
+      }, () => {}).finally(() => { pending = false; });
     };
     ask();
     document.addEventListener("visibilitychange", ask);
     return () => {
+      active = false;
       document.removeEventListener("visibilitychange", ask);
-      void lock?.release();
+      void lock?.release().catch(() => {});
     };
   }, [camera.status]);
 
@@ -595,18 +638,28 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const count = s ? Math.max(0, countOf(def, s) - setStart.current) : 0;
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
-  const placed = s?.placed ?? false;
+  const placed = !!s?.placed && (!routed || (liveFramed && s.status !== "not-visible" && s.status !== "wrong-view" && s.status !== "placing"));
   // Fix 2.2: the experimental engine says why the person is not in place.
   const framingIssue = (s as { framing?: FramingIssue | null } | null)?.framing ?? null;
-  const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
+  const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : routed && !liveFramed ? (lang === "en" ? "Keep the required joints inside the camera view." : "ज़रूरी जोड़ कैमरे के दृश्य में रखें।") : undefined;
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
   const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
   const points = keyPoints(def, lang, holdSeconds);
+  const sessionState = liveState({camera:camera.status,phase,guide,review:!!formFix,levelOk,placed,seen,status:s?.status});
+  const progress = sessionProgress(round,set,item.sets,rounds.length,phase==="rest");
+  const observed = s as (TrackerSnapshot & { phase?: string; formUnseen?: number[] }) | null;
+  const range = routed && def.kind === "reps" ? rangeFeedback({
+    state: sessionState, fresh: rangeFresh && liveFramed,
+    measurable: !!s && Object.values(s.values).some(v => typeof v === "number" && Number.isFinite(v)),
+    progress: s?.progress, threshold: def.reps?.full, phase: observed?.phase,
+    fault: !!s?.activeFaults.length, formUnseen: !!observed?.formUnseen?.length, laterality: def.laterality,
+  }) : null;
   // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
   if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
 
   return (
-    <main className="fixed inset-0 z-20 flex flex-col bg-black text-white">
+    <main className={`fixed inset-0 z-20 flex flex-col bg-black text-white ${routed ? "isolate bg-[#101f1c]" : ""}`}>
+      {routed && <StudioHeader name={def.name[lang]} lang={lang} current={progress.current} total={progress.total} side={side ? SIDE_LABEL[side][lang] : undefined} diagnostic={anatomyDiagnostic} onDiagnostic={() => setAnatomyDiagnostic(v => !v)} />}
       {formFix && (
         <FormFix
           frames={formFix.frames}
@@ -619,74 +672,45 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           lang={lang}
           onDone={() => {
             formFixOn.current = false;
+            recent.current.releaseReview();
             setFormFix(null);
           }}
         />
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Your camera fills the screen; the 3D guide floats over it (see GuideWindow). */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div className={`relative flex min-h-0 flex-1 flex-col ${routed ? "gap-1 bg-[#101f1c] px-2 pb-1 md:landscape:flex-row" : ""}`}>
+      {/* Experimental view: separate demonstration and live camera panes; no guide hiding joints. */}
+      <div className={`relative min-h-0 flex-1 overflow-hidden ${routed ? "rounded-2xl border border-white/10 bg-[#0a1713]" : ""}`}>
         <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
+        {!routed && <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
           <div className="min-w-0">
             <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
-              {engine.choice === "experimental" && (
-                <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-black" data-engine="experimental">
-                  {lang === "en" ? "Experimental engine" : "प्रायोगिक इंजन"}
-                </span>
-              )}
-              {routed && (
-                <button type="button" aria-pressed={anatomyDiagnostic} onClick={() => setAnatomyDiagnostic(v => !v)} className={`rounded-full px-3 py-2 text-xs font-bold ${anatomyDiagnostic ? "bg-white text-brand-900" : "bg-black/60 text-white"}`}>
-                  {lang === "en" ? "Landmarks" : "शरीर बिंदु"}
-                </button>
-              )}
-              {item.sets > 1 && (
-                <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>
-              )}
-              {rounds.length > 1 &&
-                rounds.map((sd) => {
-                  const total = perSet * item.sets;
-                  const done = Math.min(total, sideDone.current[sd!]);
-                  return (
-                    <span key={sd} className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${done >= total ? "bg-good" : "bg-black/55"}`}>
-                      {sd === "left" ? (lang === "en" ? "L" : "बायाँ") : lang === "en" ? "R" : "दायाँ"} {done}/{total}
-                      {done >= total ? " ✓" : ""}
-                    </span>
-                  );
-                })}
+              {item.sets > 1 && <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>}
+              {rounds.length > 1 && rounds.map(sd => {
+                const total = perSet * item.sets;
+                const done = Math.min(total, sideDone.current[sd!]);
+                return <span key={sd} className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${done >= total ? "bg-good" : "bg-black/55"}`}>{sd === "left" ? (lang === "en" ? "L" : "बायाँ") : lang === "en" ? "R" : "दायाँ"} {done}/{total}{done >= total ? " ✓" : ""}</span>;
+              })}
             </div>
-            {routed && anatomyDiagnostic && <p className="mt-1 rounded bg-black/65 p-2 text-xs text-white">{lang === "en" ? "Diagnostic only · Filled cyan: filtered model points · Hollow blue: derived · Amber: low score · White: unknown score" : "केवल जाँच के लिए · भरे नीले बिंदु: मॉडल · खोखले नीले: व्युत्पन्न · पीले: कम स्कोर · सफेद: अज्ञात स्कोर"}</p>}
             {!seen && <p className="mt-1 text-sm text-accent-500">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</p>}
             {placed && s?.status === "calibrating" && <p className="mt-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
           </div>
           <div className="text-right" aria-live="polite">
-            {def.kind === "reps" ? (
-              <p className="text-6xl font-extrabold tabular-nums leading-none">
-                {count}
-                <span className="text-2xl text-white/60"> / {perSet}</span>
-              </p>
-            ) : (
-              // Hold timer: as big as the rep count, in its own colour, counting down with a ring that empties.
+            {def.kind === "reps" ? <p className="text-6xl font-extrabold tabular-nums leading-none">{count}<span className="text-2xl text-white/60"> / {perSet}</span></p> : (
               <div className="relative size-28" role="timer" aria-label={lang === "en" ? `${holdLeft} seconds left` : `${holdLeft} सेकंड बाकी`}>
                 <svg viewBox="0 0 120 120" className="absolute inset-0 size-full -rotate-90" aria-hidden>
                   <circle cx="60" cy="60" r="52" fill="rgba(11,36,51,0.6)" stroke="rgba(255,255,255,0.2)" strokeWidth="10" />
                   <circle cx="60" cy="60" r="52" fill="none" stroke="#ffc23d" strokeWidth="10" strokeLinecap="round" strokeDasharray="326.7" strokeDashoffset={326.7 * holdFrac} />
                 </svg>
-                <div className="absolute inset-0 grid place-items-center text-center leading-none">
-                  <div>
-                    <p className="text-5xl font-extrabold tabular-nums text-[#ffc23d]">{holdLeft}</p>
-                    <p className="text-xs font-semibold text-white/80">{lang === "en" ? "seconds" : "सेकंड"}</p>
-                  </div>
-                </div>
+                <div className="absolute inset-0 grid place-items-center text-center leading-none"><div><p className="text-5xl font-extrabold tabular-nums text-[#ffc23d]">{holdLeft}</p><p className="text-xs font-semibold text-white/80">{lang === "en" ? "seconds" : "सेकंड"}</p></div></div>
               </div>
             )}
           </div>
-        </div>
+        </div>}
         {/* One short line at a time, in a slim strip along the bottom of the camera picture. */}
-        {showTip && <p role="status" className="absolute inset-x-0 bottom-0 truncate bg-accent-500/95 px-4 py-2 text-center text-base font-semibold">{showTip}</p>}
+        {!routed && showTip && <p role="status" className={routed ? "absolute inset-x-3 bottom-2 rounded-xl border border-amber-200/40 bg-[#33271b] px-3 py-2 text-center text-sm font-medium text-[#ffe1b8]" : "absolute inset-x-0 bottom-0 truncate bg-accent-500/95 px-4 py-2 text-center text-base font-semibold"}>{showTip}</p>}
         {camera.status === "running" && phase === "live" && !level.moved && (!placed || !levelOk) && (
           <SetupChecks
             lang={lang}
@@ -717,8 +741,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         {phase === "rest" && (
           <div className="absolute inset-0 grid place-items-center bg-brand-900/85 text-center">
             <div>
+              {routed && <p className="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-[#b7e4ce]">{lang==="en"?"Set complete":"सेट पूरा"}</p>}
               <p className="text-lg">{lang === "en" ? "Rest" : "आराम"}</p>
               <p className="text-7xl font-bold tabular-nums">{restLeft}</p>
+              {routed && <p className="mt-2 text-sm text-white/75">{lang==="en"?"Recover before the next set":"अगले सेट से पहले आराम करें"}</p>}
               <button type="button" onClick={() => setRestLeft(0)} className="mt-4 rounded-xl bg-white/15 px-4 py-2 font-medium">
                 {lang === "en" ? "Skip rest" : "आराम छोड़ें"}
               </button>
@@ -726,18 +752,20 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
         )}
       </div>
-      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} />
+      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} split={routed} />
       </div>
-      <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
+      {routed && <StudioDock lang={lang} isReps={def.kind === "reps"} count={count} total={perSet} holdLeft={holdLeft} holdFraction={holdFrac} range={range} tip={phase === "live" && guide === "pip" && camera.status === "running" ? showTip : null} sides={rounds.filter((sd): sd is Side => !!sd).map(sd => ({label: SIDE_LABEL[sd][lang], done: Math.min(perSet * item.sets, sideDone.current[sd]), total: perSet * item.sets}))} />}
+      {routed && <SessionStrip state={sessionState} completed={progress.completed} total={progress.total} lang={lang} />}
+      <div className={routed ? "flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#101f1c] px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))]" : "flex items-center justify-between gap-3 bg-brand-900 p-4"}>
         {guide !== "pip" && (
           <button type="button" onClick={() => setGuide("pip")} className="order-2 rounded-xl bg-white px-5 py-3 font-semibold text-brand-900">
             {guide === "intro" ? (lang === "en" ? "Skip ›" : "छोड़ें ›") : lang === "en" ? "Back to me ↘" : "वापस मुझ पर ↘"}
           </button>
         )}
-        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
+        <button type="button" aria-pressed={voiceOn} onClick={() => setVoiceOn(!voiceOn)} className={routed ? "min-h-11 rounded-xl border border-white/15 bg-white/[.07] px-4 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" : "rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium"}>
           {voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}
         </button>
-        <button type="button" onClick={() => void finish("stopped")} className="rounded-xl bg-bad px-6 py-3 font-semibold">
+        <button type="button" onClick={() => void finish("stopped")} className={routed ? "min-h-11 rounded-xl border border-[#f6b5ae]/40 bg-[#4b2827] px-5 py-2.5 font-semibold text-[#ffd7d3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" : "rounded-xl bg-bad px-6 py-3 font-semibold"}>
           {lang === "en" ? "Stop" : "रोकें"}
         </button>
       </div>
@@ -753,26 +781,27 @@ const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 t
  * "pip": a small window like the other person in a FaceTime call; drag it to any corner (it snaps),
  * tap it to watch one rep full screen again.
  */
-function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side }) {
+function GuideWindow({ exerciseId, lang, mode, onOpen, side, split = false }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side; split?: boolean }) {
   const [corner, setCorner] = useState<Corner>("br");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const small = mode === "pip";
+  const pane = small && split;
   const sideWord = side ? (side === "left" ? (lang === "en" ? " · left side" : " · बायाँ") : lang === "en" ? " · right side" : " · दायाँ") : "";
   return (
     <div
       ref={box}
       className={
-        small
+        pane ? "relative order-first flex h-[30%] min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-[#b2d8c7]/30 bg-[#edf5ef] text-[#15372a] md:landscape:h-auto md:landscape:w-[34%]" : small
           ? `absolute z-30 aspect-[3/4] w-[27%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
           : "absolute inset-0 z-30 flex flex-col bg-brand-900"
       }
-      style={small && drag ? { left: drag.x, top: drag.y } : undefined}
-      role={small ? "button" : undefined}
-      aria-label={small ? (lang === "en" ? "Watch the exercise again" : "व्यायाम फिर से देखें") : undefined}
+      style={small && !pane && drag ? { left: drag.x, top: drag.y } : undefined}
+      role={small && !pane ? "button" : undefined}
+      aria-label={small && !pane ? (lang === "en" ? "Watch the exercise again" : "व्यायाम फिर से देखें") : undefined}
       onPointerDown={(e) => {
-        if (!small) return;
+        if (!small || pane) return;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         start.current = { x: e.clientX, y: e.clientY, moved: false };
       }}
@@ -802,8 +831,9 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: str
           {sideWord}
         </p>
       )}
-      <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
-      {small && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
+      {pane && <div className="flex items-center justify-between gap-2 border-b border-[#15372a]/10 px-3 py-1.5 text-xs font-semibold"><span className="tracking-wide">{lang === "en" ? "Movement guide" : "व्यायाम मार्गदर्शक"}</span><button type="button" onClick={onOpen} className="min-h-9 rounded-full border border-emerald-900/20 bg-white/75 px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-[#15372a]">{lang === "en" ? "Enlarge" : "बड़ा करें"}</button></div>}
+      {split ? <InstructorDemo exerciseId={exerciseId} side={side} lang={lang} compact={small} dark={!pane} className="min-h-0 flex-1" /> : <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark={!pane} className={small && !pane ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />}
+      {small && !pane && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
       {mode === "big" && (
         <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
           {lang === "en" ? "Counting paused" : "गिनती रुकी है"}
@@ -820,7 +850,9 @@ function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" |
   const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) return "ok";
   ctx.drawImage(video, 0, 0, 32, 24);
-  const d = ctx.getImageData(0, 0, 32, 24).data;
+  return lightFromPixels(ctx.getImageData(0, 0, 32, 24).data);
+}
+function lightFromPixels(d: Uint8ClampedArray): "ok" | "dark" | "backlit" {
   let all = 0, mid = 0, edge = 0, nMid = 0, nEdge = 0;
   for (let y = 0; y < 24; y++)
     for (let x = 0; x < 32; x++) {
