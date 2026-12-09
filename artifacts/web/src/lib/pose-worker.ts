@@ -67,7 +67,7 @@ export class PoseWorker {
   }
 
   /** Analyses the frame the video shows now. `t` is the frame time used for smoothing (performance.now() clock). */
-  async infer(video: HTMLVideoElement, t: number): Promise<{ frame: PoseFrame | null; inferMs: number }> {
+  async infer(video: HTMLVideoElement, t: number): Promise<{ frames: PoseFrame[]; inferMs: number }> {
     if (this.dead) throw this.dead;
     if (this.busy) throw new Error("pose worker already busy");
     this.busy = true;
@@ -93,8 +93,8 @@ export class PoseWorker {
       });
       if (reply.type !== "result") throw new Error("unexpected pose worker reply");
       const currentAspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0;
-      const frame = aspect > 0 && currentAspect > 0 && Math.abs(currentAspect - aspect) <= .01 && reply.image && reply.world ? { t, aspect, image: unpack(reply.image), world: unpack(reply.world) } : null;
-      return { frame, inferMs: reply.inferMs };
+      const frames = aspect > 0 && currentAspect > 0 && Math.abs(currentAspect - aspect) <= .01 ? reply.poses.map(p => ({ t, aspect, image: unpack(p.image), world: unpack(p.world) })) : [];
+      return { frames, inferMs: reply.inferMs };
     } finally {
       this.busy = false;
     }
