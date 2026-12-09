@@ -15,7 +15,7 @@
     "test": "pnpm -r test",
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "bench:test": "node --test \"bench/test/**/*.test.ts\"",
-    "bench:typecheck": "lib/motion-experimental/node_modules/.bin/tsc -p bench",
+    "bench:typecheck": "node ./lib/motion-experimental/node_modules/typescript/bin/tsc -p bench",
     "bench:synthetic": "node bench/run-synthetic.ts",
     "bench:recording": "node bench/run-recording.ts"
   }
