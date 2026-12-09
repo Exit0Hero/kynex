@@ -7,6 +7,7 @@
   // ?cpu=1 (sandbox without a GPU): MediaPipe on its CPU delegate (dev-build-only override in pose.ts).
   if (q.get("cpu") === "1") localStorage.setItem("kynex-pose-delegate", "CPU"); else localStorage.removeItem("kynex-pose-delegate");
   if (q.get("budgetMs")) localStorage.setItem("kynex-secondary-primary-budget-ms", q.get("budgetMs")); else localStorage.removeItem("kynex-secondary-primary-budget-ms");
+  if (q.get("fault")) localStorage.setItem("kynex-secondary-fault", q.get("fault")); else localStorage.removeItem("kynex-secondary-fault");
   if (q.get("auditMs")) localStorage.setItem("kynex-secondary-audit-ms", q.get("auditMs")); else localStorage.removeItem("kynex-secondary-audit-ms");
 </script></head>
 <body><div id="root"></div><script type="module" src="./live-harness.tsx"></script></body></html>

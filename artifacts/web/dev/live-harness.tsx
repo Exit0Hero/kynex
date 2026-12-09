@@ -23,8 +23,11 @@ function App() {
   const engine = useRef({ PoseSmoother: experimental.PoseSmoother, DisplaySmoother: switches.displaySmoothing ? experimental.DisplaySmoother : null, choice: "experimental", switches, perCameraFrame: switches.cameraFrameScheduling, workerInference: switches.workerInference }).current;
   const cam = useCamera((f) => { h.frames++; if (f) h.withPose++; }, engine as never, [], focus);
   h.error = cam.error; // latest render's value (the timer below sees a stale closure)
+  // Remote control for long-session runs (bench/live/long.mjs): start / stop / status.
+  (window as unknown as { __harnessCtl: unknown }).__harnessCtl = { start: () => cam.start("user"), stop: () => cam.stop(), status: cam.status, error: cam.error };
   useEffect(() => {
     void cam.start("user");
+    if (ms <= 0) return; // long-session mode: the driver controls the camera
     const t = setTimeout(() => {
       cam.stop();
       setTimeout(() => { h.diag = (window as unknown as { __kynexDiag?: unknown }).__kynexDiag; h.done = true; }, 300);

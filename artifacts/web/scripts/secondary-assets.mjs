@@ -4,7 +4,8 @@
 //                             redistributed in the npm package @vladmandic/human-models@3.0.4 (package MIT; the
 //                             model.json records "convertedBy https://github.com/vladmandic", source TF Hub).
 //   public/tfjs/wasm/         TensorFlow.js WebAssembly backend (Apache-2.0), copied from the installed package.
-//   --bench also fetches      public/models/pose_landmarker_lite.task (Google MediaPipe, Apache-2.0, unmodified per
+//   --bench also fetches      BlazePose detector/full/heavy (TF.js conversion of Google MediaPipe pose_detection models,
+//                             same npm package) and public/models/pose_landmarker_lite.task (Google MediaPipe, Apache-2.0, unmodified per
 //                             npm package ptmaker-vision-models@1.1.0) for the model benchmark only.
 // Provenance limits: Google's own download hosts (tfhub.dev, Kaggle, storage.googleapis.com) were unreachable from the
 // development sandbox, so these copies could not be compared byte-for-byte with Google's originals. Every file is
@@ -31,6 +32,20 @@ export const PACKAGES = [
       ["package/models/movenet-lightning.bin", "models/secondary/movenet-lightning.bin", "bf97bc10d9c8a11200b0190ed64ce039b6252f1aff7cb552aca99b3d191c2f34"],
       ["package/models/movenet-thunder.json", "models/secondary/movenet-thunder.json", "7ac4e2a8449fc279f71b8b0ba52f7c5daafc124ce9b6bf7549289ca432e342b6"],
       ["package/models/movenet-thunder.bin", "models/secondary/movenet-thunder.bin", "a2925747fccaf737c0f20eacdeff919efd5d514e90242397002a0de349dff18c"],
+    ],
+  },
+  {
+    // --bench only: BlazePose (MediaPipe pose_detection modules, Apache-2.0) converted to TF.js, same npm package.
+    bench: true,
+    tarball: "https://registry.npmjs.org/@vladmandic/human-models/-/human-models-3.0.4.tgz",
+    integrity: "sha512-qTqdbwQWh+wXkiJ51bmgkV6xB+L7zhkZu0TEq+xzwe1VvJ4+JB5JoOYJQ4ebvtkp8Bu+MBm4s+BIz0KCyIlAqQ==",
+    files: [
+      ["package/models/blazepose-detector.json", "models/secondary/blazepose-detector.json", "f74537713344b8062087945585f1a6e9b2a3827b3c6f49c14e661c007b2c1dfa"],
+      ["package/models/blazepose-detector.bin", "models/secondary/blazepose-detector.bin", "8c637d3a05ef6ffd9d70cda55081ad9103bf87b73b6c65d7e8faa54e2cfe327e"],
+      ["package/models/blazepose-full.json", "models/secondary/blazepose-full.json", "543a8415032e47d9a57bbd7a17080cae62221acefbcd9007ad1b95e57f8c86eb"],
+      ["package/models/blazepose-full.bin", "models/secondary/blazepose-full.bin", "5dd67d57f4886a2ddfdad4496217e7ce012fb8d2e8f87d475a8cc0220d89086c"],
+      ["package/models/blazepose-heavy.json", "models/secondary/blazepose-heavy.json", "b0aa28f0710b0159851250ba3db184054abce6132825a598c102aa049d336588"],
+      ["package/models/blazepose-heavy.bin", "models/secondary/blazepose-heavy.bin", "a83494537a0d4229f7f09597b3cded0b90d04629d60a31f865b4ddea8de0adf8"],
     ],
   },
   {

@@ -17,6 +17,10 @@ const MS = Number(process.env.MS ?? 30000);
 const all = {
   base: {},
   jumpAdaptive: { jointJumpAdaptive: true },
+  verifyFixedP4: { jointJumpAdaptive: true, secondaryVerification: true, secondaryLightning: true, secondaryRobustIdentity: true },
+  verifyRelativeP4: { jointJumpAdaptive: true, secondaryVerification: true, secondaryLightning: true, secondaryRobustIdentity: true, secondaryRelativeBudgets: true },
+  verifyRelativeAuditP4: { jointJumpAdaptive: true, secondaryVerification: true, secondaryLightning: true, secondaryRobustIdentity: true, secondaryRelativeBudgets: true, secondaryAudit: true },
+  crashP4: { jointJumpAdaptive: true, secondaryVerification: true, secondaryLightning: true, secondaryRelativeBudgets: true, secondaryAudit: true, _fault: "crash-after:5" },
   jumpV1: { jointJumpGuard: true },
   verifyV1: { jointJumpGuard: true, secondaryVerification: true, secondaryLightning: true },
   verify: { jointJumpAdaptive: true, secondaryVerification: true, secondaryLightning: true },
@@ -35,7 +39,7 @@ const rss = () => {
   } catch { return NaN; }
 };
 for (const name of pick) {
-  const { _auditMs, ...sw } = all[name];
+  const { _auditMs, _fault, ...sw } = all[name];
   const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: true,
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${process.env.Y4M}`, ...(process.env.GPU === "1" ? ["--enable-unsafe-swiftshader"] : ["--disable-gpu"]), "--enable-precise-memory-info"] });
   const ctx = await browser.newContext({ permissions: ["camera"] });
@@ -46,7 +50,7 @@ for (const name of pick) {
   page.on("response", (r) => { if (r.status() >= 400) consoleErrors.push(`HTTP ${r.status()} ${r.url().slice(0, 120)}`); });
   let peak = 0;
   const timer = setInterval(() => { peak = Math.max(peak, rss()); }, 2000);
-  await page.goto(`${base}/dev/live-harness.html?cpu=${process.env.GPU === "1" ? 0 : 1}&ms=${MS}&sw=${encodeURIComponent(JSON.stringify(sw))}${_auditMs ? `&auditMs=${_auditMs}` : ""}${process.env.BUDGET_MS ? `&budgetMs=${process.env.BUDGET_MS}` : ""}`);
+  await page.goto(`${base}/dev/live-harness.html?cpu=${process.env.GPU === "1" ? 0 : 1}&ms=${MS}&sw=${encodeURIComponent(JSON.stringify(sw))}${_auditMs ? `&auditMs=${_auditMs}` : ""}${process.env.BUDGET_MS ? `&budgetMs=${process.env.BUDGET_MS}` : ""}${_fault ? `&fault=${encodeURIComponent(_fault)}` : ""}`);
   await page.waitForFunction(() => window.__harness?.done, null, { timeout: MS + 120000, polling: 1000 });
   clearInterval(timer);
   const h = await page.evaluate(() => window.__harness);

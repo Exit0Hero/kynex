@@ -103,3 +103,26 @@ test("roiAround: square in pixels around seen landmarks, null with too few", () 
   assert.ok(r.x <= 0.4 && r.x + r.width >= 0.6 && r.y <= 0.2 && r.y + r.height >= 0.8);
   assert.equal(roiAround(pts.map((p, i) => (i < 28 ? { ...p, visibility: 0.1 } : p)), 4 / 3), null);
 });
+
+// ---- Phase 4 (P4.3): robust (leave-one-out) identity ----
+import { judge as judge4 } from "../src/secondary/arbitration.ts";
+import { makeFrame as mk4 } from "./synthetic.ts";
+const pts = (f: ReturnType<typeof mk4>) => f.image.map((p) => ({ ...p, z: NaN, visibility: 0.9 }));
+test("robust identity: a misplaced primary shoulder is DISPUTED (standard identity: no-subject)", () => {
+  const truth = mk4(0, {});
+  const primary = { ...truth, image: truth.image.map((p, i) => (i === 11 ? { ...p, x: p.x + 0.1 } : p)) }; // ~0.48 torso
+  const sample = { kind: "movenet-lightning" as const, source: primary, candidates: [pts(truth)] };
+  assert.equal(judge4(sample).status, "no-subject");
+  const r = judge4(sample, { robust: true });
+  assert.equal(r.status, "applied");
+  assert.equal(r.verdicts.get(11), "disputed");
+  assert.equal(r.verdicts.get(12), "confirmed");
+});
+test("robust identity keeps identity protection: a different person or two displaced anchors -> no-subject", () => {
+  const truth = mk4(0, {});
+  const beside = pts(truth).map((p) => ({ ...p, x: p.x + 0.13 })); // ~0.6 torso to the side
+  assert.equal(judge4({ kind: "movenet-lightning", source: truth, candidates: [beside] }, { robust: true }).status, "no-subject");
+  const twoOff = pts(truth).map((p, i) => (i === 11 || i === 12 ? { ...p, y: p.y - 0.1 } : p));
+  assert.equal(judge4({ kind: "movenet-lightning", source: truth, candidates: [twoOff] }, { robust: true }).status, "no-subject");
+  assert.equal(judge4({ kind: "movenet-lightning", source: truth, candidates: [pts(truth), pts(truth)] }, { robust: true }).status, "ambiguous");
+});

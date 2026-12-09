@@ -20,7 +20,7 @@ export interface Releasable { close?: () => void }
 export interface Roi { x: number; y: number; width: number; height: number }
 
 export type ToSecondary =
-  | { type: "load"; kind: SecondaryKind; session: number; base: string; backend?: "webgl" | "wasm" | "cpu" }
+  | { type: "load"; kind: SecondaryKind; session: number; base: string; backend?: "webgl" | "wasm" | "cpu"; fault?: string }
   | { type: "infer"; kind: SecondaryKind; id: number; session: number; t: number; image: Releasable; roi?: Roi }
   | { type: "unload"; kind: SecondaryKind };
 
@@ -45,6 +45,8 @@ export type InferOutcome =
 export interface ClientOptions {
   /** Base URL of the app's static files. */
   base?: string;
+  /** TEST ONLY (development builds): injected worker fault, "crash-after:N" | "delay:MS" | "fail-load". */
+  fault?: string;
   /** Preferred TF.js backend; the worker falls back webgl -> wasm -> cpu. */
   backend?: "webgl" | "wasm" | "cpu";
   timeoutMs?: number;
@@ -58,7 +60,7 @@ interface Pending { id: number; resolve: (o: InferOutcome) => void; timer: unkno
 
 export class SecondaryClient {
   private readonly makeTransport: () => SecondaryTransport;
-  private readonly o: Required<Omit<ClientOptions, "setTimer" | "clearTimer" | "backend">> & { backend?: ClientOptions["backend"] };
+  private readonly o: Required<Omit<ClientOptions, "setTimer" | "clearTimer" | "backend" | "fault">> & { backend?: ClientOptions["backend"]; fault?: string };
   private readonly setTimer: (fn: () => void, ms: number) => unknown;
   private readonly clearTimer: (h: unknown) => void;
   private transport: SecondaryTransport | null = null;
@@ -75,7 +77,7 @@ export class SecondaryClient {
 
   constructor(makeTransport: () => SecondaryTransport, opts: ClientOptions = {}) {
     this.makeTransport = makeTransport;
-    this.o = { ...(opts.backend ? { backend: opts.backend } : {}), base: opts.base ?? "", timeoutMs: opts.timeoutMs ?? 400, hardTimeoutMs: opts.hardTimeoutMs ?? 3000, loadTimeoutMs: opts.loadTimeoutMs ?? 20000 };
+    this.o = { ...(opts.backend ? { backend: opts.backend } : {}), ...(opts.fault ? { fault: opts.fault } : {}), base: opts.base ?? "", timeoutMs: opts.timeoutMs ?? 400, hardTimeoutMs: opts.hardTimeoutMs ?? 3000, loadTimeoutMs: opts.loadTimeoutMs ?? 20000 };
     this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
   }
@@ -116,7 +118,7 @@ export class SecondaryClient {
         resolve({ ok: r.ok, ...(r.message ? { message: r.message } : {}) });
       };
       this.loadWaiters.set(kind, done);
-      try { tr.post({ type: "load", kind, session, base: this.o.base, ...(this.o.backend ? { backend: this.o.backend } : {}) }); } catch (e) { done({ ok: false, message: e instanceof Error ? e.message : String(e) }); }
+      try { tr.post({ type: "load", kind, session, base: this.o.base, ...(this.o.backend ? { backend: this.o.backend } : {}), ...(this.o.fault ? { fault: this.o.fault } : {}) }); } catch (e) { done({ ok: false, message: e instanceof Error ? e.message : String(e) }); }
     });
     this.loads.set(kind, p);
     return p;

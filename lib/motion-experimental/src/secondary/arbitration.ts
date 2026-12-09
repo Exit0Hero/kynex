@@ -32,6 +32,8 @@ export type ArbitrationStatus = "applied" | "stale" | "ambiguous" | "no-subject"
 
 export interface Arbitration {
   status: ArbitrationStatus;
+  /** Torso length (image plane) used for this verdict; applyVeto measures movement with the same scale. */
+  scale?: number;
   /** Per compared MediaPipe index. */
   verdicts: Map<number, JointVerdict>;
   compared: number;
@@ -62,8 +64,52 @@ function torso(f: PoseFrame): number | null {
 
 const dist = (a: Point3, b: Point3, ax: number) => Math.hypot((a.x - b.x) * ax, a.y - b.y);
 
+/**
+ * Phase 4 (P4.3) robust identity (opts.robust): leave-one-out subject matching. A candidate is the same person when at
+ * least 3 of the 4 torso anchors (shoulders, hips) match the primary's (shoulders 0.3, hips 0.45 torso) including at
+ * least one shoulder and one hip; two or more outliers -> not the same person (identity protection unchanged). The scale
+ * is the candidate's own torso length (independent of a possibly misplaced primary anchor; falls back to the primary's).
+ * The single outlier anchor, if any, is then judged like any other joint, so shoulder and hip errors can be disputed.
+ */
+function judgeRobust(sample: SecondarySample): Arbitration {
+  const verdicts = new Map<number, JointVerdict>();
+  const none = (status: ArbitrationStatus): Arbitration => ({ status, verdicts, compared: 0, disputed: 0 });
+  if (!PROFILES[sample.kind]?.independent) return none("not-independent");
+  const s = sample.source, ax = s.aspect || 1;
+  const pScale = torso(s);
+  const tol: Record<number, number> = { 11: 0.3, 12: 0.3, 23: 0.45, 24: 0.45 };
+  const matches: { cand: Point3[]; scale: number }[] = [];
+  for (const c of sample.candidates) {
+    const cScale = torso({ ...s, image: c });
+    const scale = cScale ?? pScale;
+    if (!scale) continue;
+    const seenBoth = ANCHORS.filter((i) => seen(c[i]) && seen(s.image[i]));
+    if (seenBoth.length < 3) continue;
+    const okA = seenBoth.filter((i) => dist(c[i]!, s.image[i]!, ax) <= tol[i]! * scale);
+    const out = seenBoth.length - okA.length;
+    if (out > 1 || okA.length < 3) continue;
+    if (!okA.some((i) => i === 11 || i === 12) || !okA.some((i) => i === 23 || i === 24)) continue;
+    matches.push({ cand: c, scale });
+  }
+  if (!pScale && !matches.length) return none("no-geometry");
+  if (matches.length === 0) return none("no-subject");
+  if (matches.length > 1) return none("ambiguous");
+  const { cand, scale } = matches[0]!;
+  let compared = 0, disputed = 0;
+  for (const i of COCO_TO_MEDIAPIPE) {
+    const p = s.image[i], q = cand[i];
+    if (!seen(p) || !seen(q)) continue;
+    compared++;
+    const tolI = DISPUTE[i] ?? DISPUTE_DEFAULT;
+    if (dist(p!, q!, ax) / scale > tolI) { verdicts.set(i, "disputed"); disputed++; }
+    else verdicts.set(i, "confirmed");
+  }
+  return { status: "applied", verdicts, compared, disputed, scale };
+}
+
 /** Compare a sample against its own source frame (no transfer in time). */
-export function judge(sample: SecondarySample): Arbitration {
+export function judge(sample: SecondarySample, opts: { robust?: boolean } = {}): Arbitration {
+  if (opts.robust) return judgeRobust(sample);
   const verdicts = new Map<number, JointVerdict>();
   const none = (status: ArbitrationStatus): Arbitration => ({ status, verdicts, compared: 0, disputed: 0 });
   if (!PROFILES[sample.kind]?.independent) return none("not-independent");
@@ -84,7 +130,7 @@ export function judge(sample: SecondarySample): Arbitration {
     if (dist(p!, q!, ax) / scale > tol) { verdicts.set(i, "disputed"); disputed++; }
     else verdicts.set(i, "confirmed");
   }
-  return { status: "applied", verdicts, compared, disputed };
+  return { status: "applied", verdicts, compared, disputed, scale };
 }
 
 /**
@@ -95,7 +141,8 @@ export function applyVeto(current: PoseFrame, sample: SecondarySample, judged: A
   if (judged.status !== "applied") return { frame: current, vetoed: [], status: judged.status };
   const age = current.t - sample.source.t;
   if (!(age >= 0 && age <= MAX_AGE_MS) || Math.abs(current.aspect - sample.source.aspect) > 0.01) return { frame: current, vetoed: [], status: "stale" };
-  const scale = torso(sample.source)!;
+  const scale = judged.scale ?? torso(sample.source);
+  if (!scale) return { frame: current, vetoed: [], status: "no-geometry" };
   const ax = current.aspect || 1;
   const vetoed: number[] = [];
   for (const [i, v] of judged.verdicts) {

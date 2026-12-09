@@ -83,6 +83,12 @@ function devAuditInterval(): { auditIntervalMs?: number; budgets?: { primaryCost
   } catch { return {}; }
 }
 
+/** DEV BUILDS ONLY (long-session tests): localStorage "kynex-secondary-fault" injects a secondary-worker fault. */
+function devFault(): { fault?: string } {
+  if (!import.meta.env.DEV) return {};
+  try { const v = localStorage.getItem("kynex-secondary-fault"); return v ? { fault: v } : {}; } catch { return {}; }
+}
+
 /* ------------------------------ Camera loop ----------------------------- */
 
 export type CameraStatus = "idle" | "loading" | "running" | "error";
@@ -178,10 +184,10 @@ export function useCamera(
         if (experimental && sw.secondaryVerification && kinds.length) {
           if (!canGrab) diagEvent("secondary", { unavailable: "VideoFrame not supported" });
           else {
-            const client = createSecondaryClient();
+            const client = createSecondaryClient(devFault());
             client.begin();
             verifier = new secondary.SecondaryVerifier(client, {
-              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit,
+              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit, relative: sw.secondaryRelativeBudgets, robustIdentity: sw.secondaryRobustIdentity,
               ...devAuditInterval(),
             });
             verifierRef.current = verifier;
@@ -270,7 +276,7 @@ export function useCamera(
             const v = verifier.step(raw, checked, { costMs: inferMs, jumped }, () => { taken = true; return image ?? null; });
             if (!taken) image?.close();
             checked = v.frame;
-            if (jumpGuard && v.confirmed.length) jumpGuard.confirm(v.confirmed);
+            if (jumpGuard && v.confirmed.length && checked) jumpGuard.confirm(v.confirmed, checked.t); // expires after 250 ms
             if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
           } else image?.close();
           if (experimental && checked) {
