@@ -191,6 +191,7 @@ export function useCamera(
           const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
           const t1 = performance.now();
           onFrameRef.current(smoothed, display, raw); // evaluates `smoothed`, draws `display ?? smoothed`
+          if(experimental) regional.current?.observePrimary(t0,performance.now()-t0);
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
