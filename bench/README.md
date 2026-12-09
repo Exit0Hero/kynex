@@ -52,3 +52,11 @@ Metrics (with 95% intervals: Wilson for proportions, bootstrap over sequences fo
 interval jitter, 8% dropped frames), `occlusion` (joints scored 0.3 and drifting for 450 ms at the bottom of two reps,
 then recovering), `combined`. Rep depths are drawn from deep / near-full / partial / small classes; each rep's label
 follows the exercise's own thresholds applied to the true angle. Use seeds 1-100 for tuning and 101+ for evaluation.
+
+## Options added 9 Dec 2026
+
+- `--engine original` runs the reference engine (lib/motion) on the same input (default: experimental).
+- `--filter experimental-refined` turns on rep peak refinement (`repPeakRefinement`).
+- `--swap-guard 1` applies the left/right limb swap guard; `--perturb swaps` injects label exchanges
+  (`EXTRA_PERTURBATIONS`, outside the default suite so earlier results stay reproducible).
+- Results of record: `bench/filters/RESULTS.md`, `bench/results/2026-12-09-*/`.
