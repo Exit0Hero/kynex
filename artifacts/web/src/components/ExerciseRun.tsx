@@ -353,7 +353,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [phase, restLeft, say, startNextSet, guide]);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null, display?: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
@@ -488,13 +488,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           mirror: facing === "user",
           focus,
           state,
+          raw,
+          observedOnly: routed,
           box: { rect: boxFor(def.position), state: placed ? "in" : everPlacedRef.current ? "out" : "wait" },
         });
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, endSet, facing, perSet],
+    [def, endSet, facing, perSet, routed],
   );
   const camera = useCamera(onFrame, engine);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
