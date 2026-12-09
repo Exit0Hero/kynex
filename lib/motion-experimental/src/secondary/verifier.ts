@@ -29,6 +29,8 @@ export interface VerifierOptions {
   budgets?: Partial<Budgets>;
   audit?: boolean;
   auditIntervalMs?: number;
+  /** P4.3: leave-one-out subject matching, so shoulder and hip errors can be judged (arbitration judgeRobust). */
+  robustIdentity?: boolean;
 }
 
 export interface VerifierEvent { type: "dispatch" | "result" | "veto" | "confirm" | "load" | "load-failed" | "timeout" | "error"; detail: unknown }
@@ -41,6 +43,7 @@ export class SecondaryVerifier {
   readonly orchestrator: AdaptiveOrchestrator;
   private readonly client: SecondaryClient;
   private readonly budgets: Budgets;
+  private readonly robust: boolean;
   private latest: { sample: SecondarySample; judged: Arbitration } | null = null;
   private pendingEvents: VerifierEvent[] = [];
   private ended = false;
@@ -49,6 +52,7 @@ export class SecondaryVerifier {
   constructor(client: SecondaryClient, opts: VerifierOptions) {
     this.client = client;
     this.budgets = { ...DEFAULT_BUDGETS, ...opts.budgets };
+    this.robust = opts.robustIdentity ?? false;
     this.orchestrator = new AdaptiveOrchestrator(opts.kinds.filter((k) => MOVENET.includes(k)), opts.need, { budgets: this.budgets, audit: opts.audit ?? false, ...(opts.auditIntervalMs ? { auditIntervalMs: opts.auditIntervalMs } : {}) });
   }
 
@@ -126,7 +130,7 @@ export class SecondaryVerifier {
       if (res.status === "ok") {
         const pts = decodeMoveNetRoi(res.keypoints, MOVENET_SIZE[d.kind as keyof typeof MOVENET_SIZE], res.width, res.height, res.roi);
         const sample: SecondarySample = { kind: d.kind, source, candidates: [pts] };
-        const judged = judge(sample);
+        const judged = judge(sample, { robust: this.robust });
         this.latest = { sample, judged };
         this.stats.results++;
         this.stats.inferMs.push(res.inferMs);

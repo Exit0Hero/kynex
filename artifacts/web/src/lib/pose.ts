@@ -181,7 +181,7 @@ export function useCamera(
             const client = createSecondaryClient();
             client.begin();
             verifier = new secondary.SecondaryVerifier(client, {
-              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit,
+              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit, robustIdentity: sw.secondaryRobustIdentity,
               ...devAuditInterval(),
             });
             verifierRef.current = verifier;

@@ -20,7 +20,7 @@ const BODY = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 const sets: [string, number, number][] = [["pose1", 576, 576], ["squats", 720, 1280]];
 const secs = (process.env.SECONDARY ?? "movenet-lightning-%s-wasm-roi,movenet-thunder-%s-wasm-roi,movenet-lightning-%s-wasm").split(",");
 const rows: string[] = [], jointRows: string[] = [];
-for (const sec of secs) {
+for (const robust of [false, true]) for (const sec of secs) {
   for (const [set, W, H] of sets) {
     const pf = join(out, `mp-full-${set}-CPU.json`), sf = join(out, sec.replace("%s", set) + ".json");
     if (!existsSync(pf) || !existsSync(sf)) continue;
@@ -28,6 +28,7 @@ for (const sec of secs) {
     const S = JSON.parse(readFileSync(sf, "utf8")).frames as { pts: number[][] | null }[];
     const r = rng(7);
     const statuses: Record<string, number> = {};
+    const impostor: Record<string, [number, number]> = {};
     let cmp = 0, fd = 0;
     const perJointFd = new Map<number, [number, number]>();
     const det: Record<string, [number, number]> = {};
@@ -38,29 +39,39 @@ for (const sec of secs) {
       const frame: PoseFrame = { t: k, aspect: W / H, image, world: image.map(() => ({ x: 0, y: 0, z: 0, visibility: 1 })) };
       const cand: Point3[] = Array.from({ length: 33 }, () => ({ x: NaN, y: NaN, z: NaN, visibility: 0 }));
       s.forEach(([x, y, v], c) => { if (Number.isFinite(x)) cand[COCO_TO_MEDIAPIPE[c]!] = { x: x! / W, y: y! / H, z: NaN, visibility: v! }; });
-      const clean = judge({ kind: "movenet-lightning", source: frame, candidates: [cand] });
+      const clean = judge({ kind: "movenet-lightning", source: frame, candidates: [cand] }, { robust });
       statuses[clean.status] = (statuses[clean.status] ?? 0) + 1;
       if (clean.status === "applied") {
         cmp += clean.compared; fd += clean.disputed;
         for (const [i, v] of clean.verdicts) { const e = perJointFd.get(i) ?? [0, 0]; e[0]++; if (v === "disputed") e[1]++; perJointFd.set(i, e); }
       }
+      // Identity protection: a different person standing beside the subject (the secondary's pose shifted sideways by
+      // 0.6 / 1.0 torso) and a candidate with BOTH shoulders displaced 0.5 torso must never be judged.
+      {
+        const tq = Math.hypot(((image[11]!.x + image[12]!.x - image[23]!.x - image[24]!.x) / 2) * frame.aspect, (image[11]!.y + image[12]!.y - image[23]!.y - image[24]!.y) / 2);
+        for (const [label, mk] of [["impostor 0.6", (p: Point3, _i: number) => ({ ...p, x: p.x + (0.6 * tq) / frame.aspect })], ["impostor 1.0", (p: Point3, _i: number) => ({ ...p, x: p.x + (1.0 * tq) / frame.aspect })], ["two anchors off", (p: Point3, i: number) => (i === 11 || i === 12 ? { ...p, y: p.y - 0.5 * tq } : p)]] as const) {
+          const imp = cand.map((p, i) => (Number.isFinite(p.x) ? mk(p, i) : p));
+          const st = judge({ kind: "movenet-lightning", source: frame, candidates: [imp] }, { robust }).status;
+          const e = (impostor[label] ??= [0, 0]); e[0]++; if (st === "applied") e[1]++;
+        }
+      }
       const torso = Math.hypot(((image[11]!.x + image[12]!.x - image[23]!.x - image[24]!.x) / 2) * frame.aspect, (image[11]!.y + image[12]!.y - image[23]!.y - image[24]!.y) / 2);
       for (const m of [0.15, 0.25, 0.35, 0.5]) for (const j of BODY) {
         const a = r() * 2 * Math.PI;
         const img = [...image]; img[j] = { ...img[j]!, x: img[j]!.x + (m * torso * Math.cos(a)) / frame.aspect, y: img[j]!.y + m * torso * Math.sin(a) };
-        const res = judge({ kind: "movenet-lightning", source: { ...frame, image: img }, candidates: [cand] });
+        const res = judge({ kind: "movenet-lightning", source: { ...frame, image: img }, candidates: [cand] }, { robust });
         const key = `${m}${[11, 12, 23, 24].includes(j) ? "a" : "l"}`; const e = (det[key] ??= [0, 0]); e[0]++;
         if (res.verdicts.get(j) === "disputed") e[1]++;
       }
     }
     const pct = (e?: [number, number]) => (e && e[0] ? `${(100 * e[1] / e[0]).toFixed(1)}%` : "–");
-    const label = sec.replace("-%s", "").replace("-wasm-roi", " (crop)").replace("-wasm", " (full frame)");
-    rows.push(`| ${set} | ${label} | ${Object.entries(statuses).map(([k, v]) => `${k} ${v}`).join(", ")} | ${cmp ? (100 * fd / cmp).toFixed(2) : "–"}% (${fd}/${cmp}) | ${pct(det["0.15l"])} | ${pct(det["0.25l"])} | ${pct(det["0.35l"])} | ${pct(det["0.5l"])} | ${pct(det["0.25a"])} / ${pct(det["0.35a"])} / ${pct(det["0.5a"])} |`);
-    if (sec.includes("lightning") && sec.endsWith("roi")) for (const [i, [n, d]] of [...perJointFd].sort((a, b) => a[0] - b[0])) jointRows.push(`| ${set} | ${i} | ${DISPUTE[i] ?? DISPUTE_DEFAULT} | ${n} | ${d} |`);
+    const label = sec.replace("-%s", "").replace("-wasm-roi", " (crop)").replace("-wasm", " (full frame)") + (robust ? ", ROBUST identity" : "");
+    rows.push(`| ${set} | ${label} | ${Object.entries(statuses).map(([k, v]) => `${k} ${v}`).join(", ")} | ${cmp ? (100 * fd / cmp).toFixed(2) : "–"}% (${fd}/${cmp}) | ${pct(det["0.15l"])} | ${pct(det["0.25l"])} | ${pct(det["0.35l"])} | ${pct(det["0.5l"])} | ${pct(det["0.25a"])} / ${pct(det["0.35a"])} / ${pct(det["0.5a"])} | ${Object.entries(impostor).map(([k, v]) => `${k}: ${v[1]}/${v[0]}`).join(", ")} |`);
+    if (!robust && sec.includes("lightning") && sec.endsWith("roi")) for (const [i, [n, d]] of [...perJointFd].sort((a, b) => a[0] - b[0])) jointRows.push(`| ${set} | ${i} | ${DISPUTE[i] ?? DISPUTE_DEFAULT} | ${n} | ${d} |`);
   }
 }
 const md = ["# Real MoveNet veto: detection of injected MediaPipe errors (development video)", "",
-  "| Set | Secondary | judge() status per frame | Clean joints disputed | Limb joint error detected at 0.15 torso | 0.25 | 0.35 | 0.50 | Shoulder/hip error detected at 0.25 / 0.35 / 0.50 |", "|---|---|---|---|---|---|---|---|---|", ...rows, "",
+  "| Set | Secondary | judge() status per frame | Clean joints disputed | Limb joint error detected at 0.15 torso | 0.25 | 0.35 | 0.50 | Shoulder/hip error detected at 0.25 / 0.35 / 0.50 | Wrong-person candidates judged (must be 0) |", "|---|---|---|---|---|---|---|---|---|---|", ...rows, "",
   "Clean disputes per joint (Lightning with crop):", "", "| Set | MediaPipe joint | Tolerance (torso) | Compared | Disputed |", "|---|---|---|---|---|", ...jointRows].join("\n");
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "veto.md"), md + "\n");
