@@ -3,6 +3,7 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
+import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -69,7 +70,7 @@ export type CameraStatus = "idle" | "loading" | "running" | "error";
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 /** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
 export function useCamera(
-  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null) => void,
+  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => void,
   engine?: {
     PoseSmoother: typeof PoseSmoother;
     DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null;
@@ -91,6 +92,7 @@ export function useCamera(
   const displaySmoother = useRef(engine?.DisplaySmoother ? new engine.DisplaySmoother() : null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
+  const monitorCleanup = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onFrameRef.current = onFrame;
@@ -98,6 +100,8 @@ export function useCamera(
 
   const stop = useCallback(() => {
     run.current++;
+    monitorCleanup.current?.();
+    monitorCleanup.current = null;
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
     if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
@@ -140,7 +144,8 @@ export function useCamera(
         stream.current = media;
         diagEvent("stream", null);
         await widestZoom(media);
-        if (id !== run.current || !videoRef.current) return;
+        if (id !== run.current) return;
+        if (!videoRef.current) { stop(); return; }
         const video = videoRef.current;
         video.srcObject = media;
         video.muted = true;
@@ -155,13 +160,20 @@ export function useCamera(
         diagCamera(media.getVideoTracks()[0], video, () => id === run.current);
         const meta = watchVideoFrames(video, () => id === run.current);
         type Source = "captureTime" | "receiveTime" | null;
+        const experimental = engine?.choice === "experimental";
+        let previousDisplay: Stamp | null = null;
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
           const smoothed = raw ? smoother.current.apply(raw) : null;
+          // Display only: do not blend coordinates from before a dropout or geometry change.
+          if (experimental) {
+            if (!raw || resetDisplay(previousDisplay, raw)) displaySmoother.current?.reset();
+            previousDisplay = raw ? { t: raw.t, aspect: raw.aspect } : null;
+          }
           const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
           const t1 = performance.now();
-          onFrameRef.current(smoothed, display); // evaluates `smoothed`, draws `display ?? smoothed`
+          onFrameRef.current(smoothed, display, raw); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
@@ -170,10 +182,30 @@ export function useCamera(
           }
         };
         const fail = (e: unknown) => {
+          if (id !== run.current) return;
           stop();
           setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
           setStatus("error");
         };
+        const watch = experimental ? new CameraContinuity(performance.now(), document.visibilityState === "visible") : null;
+        if (watch) {
+          const track = media.getVideoTracks()[0];
+          const onVisibility = () => watch.visibility(performance.now(), document.visibilityState === "visible");
+          const onEnded = () => fail(new Error("Camera disconnected. Use manual counting or finish the exercise."));
+          const timer = window.setInterval(() => {
+            if (id !== run.current) return;
+            onVisibility();
+            if (watch.stalled(performance.now())) fail(new Error("Camera stopped supplying frames. Use manual counting or finish the exercise."));
+          }, 500);
+          track?.addEventListener("ended", onEnded);
+          document.addEventListener("visibilitychange", onVisibility);
+          monitorCleanup.current = () => {
+            clearInterval(timer);
+            track?.removeEventListener("ended", onEnded);
+            document.removeEventListener("visibilitychange", onVisibility);
+          };
+          if (!track || track.readyState === "ended") { onEnded(); return; }
+        }
         /** Model on this thread -> deliver. False if tracking had to stop. */
         const process = (capture: number | null, captureSource: Source): boolean => {
           try {
@@ -188,33 +220,34 @@ export function useCamera(
           }
         };
         if ((worker || engine?.perCameraFrame) && "requestVideoFrameCallback" in video) {
-          // One model run per new camera frame. While a run is busy, newer frames replace older ones (the browser calls
-          // back once, for the latest frame), so nothing queues up and no frame is analysed twice.
-          let pending: { capture: number | null; source: Source } | null = null;
+          // Never pair a current video image with metadata from a previously queued callback.
           const send = (w: PoseWorker, capture: number | null, source: Source) => {
             const t0 = performance.now();
+            const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
             w.infer(video, t0).then(
               ({ frame, inferMs }) => {
                 if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
                 try {
-                  deliver(frame, t0, inferMs, capture, source);
+                  const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
+                  const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect);
+                  if (!fresh) diagEvent("worker-stale-result", null);
+                  deliver(fresh ? frame : null, t0, inferMs, capture, source);
                 } catch (e) {
                   fail(e);
                   return;
                 }
-                const next = pending;
-                pending = null;
-                if (next && id === run.current && worker === w && !w.busy) send(w, next.capture, next.source);
+
               },
               (err: unknown) => {
-                pending = null;
-                if (worker !== w) return;
+                if (id !== run.current || worker !== w) return;
                 // W7: carry on with the model on this thread; the session is not interrupted.
                 worker = null;
                 discardPoseWorker(w);
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+                try { deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
                 void loadLandmarker().then(
                   (mdl) => {
+                    if (id !== run.current) return;
                     model = mdl;
                     diagEvent("delegate", delegate);
                   },
@@ -227,19 +260,14 @@ export function useCamera(
           };
           const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
             if (id !== run.current) return;
+            watch?.frame(performance.now());
             if (diagOn) diagTick(performance.now());
             const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
             const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
             const w = worker;
             if (w) {
-              // Fix 2.5: one frame in flight. Final 2.5 attempt (latest-frame buffer, queue size one): a frame that
-              // arrives while the worker is busy waits in a single slot and is sent as soon as the worker is free; a
-              // newer frame replaces it (the replaced one is recorded as stale). Nothing else queues; no frame is
-              // analysed twice (the slot is only filled by a new camera frame after the one in flight).
-              if (w.busy) {
-                if (pending && diagOn) diagEvent("stale", null);
-                pending = { capture, source };
-              } else send(w, capture, source);
+              if (w.busy) { if (diagOn) diagEvent("stale", null); }
+              else send(w, capture, source);
             } else if (!process(capture, source)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
@@ -254,6 +282,7 @@ export function useCamera(
             if (diagOn) diagTick(performance.now());
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
               lastVideoTime = video.currentTime;
+              watch?.frame(performance.now());
               if (!process(meta.capture, meta.source)) return;
             }
             if (id === run.current) raf.current = requestAnimationFrame(tick);
@@ -296,7 +325,7 @@ export function drawPose(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   frame: PoseFrame | null,
-  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
+  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; raw?: PoseFrame | null; observedOnly?: boolean; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
 ) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -309,8 +338,9 @@ export function drawPose(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
-  const vw = video.videoWidth || 16;
-  const vh = video.videoHeight || 9;
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || !w || !h) return;
   const scale = Math.min(w / vw, h / vh);
   const dw = vw * scale;
   const dh = vh * scale;
@@ -336,6 +366,7 @@ export function drawPose(
   const at = (i: number) => {
     const p = frame.image[i];
     if (!p || (p.visibility ?? 1) < 0.3) return null;
+    if (o.observedOnly && (!observedPoint(p) || !observedPoint(o.raw?.image[i]))) return null;
     return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh };
   };
   const focus = new Set(o.focus);
