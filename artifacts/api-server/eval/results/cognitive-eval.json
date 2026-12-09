@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-09T11:00:06.469Z",
+  "scenarios": 65,
+  "byKind": {
+    "within-message": 35,
+    "cross-turn": 18,
+    "claim-vs-record": 12
+  },
+  "baselinePhase2": {
+    "perKind": {
+      "within-message": {
+        "tp": 0,
+        "fn": 20,
+        "fp": 0,
+        "tn": 15
+      },
+      "cross-turn": {
+        "tp": 0,
+        "fn": 10,
+        "fp": 0,
+        "tn": 8
+      },
+      "claim-vs-record": {
+        "tp": 2,
+        "fn": 4,
+        "fp": 0,
+        "tn": 6
+      }
+    },
+    "totals": {
+      "tp": 2,
+      "fn": 34,
+      "fp": 0,
+      "tn": 29
+    },
+    "recall": 0.05555555555555555,
+    "precision": 1,
+    "falsePositiveRate": 0
+  },
+  "currentPhase3": {
+    "perKind": {
+      "within-message": {
+        "tp": 20,
+        "fn": 0,
+        "fp": 0,
+        "tn": 15
+      },
+      "cross-turn": {
+        "tp": 10,
+        "fn": 0,
+        "fp": 0,
+        "tn": 8
+      },
+      "claim-vs-record": {
+        "tp": 6,
+        "fn": 0,
+        "fp": 0,
+        "tn": 6
+      }
+    },
+    "totals": {
+      "tp": 36,
+      "fn": 0,
+      "fp": 0,
+      "tn": 29
+    },
+    "recall": 1,
+    "precision": 1,
+    "falsePositiveRate": 0
+  },
+  "missed": [],
+  "falsePositives": [],
+  "gate": {
+    "currentRecallAtLeast": 0.9,
+    "currentFalsePositives": 0,
+    "baselineRecallReported": true,
+    "pass": true
+  }
+}
