@@ -206,3 +206,18 @@ test("v3: cascade: an elbow error does not flag the correct wrist on return", ()
   for (let k = 0; k < 8; k++, t += 33) { const j = g.apply(shift(makeFrame(t, { abdL: 60 }), 13, 0.07, 0.04)).jumped; assert.ok(j.includes(13) && !j.includes(15), JSON.stringify(j)); }
   assert.deepEqual(g.apply(makeFrame(t, { abdL: 60 })).jumped, []);
 });
+
+test("v3: when the parent's state changes during a hold, the child is re-judged in the new reference (no 1 s hold of a correct wrist)", () => {
+  const g = v3();
+  let t = 0;
+  const pose = (tt: number) => makeFrame(tt, { abdL: 40 + 60 * Math.min(1, tt / 3000) }); // arm rising
+  for (; t <= 600; t += 33) g.apply(pose(t));
+  for (let k = 0; k < 8; k++, t += 33) {
+    let f = shift(pose(t), 13, 0.07, 0.04); // elbow misplaced
+    if (k >= 1) f = shift(f, 15, 0.08, 0); // wrist glitch while the elbow is suspect (judged vs shoulder), ends with it
+    g.apply(f);
+  }
+  let wristHidden = 0;
+  for (let k = 0; k < 20; k++, t += 33) if (g.apply(pose(t)).jumped.includes(15)) wristHidden++;
+  assert.ok(wristHidden <= 2, `correct wrist hidden ${wristHidden} frames after the elbow returned`);
+});

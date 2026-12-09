@@ -315,7 +315,21 @@ export class JointJumpGuard {
       }
       // suspect
       const o = st.onset!;
-      if (o.useG !== useG) { o.useG = useG; } // reference changed (parent state): judge with what is available
+      if (o.useG !== useG) {
+        // The reference changed during the hold (the parent became suspect, or returned). The onset record is in the
+        // other relation, so re-judge in the current one: consistent with the last trusted position -> release;
+        // otherwise restart the hold in this relation (fixes correct wrists held for HOLD_MS after an elbow error).
+        const ref2 = useG ? st.g : st.p;
+        if (ref2) {
+          const pr2 = predict(ref2, f.t);
+          const d2 = (f.t - ref2.t) / 1000;
+          if (Math.hypot(r.x - pr2.x, r.y - pr2.y) <= tol(d2, Math.hypot(ref2.vx, ref2.vy), st.noise)) { accept("released-reference"); continue; }
+          st.onset = { t: f.t, sx: r.x - pr2.x, sy: r.y - pr2.y, base: { ...ref2 }, useG, last: { t: f.t, rx: r.x, ry: r.y }, vx: 0, vy: 0, n: 1 };
+          suspect.push(j); self.flagged.set(j, (self.flagged.get(j) ?? 0) + 1);
+          continue;
+        }
+        o.useG = useG;
+      }
       const dl = (f.t - o.last.t) / 1000;
       const shadow = { x: o.last.rx + o.vx * Math.min(dl, C.EXTRAP_S), y: o.last.ry + o.vy * Math.min(dl, C.EXTRAP_S) };
       const dev = { x: r.x - shadow.x, y: r.y - shadow.y };
@@ -326,7 +340,10 @@ export class JointJumpGuard {
       if (o.n >= 2 && dl > 0) {
         const back = (f.t - o.base.t) / 1000;
         const bx = r.x - o.vx * back, by = r.y - o.vy * back;
-        continuous = back <= 0.35 && Math.hypot(bx - o.base.rx, by - o.base.ry) <= C.CONNECT + C.NOISE_K * st.noise;
+        // KNOWN LIMITATION: over longer spans the curvature of a real arc can mimic a connection, releasing a genuine
+      // error (seen on synthetic arm raises). A stricter rule (<= 200 ms, connection <= 0.35 x step) met the synthetic
+      // targets but raised real-video flags to 12.95% (> Phase 2's 8.30%); not adopted (two-attempt rule). Phase 5.
+      continuous = back <= 0.35 && Math.hypot(bx - o.base.rx, by - o.base.ry) <= C.CONNECT + C.NOISE_K * st.noise;
       }
       const confirmedT = self.confirmedAt.get(j);
       const confirmed = (confirmedT !== undefined && f.t - confirmedT <= C.CONFIRM_MS) || (confirmedT === undefined && self.confirmed.has(j));

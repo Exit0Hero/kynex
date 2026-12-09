@@ -32,3 +32,16 @@ every timing fault (bench/results/2026-12-10-timing), but it does NOT meet four 
 false rep. It stays a research switch (off by default); recommended over B as the verification trigger (fewer false
 triggers). Synthetic error and smooth-movement models are assumptions; real flags are not confirmed false (MediaPipe
 is not ground truth).
+
+## Update after the cascade bug fix (commit following 5c2f3a8)
+A correct child joint (e.g. a wrist) that became suspect while its parent was suspect stayed hidden for the full
+HOLD_MS after the parent returned: its hold record was in the grandparent relation and could never match the parent
+relation again. Found while tracing D's extra false rep (P4.7); fixed by re-judging the child in the new reference.
+Regression test fails on the old code and passes on the fix. Frozen-benchmark numbers after the fix:
+real streams 4.41% (unchanged); synthetic error frames accepted 11.2% (was 10.6%); recall 93.2%; false reps 2;
+interruptions 13; availability 95.8%. The extra false rep is NOT removed by this fix: its remaining cause is the
+continuity release letting through a genuine error on a curved (arm-raise) path. A stricter continuity rule (<= 200 ms,
+connection <= 0.35 x onset step) met the synthetic targets (3.4% accepted, recall 94.0%, 1 false rep, 95.9%
+availability) but raised real-video flags to 12.95% (> Phase 2's 8.30%); it would have been a third attempt and was not
+adopted. Recommended Phase 5 work: separate real fast motion from arc-shaped errors with the secondary model rather than
+a geometric rule.
