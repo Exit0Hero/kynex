@@ -21,17 +21,17 @@
     "doneToday": 0,
     "currentStreakDays": 0,
     "missedRecentDays": [
-      "2026-12-02",
-      "2026-12-07"
+      "2026-12-03",
+      "2026-12-08"
     ],
     "possibleBarriers": [
       {
         "code": "personal",
         "label": "Personal circumstances",
         "evidence": [
-          "No session on 2026-12-01 (one was planned)",
           "No session on 2026-12-02 (one was planned)",
-          "No session on 2026-12-07 (one was planned)"
+          "No session on 2026-12-03 (one was planned)",
+          "No session on 2026-12-08 (one was planned)"
         ],
         "ask": "Is something going on that makes the exercises hard to fit in right now?"
       }
@@ -81,7 +81,7 @@
     {
       "dimension": "fully missed scheduled days are surfaced",
       "pass": true,
-      "evidence": "missedRecentDays: 2026-12-02, 2026-12-07; yesterday (2026-12-07) scheduled: true"
+      "evidence": "missedRecentDays: 2026-12-03, 2026-12-08; yesterday (2026-12-08) scheduled: true"
     },
     {
       "dimension": "progress claims say \"N sessions completed\" and N counts only sessions that count as done",
@@ -106,7 +106,7 @@
     {
       "dimension": "the BEHAVIOUR block reaches the model prompt",
       "pass": true,
-      "evidence": "BEHAVIOUR (neutral observations, never blame):\n- Planned today: 1, done: 0; current streak of scheduled days: 0\n- Missed scheduled days recently: 2026-12-02, 2026-12-07\n- Possible barrier personal: No session on 2026-12-01 (one was planned); No session on 2026-12-02 (one was planned); No session on "
+      "evidence": "BEHAVIOUR (neutral observations, never blame):\n- Planned today: 1, done: 0; current streak of scheduled days: 0\n- Missed scheduled days recently: 2026-12-03, 2026-12-08\n- Possible barrier personal: No session on 2026-12-02 (one was planned); No session on 2026-12-03 (one was planned); No session on "
     },
     {
       "dimension": "prompt carries the no-guilt instruction verbatim",

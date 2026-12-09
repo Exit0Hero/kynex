@@ -136,8 +136,19 @@ export async function runChat(input: ChatInput): Promise<ChatOutput | { error: s
   if (!conv) return { error: "No such conversation.", status: 404 };
   if (conv.patientId !== user.id) return { error: "No such conversation.", status: 404 };
 
-  // 1. Safety triage decides the route before anything else.
-  const decision = triage(clean);
+  // 1. Safety triage decides the route before anything else. The previous turns ride
+  //    along so a worsening report on an already-escalated thread is not read as routine.
+  const recentRows = await db
+    .select({ safety: aiMessages.safety })
+    .from(aiMessages)
+    .where(and(eq(aiMessages.conversationId, conv.id), eq(aiMessages.role, "user")))
+    .orderBy(desc(aiMessages.createdAt))
+    .limit(4);
+  const recent = recentRows
+    .reverse()
+    .map((r) => (r.safety as { route?: SafetyDecision["route"] } | null)?.route)
+    .filter((r): r is SafetyDecision["route"] => r === "urgent" || r === "emergency");
+  const decision = triage(clean, { recent });
 
   // 2. The patient's words are persisted first.
   const [userRow] = await db

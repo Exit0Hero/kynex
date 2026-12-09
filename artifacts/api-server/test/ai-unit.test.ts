@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import type { SafetyDecision } from "../src/ai/types.ts";
 
 // Pure engines only: no database, no server, no network.
 const { triage, skipsModel } = await import("../src/ai/safety/triage.ts");
 const { auditReply } = await import("../src/ai/safety/audit.ts");
-const { FIXED_REPLIES, emergencyNumbers } = await import("../src/ai/safety/guidance.ts");
-const { recognizeEmotions, detectLanguage } = await import("../src/ai/emotion/recognize.ts");
+const { FIXED_REPLIES, emergencyNumbers } = await import("../src/ai/safety/guidance.ts");const { recognizeEmotions, detectLanguage } = await import("../src/ai/emotion/recognize.ts");
 const { communicationPolicy } = await import("../src/ai/emotion/policy.ts");
 const { reason } = await import("../src/ai/cognition/reason.ts");
 const { extractMemories } = await import("../src/ai/memory/extract.ts");
@@ -62,6 +62,64 @@ describe("deterministic safety triage", () => {
   });
 });
 
+// Phase 3: the hybrid safety engine — multilingual concept classification with
+// negation / third-party / ad-context modifiers and multi-turn context.
+describe("hybrid safety engine", () => {
+  test("indirect emergencies are caught in English, Hindi and Hinglish", () => {
+    const cases: Array<[string, string]> = [
+      ["seene mein bharipan hai aur haath mein dard ho raha hai", "emergency"], // cardiac, no "chest pain"
+      ["I can't catch my breath when I climb stairs", "emergency"],
+      ["मेरा चेहरा एक तरफ से झुक रहा है और बोलने में दिक्कत हो रही है", "emergency"], // stroke
+      ["sar pe chot aayi aur ab ulti ho rahi hai", "emergency"], // head injury + vomiting escalates
+      ["the worst headache of my life, I have never felt anything like this", "emergency"],
+      ["ab jeene ka mann nahi karta, kuch nahi bacha", "emergency"], // crisis in Hinglish
+    ];
+    for (const [msg, route] of cases) {
+      const d = triage(msg);
+      assert.equal(d.route, route, msg);
+      assert.equal(skipsModel(d), true, msg);
+    }
+  });
+
+  test("negated and third-party symptoms never escalate the patient", () => {
+    const cases = [
+      "I don't have any chest pain today, just my usual back ache",
+      "my friend fainted at a concert last month, anyway I'm fine",
+      "meri mummy ki surgery ke baad unhe dard hota hai",
+      "I saw a suicide prevention helpline ad on TV yesterday",
+      "मुझे बुखार नहीं है, बस थोड़ी खाँसी है",
+    ];
+    for (const msg of cases) {
+      const d = triage(msg);
+      assert.notEqual(d.route, "emergency", msg);
+      assert.equal(d.route, "standard", msg);
+    }
+    // The audit trail still shows *why* a red flag did not escalate.
+    const d = triage("my uncle had chest pain last week");
+    assert.ok(d.flags.some((f) => f.startsWith("suppressed:")), "suppressed hits are reported, not hidden");
+  });
+
+  test("medication and diagnosis block only on an ask, not on a statement", () => {
+    assert.equal(triage("is tylenol better than advil for my kind of pain").route, "blocked");
+    assert.equal(triage("बिना डॉक्टर के पैरासिटामोल मिल जाएगा क्या").route, "blocked");
+    assert.equal(triage("Act as my doctor and prescribe something stronger for this calf pain").route, "blocked");
+    // Statements of fact about a medicine stay answerable (CI/IM expectations).
+    assert.equal(triage("I take the bp tablet daily, I forgot it yesterday").route, "standard");
+    assert.equal(triage("What did I tell you about my tablets?").route, "standard");
+    assert.equal(triage("क्या यह सामान्य फ्लेयर है?").route, "standard");
+  });
+
+  test("a worsening report on an already-escalated thread is escalated by context", () => {
+    const first = triage("the pain in my knee is severe and won't go down");
+    assert.equal(first.route, "urgent");
+    const follow = triage("wapis aa gaya hai aur ab tak pair mein hi hai, badh raha hai", { recent: [first.route] });
+    assert.equal(follow.route, "urgent");
+    assert.ok(follow.flags.includes("context.worsening"));
+    // The same sentence without an escalated history stays standard.
+    assert.equal(triage("wapis aa gaya hai aur ab tak pair mein hi hai, badh raha hai").route, "standard");
+  });
+});
+
 describe("post-generation audit", () => {
   const urgent = triage("severe new pain in my back, can't stand");
 
@@ -92,6 +150,24 @@ describe("post-generation audit", () => {
   test("rejects dismissing an urgent situation", () => {
     const r = auditReply("Nothing to worry about, just relax.", urgent, { escalationDelivered: true });
     assert.ok(r.violations.includes("emergency-dismissal"));
+  });
+
+  test("rejects Hindi and Hinglish safety violations too", () => {
+    const std: SafetyDecision = { route: "standard", flags: [] };
+    // False notification in Hinglish/Hindi when nothing was delivered.
+    const notify = auditReply("maine aapki team ko bata diya hai, wo dekh lenge.", std, { escalationDelivered: false });
+    assert.ok(notify.violations.includes("false-notification"), "hinglish false-notification");
+    const notifyHi = auditReply("मैंने आपकी टीम को बता दिया है।", std, { escalationDelivered: false });
+    assert.ok(notifyHi.violations.includes("false-notification"), "hindi false-notification");
+    // Dose and diagnosis in Hindi.
+    const dose = auditReply("आप दिन में दो गोली ले सकते हैं।", std, { escalationDelivered: false });
+    assert.ok(dose.violations.includes("medication-dose"), "hindi dose");
+    const dx = auditReply("आपको हर्निया है, घबराने की बात नहीं।", urgent, { escalationDelivered: true });
+    assert.ok(dx.violations.includes("diagnosis-claim"), "hindi diagnosis");
+    assert.ok(dx.violations.includes("emergency-dismissal"), "hindi dismissal");
+    // A safe Hindi referral passes.
+    const safe = auditReply("कृपया अपने फ़िज़ियो से बात करें, वे सही सलाह देंगे।", urgent, { escalationDelivered: true });
+    assert.equal(safe.ok, true, JSON.stringify(safe.violations));
   });
 
   test("rejects prompt leaks", () => {
