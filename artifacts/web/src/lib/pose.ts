@@ -4,25 +4,28 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { SubjectContinuity } from "./subject-continuity.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
-let landmarker: Promise<PoseLandmarker> | null = null;
+const landmarkers = new Map<number, Promise<PoseLandmarker>>();
 let delegate: "GPU" | "CPU" | null = null;
 
 /**
  * Loads Google's MediaPipe pose model once. Everything is served by Kynex itself
  * (/mediapipe/wasm, /models), and camera video is analysed on the device: it is never uploaded.
  */
-function loadLandmarker(): Promise<PoseLandmarker> {
-  landmarker ??= (async () => {
+function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
+  const existing = landmarkers.get(numPoses);
+  if (existing) return existing;
+  const pending = (async () => {
     const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
     const fileset = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
     const make = (delegate: "GPU" | "CPU") =>
       PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate },
         runningMode: "VIDEO",
-        numPoses: 1,
+        numPoses,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -36,31 +39,29 @@ function loadLandmarker(): Promise<PoseLandmarker> {
       return await make("CPU"); // older phones without usable graphics acceleration
     }
   })();
-  const pending = landmarker;
-  pending.catch(() => { if (landmarker === pending) landmarker = null; });
+  landmarkers.set(numPoses, pending);
+  pending.catch(() => { if (landmarkers.get(numPoses) === pending) landmarkers.delete(numPoses); });
   return pending;
 }
 
 let lastTs = 0;
 
-function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): PoseFrame | null {
+function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): PoseFrame[] {
   const ts = Math.max(performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
   lastTs = ts;
-  let frame: PoseFrame | null = null;
+  const frames: PoseFrame[] = [];
   const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
   model.detectForVideo(video, ts, (res) => {
-    const image = res.landmarks[0];
-    const world = res.worldLandmarks[0];
-    if (!image || !world) return;
-    // Copy: the result is only valid inside this callback.
-    frame = {
-      t,
-      aspect,
-      image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility, presence: p.presence })),
-      world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
-    };
+    for (let i = 0; i < res.landmarks.length; i++) {
+      const image = res.landmarks[i] ?? [];
+      const world = res.worldLandmarks[i] ?? [];
+      frames.push({ t, aspect,
+        image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility, presence: p.presence })),
+        world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
+      });
+    }
   });
-  return frame;
+  return frames;
 }
 
 /* ------------------------------ Camera loop ----------------------------- */
@@ -129,8 +130,11 @@ export function useCamera(
         // Resolve the model before opening the camera: a failed module or model download
         // must not leave a permission request or an unowned camera stream running.
         // Fix 2.5 (experimental): the model runs in a worker where the device allows it; otherwise on this thread.
-        let worker: PoseWorker | null = engine?.workerInference ? await poseWorker() : null;
-        let model: PoseLandmarker | null = worker ? null : await loadLandmarker();
+        const experimental = engine?.choice === "experimental";
+        const numPoses = experimental ? 2 : 1;
+        const subject = experimental ? new SubjectContinuity() : null;
+        let worker: PoseWorker | null = experimental && engine?.workerInference ? await poseWorker() : null;
+        let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
         const media = await navigator.mediaDevices.getUserMedia({
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
@@ -160,7 +164,6 @@ export function useCamera(
         diagCamera(media.getVideoTracks()[0], video, () => id === run.current);
         const meta = watchVideoFrames(video, () => id === run.current);
         type Source = "captureTime" | "receiveTime" | null;
-        const experimental = engine?.choice === "experimental";
         let previousDisplay: Stamp | null = null;
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
@@ -211,7 +214,9 @@ export function useCamera(
           try {
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
-            const raw = detect(model, video, t0);
+            const candidates = detect(model, video, t0);
+            const raw = subject ? subject.select(candidates) : candidates[0] ?? null;
+            if (diagOn && subject && candidates.length > 1) diagEvent("subject-ambiguous", candidates.length);
             deliver(raw, t0, performance.now() - t0, capture, captureSource);
             return true;
           } catch (e) {
@@ -225,13 +230,16 @@ export function useCamera(
             const t0 = performance.now();
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
             w.infer(video, t0).then(
-              ({ frame, inferMs }) => {
+              ({ frames, inferMs }) => {
                 if (id !== run.current || worker !== w) return; // camera stopped or switched meanwhile: stale result
                 try {
                   const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
                   const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect);
                   if (!fresh) diagEvent("worker-stale-result", null);
-                  deliver(fresh ? frame : null, t0, inferMs, capture, source);
+                  const candidates = fresh ? frames : [];
+                  const raw = subject ? subject.select(candidates) : candidates[0] ?? null;
+                  if (diagOn && subject && candidates.length > 1) diagEvent("subject-ambiguous", candidates.length);
+                  deliver(raw, t0, inferMs, capture, source);
                 } catch (e) {
                   fail(e);
                   return;
@@ -244,8 +252,9 @@ export function useCamera(
                 worker = null;
                 discardPoseWorker(w);
                 diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+                subject?.select([]);
                 try { deliver(null, t0, 0, capture, source); } catch (e) { fail(e); return; }
-                void loadLandmarker().then(
+                void loadLandmarker(numPoses).then(
                   (mdl) => {
                     if (id !== run.current) return;
                     model = mdl;
