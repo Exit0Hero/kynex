@@ -1,7 +1,7 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { HOLD_MS as JUMP_HOLD_MS, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
@@ -198,6 +198,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
         // Camera switch measurementSideContinuity (test accounts, experimental engine only; off by default).
         ...(routed && engine.switches.measurementSideContinuity ? ({ sideContinuity: true } as object) : {}),
+        // P3.1 jointJumpAdaptive: bridge guard-suspect joints for up to the guard's hold time (no measurement meanwhile).
+        ...(routed && engine.switches.jointJumpAdaptive ? ({ suspectGraceMs: JUMP_HOLD_MS } as object) : {}),
       });
       coach.current = makeCoach();
       setStart.current = 0;

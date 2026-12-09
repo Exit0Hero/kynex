@@ -47,3 +47,78 @@ test("a time gap resets the history: no flag across it", () => {
   for (let t = 0; t <= 300; t += 33) g.apply(makeFrame(t, {}));
   assert.deepEqual(g.apply(shift(makeFrame(700, {}), 15, 0.1, 0)).jumped, []);
 });
+
+// ---- Phase 3 (P3.1): adaptive guard ----
+import { ExerciseTracker, getExercise } from "../src/index.ts";
+
+test("v2: a sustained error is held without drift and never learnt; the true position on return is NOT flagged", () => {
+  for (const adaptive of [false, true]) {
+    const g = new JointJumpGuard({ adaptive });
+    let t = 0;
+    for (; t <= 400; t += 33) g.apply(makeFrame(t, { kneeFlex: 20 + t / 40 })); // moving knee: v1 extrapolates
+    const during: number[][] = [];
+    // A misplaced knee that stretches its thigh (the common case: segment length changes).
+    for (let k = 0; k < 18; k++, t += 33) during.push(g.apply(shift(makeFrame(t, { kneeFlex: 20 + t / 40 }), 25, 0.0, 0.07)).jumped);
+    const after = g.apply(makeFrame(t, { kneeFlex: 20 + t / 40 })).jumped;
+    if (!adaptive) continue; // v1's drift shows with sensor noise (bench/multimodel); here only v2's guarantee is asserted
+    assert.ok(during.every((j) => j.includes(25)), "every error frame held");
+    assert.deepEqual(after, [], "true position accepted on return");
+  }
+});
+
+test("v2 cascade: an elbow error does not make the (correct) wrist look like a jump", () => {
+  const g = new JointJumpGuard({ adaptive: true });
+  let t = 0;
+  for (; t <= 400; t += 33) g.apply(makeFrame(t, { abdL: 60 }));
+  const seen: number[][] = [];
+  for (let k = 0; k < 8; k++, t += 33) seen.push(g.apply(shift(makeFrame(t, { abdL: 60 }), 13, 0.07, 0.04)).jumped);
+  assert.ok(seen.every((j) => j.includes(13) && !j.includes(15)), JSON.stringify(seen));
+  assert.deepEqual(g.apply(makeFrame(t, { abdL: 60 })).jumped, [], "no wrist flag when the elbow returns");
+});
+
+test("v2: a short occlusion keeps history, so reappearing in the wrong place is still judged", () => {
+  const g = new JointJumpGuard({ adaptive: true });
+  let t = 0;
+  for (; t <= 400; t += 33) g.apply(makeFrame(t, {}));
+  const hide = (f: PoseFrame) => ({ ...f, image: f.image.map((p, i) => (i === 27 ? { ...p, visibility: 0.1 } : p)) });
+  for (let k = 0; k < 5; k++, t += 33) g.apply(hide(makeFrame(t, {})));
+  assert.deepEqual(g.apply(shift(makeFrame(t, {}), 27, 0.09, 0)).jumped, [27]);
+});
+
+test("v2: no false flags on smooth fast movement (same cases as v1)", () => {
+  for (const fps of [15, 30]) {
+    const g = new JointJumpGuard({ adaptive: true });
+    for (let t = 0; t < 8000; t += 1000 / fps) {
+      const v = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 1400);
+      assert.deepEqual(g.apply(makeFrame(t, { abdL: 150 * v, abdR: 150 * v, kneeFlex: 90 * v })).jumped, [], `fps ${fps} t ${t}`);
+    }
+  }
+});
+
+test("v2 marks frame.suspect; the tracker bridges suspect-only gaps without an interruption (option on only)", () => {
+  const def = getExercise("squat")!;
+  for (const grace of [0, 1000]) {
+    const g = new JointJumpGuard({ adaptive: true });
+    const tr = new ExerciseTracker(def, grace ? { suspectGraceMs: grace } : {});
+    let interruptions = 0, t = 0;
+    for (; t < 3000; t += 33) for (const e of tr.update(g.apply(makeFrame(t, { kneeFlex: 10 })).frame)) if (e.type === "visibility" && !e.ok) interruptions++;
+    for (let k = 0; k < 18; k++, t += 33) {
+      const r = g.apply(shift(makeFrame(t, { kneeFlex: 10 }), 25, 0.08, 0.03));
+      assert.deepEqual(r.frame.suspect, [25]);
+      for (const e of tr.update(r.frame)) if (e.type === "visibility" && !e.ok) interruptions++;
+    }
+    assert.equal(interruptions, grace ? 0 : 1, `grace ${grace}`);
+  }
+});
+
+test("v2 KNOWN LIMITATION: a steady sideways knee error with normal segment lengths is accepted after EARLY_MS", () => {
+  const g = new JointJumpGuard({ adaptive: true });
+  let t = 0;
+  for (; t <= 400; t += 33) g.apply(makeFrame(t, { kneeFlex: 20 }));
+  const out: number[][] = [];
+  // Sideways shift: thigh and shank lengths change only ~7%, under the 20% signature.
+  for (let k = 0; k < 18; k++, t += 33) out.push(g.apply(shift(makeFrame(t, { kneeFlex: 20 }), 25, 0.07, 0)).jumped);
+  assert.ok(out[0]!.includes(25), "onset caught");
+  assert.ok(!out.at(-1)!.includes(25), "then the wrong knee is accepted as movement (documented limitation)");
+  assert.ok(out.at(-1)!.includes(27), "...and the correct ankle is then judged against it (side effect, documented)");
+});

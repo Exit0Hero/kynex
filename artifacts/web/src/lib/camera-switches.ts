@@ -53,6 +53,11 @@ export interface CameraSwitches {
    * one side, change it only on a clear, persistent visibility difference, and never during a rep. Off by default.
    */
   measurementSideContinuity: boolean;
+  /**
+   * Phase 3 (P3.1): adaptive joint-jump guard (JointJumpGuard({ adaptive: true }); implies a guard) plus tracker
+   * bridging of the joints it marks suspect (TrackerOptions.suspectGraceMs). Off by default.
+   */
+  jointJumpAdaptive: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -69,6 +74,7 @@ export const SWITCH_KEYS = [
   "limbSwapGuard",
   "jointJumpGuard",
   "measurementSideContinuity",
+  "jointJumpAdaptive",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -85,6 +91,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   limbSwapGuard: false,
   jointJumpGuard: false,
   measurementSideContinuity: false,
+  jointJumpAdaptive: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -101,6 +108,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   limbSwapGuard: false,
   jointJumpGuard: false,
   measurementSideContinuity: false,
+  jointJumpAdaptive: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -153,6 +161,7 @@ export function switchesLabel(s: CameraSwitches): string {
     limbSwapGuard: "LS",
     jointJumpGuard: "JJ",
     measurementSideContinuity: "MC",
+    jointJumpAdaptive: "JA",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }
