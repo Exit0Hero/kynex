@@ -5,6 +5,7 @@ import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVid
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
+import { PoseIntegrity } from "./pose-integrity.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -133,6 +134,7 @@ export function useCamera(
         const experimental = engine?.choice === "experimental";
         const numPoses = experimental ? 2 : 1;
         const subject = experimental ? new SubjectContinuity() : null;
+        const integrity = experimental ? new PoseIntegrity() : null;
         let worker: PoseWorker | null = experimental && engine?.workerInference ? await poseWorker() : null;
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
@@ -165,6 +167,7 @@ export function useCamera(
         const meta = watchVideoFrames(video, () => id === run.current);
         type Source = "captureTime" | "receiveTime" | null;
         let previousDisplay: Stamp | null = null;
+        let previousMeasurement: Stamp | null = null;
         let lastSubjectState: string | null = null;
         const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
           if (!subject) {
@@ -180,15 +183,21 @@ export function useCamera(
         /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source) => {
           const ts = performance.now();
-          const smoothed = raw ? smoother.current.apply(raw) : null;
+          const checked = raw && integrity ? integrity.apply(raw) : raw;
+          if (experimental && checked) {
+            if (resetDisplay(previousMeasurement, checked)) smoother.current.reset();
+            previousMeasurement = { t: checked.t, aspect: checked.aspect };
+            if (diagOn && checked !== raw) diagEvent("anatomical-outlier", checked.image.flatMap((p,i) => p.visibility === 0 && raw?.image[i]?.visibility !== 0 ? [i] : []));
+          }
+          const smoothed = checked ? smoother.current.apply(checked) : null;
           // Display only: do not blend coordinates from before a dropout or geometry change.
           if (experimental) {
             if (!raw || resetDisplay(previousDisplay, raw)) displaySmoother.current?.reset();
             previousDisplay = raw ? { t: raw.t, aspect: raw.aspect } : null;
           }
-          const display = raw && displaySmoother.current ? displaySmoother.current.apply(raw) : null;
+          const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
           const t1 = performance.now();
-          onFrameRef.current(smoothed, display, raw); // evaluates `smoothed`, draws `display ?? smoothed`
+          onFrameRef.current(smoothed, display, checked); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
