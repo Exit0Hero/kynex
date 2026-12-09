@@ -43,6 +43,7 @@ export class RegionalLive {
   }
   private scheduler=new SpecialistScheduler();
   private selected:Specialist|null=null;
+  observePrimary(t:number,elapsed:number){this.scheduler.observePrimary(t,elapsed);}
   capture(video:HTMLVideoElement,t:number):HTMLCanvasElement|null {
     this.selected=null;
     if(typeof OffscreenCanvas==='undefined')return null;
