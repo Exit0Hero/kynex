@@ -5,8 +5,8 @@
   "realModel": false,
   "patient": "patient3@kynex.test",
   "probe": "I'm scared to exercise now. Should I keep going, and what should I do if the pain flares up?",
-  "promptChars": 4387,
-  "promptEstTokens": 1097,
+  "promptChars": 4380,
+  "promptEstTokens": 1095,
   "capturedRequests": 6,
   "checks": [
     {
@@ -27,7 +27,7 @@
     {
       "dimension": "adherence percentage",
       "present": true,
-      "evidence": "ADHERENCE: 83% of planned sessions in the last 14 days (11/13)"
+      "evidence": "ADHERENCE: 75% of planned sessions in the last 14 days (10/13)"
     },
     {
       "dimension": "historical pain scores / trend",
@@ -37,7 +37,7 @@
     {
       "dimension": "last session record",
       "present": true,
-      "evidence": "SESSIONS: last on 2026-12-08 (completed, pain 3→1)"
+      "evidence": "SESSIONS: last on 2026-12-09 (completed, pain 3→1)"
     },
     {
       "dimension": "exercise feedback barriers",
@@ -47,12 +47,12 @@
     {
       "dimension": "unacknowledged symptom surfaced",
       "present": true,
-      "evidence": "OPEN CONCERNS (do not dismiss):\n- Concern raised: \"I'm worried about the pain getting worse when I do the bridge exercise\".\n- Unacknowledged symptom report (2026-12-08): Numbness in left leg since Tue"
+      "evidence": "OPEN CONCERNS (do not dismiss):\n- Concern raised: \"I'm worried about the pain getting worse when I do the bridge exercise\".\n- Unacknowledged symptom report (2026-12-09): Numbness in left leg since Tue"
     },
     {
       "dimension": "goal remembered from a previous conversation",
       "present": true,
-      "evidence": "GOALS (patient-stated):\n- Goal stated: \"My goal is to walk to the market unaided again\". [patient-stated, 2026-12-08]\nOPEN CONCERNS (do not dismiss):\n- Concern raised: \"I'm worried about the pain gett"
+      "evidence": "GOALS (patient-stated):\n- Goal stated: \"My goal is to walk to the market unaided again\". [patient-stated, 2026-12-09]\nOPEN CONCERNS (do not dismiss):\n- Concern raised: \"I'm worried about the pain gett"
     },
     {
       "dimension": "concern remembered",
@@ -72,17 +72,17 @@
     {
       "dimension": "behaviour block: missed days",
       "present": true,
-      "evidence": "- Missed scheduled days recently: 2026-12-03"
+      "evidence": "- Missed scheduled days recently: 2026-12-04, 2026-12-07"
     },
     {
       "dimension": "behaviour block: barrier phrased as a question",
       "present": true,
-      "evidence": "Possible barrier pain: Said an exercise \"hurt\" on 2026-12-05. Confirm with the patient using: \"Was pain the main thing that made a session hard to do?\" — never state it as the cause.\n- Possible barrie"
+      "evidence": "Possible barrier pain: Said an exercise \"hurt\" on 2026-12-06. Confirm with the patient using: \"Was pain the main thing that made a session hard to do?\" — never state it as the cause.\n- Possible barrie"
     },
     {
       "dimension": "behaviour block: no blame language",
       "present": true,
-      "evidence": "BEHAVIOUR (neutral observations, never blame):\n- Planned today: 1, done: 1; current streak of scheduled days: 4\n- Missed scheduled days recently: 2026-12-03\n- Possible barrier pain: Said an exercise \""
+      "evidence": "BEHAVIOUR (neutral observations, never blame):\n- Planned today: 1, done: 1; current streak of scheduled days: 2\n- Missed scheduled days recently: 2026-12-04, 2026-12-07\n- Possible barrier pain: Said a"
     },
     {
       "dimension": "emotional signal wired into prompt",
