@@ -37,6 +37,7 @@ export class Profiler {
   private readonly size: number;
   constructor(size = 900) { this.size = size; }
   start(now = performance.now()) {
+    this.stop(); // one observer and one heap timer at most (a camera restart used to add a second observer)
     this.started = now;
     try {
       if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("longtask")) {

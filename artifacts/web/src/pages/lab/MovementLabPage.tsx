@@ -14,12 +14,13 @@ import type { PoseFrame } from "@kynex/motion";
 import { Shell } from "../../components/Shell.tsx";
 import { useCamera, type FrameTiming } from "../../lib/pose.ts";
 import { Profiler, heapTrend, type ProfileSnapshot } from "../../lib/lab/profiler.ts";
+import { ViewGate, withReliability, type Readiness } from "../../lib/lab/view-gate.ts";
 import { buildDiagnostics, detectCapabilities, type Capabilities, type ConfigChange } from "../../lib/lab/diagnostics.ts";
 import { resolveSwitches, savedOverrides, SWITCHES_STORAGE_KEY, type CameraSwitches } from "../../lib/camera-switches.ts";
 import { analyseFrame, frameAt, LAB_FORMAT_V2, LIMITATIONS, MAX_RECORDING_MS, proxyNames, summarise, toCsv, toJson, type LabFrame, type LabMeta } from "../../lib/lab/session.ts";
 import { deleteRecording, getRecording, listRecordings, saveRecording, type LabListing, type LabRecording } from "../../lib/lab/store.ts";
 import { ANGLES, DEFAULT_OVERLAY, drawOverlay, type OverlayOptions } from "../../lib/lab/draw.ts";
-import { DEFAULT_VIEW3D, draw3d, type Extra3D, type View3D } from "../../lib/lab/skeleton3d.ts";
+import { DEFAULT_VIEW3D, draw3d, stepView, VIEW_PRESETS, type Extra3D, type Motion3D, type View3D } from "../../lib/lab/skeleton3d.ts";
 import { containGeom, decodeExtended, drawExtended, encodeExtended, REGION_CLASSES, REGION_LABEL, SCHEMA_IDS, SOURCE_COLOR, type DecodedPoint, type ExtFrame, type RegionClass } from "../../lib/lab/extended.ts";
 import { createRegionalEngine, type ModelInfo, type RegionalEngine } from "../../lib/regional/engine.ts";
 import { TimeChart } from "./TimeChart.tsx";
@@ -40,7 +41,8 @@ function loadOverlay(): OverlayOptions { try { return { ...DEFAULT_OVERLAY, ...J
 function loadMode(): extended.TrackingMode { try { const m = localStorage.getItem(MODE_KEY) as extended.TrackingMode | null; return m && MODES.includes(m) ? m : "core"; } catch { return "core"; } }
 const download = (name: string, data: Blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 const fmt = (v: number | null | undefined, d = 0) => (v === null || v === undefined || !Number.isFinite(v) ? "–" : (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d));
-const regionSet = (m: extended.TrackingMode) => new Set<RegionClass>(m === "core" ? ["body", "face", "hand", "foot"] : (extended.MODE_REGIONS[m] as RegionClass[]).filter((r) => REGION_CLASSES.includes(r)));
+/** P7.10: estimated points are hidden by default in every mode (one click shows them); derived only where useful. */
+const regionSet = (m: extended.TrackingMode) => new Set<RegionClass>(m === "core" ? ["body", "face", "hand", "foot"] : (extended.MODE_REGIONS[m] as RegionClass[]).filter((r) => REGION_CLASSES.includes(r) && r !== "estimated"));
 
 export function MovementLabPage({ me }: { me: Me }) {
   const [tab, setTab] = useState<"live" | "recordings">("live");
@@ -68,6 +70,7 @@ export function MovementLabPage({ me }: { me: Me }) {
 interface LiveState {
   frame: LabFrame | null; proxies: AnatomicalProxy[]; regional: extended.RegionalProxy[]; rel: FrameReliability | null; view: ViewEstimate | null; fps: number; latencyMs: number | null; history: LabFrame[]; labMs: number;
   counts: extended.LiveCounts | null; hands: extended.HandAttachment[]; face: extended.GraphSnapshot["face"]; primaryRatio: number;
+  readiness?: Readiness;
 }
 const EMPTY: LiveState = { frame: null, proxies: [], regional: [], rel: null, view: null, fps: 0, latencyMs: null, history: [], labMs: 0, counts: null, hands: [], face: null, primaryRatio: 1 };
 
@@ -88,6 +91,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const canvas3d = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const view3d = useRef<View3D>({ ...DEFAULT_VIEW3D });
+  const motion3d = useRef<Motion3D>({ target: null, vyaw: 0 });
   const viewTracker = useRef(new ViewTracker({ stable: true }));
   const regional = useRef<RegionalEngine | null>(null);
   const modeRef = useRef(mode); modeRef.current = mode;
@@ -102,6 +106,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const lastCapture = useRef<number | null>(null);
   const lastDelivered = useRef<number | null>(null);
   const coreGraph = useRef(new extended.AnatomyGraph());
+  const viewGate = useRef(new ViewGate());
   const configLog = useRef<ConfigChange[]>([]);
   const logConfig = (what: string, detail?: string) => { configLog.current.push({ t: Math.round(performance.now() - sessionStart.current), what, ...(detail ? { detail } : {}) }); if (configLog.current.length > 500) configLog.current.shift(); };
   const sessionStart = useRef(performance.now());
@@ -152,10 +157,14 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     if (!frame) { if (overlayRef.current) drawOverlay(overlayRef.current, vw, vh, null, [], opts.current); latest.current = { ...latest.current, frame: null }; prof.count("frames.noPose"); return; }
     let tk = performance.now();
     const lap = (stage: string) => { const n = performance.now(); prof.add(stage, n - tk); tk = n; };
-    const view = viewTracker.current.update(frame as never);
+    const rawView = viewTracker.current.update(frame as never);
+    // P7.8: the view is named (and view-dependent measurements allowed) only with time-smoothed confidence >= 0.5.
+    const gate0 = viewGate.current.update(rawView, null, now);
+    const view = gate0.gatedView ?? rawView;
     const suspect = (frame as { suspect?: number[] }).suspect ?? [];
     const t = now - t0.current;
     const { frame: lf, proxies, reliability } = analyseFrame(frame, t, view, req.current.required, req.current.requiredView, suspect);
+    const readiness = withReliability(gate0, reliability);
     lap("lab.analyseMs");
     // Extended anatomy: one graph per primary frame (regional models only in modes that use them; never awaited).
     const m = modeRef.current;
@@ -183,7 +192,10 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     const rendered = performance.now();
     if (timing?.capture != null) prof.add("captureToRenderMs", rendered - timing.capture);
     if (timing) prof.add("inferStartToRenderMs", rendered - timing.t0);
-    if (canvas3d.current) draw3d(canvas3d.current, lf.wld, lf.img.map((p) => p[2]!), view3d.current, extras3d(lf.x));
+    if (canvas3d.current) {
+      view3d.current = stepView(view3d.current, motion3d.current, 66);
+      draw3d(canvas3d.current, lf.wld, lf.img.map((p) => p[2]!), view3d.current, extras3d(lf.x).filter((e) => show.has(e.kind)));
+    }
     lap("lab.draw3dMs");
     const history = latest.current.history;
     history.push(lf);
@@ -212,7 +224,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     const labNow = performance.now();
     prof.add("lab.onFrameTotalMs", labNow - now);
     const labMs = 0.9 * latest.current.labMs + 0.1 * (labNow - now);
-    latest.current = { frame: lf, proxies, regional: regionalP, rel: reliability, view, fps: times.current.length / 2, latencyMs: frame.t ? now - frame.t : null, history, labMs, counts: snap.counts, hands: snap.hands, face: snap.face, primaryRatio: eng?.scheduler.primaryRatio ?? 1 };
+    latest.current = { frame: lf, proxies, regional: regionalP, rel: reliability, view: rawView, readiness, fps: times.current.length / 2, latencyMs: frame.t ? now - frame.t : null, history, labMs, counts: snap.counts, hands: snap.hands, face: snap.face, primaryRatio: eng?.scheduler.primaryRatio ?? 1 };
     (window as unknown as { __labStats?: unknown }).__labStats = { fps: latest.current.fps, labMs, latencyMs: latest.current.latencyMs, mode: m, counts: snap.counts, models: eng?.models(now) ?? [],
       hands: { attached: snap.hands.map((h) => h.side), how: snap.hands.map((h) => `${h.method}${h.distForearms !== null ? ` ${h.distForearms.toFixed(2)}` : ""}${h.reason ? ` ${h.reason}` : ""}`), wrists: [15, 16].map((i) => `${(frame.image[i]?.visibility ?? 0).toFixed(2)}/${(frame.image[i - 2]?.visibility ?? 0).toFixed(2)}`), strategy: eng?.handStrategy, trackHands: eng?.trackHands, tracked: Object.keys(eng?.handsBySide ?? {}), left: snap.points.get("hand.left_index_tip")?.status, right: snap.points.get("hand.right_index_tip")?.status,
         sizePx: (eng?.hands?.hands ?? []).map((h) => { const xs = h.image.map((q) => q.x * vw), ys = h.image.map((q) => q.y * vh); return Math.round(Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))); }) } };
@@ -228,7 +240,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   }, 200); return () => clearInterval(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => cam.stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = () => setFull(document.fullscreenElement === stageRef.current && !!stageRef.current); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, []);
-  const start = () => { logConfig("camera", `start ${facing}`); profRef.current.reset(); profRef.current.start(); lastCapture.current = null; lastDelivered.current = null; t0.current = performance.now(); viewTracker.current = new ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
+  const start = () => { viewGate.current.reset(); logConfig("camera", `start ${facing}`); profRef.current.reset(); profRef.current.start(); lastCapture.current = null; lastDelivered.current = null; t0.current = performance.now(); viewTracker.current = new ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
 
   const toggleVerify = () => {
     const next = !verify;
@@ -285,8 +297,8 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   stopRef.current = stopRecording;
   // Drag to rotate, wheel to zoom the 3D view.
   const drag = useRef<{ x: number; y: number } | null>(null);
-  const on3dDown = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; (e.target as Element).setPointerCapture(e.pointerId); };
-  const on3dMove = (e: React.PointerEvent) => { if (!drag.current) return; view3d.current = { ...view3d.current, yaw: view3d.current.yaw + (e.clientX - drag.current.x) * 0.01, pitch: Math.max(-1.2, Math.min(1.2, view3d.current.pitch + (e.clientY - drag.current.y) * 0.01)) }; drag.current = { x: e.clientX, y: e.clientY }; };
+  const on3dDown = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; motion3d.current = { target: null, vyaw: 0 }; (e.target as Element).setPointerCapture(e.pointerId); };
+  const on3dMove = (e: React.PointerEvent) => { if (!drag.current) return; const dyaw = (e.clientX - drag.current.x) * 0.01; view3d.current = { ...view3d.current, yaw: view3d.current.yaw + dyaw, pitch: Math.max(-1.2, Math.min(1.2, view3d.current.pitch + (e.clientY - drag.current.y) * 0.01)) }; motion3d.current.vyaw = dyaw * 0.5; drag.current = { x: e.clientX, y: e.clientY }; };
   const on3dWheel = (e: React.WheelEvent) => { view3d.current = { ...view3d.current, zoom: Math.max(0.5, Math.min(3, view3d.current.zoom * (e.deltaY < 0 ? 1.1 : 0.9))) }; };
 
   // Phase 7: control surface for the diagnostics export and the in-app benchmark runner.
@@ -315,8 +327,9 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
           <div className="absolute left-2 top-2 flex max-w-[calc(100%-4rem)] flex-wrap gap-1 text-xs">
             <Chip>{cam.status}</Chip>
             {running && <Chip>{ui.fps.toFixed(0)} fps</Chip>}
-            {ui.view && <Chip tone={ui.view.view === "changing" || ui.view.view === "uncertain" ? "warn" : "ok"}>view: {ui.view.view} ({Math.round(ui.view.confidence * 100)}%)</Chip>}
-            {f && <Chip tone={f.available ? "ok" : "warn"}>{f.available ? "measuring" : "measurement unavailable"}</Chip>}
+            {ui.readiness && <Chip tone={ui.readiness.named ? "ok" : "warn"}>{ui.readiness.label}{ui.readiness.named ? ` · ${Math.round(ui.readiness.confidence * 100)}%` : ""}</Chip>}
+            {ui.readiness && <Chip tone={ui.readiness.ready ? "ok" : "warn"}>{ui.readiness.ready ? "ready to measure" : `not ready: ${ui.readiness.reasons[0] ?? "conditions not met"}`}</Chip>}
+            {ui.readiness?.orientation && <Chip tone="warn">{ui.readiness.orientation}</Chip>}
             {ui.counts && <Chip>{ui.counts.detected} detected · {ui.counts.derived} derived · {ui.counts.estimated} est.</Chip>}
             {recording && <Chip tone="rec">● REC {((performance.now() - (rec.current?.start ?? 0)) / 1000).toFixed(0)} s</Chip>}
           </div>
@@ -373,7 +386,10 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
         <details className="card p-4" open>
           <summary className="cursor-pointer eyebrow">Estimated 3D skeleton</summary>
           <canvas ref={canvas3d} className="mt-2 h-72 w-full cursor-grab touch-none rounded-xl" onPointerDown={on3dDown} onPointerMove={on3dMove} onPointerUp={() => (drag.current = null)} onWheel={on3dWheel} data-testid="lab-3d" />
-          <button className="mt-2 text-xs font-semibold text-ink-soft underline" onClick={() => { view3d.current = { ...DEFAULT_VIEW3D }; }}>Reset view</button>
+          <div className="mt-2 flex flex-wrap gap-1 text-xs" data-testid="lab-3d-presets">
+            {(Object.keys(VIEW_PRESETS) as (keyof typeof VIEW_PRESETS)[]).map((k) => <button key={k} className="rounded-full bg-black/5 px-2 py-1 font-semibold" onClick={() => { motion3d.current = { target: { ...VIEW_PRESETS[k] }, vyaw: 0 }; }}>{k === "front" ? "Camera view" : k === "side" ? "Side" : k === "top" ? "Top" : "Oblique"}</button>)}
+          </div>
+          <p className="mt-1 text-[11px] text-ink-soft">The pose model's own 3D estimate (not a reconstruction of this person). Hands stay out of this view: their 3D points are in a separate frame. Derived / estimated points follow the "Show" toggles.</p>
         </details>
         <details className="card p-4 text-sm">
           <summary className="cursor-pointer eyebrow">Exercise context</summary>
@@ -708,17 +724,19 @@ function VerificationPanel({ summary }: { summary: Record<string, unknown> | nul
 const SOURCE_TAG: Record<string, string> = { "estimated-3d": "pose 3D est.", "image-2d": "2D image", "hand-model-3d": "hand model 3D", "hand-model-2d": "hand model 2D", "face-model": "face model", "cross-model": "pose + regional" };
 function ProxyTable({ proxies }: { proxies: { name: string; value: number | null; unit: string; source: string; observable: boolean; reason?: string }[] }) {
   if (!proxies.length) return <p className="mt-2 text-sm text-ink-soft">Nothing here in this mode yet.</p>;
+  // P7.10: available values first; unavailable ones folded (each still with its reason).
+  const ok = proxies.filter((p) => p.observable && p.value !== null), off = proxies.filter((p) => !(p.observable && p.value !== null));
+  const row = (p: (typeof proxies)[number]) => (
+    <tr key={p.name} className="border-t border-line align-top" title={p.reason ?? ""}>
+      <td className="py-1 pr-2 leading-tight">{p.name}<span className="ml-1 rounded bg-black/5 px-1 text-[10px] text-ink-soft">{SOURCE_TAG[p.source] ?? p.source}</span></td>
+      <td className="whitespace-nowrap py-1 text-right font-semibold">{p.observable && p.value !== null ? `${fmt(p.value, p.unit === "ratio" ? 2 : 0)}${p.unit === "deg" ? "°" : ""}` : <span className="text-xs font-normal text-amber-700" title={p.reason}>n/a{p.reason ? ` · ${p.reason.length > 38 ? `${p.reason.slice(0, 36)}…` : p.reason}` : ""}</span>}</td>
+    </tr>
+  );
   return (
-    <table className="mt-2 w-full text-sm" data-testid="lab-proxies">
-      <tbody>
-        {proxies.map((p) => (
-          <tr key={p.name} className="border-t border-line align-top" title={p.reason ?? ""}>
-            <td className="py-1 pr-2 leading-tight">{p.name}<span className="ml-1 rounded bg-black/5 px-1 text-[10px] text-ink-soft">{SOURCE_TAG[p.source] ?? p.source}</span></td>
-            <td className="whitespace-nowrap py-1 text-right font-semibold">{p.observable && p.value !== null ? `${fmt(p.value, p.unit === "ratio" ? 2 : 0)}${p.unit === "deg" ? "°" : ""}` : <span className="text-xs font-normal text-amber-700" title={p.reason}>n/a{p.reason ? ` · ${p.reason.length > 38 ? `${p.reason.slice(0, 36)}…` : p.reason}` : ""}</span>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div data-testid="lab-proxies">
+      {ok.length ? <table className="mt-2 w-full text-sm"><tbody>{ok.map(row)}</tbody></table> : <p className="mt-2 text-sm text-ink-soft">No value available right now.</p>}
+      {off.length > 0 && <details className="mt-1"><summary className="cursor-pointer text-xs text-amber-700">{off.length} not available now (why)</summary><table className="w-full text-sm"><tbody>{off.map(row)}</tbody></table></details>}
+    </div>
   );
 }
 
