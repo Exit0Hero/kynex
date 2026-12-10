@@ -825,7 +825,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           lang={lang}
           place={placeText}
           level={level}
-          levelSkipped={levelSkipped || levelEver}
+          levelSkipped={levelSkipped}
           onSkipLevel={() => setLevelSkipped(true)}
           framingOk={placed}
           framingHint={framingHint}
@@ -899,7 +899,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: str
       ref={box}
       className={
         small
-          ? `absolute z-30 aspect-[3/4] w-[22%] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
+          ? `absolute z-30 aspect-[3/4] w-[min(22vw,24vh)] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
           : "absolute inset-0 z-30 flex flex-col bg-brand-900"
       }
       style={small && drag ? { left: drag.x, top: drag.y } : undefined}
