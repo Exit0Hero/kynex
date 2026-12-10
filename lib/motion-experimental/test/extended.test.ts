@@ -283,3 +283,17 @@ test("scheduler: modes, warm-up, interval, in-flight, stale frames, primary prot
   assert.deepEqual(u.housekeeping(1200, null).map((a) => a.kind), ["unload"]);
   assert.equal(X.modeForExercise("neck"), "head"); assert.equal(X.modeForExercise("knee"), "lower");
 });
+
+test("late regional results attach to this person's pose at the result's time, not the current pose", () => {
+  const then = poseAt(1000);
+  const lw = then.image[15]!;
+  const h = hand(lw.x, lw.y, 0.12, 0, "Left");
+  // By t=1300 the whole body moved 0.2 to the right: the old hand no longer sits on the current wrist.
+  const now: PoseFrame = { ...then, t: 1300, image: then.image.map((q) => ({ ...q, x: q.x + 0.2 })) };
+  const g = new X.AnatomyGraph();
+  const naive = g.update({ t: 1300, frameW: W, frameH: H, pose: now, hands: { t: 1000, hands: [h], mirrored: false } });
+  assert.equal(naive.hands[0]!.method, "rejected");
+  const right = g.update({ t: 1300, frameW: W, frameH: H, pose: now, hands: { t: 1000, hands: [h], mirrored: false }, poseAt: (t) => (Math.abs(t - 1000) < 50 ? then : null) });
+  assert.equal(right.hands[0]!.side, "left");
+  assert.equal(right.points.get("hand.left_index_tip")!.available, true);
+});

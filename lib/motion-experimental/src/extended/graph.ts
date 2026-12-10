@@ -33,6 +33,12 @@ export interface GraphInput {
   pose: PoseFrame | null;
   hands?: HandInput | null;
   face?: FaceInput | null;
+  /**
+   * This person's pose at an earlier time (the frame a regional result was computed on). Regional results arrive
+   * late (worker latency); attaching them to the CURRENT pose would compare a hand with where the wrist is now, not
+   * where it was. Without it, the current pose is used.
+   */
+  poseAt?: (t: number) => PoseFrame | null;
 }
 export type Status = "observed" | "low-confidence" | "not-detected" | "stale" | "not-running" | "too-small" | "not-attached" | "inputs-unavailable" | "inputs-not-synchronised";
 export interface Observation {
@@ -135,7 +141,7 @@ export class AnatomyGraph {
     // ---- regional inputs: freshness, attachment, size ---------------------------------------------------------
     const handsIn = input.hands ?? null;
     const handAge = handsIn ? t - handsIn.t : Infinity;
-    const attach = handsIn ? attachHands(handsIn.hands, pose, handsIn.mirrored, aspect, o) : [];
+    const attach = handsIn ? attachHands(handsIn.hands, input.poseAt?.(handsIn.t) ?? pose, handsIn.mirrored, aspect, o) : [];
     const handBySide: Partial<Record<"left" | "right", { h: HandDetection; small: boolean }>> = {};
     attach.forEach((a, i) => {
       if (!a.side) return;
@@ -148,8 +154,9 @@ export class AnatomyGraph {
     const faceAge = faceIn ? t - faceIn.t : Infinity;
     let face: GraphSnapshot["face"] = null, faceSmall = false;
     if (faceIn?.image) {
-      const nose = faceIn.image[1], pn = pose?.image[0];
-      const sw = pose && fin(pose.image[11]) && fin(pose.image[12]) ? Math.hypot((pose.image[11]!.x - pose.image[12]!.x) * aspect, pose.image[11]!.y - pose.image[12]!.y) : null;
+      const fp = input.poseAt?.(faceIn.t) ?? pose;
+      const nose = faceIn.image[1], pn = fp?.image[0];
+      const sw = fp && fin(fp.image[11]) && fin(fp.image[12]) ? Math.hypot((fp.image[11]!.x - fp.image[12]!.x) * aspect, fp.image[11]!.y - fp.image[12]!.y) : null;
       if (fin(nose) && fin(pn) && (pn.visibility ?? 1) >= o.minVisibility && sw) {
         const d = Math.hypot((nose.x - pn.x) * aspect, nose.y - pn.y) / sw;
         face = d <= 0.5 ? { attached: true } : { attached: false, reason: `face ${d.toFixed(2)} shoulder widths from this person's nose` };

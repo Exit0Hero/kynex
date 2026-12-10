@@ -156,7 +156,9 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     // Lab's own per-frame cost (analysis + graph + drawing), smoothed: shown so its overhead on the camera loop is visible.
     const labMs = 0.9 * latest.current.labMs + 0.1 * (performance.now() - now);
     latest.current = { frame: lf, proxies, regional: regionalP, rel: reliability, view, fps: times.current.length / 2, latencyMs: frame.t ? now - frame.t : null, history, labMs, counts: snap.counts, hands: snap.hands, face: snap.face, primaryRatio: eng?.scheduler.primaryRatio ?? 1 };
-    (window as unknown as { __labStats?: unknown }).__labStats = { fps: latest.current.fps, labMs, latencyMs: latest.current.latencyMs, mode: m, counts: snap.counts, models: eng?.models(now) ?? [] };
+    (window as unknown as { __labStats?: unknown }).__labStats = { fps: latest.current.fps, labMs, latencyMs: latest.current.latencyMs, mode: m, counts: snap.counts, models: eng?.models(now) ?? [],
+      hands: { attached: snap.hands.map((h) => h.side), tracked: Object.keys(eng?.handsBySide ?? {}), left: snap.points.get("hand.left_index_tip")?.status, right: snap.points.get("hand.right_index_tip")?.status,
+        sizePx: (eng?.hands?.hands ?? []).map((h) => { const xs = h.image.map((q) => q.x * vw), ys = h.image.map((q) => q.y * vh); return Math.round(Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))); }) } };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cam = useCamera(onFrame, engine as never, def && def.laterality !== "bilateral" ? ["arms", "legs"] : [], required);
   // Panels refresh at ~5 Hz; overlay and 3D are drawn every frame above.

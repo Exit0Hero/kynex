@@ -41,6 +41,8 @@ export class RegionalEngine {
   private lastFrame = -Infinity;
   private lastHealth = -Infinity;
   private lastHouse = -Infinity;
+  /** Recent primary poses with the time they were received, so late regional results attach to the right pose. */
+  private poses: { t: number; pose: PoseFrame }[] = [];
   hands: extended.HandInput | null = null;
   face: extended.FaceInput | null = null;
   last: extended.GraphSnapshot | null = null;
@@ -145,7 +147,14 @@ export class RegionalEngine {
         if (d.dispatch) this.dispatch(kind, pose, source, W, H, now);
       }
     }
-    const snap = this.graph.update({ t: now, frameW: W, frameH: H, pose, hands: this.hands, face: this.face });
+    if (pose) { this.poses.push({ t: now, pose }); while (this.poses.length && this.poses[0]!.t < now - 1500) this.poses.shift(); }
+    const poseAt = (t: number) => {
+      // The pose received closest to the regional frame's time (within 120 ms), else none (current pose is used).
+      let best: { t: number; pose: PoseFrame } | null = null;
+      for (const x of this.poses) if (!best || Math.abs(x.t - t) < Math.abs(best.t - t)) best = x;
+      return best && Math.abs(best.t - t) <= 120 ? best.pose : null;
+    };
+    const snap = this.graph.update({ t: now, frameW: W, frameH: H, pose, hands: this.hands, face: this.face, poseAt });
     this.handsBySide = {};
     snap.hands.forEach((a, i) => { if (a.side && this.hands) this.handsBySide[a.side] = this.hands.hands[i]; });
     this.last = snap;
