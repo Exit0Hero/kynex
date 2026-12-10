@@ -1,0 +1,175 @@
+// Camera remediation (10 Dec 2026): regression tests for the setup and guidance modules (FIX-01, FIX-02, FIX-03, FIX-08).
+// UNIT / SIMULATED: synthetic sensor readings, synthetic pictures and synthetic tracking timelines. Physical phones pending.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_TARGET, LevelGate, MoveWatch, platformOf, readingOf, screenUp, type Gravity, type LevelTarget } from "./level.ts";
+import { lossCause, TrackingGuide } from "./guidance.ts";
+import { assessQuality, qualityAdvice } from "./image-quality.ts";
+import { placementFor } from "./placement.ts";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const G = 9.81;
+const rad = (d: number) => (d * Math.PI) / 180;
+/** Android-convention reading for a phone rolled `roll` deg (top leaning left +) and pitched `pitch` deg (screen back +). */
+function device(roll: number, pitch: number, angle = 0): Gravity {
+  // "Up" in the screen frame, then rotated back into the device frame for the screen angle.
+  const up = { x: G * Math.cos(rad(pitch)) * Math.sin(rad(roll)), y: G * Math.cos(rad(pitch)) * Math.cos(rad(roll)), z: G * Math.sin(rad(pitch)) };
+  const r = rad(angle), c = Math.round(Math.cos(r)), n = Math.round(Math.sin(r));
+  // inverse of screenUp's rotation
+  return { x: up.x * c + up.y * n, y: up.y * c - up.x * n, z: up.z };
+}
+const vertical: LevelTarget = { ...DEFAULT_TARGET, pitchDeg: [-8, 8] };
+const floor: LevelTarget = { ...DEFAULT_TARGET, pitchDeg: [-5, 25] };
+
+test("FIX-03: signed roll and pitch survive portrait, both landscapes and upside-down, on Android and iOS", () => {
+  for (const angle of [0, 90, 180, 270]) {
+    for (const platform of ["android", "ios"] as const) {
+      const raw = device(12, -7, angle);
+      const a = platform === "ios" ? { x: -raw.x, y: -raw.y, z: -raw.z } : raw; // iOS reports the opposite sign
+      const r = readingOf(screenUp(a, angle, platform))!;
+      assert.ok(Math.abs(r.roll - 12) < 0.5 && Math.abs(r.pitch + 7) < 0.5, `${platform} ${angle}: ${JSON.stringify(r)}`);
+    }
+  }
+  assert.equal(platformOf("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"), "ios");
+  assert.equal(platformOf("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5), "ios", "iPadOS reports as a Mac with touch");
+  assert.equal(platformOf("Mozilla/5.0 (Linux; Android 14; Pixel 8)"), "android");
+});
+
+test("FIX-03: the old folded roll read a phone turned 80 deg as 10 deg from upright; the new reading does not", () => {
+  const r = readingOf(screenUp(device(80, 0), 0, "android"))!;
+  assert.ok(Math.abs(r.roll - 80) < 0.5);
+  const gate = new LevelGate(vertical, 0);
+  let aligned = false;
+  for (let t = 0; t < 5000; t += 50) aligned ||= gate.update(screenUp(device(80, 0), 0, "android"), t).status.state === "aligned";
+  assert.equal(aligned, false, "no false alignment at a clearly wrong orientation");
+});
+
+test("FIX-03: directional hints point the right way", () => {
+  const hint = (roll: number, pitch: number, t = vertical) => new LevelGate(t, 0).update(screenUp(device(roll, pitch), 0, "android"), 0).status.hint;
+  assert.equal(hint(15, 0), "tilt-right", "top leaning left: turn it right");
+  assert.equal(hint(-15, 0), "tilt-left");
+  assert.equal(hint(0, -20), "tilt-back", "screen facing down: tilt it back");
+  assert.equal(hint(0, 20), "tilt-forward");
+  assert.equal(hint(0, 75), "stand-up", "lying flat");
+  assert.equal(hint(0, 15, floor), null, "a floor phone leaning back 15 deg is fine for a standing exercise");
+});
+
+test("FIX-03: dwell + hysteresis: noisy readings around the edge do not flicker, the confirmation fires once", () => {
+  const gate = new LevelGate(vertical, 0);
+  let flips = 0, confirms = 0, prev = "";
+  let seed = 3;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  // 2 s adjusting (12 deg), then 20 s held at 3.5 deg roll with +/- 3 deg sensor noise at 60 Hz (crosses the 4 deg edge).
+  for (let t = 0; t < 22000; t += 16) {
+    const roll = t < 2000 ? 12 : 3.5 + r() * 6;
+    const u = gate.update(screenUp(device(roll, r() * 4), 0, "android"), t);
+    if (u.confirmed) confirms++;
+    if (u.status.state !== prev) { flips++; prev = u.status.state; }
+  }
+  assert.equal(confirms, 1, "one sound / vibration");
+  assert.ok(flips <= 2, `state changes ${flips}`);
+  // Lost only after a sustained move past the wider band; then a new alignment confirms again.
+  for (let t = 22000; t < 24000; t += 16) gate.update(screenUp(device(15, 0), 0, "android"), t);
+  assert.equal(gate.isAligned, false);
+  let again = 0;
+  for (let t = 24000; t < 26000; t += 16) if (gate.update(screenUp(device(0, 0), 0, "android"), t).confirmed) again++;
+  assert.equal(again, 1);
+});
+
+test("FIX-03: no sensor = a clear state (manual continue), never a permanent block", () => {
+  const gate = new LevelGate(vertical, 0);
+  assert.equal(gate.idle(1000), null, "still finding out");
+  assert.equal(gate.idle(1600)?.state, "no-sensor");
+});
+
+test("FIX-03: during the exercise a knock does not interrupt; a real move is reported once", () => {
+  const w = new MoveWatch();
+  w.reset({ roll: 0, pitch: 0, flat: false });
+  const events: string[] = [];
+  for (let t = 0; t < 20000; t += 50) {
+    const knock = t > 3000 && t < 3500 ? 30 : 0; // 0.5 s knock
+    const moved = t > 8000 && t < 14000 ? 35 : 0; // phone slid
+    const e = w.update({ roll: knock + moved, pitch: 0, flat: false }, t);
+    if (e) events.push(e);
+  }
+  assert.deepEqual(events, ["moved", "settled"]);
+});
+
+/* ---------------- FIX-08 ---------------- */
+
+test("FIX-08: a continuous 2-minute tracking loss is not incessant speech (1 line + at most 1 reminder)", () => {
+  const g = new TrackingGuide();
+  const said: string[] = [];
+  for (let t = 0; t < 5000; t += 100) g.update({ ok: true, cause: null }, t);
+  for (let t = 5000; t < 125000; t += 100) {
+    const u = g.update({ ok: false, cause: "absent" }, t);
+    if (u.say) said.push(`${t}:${u.say.en}`);
+  }
+  assert.equal(said.length, 2, said.join(" | "));
+  assert.ok(Number(said[0]!.split(":")[0]) >= 7500, "silent for the first 2.5 s");
+});
+
+test("FIX-08: short interruptions are silent; a new episode after real recovery may speak again", () => {
+  const g = new TrackingGuide();
+  let n = 0;
+  for (let t = 0; t < 60000; t += 100) {
+    const lost = t % 6000 < 1500; // 1.5 s gaps every 6 s
+    if (g.update({ ok: !lost, cause: lost ? "absent" : null }, t).say) n++;
+  }
+  assert.equal(n, 0);
+  const h = new TrackingGuide();
+  const lines: number[] = [];
+  for (let t = 0; t < 40000; t += 100) {
+    const lost = (t >= 1000 && t < 8000) || (t >= 20000 && t < 30000);
+    if (h.update({ ok: !lost, cause: lost ? "out-of-frame" : null, edges: ["bottom"] }, t).say) lines.push(t);
+  }
+  assert.equal(lines.length, 2, JSON.stringify(lines));
+  assert.equal(h.episodes, 2);
+});
+
+test("FIX-08: a flickering cause does not produce a stream of different lines; causes are only claimed from evidence", () => {
+  const g = new TrackingGuide();
+  let n = 0;
+  for (let t = 0; t < 30000; t += 100) {
+    const cause = Math.floor(t / 300) % 2 ? "absent" : "out-of-frame";
+    if (g.update({ ok: false, cause, edges: ["bottom"] }, t).say) n++;
+  }
+  assert.ok(n <= 4, `lines ${n}`);
+  assert.equal(lossCause({ framesArriving: false, person: false, dark: false, outOfFrame: false, lowConfidence: false }), "camera");
+  assert.equal(lossCause({ framesArriving: true, person: false, dark: true, outOfFrame: false, lowConfidence: false }), "low-light");
+  assert.equal(lossCause({ framesArriving: true, person: true, dark: false, outOfFrame: false, lowConfidence: true }), "low-confidence");
+});
+
+/* ---------------- FIX-02 ---------------- */
+
+function picture(fn: (x: number, y: number) => number, w = 64, h = 48) {
+  const g = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[y * w + x] = Math.max(0, Math.min(255, fn(x, y)));
+  return { g, w, h };
+}
+const FIX = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "test-fixtures", "quality");
+
+test("FIX-02: on real development frames: sharp is fine, heavy blur and haze give lens advice; dark and backlight are told", () => {
+  const load = (n: string) => readFileSync(join(FIX, `${n}-160x120.gray`));
+  for (const n of ["squats-sharp", "asl-sharp"]) assert.equal(qualityAdvice(assessQuality(load(n), 160, 120)), null, n);
+  for (const n of ["squats-blur8", "asl-blur8", "squats-haze"]) assert.match(qualityAdvice(assessQuality(load(n), 160, 120))!.en, /wipe the/, n);
+  const dark = picture((x) => 20 + 10 * Math.sign(Math.sin(x)), 160, 120);
+  assert.ok(assessQuality(dark.g, dark.w, dark.h).dark);
+  const back = picture((x, y) => (x >= 48 && x < 112 && y >= 30 && y < 90 ? 70 + (x % 5) * 8 : 235), 160, 120);
+  assert.ok(assessQuality(back.g, back.w, back.h).backlit);
+});
+
+/* ---------------- FIX-01 ---------------- */
+
+test("FIX-01: placement depends on the exercise: standing full body low, lying on the floor in landscape, upper body at table height", () => {
+  const stand = placementFor({ position: "standing", view: "front" }, "full");
+  assert.equal(stand.mount, "floor");
+  assert.equal(stand.orientation, "portrait");
+  assert.ok(stand.pitchDeg[1] >= 15, "a floor phone may lean back");
+  assert.equal(placementFor({ position: "supine", view: "side" }, "full").orientation, "landscape");
+  assert.equal(placementFor({ position: "standing", view: "front" }, "upper").mount, "table");
+  assert.equal(placementFor({ position: "seated", view: "front" }, "upper").mount, "table");
+  assert.notEqual(placementFor({ position: "seated", view: "side" }, "full").mount, "table", "seated full body: lower than a table");
+});
