@@ -1,0 +1,278 @@
+/**
+ * Decides what the voice coach says and when, so it never talks over itself or nags.
+ * It turns tracker events into short spoken lines; the app plays them with whatever
+ * voice it has. Sounds (beeps and chimes) are the app's job: see `soundFor`.
+ *
+ * Rules (from the 23 Nov 2026 phone tests: the coach talked too much):
+ * - Nothing is spoken DURING a rep. A form problem only plays the short form sound.
+ * - After each counted rep, its number, said AT ONCE (as in the original engine since 5 Dec 2026,
+ *   when the number replaced the rep beep): the app takes it with `takeCount()` and says it
+ *   straight away, so the count keeps up with the reps. Brought over on 10 Dec 2026 when this
+ *   engine was merged into the main app, so both engines count aloud the same way.
+ * - Then at most one more line: the correction if the rep had a problem ("Keep your elbow
+ *   straight"), or "Not complete" with the reason for a rep that doesn't count. Then it stays
+ *   quiet so the patient can adjust.
+ * - Nothing is ever cut off: a new line waits until the current one has finished.
+ * - Only one line waits at a time. A more important line replaces a less important one.
+ *   Order: milestone (set done, begin) > count > setup (step back into the box).
+ * - Setup reminders: at most one every 10 s.
+ * - A number is only announced once (alternating exercises count a rep when both sides are done).
+ * - D-FB-1 (experimental, 7 Dec 2026): framing and tracking-loss guidance (`framing`) comes before technique feedback.
+ *   It clears a waiting technique line and holds technique lines (form corrections, "Not complete", tips) until the
+ *   person is in place again (`framingRestored`). A changed framing line is not held back by the 10 s setup gap.
+ * - D-DIAG-1: `trace` (diagnostics) reports every line as generated, queued, suppressed (with the reason) or taken.
+ */
+import { bodyPartNames } from "./explain.ts";
+import { framingText } from "./framing.ts";
+import { HOLD_CUE, type TrackerEvent } from "./tracker.ts";
+import type { FaultRule, LocalisedText } from "./types.ts";
+
+export type CueKind = "milestone" | "count" | "setup" | "tip";
+/** The sounds a session can play, each with one meaning. */
+export type Sound = "in" | "out" | "form" | "rep" | "redo" | "reset" | "done";
+
+export interface Cue {
+  kind: CueKind;
+  text: LocalisedText;
+  /** When the cue was offered (ms). */
+  at: number;
+  /** Movement-technique feedback (a form correction, "Not complete", a tip); held while the person is out of place. */
+  technique?: boolean;
+  /** Framing or tracking-loss guidance (D-FB-1). */
+  framing?: boolean;
+}
+
+/** One step in a line's life, for diagnostics (D-DIAG-1). "taken" = handed to the app to speak. */
+export interface SpeechTrace {
+  stage: "generated" | "queued" | "suppressed" | "taken";
+  kind: CueKind;
+  text: string;
+  reason?: string;
+}
+
+/** What made the person out of place (D-FB-1). */
+export type OutOfPlace = "placement" | "visibility" | "tracking";
+
+export interface CoachOptions {
+  tipGapMs?: number;
+  sameTipGapMs?: number;
+  setupGapMs?: number;
+  tipMaxWaitMs?: number;
+  /** Diagnostics only: called for every line generated, queued, suppressed or taken. */
+  trace?: (e: SpeechTrace) => void;
+}
+
+const RANK: Record<CueKind, number> = { milestone: 3, count: 2, setup: 1, tip: 0 };
+/** A count line not spoken within this long is dropped. */
+const COUNT_MAX_WAIT_MS = 2500;
+
+const t = (en: string, hi: string): LocalisedText => ({ en, hi });
+
+export class VoiceCoach {
+  private pending: Cue | null = null;
+  private lastTipAt = -Infinity;
+  private lastSetupAt = -Infinity;
+  private lastSaid = new Map<string, number>();
+  private lastCount = 0;
+  /** D-FB-1: why the person is out of place (placement, visibility, tracking); technique lines are held while any. */
+  private causes = new Set<OutOfPlace>();
+  /** The rep number waiting to be said at once (see takeCount). */
+  private count: number | null = null;
+  private get outOfPlace() {
+    return this.causes.size > 0;
+  }
+  /** D-FB-1: true while framing or tracking is lost; the app then skips form replays and form cues. */
+  get heldForFraming(): boolean {
+    return this.outOfPlace;
+  }
+  private readonly o: Required<Omit<CoachOptions, "trace">> & Pick<CoachOptions, "trace">;
+
+  constructor(options: CoachOptions = {}) {
+    this.o = { tipGapMs: 8000, sameTipGapMs: 20000, setupGapMs: 10000, tipMaxWaitMs: 1500, ...options };
+  }
+
+  private lastLog = "";
+  private log(stage: SpeechTrace["stage"], kind: CueKind, text: LocalisedText, reason?: string) {
+    if (!this.o.trace) return;
+    // The same line offered on every frame (e.g. while nobody is in view) is traced once until something else happens.
+    const key = `${stage}|${kind}|${text.en}|${reason ?? ""}`;
+    const sameLine = (k: string) => k.split("|").slice(1, 3).join("|") === `${kind}|${text.en}` && !k.startsWith("taken|");
+    if (stage !== "taken" && (key === this.lastLog || (stage === "generated" && sameLine(this.lastLog)))) return;
+    this.lastLog = key;
+    this.o.trace({ stage, kind, text: text.en, ...(reason ? { reason } : {}) });
+  }
+
+  /** Offer a line. Returns false when the rules drop it straight away. `technique`: see Cue. */
+  offer(kind: CueKind, text: LocalisedText, now: number, technique = kind === "tip"): boolean {
+    this.log("generated", kind, text);
+    const drop = (reason: string) => (this.log("suppressed", kind, text, reason), false);
+    if (technique && this.outOfPlace) return drop("out of place");
+    if (kind === "tip") {
+      if (now - this.lastTipAt < this.o.tipGapMs) return drop("tip gap");
+      if (now - (this.lastSaid.get(text.en) ?? -Infinity) < this.o.sameTipGapMs) return drop("same tip recently");
+    }
+    if (kind === "setup" && now - this.lastSetupAt < this.o.setupGapMs) return drop("setup gap");
+    if (this.pending?.framing && kind !== "milestone") return drop("framing line waiting");
+    if (this.pending && RANK[this.pending.kind] > RANK[kind]) return drop(`outranked by waiting ${this.pending.kind}`);
+    if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, `replaced by ${kind}`);
+    this.pending = { kind, text, at: now, ...(technique ? { technique } : {}) };
+    this.log("queued", kind, text);
+    return true;
+  }
+
+  /**
+   * D-FB-1: framing or tracking-loss guidance. Clears whatever is waiting (a technique line or a stale count), holds
+   * technique lines until `framingRestored`, and is not held back by the setup gap unless it repeats the last line.
+   */
+  framing(text: LocalisedText, now: number, cause: OutOfPlace = "placement"): boolean {
+    this.causes.add(cause);
+    this.log("generated", "setup", text);
+    const said = this.lastSaid.get(text.en);
+    if (said !== undefined && now - said < this.o.setupGapMs) return (this.log("suppressed", "setup", text, "same framing line recently"), false);
+    if (this.pending?.framing && this.pending.text.en === text.en) return (this.log("suppressed", "setup", text, "already waiting"), false);
+    if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, "cleared: out of place");
+    this.pending = { kind: "setup", text, at: now, framing: true };
+    this.log("queued", "setup", text);
+    return true;
+  }
+
+  /** D-FB-1: back in place; technique lines may be spoken again. */
+  framingRestored(cause: OutOfPlace = "placement"): void {
+    this.causes.delete(cause);
+    if (this.pending?.framing && !this.outOfPlace) {
+      this.log("suppressed", "setup", this.pending.text, "back in place before it was said");
+      this.pending = null;
+    }
+  }
+
+  /**
+   * Call on every frame. Returns the line to speak now, or null. `speaking` says whether
+   * the voice is still busy with the previous line.
+   */
+  take(now: number, speaking: boolean): Cue | null {
+    const cue = this.pending;
+    if (!cue || speaking) return null;
+    this.pending = null;
+    if (cue.kind === "tip" && now - cue.at > this.o.tipMaxWaitMs) return (this.log("suppressed", cue.kind, cue.text, "waited too long"), null);
+    // A rep number said late (after a longer line) is confusing: drop it.
+    if (cue.kind === "count" && now - cue.at > COUNT_MAX_WAIT_MS) return (this.log("suppressed", cue.kind, cue.text, "waited too long"), null);
+    if (cue.kind === "tip") this.lastTipAt = now;
+    if (cue.kind === "setup") this.lastSetupAt = now;
+    this.lastSaid.set(cue.text.en, now);
+    this.log("taken", cue.kind, cue.text);
+    return cue;
+  }
+
+  /** The rep number to say now (once per counted rep), or null. The app says it at once. */
+  takeCount(): number | null {
+    const n = this.count;
+    this.count = null;
+    return n;
+  }
+
+  /** Forget everything waiting (e.g. when the camera stops). */
+  clear(): void {
+    if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, "cleared");
+    this.pending = null;
+    this.lastCount = 0;
+    this.count = null;
+  }
+
+  /**
+   * Turn tracker events into offers. `count` is the number to announce after a rep
+   * (the caller knows how reps map to the set, e.g. alternating sides).
+   */
+  hear(events: TrackerEvent[], now: number, count: () => number, faults: FaultRule[] = []): void {
+    const cueOf = (ids: string[]) => faults.find((f) => f.id === ids[0])?.cue ?? null;
+    for (const e of events) {
+      switch (e.type) {
+        case "rep": {
+          const n = count();
+          if (n <= this.lastCount) break;
+          this.lastCount = n;
+          // The number is said at once (see takeCount); a correction, if the rep had a problem, follows it.
+          this.count = n;
+          const fix = cueOf(e.rep.faults);
+          if (fix) this.offer("count", fix, now, true);
+          break;
+        }
+        case "partial": {
+          // Doesn't count: say why, and ask for it again.
+          const why =
+            e.cue === HOLD_CUE
+              ? t("Hold the top a little longer", "ऊपर थोड़ा और रुकिए")
+              : (cueOf(e.rep.faults) ?? t("Go a little further", "थोड़ा और आगे जाइए"));
+          const line = t(`Not complete. ${why.en}, and do that one again.`, `पूरा नहीं हुआ। ${why.hi}, और वह फिर से कीजिए।`);
+          // The same reason again soon after: the "redo" sound is enough, don't repeat the sentence.
+          if (now - (this.lastSaid.get(line.en) ?? -Infinity) < this.o.sameTipGapMs) break;
+          this.offer("count", line, now, true);
+          break;
+        }
+        case "hold-complete":
+          this.offer("milestone", t("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"), now);
+          break;
+        case "hold-broken":
+          this.offer("count", t("Foot down. Lift again, the timer starts again.", "पैर नीचे आ गया। फिर उठाइए, टाइमर फिर से शुरू।"), now);
+          break;
+        case "placement":
+          if (e.ok) {
+            this.framingRestored("placement");
+            this.offer("milestone", t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।"), now);
+          } else this.framing(e.issue ? framingText(e.issue) : t("Step back into the box.", "बॉक्स में वापस आइए।"), now, "placement");
+          break;
+        case "framing":
+          // The reason changed while waiting to be placed (fix 2.2): say the new one.
+          this.framing(framingText(e.issue), now, "placement");
+          break;
+        case "baseline-retry":
+          this.offer("setup", t("Hold still in the starting position.", "शुरुआती स्थिति में स्थिर रहिए।"), now);
+          break;
+        case "visibility":
+          if (!e.ok) {
+            const en = bodyPartNames(e.missing, "en");
+            const hi = bodyPartNames(e.missing, "hi");
+            this.framing(
+              en
+                ? t(`I can't see your ${en}. Step back a little.`, `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए।`)
+                : t("I can't see you fully. Step back a little.", "आप पूरे नहीं दिख रहे। थोड़ा पीछे जाइए।"),
+              now,
+              "visibility",
+            );
+          } else this.framingRestored("visibility");
+          break;
+        case "view":
+          if (!e.ok) {
+            this.offer(
+              "setup",
+              e.want === "side"
+                ? t("Please turn side-on to the camera.", "कृपया कैमरे की ओर बगल से होइए।")
+                : t("Please face the camera.", "कृपया कैमरे की ओर मुँह कीजिए।"),
+              now,
+            );
+          }
+          break;
+        // "fault": no words during the rep; the app plays the form sound.
+      }
+    }
+  }
+
+  /** The sound to play for an event (the app maps these to its chosen chimes). */
+  static soundFor(e: TrackerEvent): Sound | null {
+    switch (e.type) {
+      case "placement":
+        return e.ok ? "in" : "out";
+      case "fault":
+        return "form";
+      case "rep":
+        return "rep";
+      case "partial":
+        return "redo";
+      case "hold-broken":
+        return "reset";
+      case "hold-complete":
+        return "done";
+      default:
+        return null;
+    }
+  }
+}

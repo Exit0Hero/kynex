@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SubjectContinuity } from "./subject-continuity.ts";
+function frame(t:number, dx=0) {
+  const image=Array.from({length:33},()=>({x:.5+dx,y:.5,z:0,visibility:.9,presence:.9}));
+  for(const [i,x,y] of [[11,.45,.3],[12,.55,.3],[23,.45,.6],[24,.55,.6]] as const)
+    image[i]={x:x+dx,y,z:0,visibility:.9,presence:.9};
+  return {t,aspect:4/3,image,world:image.map(p=>({...p}))};
+}
+test("one subject follows normal motion",()=>{
+  const g=new SubjectContinuity();const a=frame(0),b=frame(33,.05);
+  assert.equal(g.select([a]),a);assert.equal(g.select([b]),b);
+});
+test("multiple subjects are rejected regardless of order and distance",()=>{
+  const g=new SubjectContinuity();assert.equal(g.select([frame(0),frame(0,.3)]),null);
+  const a=frame(33);assert.equal(g.select([a]),a);
+  assert.equal(g.select([frame(66),frame(66,.3)]),null);
+  assert.equal(g.select([frame(99,.3),frame(99)]),null);
+});
+test("recovery requires three consistent observations after ambiguity",()=>{
+  const g=new SubjectContinuity();g.select([frame(0)]);g.select([]);
+  assert.equal(g.select([frame(33)]),null);assert.equal(g.select([frame(66)]),null);
+  const a=frame(99);assert.equal(g.select([a]),a);
+});
+test("a distant replacement cannot extend or move the lock",()=>{
+  const g=new SubjectContinuity();g.select([frame(0)]);
+  for(let t=33;t<1000;t+=33)assert.equal(g.select([frame(t,.35)]),null);
+  assert.equal(g.select([frame(1000)]),null);
+  assert.equal(g.select([frame(1033)]),null);const a=frame(1066);assert.equal(g.select([a]),a);
+});
+test("side view can use a single observed shoulder and hip",()=>{
+  const g=new SubjectContinuity(),a=frame(0);a.image[11]!.visibility=0;a.image[23]!.presence=0;
+  assert.equal(g.select([a]),a);
+});
+test("malformed poses and invalid timestamps are rejected",()=>{
+  const g=new SubjectContinuity(),a=frame(0);a.world[15]!.x=NaN;
+  assert.equal(g.select([a]),null);
+  const b=frame(0);assert.equal(g.select([b]),b);
+  assert.equal(g.select([frame(0)]),null);
+  const c=frame(33);c.aspect=NaN;assert.equal(g.select([c]),null);
+});
+test("long gap must reacquire without immediately counting",()=>{
+  const g=new SubjectContinuity();g.select([frame(0)]);
+  assert.equal(g.select([frame(1100)]),null);
+  assert.equal(g.select([frame(1133)]),null);
+  const a=frame(1166);assert.equal(g.select([a]),a);
+});

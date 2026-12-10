@@ -59,7 +59,53 @@ export interface SavedRep {
   heldMs: number;
   faults: string[];
   quality: number;
+  /**
+   * Phase 3 (optional; experimental engine only; absent in older sessions): engineering measurements of the movement
+   * (openapi.yaml RepAnalysis). Not clinically validated.
+   */
+  analysis?: SavedRepAnalysis;
 }
+
+export interface SavedRepAnalysis {
+  v: 1;
+  movementDepth: "full" | "partial";
+  depth: number;
+  counted: boolean;
+  formUnassessed: string[];
+  /** Null when timing was not assessed (Phase 4). */
+  phases: { outMs: number; peakMs: number; returnMs: number } | null;
+  trajectory: number[];
+  rom: { rest: number | null; excursion: number | null; ofSessionBest: number | null };
+  confidence: { seen: number; fps: number; maxGapMs: number; level: "ok" | "low" };
+  sides?: { left: number | null; right: number | null };
+  sideCheck?: { moved: "left" | "right" | null; mismatch: boolean; ambiguous?: boolean; sameAsPrevious?: boolean };
+  /** Phase 4 (optional; absent in sessions saved before 7 Dec 2026). Engineering values, not clinical findings. */
+  durationMs?: number | null;
+  speed?: { out: number | null; return: number | null };
+  muscle?: { concentricMs: number; eccentricMs: number } | null;
+  hold?: { peakMs: number | null; heldMs: number };
+  assessed?: { range: AssessedState; speed: AssessedState; timing: AssessedState; symmetry?: AssessedState };
+  turnDeg?: number | null;
+  /** Final camera sprint (optional): what the measurements are and how far the view supports them (never clinically validated). */
+  reliability?: {
+    quantity: "relative-range";
+    angleSource: "estimated-3d" | "image-2d" | "other";
+    plane: "sagittal" | "frontal" | "transverse" | "unknown";
+    view: "front" | "diagonal" | "side" | null;
+    observability: "image-plane" | "partly-depth" | "depth" | "unknown";
+    supported: boolean;
+    reason?: string;
+    evidence: "measured-view-bias" | "geometric-rule-only";
+    clinicallyValidated: false;
+  };
+  /** Phase 4 step 2 (optional): within-cycle excursion and range from the session reference posture. */
+  cycle?: { start: number | null; excursion: number | null; assessed: AssessedState };
+  session?: { reference: number | null; excursion: number | null; assessed: AssessedState };
+  symmetry?: { left: number; right: number; diff: number; rel: number; within: boolean } | null;
+  formChecks?: Record<string, "fault" | "ok" | "not-assessed">;
+}
+
+export type AssessedState = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen" | "no-cycle-start" | "gap" | "no-reference" | "no-stationary";
 
 export interface SavedHold {
   set: number;
@@ -83,6 +129,25 @@ export interface ExerciseTarget {
   rest: number | null;
   goal: number | null;
   unit: string;
+}
+
+/**
+ * How a camera or manual result was captured (Phase 1.8, 6 Dec 2026). Null for results saved before this existed:
+ * their engine and build are unknown and are never filled in afterwards.
+ */
+export interface CaptureInfo {
+  /** Motion engine that counted the reps; null in manual mode. */
+  engine: "original" | "experimental" | null;
+  /** Engine package version plus the commit that last changed it, e.g. "@kynex/motion@0.1.0+3512231". */
+  engineVersion: string | null;
+  /** Web app build: commit, branch and build time. */
+  appBuild: string;
+  /** Times the person was out of view for more than 1.5 s ("I can't see you"); camera mode only. */
+  trackingLosses: number | null;
+  /** Total seconds out of view in those episodes; camera mode only. */
+  lostSeconds: number | null;
+  /** The camera error that made the patient switch to counting by tapping, if that happened. */
+  cameraFallback: string | null;
 }
 
 /** The result of one exercise within a session. */
@@ -122,6 +187,7 @@ export const sessionExercises = pgTable(
     /** The patient's phone kept a video of this exercise (the video itself never leaves the phone). */
     videoOnPhone: boolean("video_on_phone").notNull().default(false),
     durationSeconds: integer("duration_seconds").notNull().default(0),
+    capture: jsonb("capture").$type<CaptureInfo>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("session_exercises_session_idx").on(t.sessionId)],

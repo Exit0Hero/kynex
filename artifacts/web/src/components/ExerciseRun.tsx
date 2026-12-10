@@ -1,15 +1,20 @@
-import type { PlanItem, SessionExerciseInput } from "@kynex/api-client-react";
-import { boxFor, ExerciseTracker, framingFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
+import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
+import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
-import { PICTURE_EVERY_MS, PICTURE_WIDTH, pushRecent, type ReplayFrame } from "../lib/replay.ts";
+import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
+import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
 import { isSpeaking, speak, speakCount, stopSpeaking } from "../lib/voice.ts";
+import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
 import { MOVED_DEG, UPRIGHT_DEG, useTilt } from "../lib/tilt.ts";
 
 type Lang = "en" | "hi";
@@ -17,7 +22,6 @@ const W = (en: string, hi: string) => ({ en, hi });
 
 /** Shortest gap between two spoken in-set lines, in ms. */
 // Fewer spoken cues (approved 3 Dec): at least 6 s between in-set lines.
-const VOICE_GAP_MS = 6000;
 
 /** What one exercise produced, ready to save (the patient adds how it felt). */
 export interface RunOutput {
@@ -34,8 +38,10 @@ interface Props {
   voiceOn: boolean;
   setVoiceOn: (v: boolean) => void;
   onFinish: (out: RunOutput) => void;
-  /** Only offered when the camera can't start: count by tapping instead. */
-  onManual?: () => void;
+  /** Only offered when the camera can't start: count by tapping instead (with the camera's error message). */
+  onManual?: (cameraError: string | null) => void;
+  /** Manual mode after a camera failure: the error, recorded with the result (Phase 1.8). */
+  cameraFallback?: string | null;
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
@@ -53,13 +59,44 @@ function countOf(def: ExerciseDefinition, s: TrackerSnapshot): number {
 const SIDE_WORD = { left: W("left side", "बायाँ"), right: W("right side", "दायाँ") };
 const SIDE_LABEL = { left: W("Left side", "बायाँ हिस्सा"), right: W("Right side", "दायाँ हिस्सा") };
 
+/**
+ * Phase 3 / 4: the experimental engine's RepAnalysis in the saved format (motion-experimental saved.ts); {} when absent.
+ * (Reps are typed by the Original engine; the experimental field is read without changing its types.)
+ */
+function savedAnalysis(rep: object): { analysis?: NonNullable<SavedRep["analysis"]> } {
+  const a = (rep as { analysis?: ExperimentalAnalysis }).analysis;
+  return a ? { analysis: toSavedAnalysis(a) } : {};
+}
+
+/** Test switch (test devices only, never set for patients): localStorage "kynex-stepping-rule" = "on". */
+function steppingTestSwitch(): boolean {
+  try {
+    return localStorage.getItem("kynex-stepping-rule") === "on";
+  } catch {
+    return false;
+  }
+}
+
 export function ExerciseRun(props: Props) {
   return props.mode === "camera" ? <CameraRun {...props} /> : <ManualRun {...props} />;
 }
 
 /* ================================================================ camera */
 
-function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual }: Props) {
+function CameraRun(props: Props) {
+  const engine = useMotionEngine();
+  if (!engine) return <div className="fixed inset-0 grid place-items-center bg-black text-white/80" role="status">{props.lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</div>;
+  // The chosen engine's own definition of this exercise (the experimental engine may measure it differently).
+  const def = engine.getExercise(props.def.id) ?? props.def;
+  return <CameraRunWith {...props} def={def} engine={engine} />;
+}
+
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine }: Props & { engine: MotionEngine }) {
+  const { ExerciseTracker, framingFor, framingText } = engine;
+  // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
+  // line traced in the camera diagnostics. The original engine keeps the original coach.
+  const routed = engine.choice === "experimental";
+  const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 20;
@@ -81,8 +118,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
 
   const live = useRef({ phase, round, set, lang, voiceOn });
   live.current = { phase, round, set, lang, voiceOn };
-  const tracker = useRef<ExerciseTracker | null>(null);
-  const coach = useRef(new VoiceCoach());
+  const tracker = useRef<InstanceType<MotionEngine["ExerciseTracker"]> | null>(null);
+  const coach = useRef<VoiceCoach | RoutedCoach>(makeCoach());
   const setStart = useRef(0);
   const windows = useRef<{ set: number; side: Side | null; start: number; end: number }[]>([]);
   const results = useRef<{ r: SessionResult; side: Side | null }[]>([]);
@@ -91,17 +128,22 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const lastUi = useRef(0);
   const lastSeen = useRef(performance.now());
+  // Phase 1.8: out-of-view episodes (the same 1.5 s rule as "I can't see you"), recorded with the result.
+  const lostCount = useRef(0);
+  const lostMs = useRef(0);
+  const lostSince = useRef<number | null>(null);
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
   const endedWell = useRef(false);
   // Form fix: the last two seconds of frames, which mistakes were shown in which set, and the pause.
-  const recent = useRef<ReplayFrame[]>([]);
+  const recent = useRef(new ReplayBuffer());
   const lastPicture = useRef(-Infinity);
   const faultShown = useRef(new Map<string, number>());
   const formFixOn = useRef(false);
   const [formFix, setFormFix] = useState<{ rule: FaultRule; joints: number[]; frames: ReplayFrame[]; full: boolean } | null>(null);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
+  const diagCounting = useRef(false);
   // Phone level check: counting waits until the phone stands upright, and pauses if it moves later.
   const tilt = useTilt();
   const [level, setLevel] = useState<{ everOk: boolean; moved: boolean }>({ everOk: false, moved: false });
@@ -119,16 +161,25 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   const say = useCallback((t: { en: string; hi: string }) => {
-    if (live.current.voiceOn) speak(t, live.current.lang);
+    if (live.current.voiceOn) {
+      speak(t, live.current.lang);
+      diagEvent("speech", { stage: "delivered", text: t.en });
+    } else diagEvent("speech", { stage: "suppressed", text: t.en, reason: "voice off" });
   }, []);
 
   // In-set voice lines (form cues, coach tips) go through one gate: never over a line still playing,
   // and at least VOICE_GAP_MS after the last one. A line that comes too soon is dropped (the text stays on screen).
   const lastSpokenAt = useRef(-Infinity);
-  const sayInSet = (text: LocalisedText, now: number) => {
-    if (!live.current.voiceOn || isSpeaking() || now - lastSpokenAt.current < VOICE_GAP_MS) return;
+  // `priority` (D-FB-1, experimental only): framing or tracking-loss guidance is not held back by the gap.
+  const sayInSet = (text: LocalisedText, now: number, priority = false) => {
+    const why = inSetGate({ voiceOn: live.current.voiceOn, speaking: live.current.voiceOn && isSpeaking(), now, lastSpokenAt: lastSpokenAt.current, priority });
+    if (why) {
+      diagEvent("speech", { stage: "suppressed", text: text.en, reason: why });
+      return;
+    }
     lastSpokenAt.current = now;
     speak(text, live.current.lang);
+    diagEvent("speech", { stage: "delivered", text: text.en });
   };
 
   const newTracker = useCallback(
@@ -138,8 +189,11 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
         framing: framingFor(def),
         ...(side ? { side } : {}),
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
+        // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
+        // (The options are typed by the Original engine, which has no plantedFeet.)
+        ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
       });
-      coach.current = new VoiceCoach();
+      coach.current = makeCoach();
       setStart.current = 0;
     },
     [def, holdSeconds],
@@ -166,6 +220,9 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           heldMs: Math.round(x.heldMs),
           faults: x.faults,
           quality: Math.round(x.quality),
+          // Phase 3 IN1/IN4: the experimental engine's per-rep analysis, saved for the clinician report (marked
+          // experimental there). Original-engine reps have none, so nothing is added for them.
+          ...savedAnalysis(x),
         })),
       );
       const holds = results.current.flatMap(({ r }) =>
@@ -189,6 +246,9 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
       const bests = results.current.flatMap(({ r }) => Object.values(r.best)).filter((v): v is number => typeof v === "number");
       const best = bests.length ? (goal < rest ? Math.min(...bests) : Math.max(...bests)) : null;
       const qs = [...reps.map((r) => r.quality), ...holds.map((h) => h.quality)];
+      // Fix 2.2 / FA2 (experimental engine; Original reps never carry `unassessed`): if a form check could not be assessed
+      // in a counted rep, no form score is claimed (the report shows "–").
+      const unassessed = results.current.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
       const vis = results.current.map(({ r }) => r.visibleRatio);
       const blob = await recorder.current.stop();
       // Stopped early: silence. Finished: let the last number and "Well done" play out.
@@ -202,7 +262,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           repsPartial: reps.filter((r) => !r.full).length,
           holdsDone: holds.filter((h) => h.completed).length,
           best: best === null ? null : Math.round(best * 10) / 10,
-          quality: qs.length ? Math.round(qs.reduce((a, b) => a + b, 0) / qs.length) : null,
+          quality: qs.length && !unassessed ? Math.round(qs.reduce((a, b) => a + b, 0) / qs.length) : null,
           reps,
           holds,
           faultCounts,
@@ -210,11 +270,19 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           videoOnPhone: !!blob,
           durationSeconds: Math.round((Date.now() - startedAt.current) / 1000),
           track: track.current.encode(),
+          capture: {
+            engine: engine.choice,
+            engineVersion: engine.version,
+            appBuild: APP_BUILD,
+            trackingLosses: lostCount.current,
+            lostSeconds: Math.round((lostMs.current + (lostSince.current !== null ? performance.now() - lostSince.current : 0)) / 100) / 10,
+            cameraFallback: null,
+          },
         },
         video: blob ? { blob, outline: recorder.current.outline, mirrored: facing === "user" } : null,
       });
     },
-    [def, facing, onFinish, rounds],
+    [def, facing, onFinish, rounds, engine],
   );
 
   // A set is done: rest, move to the next side, or finish.
@@ -290,41 +358,62 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
   }, [phase, restLeft, say, startNextSet]);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
+      let snapshotForFrame: TrackerSnapshot | null = null;
+      let snapshotTracker: typeof tracker.current = null;
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
         setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
       }
       if (frame) {
+        if (lostSince.current !== null) {
+          lostMs.current += now - lostSince.current;
+          lostSince.current = null;
+          diagEvent("lost", false);
+          if (coach.current instanceof RoutedCoach) coach.current.framingRestored("tracking");
+        }
         lastSeen.current = now;
         track.current.add(frame);
         recorder.current.mark(frame.image);
         // Keep a small picture of the camera every ~100 ms for the form-fix replay (the last 2 s only).
         const entry: ReplayFrame = { pose: frame, pic: null };
-        pushRecent(recent.current, entry);
+        recent.current.record(entry);
         if (video.videoWidth && now - lastPicture.current >= PICTURE_EVERY_MS) {
           lastPicture.current = now;
           const height = Math.round(PICTURE_WIDTH / (frame.aspect || 16 / 9));
-          createImageBitmap(video, { resizeWidth: PICTURE_WIDTH, resizeHeight: height })
-            .then((b) => {
-              entry.pic = b;
-            })
-            .catch(() => {});
+          if (typeof createImageBitmap === "function" && Number.isFinite(height) && height > 0 && height <= 960)
+            recent.current.capture(entry, () => createImageBitmap(video, { resizeWidth: PICTURE_WIDTH, resizeHeight: height }));
         }
         const tr = tracker.current;
         // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
-        if (tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip") {
+        const counting = !!tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip";
+        if (counting !== diagCounting.current) {
+          diagCounting.current = counting;
+          diagEvent("counting", counting);
+        }
+        if (tr && counting) {
           const events = tr.update(frame);
-          const inSet = () => countOf(def, tr.snapshot()) - setStart.current;
+          // Snapshot is a derived read of the tracker, not a live mutable object. Reuse it for this frame.
+          const s = tr.snapshot();
+          snapshotForFrame = s;
+          snapshotTracker = tr;
+          const inSet = () => countOf(def, s) - setStart.current;
+          // Fix 2.2 + D-FB-1 (experimental engine only): the coach says what is out of frame and which way to move, before
+          // any technique line (RoutedCoach.hear). Recorded here for the diagnostics.
           coach.current.hear(events, now, inSet, def.faults);
           // A counted rep says its number at once (it replaced the rep beep on 5 Dec 2026), before
           // "Set done" below, which then follows the last number.
           const n = coach.current.takeCount();
           if (n !== null && live.current.voiceOn) speakCount(n, live.current.lang);
+          if (framingText) {
+            for (const e of events as { type: string; ok?: boolean; issue?: FramingIssue | null }[]) {
+              if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
+            }
+          }
           const L = live.current.lang;
           for (const e of events) {
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
@@ -333,7 +422,10 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
             if (sound && !(sound === "rep" && live.current.voiceOn)) playSound(sound);
             if (e.type === "rep" && e.rep.full && e.rep.side) sideDone.current[e.rep.side]++;
             if (e.type === "hold-complete" && e.hold.side) sideDone.current[e.hold.side]++;
-            if (e.type === "fault") {
+            // D-FB-1 (experimental): no form replay or form cue while the person is out of place.
+            if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
+              diagEvent("speech", { stage: "suppressed", kind: "tip", text: e.fault.cue.en, reason: "form fix: out of place" });
+            } else if (e.type === "fault") {
               // Highlight a wrong rep before the next one: full replay the first time in a set,
               // then a quick replay again only if it comes back after 8 s.
               const key = `${live.current.set}:${e.fault.id}`;
@@ -343,10 +435,16 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
                 const sides: Side[] = e.side ? [e.side] : ["left", "right"];
                 const joints = [...new Set(sides.flatMap((s) => e.fault.uses?.(s) ?? []))];
                 formFixOn.current = true;
-                setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.slice(), full: last === undefined });
+                setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.retainReview(), full: last === undefined });
                 sayInSet(e.fault.cue, now);
               }
             }
+            if (e.type === "placement" || e.type === "rep" || e.type === "partial") diagEvent(e.type, e.type === "placement" ? e.ok : e.rep.full);
+            // Phase 3: per-rep analysis (experimental engine) and wrong-arm movements, for replay and review (diagnostics only).
+            // (Events are typed by the Original engine; the experimental fields are read without changing its types.)
+            const x = e as unknown as { type: string; rep?: { index: number; side: string | null; startMs: number; endMs: number; analysis?: object } };
+            if ((x.type === "rep" || x.type === "partial") && x.rep?.analysis) diagEvent("rep-analysis", { index: x.rep.index, side: x.rep.side, start: x.rep.startMs, end: x.rep.endMs, ...x.rep.analysis });
+            if (x.type === "wrong-side") diagEvent("wrong-side", x);
             if (e.type === "placement") everPlacedRef.current ||= e.ok;
             if (e.type === "placement" && e.ok) setEverPlaced(true);
             // On screen: the same one line the voice says after a rep, never tips during it.
@@ -369,7 +467,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
               setTip({ text, at: now });
             }
           }
-          const s = tr.snapshot();
+          diagTrack(s.status, s.progress, s.reps.total);
           state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
           if (inSet() >= perSet) {
             setSnap(s);
@@ -381,35 +479,49 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           }
         }
       } else if (now - lastSeen.current > 1500) {
-        coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
+        if (lostSince.current === null) {
+          lostSince.current = lastSeen.current;
+          lostCount.current++;
+          diagEvent("lost", true);
+        }
+        const lostLine = W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।");
+        if (coach.current instanceof RoutedCoach) coach.current.framing(lostLine, now, "tracking");
+        else coach.current.offer("setup", lostLine, now);
         setSeen(false);
       }
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
-      if (cue) sayInSet(cue.text, now);
+      // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
+      // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
+      if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       if (canvas.current) {
-        const placed = tracker.current?.snapshot().placed ?? false;
-        drawPose(canvas.current, video, frame, {
+        const placed = (snapshotTracker === tracker.current && snapshotForFrame ? snapshotForFrame.placed : tracker.current?.snapshot().placed) ?? false;
+        // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
+        drawPose(canvas.current, video, display ?? frame, {
           mirror: facing === "user",
           focus,
           state,
+          raw,
+          observedOnly: routed,
           box: { rect: boxFor(def.position), state: placed ? "in" : everPlacedRef.current ? "out" : "wait" },
         });
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, endSet, facing, perSet],
+    [def, endSet, facing, perSet, routed],
   );
-  const camera = useCamera(onFrame);
+  const camera = useCamera(onFrame, engine);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
 
   // Start: camera on, recording, first set.
   useEffect(() => {
     newTracker(rounds[0]);
     windows.current = [{ set: 1, side: rounds[0] ?? null, start: performance.now(), end: 0 }];
+    let active = true;
     void camera.start(facing).then(() => {
+      if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
-      recorder.current.start(stream instanceof MediaStream ? stream : null);
+      recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
     });
     say(
       rounds[0]
@@ -417,7 +529,10 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
         : W("Get into position.", "अपनी स्थिति में आइए।"),
     );
     return () => {
+      active = false;
+      recorder.current.discard();
       camera.stop();
+      recent.current.clear();
       if (!endedWell.current) stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -443,14 +558,22 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
   useEffect(() => {
     if (camera.status !== "running" || !("wakeLock" in navigator)) return;
     let lock: WakeLockSentinel | null = null;
+    let active = true;
+    let pending = false;
     const ask = () => {
-      if (document.visibilityState === "visible") navigator.wakeLock.request("screen").then((l) => (lock = l), () => {});
+      if (!active || pending || (lock && !lock.released) || document.visibilityState !== "visible") return;
+      pending = true;
+      void navigator.wakeLock.request("screen").then((l) => {
+        if (!active || document.visibilityState !== "visible") void l.release().catch(() => {});
+        else lock = l;
+      }, () => {}).finally(() => { pending = false; });
     };
     ask();
     document.addEventListener("visibilitychange", ask);
     return () => {
+      active = false;
       document.removeEventListener("visibilitychange", ask);
-      void lock?.release();
+      void lock?.release().catch(() => {});
     };
   }, [camera.status]);
 
@@ -497,12 +620,17 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
   const placed = s?.placed ?? false;
+  // Fix 2.2: the experimental engine says why the person is not in place.
+  const framingIssue = (s as { framing?: FramingIssue | null } | null)?.framing ?? null;
+  const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
   const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
   const points = keyPoints(def, lang, holdSeconds);
+  // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
+  if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
 
   return (
-    <main className="fixed inset-0 z-20 flex flex-col bg-black text-white">
+    <main data-engine={engine.choice} className="fixed inset-0 z-20 flex flex-col bg-black text-white">
       {formFix && (
         <FormFix
           frames={formFix.frames}
@@ -515,6 +643,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
           lang={lang}
           onDone={() => {
             formFixOn.current = false;
+            recent.current.releaseReview();
             setFormFix(null);
           }}
         />
@@ -578,6 +707,8 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
             levelState={tilt.supported === false ? "none" : levelOk ? "ok" : "wait"}
             placed={placed}
             framing={framing}
+            label={routed ? framingLabel(def, framing)[lang] : undefined}
+            hint={framingHint}
             again={everPlaced}
             light={light}
             points={points.slice(1)}
@@ -590,7 +721,7 @@ function CameraRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onM
             <div>
               <p className="font-medium">{camera.error}</p>
               {onManual && (
-                <button type="button" onClick={onManual} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
+                <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
                   {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}
                 </button>
               )}
@@ -725,6 +856,8 @@ function SetupChecks({
   levelState,
   placed,
   framing,
+  label,
+  hint,
   again,
   light,
   points,
@@ -733,6 +866,10 @@ function SetupChecks({
   levelState: "ok" | "wait" | "none";
   placed: boolean;
   framing: "full" | "upper";
+  /** D-FB-2 (experimental engine): the exercise-specific checklist line; default is the original wording. */
+  label?: string;
+  /** Specific guidance (experimental engine); replaces the generic distance hint and "step back into the box". */
+  hint?: string;
   again: boolean;
   light: "ok" | "dark" | "backlit" | null;
   points: string[];
@@ -752,7 +889,11 @@ function SetupChecks({
   return (
     <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-brand-900/90 p-4 shadow-lg" role="status">
       <p className="text-lg font-bold">
-        {again ? (en ? "Step back into the box: counting is paused." : "बॉक्स में वापस आइए: गिनती रुकी है।") : en ? "Set up your phone" : "फ़ोन सेट कीजिए"}
+        {again
+          ? hint
+            ? en ? "Counting is paused." : "गिनती रुकी है।"
+            : en ? "Step back into the box: counting is paused." : "बॉक्स में वापस आइए: गिनती रुकी है।"
+          : en ? "Set up your phone" : "फ़ोन सेट कीजिए"}
       </p>
       <ul className="mt-1">
         {levelState === "none"
@@ -760,8 +901,8 @@ function SetupChecks({
           : row(levelState === "ok", en ? "Phone upright" : "फ़ोन सीधा", levelState === "ok" ? undefined : en ? "Stand it straight up, not leaning." : "फ़ोन को बिना झुकाए सीधा खड़ा कीजिए।")}
         {row(
           placed,
-          framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कमर तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में",
-          placed ? undefined : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
+          label ?? (framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कमर तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में"),
+          placed ? undefined : hint ? hint : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
         )}
         {light !== null &&
           row(
@@ -806,7 +947,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds), when the camera isn't used. */
-function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
+function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallback }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -839,6 +980,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish }: Props) {
         videoOnPhone: false,
         durationSeconds: Math.round((Date.now() - started.current) / 1000),
         track: null,
+        capture: { engine: null, engineVersion: null, appBuild: APP_BUILD, trackingLosses: null, lostSeconds: null, cameraFallback: cameraFallback ?? null },
       },
       video: null,
     });

@@ -21,6 +21,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Avatar, Ico, Ring, type IconName } from "../../components/icons.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
+import { EngineSwitch } from "../../components/EngineSwitch.tsx";
 import { LookSwitch } from "../../components/LookSwitch.tsx";
 import { SectionTitle, Shell, SignOutButton } from "../../components/Shell.tsx";
 import { Badge, Loading } from "../../components/ui.tsx";
@@ -612,6 +613,13 @@ export function AccountPage({ me }: { me: Me }) {
           <p className="eyebrow">{en ? "Test account" : "टेस्ट अकाउंट"}</p>
           <p className="font-semibold">{en ? "Which look?" : "कौन-सा रूप?"}</p>
           <LookSwitch lang={lang} />
+          <p className="mt-2 font-semibold">{en ? "Motion engine" : "मोशन इंजन"}</p>
+          <EngineSwitch lang={lang} />
+          <p className="text-xs text-ink-soft">
+            {en
+              ? "Development build: which engine counts reps and checks form. Applies from the next exercise."
+              : "डेवलपमेंट बिल्ड: कौन-सा इंजन गिनती और फ़ॉर्म जाँच करता है। अगले व्यायाम से लागू।"}
+          </p>
         </section>
       )}
       {me.testAccount && <StartAgainCard en={en} />}

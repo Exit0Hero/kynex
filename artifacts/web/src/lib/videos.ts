@@ -56,50 +56,112 @@ export async function getVideo(id: string): Promise<StoredVideo | null> {
   }
 }
 
-/** Records the camera while an exercise runs. */
+/** Records locally while an exercise runs. Never block treatment completion on a
+ * failed recorder, and bound optional video memory independently of movement tracking. */
+const MAX_VIDEO_BYTES = 128 * 1024 * 1024;
+const STOP_TIMEOUT_MS = 4000;
 export class CameraRecorder {
   private rec: MediaRecorder | null = null;
   private chunks: Blob[] = [];
+  private bytes = 0;
+  private generation = 0;
+  private stopping: Promise<Blob | null> | null = null;
+  private cancelStop: (() => void) | null = null;
   outline: number[][] = [];
   private t0 = 0;
 
   start(stream: MediaStream | null) {
-    if (!stream || this.rec || typeof MediaRecorder === "undefined") return;
+    if (!stream?.active || this.rec || this.stopping || typeof MediaRecorder === "undefined") return;
+    const generation = ++this.generation;
     const type = ["video/webm;codecs=vp9", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
     try {
-      // A modest bitrate keeps a minute of video to a few MB on the phone.
-      this.rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 900_000 });
+      const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 900_000 });
+      this.rec = rec;
+      this.chunks = [];
+      this.bytes = 0;
+      this.outline = [];
+      this.t0 = performance.now();
+      rec.ondataavailable = (e) => {
+        if (generation !== this.generation || !e.data.size) return;
+        if (this.bytes + e.data.size > MAX_VIDEO_BYTES) {
+          // A partial recording must not be presented as a complete exercise.
+          this.discard();
+          return;
+        }
+        this.bytes += e.data.size;
+        this.chunks.push(e.data);
+      };
+      rec.onerror = () => this.discard();
+      rec.start(1000);
     } catch {
-      this.rec = null;
-      return;
+      this.discard();
     }
-    this.chunks = [];
-    this.outline = [];
-    this.t0 = performance.now();
-    this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
-    this.rec.start(1000);
   }
 
-  /** Keep the outline points (image coordinates) to draw over the video later. */
   mark(points: { x: number; y: number }[]) {
-    if (!this.rec) return;
+    if (!this.rec || this.rec.state !== "recording") return;
     const t = performance.now() - this.t0;
     const last = this.outline.at(-1);
     if (last && t - last[0]! < 100) return;
     this.outline.push([Math.round(t), ...points.flatMap((p) => [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000])]);
   }
 
-  get recording() {
-    return this.rec !== null;
+  get recording() { return this.rec?.state === "recording"; }
+
+  /** Abandoned exercise or recorder failure: release all video references. */
+  discard() {
+    this.generation++;
+    const rec = this.rec;
+    this.rec = null;
+    this.cancelStop?.();
+    this.chunks = [];
+    this.bytes = 0;
+    this.outline = [];
+    if (rec) {
+      rec.ondataavailable = null;
+      rec.onstop = null;
+      rec.onerror = null;
+      try { if (rec.state !== "inactive") rec.stop(); } catch { /* best effort */ }
+    }
   }
 
   stop(): Promise<Blob | null> {
+    if (this.stopping) return this.stopping;
     const rec = this.rec;
-    this.rec = null;
-    if (!rec || rec.state === "inactive") return Promise.resolve(null);
-    return new Promise((resolve) => {
-      rec.onstop = () => resolve(this.chunks.length ? new Blob(this.chunks, { type: rec.mimeType || "video/webm" }) : null);
-      rec.stop();
-    });
+    if (!rec || rec.state === "inactive") {
+      this.discard();
+      return Promise.resolve(null);
+    }
+    const generation = this.generation;
+    let settle: (value: Blob | null) => void = () => {};
+    const result = new Promise<Blob | null>(resolve => { settle = resolve; });
+    this.stopping = result;
+    let timer: ReturnType<typeof setTimeout>;
+    let settled = false;
+    const finish = (blob: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      this.cancelStop = null;
+      rec.onstop = null;
+      rec.ondataavailable = null;
+      rec.onerror = null;
+      this.rec = null;
+      this.chunks = [];
+      this.bytes = 0;
+      if (!blob) this.outline = [];
+      this.stopping = null;
+      settle(blob);
+    };
+    this.cancelStop = () => finish(null);
+    rec.onstop = () => {
+      try {
+        finish(generation === this.generation && this.chunks.length
+          ? new Blob(this.chunks, { type: rec.mimeType || "video/webm" }) : null);
+      } catch { finish(null); }
+    };
+    timer = setTimeout(() => this.discard(), STOP_TIMEOUT_MS);
+    try { rec.stop(); } catch { this.discard(); }
+    return result;
   }
 }

@@ -1076,6 +1076,311 @@ export const Side = {
   right: 'right',
 } as const;
 
+/**
+ * Format version.
+ */
+export type RepAnalysisV = typeof RepAnalysisV[keyof typeof RepAnalysisV];
+
+
+export const RepAnalysisV = {
+  NUMBER_1: 1,
+} as const;
+
+/**
+ * Range (and required hold) reached, ignoring form.
+ */
+export type RepAnalysisMovementDepth = typeof RepAnalysisMovementDepth[keyof typeof RepAnalysisMovementDepth];
+
+
+export const RepAnalysisMovementDepth = {
+  full: 'full',
+  partial: 'partial',
+} as const;
+
+export type AssessedState = typeof AssessedState[keyof typeof AssessedState];
+
+
+export const AssessedState = {
+  ok: 'ok',
+  'low-confidence': 'low-confidence',
+  'no-rest': 'no-rest',
+  'side-view': 'side-view',
+  'side-not-seen': 'side-not-seen',
+  'no-cycle-start': 'no-cycle-start',
+  gap: 'gap',
+  'no-reference': 'no-reference',
+  'no-stationary': 'no-stationary',
+} as const;
+
+export type RepAnalysisReliabilityQuantity = typeof RepAnalysisReliabilityQuantity[keyof typeof RepAnalysisReliabilityQuantity];
+
+
+export const RepAnalysisReliabilityQuantity = {
+  'relative-range': 'relative-range',
+} as const;
+
+export type RepAnalysisReliabilityAngleSource = typeof RepAnalysisReliabilityAngleSource[keyof typeof RepAnalysisReliabilityAngleSource];
+
+
+export const RepAnalysisReliabilityAngleSource = {
+  'estimated-3d': 'estimated-3d',
+  'image-2d': 'image-2d',
+  other: 'other',
+} as const;
+
+export type RepAnalysisReliabilityPlane = typeof RepAnalysisReliabilityPlane[keyof typeof RepAnalysisReliabilityPlane];
+
+
+export const RepAnalysisReliabilityPlane = {
+  sagittal: 'sagittal',
+  frontal: 'frontal',
+  transverse: 'transverse',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RepAnalysisReliabilityView = typeof RepAnalysisReliabilityView[keyof typeof RepAnalysisReliabilityView] | null;
+
+
+export const RepAnalysisReliabilityView = {
+  front: 'front',
+  diagonal: 'diagonal',
+  side: 'side',
+} as const;
+
+export type RepAnalysisReliabilityObservability = typeof RepAnalysisReliabilityObservability[keyof typeof RepAnalysisReliabilityObservability];
+
+
+export const RepAnalysisReliabilityObservability = {
+  'image-plane': 'image-plane',
+  'partly-depth': 'partly-depth',
+  depth: 'depth',
+  unknown: 'unknown',
+} as const;
+
+export type RepAnalysisReliabilityEvidence = typeof RepAnalysisReliabilityEvidence[keyof typeof RepAnalysisReliabilityEvidence];
+
+
+export const RepAnalysisReliabilityEvidence = {
+  'measured-view-bias': 'measured-view-bias',
+  'geometric-rule-only': 'geometric-rule-only',
+} as const;
+
+export type RepAnalysisConfidenceLevel = typeof RepAnalysisConfidenceLevel[keyof typeof RepAnalysisConfidenceLevel];
+
+
+export const RepAnalysisConfidenceLevel = {
+  ok: 'ok',
+  low: 'low',
+} as const;
+
+/**
+ * Null when timing was not assessed (Phase 4, low confidence).
+ * @nullable
+ */
+export type RepAnalysisPhases = {
+  outMs: number;
+  peakMs: number;
+  returnMs: number;
+} | null;
+
+/**
+ * Phase 4 (optional): mean speed going out and coming back, metric units per second.
+ */
+export type RepAnalysisSpeed = {
+  /** @nullable */
+  out: number | null;
+  /** @nullable */
+  return: number | null;
+};
+
+/**
+ * Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.
+ * @nullable
+ */
+export type RepAnalysisMuscle = {
+  concentricMs: number;
+  eccentricMs: number;
+} | null;
+
+export type RepAnalysisHold = {
+  /** @nullable */
+  peakMs: number | null;
+  heldMs: number;
+};
+
+/**
+ * Phase 4 (optional): per measurement, ok or why it was not assessed.
+ */
+export type RepAnalysisAssessed = {
+  range: AssessedState;
+  speed: AssessedState;
+  timing: AssessedState;
+  symmetry?: AssessedState;
+};
+
+/**
+ * Final camera sprint (optional): what the rep's measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.
+ */
+export type RepAnalysisReliability = {
+  quantity: RepAnalysisReliabilityQuantity;
+  angleSource: RepAnalysisReliabilityAngleSource;
+  plane: RepAnalysisReliabilityPlane;
+  /** @nullable */
+  view: RepAnalysisReliabilityView;
+  observability: RepAnalysisReliabilityObservability;
+  supported: boolean;
+  /** @maxLength 120 */
+  reason?: string;
+  evidence: RepAnalysisReliabilityEvidence;
+  clinicallyValidated: false;
+};
+
+/**
+ * Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).
+ */
+export type RepAnalysisCycle = {
+  /** @nullable */
+  start: number | null;
+  /** @nullable */
+  excursion: number | null;
+  assessed: AssessedState;
+};
+
+/**
+ * Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep's peak.
+ */
+export type RepAnalysisSession = {
+  /** @nullable */
+  reference: number | null;
+  /** @nullable */
+  excursion: number | null;
+  assessed: AssessedState;
+};
+
+/**
+ * Phase 4 (optional): each side's excursion; within = inside the measurement uncertainty. Engineering value.
+ * @nullable
+ */
+export type RepAnalysisSymmetry = {
+  left: number;
+  right: number;
+  diff: number;
+  rel: number;
+  within: boolean;
+} | null;
+
+/**
+ * Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.
+ */
+export type RepAnalysisFormChecks = {[key: string]: 'fault' | 'ok' | 'not-assessed'};
+
+export type RepAnalysisRom = {
+  /**
+     * The person's own resting value before the rep (metric units).
+     * @nullable
+     */
+  rest: number | null;
+  /**
+     * Distance from that resting value to the rep's peak (metric units).
+     * @nullable
+     */
+  excursion: number | null;
+  /** @nullable */
+  ofSessionBest: number | null;
+};
+
+export type RepAnalysisConfidence = {
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  seen: number;
+  fps: number;
+  maxGapMs: number;
+  level: RepAnalysisConfidenceLevel;
+};
+
+export type RepAnalysisSides = {
+  /** @nullable */
+  left: number | null;
+  /** @nullable */
+  right: number | null;
+};
+
+export type RepAnalysisSideCheck = {
+  moved: Side | null;
+  mismatch: boolean;
+  /** Phase 4 (optional): both sides moved within the measurement uncertainty; no side named. */
+  ambiguous?: boolean;
+  sameAsPrevious?: boolean;
+};
+
+/**
+ * Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.
+ */
+export interface RepAnalysis {
+  /** Format version. */
+  v: RepAnalysisV;
+  /** Range (and required hold) reached, ignoring form. */
+  movementDepth: RepAnalysisMovementDepth;
+  /** Fraction of the target range reached. */
+  depth: number;
+  /** Whether the app counted the rep (same as `full`). */
+  counted: boolean;
+  /**
+     * @maxItems 10
+     * @items.maxLength 60
+     */
+  formUnassessed: string[];
+  /**
+     * Null when timing was not assessed (Phase 4, low confidence).
+     * @nullable
+     */
+  phases: RepAnalysisPhases;
+  /** @maxItems 50 */
+  trajectory: number[];
+  /**
+     * Phase 4 (optional): rep duration; null when timing was not assessed.
+     * @nullable
+     */
+  durationMs?: number | null;
+  /** Phase 4 (optional): mean speed going out and coming back, metric units per second. */
+  speed?: RepAnalysisSpeed;
+  /**
+     * Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.
+     * @nullable
+     */
+  muscle?: RepAnalysisMuscle;
+  hold?: RepAnalysisHold;
+  /** Phase 4 (optional): per measurement, ok or why it was not assessed. */
+  assessed?: RepAnalysisAssessed;
+  /**
+     * Phase 4 (optional): median body turn during the rep, degrees.
+     * @nullable
+     */
+  turnDeg?: number | null;
+  /** Final camera sprint (optional): what the rep's measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated. */
+  reliability?: RepAnalysisReliability;
+  /** Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps). */
+  cycle?: RepAnalysisCycle;
+  /** Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep's peak. */
+  session?: RepAnalysisSession;
+  /**
+     * Phase 4 (optional): each side's excursion; within = inside the measurement uncertainty. Engineering value.
+     * @nullable
+     */
+  symmetry?: RepAnalysisSymmetry;
+  /** Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed. */
+  formChecks?: RepAnalysisFormChecks;
+  rom: RepAnalysisRom;
+  confidence: RepAnalysisConfidence;
+  sides?: RepAnalysisSides;
+  sideCheck?: RepAnalysisSideCheck;
+}
+
 export interface SavedRep {
   /**
      * @minimum 1
@@ -1100,6 +1405,7 @@ export interface SavedRep {
      * @maximum 100
      */
   quality: number;
+  analysis?: RepAnalysis;
 }
 
 export interface SavedHold {
@@ -1195,6 +1501,55 @@ export const SessionExerciseInputStatus = {
 
 export type SessionExerciseInputFaultCounts = {[key: string]: number};
 
+/**
+ * Motion engine that counted; null in manual mode.
+ * @nullable
+ */
+export type CaptureInfoEngine = typeof CaptureInfoEngine[keyof typeof CaptureInfoEngine] | null;
+
+
+export const CaptureInfoEngine = {
+  original: 'original',
+  experimental: 'experimental',
+} as const;
+
+/**
+ * How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.
+ */
+export interface CaptureInfo {
+  /**
+     * Motion engine that counted; null in manual mode.
+     * @nullable
+     */
+  engine: CaptureInfoEngine;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  engineVersion: string | null;
+  /** @maxLength 160 */
+  appBuild: string;
+  /**
+     * Times the person was out of view for more than 1.5 s.
+     * @minimum 0
+     * @maximum 10000
+     * @nullable
+     */
+  trackingLosses: number | null;
+  /**
+     * @minimum 0
+     * @maximum 7200
+     * @nullable
+     */
+  lostSeconds: number | null;
+  /**
+     * Camera error that made the patient switch to tapping.
+     * @maxLength 300
+     * @nullable
+     */
+  cameraFallback: string | null;
+}
+
 export interface SessionExerciseInput {
   /** @nullable */
   itemId: string | null;
@@ -1256,6 +1611,7 @@ export interface SessionExerciseInput {
      */
   durationSeconds: number;
   track: MotionTrack | null;
+  capture?: CaptureInfo;
 }
 
 export interface SavedExercise {
@@ -1374,6 +1730,7 @@ export interface ReportExercise {
   videoOnPhone: boolean;
   hasTrack: boolean;
   durationSeconds: number;
+  capture: CaptureInfo | null;
 }
 
 export type SessionReportCheckIn = {

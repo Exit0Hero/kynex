@@ -75,14 +75,61 @@ export const sameSiteOnly: RequestHandler = (req, res, next) => {
   const origin = req.get("origin");
   const host = req.get("x-forwarded-host") ?? req.get("host");
   const crossSite = site !== undefined && site !== "same-origin" && site !== "none";
+  // Codespaces can rewrite the upstream Host header. Derive the exact public
+  // development origin from the trusted runtime environment, never request headers.
+  // Production keeps the existing host check; no wildcard or cross-site exception.
+  const codespace = process.env.CODESPACE_NAME;
+  const forwardingDomain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
+  const expectedOrigin = !config.isProduction && process.env.CODESPACES === "true" &&
+    codespace && /^[a-z0-9-]+$/.test(codespace) &&
+    forwardingDomain === "app.github.dev"
+    ? `https://${codespace}-${config.port}.app.github.dev`
+    : null;
+  // An explicit, exact HTTPS origin is useful when forwarding metadata is missing.
+  // Only the development server accepts this operator-supplied configuration.
+  const configured = !config.isProduction ? process.env.KYNEX_DEV_ORIGIN : undefined;
+  let configuredOrigin: string | null = null;
+  if (configured) {
+    try {
+      const u = new URL(configured);
+      if (u.protocol === "https:" && u.hostname.endsWith(".app.github.dev") &&
+          !u.username && !u.password && u.pathname === "/" && !u.search && !u.hash && !u.port)
+        configuredOrigin = u.origin;
+    } catch { /* malformed configuration grants nothing */ }
+  }
+  const allowedOrigin = configuredOrigin ?? expectedOrigin;
   let otherOrigin = false;
   if (origin) {
     try {
-      otherOrigin = new URL(origin).host !== host;
+      const parsed = new URL(origin);
+      // The private Codespaces proxy may rewrite Origin to the local listener.
+      // Require the exact configured forwarded host AND browser same-origin
+      // metadata; never allow localhost as a general cross-origin exception.
+      const forwardedLocal = !config.isProduction && allowedOrigin !== null &&
+        site === "same-origin" &&
+        req.get("x-forwarded-host") === new URL(allowedOrigin).host &&
+        req.get("host") === `localhost:${config.port}` &&
+        origin === `http://localhost:${config.port}`;
+      otherOrigin = allowedOrigin
+        ? parsed.origin !== allowedOrigin && !forwardedLocal
+        : parsed.host !== host;
     } catch {
       otherOrigin = true;
     }
   }
-  if (crossSite || otherOrigin) return void res.status(403).json({ error: "Request blocked: it didn't come from the Kynex app." });
+  if (crossSite || otherOrigin) {
+    if (!config.isProduction) {
+      console.warn("[kynex-origin-block]", JSON.stringify({
+        method: req.method,
+        origin: origin?.slice(0, 300) ?? null,
+        host: req.get("host")?.slice(0, 300) ?? null,
+        forwardedHost: req.get("x-forwarded-host")?.slice(0, 300) ?? null,
+        site: site?.slice(0, 40) ?? null,
+        expectedOrigin: allowedOrigin,
+        crossSite, otherOrigin,
+      }));
+    }
+    return void res.status(403).json({ error: "Request blocked: it didn't come from the Kynex app." });
+  }
   next();
 };

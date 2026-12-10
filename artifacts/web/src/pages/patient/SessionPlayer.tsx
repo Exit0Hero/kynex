@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
+import { APP_BUILD } from "../../lib/engine.ts";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { Button, ErrorText, FEELINGS, inputCls, Loading, PainScale } from "../../components/ui.tsx";
 import { must, ok } from "../../lib/api.ts";
@@ -56,7 +57,7 @@ type Step =
   | { kind: "checkin" }
   | { kind: "red-flag" }
   | { kind: "intro"; index: number }
-  | { kind: "run"; index: number; mode: "camera" | "manual" }
+  | { kind: "run"; index: number; mode: "camera" | "manual"; cameraFallback?: string | null }
   | { kind: "feeling"; index: number; out: RunOutput }
   | { kind: "after" };
 
@@ -233,7 +234,8 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
           voiceOn={voiceOn}
           setVoiceOn={setVoiceOn}
           onFinish={(out) => setStep({ kind: "feeling", index: step.index, out })}
-          onManual={() => setStep({ kind: "run", index: step.index, mode: "manual" })}
+          onManual={(cameraError) => setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" })}
+          cameraFallback={step.cameraFallback ?? null}
         />
       );
     }
@@ -358,7 +360,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
               saveResult(
                 step.index,
                 {
-                  result: { mode: "manual", status: "skipped", setsDone: 0, repsFull: 0, repsPartial: 0, holdsDone: 0, best: null, quality: null, reps: [], holds: [], faultCounts: {}, visibleRatio: null, videoOnPhone: false, durationSeconds: 0, track: null },
+                  result: { mode: "manual", status: "skipped", setsDone: 0, repsFull: 0, repsPartial: 0, holdsDone: 0, best: null, quality: null, reps: [], holds: [], faultCounts: {}, visibleRatio: null, videoOnPhone: false, durationSeconds: 0, track: null, capture: { engine: null, engineVersion: null, appBuild: APP_BUILD, trackingLosses: null, lostSeconds: null, cameraFallback: null } },
                   video: null,
                 },
                 "",

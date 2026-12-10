@@ -1899,6 +1899,150 @@ components:
         heldMs: {type: number}
         faults: {type: array, maxItems: 10, items: {type: string, maxLength: 60}}
         quality: {type: integer, minimum: 0, maximum: 100}
+        analysis: {$ref: "#/components/schemas/RepAnalysis"}
+    RepAnalysis:
+      type: object
+      additionalProperties: false
+      description: >-
+        Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart
+        from the count. Not clinically validated: not to be shown or used as clinical findings.
+      required: [v, movementDepth, depth, counted, formUnassessed, phases, trajectory, rom, confidence]
+      properties:
+        v: {type: integer, enum: [1], description: Format version.}
+        movementDepth: {type: string, enum: [full, partial], description: "Range (and required hold) reached, ignoring form."}
+        depth: {type: number, description: Fraction of the target range reached.}
+        counted: {type: boolean, description: "Whether the app counted the rep (same as `full`)."}
+        formUnassessed: {type: array, maxItems: 10, items: {type: string, maxLength: 60}}
+        phases:
+          type: [object, "null"]
+          description: Null when timing was not assessed (Phase 4, low confidence).
+          additionalProperties: false
+          required: [outMs, peakMs, returnMs]
+          properties:
+            outMs: {type: number}
+            peakMs: {type: number}
+            returnMs: {type: number}
+        trajectory: {type: array, maxItems: 50, items: {type: number}}
+        durationMs: {type: [number, "null"], description: "Phase 4 (optional): rep duration; null when timing was not assessed."}
+        speed:
+          type: object
+          additionalProperties: false
+          required: [out, return]
+          description: "Phase 4 (optional): mean speed going out and coming back, metric units per second."
+          properties:
+            out: {type: [number, "null"]}
+            return: {type: [number, "null"]}
+        muscle:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [concentricMs, eccentricMs]
+          description: "Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous."
+          properties:
+            concentricMs: {type: number}
+            eccentricMs: {type: number}
+        hold:
+          type: object
+          additionalProperties: false
+          required: [peakMs, heldMs]
+          properties:
+            peakMs: {type: [number, "null"]}
+            heldMs: {type: number}
+        assessed:
+          type: object
+          additionalProperties: false
+          required: [range, speed, timing]
+          description: "Phase 4 (optional): per measurement, ok or why it was not assessed."
+          properties:
+            range: {$ref: "#/components/schemas/AssessedState"}
+            speed: {$ref: "#/components/schemas/AssessedState"}
+            timing: {$ref: "#/components/schemas/AssessedState"}
+            symmetry: {$ref: "#/components/schemas/AssessedState"}
+        turnDeg: {type: [number, "null"], description: "Phase 4 (optional): median body turn during the rep, degrees."}
+        reliability:
+          type: object
+          additionalProperties: false
+          description: >-
+            Final camera sprint (optional): what the rep's measurements are and how far the camera view supports them.
+            Describes; never corrects. Never clinically validated.
+          required: [quantity, angleSource, plane, view, observability, supported, evidence, clinicallyValidated]
+          properties:
+            quantity: {type: string, enum: [relative-range]}
+            angleSource: {type: string, enum: [estimated-3d, image-2d, other]}
+            plane: {type: string, enum: [sagittal, frontal, transverse, unknown]}
+            view: {type: [string, "null"], enum: [front, diagonal, side, null]}
+            observability: {type: string, enum: [image-plane, partly-depth, depth, unknown]}
+            supported: {type: boolean}
+            reason: {type: string, maxLength: 120}
+            evidence: {type: string, enum: [measured-view-bias, geometric-rule-only]}
+            clinicallyValidated: {type: boolean, enum: [false]}
+        cycle:
+          type: object
+          additionalProperties: false
+          required: [start, excursion, assessed]
+          description: "Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps)."
+          properties:
+            start: {type: [number, "null"]}
+            excursion: {type: [number, "null"]}
+            assessed: {$ref: "#/components/schemas/AssessedState"}
+        session:
+          type: object
+          additionalProperties: false
+          required: [reference, excursion, assessed]
+          description: "Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep's peak."
+          properties:
+            reference: {type: [number, "null"]}
+            excursion: {type: [number, "null"]}
+            assessed: {$ref: "#/components/schemas/AssessedState"}
+        symmetry:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [left, right, diff, rel, within]
+          description: "Phase 4 (optional): each side's excursion; within = inside the measurement uncertainty. Engineering value."
+          properties:
+            left: {type: number}
+            right: {type: number}
+            diff: {type: number}
+            rel: {type: number}
+            within: {type: boolean}
+        formChecks:
+          type: object
+          maxProperties: 20
+          description: "Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed."
+          additionalProperties: {type: string, enum: [fault, ok, not-assessed]}
+        rom:
+          type: object
+          additionalProperties: false
+          required: [rest, excursion, ofSessionBest]
+          properties:
+            rest: {type: [number, "null"], description: "The person's own resting value before the rep (metric units)."}
+            excursion: {type: [number, "null"], description: Distance from that resting value to the rep's peak (metric units).}
+            ofSessionBest: {type: [number, "null"]}
+        confidence:
+          type: object
+          additionalProperties: false
+          required: [seen, fps, maxGapMs, level]
+          properties:
+            seen: {type: number, minimum: 0, maximum: 1}
+            fps: {type: number}
+            maxGapMs: {type: number}
+            level: {type: string, enum: [ok, low]}
+        sides:
+          type: object
+          additionalProperties: false
+          required: [left, right]
+          properties:
+            left: {type: [number, "null"]}
+            right: {type: [number, "null"]}
+        sideCheck:
+          type: object
+          additionalProperties: false
+          required: [moved, mismatch]
+          properties:
+            moved: {$ref: "#/components/schemas/Side"}
+            mismatch: {type: boolean}
+            ambiguous: {type: boolean, description: "Phase 4 (optional): both sides moved within the measurement uncertainty; no side named."}
+            sameAsPrevious: {type: boolean}
+    AssessedState: {type: string, enum: [ok, low-confidence, no-rest, side-view, side-not-seen, no-cycle-start, gap, no-reference, no-stationary]}
     SavedHold:
       type: object
       additionalProperties: false
@@ -1953,6 +2097,19 @@ components:
         videoOnPhone: {type: boolean}
         durationSeconds: {type: integer, minimum: 0, maximum: 7200}
         track: {oneOf: [{$ref: "#/components/schemas/MotionTrack"}, {type: "null"}]}
+        capture: {$ref: "#/components/schemas/CaptureInfo"}
+    CaptureInfo:
+      type: object
+      additionalProperties: false
+      description: How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.
+      required: [engine, engineVersion, appBuild, trackingLosses, lostSeconds, cameraFallback]
+      properties:
+        engine: {type: [string, "null"], enum: [original, experimental, null], description: Motion engine that counted; null in manual mode.}
+        engineVersion: {type: [string, "null"], maxLength: 120}
+        appBuild: {type: string, maxLength: 160}
+        trackingLosses: {type: [integer, "null"], minimum: 0, maximum: 10000, description: Times the person was out of view for more than 1.5 s.}
+        lostSeconds: {type: [number, "null"], minimum: 0, maximum: 7200}
+        cameraFallback: {type: [string, "null"], maxLength: 300, description: Camera error that made the patient switch to tapping.}
     SavedExercise:
       type: object
       additionalProperties: false
@@ -1995,7 +2152,7 @@ components:
     ReportExercise:
       type: object
       additionalProperties: false
-      required: [id, exercise, mode, status, target, setsDone, repsFull, repsPartial, holdsDone, best, previousBest, quality, feeling, feedbackTags, feedbackNote, reps, holds, faults, visibleRatio, videoOnPhone, hasTrack, durationSeconds]
+      required: [id, exercise, mode, status, target, setsDone, repsFull, repsPartial, holdsDone, best, previousBest, quality, feeling, feedbackTags, feedbackNote, reps, holds, faults, visibleRatio, videoOnPhone, hasTrack, durationSeconds, capture]
       properties:
         id: {type: string, format: uuid}
         exercise: {$ref: "#/components/schemas/ExerciseSummary"}
@@ -2019,6 +2176,7 @@ components:
         videoOnPhone: {type: boolean}
         hasTrack: {type: boolean}
         durationSeconds: {type: integer}
+        capture: {oneOf: [{$ref: "#/components/schemas/CaptureInfo"}, {type: "null"}]}
     SessionReport:
       type: object
       additionalProperties: false

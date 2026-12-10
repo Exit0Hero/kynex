@@ -9,7 +9,8 @@ import { config } from "./config.ts";
  * serves the built files.
  */
 export async function attachWebApp(app: Express) {
-  if (!config.isProduction) {
+  // Phone testing can use compiled assets without enabling production database/auth settings.
+  if (!config.isProduction && process.env.KYNEX_SERVE_BUILT_WEB !== "1" && process.env.KYNEX_WEB !== "built") {
     const { createServer } = await import("vite");
     const vite = await createServer({ root: config.webRoot, server: { middlewareMode: true }, appType: "spa" });
     app.use(vite.middlewares);
@@ -18,7 +19,7 @@ export async function attachWebApp(app: Express) {
 
   const dist = path.join(config.webRoot, "dist");
   if (!fs.existsSync(path.join(dist, "index.html"))) throw new Error(`Web app not built: ${dist} is missing. Run pnpm build.`);
-  app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }));
+  app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }), (_req, res) => void res.status(404).end());
   // Body-tracking model and runtime (about 30 MB) and the 3D demo body: cache for a week so phones download them once.
   for (const dir of ["models", "mediapipe", "avatar"]) {
     app.use(`/${dir}`, express.static(path.join(dist, dir), { maxAge: "7d" }), (_req, res) => void res.status(404).end());
