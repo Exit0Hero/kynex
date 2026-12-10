@@ -45,7 +45,7 @@ test("schema: >= 130 unique identifiers, valid references, classification and co
 test("correspondence: the pose wrist and the hand wrist are ONE identifier, never averaged", () => {
   const pose = poseAt();
   const lw = pose.image[15]!;
-  const h = hand(lw.x + 0.005, lw.y, 0.1, 0, "Right"); // unmirrored frame: model says "Right" for the subject's left hand
+  const h = hand(lw.x + 0.005, lw.y, 0.1, 0, "Left"); // unmirrored frame: the model's "Left" is the subject's left hand
   const g = new X.AnatomyGraph();
   const s = g.update({ t: 1000, frameW: W, frameH: H, pose, hands: { t: 1000, hands: [h], mirrored: false } });
   const w = s.points.get("body.left_wrist")!;
@@ -101,13 +101,13 @@ test("handedness: mirrored vs unmirrored labels, and side from the pose when han
   const lw = pose.image[15]!, rw = pose.image[16]!;
   // No pose wrists (close-up): side from the label, mirror-aware.
   const noPose = (mirrored: boolean) => X.attachHands([hand(0.5, 0.5, 0.1, 0, "Left")], null, mirrored, 4 / 3, { minVisibility: 0.5, attachForearms: 0.8 });
-  assert.equal(noPose(true)[0]!.side, "left"); assert.equal(noPose(false)[0]!.side, "right");
+  assert.equal(noPose(false)[0]!.side, "left"); assert.equal(noPose(true)[0]!.side, "right");
   // Hands crossed: the hand sitting on the subject's RIGHT wrist is labelled as the left hand by the model.
-  const a = X.attachHands([hand(rw.x, rw.y, 0.1, 0, "Right"), hand(lw.x, lw.y, 0.1, 0, "Left")], pose, false, pose.aspect, { minVisibility: 0.5, attachForearms: 0.8 });
+  const a = X.attachHands([hand(rw.x, rw.y, 0.1, 0, "Left"), hand(lw.x, lw.y, 0.1, 0, "Right")], pose, false, pose.aspect, { minVisibility: 0.5, attachForearms: 0.8 });
   assert.equal(a[0]!.side, "right"); assert.equal(a[0]!.handednessAgrees, false, "label disagreement is flagged, not followed");
   assert.equal(a[1]!.side, "left"); assert.equal(a[1]!.handednessAgrees, false);
   // Two hands both close-up claiming "Left": only the more confident is kept.
-  const two = X.attachHands([hand(0.3, 0.5, 0.1, 0, "Left", 0.6), hand(0.6, 0.5, 0.1, 0, "Left", 0.9)], null, true, 1, { minVisibility: 0.5, attachForearms: 0.8 });
+  const two = X.attachHands([hand(0.3, 0.5, 0.1, 0, "Left", 0.6), hand(0.6, 0.5, 0.1, 0, "Left", 0.9)], null, false, 1, { minVisibility: 0.5, attachForearms: 0.8 });
   assert.equal(two[0]!.method, "rejected"); assert.equal(two[1]!.side, "left");
 });
 
@@ -127,7 +127,7 @@ test("subject matching: another person's hand or face is rejected, not shown", (
 test("stale observations expire; derived points need synchronised inputs; one model's readings preferred", () => {
   const pose = poseAt(2000);
   const lw = pose.image[15]!;
-  const h = hand(lw.x, lw.y, 0.1, 0, "Right");
+  const h = hand(lw.x, lw.y, 0.1, 0, "Left");
   const g = new X.AnatomyGraph({ maxAgeMs: { "mp-hand": 400 } });
   const fresh = g.update({ t: 2000, frameW: W, frameH: H, pose, hands: { t: 1800, hands: [h], mirrored: false } });
   assert.equal(fresh.points.get("hand.left_index_tip")!.available, true);
@@ -147,7 +147,7 @@ test("occlusion and size: low visibility, too-small hands and faces become unava
   const pose = poseAt();
   const occl: PoseFrame = { ...pose, image: pose.image.map((q, i) => (i === 25 ? { ...q, visibility: 0.2 } : q)) };
   const lw = pose.image[15]!;
-  const s = new X.AnatomyGraph().update({ t: 1000, frameW: W, frameH: H, pose: occl, hands: { t: 1000, hands: [hand(lw.x, lw.y, 0.02, 0, "Right")], mirrored: false } });
+  const s = new X.AnatomyGraph().update({ t: 1000, frameW: W, frameH: H, pose: occl, hands: { t: 1000, hands: [hand(lw.x, lw.y, 0.02, 0, "Left")], mirrored: false } });
   assert.equal(s.points.get("body.left_knee")!.status, "low-confidence");
   assert.equal(s.points.get("thigh.left_mid")!.status, "inputs-unavailable");
   assert.equal(s.points.get("trunk.centre_of_mass_est")!.available, false, "estimates never fill in for missing inputs");
@@ -168,7 +168,7 @@ test("hand proxies: straight vs curled fingers, opening, closure; unavailable wi
   const pose = poseAt();
   const lw = pose.image[15]!;
   const run = (curl: number) => {
-    const h = hand(lw.x, lw.y, 0.12, curl, "Right");
+    const h = hand(lw.x, lw.y, 0.12, curl, "Left");
     const s = new X.AnatomyGraph().update({ t: 1000, frameW: W, frameH: H, pose, hands: { t: 1000, hands: [h], mirrored: false } });
     return X.handProxies({ snapshot: s, pose, hands: { left: h }, face: null, view: { view: "front" }, aspect: 1 });
   };

@@ -11,7 +11,7 @@
 // development sandbox, so these copies could not be compared byte-for-byte with Google's originals. Every file is
 // pinned to the npm tarball's sha512 integrity AND its own SHA-256 below; anything else is refused.
 // Without these files the app works exactly as before: secondary verification just reports "model unavailable".
-// Usage: node scripts/secondary-assets.mjs [--bench]       (needs `tar` on PATH: Linux, macOS, Windows 10+)
+// Usage: node scripts/secondary-assets.mjs [--bench] [--regional]       (needs `tar` on PATH: Linux, macOS, Windows 10+)
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,9 +54,23 @@ export const PACKAGES = [
     integrity: "sha512-bGy9vtSmmlWxZpmEkgtxJPap5k14dgPIXB5pDWPRLrA5Y4YM2QNCm9zsrjLXFJAmgYRvuskIFhdqMZCm/0POoQ==",
     files: [["package/pose_landmarker_lite.task", "models/pose_landmarker_lite.task", "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"]],
   },
+  {
+    // --regional (Phase 6): MediaPipe Hand Landmarker and Face Landmarker task bundles (Google, Apache-2.0), unmodified
+    // per the same npm package that already supplies pose_landmarker_lite.task. Used only by the Movement Lab's
+    // experimental hand / head tracking modes (test accounts). Google's own host was unreachable from the sandbox, so
+    // these could not be compared byte-for-byte with Google's originals; pinned to tarball integrity + SHA-256.
+    regional: true,
+    tarball: "https://registry.npmjs.org/ptmaker-vision-models/-/ptmaker-vision-models-1.1.0.tgz",
+    integrity: "sha512-bGy9vtSmmlWxZpmEkgtxJPap5k14dgPIXB5pDWPRLrA5Y4YM2QNCm9zsrjLXFJAmgYRvuskIFhdqMZCm/0POoQ==",
+    files: [
+      ["package/hand_landmarker.task", "models/regional/hand_landmarker.task", "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"],
+      ["package/face_landmarker.task", "models/regional/face_landmarker.task", "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"],
+    ],
+  },
 ];
 
 const bench = process.argv.includes("--bench");
+const regional = process.argv.includes("--regional");
 const pub = join(webRoot, "public");
 
 // 1. TF.js WebAssembly backend files.
@@ -68,6 +82,7 @@ for (const f of ["tfjs-backend-wasm.wasm", "tfjs-backend-wasm-simd.wasm", "tfjs-
 // 2. Model files.
 for (const pkg of PACKAGES) {
   if (pkg.bench && !bench) continue;
+  if (pkg.regional && !regional) continue;
   const missing = pkg.files.filter(([, out, sum]) => { const p = join(pub, out); return !existsSync(p) || sha256(readFileSync(p)) !== sum; });
   if (!missing.length) continue;
   console.log(`[secondary-assets] downloading ${pkg.tarball}`);
@@ -89,4 +104,6 @@ for (const pkg of PACKAGES) {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
+// 3. Regional worker bundle (Phase 6), only with --regional.
+if (regional) execFileSync(process.execPath, [join(webRoot, "scripts", "regional-worker.mjs")], { stdio: "inherit" });
 console.log("[secondary-assets] ready");

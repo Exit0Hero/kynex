@@ -95,8 +95,11 @@ const fin = (p: Pt | undefined | null): p is Pt => !!p && Number.isFinite(p.x) &
 /** Attach each detected hand to this subject's left or right pose wrist (or reject it). Exported for tests. */
 export function attachHands(hands: HandDetection[], pose: PoseFrame | null, mirrored: boolean, aspect: number, opts: Pick<Required<GraphOptions>, "minVisibility" | "attachForearms">): HandAttachment[] {
   const labelSide = (h: HandDetection): "left" | "right" =>
-    // MediaPipe's handedness assumes a mirrored (selfie) image: on an unmirrored frame its "Left" is the subject's right.
-    (h.handedness === "Left") === mirrored ? "left" : "right";
+    // MediaPipe Tasks reports the hand's own handedness for an UNMIRRORED image ("Left" = subject's left); a mirrored
+    // (selfie-flipped) analysis image swaps it. Evidence: on the development squat clip the opposite (legacy
+    // "assumes mirrored") reading disagreed with the pose model's side on 93% of attached hands
+    // (bench/results/2026-12-10-extended/regional-models.md). The label is only a cross-check when a body is visible.
+    (h.handedness === "Left") !== mirrored ? "left" : "right";
   const wrist = (s: "left" | "right") => { const i = s === "left" ? 15 : 16, e = s === "left" ? 13 : 14; const w = pose?.image[i], el = pose?.image[e]; return fin(w) && (w.visibility ?? 1) >= opts.minVisibility ? { w, fore: fin(el) ? Math.hypot((w.x - el.x) * aspect, w.y - el.y) : null } : null; };
   const W = { left: wrist("left"), right: wrist("right") };
   const shoulderW = pose && fin(pose.image[11]) && fin(pose.image[12]) ? Math.hypot((pose.image[11]!.x - pose.image[12]!.x) * aspect, pose.image[11]!.y - pose.image[12]!.y) : null;

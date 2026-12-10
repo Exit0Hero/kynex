@@ -5,5 +5,5 @@
     "types": ["node"],
     "typeRoots": ["../lib/motion-experimental/node_modules/@types"]
   },
-  "include": ["src", "test", "filters", "models", "*.ts"]
+  "include": ["src", "test", "filters", "models", "regional", "*.ts"]
 }

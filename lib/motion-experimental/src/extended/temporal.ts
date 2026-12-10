@@ -18,6 +18,8 @@ export interface RateResult {
   spikes: number[];
   rawPeak: { rate: number; t: number; cause: "spike" | "short-interval" | "sustained" } | null;
   filteredPeak: { rate: number; t: number } | null;
+  /** Regression window actually used (ms). */
+  windowMs: number;
   /** Spike-free values (null where a spike was removed or no sample). */
   cleaned: Sample[];
 }
@@ -50,10 +52,12 @@ export function rates(series: readonly Sample[], opts: RateOptions = {}): RateRe
     }
   }
   const clean = av.filter((s) => !spikeSet.has(s.i));
+  // The regression window must hold >= 3 samples: widen it to 2.5 sampling intervals at low frame rates (reported).
+  const win = Math.max(windowMs, medDt ? 2.5 * medDt : windowMs);
   const filteredRates: RateResult["filteredRates"] = [];
   let filteredPeak: RateResult["filteredPeak"] = null;
   for (const s of clean) {
-    const w = clean.filter((q) => Math.abs(q.t - s.t) <= windowMs / 2);
+    const w = clean.filter((q) => Math.abs(q.t - s.t) <= win / 2);
     // Require samples on both sides and no gap inside the window.
     if (w.length < 3 || w[0]!.t >= s.t || w.at(-1)!.t <= s.t || w.slice(1).some((q, k) => q.t - w[k]!.t > maxGapMs)) continue;
     const mt = w.reduce((a, q) => a + q.t, 0) / w.length, mv = w.reduce((a, q) => a + q.v, 0) / w.length;
@@ -64,7 +68,7 @@ export function rates(series: readonly Sample[], opts: RateOptions = {}): RateRe
     if (!filteredPeak || Math.abs(rate) > Math.abs(filteredPeak.rate)) filteredPeak = { rate, t: s.t };
   }
   const cleaned = series.map((s, i) => ({ t: s.t, v: s.v !== null && !spikeSet.has(i) ? s.v : null }));
-  return { n: av.length, medianDtMs: medDt, rawRates, filteredRates, spikes, rawPeak, filteredPeak, cleaned };
+  return { n: av.length, medianDtMs: medDt, rawRates, filteredRates, spikes, rawPeak, filteredPeak, cleaned, windowMs: win };
 }
 
 /** Acceleration proxy (units per s^2) from the filtered rates; reported as the peak magnitude. */
