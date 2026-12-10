@@ -2,7 +2,6 @@ import { inFrame } from "./onboarding/ConsentPage.tsx";
 import { getGetMeQueryKey, useRequestSignInCode, useSignIn, useSignInWithInvite, useVerifySignInCode } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LookSwitch } from "../components/LookSwitch.tsx";
 
 /** Phase 1 test accounts, listed so testers can pick one. Removed before real patients use Kynex. */
 const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
@@ -299,13 +298,6 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
               ))}
             </span>
           </TestHint>
-          <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-accent-200 p-3">
-            <p className="text-sm text-ink-soft">
-              <span className="mr-1.5 rounded-full bg-accent-100 px-2 py-0.5 text-xs font-bold text-accent-700">Testing</span>
-              Test accounts only: which look? You can change it later in Account.
-            </p>
-            <LookSwitch />
-          </div>
         </Step>
       </form>
     );

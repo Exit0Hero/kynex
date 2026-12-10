@@ -1,14 +1,15 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
-import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
+import { NIco } from "./next/NIco.tsx";
+import { exercisePicture } from "../lib/pictures.ts";
 import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
@@ -110,7 +111,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [everPlaced, setEverPlaced] = useState(false);
   // The 3D guide (approved 5 Dec): one rep full screen first ("intro"), then a small window in a corner
   // like a video call ("pip"); tapping it shows one rep full screen again ("big"). Counting runs only in "pip".
-  const [guide, setGuide] = useState<"intro" | "pip" | "big">("intro");
+  // 11 Dec 2026 (next look, version 3.2): the exercise no longer opens with one rep full screen. The guide starts
+  // as the small picture in the corner ("pip"); tapping it still shows one rep full screen ("big").
+  const [guide, setGuide] = useState<"intro" | "pip" | "big">("pip");
   const guideRef = useRef(guide);
   guideRef.current = guide;
   const [introKey, setIntroKey] = useState(0);
@@ -338,9 +341,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [def, item.sets, newTracker, rounds, say]);
 
   // The intro (and a re-watch) shows one rep, then the guide shrinks back into its corner.
-  useEffect(() => {
-    setGuide("intro");
-  }, [introKey]);
   useEffect(() => {
     if (guide === "pip") return;
     const id = setTimeout(() => setGuide("pip"), oneRepMs);
@@ -624,10 +624,46 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const framingIssue = (s as { framing?: FramingIssue | null } | null)?.framing ?? null;
   const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
-  const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
-  const points = keyPoints(def, lang, holdSeconds);
-  // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
-  if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];
+
+  // The top bar's three checks. "Level" is the phone standing upright. "Place" and "Height" both come from whether
+  // the person is in place: when the experimental engine says a body part is cut off at the top or bottom, that is
+  // "Height" (move the phone up or down); anything else (too close, off to one side) is "Place".
+  const heightIssue = !!framingIssue && framingIssue.edges.some((e) => e === "top" || e === "bottom");
+  const placeOk = placed || (!!framingIssue && heightIssue && framingIssue.edges.every((e) => e === "top" || e === "bottom"));
+  const heightOk = placed || (!!framingIssue && !heightIssue);
+  const levelKnown = tilt.supported !== false;
+  const ready = placed && levelOk;
+  const running = camera.status === "running";
+  const checks: { key: string; icon: "place" | "height" | "level"; label: string; ok: boolean }[] = [
+    { key: "place", icon: "place", label: lang === "en" ? "Place" : "जगह", ok: placeOk },
+    { key: "height", icon: "height", label: lang === "en" ? "Height" : "ऊँचाई", ok: heightOk },
+    ...(levelKnown ? [{ key: "level", icon: "level" as const, label: lang === "en" ? "Level" : "सीध", ok: levelOk }] : []),
+  ];
+  const firstOpen = checks.findIndex((c) => !c.ok);
+  // One short line under the bar while lining up (the same guidance as before, said in the fewest words).
+  const liningUp = running && phase === "live" && !level.moved && !ready;
+  const hint = !levelOk
+    ? lang === "en" ? "Stand the phone upright" : "फ़ोन को सीधा खड़ा कीजिए"
+    : framingHint ??
+      (everPlaced
+        ? lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए"
+        : framing === "upper"
+          ? lang === "en" ? "Stand about 2 metres from the phone" : "फ़ोन से लगभग 2 मीटर दूर खड़े हों"
+          : lang === "en" ? "Stand about 3 metres from the phone" : "फ़ोन से लगभग 3 मीटर दूर खड़े हों");
+  const lightHint =
+    light === "dark"
+      ? lang === "en" ? "A little dark. Turn on a light." : "रोशनी कम है। लाइट जला लीजिए।"
+      : light === "backlit"
+        ? lang === "en" ? "Too bright behind you. Turn a little." : "पीछे से तेज़ रोशनी है। थोड़ा मुड़ जाइए।"
+        : null;
+  const picture = exercisePicture(def.id, "");
+  const setLabel = [
+    def.name[lang],
+    side ? SIDE_LABEL[side][lang] : null,
+    item.sets > 1 ? (lang === "en" ? `set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <main data-engine={engine.choice} className="fixed inset-0 z-20 flex flex-col bg-black text-white">
@@ -648,71 +684,66 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           }}
         />
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Your camera fills the screen; the 3D guide floats over it (see GuideWindow). */}
+      {/* The camera fills the screen. One bar on top; fog on the edges (red until in place, then green). */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
-          <div className="min-w-0">
-            <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
-              {item.sets > 1 && (
-                <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}</span>
-              )}
-              {rounds.length > 1 &&
-                rounds.map((sd) => {
-                  const total = perSet * item.sets;
-                  const done = Math.min(total, sideDone.current[sd!]);
-                  return (
-                    <span key={sd} className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${done >= total ? "bg-good" : "bg-black/55"}`}>
-                      {sd === "left" ? (lang === "en" ? "L" : "बायाँ") : lang === "en" ? "R" : "दायाँ"} {done}/{total}
-                      {done >= total ? " ✓" : ""}
-                    </span>
-                  );
-                })}
-            </div>
-            {!seen && <p className="mt-1 text-sm text-accent-500">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</p>}
-            {placed && s?.status === "calibrating" && <p className="mt-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
+        {running && phase === "live" && <div className={`nx-fog ${ready && !level.moved ? "beat" : ""}`} aria-hidden />}
+        <div className={`nx-sbar ${ready ? "ok" : ""}`}>
+          <button type="button" className="nx-cbtn stop" onClick={() => void finish("stopped")} aria-label={lang === "en" ? "Stop" : "रोकें"}>
+            <NIco name="close" />
+          </button>
+          <div className="nx-st3" role="status">
+            {checks.map((c, n) => (
+              <span key={c.key} className={c.ok ? "on" : n === firstOpen ? "cur" : ""}>
+                <NIco name={c.ok ? "check" : c.icon} />
+                {c.label}
+              </span>
+            ))}
           </div>
-          <div className="text-right" aria-live="polite">
-            {def.kind === "reps" ? (
-              <p className="text-6xl font-extrabold tabular-nums leading-none">
-                {count}
-                <span className="text-2xl text-white/60"> / {perSet}</span>
-              </p>
-            ) : (
-              // Hold timer: as big as the rep count, in its own colour, counting down with a ring that empties.
-              <div className="relative size-28" role="timer" aria-label={lang === "en" ? `${holdLeft} seconds left` : `${holdLeft} सेकंड बाकी`}>
-                <svg viewBox="0 0 120 120" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-                  <circle cx="60" cy="60" r="52" fill="rgba(11,36,51,0.6)" stroke="rgba(255,255,255,0.2)" strokeWidth="10" />
-                  <circle cx="60" cy="60" r="52" fill="none" stroke="#ffc23d" strokeWidth="10" strokeLinecap="round" strokeDasharray="326.7" strokeDashoffset={326.7 * holdFrac} />
-                </svg>
-                <div className="absolute inset-0 grid place-items-center text-center leading-none">
-                  <div>
-                    <p className="text-5xl font-extrabold tabular-nums text-[#ffc23d]">{holdLeft}</p>
-                    <p className="text-xs font-semibold text-white/80">{lang === "en" ? "seconds" : "सेकंड"}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          <button type="button" className={`nx-cbtn ${voiceOn ? "" : "off"}`} aria-pressed={voiceOn} onClick={() => setVoiceOn(!voiceOn)} aria-label={voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}>
+            <NIco name="sound" />
+          </button>
         </div>
-        {/* One short line at a time, in a slim strip along the bottom of the camera picture. */}
-        {showTip && <p role="status" className="absolute inset-x-0 bottom-0 truncate bg-accent-500/95 px-4 py-2 text-center text-base font-semibold">{showTip}</p>}
-        {camera.status === "running" && phase === "live" && !level.moved && (!placed || !levelOk) && (
-          <SetupChecks
-            lang={lang}
-            levelState={tilt.supported === false ? "none" : levelOk ? "ok" : "wait"}
-            placed={placed}
-            framing={framing}
-            label={routed ? framingLabel(def, framing)[lang] : undefined}
-            hint={framingHint}
-            again={everPlaced}
-            light={light}
-            points={points.slice(1)}
-          />
+        {liningUp ? (
+          <p className="nx-shint" role="status">
+            {hint}
+            {lightHint && <span className="mt-1 block text-[15px] font-medium text-white/85">{lightHint}</span>}
+          </p>
+        ) : (
+          running &&
+          phase === "live" && (
+            <>
+              <div key={count} className={`nx-cnt ${count > 0 ? "sw" : ""}`} aria-live="polite" role={def.kind === "reps" ? undefined : "timer"}>
+                {def.kind === "reps" ? (
+                  `${count}/${perSet}`
+                ) : (
+                  <span>
+                    {holdLeft}
+                    <small>{lang === "en" ? "seconds" : "सेकंड"}</small>
+                  </span>
+                )}
+              </div>
+              <p className="nx-setl">
+                {setLabel}
+                {rounds.length > 1 && (
+                  <span className="mt-0.5 block font-medium tabular-nums">
+                    {rounds
+                      .map((sd) => `${sd === "left" ? (lang === "en" ? "L" : "बायाँ") : lang === "en" ? "R" : "दायाँ"} ${Math.min(perSet * item.sets, sideDone.current[sd!])}/${perSet * item.sets}`)
+                      .join("   ")}
+                  </span>
+                )}
+                {!seen && <span className="mt-0.5 block text-[#ffb983]">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</span>}
+                {placed && s?.status === "calibrating" && <span className="mt-0.5 block">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</span>}
+              </p>
+              {/* One short correction at a time, just below the count. */}
+              {showTip && (
+                <p role="status" className="nx-pop">
+                  {showTip}
+                </p>
+              )}
+            </>
+          )
         )}
         {level.moved && phase === "live" && <PhoneMoved lang={lang} />}
         {camera.status === "loading" && <p className="absolute inset-0 grid place-items-center text-white/80">{lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</p>}
@@ -721,53 +752,45 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             <div>
               <p className="font-medium">{camera.error}</p>
               {onManual && (
-                <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
+                <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-full bg-white px-5 py-3 font-semibold text-brand-900">
                   {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}
                 </button>
               )}
             </div>
           </div>
         )}
+        {/* Rest: a bar along the bottom that fills as the rest the physio set runs down. Tap it to end the rest early. */}
         {phase === "rest" && (
-          <div className="absolute inset-0 grid place-items-center bg-brand-900/85 text-center">
+          <button type="button" className="nx-restbar" onClick={() => setRestLeft(0)} aria-label={lang === "en" ? `Rest, ${restLeft} seconds left. Tap to skip.` : `आराम, ${restLeft} सेकंड बाकी। छोड़ने के लिए टैप करें।`}>
+            <i style={{ width: `${((item.restSeconds - restLeft) / Math.max(1, item.restSeconds)) * 100}%` }} />
             <div>
-              <p className="text-lg">{lang === "en" ? "Rest" : "आराम"}</p>
-              <p className="text-7xl font-bold tabular-nums">{restLeft}</p>
-              <button type="button" onClick={() => setRestLeft(0)} className="mt-4 rounded-xl bg-white/15 px-4 py-2 font-medium">
-                {lang === "en" ? "Skip rest" : "आराम छोड़ें"}
-              </button>
+              <b>{lang === "en" ? "Rest" : "आराम"}</b>
+              <small>{lang === "en" ? `${item.restSeconds} seconds · set by your physio` : `${item.restSeconds} सेकंड · आपके फ़िज़ियो ने तय किया`}</small>
             </div>
-          </div>
-        )}
-      </div>
-      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} />
-      </div>
-      <div className="flex items-center justify-between gap-3 bg-brand-900 p-4">
-        {guide !== "pip" && (
-          <button type="button" onClick={() => setGuide("pip")} className="order-2 rounded-xl bg-white px-5 py-3 font-semibold text-brand-900">
-            {guide === "intro" ? (lang === "en" ? "Skip ›" : "छोड़ें ›") : lang === "en" ? "Back to me ↘" : "वापस मुझ पर ↘"}
+            <span>{restLeft}</span>
           </button>
         )}
-        <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
-          {voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}
-        </button>
-        <button type="button" onClick={() => void finish("stopped")} className="rounded-xl bg-bad px-6 py-3 font-semibold">
-          {lang === "en" ? "Stop" : "रोकें"}
-        </button>
+        {/* The small reminder, bottom right: the exercise's picture where there is one, otherwise the moving guide. Tap for one rep full screen. */}
+        {phase === "live" && guide === "pip" && picture.photo && (
+          <button type="button" className="nx-guide" onClick={() => setGuide("big")} aria-label={lang === "en" ? "Watch the exercise" : "व्यायाम देखें"}>
+            <img src={picture.src} alt="" />
+          </button>
+        )}
+        {(guide !== "pip" || (!picture.photo && phase === "live")) && <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} onClose={() => setGuide("pip")} side={side} />}
       </div>
     </main>
   );
 }
 
 type Corner = "tl" | "tr" | "bl" | "br";
-const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 top-24", bl: "left-3 bottom-12", br: "right-3 bottom-12" };
+const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 top-24", bl: "left-3 bottom-4", br: "right-3 bottom-4" };
 
 /**
  * The 3D guide over the camera picture. "intro" / "big": full screen, one rep with a label.
  * "pip": a small window like the other person in a FaceTime call; drag it to any corner (it snaps),
  * tap it to watch one rep full screen again.
  */
-function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side }) {
+function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; onClose: () => void; side?: Side }) {
   const [corner, setCorner] = useState<Corner>("br");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -818,10 +841,10 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: str
       )}
       <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
       {small && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
-      {mode === "big" && (
-        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
-          {lang === "en" ? "Counting paused" : "गिनती रुकी है"}
-        </span>
+      {!small && (
+        <button type="button" onClick={onClose} className="absolute right-3 top-3 flex min-h-11 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-semibold text-white">
+          {lang === "en" ? "Counting paused · Back to me" : "गिनती रुकी है · वापस मुझ पर"}
+        </button>
       )}
     </div>
   );
@@ -848,86 +871,6 @@ function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" |
   if (avg < 45) return "dark";
   if (edge / nEdge - mid / nMid > 70 && edge / nEdge > 180) return "backlit";
   return "ok";
-}
-
-/** Set-up checklist before counting: phone upright, in the box, light. Counting starts by itself. */
-function SetupChecks({
-  lang,
-  levelState,
-  placed,
-  framing,
-  label,
-  hint,
-  again,
-  light,
-  points,
-}: {
-  lang: Lang;
-  levelState: "ok" | "wait" | "none";
-  placed: boolean;
-  framing: "full" | "upper";
-  /** D-FB-2 (experimental engine): the exercise-specific checklist line; default is the original wording. */
-  label?: string;
-  /** Specific guidance (experimental engine); replaces the generic distance hint and "step back into the box". */
-  hint?: string;
-  again: boolean;
-  light: "ok" | "dark" | "backlit" | null;
-  points: string[];
-}) {
-  const en = lang === "en";
-  const row = (ok: boolean | null, title: string, hint?: string) => (
-    <li className="flex items-start gap-2.5 py-1.5">
-      <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${ok === null ? "bg-white/25" : ok ? "bg-good" : "border-2 border-[#ffae66]"}`} aria-hidden>
-        {ok === null ? "–" : ok ? "✓" : ""}
-      </span>
-      <span>
-        <span className="font-semibold">{title}</span>
-        {hint && <span className="block text-sm text-[#ffd2a6]">{hint}</span>}
-      </span>
-    </li>
-  );
-  return (
-    <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-brand-900/90 p-4 shadow-lg" role="status">
-      <p className="text-lg font-bold">
-        {again
-          ? hint
-            ? en ? "Counting is paused." : "गिनती रुकी है।"
-            : en ? "Step back into the box: counting is paused." : "बॉक्स में वापस आइए: गिनती रुकी है।"
-          : en ? "Set up your phone" : "फ़ोन सेट कीजिए"}
-      </p>
-      <ul className="mt-1">
-        {levelState === "none"
-          ? null
-          : row(levelState === "ok", en ? "Phone upright" : "फ़ोन सीधा", levelState === "ok" ? undefined : en ? "Stand it straight up, not leaning." : "फ़ोन को बिना झुकाए सीधा खड़ा कीजिए।")}
-        {row(
-          placed,
-          label ?? (framing === "upper" ? (en ? "Head to hips in the box" : "सिर से कमर तक बॉक्स में") : en ? "Whole body in the box" : "पूरा शरीर बॉक्स में"),
-          placed ? undefined : hint ? hint : framing === "upper" ? (en ? "About 2 metres from the phone." : "फ़ोन से लगभग 2 मीटर दूर।") : en ? "About 3 metres from the phone." : "फ़ोन से लगभग 3 मीटर दूर।",
-        )}
-        {light !== null &&
-          row(
-            light === "ok",
-            en ? "Light" : "रोशनी",
-            light === "dark"
-              ? en ? "A little dark. Turn on a light or face a window." : "यहाँ थोड़ी रोशनी कम है। कृपया लाइट जला लीजिए, या खिड़की की तरफ़ मुँह कर लीजिए।"
-              : light === "backlit"
-                ? en ? "Too bright behind you. Turn so the window is beside you." : "आपके पीछे से बहुत तेज़ रोशनी आ रही है। थोड़ा ऐसे मुड़ जाइए कि खिड़की आपके साइड में रहे।"
-                : undefined,
-          )}
-      </ul>
-      <p className="mt-1 text-xs text-white/70">{en ? "Counting starts by itself when you're set." : "सब ठीक होते ही गिनती अपने-आप शुरू होगी।"}</p>
-      {points.length > 0 && (
-        <>
-          <p className="mt-2 text-xs font-bold uppercase tracking-wide text-[#ffc23d]">{en ? "Remember" : "याद रखिए"}</p>
-          <ul className="mt-1 space-y-1 text-sm text-white/90">
-            {points.map((p) => (
-              <li key={p}>• {p}</li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  );
 }
 
 /** The phone tipped or slid mid-session: counting pauses until it stands upright again. */

@@ -25,7 +25,8 @@ import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
 import { useEffect, useState, type ReactNode } from "react";
-import { applyLook, useSavedLook } from "./lib/look.ts";
+import { applyLook } from "./lib/look.ts";
+import { Aura } from "./components/next/Aura.tsx";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
@@ -45,15 +46,27 @@ export function App() {
 
 function SignedInArea() {
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
-  // Phase 1: the consultant look is only for test patients (and the sign-in page they choose it on).
-  const [look] = useSavedLook();
+  // The next look (version 3.2, approved 11 Dec 2026) is the patient app and the sign-in page.
+  // Doctor and admin screens have not been redrawn and keep the earlier look.
   const signedIn = me.data?.status === 200 ? me.data.data : null;
-  const lookAllowed = !signedIn || (signedIn.role === "patient" && signedIn.testAccount);
-  useEffect(() => applyLook(lookAllowed ? look : "current"), [look, lookAllowed]);
+  const nextLook = !me.isPending && (!signedIn || signedIn.role === "patient");
+  useEffect(() => applyLook(nextLook ? "next" : "current"), [nextLook]);
 
   if (me.isPending) {
     return <p className="grid min-h-dvh place-items-center text-ink-soft">Loading…</p>;
   }
+  return (
+    <>
+      {nextLook && <Aura />}
+      <Screens />
+    </>
+  );
+}
+
+function Screens() {
+  // The same request as above (one fetch, shared by the query cache).
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
+  if (me.isPending) return null;
   if (me.isError) {
     return (
       <main className="grid min-h-dvh place-items-center px-6 text-center">

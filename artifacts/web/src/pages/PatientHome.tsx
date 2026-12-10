@@ -1,24 +1,32 @@
-import { getGetTodayQueryKey, getListMySessionsQueryKey, useGetToday, useListMySessions, type Me } from "@kynex/api-client-react";
-import { useState } from "react";
-import { Link } from "wouter";
+import { getGetTodayQueryKey, getListMySessionsQueryKey, reportSymptom, useGetToday, useListMySessions, type Me, type Plan, type SessionRow } from "@kynex/api-client-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation } from "wouter";
 import { OfferCard } from "../components/Booking.tsx";
 import { PlanSheet } from "../components/PlanSheet.tsx";
-import { Avatar, Ico, Ring } from "../components/icons.tsx";
-import { bodyArt, streakDays } from "../lib/progress.ts";
-import { Card, Shell } from "../components/Shell.tsx";
+import type { KynexPrompt } from "../components/next/KynexAI.tsx";
+import { NIco } from "../components/next/NIco.tsx";
+import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
-import { failed, ok } from "../lib/api.ts";
-import { dateTimeText, weekdaysText } from "../lib/format.ts";
+import { failed, must, ok } from "../lib/api.ts";
 import { useLang } from "../lib/lang.ts";
-import { regionLabel } from "../lib/labels.ts";
-import { SymptomForm } from "./patient/SessionPlayer.tsx";
+import { HOME_PICTURE } from "../lib/pictures.ts";
+import { doneSessions, painSeries } from "../lib/progress.ts";
 
-/** The patient's day: today's exercises, the start button, visits and offers. */
+/** Set when a session has just been finished, so Home's Kynex AI offers a booking once (see SessionPlayer). */
+export const JUST_FINISHED_KEY = "kynex-just-finished";
+
+/**
+ * Home (next look, version 3.2, approved 11 Dec 2026): the recovery plan's week, today's session as one
+ * picture card with one Start button, two actions (talk to your physio, report extreme pain) and the pain
+ * level. Nothing else: no question card, no check-in, no feed.
+ */
 export function PatientHome({ me }: { me: Me }) {
   const [lang] = useLang();
   const q = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const t = ok(q);
-  const [symptom, setSymptom] = useState(false);
+  const sessionsQ = useListMySessions({ query: { queryKey: getListMySessionsQueryKey() } });
+  const sessions = ok(sessionsQ)?.sessions;
+  const [sheet, setSheet] = useState<null | "physio" | "sos">(null);
   const en = lang === "en";
 
   const hour = new Date().getHours();
@@ -26,20 +34,47 @@ export function PatientHome({ me }: { me: Me }) {
   const firstName = me.displayName.split(/\s+/)[0] ?? me.displayName;
   const dateLine = new Date().toLocaleDateString(en ? "en-IN" : "hi-IN", { weekday: "long", day: "numeric", month: "long" });
   const todayItems = t?.plan ? t.plan.items.filter((i) => i.today || t.timesPerDay === 0) : [];
-  const doneIds = t?.inProgress?.doneItemIds ?? [];
-  const doneCount = todayItems.filter((i) => doneIds.includes(i.id)).length;
-  const sessionsQ = useListMySessions({ query: { queryKey: getListMySessionsQueryKey() } });
-  const sessions = ok(sessionsQ)?.sessions;
-  const streak = sessions ? streakDays(sessions) : 0;
-  const physio = t?.plan?.updatedByName;
-  // Today's card (approved 3 Dec): about how long, which body areas, and the next exercise.
   const minutes = sessionMinutes(todayItems);
-  const areas = [...new Set(todayItems.map((i) => regionLabel(i.exercise.region, lang)))];
-  const next = todayItems.find((i) => !doneIds.includes(i.id));
+  const doneToday = !!t && t.timesPerDay > 0 && t.sessionsDoneToday >= t.timesPerDay && !t.inProgress;
+
+  // Kynex AI speaks first on Home: a greeting once a day, and after a session an offer to book the physio.
+  const [justFinished] = useState(() => {
+    try {
+      return !!sessionStorage.getItem(JUST_FINISHED_KEY);
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(JUST_FINISHED_KEY);
+    } catch {
+      /* nothing to clear */
+    }
+  }, []);
+  const [offerKey] = useState(() => `offer-${Date.now()}`);
+  const prompt: KynexPrompt = justFinished
+    ? {
+        key: offerKey,
+        text: en ? `Well done today, ${firstName}. Would you like to book a session with your physio?` : `आज बहुत बढ़िया, ${firstName}। क्या आप अपने फ़िज़ियो के साथ सेशन बुक करना चाहेंगे?`,
+        choices: [{ label: en ? "Yes please" : "हाँ, ज़रूर", href: "/visits" }, { label: en ? "Not now" : "अभी नहीं" }],
+      }
+    : {
+        key: "hello",
+        text: en ? `${greeting}, ${firstName}. What would you like to do today?` : `नमस्ते, ${firstName}। आज आप क्या करना चाहेंगे?`,
+        choices: [
+          { label: en ? "Start today's session" : "आज का सेशन शुरू करें", href: "/session" },
+          { label: en ? "Talk to my physio" : "फ़िज़ियो से बात करें", href: "/care" },
+          { label: en ? "Not now" : "अभी नहीं" },
+        ],
+      };
+
+  // One thing at a time: while the "build your plan" prompt is up, Kynex AI does not also speak.
+  const planPrompt = me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden;
 
   return (
-    <Shell me={me} title={`${greeting}, ${firstName}`} subtitle={dateLine}>
-      {me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden && <PlanSheet />}
+    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt ? prompt : null}>
+      {planPrompt && <PlanSheet />}
       {!t ? (
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
       ) : (
@@ -47,201 +82,323 @@ export function PatientHome({ me }: { me: Me }) {
           {t.offers.map((o) => (
             <OfferCard key={o.id} entry={o} />
           ))}
-          <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr] lg:items-start lg:gap-5">
-            <div className="flex flex-col gap-4">
-              <section className="card-navy relative overflow-hidden p-5 lg:min-h-[280px] lg:p-7">
-                <img src="/art/lowback34.webp" alt="" className="pointer-events-none absolute -bottom-16 right-6 hidden h-[360px] max-w-none opacity-95 drop-shadow-[0_0_30px_rgba(255,138,31,.35)] lg:block" />
-                <div className="relative lg:max-w-[58%]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="eyebrow !text-[#FFB15C]">{en ? "Today's session" : "आज का सेशन"}</p>
-                      <h2 className="mt-1.5 text-[21px] font-bold tracking-tight lg:text-[30px]">
-                        {!t.plan
-                          ? en
-                            ? "Your plan is on its way"
-                            : "आपकी योजना आ रही है"
-                          : t.timesPerDay === 0
-                            ? en
-                              ? "Rest day"
-                              : "आराम का दिन"
-                            : `${todayItems.length} ${en ? (todayItems.length === 1 ? "exercise" : "exercises") : "व्यायाम"}`}
-                      </h2>
-                      <p className="mt-1 text-sm text-[#B7C8D6]">
-                        {!t.plan
-                          ? en
-                            ? "Your physio hasn't set your plan yet. It will appear here once they do."
-                            : "आपके डॉक्टर ने अभी योजना नहीं बनाई है। बनते ही यहाँ दिखेगी।"
-                          : t.timesPerDay === 0 || todayItems.length === 0
-                            ? physio
-                              ? en
-                                ? `Set by ${physio}`
-                                : `${physio} द्वारा`
-                              : ""
-                            : [en ? `About ${minutes} min` : `लगभग ${minutes} मिनट`, areas.join(" · ")].filter(Boolean).join(" · ")}
+          <div className="grid gap-3 lg:mt-3 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
+            <div className="flex flex-col gap-3">
+              {t.plan && <WeekCard plan={t.plan} sessions={sessions ?? []} en={en} />}
+              <section className="card nx-hero">
+                <img src={HOME_PICTURE} alt={en ? "A person doing a wall push-up" : "दीवार पुश-अप करता व्यक्ति"} />
+                <div className="nx-hp">
+                  <h3>
+                    {en ? "Today's" : "आज का"}
+                    <span>{en ? "session" : "सेशन"}</span>
+                  </h3>
+                  {!t.plan ? (
+                    <p className="!items-start">{en ? "Your physio is setting your plan. It will appear here." : "आपके फ़िज़ियो आपकी योजना बना रहे हैं। वह यहाँ दिखेगी।"}</p>
+                  ) : doneToday ? (
+                    <p className="ok">
+                      <NIco name="check" />
+                      {en ? `Done. Well done, ${firstName}.` : `पूरा हुआ। बहुत बढ़िया, ${firstName}।`}
+                    </p>
+                  ) : todayItems.length === 0 ? (
+                    <p>{en ? "Rest day" : "आराम का दिन"}</p>
+                  ) : (
+                    <>
+                      <p>
+                        <NIco name="list" />
+                        {todayItems.length} {en ? (todayItems.length === 1 ? "exercise" : "exercises") : "व्यायाम"}
                       </p>
-                      {t.plan && todayItems.length > 0 && (physio || t.timesPerDay > 1) && (
-                        <p className="mt-0.5 text-xs text-[#B7C8D6]">
-                          {[
-                            physio ? (en ? `Set by ${physio}` : `${physio} द्वारा`) : "",
-                            t.timesPerDay > 1 ? (en ? `${Math.min(t.sessionsDoneToday, t.timesPerDay)} of ${t.timesPerDay} sessions done today` : `आज ${Math.min(t.sessionsDoneToday, t.timesPerDay)} / ${t.timesPerDay} सेशन पूरे`) : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      )}
-                    </div>
-                    {t.plan && (
-                      <Ring pct={todayItems.length ? doneCount / todayItems.length : 0} label={`${doneCount}/${todayItems.length}`} className="text-[#F7F5EF] lg:hidden" />
-                    )}
-                  </div>
-                  {next && (
-                    <div className="mt-4 rounded-2xl bg-white/10 px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#FFB15C]">{en ? "Next" : "अगला"}</p>
-                      <p className="mt-0.5 font-semibold">{next.exercise.name[lang]}</p>
-                      <p className="text-sm text-[#B7C8D6]">
-                        {next.sets} × {next.reps ? `${next.reps}${next.exercise.laterality === "unilateral" && next.side === "both" ? (en ? " each side" : " हर तरफ़") : en ? " reps" : " बार"}` : `${next.holdSeconds} ${en ? "s hold" : "सेकंड"}`}
-                        {next.exercise.laterality === "unilateral" ? (next.side === "both" ? (en ? " · left, then right" : " · पहले बायाँ, फिर दायाँ") : ` · ${next.side === "left" ? (en ? "left side" : "बायाँ") : en ? "right side" : "दायाँ"}`) : ""}
+                      <p>
+                        <NIco name="clock" />
+                        {minutes} {en ? "min" : "मिनट"}
                       </p>
-                    </div>
+                      <p>
+                        <NIco name="cam" />
+                        {en ? "Camera guided" : "कैमरे के साथ"}
+                      </p>
+                    </>
                   )}
-                  {t.plan?.note && <p className="mt-4 rounded-2xl bg-white/10 p-3 text-sm">{t.plan.note}</p>}
-                  {t.plan && (
-                    <Link href="/session" className="btn-primary mt-5 lg:w-60">
-                      <Ico name="play" size={18} />
-                      {t.inProgress
-                        ? en
-                          ? "Continue session"
-                          : "सेशन जारी रखें"
-                        : t.sessionsDoneToday >= t.timesPerDay && t.timesPerDay > 0
-                          ? en
-                            ? "Do an extra session"
-                            : "एक और सेशन करें"
-                          : en
-                            ? "Start session"
-                            : "सेशन शुरू करें"}
-                    </Link>
-                  )}
+                  {t.plan &&
+                    (doneToday && t.lastSession ? (
+                      <Link href={`/reports/${t.lastSession.id}`} className="nx-pb">
+                        {en ? "See result" : "नतीजा देखें"}
+                      </Link>
+                    ) : (
+                      todayItems.length > 0 && (
+                        <Link href="/session" className="nx-pb">
+                          <NIco name="play" />
+                          {t.inProgress ? (en ? "Continue" : "जारी रखें") : en ? "Start session" : "सेशन शुरू करें"}
+                        </Link>
+                      )
+                    ))}
                 </div>
               </section>
+              {doneToday && (
+                <Link href="/session" className="nx-txtb !py-1">
+                  {en ? "Do an extra session" : "एक और सेशन करें"}
+                </Link>
+              )}
               {!t.plan && <PlanTracker me={me} en={en} />}
-
-              {todayItems.length > 0 && (
-                <section className="card px-4 py-1">
-                  {todayItems.map((i) => {
-                    const done = doneIds.includes(i.id);
-                    return (
-                      <div key={i.id} className="flex items-center gap-3.5 border-b border-[#EFEBE2] py-3 last:border-b-0">
-                        <span className="flex h-[60px] w-[52px] shrink-0 justify-center overflow-hidden rounded-[14px] bg-[#F4EFE6]">
-                          <img src={bodyArt(i.exercise.region)} alt="" className="-mt-1.5 h-[120px] max-w-none" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[15.5px] font-semibold tracking-tight">{i.exercise.name[lang]}</span>
-                          <span className="block text-sm text-ink-soft">
-                            {i.sets} × {i.reps ? `${i.reps} ${en ? "reps" : "बार"}` : `${i.holdSeconds} ${en ? "s hold" : "सेकंड"}`}
-                            {i.side !== "both" ? ` · ${i.side}` : ""}
-                          </span>
-                        </span>
-                        {done ? (
-                          <span className="grid size-7 place-items-center rounded-full bg-good-soft text-good">
-                            <Ico name="check" size={16} stroke={2.6} />
-                          </span>
-                        ) : (
-                          <Link href={`/learn/${i.exercise.slug}`} aria-label={en ? "About this exercise" : "इस व्यायाम के बारे में"} className="text-[#9AA6AF]">
-                            <Ico name="info" size={20} />
-                          </Link>
-                        )}
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
-
-              {t.plan && (
-                <Card title={en ? "My whole plan" : "मेरी पूरी योजना"}>
-                  <ul className="mt-1 divide-y divide-[#EFEBE2] text-sm">
-                    {t.plan.items.map((i) => (
-                      <li key={i.id} className="flex justify-between gap-2 py-2.5">
-                        <span className="font-medium">{i.exercise.name[lang]}</span>
-                        <span className="text-ink-soft">{weekdaysText(i.weekdays, lang)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              )}
             </div>
 
-            <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Link href="/progress" className="card p-4">
-                  <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
-                    <Ico name="flame" size={18} className="text-accent-500" />
-                    {en ? "Streak" : "लगातार"}
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button type="button" className="nx-g nx-act" onClick={() => setSheet("physio")}>
+                  <span className="t">
+                    <NIco name="chat" />
                   </span>
-                  <span className="mt-2 block text-[30px] font-bold leading-none tracking-[-0.03em]">
-                    {streak} <span className="text-sm font-medium text-ink-soft">{en ? (streak === 1 ? "day" : "days") : "दिन"}</span>
+                  <span>
+                    <b>{en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}</b>
+                    <small>{en ? "Chat, video call or visit" : "चैट, वीडियो कॉल या विज़िट"}</small>
                   </span>
-                  {t.lastSession?.reviewed && (
-                    <span className="mt-2 block">
-                      <Badge tone="good">{en ? "Doctor reviewed" : "डॉक्टर ने देखा"}</Badge>
-                    </span>
-                  )}
-                </Link>
-                <Link href="/visits" className="card p-4">
-                  <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
-                    <Ico name="cal" size={18} className="text-accent-500" />
-                    {en ? "Next visit" : "अगली विज़िट"}
-                  </span>
-                  {t.nextAppointment ? (
-                    <>
-                      <span className="mt-2 block text-[15px] font-semibold leading-snug">{dateTimeText(t.nextAppointment.startsAt, lang)}</span>
-                      {t.nextAppointment.status === "booked" && (
-                        <span className="mt-1 block text-xs font-semibold text-accent-600">{en ? "Waiting for the clinic" : "क्लिनिक की पुष्टि का इंतज़ार"}</span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="mt-2 block text-sm text-ink-soft">{en ? "Book a visit" : "विज़िट बुक करें"}</span>
-                  )}
-                </Link>
-              </div>
-
-              <Link href="/progress/goal" className="card flex items-center gap-3.5 p-4 [background:radial-gradient(90%_120%_at_100%_0%,rgba(255,120,0,.18),transparent_55%),radial-gradient(80%_90%_at_0%_100%,rgba(255,217,181,.6),transparent_60%),#fff]">
-                <span className="grid h-16 w-[86px] shrink-0 place-items-center rounded-2xl bg-[linear-gradient(180deg,#FFE3C4,#E9A877_70%,#5E7453_71%)] text-white">
-                  <Ico name="mountain" size={26} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-ink-soft">{en ? "Life Goal" : "जीवन लक्ष्य"}</span>
-                  <span className="block truncate text-[16.5px] font-semibold">{en ? "See your goal" : "अपना लक्ष्य देखें"}</span>
-                </span>
-                <Ico name="chev" size={18} className="text-ink-faint" />
-              </Link>
-
-              <Link href="/care/chat" className="card flex items-center gap-3.5 p-4">
-                <Avatar name={physio ?? me.clinic.name} size={42} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold">{physio ?? (en ? "Your care team" : "आपकी देखभाल टीम")}</span>
-                  <span className="block text-xs text-ink-soft">{physio ? (en ? "Your physio" : "आपके फ़िज़ियो") : me.clinic.name}</span>
-                </span>
-                <span className="grid size-10 place-items-center rounded-full border border-line bg-white">
-                  <Ico name="chat" size={18} />
-                </span>
-              </Link>
-
-              {symptom ? (
-                <SymptomForm lang={lang} sessionId={null} onClose={() => setSymptom(false)} />
-              ) : (
-                <button type="button" className="btn-secondary" onClick={() => setSymptom(true)}>
-                  <Ico name="alert" size={18} className="text-accent-600" />
-                  {en ? "Report a symptom" : "लक्षण बताइए"}
                 </button>
-              )}
+                <button type="button" className="nx-g nx-act sos" onClick={() => setSheet("sos")}>
+                  <span className="t">
+                    <NIco name="alert" />
+                  </span>
+                  <span>
+                    <b>{en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"}</b>
+                    <small>{en ? "Alert your physio now" : "फ़िज़ियो को अभी बताएँ"}</small>
+                  </span>
+                </button>
+              </div>
+              <PainCard sessions={sessions ?? []} en={en} />
             </div>
           </div>
         </>
       )}
+      {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
+      {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
     </Shell>
   );
 }
 
+/* ------------------------------------------------------------------ the week */
+
+function ymd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** This week, Monday to Sunday: done, due, rest. All from the real plan and the sessions done. */
+function WeekCard({ plan, sessions, en }: { plan: Plan; sessions: SessionRow[]; en: boolean }) {
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const didDays = new Set(doneSessions(sessions).map((s) => s.day));
+  const planned = new Set(plan.items.flatMap((i) => i.weekdays));
+  const today = ymd(now);
+  const letters = en ? ["M", "T", "W", "T", "F", "S", "S"] : ["सो", "मं", "बु", "गु", "शु", "श", "र"];
+  const days = letters.map((letter, n) => {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + n);
+    const key = ymd(d);
+    const did = didDays.has(key);
+    const state = did ? "did" : !planned.has(d.getDay()) ? "rest" : key >= today ? "due" : "";
+    return { letter, key, state, now: key === today };
+  });
+  const doneThisWeek = days.filter((d) => d.state === "did").length;
+  const start = new Date(`${plan.startDate}T00:00:00`);
+  const week = Math.max(1, Math.floor((now.getTime() - start.getTime()) / (7 * 86400000)) + 1);
+  const total = plan.endDate ? Math.max(week, Math.ceil((new Date(`${plan.endDate}T00:00:00`).getTime() - start.getTime()) / (7 * 86400000))) : null;
+  const weekText = en ? `Week ${week}${total ? ` of ${total}` : ""}` : `सप्ताह ${week}${total ? ` / ${total}` : ""}`;
+  const doneText = en ? `${doneThisWeek} ${doneThisWeek === 1 ? "session" : "sessions"} this week` : `इस सप्ताह ${doneThisWeek} सेशन`;
+  return (
+    <section className="card p-4">
+      <div className="flex items-center justify-between gap-2.5">
+        <div>
+          <b className="text-[17px] font-semibold">{en ? "Your recovery plan" : "आपकी रिकवरी योजना"}</b>
+          <p className="nx-sub mt-0.5">
+            {weekText} · {doneText}
+          </p>
+        </div>
+        <Link href="/progress" aria-label={en ? "Open progress" : "प्रगति खोलें"} className="grid size-11 place-items-center text-[#8a94a0]">
+          <NIco name="chev" />
+        </Link>
+      </div>
+      <div className="mt-3.5 flex justify-between">
+        {days.map((d) => (
+          <div key={d.key} className={`nx-day ${d.state} ${d.now ? "now" : ""}`}>
+            {d.letter}
+            <i>{d.state === "did" && <NIco name="check" />}</i>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ pain level */
+
+function PainCard({ sessions, en }: { sessions: SessionRow[]; en: boolean }) {
+  const all = painSeries(sessions);
+  const pts = all.slice(-8);
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const sub =
+    pts.length < 2 || first === undefined || last === undefined
+      ? en
+        ? "Your pain before each session shows here."
+        : "हर सेशन से पहले का दर्द यहाँ दिखेगा।"
+      : last < first
+        ? en
+          ? `Down from ${first} to ${last}`
+          : `${first} से घटकर ${last}`
+        : last > first
+          ? en
+            ? `Now ${last}. It was ${first}.`
+            : `अभी ${last}। पहले ${first} था।`
+          : en
+            ? `Steady at ${last}`
+            : `${last} पर स्थिर`;
+  // 0 (no pain) sits at the bottom of the chart, 10 (extreme) at the top.
+  const xy = pts.map((v, i) => [4 + (i * 292) / Math.max(1, pts.length - 1), 98 - v * 8.8] as const);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  return (
+    <Link href="/progress" className="card block p-4">
+      <span className="flex items-center justify-between gap-2.5">
+        <span>
+          <b className="text-[17px] font-semibold">{en ? "Your pain level" : "आपके दर्द का स्तर"}</b>
+          <span className="nx-sub mt-0.5 block">{sub}</span>
+        </span>
+        <span className="text-[#8a94a0]">
+          <NIco name="chev" />
+        </span>
+      </span>
+      {pts.length >= 2 && (
+        <>
+          <span className="relative mt-2 block">
+            <svg className="block h-[104px] w-full" viewBox="0 0 300 104" preserveAspectRatio="none" role="img" aria-label={en ? "Pain before each session" : "हर सेशन से पहले का दर्द"}>
+              <defs>
+                <linearGradient id="nx-pain" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#f48020" stopOpacity=".26" />
+                  <stop offset="1" stopColor="#f48020" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d="M0 10H300M0 98H300" fill="none" stroke="currentColor" strokeOpacity=".16" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+              <path d={`${line} L296 104 L4 104Z`} fill="url(#nx-pain)" />
+              <path d={line} fill="none" stroke="#f48020" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <span className="absolute right-0 top-3.5 text-[11.5px] text-[#8a94a0]">{en ? "Extreme" : "बहुत तेज़"}</span>
+            <span className="absolute bottom-2 right-0 text-[11.5px] text-[#8a94a0]">{en ? "No pain" : "दर्द नहीं"}</span>
+          </span>
+          <span className="flex justify-between text-[13px] text-ink-soft">
+            <span>{en ? `${pts.length} sessions ago` : `${pts.length} सेशन पहले`}</span>
+            <span>{en ? "Latest" : "ताज़ा"}</span>
+          </span>
+        </>
+      )}
+    </Link>
+  );
+}
+
+/* ------------------------------------------------------------------ pop-ups */
+
+export function Sheet({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
+  return (
+    <div className="nx-dim" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="nx-sheet">{children}</div>
+    </div>
+  );
+}
+
+function CloseX({ onClose, en }: { onClose: () => void; en: boolean }) {
+  return (
+    <button type="button" onClick={onClose} aria-label={en ? "Close" : "बंद करें"} className="absolute right-3.5 top-3.5 grid size-10 place-items-center rounded-full bg-[rgba(31,51,80,.06)]">
+      <NIco name="close" />
+    </button>
+  );
+}
+
+/** "Talk to your physio": chat, video call or clinic visit. Each opens the app's own page for it. */
+function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
+  const [, navigate] = useLocation();
+  const opts = [
+    { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", href: "/care/chat" },
+    { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", href: "/visits" },
+    { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", href: "/visits" },
+  ] as const;
+  return (
+    <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
+      <CloseX onClose={onClose} en={en} />
+      <h3 className="pr-10">{en ? "How would you like to reach your physio?" : "आप अपने फ़िज़ियो से कैसे बात करना चाहेंगे?"}</h3>
+      <div className="mt-4">
+        {opts.map((o) => (
+          <button key={o.t} type="button" className="nx-opt" onClick={() => navigate(o.href)}>
+            <span className="nx-tn">
+              <NIco name={o.icon} />
+            </span>
+            <span className="min-w-0 flex-1">
+              {o.t}
+              <small>{o.d}</small>
+            </span>
+            <span className="text-[#8a94a0]">
+              <NIco name="chev" />
+            </span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+/** "Report extreme pain": one yes or no, then the alert goes to the clinic as a symptom report with pain 10. */
+function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: string; onClose: () => void }) {
+  const [state, setState] = useState<"ask" | "busy" | "sent">("ask");
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setState("busy");
+    setError(null);
+    try {
+      await must(reportSymptom({ pain: 10, text: "Extreme pain reported from the Home screen (alert button).", sessionId: null }));
+      setState("sent");
+    } catch (e) {
+      setError((e as Error).message);
+      setState("ask");
+    }
+  };
+  if (state === "sent") {
+    return (
+      <Sheet onClose={onClose} label={en ? "Sent" : "भेज दिया"}>
+        <span className="nx-ring mx-auto block size-[112px]">
+          <svg viewBox="0 0 40 40">
+            <circle cx="20" cy="20" r="15.9" pathLength={100} />
+            <circle className="p" cx="20" cy="20" r="15.9" pathLength={100} />
+          </svg>
+          <b className="size-full">
+            <NIco name="check" />
+          </b>
+        </span>
+        <h3 className="mt-3.5 text-center">{en ? "Sent to your physio" : "आपके फ़िज़ियो को भेज दिया"}</h3>
+        <p className="nx-sub mt-1.5 text-center">
+          {en ? "Your physio and the care team can see it now. If it gets worse, call 112." : "आपके फ़िज़ियो और देखभाल टीम इसे अभी देख सकते हैं। अगर बढ़ जाए, तो 112 पर कॉल करें।"}
+        </p>
+        <button type="button" className="nx-pb mt-4" onClick={onClose}>
+          {en ? "Close" : "बंद करें"}
+        </button>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet onClose={onClose} label={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"}>
+      <span className="mb-3.5 grid size-[60px] place-items-center rounded-full bg-[rgba(214,69,69,.12)] text-[#d64545]">
+        <NIco name="alert" size={30} />
+      </span>
+      <h3>{en ? "Shall I send this alert to your physio now?" : "क्या मैं यह अलर्ट अभी आपके फ़िज़ियो को भेज दूँ?"}</h3>
+      <p className="nx-sub mt-1.5">
+        {en ? `"${name} is reporting extreme pain." Your physio and the care team see it at once.` : `"${name} बहुत तेज़ दर्द बता रहे हैं।" आपके फ़िज़ियो और देखभाल टीम इसे तुरंत देखेंगे।`}
+      </p>
+      {error && <p className="mt-2 text-sm text-bad">{error}</p>}
+      <div className="mt-3.5 flex gap-2.5">
+        <button type="button" className="nx-pb red flex-1" disabled={state === "busy"} onClick={send}>
+          {en ? "Yes, send" : "हाँ, भेजें"}
+        </button>
+        <button type="button" className="nx-sb grey flex-1" onClick={onClose}>
+          {en ? "No" : "नहीं"}
+        </button>
+      </div>
+      <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "In an emergency, call 112." : "आपात स्थिति में 112 पर कॉल करें।"}</p>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ before the plan arrives */
 
 /**
  * Where the care plan stands, until it arrives (idea from the QI Spine app): what's done,
@@ -283,7 +440,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
                 <span
                   className={`grid size-6 shrink-0 place-items-center rounded-full ${st.state === "done" ? "bg-good text-white" : st.state === "now" ? "border-[3px] border-accent-500 bg-white" : "border-2 border-field bg-white"}`}
                 >
-                  {st.state === "done" && <Ico name="check" size={14} stroke={3} />}
+                  {st.state === "done" && <NIco name="check" size={14} />}
                 </span>
                 {i < steps.length - 1 && <span className={`w-0.5 flex-1 ${st.state === "done" ? "bg-good" : "bg-field"}`} />}
               </span>
@@ -291,7 +448,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
                 <span className={`block text-[15px] font-semibold ${st.state === "next" ? "text-ink-soft" : ""}`}>{st.t}</span>
                 <span className="block text-xs text-ink-soft">{st.d}</span>
               </span>
-              {"href" in st && st.href && <Ico name="chev" size={18} className="mt-0.5 text-ink-faint" />}
+              {"href" in st && st.href && <NIco name="chev" className="mt-0.5 text-[#8a94a0]" />}
             </>
           );
           return (
@@ -312,7 +469,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
 }
 
 /** Rough length of today's exercises: reps about 3.5 s each, holds as set, rests, and half a minute to set up each. */
-function sessionMinutes(items: { sets: number; reps?: number | null; holdSeconds?: number | null; restSeconds: number; side: string; exercise: { laterality: string } }[]) {
+export function sessionMinutes(items: { sets: number; reps?: number | null; holdSeconds?: number | null; restSeconds: number; side: string; exercise: { laterality: string } }[]) {
   let s = 0;
   for (const i of items) {
     const sides = i.exercise.laterality === "unilateral" && i.side === "both" ? 2 : 1;

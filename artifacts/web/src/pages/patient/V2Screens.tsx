@@ -22,7 +22,6 @@ import { Link } from "wouter";
 import { Avatar, Ico, Ring, type IconName } from "../../components/icons.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { EngineSwitch } from "../../components/EngineSwitch.tsx";
-import { LookSwitch } from "../../components/LookSwitch.tsx";
 import { SectionTitle, Shell, SignOutButton } from "../../components/Shell.tsx";
 import { Badge, Loading } from "../../components/ui.tsx";
 import { ok } from "../../lib/api.ts";
@@ -420,6 +419,15 @@ export function CarePage({ me }: { me: Me }) {
           <Ico name="chev" size={18} className="text-ink-faint" />
         </button>
       )}
+      <SectionTitle>{en ? "Learn" : "सीखें"}</SectionTitle>
+      <Link href="/learn" className="card flex items-center gap-3.5 p-4">
+        <Tile icon="book" tone="blue" />
+        <span className="flex-1">
+          <span className="block text-[15px] font-semibold">{en ? "Your exercises" : "आपके व्यायाम"}</span>
+          <span className="block text-xs text-ink-soft">{en ? "Steps and what the camera checks" : "तरीका और कैमरा क्या देखता है"}</span>
+        </span>
+        <Ico name="chev" size={18} className="text-ink-faint" />
+      </Link>
       <p className="text-center text-xs text-ink-faint">{en ? "In an emergency, call 112." : "आपात स्थिति में 112 पर कॉल करें।"}</p>
     </Shell>
   );
@@ -588,7 +596,7 @@ export function AccountPage({ me }: { me: Me }) {
     { icon: "mic", t: en ? "Talk to Kynex (trial)" : "काइनेक्स से बात करें (ट्रायल)", d: en ? "Answer questions by speaking" : "बोलकर सवालों के जवाब दें", href: "/talk" },
   ];
   return (
-    <Shell me={me} title={en ? "Account" : "खाता"} back={{ href: "/", label: en ? "Today" : "आज" }}>
+    <Shell me={me} title={en ? "Account" : "खाता"} back={{ href: "/", label: en ? "Home" : "होम" }}>
       <div className="flex items-center gap-3.5">
         <Avatar name={me.displayName} size={72} />
         <div className="min-w-0">
@@ -611,9 +619,7 @@ export function AccountPage({ me }: { me: Me }) {
       {me.testAccount && (
         <section className="card flex flex-col gap-2 p-4">
           <p className="eyebrow">{en ? "Test account" : "टेस्ट अकाउंट"}</p>
-          <p className="font-semibold">{en ? "Which look?" : "कौन-सा रूप?"}</p>
-          <LookSwitch lang={lang} />
-          <p className="mt-2 font-semibold">{en ? "Motion engine" : "मोशन इंजन"}</p>
+          <p className="font-semibold">{en ? "Motion engine" : "मोशन इंजन"}</p>
           <EngineSwitch lang={lang} />
           <p className="text-xs text-ink-soft">
             {en
