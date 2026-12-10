@@ -173,3 +173,52 @@ test("FIX-01: placement depends on the exercise: standing full body low, lying o
   assert.equal(placementFor({ position: "seated", view: "front" }, "upper").mount, "table");
   assert.notEqual(placementFor({ position: "seated", view: "side" }, "full").mount, "table", "seated full body: lower than a table");
 });
+
+/* ---------------- FIX-06 / summary ---------------- */
+import { bodyBox, FitChooser, fits, mapPoint, visibleRegion } from "./fit.ts";
+import { summarise, summaryLines } from "./exercise-summary.ts";
+
+test("FIX-06: full screen only while the required body region fits; overlay mapping follows the same fit", () => {
+  // 360x640 portrait camera on a 390x844 phone viewport: cover crops the sides by ~7%.
+  const region = visibleRegion(360, 640, 390, 844, "cover");
+  assert.ok(region.x0 > 0.05 && region.x0 < 0.1 && region.y0 === 0, JSON.stringify(region));
+  assert.ok(fits({ x0: 0.3, y0: 0.1, x1: 0.7, y1: 0.9 }, region));
+  assert.ok(!fits({ x0: 0.05, y0: 0.1, x1: 0.7, y1: 0.9 }, region), "an arm near the picture edge would be cut off");
+  // Landscape camera (640x360) on a portrait phone: cover would crop most of the width: only a centred narrow body fits.
+  assert.ok(!fits({ x0: 0.3, y0: 0.05, x1: 0.7, y1: 0.95 }, visibleRegion(640, 360, 390, 844, "cover")));
+  const c = new FitChooser(2000);
+  assert.equal(c.update({ x0: 0.3, y0: 0.1, x1: 0.7, y1: 0.9 }, { w: 360, h: 640 }, { w: 390, h: 844 }, 0), "contain");
+  assert.equal(c.update({ x0: 0.3, y0: 0.1, x1: 0.7, y1: 0.9 }, { w: 360, h: 640 }, { w: 390, h: 844 }, 2100), "cover");
+  assert.equal(c.update({ x0: 0.02, y0: 0.1, x1: 0.7, y1: 0.9 }, { w: 360, h: 640 }, { w: 390, h: 844 }, 2200), "contain", "back at once");
+  // Mapping: picture centre is the view centre in both fits; mirrored x flips around it.
+  const m = mapPoint({ x: 0.5, y: 0.5 }, 360, 640, 390, 844, "cover", true);
+  assert.ok(Math.abs(m.x - 195) < 0.01 && Math.abs(m.y - 422) < 0.01);
+  const edge = mapPoint({ x: region.x0, y: 0 }, 360, 640, 390, 844, "cover", false);
+  assert.ok(Math.abs(edge.x) < 0.01, "the visible region's edge maps to the screen edge");
+  assert.equal(bodyBox([{ x: 0.2, y: 0.2, visibility: 0.9 }, { x: 0.8, y: 0.9, visibility: 0.1 }], [0, 1]), null, "half the points unseen: no box");
+});
+
+test("Summary: completed reps include form deviations (by rep number), partial and uncertain separate, camera problems not blamed on the patient", () => {
+  const s = summarise({
+    kind: "reps", target: 10, uncertain: 2, holds: [], trackingLosses: 1, lostSeconds: 4.2, visibleRatio: 0.93,
+    faultText: (id) => ({ "knee-valgus": "knees falling inward" })[id] ?? id,
+    reps: [
+      { full: true, faults: [], side: null, observations: { support: "not-seen", source: "direct" } },
+      { full: true, faults: ["knee-valgus"], side: null, observations: { support: "possible", source: "proxy" } },
+      { full: false, faults: [], side: null },
+      { full: true, faults: [], side: null, observations: { support: "unknown", source: "direct" } },
+    ],
+  });
+  assert.equal(s.completed, 3);
+  assert.equal(s.acceptable, 2);
+  assert.deepEqual(s.deviations, [{ rep: 2, what: ["knees falling inward"] }]);
+  assert.equal(s.partial, 1);
+  assert.deepEqual(s.supportPossible, [2]);
+  const en = summaryLines(s, "reps", "en").join(" | ");
+  assert.match(en, /3 of 10 reps completed/);
+  assert.match(en, /Rep 2: knees falling inward/);
+  assert.match(en, /could not confirm \(not counted, not your fault\)/);
+  assert.match(en, /Possible support use .* rep 2/);
+  assert.doesNotMatch(en, /%|accuracy|score/i, "no invented clinical percentage");
+  assert.ok(summaryLines(s, "reps", "hi").length === summaryLines(s, "reps", "en").length, "Hindi has every line");
+});

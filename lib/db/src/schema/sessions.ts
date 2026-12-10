@@ -42,7 +42,7 @@ export const sessions = pgTable(
 
 export const FEELINGS = ["easy", "ok", "hard", "painful"] as const;
 /** Quick feedback reasons a patient can tap after an exercise. */
-export const FEEDBACK_TAGS = ["unclear", "not-counted", "not-seen", "hurt", "too-easy", "too-hard"] as const;
+export const FEEDBACK_TAGS = ["unclear", "not-counted", "not-seen", "hurt", "too-easy", "too-hard", "held-support"] as const;
 export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
 
 export type Feeling = (typeof FEELINGS)[number];
@@ -64,6 +64,10 @@ export interface SavedRep {
    * (openapi.yaml RepAnalysis). Not clinically validated.
    */
   analysis?: SavedRepAnalysis;
+  /** Camera remediation FIX-09 (optional, experimental engine): counting is separate from form. */
+  classification?: "completed" | "completed-deviation" | "partial" | "uncertain";
+  /** Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements. */
+  observations?: { support?: "not-seen" | "possible" | "unknown"; source?: "direct" | "proxy" };
 }
 
 export interface SavedRepAnalysis {
@@ -148,6 +152,8 @@ export interface CaptureInfo {
   lostSeconds: number | null;
   /** The camera error that made the patient switch to counting by tapping, if that happened. */
   cameraFallback: string | null;
+  /** Camera remediation (optional): movements the engine could not confirm (not counted, not partial). */
+  uncertainAttempts?: number;
 }
 
 /** The result of one exercise within a session. */

@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
+import { summaryLines } from "../../lib/exercise-summary.ts";
 import { APP_BUILD } from "../../lib/engine.ts";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { Button, ErrorText, FEELINGS, inputCls, Loading, PainScale } from "../../components/ui.tsx";
@@ -90,6 +91,7 @@ const FEEDBACK: { key: FeedbackTag; en: string; hi: string }[] = [
   { key: "hurt", en: "It hurt", hi: "दर्द हुआ" },
   { key: "too-easy", en: "Too easy", hi: "बहुत आसान" },
   { key: "too-hard", en: "Too hard", hi: "बहुत कठिन" },
+  { key: "held-support", en: "I held on to something", hi: "मैंने सहारा लिया" },
 ];
 
 const CAMERA_KEY = "kynex-camera";
@@ -236,6 +238,7 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
           onFinish={(out) => setStep({ kind: "feeling", index: step.index, out })}
           onManual={(cameraError) => setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" })}
           cameraFallback={step.cameraFallback ?? null}
+          rangeLevel={item.rangeLevel}
         />
       );
     }
@@ -247,15 +250,38 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
             {lang === "en" ? `Exercise ${offset + step.index + 1} of ${total}` : `व्यायाम ${offset + step.index + 1} / ${total}`}
           </p>
           <h1 className="h-display text-[28px]">{def.name[lang]}</h1>
-          <p className="text-[#DCE3E9]">
-            {def.kind === "reps"
-              ? lang === "en"
-                ? `${r.repsFull} complete rep${r.repsFull === 1 ? "" : "s"}${r.repsPartial ? ` (${r.repsPartial} not complete, not counted)` : ""}.`
-                : `${r.repsFull} पूरे रेप${r.repsPartial ? ` (${r.repsPartial} अधूरे, गिने नहीं गए)` : ""}।`
-              : lang === "en"
-                ? `${r.holdsDone} hold${r.holdsDone === 1 ? "" : "s"} done.`
-                : `${r.holdsDone} होल्ड पूरे।`}
-          </p>
+          {step.out.summary ? (
+            // Camera remediation section 19: completed reps (form notes by rep number), partial and unconfirmed apart,
+            // possible support use, camera interruptions. No score.
+            <div className="card-dark p-4" data-testid="exercise-summary">
+              <ul className="space-y-1 text-[#DCE3E9]">
+                {summaryLines(step.out.summary.data, step.out.summary.kind, lang).map((l, k) => (
+                  <li key={l} className={k === 0 ? "text-lg font-semibold text-white" : ""}>{l}</li>
+                ))}
+              </ul>
+              {step.out.summary.data.supportPossible.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span>{lang === "en" ? "Did you hold on to something?" : "क्या आपने किसी चीज़ का सहारा लिया?"}</span>
+                  <button type="button" aria-pressed={tags.includes("held-support")} onClick={() => setTags((t) => (t.includes("held-support") ? t : [...t, "held-support"]))} className={`rounded-full px-3 py-1.5 font-medium ${tags.includes("held-support") ? "bg-white text-brand-900" : "bg-white/10"}`}>
+                    {lang === "en" ? "Yes" : "हाँ"}
+                  </button>
+                  <button type="button" onClick={() => setTags((t) => t.filter((x) => x !== "held-support"))} className="rounded-full bg-white/10 px-3 py-1.5 font-medium">
+                    {lang === "en" ? "No" : "नहीं"}
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-[#DCE3E9]">
+              {def.kind === "reps"
+                ? lang === "en"
+                  ? `${r.repsFull} complete rep${r.repsFull === 1 ? "" : "s"}${r.repsPartial ? ` (${r.repsPartial} not complete, not counted)` : ""}.`
+                  : `${r.repsFull} पूरे रेप${r.repsPartial ? ` (${r.repsPartial} अधूरे, गिने नहीं गए)` : ""}।`
+                : lang === "en"
+                  ? `${r.holdsDone} hold${r.holdsDone === 1 ? "" : "s"} done.`
+                  : `${r.holdsDone} होल्ड पूरे।`}
+            </p>
+          )}
           <div className="flex flex-col gap-2 card-dark p-4">
             <p className="font-semibold">{lang === "en" ? "Anything to tell us? (optional)" : "कुछ बताना चाहेंगे? (वैकल्पिक)"}</p>
             <div className="flex flex-wrap gap-2">
@@ -341,8 +367,8 @@ function Player({ items, offset, total, resumeId, lang }: { items: PlanItem[]; o
             const care = def.precautions.length ? def.precautions : null;
             say(
               W(
-                `Starting the camera. Get inside the box.${care ? ` Take care. ${care.map((p) => p.en).join(" ")}` : ""}`,
-                `कैमरा शुरू हो रहा है। बॉक्स के अंदर आइए।${care ? ` सावधानी। ${care.map((p) => p.hi).join(" ")}` : ""}`,
+                `Starting the camera. Follow the set-up on screen.${care ? ` Take care. ${care.map((p) => p.en).join(" ")}` : ""}`,
+                `कैमरा शुरू हो रहा है। स्क्रीन पर दिए निर्देश देखिए।${care ? ` सावधानी। ${care.map((p) => p.hi).join(" ")}` : ""}`,
               ),
             );
             setStep({ kind: "run", index: step.index, mode: "camera" });

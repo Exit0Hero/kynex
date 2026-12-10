@@ -235,7 +235,7 @@ test("FIX-11: holding a wall is counted and reported as possible support; free h
   assert.ok(wall.result.reps.every((r) => r.observations?.support === "possible"));
   const free = placed("calf-raise", calfRaises({}));
   assert.ok(free.result.reps.every((r) => r.observations?.support === "not-seen"));
-  const hidden = placed("calf-raise", calfRaises({ holdSupport: true }).map((f) => ({ ...f, image: f.image.map((q, i) => ([LM.leftWrist, LM.rightWrist].includes(i) ? { ...q, visibility: 0.1 } : q)) })));
+  const hidden = placed("calf-raise", calfRaises({ holdSupport: true }).map((f) => ({ ...f, image: f.image.map((q, i) => (([LM.leftWrist, LM.rightWrist] as number[]).includes(i) ? { ...q, visibility: 0.1 } : q)) })));
   assert.equal(counted(hidden), 6);
   assert.ok(hidden.result.reps.every((r) => r.observations?.support === "unknown"), JSON.stringify(hidden.result.reps.map((r) => r.observations)));
 });
