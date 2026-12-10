@@ -48,6 +48,30 @@ export const sitToStand: ExerciseDefinition = {
   calibration: "draft",
 };
 
+/**
+ * FIX-10 (camera remediation): the 3D knee angle alone counted dancing as squats (it read 103 deg while the hips barely
+ * dropped). A real squat brings the hips toward the ankles in the picture. Measured: hip-to-ankle distance (vertical, in
+ * the picture) as a fraction of the standing value. Required: 60% of what the knee angle implies even with upright
+ * shins (1 - cos(flexion / 2)), and never below 3% of leg length, far above standing-still noise (<= 0.7% measured).
+ * Development data (bench/camera/inputs): real squats 0.39-0.40 at the deepest point; dance 0.06; standing and whole-body
+ * bobbing <= 0.007. Engineering rule, not a clinical threshold.
+ */
+const legShortening = {
+  label: "hip-to-ankle shortening",
+  reference: (f: PoseFrame): number | null => {
+    const d = mid2(img(f, LM.leftAnkle), img(f, LM.rightAnkle)).y - mid2(img(f, LM.leftHip), img(f, LM.rightHip)).y;
+    return d > 0.02 ? d : null;
+  },
+  measure: (f: PoseFrame, standing: number): number | null => {
+    const d = mid2(img(f, LM.leftAnkle), img(f, LM.rightAnkle)).y - mid2(img(f, LM.leftHip), img(f, LM.rightHip)).y;
+    return Number.isFinite(d) && standing > 0 ? 1 - d / standing : null;
+  },
+  required: (kneeAngle: number): number => {
+    const flex = Math.max(0, Math.min(150, 180 - kneeAngle)) * (Math.PI / 180);
+    return Math.max(0.03, 0.6 * (1 - Math.cos(flex / 2)));
+  },
+};
+
 export const squat: ExerciseDefinition = {
   id: "squat",
   name: t("Squat", "स्क्वाट"),
@@ -76,7 +100,7 @@ export const squat: ExerciseDefinition = {
   // (Mendeley CC BY 4.0, CDC public domain), so without it reps stopped being counted (see RepRule).
   // No stepping rule by default (owner's decision, 7 Dec 2026): D-MR-1 attempt 2 failed SR1 and is available only through
   // the test switch (STEPPING_TEST_LIMIT, tracker.ts; CAMERA_ROADMAP.md).
-  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20, trackedCycle: true },
+  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20, trackedCycle: true, corroborate: legShortening },
   faults: [
     {
       id: "knee-valgus",

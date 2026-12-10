@@ -77,6 +77,17 @@ export interface MetricDefinition {
    * the phone). A reading further out is thrown away and taken again.
    */
   baselineLimit?: number;
+  /**
+   * FIX-11 / FIX-12 (camera remediation): per-frame observations, aggregated per rep into RepRecord.observations.
+   * `support`: true = hand / arm position consistent with holding something, false = hands seen and free,
+   * null = hands not seen. `source`: whether this frame's value came from the direct landmarks or a movement proxy.
+   */
+  observe?: (f: PoseFrame, side: Side, ctx: { baseline: number | null }) => FrameObservation;
+}
+
+export interface FrameObservation {
+  support?: boolean | null;
+  source?: "direct" | "proxy";
 }
 
 export interface SecondaryMetric {
@@ -128,7 +139,33 @@ export interface RepRule {
    * leave the picture at the top. Default false.
    */
   trackedCycle?: boolean;
+  /**
+   * FIX-10 (camera remediation): an independent observation that must agree with the metric before a rep counts. The
+   * metric alone (e.g. the pose model's 3D knee angle in a front view) can swing by tens of degrees without the body
+   * moving; the corroboration is measured in the picture. `reference` is read on resting frames (median), `measure`
+   * on every frame of the rep (its maximum is used), and the rep counts only if that maximum reaches
+   * `required(peak)`, where `peak` is the metric's extreme value in the rep. Engineering rule, not a clinical threshold.
+   */
+  corroborate?: RepCorroboration;
 }
+
+export interface RepCorroboration {
+  /** Short name for reports and diagnostics (e.g. "hip-to-ankle shortening"). */
+  label: string;
+  /** Value on a resting frame (null = not measurable on this frame). */
+  reference: (f: PoseFrame) => number | null;
+  /** Value on a frame of the rep, given the resting reference (null = not measurable). */
+  measure: (f: PoseFrame, reference: number) => number | null;
+  /** Minimum of the rep's largest measure for the given metric peak. */
+  required: (peak: number) => number;
+}
+
+/**
+ * FIX-10: clinician-set movement range for an exercise (PlanItem.rangeLevel). Scales the distance between `rest` and
+ * `target`; never chosen from age. "standard" = the definition as written.
+ */
+export type RangeLevel = "reduced" | "standard" | "advanced";
+export const RANGE_FACTOR: Record<RangeLevel, number> = { reduced: 0.6, standard: 1, advanced: 1.2 };
 
 export interface HoldRule {
   /** Metric threshold that defines the "in position" zone. */
