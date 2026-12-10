@@ -354,3 +354,14 @@ test("scheduler: the mode's essential model keeps at least half its rate; enrich
   for (let k = 0; k < 6; k++) for (let i = 0; i < 15; i++) e.primaryInference(120);
   assert.equal(e.interval("mp-hand"), 8 * X.MODE_PLAN.extended["mp-hand"]!);
 });
+
+test("scheduler: non-essential regional models use at most the duty budget of one core", () => {
+  const e = new X.RegionalScheduler({ dutyBudget: 0.25 });
+  e.setMode("extended", 0); e.loaded("mp-hand", true);
+  for (let i = 0; i < 5; i++) { e.decide("mp-hand", i * 10000, i * 10000); e.result("mp-hand", i * 10000 + 140, true, 140); }
+  assert.equal(e.interval("mp-hand"), 560, "140 ms inference -> at most 25% of a core");
+  const h = new X.RegionalScheduler({ dutyBudget: 0.25 });
+  h.setMode("hands", 0); h.loaded("mp-hand", true);
+  for (let i = 0; i < 5; i++) { h.decide("mp-hand", i * 10000, i * 10000); h.result("mp-hand", i * 10000 + 140, true, 140); }
+  assert.equal(h.interval("mp-hand"), X.MODE_PLAN.hands["mp-hand"]!, "the essential model is not duty-capped");
+});

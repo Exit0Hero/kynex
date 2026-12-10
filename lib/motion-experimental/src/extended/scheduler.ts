@@ -48,7 +48,11 @@ export function modeForExercise(region: string | undefined): TrackingMode {
   return "full";
 }
 
-export interface SchedulerOptions { inferSlack?: number; slack?: number; maxBackoff?: number; maxFrameAgeMs?: number; idleUnloadMs?: number; memoryBudgetMB?: number; maxConsecutiveFailures?: number; timeoutMs?: number }
+export interface SchedulerOptions { /**
+   * Phase 7 attempt 2 for P7.6 (DISABLED by default, 0 = off): max share of one core for non-essential regional models.
+   * Live result at 0.25 (bench/results/2026-12-10-mobile): squat hand observation 85% -> 33% while primary p95 still
+   * +31%: worse trade-off, kept off with its evidence.
+   */ dutyBudget?: number; inferSlack?: number; slack?: number; maxBackoff?: number; maxFrameAgeMs?: number; idleUnloadMs?: number; memoryBudgetMB?: number; maxConsecutiveFailures?: number; timeoutMs?: number }
 export type ModelState = "unloaded" | "loading" | "ready" | "failed" | "disabled";
 export interface ModelStatus { state: ModelState; inFlight: boolean; lastDispatch: number; lastResult: number; backoff: number; dispatches: number; results: number; failures: number; consecutiveFailures: number; timeouts: number; skippedStale: number; skippedBudget: number; reason?: string; lastWanted: number; inferMs: number[] }
 export type Decision = { dispatch: true } | { dispatch: false; why: "not-wanted" | "not-ready" | "in-flight" | "interval" | "stale-frame" | "disabled" | "memory" };
@@ -66,14 +70,25 @@ export class RegionalScheduler {
   private inferRatio = 1;
   private sinceEval = 0;
   constructor(opts: SchedulerOptions = {}) {
-    this.o = { inferSlack: 0.15, slack: 0.25, maxBackoff: 8, maxFrameAgeMs: 300, idleUnloadMs: 20000, memoryBudgetMB: 512, maxConsecutiveFailures: 3, timeoutMs: 2000, ...opts };
+    this.o = { dutyBudget: 0, inferSlack: 0.15, slack: 0.25, maxBackoff: 8, maxFrameAgeMs: 300, idleUnloadMs: 20000, memoryBudgetMB: 512, maxConsecutiveFailures: 3, timeoutMs: 2000, ...opts };
     const fresh = (): ModelStatus => ({ state: "unloaded", inFlight: false, lastDispatch: -Infinity, lastResult: -Infinity, backoff: 1, dispatches: 0, results: 0, failures: 0, consecutiveFailures: 0, timeouts: 0, skippedStale: 0, skippedBudget: 0, lastWanted: -Infinity, inferMs: [] });
     this.status = { "mp-hand": fresh(), "mp-face": fresh() };
   }
   /** Back-off ceiling for a model in the current mode (2 for the mode's essential model, else maxBackoff). */
   maxBackoffFor(m: RegionalModel) { return MODE_ESSENTIAL[this.mode] === m ? Math.min(2, this.o.maxBackoff) : this.o.maxBackoff; }
   wanted(m: RegionalModel) { return MODE_PLAN[this.mode][m] !== undefined; }
-  interval(m: RegionalModel) { return (MODE_PLAN[this.mode][m] ?? Infinity) * this.status[m].backoff; }
+  /**
+   * Minimum time between dispatches: the mode's period x back-off; for models that only ENRICH the mode (not its
+   * essential model) also at least median inference / dutyBudget, so they use at most that share of one core.
+   */
+  interval(m: RegionalModel) {
+    const base = (MODE_PLAN[this.mode][m] ?? Infinity) * this.status[m].backoff;
+    if (MODE_ESSENTIAL[this.mode] === m || !this.o.dutyBudget) return base;
+    const inf = this.status[m].inferMs;
+    if (inf.length < 3) return base;
+    const med = [...inf].sort((a, b) => a - b)[inf.length >> 1]!;
+    return Math.max(base, med / this.o.dutyBudget);
+  }
 
   /** Change mode; returns the load / unload actions the caller must perform (models load immediately to warm up). */
   setMode(mode: TrackingMode, now: number): Action[] {
