@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Me } from "@kynex/api-client-react";
-import * as experimental from "@kynex/motion-experimental";
+import { DisplaySmoother, EXERCISES, getExercise, PoseSmoother, ViewTracker, type AnatomicalProxy, type FrameReliability, type ViewEstimate } from "@kynex/motion-experimental";
 import type { PoseFrame } from "@kynex/motion";
 import { Shell } from "../../components/Shell.tsx";
 import { useCamera } from "../../lib/pose.ts";
@@ -52,11 +52,11 @@ export function MovementLabPage({ me }: { me: Me }) {
 
 /* ------------------------------------------------------------------ Live ------------------------------------------------------------------ */
 
-interface LiveState { frame: LabFrame | null; proxies: experimental.AnatomicalProxy[]; rel: experimental.FrameReliability | null; view: experimental.ViewEstimate | null; fps: number; latencyMs: number | null; history: LabFrame[]; labMs: number }
+interface LiveState { frame: LabFrame | null; proxies: AnatomicalProxy[]; rel: FrameReliability | null; view: ViewEstimate | null; fps: number; latencyMs: number | null; history: LabFrame[]; labMs: number }
 
 function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [exerciseId, setExerciseId] = useState("free");
-  const def = exerciseId === "free" ? null : experimental.getExercise(exerciseId);
+  const def = exerciseId === "free" ? null : getExercise(exerciseId);
   const required = useMemo(() => (def ? [...new Set(def.required("left").concat(def.required("right")))] : FREE.required), [def]);
   const requiredView = def?.view;
   const [overlay, setOverlay] = useState<OverlayOptions>(loadOverlay);
@@ -64,11 +64,11 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [verify, setVerify] = useState(() => !!savedOverrides().secondaryVerification);
   const switches = useMemo(() => resolveSwitches("experimental", savedOverrides()), [verify]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useMemo(() => ({ PoseSmoother: experimental.PoseSmoother, DisplaySmoother: switches.displaySmoothing ? experimental.DisplaySmoother : null, choice: "experimental", switches, perCameraFrame: switches.cameraFrameScheduling, workerInference: switches.workerInference }), [switches]);
+  const engine = useMemo(() => ({ PoseSmoother: PoseSmoother, DisplaySmoother: switches.displaySmoothing ? DisplaySmoother : null, choice: "experimental", switches, perCameraFrame: switches.cameraFrameScheduling, workerInference: switches.workerInference }), [switches]);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const canvas3d = useRef<HTMLCanvasElement | null>(null);
   const view3d = useRef<View3D>({ ...DEFAULT_VIEW3D });
-  const viewTracker = useRef(new experimental.ViewTracker({ stable: true }));
+  const viewTracker = useRef(new ViewTracker({ stable: true }));
   const opts = useRef(overlay); opts.current = { ...overlay, mirror: facing === "user" };
   const req = useRef({ required, requiredView }); req.current = { required, requiredView };
   const t0 = useRef(performance.now());
@@ -105,7 +105,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   // Panels refresh at ~5 Hz; overlay and 3D are drawn every frame above.
   useEffect(() => { const id = window.setInterval(() => { setUi(latest.current); setSecondary(cam.secondarySummary()); }, 200); return () => clearInterval(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => cam.stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const start = () => { t0.current = performance.now(); viewTracker.current = new experimental.ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
+  const start = () => { t0.current = performance.now(); viewTracker.current = new ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
 
   const toggleVerify = () => {
     const next = !verify;
@@ -145,7 +145,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     const v = cam.videoRef.current;
     const id = `lab-${new Date().toISOString().replace(/[:.]/g, "-")}`;
     const meta: LabMeta = { format: LAB_FORMAT, id, createdAt: new Date().toISOString(), exercise: def?.id ?? null, mirrored: facing === "user", aspect: v && v.videoHeight ? v.videoWidth / v.videoHeight : 4 / 3,
-      engine: "experimental", switches: experimental && JSON.stringify(switches), appBuild: typeof __KYNEX_APP_BUILD__ === "string" ? __KYNEX_APP_BUILD__ : "unknown",
+      engine: "experimental", switches: JSON.stringify(switches), appBuild: typeof __KYNEX_APP_BUILD__ === "string" ? __KYNEX_APP_BUILD__ : "unknown",
       durationMs: r.frames.length ? r.frames.at(-1)!.t : 0, limitations: LIMITATIONS };
     const ok = await saveRecording({ meta, frames: r.frames, video, videoStartOffsetMs: r.videoStart !== null ? Math.round(r.videoStart - r.start) : 0 });
     setSaving(false);
@@ -205,7 +205,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
           <p className="eyebrow">Exercise context</p>
           <select className="w-full min-w-0 rounded-lg border border-line p-2" value={exerciseId} onChange={(e) => setExerciseId(e.target.value)} disabled={cam.status === "running"}>
             <option value="free">{FREE.label}</option>
-            {experimental.EXERCISES.map((e) => <option key={e.id} value={e.id}>{e.name.en} ({e.view} view)</option>)}
+            {EXERCISES.map((e) => <option key={e.id} value={e.id}>{e.name.en} ({e.view} view)</option>)}
           </select>
           <p className="text-xs text-ink-soft">Sets which joints must be observed and which camera view the measurement needs.</p>
         </section>
@@ -225,7 +225,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   );
 }
 
-function proxyChoice(proxies: experimental.AnatomicalProxy[], angles: string[]): string[] {
+function proxyChoice(proxies: AnatomicalProxy[], angles: string[]): string[] {
   const wanted = angles.map((a) => `${a.split(" ")[0]} ${a.split(" ")[1] === "knee" ? "knee flexion" : a.split(" ")[1] === "hip" ? "hip flexion" : a.split(" ")[1] === "elbow" ? "elbow flexion" : a.split(" ")[1] === "shoulder" ? "shoulder elevation proxy" : "ankle dorsiflexion proxy"}`);
   const names = proxies.map((p) => p.name);
   const pick = wanted.filter((w) => names.includes(w));
@@ -259,7 +259,7 @@ function OverlaySettings({ value, onChange }: { value: OverlayOptions; onChange:
   );
 }
 
-function ReliabilityPanel({ rel, view, latencyMs, labMs }: { rel: experimental.FrameReliability | null; view: experimental.ViewEstimate | null; latencyMs: number | null; labMs: number }) {
+function ReliabilityPanel({ rel, view, latencyMs, labMs }: { rel: FrameReliability | null; view: ViewEstimate | null; latencyMs: number | null; labMs: number }) {
   const row = (k: string, v: React.ReactNode, ok?: boolean) => <div className="flex justify-between gap-3 border-b border-line py-1 last:border-0"><span className="text-ink-soft">{k}</span><span className={ok === false ? "font-semibold text-amber-700" : "font-semibold"}>{v}</span></div>;
   return (
     <section className="card p-4 text-sm" data-testid="lab-reliability">
@@ -303,7 +303,7 @@ function VerificationPanel({ summary }: { summary: Record<string, unknown> | nul
   );
 }
 
-function ProxyTable({ proxies }: { proxies: experimental.AnatomicalProxy[] }) {
+function ProxyTable({ proxies }: { proxies: AnatomicalProxy[] }) {
   if (!proxies.length) return <p className="text-sm text-ink-soft">No pose yet.</p>;
   return (
     <table className="mt-1 w-full text-sm" data-testid="lab-proxies">
