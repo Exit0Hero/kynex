@@ -7,6 +7,23 @@ import { SEGMENTS } from "./draw.ts";
 
 export interface View3D { yaw: number; pitch: number; zoom: number }
 export const DEFAULT_VIEW3D: View3D = { yaw: -0.6, pitch: 0.25, zoom: 1 };
+/** P7.11: camera-relative presets (the model's world frame: x = image right, y down, z away from the camera). */
+export const VIEW_PRESETS: Record<"front" | "side" | "top" | "oblique", View3D> = { front: { yaw: 0, pitch: 0, zoom: 1 }, side: { yaw: Math.PI / 2, pitch: 0, zoom: 1 }, top: { yaw: 0, pitch: 1.2, zoom: 1 }, oblique: DEFAULT_VIEW3D };
+/** Smooth rotation state: eases toward a preset target and keeps a decaying spin after a drag. */
+export interface Motion3D { target: View3D | null; vyaw: number }
+/** Advance the view by one frame (dtMs): ease 20%/frame toward the target, or apply inertia (decays ~8%/frame). */
+export function stepView(v: View3D, m: Motion3D, dtMs = 16): View3D {
+  const f = Math.min(1, dtMs / 16);
+  if (m.target) {
+    const t = m.target, a = 1 - Math.pow(0.8, f);
+    let dy = t.yaw - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    const nv = { yaw: v.yaw + dy * a, pitch: v.pitch + (t.pitch - v.pitch) * a, zoom: v.zoom + (t.zoom - v.zoom) * a };
+    if (Math.abs(dy) < 0.002 && Math.abs(t.pitch - v.pitch) < 0.002) m.target = null;
+    return nv;
+  }
+  if (Math.abs(m.vyaw) > 0.0005) { const nv = { ...v, yaw: v.yaw + m.vyaw * f }; m.vyaw *= Math.pow(0.92, f); return nv; }
+  return v;
+}
 
 /** World point -> screen (x right, y down), rotated by yaw (about vertical) then pitch. Exported for tests. */
 export function project(p: number[], v: View3D, scale: number, cx: number, cy: number): { x: number; y: number; depth: number } {

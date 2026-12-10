@@ -52,8 +52,10 @@ export function drawOverlay(canvas: HTMLCanvasElement, vw: number, vh: number, i
   ctx.clearRect(0, 0, w, h);
   if (!img || !vw || !vh || !w || !h) return;
   const s = Math.min(w / vw, h / vh), dw = vw * s, dh = vh * s, ox = (w - dw) / 2, oy = (h - dh) / 2;
+  // P7.10: sizes follow the drawn video box (phone vs full screen), not a fixed pixel size.
+  const k = Math.max(0.6, Math.min(1.6, Math.min(dw, dh) / (420 * dpr))) * dpr;
   const at = (i: number) => { const p = img[i]; if (!p) return null; return { x: ox + (o.mirror ? 1 - p[0]! : p[0]!) * dw, y: oy + p[1]! * dh, seen: (p[2] ?? 0) >= VIS }; };
-  const lw = o.lineWidth * dpr;
+  const lw = o.lineWidth * k;
   ctx.lineCap = "round";
   if (o.segments) {
     ctx.strokeStyle = o.color; ctx.lineWidth = lw;
@@ -77,17 +79,19 @@ export function drawOverlay(canvas: HTMLCanvasElement, vw: number, vh: number, i
     const v = at(tri[1])!, a = at(tri[0])!, c = at(tri[2])!;
     const a1 = Math.atan2(a.y - v.y, a.x - v.x), a2 = Math.atan2(c.y - v.y, c.x - v.x);
     let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = lw * 0.8; ctx.beginPath(); ctx.arc(v.x, v.y, 26 * dpr, a1, a1 + d, d < 0); ctx.stroke();
+    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = lw * 0.8; ctx.beginPath(); ctx.arc(v.x, v.y, 20 * k, a1, a1 + d, d < 0); ctx.stroke();
     const joint = name.split(" ")[1];
     const shown = joint === "knee" || joint === "hip" || joint === "elbow" ? 180 - deg : deg;
-    const label = `${joint === "shoulder" ? "elev" : joint === "ankle" ? "" : "flex "}${Math.round(shown)}° 2D`.trim();
-    ctx.font = `600 ${13 * dpr}px system-ui, sans-serif`;
-    const tw = ctx.measureText(label).width;
+    // P7.10: compact label "94°" with a small "2D" tag (picture-plane value); flexion vs elevation in the legend/panel.
+    const label = `${Math.round(shown)}°`;
+    ctx.font = `600 ${13 * k}px system-ui, sans-serif`;
+    const tw = ctx.measureText(label).width + 16 * k;
     // Stagger labels that would overlap an earlier one (e.g. both knees close together).
     let ly = v.y;
-    while (placed.some((q) => Math.abs(q.x - v.x) < tw + 16 * dpr && Math.abs(q.y - ly) < 22 * dpr)) ly += 24 * dpr;
+    while (placed.some((q) => Math.abs(q.x - v.x) < tw + 16 * k && Math.abs(q.y - ly) < 22 * k)) ly += 24 * k;
     placed.push({ x: v.x, y: ly });
-    ctx.fillStyle = "rgba(10,20,30,0.75)"; ctx.fillRect(v.x + 30 * dpr, ly - 11 * dpr, tw + 10 * dpr, 20 * dpr);
-    ctx.fillStyle = "#ffd166"; ctx.fillText(label, v.x + 35 * dpr, ly + 4 * dpr);
+    ctx.fillStyle = "rgba(10,20,30,0.75)"; ctx.fillRect(v.x + 26 * k, ly - 11 * k, tw + 8 * k, 20 * k);
+    ctx.fillStyle = "#ffd166"; ctx.fillText(label, v.x + 30 * k, ly + 4 * k);
+    ctx.font = `600 ${8 * k}px system-ui, sans-serif`; ctx.fillStyle = "rgba(255,209,102,0.8)"; ctx.fillText("2D", v.x + 30 * k + tw - 15 * k, ly + 4 * k);
   }
 }

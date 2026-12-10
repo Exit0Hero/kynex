@@ -16,6 +16,9 @@ const kind = q.get("kind") ?? "hand";
 const useRoi = q.get("roi") === "pose";
 const primary = q.get("primary") !== "0";
 const concurrent = q.get("concurrent") === "1";
+/** Phase 7: track=1 uses the worker's VIDEO-mode hand instance (full frame); resize=<px> scales the long side down. */
+const track = q.get("track") === "1";
+const resize = Number(q.get("resize") ?? 0);
 const fps = Number(q.get("fps") ?? (set === "squats" ? 5 : set.startsWith("asl") ? 5 : 30));
 const STILLS = ["hands.jpg", "portrait.jpg", "pose.jpg"];
 const log = (s: string) => { document.getElementById("log")!.textContent += `\n${s}`; };
@@ -47,7 +50,7 @@ async function main() {
     }
     const kinds = kind === "both" ? (["mp-hand", "mp-face"] as const) : kind === "hand" ? (["mp-hand"] as const) : kind === "face" ? (["mp-face"] as const) : ([] as const);
     for (const k of kinds) {
-      const r = await call({ type: "load", kind: k, base: location.origin, delegate: "CPU" }, k);
+      const r = await call({ type: "load", kind: k, base: location.origin, delegate: (q.get("delegate") ?? "CPU") as "CPU" | "GPU" }, k);
       if (r.type !== "loaded") throw new Error(`${k}: ${"message" in r ? r.message : r.type}`);
       out.loadMs[k] = r.ms;
     }
@@ -72,10 +75,11 @@ async function main() {
           ? (k === "mp-hand" ? (["left", "right"] as const).map((s) => extended.handRoi(pf as never, s, W, H)).filter((x): x is extended.Roi => !!x) : [extended.faceRoi(pf as never, W, H)])
           : [null];
         const use = rois.length ? rois : [null];
-        const images = await Promise.all(use.map((r) => createImageBitmap(bmp, r?.x ?? 0, r?.y ?? 0, r?.width ?? W, r?.height ?? H)));
+        const sc = !use[0] && resize && Math.max(W, H) > resize ? resize / Math.max(W, H) : 1;
+        const images = await Promise.all(use.map((r) => (r || sc === 1 ? createImageBitmap(bmp, r?.x ?? 0, r?.y ?? 0, r?.width ?? W, r?.height ?? H) : createImageBitmap(bmp, { resizeWidth: Math.round(W * sc), resizeHeight: Math.round(H * sc) }))));
         const id = nextId++;
         busy[k] = true;
-        const job = call({ type: "infer", id, kind: k, images, numHands: use[0] ? 1 : 2 }, id, images).then((m) => {
+        const job = call({ type: "infer", id, kind: k, images, numHands: use[0] ? 1 : Number(q.get("nh") ?? 2), ...(track && k === "mp-hand" && !use[0] ? { track: true, ts: Math.round(i * (1000 / fps)) + 1 } : {}) }, id, images).then((m) => {
           busy[k] = false;
           if (m.type !== "result") { fo.regional.push({ kind: k, inferMs: NaN, rois: use }); return; }
           const px = (a: Float32Array, roi: extended.Roi | null): Px[] => { const o: Px[] = []; for (let j = 0; j < a.length; j += 3) { const p = roi ? extended.cropToFrame({ x: a[j]!, y: a[j + 1]!, z: a[j + 2]! }, roi, W, H) : { x: a[j]!, y: a[j + 1]!, z: a[j + 2]! }; o.push([p.x * W, p.y * H, p.z ?? 0]); } return o; };

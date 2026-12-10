@@ -83,7 +83,8 @@ export const SOURCE_COLOR: Record<SourceCode, string> = { "mp-pose": "#33c48d", 
 export function drawExtended(ctx: Ctx2D, pts: readonly DecodedPoint[], geom: { ox: number; oy: number; dw: number; dh: number; mirror: boolean; dpr: number }, show: ReadonlySet<RegionClass>): number {
   const P = (p: DecodedPoint) => ({ x: geom.ox + (geom.mirror ? 1 - p.x : p.x) * geom.dw, y: geom.oy + p.y * geom.dh });
   const byId = new Map(pts.map((p) => [p.id, p]));
-  const d = geom.dpr;
+  // P7.10: sizes follow the drawn video box.
+  const d = geom.dpr * Math.max(0.6, Math.min(1.6, Math.min(geom.dw, geom.dh) / (420 * geom.dpr)));
   let drawn = 0;
   ctx.save();
   // Hand bones.
@@ -103,6 +104,8 @@ export function drawExtended(ctx: Ctx2D, pts: readonly DecodedPoint[], geom: { o
     if (p.kind === "detected") {
       ctx.fillStyle = SOURCE_COLOR[p.source]; ctx.globalAlpha = p.ageMs > 150 ? 0.55 : 1;
       ctx.beginPath(); ctx.arc(x, y, (p.region === "hand" || p.region === "face" ? 2.2 : 3.2) * d, 0, Math.PI * 2); ctx.fill();
+      // A thin dark outline keeps detected points visible on light skin and backgrounds.
+      ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 0.8 * d; ctx.setLineDash([]); ctx.stroke();
       ctx.globalAlpha = 1;
     } else if (p.kind === "derived") {
       ctx.strokeStyle = SOURCE_COLOR.derived; ctx.lineWidth = 1.8 * d; ctx.setLineDash([]);

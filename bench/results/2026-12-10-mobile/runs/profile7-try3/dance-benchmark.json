@@ -1,0 +1,235 @@
+{
+ "input": "dance",
+ "wallS": 69.768,
+ "errors": [],
+ "format": "kynex-lab-benchmark/1",
+ "tests": [
+  {
+   "id": "primary-only",
+   "label": "Primary only (core)",
+   "mode": "core",
+   "verification": false,
+   "recording": false,
+   "durationS": 25.2,
+   "fps": 12.6,
+   "fpsP10": 10.3,
+   "primaryInferMs": {
+    "med": 63.7,
+    "p90": 71,
+    "p95": 73.9,
+    "p99": 88.3,
+    "n": 315
+   },
+   "verifyMs": {
+    "med": 0,
+    "p90": 0,
+    "p95": 0,
+    "p99": 0.1,
+    "n": 315
+   },
+   "captureToRenderMs": {
+    "med": 78.4,
+    "p90": 95.3,
+    "p95": 99.2,
+    "p99": 107.9,
+    "n": 315
+   },
+   "inferStartToRenderMs": {
+    "med": 64.5,
+    "p90": 72.1,
+    "p95": 75,
+    "p99": 89.1,
+    "n": 315
+   },
+   "cameraFrameGapMs": {
+    "med": 67.8,
+    "p90": 102,
+    "p95": 102.8,
+    "p99": 106.4,
+    "n": 315
+   },
+   "labOnFrameMs": {
+    "med": 0.7,
+    "p90": 0.9,
+    "p95": 1.2,
+    "p99": 2.6,
+    "n": 315
+   },
+   "fusionMs": {
+    "med": 0.1,
+    "p90": 0.2,
+    "p95": 0.3,
+    "p99": 0.3,
+    "n": 315
+   },
+   "overlayMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.3,
+    "p99": 0.7,
+    "n": 315
+   },
+   "draw3dMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.3,
+    "p99": 0.3,
+    "n": 315
+   },
+   "recordPushMs": null,
+   "uiRenderMs": {
+    "med": 4.9,
+    "p90": 5.9,
+    "p95": 6.5,
+    "p99": 8.7,
+    "n": 164
+   },
+   "handInferMs": null,
+   "handAgeAtUseMs": null,
+   "handQueueMs": null,
+   "faceInferMs": null,
+   "faceAgeAtUseMs": null,
+   "availability": {
+    "frames": 315,
+    "measurementAvailable": 0.978
+   },
+   "longTasks": {
+    "n": 315,
+    "totalMs": 21468,
+    "maxMs": 99
+   },
+   "heapStartMB": 36.2,
+   "heapEndMB": 53.4,
+   "heapTrendMBperMin": null
+  },
+  {
+   "id": "extended",
+   "label": "Extended tracking",
+   "mode": "extended",
+   "verification": false,
+   "recording": false,
+   "durationS": 25,
+   "fps": 12.9,
+   "fpsP10": 10.2,
+   "primaryInferMs": {
+    "med": 59.8,
+    "p90": 71.1,
+    "p95": 82.7,
+    "p99": 95.3,
+    "n": 320
+   },
+   "verifyMs": {
+    "med": 0,
+    "p90": 0,
+    "p95": 0,
+    "p99": 0,
+    "n": 320
+   },
+   "captureToRenderMs": {
+    "med": 78.4,
+    "p90": 97.9,
+    "p95": 106,
+    "p99": 123.6,
+    "n": 320
+   },
+   "inferStartToRenderMs": {
+    "med": 61.9,
+    "p90": 72.9,
+    "p95": 85.2,
+    "p99": 96.4,
+    "n": 320
+   },
+   "cameraFrameGapMs": {
+    "med": 67.5,
+    "p90": 101.5,
+    "p95": 102.4,
+    "p99": 132.3,
+    "n": 320
+   },
+   "labOnFrameMs": {
+    "med": 1,
+    "p90": 3.7,
+    "p95": 4,
+    "p99": 6,
+    "n": 320
+   },
+   "fusionMs": {
+    "med": 0.4,
+    "p90": 2.9,
+    "p95": 3.4,
+    "p99": 5.4,
+    "n": 320
+   },
+   "overlayMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.3,
+    "p99": 0.7,
+    "n": 320
+   },
+   "draw3dMs": {
+    "med": 0.2,
+    "p90": 0.2,
+    "p95": 0.3,
+    "p99": 0.4,
+    "n": 320
+   },
+   "recordPushMs": null,
+   "uiRenderMs": {
+    "med": 5.1,
+    "p90": 6.7,
+    "p95": 8.8,
+    "p99": 9.8,
+    "n": 156
+   },
+   "handInferMs": {
+    "med": 135.4,
+    "p90": 199.9,
+    "p95": 228.6,
+    "p99": 301.5,
+    "n": 38
+   },
+   "handAgeAtUseMs": null,
+   "handQueueMs": {
+    "med": 36.7,
+    "p90": 71.7,
+    "p95": 80,
+    "p99": 117.1,
+    "n": 38
+   },
+   "faceInferMs": {
+    "med": 26.9,
+    "p90": 36.5,
+    "p95": 39.9,
+    "p99": 48,
+    "n": 79
+   },
+   "faceAgeAtUseMs": {
+    "med": 262.5,
+    "p90": 398.9,
+    "p95": 437.8,
+    "p99": 481.2,
+    "n": 88
+   },
+   "availability": {
+    "frames": 320,
+    "measurementAvailable": 0.972,
+    "handDetected": 0.706,
+    "handAttached": 0.634,
+    "handObserved": 0,
+    "handStale": 0.556,
+    "faceDetected": 0.956,
+    "faceObserved": 0.275
+   },
+   "longTasks": {
+    "n": 319,
+    "totalMs": 21553,
+    "maxMs": 119
+   },
+   "heapStartMB": 55.3,
+   "heapEndMB": 53.6,
+   "heapTrendMBperMin": null
+  }
+ ],
+ "stopped": false
+}

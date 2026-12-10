@@ -1,8 +1,28 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { defineConfig } from "vite";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { defineConfig, type Plugin } from "vite";
+
+/**
+ * Phase 7 (P7.16): public/ is copied into dist/ wholesale, including git-ignored local development folders
+ * (public/zz-*: development frames, reference outputs). Remove them from every build; scripts/check-dist.mjs then
+ * fails the build if anything development-only, secret-like or unlicensed remains.
+ */
+const BENCH_ONLY = ["models/pose_landmarker_lite.task", ...["detector", "full", "heavy"].flatMap((k) => [`models/secondary/blazepose-${k}.json`, `models/secondary/blazepose-${k}.bin`])];
+function excludeDevelopmentPublic(): Plugin {
+  return {
+    name: "kynex-exclude-dev-public",
+    apply: "build",
+    closeBundle() {
+      const dist = join(__dirname, "dist");
+      try { for (const n of readdirSync(dist)) if (n.startsWith("zz-")) rmSync(join(dist, n), { recursive: true, force: true }); } catch { /* no dist */ }
+      // Benchmark-only model fixtures (scripts/secondary-assets.mjs --bench) are not part of the app.
+      for (const f of BENCH_ONLY) rmSync(join(dist, f), { force: true });
+    },
+  };
+}
 
 // Phase 1.8: every saved result records which build and which motion engine version produced it.
 // Versions come from git at build time; "-dirty" marks uncommitted changes; "unknown" if git isn't available.
@@ -21,7 +41,7 @@ const engineVersion = (dir: string) => {
 const appBuild = `${git("rev-parse --short HEAD") || "unknown"}${dirty("../..")} ${git("rev-parse --abbrev-ref HEAD") || "?"} ${new Date().toISOString().slice(0, 16)}Z`;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), excludeDevelopmentPublic()],
   define: {
     __KYNEX_APP_BUILD__: JSON.stringify(appBuild),
     __KYNEX_ENGINE_VERSION_ORIGINAL__: JSON.stringify(engineVersion("motion")),

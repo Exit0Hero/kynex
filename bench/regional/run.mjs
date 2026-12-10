@@ -15,7 +15,7 @@ mkdirSync(out, { recursive: true });
 const rss = () => { try { const rows = execSync("ps -eo pid=,ppid=,rss=").toString().trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number)); const tree = new Set([process.pid]); let g = true; while (g) { g = false; for (const [p, pp] of rows) if (tree.has(pp) && !tree.has(p)) { tree.add(p); g = true; } } return rows.filter(([p]) => tree.has(p) && p !== process.pid).reduce((a, [, , r]) => a + r, 0) / 1024; } catch { return NaN; } };
 for (const r of runs) {
   const [name, query] = r.split(/:(.*)/s);
-  const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: true, args: ["--enable-precise-memory-info", "--disable-gpu"] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: true, args: ["--enable-precise-memory-info", ...(process.env.GPU === "1" ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] : ["--disable-gpu"])] });
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));

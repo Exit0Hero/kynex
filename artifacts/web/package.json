@@ -5,11 +5,12 @@
   "description": "The screens: patient app, clinic dashboard and calibration lab in one installable web app. Holds no business rules; everything goes through the API.",
   "type": "module",
   "scripts": {
-    "build": "node scripts/pose-assets.mjs && vite build",
+    "build": "node scripts/pose-assets.mjs && vite build && node scripts/check-dist.mjs",
     "pose-assets": "node scripts/pose-assets.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
-    "secondary-assets": "node scripts/secondary-assets.mjs"
+    "secondary-assets": "node scripts/secondary-assets.mjs",
+    "check-dist": "node scripts/check-dist.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

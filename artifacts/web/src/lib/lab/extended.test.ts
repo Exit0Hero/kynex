@@ -110,11 +110,11 @@ function fakeWorker() {
 const fakeBitmap = () => ({ close() {} }) as unknown as ImageBitmap;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-test("regional engine: loads on mode change, dispatches crops, maps results to the full frame, attaches to this person", async () => {
+test("regional engine: loads on mode change, dispatches crops (small hands, full-body view), maps results to the full frame, attaches to this person", async () => {
   const w = fakeWorker();
   const grabbed: extended.Roi[] = [];
   const eng = new RegionalEngine(() => w.transport, { base: "", grab: async (_s, r) => { grabbed.push(r); return fakeBitmap(); }, heapMB: () => null });
-  eng.setMode("hands", 0);
+  eng.setMode("upper", 0);
   assert.deepEqual(w.sent.map((m) => `${m.type}:${"kind" in m ? m.kind : ""}`), ["load:mp-hand"]);
   w.reply({ type: "loaded", kind: "mp-hand", ms: 12 });
   const p = pose(100);
@@ -141,32 +141,49 @@ test("regional engine: loads on mode change, dispatches crops, maps results to t
 
 test("regional engine: stale results expire, a crashed worker fails in-flight work, repeated failures disable, end() cleans up", async () => {
   const w = fakeWorker();
-  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, scheduler: { maxConsecutiveFailures: 2 }, graph: { maxAgeMs: { "mp-hand": 300 } } });
+  // Deterministic clock on the test's own timeline. Without it the engine timed worker replies (and the requests it
+  // pipelines from them) with the real process clock: once the process had run > ~0.6 s (Windows start-up), the
+  // pipelined request was stamped "after" the synthetic frames below, the interval rule blocked new requests and the
+  // test's errors went to a request no longer tracked, so the model stayed "ready". The app uses one clock throughout.
+  let clk = 0;
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, clock: () => clk, scheduler: { maxConsecutiveFailures: 2 }, graph: { maxAgeMs: { "mp-hand": 300 } } });
   eng.setMode("hands", 0);
   w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
   const p = pose(0);
   eng.onPrimaryFrame(p, {} as CanvasImageSource, 640, 480, 0); await flush();
   const first = w.sent.find((m) => m.type === "infer") as Extract<ToRegional, { type: "infer" }>;
+  clk = 30; // the result arrives 30 ms later
   w.reply({ type: "result", id: first.id, kind: "mp-hand", inferMs: 20, perImage: [{ hands: [{ image: new Float32Array(handAt(p.image[15]!.x, p.image[15]!.y).flatMap((q) => [q.x, q.y, 0])), world: null, handedness: "Left", score: 0.9 }] }] });
   // No new result for 400 ms: the old one is not shown as current.
+  clk = 400;
   const later = eng.onPrimaryFrame({ ...p, t: 400 }, null, 640, 480, 400);
   assert.equal(later.points.get("hand.left_index_tip")!.status, "stale");
   // Worker crash while a request is in flight.
+  clk = 500;
   eng.onPrimaryFrame({ ...p, t: 500 }, {} as CanvasImageSource, 640, 480, 500); await flush();
   w.fail("boom");
   assert.equal(eng.scheduler.status["mp-hand"].state, "failed");
   assert.match(eng.scheduler.status["mp-hand"].reason!, /worker failed: boom/);
   assert.equal(w.terminated, 1, "dead worker released");
   // Retry recreates the worker and reloads; two inference errors in a row disable the model (core continues).
+  clk = 600;
   eng.retry("mp-hand", 600);
   assert.ok(w.sent.filter((m) => m.type === "load").length >= 2);
   w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
-  for (const t of [700, 1000]) {
+  let lastId = -1;
+  for (const [i, t] of [700, 1000].entries()) {
+    clk = t;
     eng.onPrimaryFrame({ ...p, t }, {} as CanvasImageSource, 640, 480, t); await flush();
     const inf = w.sent.filter((m) => m.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
+    // Each error must answer a request that is actually outstanding (a reply to an unknown id is ignored by design).
+    assert.ok(inf.id > lastId, `frame ${t} dispatched a new request`); lastId = inf.id;
+    assert.equal(eng.scheduler.status["mp-hand"].inFlight, true, `request for frame ${t} in flight`);
+    clk = t + 40;
     w.reply({ type: "error", id: inf.id, kind: "mp-hand", message: "bad frame" });
+    assert.equal(eng.scheduler.status["mp-hand"].consecutiveFailures, i + 1, "each error counted once");
   }
   assert.equal(eng.scheduler.status["mp-hand"].state, "disabled");
+  clk = 1300;
   const s = eng.onPrimaryFrame({ ...p, t: 1300 }, {} as CanvasImageSource, 640, 480, 1300);
   assert.equal(s.points.get("body.left_knee")!.available, true, "core body tracking unaffected");
   eng.end();
@@ -194,18 +211,141 @@ test("experimental account restriction: /lab is registered only for test-account
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(page), "the Lab page uploads nothing");
 });
 
-test("regional engine: after 3 empty crop passes the full frame is tried once (at most every 2 s)", async () => {
+test("hands mode: full-frame VIDEO tracker, downscaled, monotonic timestamps; one stable hand turns palm search off; a lost hand turns it back on", async () => {
+  const w = fakeWorker();
+  const sizes: ({ w: number; h: number } | undefined)[] = [];
+  const logs: string[] = [];
+  let clock = 0;
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async (_s, _r, resize) => { sizes.push(resize); return fakeBitmap(); }, heapMB: () => null, log: (a, d) => logs.push(`${a}: ${d}`), clock: () => clock });
+  eng.setMode("hands", 0); w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  const p = { ...pose(0), image: pose(0).image.map((q, i) => (i === 15 || i === 16 ? { ...q, visibility: 0.3 } : q)) }; // close-up: wrists unreliable
+  const one = new Float32Array(handAt(0.5, 0.5).flatMap((q) => [q.x, q.y, 0]));
+  let lastTs = -1, answered = 0;
+  for (let k = 0; k < 40; k++) {
+    clock = 100 + k * 100;
+    eng.onPrimaryFrame({ ...p, t: clock }, {} as CanvasImageSource, 1280, 960, clock, 60); await flush();
+    const open = (w.sent.filter((x) => x.type === "infer") as Extract<ToRegional, { type: "infer" }>[]).slice(answered);
+    for (const m of open) {
+      answered++;
+      assert.equal(m.track, true); assert.equal(m.images.length, 1);
+      assert.ok(m.ts! > lastTs, "strictly increasing timestamps"); lastTs = m.ts!;
+      // 0-2.4 s: one hand found; 2.5-2.9 s: nothing; then one hand again.
+      const found = k < 25 || k > 32; // 0-2.4 s one hand; 2.5-3.2 s none (> 500 ms); then one hand again
+      clock += 30;
+      w.reply({ type: "result", id: m.id, kind: "mp-hand", inferMs: 28, perImage: [{ hands: found ? [{ image: one, world: null, handedness: "Left", score: 0.9 }] : [] }] });
+      await flush();
+    }
+  }
+  assert.deepEqual(sizes.find(Boolean), { w: 640, h: 480 }, "1280x960 scaled to a 640 long side");
+  assert.equal(eng.handStrategy, "track");
+  assert.ok(logs.some((l) => l.includes("1 hand")), logs.join(" | "));
+  assert.ok(logs.some((l) => l.includes("2 hands (hand lost")), logs.join(" | "));
+  const infers = w.sent.filter((x) => x.type === "infer") as Extract<ToRegional, { type: "infer" }>[];
+  assert.ok(infers.some((m) => m.numHands === 1) && infers.at(-1)!.numHands !== undefined);
+});
+
+test("hand strategy: crops for small hands in a full-body view, full-frame tracker for big hands or no visible forearm", () => {
+  const eng = new RegionalEngine(() => fakeWorker().transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
+  eng.setMode("extended", 0);
+  const p = pose(0);
+  assert.equal(eng.chooseHandStrategy(p, 640, 480), "crops"); // forearm ~62 px: hand ~9% of the long side
+  const big = { ...p, image: p.image.map((q, i) => (i === 13 ? { ...q, y: 0.2 } : q)) }; // forearm 0.35 of the height
+  assert.equal(eng.chooseHandStrategy(big, 640, 480), "track");
+  const noArms = { ...p, image: p.image.map((q, i) => ([13, 14, 15, 16].includes(i) ? { ...q, visibility: 0.1 } : q)) };
+  assert.equal(eng.chooseHandStrategy(noArms, 640, 480), "track");
+  eng.setMode("hands", 10);
+  assert.equal(eng.chooseHandStrategy(p, 640, 480), "track");
+});
+
+test("regional delegate 'auto': a slow GPU is measured then replaced by CPU; GPU load failure and lost context fall back to CPU", async () => {
+  const w = fakeWorker();
+  const logs: string[] = [];
+  let clock = 0;
+  const eng = new RegionalEngine(() => w.transport, { base: "", delegate: "auto", grab: async () => fakeBitmap(), heapMB: () => null, log: (a, d) => logs.push(`${a}: ${d}`), clock: () => clock });
+  eng.setMode("hands", 0);
+  assert.equal((w.sent[0] as Extract<ToRegional, { type: "load" }>).delegate, "GPU");
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  const p = { ...pose(0), image: pose(0).image.map((q, i) => (i === 15 || i === 16 ? { ...q, visibility: 0.3 } : q)) };
+  const run = async (n: number, ms: number) => { for (let i = 0; i < n; i++) { clock += 200; eng.onPrimaryFrame({ ...p, t: clock }, {} as CanvasImageSource, 640, 480, clock, 60); await flush(); const m = w.sent.filter((x) => x.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }> | undefined; if (m && !(m as { done?: boolean }).done) { (m as { done?: boolean }).done = true; clock += 10; w.reply({ type: "result", id: m.id, kind: "mp-hand", inferMs: ms, perImage: [{ hands: [] }] }); await flush(); } } };
+  await run(12, 190); // software GPU: slow
+  assert.equal(eng.delegateOf["mp-hand"], "CPU");
+  const reload = w.sent.filter((x) => x.type === "load").at(-1) as Extract<ToRegional, { type: "load" }>;
+  assert.equal(reload.delegate, "CPU");
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  await run(14, 30);
+  assert.ok(logs.some((l) => /CPU kept \(CPU 30 ms vs GPU 190 ms\)/.test(l)), logs.join(" | "));
+  // GPU load failure -> CPU at once.
+  const w2 = fakeWorker();
+  const e2 = new RegionalEngine(() => w2.transport, { base: "", delegate: "GPU", grab: async () => fakeBitmap(), heapMB: () => null });
+  e2.setMode("hands", 0);
+  w2.reply({ type: "load-error", kind: "mp-hand", message: "WebGL unavailable" });
+  assert.equal(e2.delegateOf["mp-hand"], "CPU"); assert.equal((w2.sent.at(-1) as Extract<ToRegional, { type: "load" }>).delegate, "CPU");
+  // Lost GPU context during inference -> CPU reload, not a counted model failure.
+  const w3 = fakeWorker();
+  const e3 = new RegionalEngine(() => w3.transport, { base: "", delegate: "GPU", grab: async () => fakeBitmap(), heapMB: () => null });
+  e3.setMode("hands", 0); w3.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  e3.onPrimaryFrame({ ...p, t: 1000 }, {} as CanvasImageSource, 640, 480, 1000, 60); await flush();
+  const inf = w3.sent.filter((x) => x.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
+  w3.reply({ type: "error", id: inf.id, kind: "mp-hand", message: "WebGL context lost" });
+  assert.equal(e3.delegateOf["mp-hand"], "CPU"); assert.equal(e3.scheduler.status["mp-hand"].failures, 0);
+});
+
+test("regional models are not run when the pose says their result would be below the size rules", async () => {
+  const w = fakeWorker();
+  const logs: string[] = [];
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, log: (a, d) => logs.push(`${a}: ${d}`) });
+  eng.setMode("extended", 0); w.reply({ type: "loaded", kind: "mp-hand", ms: 5 }); w.reply({ type: "loaded", kind: "mp-face", ms: 5 });
+  const tiny = pose(100); // at 160x120 the forearm is ~16 px and the eyes ~5 px apart
+  eng.onPrimaryFrame(tiny, {} as CanvasImageSource, 160, 120, 100); await flush();
+  assert.equal(w.sent.filter((m) => m.type === "infer").length, 0, "nothing sent");
+  assert.ok(logs.some((l) => /mp-hand: too small/.test(l)) && logs.some((l) => /mp-face: too small/.test(l)));
+  eng.onPrimaryFrame({ ...tiny, t: 400 }, {} as CanvasImageSource, 1280, 960, 400); await flush();
+  assert.ok(w.sent.filter((m) => m.type === "infer").length >= 1, "resumes when large enough");
+  assert.equal(eng.chooseHandStrategy(tiny, 160, 120), "skip");
+});
+
+test("regional engine: camera restart reloads models lost to a worker crash, at most 3 times; other failures untouched", async () => {
   const w = fakeWorker();
   const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
-  eng.setMode("hands", 0); w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
-  const p = pose(0);
-  const sizes: number[] = [];
-  for (let i = 0; i < 6; i++) {
-    const t = 3000 + i * 300;
-    eng.onPrimaryFrame({ ...p, t }, {} as CanvasImageSource, 640, 480, t); await flush();
-    const m = w.sent.filter((x) => x.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
-    sizes.push(m.images.length);
-    w.reply({ type: "result", id: m.id, kind: "mp-hand", inferMs: 10, perImage: m.images.map(() => ({ hands: [] })) });
+  eng.setMode("hands", 0);
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  assert.deepEqual(eng.recoverAfterWorkerCrash(10), [], "nothing to recover");
+  for (let i = 1; i <= 4; i++) {
+    w.fail(`crash ${i}`);
+    assert.equal(eng.scheduler.status["mp-hand"].state, "failed");
+    const handLoads = () => w.sent.filter((m) => m.type === "load" && m.kind === "mp-hand").length;
+    const handLoadsBefore = handLoads();
+    const rec = eng.recoverAfterWorkerCrash(100 * i);
+    if (i <= 3) {
+      assert.ok(rec.includes("mp-hand"));
+      assert.equal(handLoads(), handLoadsBefore + 1, "hand model reloaded in a new worker");
+      w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+      assert.equal(eng.scheduler.status["mp-hand"].state, "ready");
+    } else {
+      assert.deepEqual(rec, [], "a worker that keeps crashing stays failed");
+      assert.match(eng.scheduler.status["mp-hand"].reason!, /worker failed: crash 4/);
+    }
   }
-  assert.deepEqual(sizes, [2, 2, 2, 1, 2, 2], "crops, crops, crops, one full-frame try, then crops again (2 s spacing)");
+  // A model LOAD failure is not a crash: not auto-retried.
+  const w2 = fakeWorker();
+  const e2 = new RegionalEngine(() => w2.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
+  e2.setMode("hands", 0);
+  w2.reply({ type: "load-error", kind: "mp-hand", message: "404" });
+  assert.equal(e2.scheduler.status["mp-hand"].state, "failed");
+  assert.deepEqual(e2.recoverAfterWorkerCrash(50), []);
+});
+
+test("regional engine: hands mode tracks and reports hands on frames where the pose model finds no body", async () => {
+  const w = fakeWorker();
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, clock: () => 0 });
+  eng.setMode("hands", 0);
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  eng.onPrimaryFrame(null, {} as CanvasImageSource, 640, 480, 0); await flush();
+  const inf = w.sent.find((m) => m.type === "infer") as Extract<ToRegional, { type: "infer" }> | undefined;
+  assert.ok(inf, "full-frame hand tracking is dispatched without a body");
+  w.reply({ type: "result", id: inf!.id, kind: "mp-hand", inferMs: 20, perImage: [{ hands: [{ image: new Float32Array(handAt(0.5, 0.5).flatMap((q) => [q.x, q.y, 0])), world: null, handedness: "Right", score: 0.95 }] }] });
+  const s = eng.onPrimaryFrame(null, {} as CanvasImageSource, 640, 480, 30);
+  const hand = [...s.points.values()].filter((p) => p.source === "mp-hand" && p.status === "observed");
+  assert.ok(hand.length >= 21, `hand points observed without a pose (got ${hand.length})`);
+  assert.equal([...s.points.values()].filter((p) => p.source === "mp-pose" && p.status === "observed").length, 0, "no pose points invented");
 });
