@@ -216,7 +216,9 @@ export class RegionalEngine {
     let skip = false;
     if (kind === "mp-hand") skip = this.chooseHandStrategy(pose, W, H) === "skip";
     else {
-      const a = pose?.image[2], b = pose?.image[5]; // pose eyes: the face model's eye-distance rule is 14 px
+      // Pose OUTER eye corners (3, 6): the same geometry as the face model's 14 px rule (face mesh 263 / 33). The eye
+      // centres sit ~1.4x closer and wrongly skipped faces that pass the rule (dance clip, first comparison run).
+      const a = pose?.image[3], b = pose?.image[6];
       skip = !!a && !!b && (a.visibility ?? 1) >= 0.5 && (b.visibility ?? 1) >= 0.5 && Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) < 0.8 * 14;
     }
     if (skip !== this.sizeSkip[kind]) { this.sizeSkip[kind] = skip; this.log("regional size", `${kind}: ${skip ? "too small in this view: inference paused" : "large enough: inference resumed"}`); }
