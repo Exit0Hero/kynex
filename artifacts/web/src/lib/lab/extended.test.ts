@@ -272,3 +272,17 @@ test("regional delegate 'auto': a slow GPU is measured then replaced by CPU; GPU
   w3.reply({ type: "error", id: inf.id, kind: "mp-hand", message: "WebGL context lost" });
   assert.equal(e3.delegateOf["mp-hand"], "CPU"); assert.equal(e3.scheduler.status["mp-hand"].failures, 0);
 });
+
+test("regional models are not run when the pose says their result would be below the size rules", async () => {
+  const w = fakeWorker();
+  const logs: string[] = [];
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, log: (a, d) => logs.push(`${a}: ${d}`) });
+  eng.setMode("extended", 0); w.reply({ type: "loaded", kind: "mp-hand", ms: 5 }); w.reply({ type: "loaded", kind: "mp-face", ms: 5 });
+  const tiny = pose(100); // at 160x120 the forearm is ~16 px and the eyes ~5 px apart
+  eng.onPrimaryFrame(tiny, {} as CanvasImageSource, 160, 120, 100); await flush();
+  assert.equal(w.sent.filter((m) => m.type === "infer").length, 0, "nothing sent");
+  assert.ok(logs.some((l) => /mp-hand: too small/.test(l)) && logs.some((l) => /mp-face: too small/.test(l)));
+  eng.onPrimaryFrame({ ...tiny, t: 400 }, {} as CanvasImageSource, 1280, 960, 400); await flush();
+  assert.ok(w.sent.filter((m) => m.type === "infer").length >= 1, "resumes when large enough");
+  assert.equal(eng.chooseHandStrategy(tiny, 160, 120), "skip");
+});

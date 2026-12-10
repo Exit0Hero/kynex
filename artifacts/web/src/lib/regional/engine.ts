@@ -163,10 +163,13 @@ export class RegionalEngine {
   }
 
   /** Which hand strategy fits this frame (see handStrategy). Exported behaviour is unit-tested. */
-  chooseHandStrategy(pose: PoseFrame | null, W: number, H: number): "track" | "crops" {
-    if (this.scheduler.mode === "hands") return "track";
+  chooseHandStrategy(pose: PoseFrame | null, W: number, H: number): "track" | "crops" | "skip" {
     const fore = (w: number, e: number) => { const a = pose?.image[w], b = pose?.image[e]; return a && b && (a.visibility ?? 1) >= 0.5 && (b.visibility ?? 1) >= 0.5 ? Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) : 0; };
     const f = Math.max(fore(15, 13), fore(16, 14));
+    // Phase 7: a hand the pose says is below the graph's size rule (~0.9 forearm < 0.8 x 40 px) would be suppressed
+    // anyway: skip the inference instead of spending the CPU (the dance clip: 70% of core fps before this rule).
+    if (f && 0.9 * f < 32) return "skip";
+    if (this.scheduler.mode === "hands") return "track";
     if (!f) return "track"; // no forearm visible: no crop anchor, a close-up is likely
     // A hand is ~0.9 forearm lengths; the full-frame palm detector needs it at >= ~12% of the frame's long side.
     return (0.9 * f) / Math.max(W, H) >= 0.12 ? "track" : "crops";
@@ -183,7 +186,7 @@ export class RegionalEngine {
     let rois: (extended.Roi | null)[] = [], numHands = 2, track = false;
     let resize: { w: number; h: number } | undefined;
     if (kind === "mp-hand") {
-      const strat = this.chooseHandStrategy(pose, W, H);
+      const strat = this.chooseHandStrategy(pose, W, H) as "track" | "crops";
       if (strat !== this.handStrategy) { this.handStrategy = strat; this.log("hand strategy", strat === "track" ? "full-frame tracker" : "crops around the wrists"); }
       if (strat === "track") {
         rois = [null]; track = true; numHands = this.trackHands;
@@ -205,6 +208,20 @@ export class RegionalEngine {
       },
       (err: unknown) => { this.pending.delete(id); this.scheduler.result(kind, this.o.clock(), false, undefined, `frame grab failed: ${String(err)}`); },
     );
+  }
+  /** Regional result predicted too small to use (size rules) from this frame's pose: skip, count, log once per change. */
+  sizeSkip: Record<RegionalKind, boolean> = { "mp-hand": false, "mp-face": false };
+  private tooSmall(kind: RegionalKind, pose: PoseFrame | null, W: number, H: number, _now: number): boolean {
+    if (!this.scheduler.wanted(kind)) return false;
+    let skip = false;
+    if (kind === "mp-hand") skip = this.chooseHandStrategy(pose, W, H) === "skip";
+    else {
+      const a = pose?.image[2], b = pose?.image[5]; // pose eyes: the face model's eye-distance rule is 14 px
+      skip = !!a && !!b && (a.visibility ?? 1) >= 0.5 && (b.visibility ?? 1) >= 0.5 && Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) < 0.8 * 14;
+    }
+    if (skip !== this.sizeSkip[kind]) { this.sizeSkip[kind] = skip; this.log("regional size", `${kind}: ${skip ? "too small in this view: inference paused" : "large enough: inference resumed"}`); }
+    if (skip) this.prof?.count(`${kind}.skip.tooSmall`);
+    return skip;
   }
   /** Reload a model on another delegate (keeps the scheduler state "loading" until the worker answers). */
   private switchDelegate(kind: RegionalKind, to: "CPU" | "GPU", why: string) {
@@ -235,7 +252,7 @@ export class RegionalEngine {
   /** Pipelining: when a result returns, send the next request right away if the scheduler allows (latest frame). */
   private pump(kind: RegionalKind, now: number) {
     const c = this.lastCtx;
-    if (!c) return;
+    if (!c || this.tooSmall(kind, c.pose, c.W, c.H, now)) return;
     const d = this.scheduler.decide(kind, now, c.pose?.t ?? now, this.o.heapMB());
     if (d.dispatch) { this.prof?.count(`${kind}.pipelined`); this.dispatch(kind, c.pose, c.source, c.W, c.H, now); }
   }
@@ -256,6 +273,7 @@ export class RegionalEngine {
     for (const [id, p] of this.pending) if (now - p.t > 5000) this.pending.delete(id);
     if (source && W > 0 && H > 0) {
       for (const kind of ["mp-hand", "mp-face"] as const) {
+        if (this.tooSmall(kind, pose, W, H, now)) continue;
         const d = this.scheduler.decide(kind, now, pose?.t ?? now, this.o.heapMB());
         if (d.dispatch) this.dispatch(kind, pose, source, W, H, now);
         else if (this.scheduler.wanted(kind)) this.prof?.count(`${kind}.skip.${d.why}`);
