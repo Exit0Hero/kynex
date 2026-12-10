@@ -122,7 +122,7 @@ test("regional engine: loads on mode change, dispatches crops, maps results to t
   await flush();
   const infer = w.sent.find((m) => m.type === "infer") as Extract<ToRegional, { type: "infer" }>;
   assert.ok(infer, "dispatched");
-  assert.equal(infer.images.length, 2, "one crop per visible wrist"); assert.equal(infer.numHands, 1);
+  assert.equal(infer.images.length, 2, "one crop per visible wrist"); assert.equal(infer.numHands, 2, "constant: changing it rebuilds the graph");
   assert.equal(grabbed.length, 2);
   // Model answer in CROP coordinates for the left-wrist crop: the wrist at the crop point that maps to the pose wrist.
   const roiL = grabbed[0]!;
@@ -194,16 +194,18 @@ test("experimental account restriction: /lab is registered only for test-account
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(page), "the Lab page uploads nothing");
 });
 
-test("regional engine: when pose-positioned crops find no hand, the next dispatch uses the full frame", async () => {
+test("regional engine: after 3 empty crop passes the full frame is tried once (at most every 2 s)", async () => {
   const w = fakeWorker();
   const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
   eng.setMode("hands", 0); w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
   const p = pose(0);
-  eng.onPrimaryFrame(p, {} as CanvasImageSource, 640, 480, 0); await flush();
-  const a = w.sent.filter((m) => m.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
-  assert.equal(a.images.length, 2);
-  w.reply({ type: "result", id: a.id, kind: "mp-hand", inferMs: 10, perImage: [{ hands: [] }, { hands: [] }] });
-  eng.onPrimaryFrame({ ...p, t: 300 }, {} as CanvasImageSource, 640, 480, 300); await flush();
-  const b = w.sent.filter((m) => m.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
-  assert.equal(b.images.length, 1); assert.equal(b.numHands, 2, "full frame, both hands");
+  const sizes: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const t = 3000 + i * 300;
+    eng.onPrimaryFrame({ ...p, t }, {} as CanvasImageSource, 640, 480, t); await flush();
+    const m = w.sent.filter((x) => x.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
+    sizes.push(m.images.length);
+    w.reply({ type: "result", id: m.id, kind: "mp-hand", inferMs: 10, perImage: m.images.map(() => ({ hands: [] })) });
+  }
+  assert.deepEqual(sizes, [2, 2, 2, 1, 2, 2], "crops, crops, crops, one full-frame try, then crops again (2 s spacing)");
 });

@@ -43,8 +43,9 @@ export class RegionalEngine {
   private lastHouse = -Infinity;
   /** Recent primary poses with the time they were received, so late regional results attach to the right pose. */
   private poses: { t: number; pose: PoseFrame }[] = [];
-  /** The last hand dispatch used pose-positioned crops and found no hand: try the full frame next time. */
-  private handCropMissed = false;
+  /** Consecutive pose-positioned hand dispatches that found nothing, and when the full frame was last tried. */
+  private handCropMisses = 0;
+  private lastFullFrameTry = -Infinity;
   hands: extended.HandInput | null = null;
   face: extended.FaceInput | null = null;
   last: extended.GraphSnapshot | null = null;
@@ -108,7 +109,7 @@ export class RegionalEngine {
           hands.push({ image: img, world: h.world ? unpack(h.world) : null, handedness: h.handedness, score: h.score });
         }
       });
-      this.handCropMissed = !hands.length && p.rois.some((r) => r !== null);
+      if (p.rois.some((r) => r !== null)) this.handCropMisses = hands.length ? 0 : this.handCropMisses + 1;
       this.hands = { t: p.t, hands, mirrored: false };
     } else {
       const r = m.perImage[0]?.face;
@@ -122,8 +123,11 @@ export class RegionalEngine {
     if (kind === "mp-hand") {
       const r = pose ? (["left", "right"] as const).map((s) => extended.handRoi(pose, s, W, H)).filter((x): x is extended.Roi => !!x) : [];
       // Crops around this person's wrists (one hand each); full frame only when no wrist is visible (hand close-up).
-      // After crops found nothing, the next dispatch looks at the whole frame (close-ups, misplaced wrists).
-      if (r.length && !this.handCropMissed) { rois = r; numHands = 1; } else rois = [null];
+      // After 3 empty crop passes in a row, look at the whole frame once (close-ups, misplaced wrists), at most every
+      // 2 s. numHands stays 2 throughout: changing it rebuilds the model's graph (measured cost on the dance clip).
+      const tryFull = r.length && this.handCropMisses >= 3 && now - this.lastFullFrameTry > 2000;
+      if (r.length && !tryFull) rois = r; else { rois = [null]; if (tryFull) this.lastFullFrameTry = now; }
+      numHands = 2;
     } else rois = [pose ? extended.faceRoi(pose, W, H) : null];
     const id = this.nextId++;
     this.pending.set(id, { kind, t: now, rois, W, H });
