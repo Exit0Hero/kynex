@@ -22,6 +22,8 @@ export interface RegionalEngineOptions {
   graph?: extended.GraphOptions;
   grab?: Grab;
   heapMB?: () => number | null;
+  /** Phase 7 profiling sink (Movement Lab profiler); optional. */
+  profiler?: { add(stage: string, ms: number): void; count(name: string, by?: number): void };
 }
 export interface ModelInfo { kind: RegionalKind; state: extended.ModelState; reason?: string; loadMs: number | null; dispatches: number; results: number; failures: number; timeouts: number; skippedStale: number; inferMedMs: number | null; intervalMs: number | null; lastResultAgeMs: number | null }
 
@@ -33,9 +35,10 @@ export class RegionalEngine {
   readonly scheduler: extended.RegionalScheduler;
   readonly graph: extended.AnatomyGraph;
   private transport: RegionalTransport | null = null;
-  private readonly o: Required<Omit<RegionalEngineOptions, "scheduler" | "graph">>;
+  private readonly o: Required<Omit<RegionalEngineOptions, "scheduler" | "graph" | "profiler">>;
+  private readonly prof: RegionalEngineOptions["profiler"] | null;
   private nextId = 1;
-  private pending = new Map<number, { kind: RegionalKind; t: number; rois: (extended.Roi | null)[]; W: number; H: number }>();
+  private pending = new Map<number, { kind: RegionalKind; t: number; rois: (extended.Roi | null)[]; W: number; H: number; postedAt?: number }>();
   private loadMs: Partial<Record<RegionalKind, number>> = {};
   private gaps: number[] = [];
   private lastFrame = -Infinity;
@@ -55,6 +58,7 @@ export class RegionalEngine {
   constructor(makeTransport: () => RegionalTransport, opts: RegionalEngineOptions = {}) {
     this.makeTransport = makeTransport;
     this.o = { base: opts.base ?? (typeof location !== "undefined" ? location.origin : ""), delegate: opts.delegate ?? "CPU", grab: opts.grab ?? defaultGrab, heapMB: opts.heapMB ?? (() => { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? m.usedJSHeapSize / 1048576 : null; }) };
+    this.prof = opts.profiler ?? null;
     this.scheduler = new extended.RegionalScheduler(opts.scheduler);
     this.graph = new extended.AnatomyGraph(opts.graph);
   }
@@ -98,8 +102,13 @@ export class RegionalEngine {
     const p = this.pending.get(m.id);
     if (!p) return; // timed out already
     this.pending.delete(m.id);
-    if (m.type === "error") { this.scheduler.result(m.kind, now, false, undefined, m.message); return; }
+    if (m.type === "error") { this.scheduler.result(m.kind, now, false, undefined, m.message); this.prof?.count(`${m.kind}.errors`); return; }
     this.scheduler.result(m.kind, now, true, m.inferMs);
+    if (this.prof) {
+      this.prof.add(`${m.kind}.inferMs`, m.inferMs);
+      if (p.postedAt !== undefined) this.prof.add(`${m.kind}.messageQueueMs`, Math.max(0, now - p.postedAt - m.inferMs));
+      this.prof.add(`${m.kind}.ageOnArrivalMs`, now - p.t);
+    }
     if (m.kind === "mp-hand") {
       const hands: extended.HandDetection[] = [];
       m.perImage.forEach((r, i) => {
@@ -132,7 +141,11 @@ export class RegionalEngine {
     const id = this.nextId++;
     this.pending.set(id, { kind, t: now, rois, W, H });
     void Promise.all(rois.map((r) => this.o.grab(source, r ?? { x: 0, y: 0, width: W, height: H }))).then(
-      (images) => { if (this.pending.has(id) && this.transport) this.transport.post({ type: "infer", id, kind, images, numHands }, images); else images.forEach((b) => b.close()); },
+      (images) => {
+        const pend = this.pending.get(id);
+        if (pend && this.transport) { pend.postedAt = performance.now(); this.prof?.add(`${kind}.grabMs`, pend.postedAt - now); this.transport.post({ type: "infer", id, kind, images, numHands }, images); }
+        else images.forEach((b) => b.close());
+      },
       (err: unknown) => { this.pending.delete(id); this.scheduler.result(kind, performance.now(), false, undefined, `frame grab failed: ${String(err)}`); },
     );
   }
@@ -153,6 +166,7 @@ export class RegionalEngine {
       for (const kind of ["mp-hand", "mp-face"] as const) {
         const d = this.scheduler.decide(kind, now, pose?.t ?? now, this.o.heapMB());
         if (d.dispatch) this.dispatch(kind, pose, source, W, H, now);
+        else if (this.scheduler.wanted(kind)) this.prof?.count(`${kind}.skip.${d.why}`);
       }
     }
     if (pose) { this.poses.push({ t: now, pose }); while (this.poses.length && this.poses[0]!.t < now - 1500) this.poses.shift(); }
@@ -166,6 +180,11 @@ export class RegionalEngine {
     this.handsBySide = {};
     snap.hands.forEach((a, i) => { if (a.side && this.hands) this.handsBySide[a.side] = this.hands.hands[i]; });
     this.last = snap;
+    if (this.prof) {
+      // Age of the regional observation actually in use on this frame (only when it is available).
+      if (this.hands && Object.keys(this.handsBySide).length && [...snap.points.values()].some((o) => o.available && o.source === "mp-hand")) this.prof.add("mp-hand.ageAtUseMs", now - this.hands.t);
+      if (this.face && snap.counts.byModel["mp-face"] > 0) this.prof.add("mp-face.ageAtUseMs", now - this.face.t);
+    }
     return snap;
   }
 

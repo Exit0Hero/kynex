@@ -7,12 +7,14 @@
  * (lib/motion-experimental extended) whose detected / derived / estimated points are drawn and counted separately.
  * Everything stays on the device. Nothing here is clinically validated (LIMITATIONS in lib/lab/session.ts).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Profiler as ReactProfiler, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Me } from "@kynex/api-client-react";
 import { DisplaySmoother, EXERCISES, extended, getExercise, PoseSmoother, ViewTracker, type AnatomicalProxy, type FrameReliability, type ViewEstimate } from "@kynex/motion-experimental";
 import type { PoseFrame } from "@kynex/motion";
 import { Shell } from "../../components/Shell.tsx";
-import { useCamera } from "../../lib/pose.ts";
+import { useCamera, type FrameTiming } from "../../lib/pose.ts";
+import { Profiler, heapTrend, type ProfileSnapshot } from "../../lib/lab/profiler.ts";
+import { buildDiagnostics, detectCapabilities, type Capabilities, type ConfigChange } from "../../lib/lab/diagnostics.ts";
 import { resolveSwitches, savedOverrides, SWITCHES_STORAGE_KEY, type CameraSwitches } from "../../lib/camera-switches.ts";
 import { analyseFrame, frameAt, LAB_FORMAT_V2, LIMITATIONS, MAX_RECORDING_MS, proxyNames, summarise, toCsv, toJson, type LabFrame, type LabMeta } from "../../lib/lab/session.ts";
 import { deleteRecording, getRecording, listRecordings, saveRecording, type LabListing, type LabRecording } from "../../lib/lab/store.ts";
@@ -94,7 +96,18 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const opts = useRef(overlay); opts.current = { ...overlay, mirror: facing === "user" };
   const req = useRef({ required, requiredView }); req.current = { required, requiredView };
   const t0 = useRef(performance.now());
-  const latest = useRef<LiveState>(EMPTY);
+  const latest = useRef<LiveState>({ ...EMPTY, history: [] });
+  // Phase 7: profiler (ring buffers, bounded), last capture / delivery times, a reusable graph for core mode.
+  const profRef = useRef(new Profiler());
+  const lastCapture = useRef<number | null>(null);
+  const lastDelivered = useRef<number | null>(null);
+  const coreGraph = useRef(new extended.AnatomyGraph());
+  const configLog = useRef<ConfigChange[]>([]);
+  const logConfig = (what: string, detail?: string) => { configLog.current.push({ t: Math.round(performance.now() - sessionStart.current), what, ...(detail ? { detail } : {}) }); if (configLog.current.length > 500) configLog.current.shift(); };
+  const sessionStart = useRef(performance.now());
+  const [caps, setCaps] = useState<Capabilities | null>(null);
+  useEffect(() => { void detectCapabilities().then(setCaps); }, []);
+  const lastModelStates = useRef("");
   const times = useRef<number[]>([]);
   const rec = useRef<{ frames: LabFrame[]; start: number; recorder: MediaRecorder | null; chunks: Blob[]; videoStart: number | null } | null>(null);
   const [recording, setRecording] = useState(false);
@@ -107,35 +120,54 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [full, setFull] = useState(false);
 
   const engineFor = () => {
-    if (!regional.current) regional.current = createRegionalEngine();
+    if (!regional.current) regional.current = createRegionalEngine({ profiler: profRef.current });
     return regional.current;
   };
   const setMode = (m: extended.TrackingMode) => {
+    if (m !== modeRef.current) logConfig("mode", `${modeRef.current} -> ${m}`);
     setModeState(m); setRegions(regionSet(m));
     try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ }
     if (m !== "core" || regional.current) engineFor().setMode(m);
   };
   useEffect(() => { if (mode !== "core") engineFor().setMode(mode); return () => { regional.current?.end(); regional.current = null; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onFrame = useCallback((frame: PoseFrame | null, display?: PoseFrame | null) => {
+  const onFrame = useCallback((frame: PoseFrame | null, display?: PoseFrame | null, _raw?: PoseFrame | null, timing?: FrameTiming) => {
     const now = performance.now();
+    const prof = profRef.current;
     times.current.push(now); while (times.current.length && times.current[0]! < now - 2000) times.current.shift();
+    // Phase 7 profiling: camera acquisition, primary model, guards / verification / smoothing (from the engine).
+    if (timing) {
+      if (timing.capture !== null) {
+        if (lastCapture.current !== null && timing.capture > lastCapture.current) prof.add("camera.frameGapMs", timing.capture - lastCapture.current);
+        lastCapture.current = timing.capture;
+        prof.add("camera.captureToInferStartMs", timing.t0 - timing.capture);
+      }
+      prof.add("primary.inferMs", timing.inferMs); prof.add("primary.guardsMs", timing.guardsMs); prof.add("primary.verifyMs", timing.verifyMs); prof.add("primary.smoothMs", timing.smoothMs);
+    }
+    if (lastDelivered.current !== null) prof.add("lab.frameIntervalMs", now - lastDelivered.current);
+    lastDelivered.current = now;
+    prof.count("frames");
     const video = cam.videoRef.current;
     const vw = video?.videoWidth ?? 0, vh = video?.videoHeight ?? 0;
-    if (!frame) { if (overlayRef.current) drawOverlay(overlayRef.current, vw, vh, null, [], opts.current); latest.current = { ...latest.current, frame: null }; return; }
+    if (!frame) { if (overlayRef.current) drawOverlay(overlayRef.current, vw, vh, null, [], opts.current); latest.current = { ...latest.current, frame: null }; prof.count("frames.noPose"); return; }
+    let tk = performance.now();
+    const lap = (stage: string) => { const n = performance.now(); prof.add(stage, n - tk); tk = n; };
     const view = viewTracker.current.update(frame as never);
     const suspect = (frame as { suspect?: number[] }).suspect ?? [];
     const t = now - t0.current;
     const { frame: lf, proxies, reliability } = analyseFrame(frame, t, view, req.current.required, req.current.requiredView, suspect);
+    lap("lab.analyseMs");
     // Extended anatomy: one graph per primary frame (regional models only in modes that use them; never awaited).
     const m = modeRef.current;
     modesUsed.current.add(m);
     const eng = regional.current;
-    const snap = eng ? eng.onPrimaryFrame(frame, video && vw ? video : null, vw, vh, now) : new extended.AnatomyGraph().update({ t: now, frameW: vw, frameH: vh, pose: frame });
+    const snap = eng ? eng.onPrimaryFrame(frame, video && vw ? video : null, vw, vh, now) : coreGraph.current.update({ t: now, frameW: vw, frameH: vh, pose: frame });
+    lap("lab.fusionMs");
     const ctxR: extended.RegionalContext = { snapshot: snap, pose: frame, hands: eng?.handsBySide ?? {}, face: eng?.face ?? null, view, aspect: frame.aspect || (vw && vh ? vw / vh : 1) };
     const regionalP = [...extended.handProxies(ctxR), ...extended.footProxies(ctxR, 15, vw, vh), ...extended.headProxies(ctxR), ...extended.trunkProxies(ctxR)];
     for (const p of regionalP) if (p.observable && p.value !== null && Number.isFinite(p.value)) lf.p[p.name] = Math.round(p.value * 100) / 100;
     lf.x = encodeExtended(snap, m);
+    lap("lab.proxiesMs");
     const drawn = (display ?? frame).image.map((q) => [q.x, q.y, q.visibility ?? 0]);
     const show = regionsRef.current;
     if (overlayRef.current) {
@@ -147,14 +179,39 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
         drawExtended(ctx, pts, { ...containGeom(c.width, c.height, vw, vh), mirror: opts.current.mirror, dpr: Math.min(window.devicePixelRatio || 1, 2) }, show);
       }
     }
+    lap("lab.overlayMs");
+    const rendered = performance.now();
+    if (timing?.capture != null) prof.add("captureToRenderMs", rendered - timing.capture);
+    if (timing) prof.add("inferStartToRenderMs", rendered - timing.t0);
     if (canvas3d.current) draw3d(canvas3d.current, lf.wld, lf.img.map((p) => p[2]!), view3d.current, extras3d(lf.x));
-    const history = [...latest.current.history, lf].filter((x) => x.t >= t - 30000);
+    lap("lab.draw3dMs");
+    const history = latest.current.history;
+    history.push(lf);
+    while (history.length && history[0]!.t < t - 30000) history.shift();
+    lap("lab.historyMs");
     if (rec.current) {
       rec.current.frames.push({ ...lf, t: Math.round(now - rec.current.start) });
       if (now - rec.current.start > MAX_RECORDING_MS) void stopRef.current(); // bounded local storage
+      lap("lab.recordPushMs");
+    }
+    // Availability counters (diagnostics): model detection, attachment and measurement availability, separately.
+    if (reliability.measurementAvailable) prof.count("frames.measurementAvailable");
+    if (eng?.scheduler.wanted("mp-hand")) {
+      prof.count("frames.handWanted");
+      if (eng.hands?.hands.length) prof.count("frames.handDetected");
+      if (snap.hands.some((h) => h.side)) prof.count("frames.handAttached");
+      if (snap.counts.byModel["mp-hand"] > 0) prof.count("frames.handObserved");
+      if (["hand.left_index_tip", "hand.right_index_tip"].some((id) => snap.points.get(id)?.status === "stale")) prof.count("frames.handStale");
+    }
+    if (eng?.scheduler.wanted("mp-face")) {
+      prof.count("frames.faceWanted");
+      if (eng.face?.image) prof.count("frames.faceDetected");
+      if (snap.counts.byModel["mp-face"] > 0) prof.count("frames.faceObserved");
     }
     // Lab's own per-frame cost (analysis + graph + drawing), smoothed: shown so its overhead on the camera loop is visible.
-    const labMs = 0.9 * latest.current.labMs + 0.1 * (performance.now() - now);
+    const labNow = performance.now();
+    prof.add("lab.onFrameTotalMs", labNow - now);
+    const labMs = 0.9 * latest.current.labMs + 0.1 * (labNow - now);
     latest.current = { frame: lf, proxies, regional: regionalP, rel: reliability, view, fps: times.current.length / 2, latencyMs: frame.t ? now - frame.t : null, history, labMs, counts: snap.counts, hands: snap.hands, face: snap.face, primaryRatio: eng?.scheduler.primaryRatio ?? 1 };
     (window as unknown as { __labStats?: unknown }).__labStats = { fps: latest.current.fps, labMs, latencyMs: latest.current.latencyMs, mode: m, counts: snap.counts, models: eng?.models(now) ?? [],
       hands: { attached: snap.hands.map((h) => h.side), tracked: Object.keys(eng?.handsBySide ?? {}), left: snap.points.get("hand.left_index_tip")?.status, right: snap.points.get("hand.right_index_tip")?.status,
@@ -162,10 +219,16 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cam = useCamera(onFrame, engine as never, def && def.laterality !== "bilateral" ? ["arms", "legs"] : [], required);
   // Panels refresh at ~5 Hz; overlay and 3D are drawn every frame above.
-  useEffect(() => { const id = window.setInterval(() => { setUi(latest.current); setSecondary(cam.secondarySummary()); setModels(regional.current?.models() ?? []); }, 200); return () => clearInterval(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const id = window.setInterval(() => {
+    setUi(latest.current); setSecondary(cam.secondarySummary());
+    const ms = regional.current?.models() ?? [];
+    setModels(ms);
+    const st = ms.map((m) => `${m.kind}:${m.state}`).join(",");
+    if (st !== lastModelStates.current) { if (st) logConfig("models", st + (ms.some((m) => m.reason) ? ` (${ms.filter((m) => m.reason).map((m) => m.reason).join("; ")})` : "")); lastModelStates.current = st; }
+  }, 200); return () => clearInterval(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => cam.stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = () => setFull(document.fullscreenElement === stageRef.current && !!stageRef.current); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, []);
-  const start = () => { t0.current = performance.now(); viewTracker.current = new ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
+  const start = () => { logConfig("camera", `start ${facing}`); profRef.current.reset(); profRef.current.start(); lastCapture.current = null; lastDelivered.current = null; t0.current = performance.now(); viewTracker.current = new ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
 
   const toggleVerify = () => {
     const next = !verify;
@@ -175,6 +238,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
       localStorage.setItem(SWITCHES_STORAGE_KEY, JSON.stringify(cur));
     } catch { /* storage unavailable */ }
     setVerify(next);
+    logConfig("verification", next ? "on (camera restarted)" : "off (camera restarted)");
     if (cam.status === "running") { cam.stop(); setTimeout(start, 300); }
   };
   const toggleFull = () => { const el = stageRef.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => setFull((f) => !f)); };
@@ -225,6 +289,17 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const on3dMove = (e: React.PointerEvent) => { if (!drag.current) return; view3d.current = { ...view3d.current, yaw: view3d.current.yaw + (e.clientX - drag.current.x) * 0.01, pitch: Math.max(-1.2, Math.min(1.2, view3d.current.pitch + (e.clientY - drag.current.y) * 0.01)) }; drag.current = { x: e.clientX, y: e.clientY }; };
   const on3dWheel = (e: React.WheelEvent) => { view3d.current = { ...view3d.current, zoom: Math.max(0.5, Math.min(3, view3d.current.zoom * (e.deltaY < 0 ? 1.1 : 0.9))) }; };
 
+  // Phase 7: control surface for the diagnostics export and the in-app benchmark runner.
+  const ctl = useRef<LabControl>(null as unknown as LabControl);
+  ctl.current = {
+    running: cam.status === "running", status: cam.status, mode, verify, caps,
+    start, stop: () => { logConfig("camera", "stop"); cam.stop(); }, setMode, setVerify: (on: boolean) => { if (on !== verify) toggleVerify(); },
+    startLandmarkRecording: () => { rec.current = { frames: [], start: performance.now(), recorder: null, chunks: [], videoStart: null }; logConfig("benchmark", "landmark-only recording (discarded, no video)"); },
+    discardRecording: () => { rec.current = null; },
+    prof: profRef.current, logConfig,
+    diagnostics: (benchmarks?: unknown, deviceLabel = "") => buildDiagnostics({ appBuild: typeof __KYNEX_APP_BUILD__ === "string" ? __KYNEX_APP_BUILD__ : "unknown", deviceLabel, capabilities: caps, sessionMs: performance.now() - sessionStart.current,
+      profile: profRef.current.snapshot(), models: regional.current?.models() ?? [], tier: null, configLog: configLog.current, availability: availabilityOf(profRef.current.snapshot()), counts: latest.current.counts, mode, verification: verify, benchmarks }),
+  };
   const f = ui.frame;
   const allNames = useMemo(() => [...new Set([...ui.proxies.map((p) => p.name), ...ui.regional.map((p) => p.name)])], [ui.proxies, ui.regional]);
   const chartNames = chartSel.length ? chartSel.filter((n) => allNames.includes(n)) : proxyChoice(ui.proxies, overlay.angles);
@@ -290,9 +365,11 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
         </section>
       </section>
 
+      <ReactProfiler id="lab-panels" onRender={(_id, _ph, actual) => profRef.current.add("ui.panelsRenderMs", actual)}>
       <aside className="flex min-w-0 flex-col gap-3">
         <ExtendedPanel counts={ui.counts} models={models} mode={mode} hands={ui.hands} face={ui.face} primaryRatio={ui.primaryRatio} onRetry={(k) => regional.current?.retry(k)} />
         <MeasurementTabs proxies={ui.proxies} regional={ui.regional} />
+        <DiagnosticsPanel ctl={ctl} />
         <details className="card p-4" open>
           <summary className="cursor-pointer eyebrow">Estimated 3D skeleton</summary>
           <canvas ref={canvas3d} className="mt-2 h-72 w-full cursor-grab touch-none rounded-xl" onPointerDown={on3dDown} onPointerMove={on3dMove} onPointerUp={() => (drag.current = null)} onWheel={on3dWheel} data-testid="lab-3d" />
@@ -310,7 +387,127 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
         <ReliabilityPanel rel={ui.rel} view={ui.view} latencyMs={ui.latencyMs} labMs={ui.labMs} />
         {verify && <VerificationPanel summary={secondary} />}
       </aside>
+      </ReactProfiler>
     </div>
+  );
+}
+
+/* --------------------------------------------- Phase 7: diagnostics export and benchmark runner --------------------------------------------- */
+
+interface LabControl {
+  running: boolean; status: string; mode: extended.TrackingMode; verify: boolean; caps: Capabilities | null;
+  start: () => void; stop: () => void; setMode: (m: extended.TrackingMode) => void; setVerify: (on: boolean) => void;
+  startLandmarkRecording: () => void; discardRecording: () => void;
+  prof: Profiler; logConfig: (what: string, detail?: string) => void;
+  diagnostics: (benchmarks?: unknown, deviceLabel?: string) => ReturnType<typeof buildDiagnostics>;
+}
+/** Shares of frames: model detection, attachment and measurement availability reported separately. */
+function availabilityOf(p: ProfileSnapshot): Record<string, number> {
+  const c = p.counters, r = (a: string, b: string) => (c[b] ? Math.round((1000 * (c[a] ?? 0)) / c[b]!) / 1000 : NaN);
+  const out: Record<string, number> = { frames: c.frames ?? 0, measurementAvailable: r("frames.measurementAvailable", "frames") };
+  if (c["frames.handWanted"]) Object.assign(out, { handDetected: r("frames.handDetected", "frames.handWanted"), handAttached: r("frames.handAttached", "frames.handWanted"), handObserved: r("frames.handObserved", "frames.handWanted"), handStale: r("frames.handStale", "frames.handWanted") });
+  if (c["frames.faceWanted"]) Object.assign(out, { faceDetected: r("frames.faceDetected", "frames.faceWanted"), faceObserved: r("frames.faceObserved", "frames.faceWanted") });
+  return out;
+}
+/** One benchmark test's comparable summary. */
+function summarize(p: ProfileSnapshot) {
+  const s = p.stages, pick = (k: string) => (s[k] ? { med: round1(s[k]!.med), p90: round1(s[k]!.p90), p95: round1(s[k]!.p95), p99: round1(s[k]!.p99), n: s[k]!.n } : null);
+  const fi = s["lab.frameIntervalMs"];
+  return {
+    durationS: round1(p.durationMs / 1000), fps: fi ? round1(1000 / fi.med) : null, fpsP10: fi ? round1(1000 / fi.p90) : null,
+    primaryInferMs: pick("primary.inferMs"), verifyMs: pick("primary.verifyMs"), captureToRenderMs: pick("captureToRenderMs"), inferStartToRenderMs: pick("inferStartToRenderMs"), cameraFrameGapMs: pick("camera.frameGapMs"),
+    labOnFrameMs: pick("lab.onFrameTotalMs"), fusionMs: pick("lab.fusionMs"), overlayMs: pick("lab.overlayMs"), draw3dMs: pick("lab.draw3dMs"), recordPushMs: pick("lab.recordPushMs"), uiRenderMs: pick("ui.panelsRenderMs"),
+    handInferMs: pick("mp-hand.inferMs"), handAgeAtUseMs: pick("mp-hand.ageAtUseMs"), handQueueMs: pick("mp-hand.messageQueueMs"), faceInferMs: pick("mp-face.inferMs"), faceAgeAtUseMs: pick("mp-face.ageAtUseMs"),
+    availability: availabilityOf(p), longTasks: p.longTasks, heapStartMB: p.heap[0]?.mb ?? null, heapEndMB: p.heap.at(-1)?.mb ?? null, heapTrendMBperMin: heapTrend(p.heap, 30000),
+  };
+}
+const round1 = (v: number) => Math.round(v * 10) / 10;
+export const BENCH_TESTS = [
+  { id: "primary-only", label: "Primary only (core)", mode: "core" as const, verify: false, rec: false },
+  { id: "full-body", label: "Full body (pose + derived / estimated)", mode: "full" as const, verify: false, rec: false },
+  { id: "extended", label: "Extended tracking", mode: "extended" as const, verify: false, rec: false },
+  { id: "hands", label: "Hand tracking", mode: "hands" as const, verify: false, rec: false },
+  { id: "face", label: "Face / head tracking", mode: "head" as const, verify: false, rec: false },
+  { id: "verification", label: "MoveNet verification (core)", mode: "core" as const, verify: true, rec: false },
+  { id: "recording", label: "Recording overhead (core, landmarks only, discarded)", mode: "core" as const, verify: false, rec: true },
+  { id: "sustained", label: "Sustained session (extended)", mode: "extended" as const, verify: false, rec: false, sustained: true },
+];
+const BENCH_FORMAT = "kynex-lab-benchmark/1";
+
+function DiagnosticsPanel({ ctl }: { ctl: React.MutableRefObject<LabControl> }) {
+  const [label, setLabel] = useState("");
+  const [sel, setSel] = useState<string[]>(BENCH_TESTS.filter((t) => !t.sustained).map((t) => t.id));
+  const [secs, setSecs] = useState(20);
+  const [sustainMin, setSustainMin] = useState(10);
+  const [state, setState] = useState<{ test: string; phase: string; left: number } | null>(null);
+  const [results, setResults] = useState<Record<string, unknown>[]>([]);
+  const stopFlag = useRef(false);
+  const exportDiag = () => { const d = ctl.current.diagnostics(results.length ? { format: BENCH_FORMAT, tests: results } : undefined, label); download(`kynex-lab-diagnostics-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, new Blob([JSON.stringify(d, null, 1)], { type: "application/json" })); };
+  const wait = async (ms: number, test: string, phase: string) => {
+    const end = performance.now() + ms;
+    while (performance.now() < end) { if (stopFlag.current) throw new Error("stopped"); setState({ test, phase, left: Math.ceil((end - performance.now()) / 1000) }); await new Promise((r) => setTimeout(r, 250)); }
+  };
+  const run = async () => {
+    stopFlag.current = false; setResults([]);
+    const out: Record<string, unknown>[] = [];
+    const startMode = ctl.current.mode, startVerify = ctl.current.verify;
+    try {
+      for (const t of BENCH_TESTS.filter((x) => sel.includes(x.id))) {
+        ctl.current.logConfig("benchmark", `test ${t.id}`);
+        if (ctl.current.verify !== t.verify) { ctl.current.setVerify(t.verify); await wait(1500, t.label, "restarting camera"); }
+        ctl.current.setMode(t.mode);
+        if (!ctl.current.running) { ctl.current.start(); }
+        // Countdown / warm-up: camera, models and the scheduler's primary baseline settle before measuring.
+        await wait(8000, t.label, "warming up");
+        if (t.rec) ctl.current.startLandmarkRecording();
+        ctl.current.prof.reset();
+        await wait((t.sustained ? sustainMin * 60 : secs) * 1000, t.label, "measuring");
+        const snap = ctl.current.prof.snapshot();
+        if (t.rec) ctl.current.discardRecording();
+        out.push({ id: t.id, label: t.label, mode: t.mode, verification: t.verify, recording: t.rec, ...summarize(snap) });
+        setResults([...out]);
+      }
+      setState({ test: "done", phase: "complete", left: 0 });
+    } catch {
+      ctl.current.discardRecording();
+      setState({ test: "stopped", phase: "stopped by you", left: 0 });
+    } finally {
+      ctl.current.setMode(startMode);
+      if (ctl.current.verify !== startVerify) ctl.current.setVerify(startVerify);
+      ctl.current.logConfig("benchmark", stopFlag.current ? "stopped" : "finished");
+      (window as unknown as { __labBenchmark?: unknown }).__labBenchmark = { format: BENCH_FORMAT, tests: out, stopped: stopFlag.current };
+    }
+  };
+  const busy = !!state && state.phase !== "complete" && state.phase !== "stopped by you";
+  return (
+    <details className="card p-4 text-sm" data-testid="lab-diagnostics">
+      <summary className="cursor-pointer eyebrow">Diagnostics &amp; benchmark (experimental)</summary>
+      <label className="mt-2 block text-xs text-ink-soft">Device label (optional, stays in the downloaded file)
+        <input className="mt-1 w-full rounded-lg border border-line p-1.5 text-sm" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. owner's Android phone, rear camera" />
+      </label>
+      <button className="btn-secondary btn-compact mt-2" onClick={exportDiag} data-testid="lab-export-diagnostics">Export diagnostics JSON</button>
+      <p className="mt-1 text-xs text-ink-soft">Downloads a local file: browser and acceleration features, frame-rate and latency distributions, model states, availability, counts, configuration changes{results.length ? ", benchmark results" : ""}. No video, no landmarks, no account data.</p>
+      <div className="mt-3 border-t border-line pt-2">
+        <p className="text-xs font-semibold">Benchmark tests (use the camera you allowed; nothing is recorded to video or uploaded)</p>
+        {BENCH_TESTS.map((t) => <label key={t.id} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={sel.includes(t.id)} disabled={busy} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} />{t.label}</label>)}
+        <div className="mt-1 flex flex-wrap gap-3 text-xs">
+          <label>seconds per test <input type="number" min={5} max={300} value={secs} disabled={busy} onChange={(e) => setSecs(Number(e.target.value))} className="w-16 rounded border border-line p-0.5" /></label>
+          <label>sustained minutes <input type="number" min={1} max={60} value={sustainMin} disabled={busy} onChange={(e) => setSustainMin(Number(e.target.value))} className="w-14 rounded border border-line p-0.5" /></label>
+        </div>
+        <div className="mt-2 flex gap-2">
+          {busy ? <button className="btn-primary btn-compact !bg-red-600" onClick={() => { stopFlag.current = true; }} data-testid="lab-bench-stop">Stop now</button>
+            : <button className="btn-primary btn-compact" onClick={() => void run()} data-testid="lab-bench-run">Run benchmark</button>}
+          {results.length > 0 && !busy && <button className="btn-secondary btn-compact" onClick={() => download(`kynex-lab-benchmark-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, new Blob([JSON.stringify(ctl.current.diagnostics({ format: BENCH_FORMAT, tests: results }, label), null, 1)], { type: "application/json" }))} data-testid="lab-bench-export">Export results</button>}
+        </div>
+        {state && <p className="mt-2 text-xs font-semibold" data-testid="lab-bench-status">{state.test}: {state.phase}{state.left ? ` · ${state.left} s` : ""}</p>}
+        {results.length > 0 && (
+          <table className="mt-2 w-full text-xs" data-testid="lab-bench-results">
+            <thead><tr className="text-left text-ink-soft"><th>Test</th><th>fps</th><th>infer p95</th><th>capture→render p95</th><th>hand obs.</th></tr></thead>
+            <tbody>{results.map((r) => { const x = r as ReturnType<typeof summarize> & { id: string }; return <tr key={x.id} className="border-t border-line"><td className="py-0.5">{x.id}</td><td>{x.fps ?? "–"}</td><td>{x.primaryInferMs?.p95 ?? "–"}</td><td>{x.captureToRenderMs?.p95 ?? "–"}</td><td>{x.availability.handObserved !== undefined ? `${Math.round(x.availability.handObserved * 100)}%` : "–"}</td></tr>; })}</tbody>
+          </table>
+        )}
+      </div>
+    </details>
   );
 }
 
