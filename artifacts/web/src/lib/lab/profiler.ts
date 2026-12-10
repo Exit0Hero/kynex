@@ -14,7 +14,8 @@ export class Ring {
   private filled = 0;
   constructor(size: number) { this.buf = new Float64Array(size); }
   push(v: number) { if (!Number.isFinite(v)) return; this.buf[this.i] = v; this.i = (this.i + 1) % this.buf.length; if (this.filled < this.buf.length) this.filled++; }
-  values(): number[] { return Array.from(this.buf.subarray(0, this.filled)); }
+  /** Samples oldest-first. */
+  values(): number[] { if (this.filled < this.buf.length) return Array.from(this.buf.subarray(0, this.filled)); return [...Array.from(this.buf.subarray(this.i)), ...Array.from(this.buf.subarray(0, this.i))]; }
   get size() { return this.filled; }
   clear() { this.i = 0; this.filled = 0; }
 }
@@ -50,6 +51,10 @@ export class Profiler {
   }
   stop() { this.obs?.disconnect(); this.obs = null; if (this.heapTimer) clearInterval(this.heapTimer); this.heapTimer = null; }
   reset(now = performance.now()) { for (const r of this.rings.values()) r.clear(); for (const k of Object.keys(this.counters)) delete this.counters[k]; this.heap.length = 0; this.long = { n: 0, totalMs: 0, maxMs: 0 }; this.started = now; }
+  /** The most recent n samples of a stage (for windowed decisions such as the adaptive tier). */
+  recent(stage: string, n: number): number[] { const v = this.rings.get(stage)?.values() ?? []; return v.slice(Math.max(0, v.length - n)); }
+  /** Total long-task time so far (ms), for windowed shares. */
+  get longTaskMs() { return this.long.totalMs; }
   add(stage: string, ms: number) { let r = this.rings.get(stage); if (!r) { r = new Ring(this.size); this.rings.set(stage, r); } r.push(ms); }
   count(name: string, by = 1) { this.counters[name] = (this.counters[name] ?? 0) + by; }
   /** Time a synchronous block into a stage. */

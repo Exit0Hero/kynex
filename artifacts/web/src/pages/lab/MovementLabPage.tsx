@@ -15,6 +15,7 @@ import { Shell } from "../../components/Shell.tsx";
 import { currentPoseDelegate, useCamera, type FrameTiming } from "../../lib/pose.ts";
 import { Profiler, heapTrend, type ProfileSnapshot } from "../../lib/lab/profiler.ts";
 import { ViewGate, withReliability, type Readiness } from "../../lib/lab/view-gate.ts";
+import { AdaptiveTier, TIER_CONFIG, type FixedTier, type Tier } from "../../lib/lab/tiers.ts";
 import { buildDiagnostics, detectCapabilities, type Capabilities, type ConfigChange } from "../../lib/lab/diagnostics.ts";
 import { resolveSwitches, savedOverrides, SWITCHES_STORAGE_KEY, type CameraSwitches } from "../../lib/camera-switches.ts";
 import { analyseFrame, frameAt, LAB_FORMAT_V2, LIMITATIONS, MAX_RECORDING_MS, proxyNames, summarise, toCsv, toJson, type LabFrame, type LabMeta } from "../../lib/lab/session.ts";
@@ -29,6 +30,7 @@ const COLORS = ["#2a76b8", "#d96a1c", "#2f9e73", "#8a5cc2"];
 const FREE = { id: "free", label: "Free movement (all limbs)", required: [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28], view: undefined as "front" | "side" | undefined };
 const OVERLAY_KEY = "kynex-lab-overlay";
 const MODE_KEY = "kynex-lab-mode";
+const TIER_KEY = "kynex-lab-tier";
 /** Lab verification bundle (Phase 3-5 switches). Off unless the tester turns it on. */
 const VERIFY_BUNDLE: Partial<CameraSwitches> = { secondaryVerification: true, secondaryLightning: true, secondaryRobustIdentity: true, jointJumpSecondaryAssisted: true, secondaryRelativeBudgets: true };
 const MODES = Object.keys(extended.MODE_LABELS) as extended.TrackingMode[];
@@ -82,6 +84,12 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [overlay, setOverlay] = useState<OverlayOptions>(loadOverlay);
   useEffect(() => { try { localStorage.setItem(OVERLAY_KEY, JSON.stringify(overlay)); } catch { /* private mode */ } }, [overlay]);
   const [mode, setModeState] = useState<extended.TrackingMode>(loadMode);
+  // P7.3: device tier (default standard = Phase 6 behaviour; adaptive is opt-in). Never switches the pose model.
+  const [tier, setTierState] = useState<Tier>(() => { try { const t = localStorage.getItem(TIER_KEY) as Tier | null; return t && ["low", "standard", "high", "adaptive"].includes(t) ? t : "standard"; } catch { return "standard"; } });
+  const adaptive = useRef(new AdaptiveTier());
+  const [effTier, setEffTier] = useState<FixedTier>("standard");
+  const effTierRef = useRef<FixedTier>("standard"); effTierRef.current = tier === "adaptive" ? effTier : tier;
+  const tierLog = useRef<{ t: number; tier: string; why: string }[]>([]);
   const [regions, setRegions] = useState<Set<RegionClass>>(() => regionSet(loadMode()));
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [verify, setVerify] = useState(() => !!savedOverrides().secondaryVerification);
@@ -114,6 +122,23 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const capsRef = useRef<Capabilities | null>(null);
   useEffect(() => { void detectCapabilities().then((c) => { capsRef.current = c; setCaps(c); logConfig("capabilities", `webgl2 ${c.webgl2}${c.webglSoftware ? " (software)" : ""}, webgpu ${c.webgpu}, cores ${c.hardwareConcurrency ?? "?"}`); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const lastModelStates = useRef("");
+  const setTier = (t: Tier) => { setTierState(t); try { localStorage.setItem(TIER_KEY, t); } catch { /* private mode */ } logConfig("tier", `selected ${t}`); tierLog.current.push({ t: Math.round(performance.now() - sessionStart.current), tier: t, why: "selected" }); };
+  const lastLong = useRef({ t: performance.now(), ms: 0 });
+  useEffect(() => {
+    if (tier !== "adaptive") return;
+    const id = window.setInterval(() => {
+      const p = profRef.current, fi = p.recent("lab.frameIntervalMs", 150), inf = p.recent("primary.inferMs", 150);
+      if (fi.length < 30 || inf.length < 30) return;
+      const med = [...fi].sort((a, b) => a - b)[fi.length >> 1]!, s = [...inf].sort((a, b) => a - b), p95 = s[Math.ceil(0.95 * s.length) - 1]!;
+      const now = performance.now(), share = (p.longTaskMs - lastLong.current.ms) / Math.max(1, now - lastLong.current.t);
+      lastLong.current = { t: now, ms: p.longTaskMs };
+      const mem = (performance as unknown as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+      const sample = { fps: 1000 / med, inferP95Ms: p95, longTaskShare: share, heapUsedRatio: mem ? mem.usedJSHeapSize / mem.jsHeapSizeLimit : null };
+      const ch = adaptive.current.update(sample);
+      if (ch) { setEffTier(ch); const why = `fps ${sample.fps.toFixed(1)}, inference p95 ${Math.round(p95)} ms, long tasks ${Math.round(share * 100)}%`; logConfig("tier", `adaptive -> ${ch} (${why}; pose model unchanged)`); tierLog.current.push({ t: Math.round(now - sessionStart.current), tier: ch, why }); }
+    }, 10000);
+    return () => clearInterval(id);
+  }, [tier]); // eslint-disable-line react-hooks/exhaustive-deps
   const times = useRef<number[]>([]);
   const rec = useRef<{ frames: LabFrame[]; start: number; recorder: MediaRecorder | null; chunks: Blob[]; videoStart: number | null } | null>(null);
   const [recording, setRecording] = useState(false);
@@ -180,7 +205,9 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     lf.x = encodeExtended(snap, m);
     lap("lab.proxiesMs");
     const drawn = (display ?? frame).image.map((q) => [q.x, q.y, q.visibility ?? 0]);
-    const show = regionsRef.current;
+    const tcfg = TIER_CONFIG[effTierRef.current];
+    if (eng) eng.scheduler.intervalScale = tcfg.regionalScale;
+    const show = tcfg.derivedOverlay ? regionsRef.current : new Set([...regionsRef.current].filter((r) => r !== "derived"));
     if (overlayRef.current) {
       const c = overlayRef.current;
       drawOverlay(c, vw, vh, drawn, suspect, { ...opts.current, segments: opts.current.segments && show.has("body"), joints: opts.current.joints && show.has("body") });
@@ -194,7 +221,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     const rendered = performance.now();
     if (timing?.capture != null) prof.add("captureToRenderMs", rendered - timing.capture);
     if (timing) prof.add("inferStartToRenderMs", rendered - timing.t0);
-    if (canvas3d.current) {
+    if (canvas3d.current && tcfg.draw3d) {
       view3d.current = stepView(view3d.current, motion3d.current, 66);
       draw3d(canvas3d.current, lf.wld, lf.img.map((p) => p[2]!), view3d.current, extras3d(lf.x).filter((e) => show.has(e.kind)));
     }
@@ -233,7 +260,10 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cam = useCamera(onFrame, engine as never, def && def.laterality !== "bilateral" ? ["arms", "legs"] : [], required);
   // Panels refresh at ~5 Hz; overlay and 3D are drawn every frame above.
+  const panelTick = useRef(0);
   useEffect(() => { const id = window.setInterval(() => {
+    // P7.3: the tier's panel refresh rate (low: every 3rd tick, ~1.7 Hz; others 5 Hz). Overlay is still per frame.
+    if (TIER_CONFIG[effTierRef.current].panelHz < 5 && panelTick.current++ % 3 !== 0) return;
     setUi(latest.current); setSecondary(cam.secondarySummary());
     const ms = regional.current?.models() ?? [];
     setModels(ms);
@@ -312,7 +342,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     discardRecording: () => { rec.current = null; },
     prof: profRef.current, logConfig,
     diagnostics: (benchmarks?: unknown, deviceLabel = "") => buildDiagnostics({ appBuild: typeof __KYNEX_APP_BUILD__ === "string" ? __KYNEX_APP_BUILD__ : "unknown", deviceLabel, capabilities: caps, sessionMs: performance.now() - sessionStart.current,
-      profile: profRef.current.snapshot(), models: { primaryDelegate: currentPoseDelegate(), regional: regional.current?.models() ?? [] }, tier: null, configLog: configLog.current, availability: availabilityOf(profRef.current.snapshot()), counts: latest.current.counts, mode, verification: verify, benchmarks }),
+      profile: profRef.current.snapshot(), models: { primaryDelegate: currentPoseDelegate(), regional: regional.current?.models() ?? [] }, tier: { selected: tier, effective: effTierRef.current, history: tierLog.current }, configLog: configLog.current, availability: availabilityOf(profRef.current.snapshot()), counts: latest.current.counts, mode, verification: verify, benchmarks }),
   };
   const f = ui.frame;
   const allNames = useMemo(() => [...new Set([...ui.proxies.map((p) => p.name), ...ui.regional.map((p) => p.name)])], [ui.proxies, ui.regional]);
@@ -322,7 +352,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
       <section className="flex min-w-0 flex-col gap-3">
-        <ModeBar mode={mode} onMode={setMode} regions={regions} onRegions={setRegions} />
+        <ModeBar mode={mode} onMode={setMode} regions={regions} onRegions={setRegions} tier={tier} effTier={effTierRef.current} onTier={setTier} />
         <div ref={stageRef} className={`overflow-hidden bg-black ${full ? "fixed inset-0 z-50 h-screen w-screen" : "relative rounded-2xl"}`} style={full ? undefined : { aspectRatio: "16 / 10", maxHeight: "78vh" }}>
           <video ref={cam.videoRef} className="absolute inset-0 h-full w-full object-contain" style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} muted playsInline data-testid="lab-video" />
           <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" data-testid="lab-overlay" />
@@ -540,7 +570,7 @@ function extras3d(x: ExtFrame | undefined): Extra3D[] {
   return out;
 }
 
-function ModeBar({ mode, onMode, regions, onRegions }: { mode: extended.TrackingMode; onMode: (m: extended.TrackingMode) => void; regions: Set<RegionClass>; onRegions: (r: Set<RegionClass>) => void }) {
+function ModeBar({ mode, onMode, regions, onRegions, tier, effTier, onTier }: { mode: extended.TrackingMode; onMode: (m: extended.TrackingMode) => void; regions: Set<RegionClass>; onRegions: (r: Set<RegionClass>) => void; tier: Tier; effTier: FixedTier; onTier: (t: Tier) => void }) {
   return (
     <div className="card flex flex-col gap-2 p-3">
       <div className="flex items-center gap-2 overflow-x-auto" role="tablist" aria-label="Tracking mode">
@@ -559,6 +589,13 @@ function ModeBar({ mode, onMode, regions, onRegions }: { mode: extended.Tracking
           </label>
         ))}
         <span className="text-xs text-ink-soft">{describeMode(mode)}</span>
+        <label className="ml-auto inline-flex items-center gap-1 text-xs" data-testid="lab-tier">Device tier
+          <select className="rounded border border-line p-0.5" value={tier} onChange={(e) => onTier(e.target.value as Tier)}>
+            <option value="standard">Standard</option><option value="low">Low</option><option value="high">High</option><option value="adaptive">Adaptive (measured)</option>
+          </select>
+          {tier === "adaptive" && <span className="text-ink-soft">→ {effTier}</span>}
+          {!TIER_CONFIG[tier === "adaptive" ? effTier : tier].verificationRecommended && <span className="text-amber-700">verification not recommended on this tier</span>}
+        </label>
       </div>
     </div>
   );

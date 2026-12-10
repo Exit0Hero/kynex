@@ -81,8 +81,10 @@ export class RegionalScheduler {
    * Minimum time between dispatches: the mode's period x back-off; for models that only ENRICH the mode (not its
    * essential model) also at least median inference / dutyBudget, so they use at most that share of one core.
    */
+  /** Phase 7 (P7.3): device tier multiplier on every regional interval (low 2, standard 1, high 0.75). */
+  intervalScale = 1;
   interval(m: RegionalModel) {
-    const base = (MODE_PLAN[this.mode][m] ?? Infinity) * this.status[m].backoff;
+    const base = (MODE_PLAN[this.mode][m] ?? Infinity) * this.status[m].backoff * this.intervalScale;
     if (MODE_ESSENTIAL[this.mode] === m || !this.o.dutyBudget) return base;
     const inf = this.status[m].inferMs;
     if (inf.length < 3) return base;
