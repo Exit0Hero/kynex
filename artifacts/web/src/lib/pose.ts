@@ -154,8 +154,14 @@ export function useCamera(
 
   useEffect(() => stop, [stop]);
 
+  // The engine is read when the camera STARTS (not captured at mount), so a caller that changes switches
+  // between sessions (Movement Lab's verification toggle) gets them. Existing callers pass a stable engine.
+  const engineRef = useRef(engine);
+  engineRef.current = engine;
+
   const start = useCallback(
     async (facingMode: "user" | "environment") => {
+      const engine = engineRef.current;
       stop();
       const id = run.current;
       const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
@@ -444,7 +450,9 @@ export function useCamera(
     [stop],
   );
 
-  return { videoRef, status, error, start, stop };
+  /** Movement Lab: live counters of this session's secondary verification (null when it is off). */
+  const secondarySummary = useCallback(() => verifierRef.current?.summary() ?? null, []);
+  return { videoRef, status, error, start, stop, secondarySummary };
 }
 
 /* ------------------------------- Drawing -------------------------------- */
