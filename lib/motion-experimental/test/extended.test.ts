@@ -257,7 +257,7 @@ test("scheduler: modes, warm-up, interval, in-flight, stale frames, primary prot
   assert.deepEqual(sc.decide("mp-hand", 40, 40), { dispatch: false, why: "in-flight" });
   sc.result("mp-hand", 100, true, 60);
   assert.deepEqual(sc.decide("mp-hand", 150, 150), { dispatch: false, why: "interval" });
-  assert.deepEqual(sc.decide("mp-hand", 300, 100), { dispatch: false, why: "stale-frame" });
+  assert.deepEqual(sc.decide("mp-hand", 450, 100), { dispatch: false, why: "stale-frame" });
   // Primary protection: baseline 70 ms, then 120 ms -> regional interval doubles; healthy again -> recovers.
   sc.primaryHealth(70); sc.primaryHealth(120);
   assert.equal(sc.interval("mp-hand"), 400);

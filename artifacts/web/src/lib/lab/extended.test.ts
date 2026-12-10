@@ -193,3 +193,17 @@ test("experimental account restriction: /lab is registered only for test-account
   const page = readFileSync(new URL("../../pages/lab/MovementLabPage.tsx", import.meta.url), "utf8");
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(page), "the Lab page uploads nothing");
 });
+
+test("regional engine: when pose-positioned crops find no hand, the next dispatch uses the full frame", async () => {
+  const w = fakeWorker();
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
+  eng.setMode("hands", 0); w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  const p = pose(0);
+  eng.onPrimaryFrame(p, {} as CanvasImageSource, 640, 480, 0); await flush();
+  const a = w.sent.filter((m) => m.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
+  assert.equal(a.images.length, 2);
+  w.reply({ type: "result", id: a.id, kind: "mp-hand", inferMs: 10, perImage: [{ hands: [] }, { hands: [] }] });
+  eng.onPrimaryFrame({ ...p, t: 300 }, {} as CanvasImageSource, 640, 480, 300); await flush();
+  const b = w.sent.filter((m) => m.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
+  assert.equal(b.images.length, 1); assert.equal(b.numHands, 2, "full frame, both hands");
+});

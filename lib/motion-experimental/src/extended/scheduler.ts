@@ -2,7 +2,9 @@
  * Phase 6 (P6.9): exercise-aware regional inference scheduling. Pure logic (no browser APIs) so it is testable with a
  * fake clock; the web app owns the workers and asks decide() before each dispatch.
  *  - Tracking modes choose which regional models are wanted (none run in "core").
- *  - One request in flight per model; a minimum interval between dispatches; frames older than maxFrameAgeMs are skipped.
+ *  - One request in flight per model; a minimum interval between dispatches; a dispatch is skipped when the pose that
+ *    positions the crop is older than maxFrameAgeMs (300 ms: the live pipeline's own latency is ~60-150 ms on a slow
+ *    CPU, and a 120 ms limit skipped almost every dispatch in the close-up hand demo).
  *  - The primary engine is protected: when its frame gap p95 rises above its own baseline x (1 + slack) the regional
  *    interval doubles (up to 8x) and recovers by halving when the primary is healthy again. Regional work slows
  *    down; the primary never does.
@@ -52,7 +54,7 @@ export class RegionalScheduler {
   private baseline: number | null = null;
   private health = 1;
   constructor(opts: SchedulerOptions = {}) {
-    this.o = { slack: 0.25, maxBackoff: 8, maxFrameAgeMs: 120, idleUnloadMs: 20000, memoryBudgetMB: 512, maxConsecutiveFailures: 3, timeoutMs: 2000, ...opts };
+    this.o = { slack: 0.25, maxBackoff: 8, maxFrameAgeMs: 300, idleUnloadMs: 20000, memoryBudgetMB: 512, maxConsecutiveFailures: 3, timeoutMs: 2000, ...opts };
     const fresh = (): ModelStatus => ({ state: "unloaded", inFlight: false, lastDispatch: -Infinity, lastResult: -Infinity, backoff: 1, dispatches: 0, results: 0, failures: 0, consecutiveFailures: 0, timeouts: 0, skippedStale: 0, skippedBudget: 0, lastWanted: -Infinity, inferMs: [] });
     this.status = { "mp-hand": fresh(), "mp-face": fresh() };
   }
