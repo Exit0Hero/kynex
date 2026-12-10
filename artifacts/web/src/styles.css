@@ -95,6 +95,16 @@ body {
   font-size: 1.0625rem;
 }
 
+/* Compact size for dense tool screens (Movement Lab): combine with btn-primary / btn-secondary. Declarations are !important so
+   they win over the base pill sizes whatever the utility order; used only where explicitly added. */
+@utility btn-compact {
+  min-height: 2.25rem !important;
+  padding: 0 0.9rem !important;
+  font-size: 0.875rem !important;
+  gap: 0.35rem !important;
+  box-shadow: none !important;
+}
+
 /* Quiet text button under a main action. */
 @utility btn-ghost {
   display: flex;

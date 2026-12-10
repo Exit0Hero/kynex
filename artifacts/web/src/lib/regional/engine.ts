@@ -46,7 +46,9 @@ export class RegionalEngine {
   last: extended.GraphSnapshot | null = null;
   /** Hand detections attached to this subject, by side (for the hand proxies). */
   handsBySide: Partial<Record<"left" | "right", extended.HandDetection>> = {};
-  constructor(private readonly makeTransport: () => RegionalTransport, opts: RegionalEngineOptions = {}) {
+  private readonly makeTransport: () => RegionalTransport;
+  constructor(makeTransport: () => RegionalTransport, opts: RegionalEngineOptions = {}) {
+    this.makeTransport = makeTransport;
     this.o = { base: opts.base ?? (typeof location !== "undefined" ? location.origin : ""), delegate: opts.delegate ?? "CPU", grab: opts.grab ?? defaultGrab, heapMB: opts.heapMB ?? (() => { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? m.usedJSHeapSize / 1048576 : null; }) };
     this.scheduler = new extended.RegionalScheduler(opts.scheduler);
     this.graph = new extended.AnatomyGraph(opts.graph);
