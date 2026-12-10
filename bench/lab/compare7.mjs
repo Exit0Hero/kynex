@@ -2,7 +2,7 @@
 // engine version (Phase 5, Phase 6, Phase 7 builds, each served by its own local app on its own port). Measures what
 // every version exposes the same way (window.__labStats: fps over 2 s, inference-start->screen latency, Lab cost,
 // identifier counts, hand statuses) plus the JS heap. Desktop integration on the sandbox CPU: NOT smartphone results.
-//   TARGETS="p5=http://localhost:8081=99999 00001=core,p6=...=core+extended+hands,p7=..." INPUT=name=/path.y4m OUT=... PLAYWRIGHT_DIR=... node bench/lab/compare7.mjs
+//   CODE=<local test sign-in code> TARGETS="p5=http://localhost:8081=99999 00001=core,p6=...=core+extended+hands,p7=..." INPUT=name=/path.y4m OUT=... PLAYWRIGHT_DIR=... node bench/lab/compare7.mjs
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +21,8 @@ async function signIn(b, t) {
   await p.getByRole("button", { name: "Sign in" }).first().click();
   await p.getByRole("button", { name: t.number }).click();
   await p.getByRole("button", { name: "Send code" }).click(); await p.waitForTimeout(2000);
-  await p.locator("input").first().fill("246810");
+  if (!process.env.CODE) throw new Error("set CODE to the TEST_SIGN_IN_CODE the local app was started with");
+  await p.locator("input").first().fill(process.env.CODE);
   await p.getByRole("button", { name: /verify/i }).click(); await p.waitForTimeout(3000);
   if (await p.getByText("Before we begin").count()) { for (const x of ["I agree to the Terms", "My health details are accurate", "Allow QI Spine to use my exercise"]) await p.getByText(x).click(); await p.getByRole("button", { name: "Continue" }).click(); await p.waitForTimeout(2500); }
   if (await p.getByText("Tell us about you").count()) {
