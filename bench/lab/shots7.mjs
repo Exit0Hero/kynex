@@ -12,7 +12,8 @@ const state = JSON.parse(readFileSync(process.env.STATE, "utf8"));
 async function session(y4m, viewport, fn) {
   const b = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${y4m}`] });
   const ctx = await b.newContext({ permissions: ["camera"], viewport, deviceScaleFactor: viewport.width < 500 ? 2 : 1, storageState: state });
-  await ctx.addInitScript(() => localStorage.setItem("kynex-pose-delegate", "CPU"));
+  // Default switches (the stored sign-in state may carry verification switches from earlier phases).
+  await ctx.addInitScript(() => { localStorage.setItem("kynex-pose-delegate", "CPU"); localStorage.removeItem("kynex-camera-switches"); });
   const p = await ctx.newPage();
   await p.goto(`${BASE}/lab`); await p.waitForTimeout(3000);
   try { await fn(p); } finally { await b.close(); }
