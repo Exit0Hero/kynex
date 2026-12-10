@@ -286,3 +286,34 @@ test("regional models are not run when the pose says their result would be below
   assert.ok(w.sent.filter((m) => m.type === "infer").length >= 1, "resumes when large enough");
   assert.equal(eng.chooseHandStrategy(tiny, 160, 120), "skip");
 });
+
+test("regional engine: camera restart reloads models lost to a worker crash, at most 3 times; other failures untouched", async () => {
+  const w = fakeWorker();
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
+  eng.setMode("hands", 0);
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  assert.deepEqual(eng.recoverAfterWorkerCrash(10), [], "nothing to recover");
+  for (let i = 1; i <= 4; i++) {
+    w.fail(`crash ${i}`);
+    assert.equal(eng.scheduler.status["mp-hand"].state, "failed");
+    const handLoads = () => w.sent.filter((m) => m.type === "load" && m.kind === "mp-hand").length;
+    const handLoadsBefore = handLoads();
+    const rec = eng.recoverAfterWorkerCrash(100 * i);
+    if (i <= 3) {
+      assert.ok(rec.includes("mp-hand"));
+      assert.equal(handLoads(), handLoadsBefore + 1, "hand model reloaded in a new worker");
+      w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+      assert.equal(eng.scheduler.status["mp-hand"].state, "ready");
+    } else {
+      assert.deepEqual(rec, [], "a worker that keeps crashing stays failed");
+      assert.match(eng.scheduler.status["mp-hand"].reason!, /worker failed: crash 4/);
+    }
+  }
+  // A model LOAD failure is not a crash: not auto-retried.
+  const w2 = fakeWorker();
+  const e2 = new RegionalEngine(() => w2.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
+  e2.setMode("hands", 0);
+  w2.reply({ type: "load-error", kind: "mp-hand", message: "404" });
+  assert.equal(e2.scheduler.status["mp-hand"].state, "failed");
+  assert.deepEqual(e2.recoverAfterWorkerCrash(50), []);
+});

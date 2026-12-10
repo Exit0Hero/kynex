@@ -120,6 +120,19 @@ export class RegionalEngine {
   }
   /** Re-enable a model the scheduler disabled after failures. */
   retry(kind: RegionalKind, now = performance.now()) { this.scheduler.reset(kind); this.apply(this.scheduler.housekeeping(now, null)); }
+  private crashRecoveries = 0;
+  /** Camera (re)start: models that failed only because the WORKER crashed are reloaded in a new worker, at most
+   *  `maxCrashRecoveries` times per engine (a worker that keeps crashing stays failed with its reason; the Lab's Retry
+   *  button still works). Model load failures and models disabled after repeated inference errors are not touched.
+   *  Returns the models being reloaded. */
+  recoverAfterWorkerCrash(now = performance.now(), maxCrashRecoveries = 3): RegionalKind[] {
+    const crashed = (["mp-hand", "mp-face"] as const).filter((k) => this.scheduler.status[k].state === "failed" && /^worker failed/.test(this.scheduler.status[k].reason ?? ""));
+    if (!crashed.length || this.crashRecoveries >= maxCrashRecoveries) return [];
+    this.crashRecoveries++;
+    for (const k of crashed) { this.log(`${k}: reload after worker crash (${this.crashRecoveries}/${maxCrashRecoveries})`); this.scheduler.reset(k); }
+    this.apply(this.scheduler.housekeeping(now, null));
+    return crashed;
+  }
 
   private onMessage(m: FromRegional) {
     const now = this.o.clock();

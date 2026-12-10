@@ -1,0 +1,53 @@
+[
+ {
+  "target": "p7",
+  "input": "hand",
+  "mode": "core",
+  "samples": 40,
+  "fpsMean": 13.725,
+  "fpsP10": 12,
+  "latencyMed": 60.39999999999418,
+  "latencyP95": 97.89999999999418,
+  "labMsMean": 0.7581689104652553,
+  "detectedMed": 18,
+  "detectedMax": 31,
+  "handObserved": 0,
+  "faceObserved": 0,
+  "heapMeanMB": 44.67452778816223,
+  "heapMaxMB": 62.37707805633545
+ },
+ {
+  "target": "p7",
+  "input": "hand",
+  "mode": "extended",
+  "samples": 40,
+  "fpsMean": 13,
+  "fpsP10": 11.5,
+  "latencyMed": 59.09999999997672,
+  "latencyP95": 95.60000000000582,
+  "labMsMean": 1.2958305542190665,
+  "detectedMed": 22,
+  "detectedMax": 50,
+  "handObserved": 0.225,
+  "faceObserved": 0,
+  "heapMeanMB": 46.79812793731689,
+  "heapMaxMB": 61.515408515930176
+ },
+ {
+  "target": "p7",
+  "input": "hand",
+  "mode": "hands",
+  "samples": 40,
+  "fpsMean": 12.35,
+  "fpsP10": 11,
+  "latencyMed": 59.40000000002328,
+  "latencyP95": 92.70000000001164,
+  "labMsMean": 1.6980966522962597,
+  "detectedMed": 42,
+  "detectedMax": 50,
+  "handObserved": 1,
+  "faceObserved": 0,
+  "heapMeanMB": 47.16971747875213,
+  "heapMaxMB": 63.172186851501465
+ }
+]

@@ -275,7 +275,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   }, 200); return () => clearInterval(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => cam.stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = () => setFull(document.fullscreenElement === stageRef.current && !!stageRef.current); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, []);
-  const start = () => { viewGate.current.reset(); logConfig("camera", `start ${facing}`); profRef.current.reset(); profRef.current.start(); lastCapture.current = null; lastDelivered.current = null; t0.current = performance.now(); viewTracker.current = new ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
+  const start = () => { viewGate.current.reset(); logConfig("camera", `start ${facing}`); const rec = regional.current?.recoverAfterWorkerCrash() ?? []; if (rec.length) logConfig("regional", `reload after worker crash: ${rec.join(", ")}`); profRef.current.reset(); profRef.current.start(); lastCapture.current = null; lastDelivered.current = null; t0.current = performance.now(); viewTracker.current = new ViewTracker({ stable: true }); latest.current = { ...latest.current, history: [] }; void cam.start(facing); };
 
   const toggleVerify = () => {
     const next = !verify;
