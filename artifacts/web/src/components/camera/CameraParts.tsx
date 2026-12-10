@@ -139,7 +139,7 @@ export function PrepCard({ lang, onReady }: { lang: Lang; onReady: () => void })
     { icon: Icon.steady(en ? "Steady" : "स्थिर"), t: en ? "Phone steady, not held" : "फ़ोन स्थिर रखें, हाथ में नहीं" },
   ];
   return (
-    <div className="absolute inset-x-3 bottom-3 z-30 rounded-3xl bg-brand-900/94 p-4 shadow-lg" role="dialog" aria-label={en ? "Before you start" : "शुरू करने से पहले"} data-testid="prep-card" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+    <div className="absolute inset-x-3 bottom-[4.75rem] z-30 rounded-3xl bg-brand-900/94 p-4 shadow-lg" role="dialog" aria-label={en ? "Before you start" : "शुरू करने से पहले"} data-testid="prep-card" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
       <p className="text-lg font-bold">{en ? "Before you start" : "शुरू करने से पहले"}</p>
       <ul className="mt-2 grid gap-2">
         {tiles.map((x) => (
@@ -198,7 +198,7 @@ export function SetupSheet(p: SetupProps) {
   );
   const noSensor = p.level.state === "no-sensor" || p.levelSkipped;
   return (
-    <div className="absolute inset-x-3 bottom-3 z-30 max-h-[62%] overflow-y-auto rounded-3xl bg-brand-900/92 p-4 shadow-lg" role="status" data-testid="setup-sheet" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+    <div className="absolute inset-x-3 bottom-[4.75rem] z-30 max-h-[62%] overflow-y-auto rounded-3xl bg-brand-900/92 p-4 shadow-lg" role="status" data-testid="setup-sheet" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
       <p className="text-lg font-bold">{p.again ? (en ? "Counting is paused" : "गिनती रुकी है") : en ? "Set up the phone" : "फ़ोन सेट कीजिए"}</p>
       <ul className="mt-1">
         {!p.again && row(Icon.place(en ? "Placement" : "जगह"), null, p.place.mount, `${p.place.distance} · ${p.place.orientation}`)}

@@ -7,9 +7,12 @@
  * baseline with a camera that never saw a whole body: 5 "I can't see you" + 3 "I can't see your feet" in 60 s.
  *
  * Here one controller owns the episode: normal -> brief interruption (silent) -> persistent (one spoken instruction for
- * the most specific cause the evidence supports) -> response period (silent) -> at most one reminder after a long
- * cooldown, then silence until the cause changes or tracking is reliably restored (which ends the episode). A new
- * episode after real recovery may speak again.
+ * the most specific cause the evidence supports) -> response period (silent) -> at most one more line (a reminder, or
+ * the new cause if it changed) after a long cooldown, then silence. The spoken budget is per episode, whatever the cause:
+ * in the browser demo a close-up flickered between "absent", "out of frame" and "low confidence" and the first version
+ * of this controller spoke on every change (7 lines in 72 s). The on-screen hint still follows the current cause. An
+ * episode ends only after tracking has been good for `recoverMs` (spurious one-second detections do not reset it); a
+ * new episode after that may speak again, but never within `minGapMs` of the last line.
  */
 
 export type LossCause =
@@ -32,16 +35,17 @@ export interface GuideInput {
 export interface GuideOptions {
   /** Silent tolerance for short interruptions. */
   briefMs: number;
-  /** After the first line, no repeat of the same cause for this long; then one reminder, then silence. */
+  /** After a line, the next one (reminder or new cause) no sooner than this. */
   repeatAfterMs: number;
-  maxRepeats: number;
-  /** A different cause may be said after this gap. */
-  causeChangeGapMs: number;
+  /** Spoken lines per episode (first line included). */
+  maxLines: number;
+  /** Any two guidance lines, across episodes, at least this far apart. */
+  minGapMs: number;
   /** Tracking must be good this long before the episode ends. */
   recoverMs: number;
 }
 
-const DEFAULTS: GuideOptions = { briefMs: 2500, repeatAfterMs: 25000, maxRepeats: 1, causeChangeGapMs: 8000, recoverMs: 2000 };
+const DEFAULTS: GuideOptions = { briefMs: 2500, repeatAfterMs: 25000, maxLines: 2, minGapMs: 15000, recoverMs: 5000 };
 
 type L = { en: string; hi: string };
 
@@ -71,7 +75,7 @@ export class TrackingGuide {
   private state: GuideState = "normal";
   private lostSince: number | null = null;
   private goodSince: number | null = null;
-  private said: { cause: LossCause; key: string; at: number; times: number } | null = null;
+  private said: { key: string; at: number; times: number } | null = null;
   private lastSpokeAt = -Infinity;
   /** Episodes so far (diagnostics). */
   episodes = 0;
@@ -114,14 +118,13 @@ export class TrackingGuide {
     this.state = "persistent";
     const cause = i.cause ?? "low-confidence";
     const line = lossLine(cause, i.edges);
-    const key = line.en;
     let say: L | null = null;
-    if (!this.said) say = line;
-    else if (this.said.key !== key) {
-      if (now - this.lastSpokeAt >= this.o.causeChangeGapMs) say = line;
-    } else if (this.said.times <= this.o.maxRepeats && now - this.said.at >= this.o.repeatAfterMs * this.said.times) say = line;
+    if (now - this.lastSpokeAt >= this.o.minGapMs) {
+      if (!this.said) say = line;
+      else if (this.said.times < this.o.maxLines && now - this.said.at >= this.o.repeatAfterMs) say = line;
+    }
     if (say) {
-      this.said = this.said && this.said.key === key ? { ...this.said, at: now, times: this.said.times + 1 } : { cause, key, at: now, times: 1 };
+      this.said = { key: line.en, at: now, times: (this.said?.times ?? 0) + 1 };
       this.lastSpokeAt = now;
     }
     return { say, state: "persistent", cause };

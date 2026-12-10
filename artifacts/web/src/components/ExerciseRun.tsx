@@ -736,7 +736,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // requirements are met (placed, seen, level) and the engine reports nothing stopping the count.
   const notCounting = (s as { notCounting?: string | null } | null)?.notCounting ?? null;
   const glow: "none" | "ready" | "attention" =
-    !running || phase !== "live" || guide !== "pip" || prep ? "none" : moved || (everPlaced && (!placed || !seen || !!lossLine)) ? "attention" : placed && seen && levelOk && !notCounting ? "ready" : "none";
+    !running || phase !== "live" || guide !== "pip" || prep
+      ? "none"
+      : moved || (everPlaced && (!placed || !seen || !!lossLine || (!!notCounting && s?.status !== "calibrating")))
+        ? "attention"
+        : placed && seen && levelOk && !notCounting
+          ? "ready"
+          : "none";
   const hint = moved ? null : lossLine ? lossLine[lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
   const sideCount =
     def.kind === "reps" && def.laterality === "alternating" && s
@@ -855,7 +861,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       )}
       <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} />
       {/* FIX-06: compact floating controls (no bar taking a slice of the camera), clear of the safe areas. */}
-      <div className="absolute inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 px-3" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 px-3 [&>*]:pointer-events-auto" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <button type="button" onClick={() => setVoiceOn(!voiceOn)} aria-pressed={voiceOn} className="rounded-full border border-white/15 bg-black/55 px-3 py-2 text-sm font-medium">
           {voiceOn ? (lang === "en" ? "🔊 Voice on" : "🔊 आवाज़ चालू") : lang === "en" ? "🔇 Voice off" : "🔇 आवाज़ बंद"}
         </button>

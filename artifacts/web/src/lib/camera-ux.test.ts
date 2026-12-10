@@ -129,14 +129,18 @@ test("FIX-08: short interruptions are silent; a new episode after real recovery 
   assert.equal(h.episodes, 2);
 });
 
-test("FIX-08: a flickering cause does not produce a stream of different lines; causes are only claimed from evidence", () => {
+test("FIX-08: a flickering cause or spurious one-second detections do not produce a stream of lines (browser-demo regression)", () => {
+  // As seen in the browser demo: a close-up hand flickering between "absent", "out of frame" and "low confidence", with
+  // short spurious detections that pass for tracking (~1 s).
   const g = new TrackingGuide();
-  let n = 0;
-  for (let t = 0; t < 30000; t += 100) {
-    const cause = Math.floor(t / 300) % 2 ? "absent" : "out-of-frame";
-    if (g.update({ ok: false, cause, edges: ["bottom"] }, t).say) n++;
+  const said: number[] = [];
+  for (let t = 0; t < 90000; t += 100) {
+    const spuriousOk = t % 11000 < 1200;
+    const cause = (["absent", "out-of-frame", "low-confidence"] as const)[Math.floor(t / 4000) % 3]!;
+    if (g.update({ ok: spuriousOk, cause: spuriousOk ? null : cause, edges: ["bottom"] }, t).say) said.push(t);
   }
-  assert.ok(n <= 4, `lines ${n}`);
+  assert.ok(said.length <= 2, `lines at ${said.join(", ")}`);
+  assert.equal(g.episodes, 1, "spurious detections did not start new episodes");
   assert.equal(lossCause({ framesArriving: false, person: false, dark: false, outOfFrame: false, lowConfidence: false }), "camera");
   assert.equal(lossCause({ framesArriving: true, person: false, dark: true, outOfFrame: false, lowConfidence: false }), "low-light");
   assert.equal(lossCause({ framesArriving: true, person: true, dark: false, outOfFrame: false, lowConfidence: true }), "low-confidence");

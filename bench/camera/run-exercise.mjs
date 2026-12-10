@@ -47,6 +47,8 @@ await p.screenshot({ path: join(OUT, "00-exercise-intro.png") });
 if (process.env.STOP_AT_INTRO) { await b.close(); process.exit(0); }
 await p.getByRole("button", { name: "Start", exact: true }).click();
 const t0 = Date.now();
+// Redesigned camera (remediation branch): the lens / light card appears once per session; press Ready when it shows.
+const readyOnce = (async () => { try { await p.getByTestId("prep-ready").click({ timeout: 90000 }); } catch { /* baseline build: no card */ } })();
 const samples = [];
 let shot = 1;
 const shotEvery = Number(process.env.SHOT_EVERY ?? 8);
@@ -57,6 +59,7 @@ while (Date.now() - t0 < SECS * 1000) {
   if (samples.length % shotEvery === 0 || samples.length === 3) await p.screenshot({ path: join(OUT, `${String(shot++).padStart(2, "0")}-t${samples.at(-1).s}s.png`) });
   if (await p.getByText("How did it feel?").count()) { await p.screenshot({ path: join(OUT, `${String(shot++).padStart(2, "0")}-finished.png`) }); break; }
 }
+await readyOnce;
 const spoken = await p.evaluate(() => window.__spoken);
 const diag = await p.evaluate(() => window.__kynexDiag?.runs?.at(-1)?.events?.slice(-400) ?? null).catch(() => null);
 // Raw model frames (camera diagnostics "pf" format, lib/motion-experimental/src/replay.ts unpackDiagFrame) for offline replay.
