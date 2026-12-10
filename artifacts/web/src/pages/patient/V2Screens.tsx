@@ -621,6 +621,14 @@ export function AccountPage({ me }: { me: Me }) {
           </p>
         </section>
       )}
+      {me.testAccount && (
+        <section className="card flex flex-col gap-2 p-4">
+          <p className="eyebrow">{en ? "Test account · experimental" : "टेस्ट अकाउंट · प्रायोगिक"}</p>
+          <p className="font-semibold">Movement Lab</p>
+          <p className="text-xs text-ink-soft">{en ? "Live skeleton, joint angles, 3D view, recording and analysis on this device. Development tool, not clinically validated." : "लाइव स्केलेटन, जोड़ों के कोण, 3D, रिकॉर्डिंग और विश्लेषण इसी फ़ोन पर। डेवलपमेंट टूल।"}</p>
+          <Link href="/lab" className="btn-secondary self-start" data-testid="open-movement-lab">{en ? "Open Movement Lab" : "मूवमेंट लैब खोलें"}</Link>
+        </section>
+      )}
       {me.testAccount && <StartAgainCard en={en} />}
       <SignOutButton className="btn-secondary gap-2 !text-bad disabled:opacity-50" label={en ? "Sign out" : "साइन आउट"} />
     </Shell>

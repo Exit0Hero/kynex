@@ -84,6 +84,12 @@ export interface CameraSwitches {
    * hip), so a misplaced shoulder or hip can be disputed instead of making the whole check "no subject". Off by default.
    */
   secondaryRobustIdentity: boolean;
+  /**
+   * Phase 5 (P5.1): time-aware joint-jump guard whose holds are decided by the live secondary model (strict geometric
+   * release; a MoveNet confirmation of the held position releases it). Needs secondaryVerification + a model switch;
+   * preloads the model. Off by default.
+   */
+  jointJumpSecondaryAssisted: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -107,6 +113,7 @@ export const SWITCH_KEYS = [
   "secondaryAudit",
   "secondaryRelativeBudgets",
   "secondaryRobustIdentity",
+  "jointJumpSecondaryAssisted",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -130,6 +137,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryAudit: false,
   secondaryRelativeBudgets: false,
   secondaryRobustIdentity: false,
+  jointJumpSecondaryAssisted: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -153,6 +161,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryAudit: false,
   secondaryRelativeBudgets: false,
   secondaryRobustIdentity: false,
+  jointJumpSecondaryAssisted: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -212,6 +221,7 @@ export function switchesLabel(s: CameraSwitches): string {
     secondaryAudit: "SA",
     secondaryRelativeBudgets: "SR",
     secondaryRobustIdentity: "SI",
+    jointJumpSecondaryAssisted: "JS",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

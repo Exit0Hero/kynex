@@ -221,3 +221,23 @@ test("v3: when the parent's state changes during a hold, the child is re-judged 
   for (let k = 0; k < 20; k++, t += 33) if (g.apply(pose(t)).jumped.includes(15)) wristHidden++;
   assert.ok(wristHidden <= 2, `correct wrist hidden ${wristHidden} frames after the elbow returned`);
 });
+
+// ---- Phase 5 (P5.1): secondary-assisted holds ----
+test("assisted: a confirmation of a frame INSIDE the hold releases it; one from before the hold does not", () => {
+  for (const [srcOffset, released] of [[+33, true], [-66, false]] as const) {
+    const g = new JointJumpGuard({ adaptive: true, secondaryAssisted: true });
+    let t = warm(g, 500);
+    const onset = t;
+    g.apply(shift(makeFrame(t, {}), 15, 0.1, 0)); t += 33;
+    g.apply(shift(makeFrame(t, {}), 15, 0.1, 0)); t += 33;
+    g.confirmAt([15], onset + srcOffset);
+    const j = g.apply(shift(makeFrame(t, {}), 15, 0.1, 0)).jumped;
+    assert.equal(!j.includes(15), released, `source offset ${srcOffset}`);
+  }
+});
+test("assisted: without a confirmation a steady error stays held (no geometric early release)", () => {
+  const g = new JointJumpGuard({ adaptive: true, secondaryAssisted: true });
+  let t = warm(g, 500), last: number[] = [];
+  for (let k = 0; k < 20; k++, t += 33) last = g.apply(shift(makeFrame(t, {}), 15, 0.1, 0)).jumped;
+  assert.ok(last.includes(15));
+});

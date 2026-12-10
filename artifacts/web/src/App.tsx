@@ -24,7 +24,7 @@ import { permissionsDone } from "./lib/permissions.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { applyLook, useSavedLook } from "./lib/look.ts";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
@@ -37,6 +37,9 @@ import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, KinPage, L
  * screen, or the home page for the signed-in person's role. The server decides
  * what each role may see; this only picks the matching screen.
  */
+/** Phase 5 Movement Lab: loaded only when a test account opens /lab (keeps it out of the main bundle). */
+const MovementLabPage = lazy(() => import("./pages/lab/MovementLabPage.tsx").then((m) => ({ default: m.MovementLabPage })));
+
 export function App() {
   if (window.location.pathname === "/status") return <StatusPage />;
   return <SignedInArea />;
@@ -126,6 +129,13 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/reports/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}
       {patient && <Route path="/visits">{<PatientVisits me={user} />}</Route>}
       {patient && <Route path="/settings">{<SettingsPage me={user} />}</Route>}
+      {patient && user.testAccount && (
+        <Route path="/lab">
+          <Suspense fallback={<p className="grid min-h-dvh place-items-center text-ink-soft">Loading Movement Lab…</p>}>
+            <MovementLabPage me={user} />
+          </Suspense>
+        </Route>
+      )}
       {patient && <Route path="/account/profile">{<ProfilePage editing={user} />}</Route>}
       {patient && <Route path="/account/security">{<SecurityPage me={user} />}</Route>}
       {patient && <Route path="/permissions">{<PermissionsStatus me={user} />}</Route>}

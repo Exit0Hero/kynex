@@ -56,3 +56,23 @@ test("measurement suppressed (not substituted) when the required view is unavail
   assert.equal(r.agreement, "mixed", "agreement reported as agreement, not as a confidence score");
   assert.ok(r.reasons.some((x) => /needs side view/.test(x)));
 });
+
+// ---- Phase 5 (P5.2): stable view tracking ----
+test("stable: flicker across the 30 deg boundary (22-38 deg) never changes the committed view", () => {
+  const v = new ViewTracker({ stable: true });
+  for (let t = 0; t < 4000; t += 33) v.update(makeFrame(t, { turn: (Math.floor(t / 33) % 2) ? 22 : 37 }));
+  assert.equal(v.changes, 0);
+});
+test("stable: a genuine view change is still detected within 1 s at 30 fps and 1.5 s at 5 fps", () => {
+  for (const dt of [33, 200]) {
+    const v = new ViewTracker({ stable: true });
+    let t = 0;
+    for (; t < 2000; t += dt) v.update(makeFrame(t, {}));
+    const start = t; let at: number | null = null;
+    for (; t < start + 3000; t += dt) if (v.update(makeFrame(t, { turn: 85 })).view === "side" && at === null) at = t - start;
+    assert.ok(at !== null && at <= (dt === 33 ? 1000 : 1500), `dt ${dt}: detected after ${at} ms`);
+  }
+});
+test("stable: classification away from the boundaries is unchanged", () => {
+  for (const [turn, view] of [[0, "front"], [45, "diagonal"], [85, "side"]] as const) assert.equal(new ViewTracker({ stable: true }).update(makeFrame(0, { turn })).view, view);
+});

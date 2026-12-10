@@ -88,7 +88,10 @@ export class JointJumpGuard {
    * adaptive: true -> Phase 4 time-aware guard (P4.1); "v2" -> the Phase 3 adaptive guard, kept only to reproduce its
    * benchmarks (over-flags on real video); false/absent -> Phase 2 guard.
    */
-  constructor(opts: { adaptive?: boolean | "v2" } = {}) { this.adaptive = !!opts.adaptive; this.v2only = opts.adaptive === "v2"; }
+  private readonly assisted: boolean;
+  constructor(opts: { adaptive?: boolean | "v2"; secondaryAssisted?: boolean } = {}) {
+    this.adaptive = !!opts.adaptive; this.v2only = opts.adaptive === "v2"; this.assisted = !!opts.secondaryAssisted;
+  }
 
   private confirmed = new Set<number>();
 
@@ -98,6 +101,17 @@ export class JointJumpGuard {
    * P3.5: an independent model confirmed these joints' primary positions (fresh, unmoved). Adaptive guard only: a held
    * joint among them is accepted on the next frame instead of waiting for return / early acceptance / HOLD_MS.
    */
+  /**
+   * P5.1 (secondaryAssisted): an independent model confirmed these joints AT frame time sourceT. A joint held since
+   * before sourceT had its held (suspect) position confirmed by the other model: the jump was real movement -> released
+   * on the next frame. A confirmation of a frame before the hold began says nothing about it and is ignored.
+   */
+  confirmAt(joints: readonly number[], sourceT: number): void {
+    if (!this.adaptive || !this.assisted) return;
+    for (const j of joints) { const st = this.v3.get(j); if (st?.phase === "suspect" && st.onset && st.onset.t <= sourceT) this.confirmedHold.add(j); }
+  }
+  private confirmedHold = new Set<number>();
+
   confirm(joints: readonly number[], t?: number): void {
     if (!this.adaptive) return;
     // Timestamped confirmations expire after CONFIRM_MS (time-aware guard); untimed ones apply to the next frame only.
@@ -343,10 +357,16 @@ export class JointJumpGuard {
         // KNOWN LIMITATION: over longer spans the curvature of a real arc can mimic a connection, releasing a genuine
       // error (seen on synthetic arm raises). A stricter rule (<= 200 ms, connection <= 0.35 x step) met the synthetic
       // targets but raised real-video flags to 12.95% (> Phase 2's 8.30%); not adopted (two-attempt rule). Phase 5.
-      continuous = back <= 0.35 && Math.hypot(bx - o.base.rx, by - o.base.ry) <= C.CONNECT + C.NOISE_K * st.noise;
+      // Phase 5 (P5.1) secondaryAssisted: the strict rule (only shortly after onset, and the connection must explain
+      // most of the step); real fast movement is released by a fresh independent confirmation instead.
+      const gapC = Math.hypot(bx - o.base.rx, by - o.base.ry);
+      continuous = self.assisted
+        ? back <= 0.2 && gapC <= Math.min(C.CONNECT + C.NOISE_K * st.noise, 0.35 * stepLen)
+        : back <= 0.35 && gapC <= C.CONNECT + C.NOISE_K * st.noise;
       }
       const confirmedT = self.confirmedAt.get(j);
-      const confirmed = (confirmedT !== undefined && f.t - confirmedT <= C.CONFIRM_MS) || (confirmedT === undefined && self.confirmed.has(j));
+      const confirmed = (confirmedT !== undefined && f.t - confirmedT <= C.CONFIRM_MS) || (confirmedT === undefined && self.confirmed.has(j)) || self.confirmedHold.has(j);
+      self.confirmedHold.delete(j);
       if (returned) { st.p = useG ? st.p : { t: f.t, rx: rP.x, ry: rP.y, vx: o.base.vx, vy: o.base.vy }; st.phase = "observed"; st.onset = null; st.since = f.t; bump(self.transitions, "returned"); if (rG) st.g = { t: f.t, rx: rG.x, ry: rG.y, vx: 0, vy: 0 }; continue; }
       if (continuous) { accept("released-continuous"); continue; }
       if (confirmed) { self.confirmedAt.delete(j); accept("released-confirmed"); continue; }

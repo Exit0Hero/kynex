@@ -40,3 +40,7 @@ test("lateral trunk lean shows in the frontal 2D shift proxy; facing the camera 
   assert.ok(Math.abs(get({}, "lateral trunk shift (2D, torso lengths)").value!) < 0.05);
   assert.ok(Math.abs(get({}, "shoulder-pelvis rotation proxy (3D)").value!) < 2);
 });
+
+test("pelvic tilt is the hip line's tilt, folded to [-90, 90]: ~0 for a level pelvis facing the camera", () => {
+  assert.ok(Math.abs(get({}, "pelvic tilt proxy (frontal, 2D)").value!) < 3, String(get({}, "pelvic tilt proxy (frontal, 2D)").value));
+});

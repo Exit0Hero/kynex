@@ -154,8 +154,14 @@ export function useCamera(
 
   useEffect(() => stop, [stop]);
 
+  // The engine is read when the camera STARTS (not captured at mount), so a caller that changes switches
+  // between sessions (Movement Lab's verification toggle) gets them. Existing callers pass a stable engine.
+  const engineRef = useRef(engine);
+  engineRef.current = engine;
+
   const start = useCallback(
     async (facingMode: "user" | "environment") => {
+      const engine = engineRef.current;
       stop();
       const id = run.current;
       const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
@@ -176,7 +182,9 @@ export function useCamera(
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
-        const jumpGuard = experimental && (sw.jointJumpGuard || sw.jointJumpAdaptive) ? new JointJumpGuard({ adaptive: sw.jointJumpAdaptive }) : null;
+        // P5.1: jointJumpSecondaryAssisted = time-aware guard whose holds are decided by the live secondary model.
+        const assisted = sw.jointJumpSecondaryAssisted && sw.secondaryVerification;
+        const jumpGuard = experimental && (sw.jointJumpGuard || sw.jointJumpAdaptive || assisted) ? new JointJumpGuard({ adaptive: sw.jointJumpAdaptive || assisted, secondaryAssisted: assisted }) : null;
         // P3.4: live secondary verification (MoveNet in its own worker, veto-only). Never blocks the primary.
         const kinds: secondary.SecondaryKind[] = [...(sw.secondaryLightning ? ["movenet-lightning" as const] : []), ...(sw.secondaryThunder ? ["movenet-thunder" as const] : [])];
         const canGrab = typeof VideoFrame !== "undefined";
@@ -187,7 +195,7 @@ export function useCamera(
             const client = createSecondaryClient(devFault());
             client.begin();
             verifier = new secondary.SecondaryVerifier(client, {
-              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit, relative: sw.secondaryRelativeBudgets, robustIdentity: sw.secondaryRobustIdentity,
+              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit, relative: sw.secondaryRelativeBudgets, robustIdentity: sw.secondaryRobustIdentity, preload: assisted,
               ...devAuditInterval(),
             });
             verifierRef.current = verifier;
@@ -277,6 +285,7 @@ export function useCamera(
             if (!taken) image?.close();
             checked = v.frame;
             if (jumpGuard && v.confirmed.length && checked) jumpGuard.confirm(v.confirmed, checked.t); // expires after 250 ms
+            if (jumpGuard && v.verdict?.confirmed.length) jumpGuard.confirmAt(v.verdict.confirmed, v.verdict.sourceT); // P5.1
             if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
           } else image?.close();
           if (experimental && checked) {
@@ -441,7 +450,9 @@ export function useCamera(
     [stop],
   );
 
-  return { videoRef, status, error, start, stop };
+  /** Movement Lab: live counters of this session's secondary verification (null when it is off). */
+  const secondarySummary = useCallback(() => verifierRef.current?.summary() ?? null, []);
+  return { videoRef, status, error, start, stop, secondarySummary };
 }
 
 /* ------------------------------- Drawing -------------------------------- */

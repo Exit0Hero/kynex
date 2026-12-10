@@ -102,3 +102,15 @@ test("guard.confirm releases an adaptive hold on the next frame", async () => {
   g.confirm([15]);
   assert.deepEqual(g.apply(moved(t)).jumped, [], "released by an independent confirmation");
 });
+
+test("P5.1: preload loads the model at session start; the first trigger verifies; verdict reports source-frame confirmations", async () => {
+  const { client, flush } = rig();
+  const v = new SecondaryVerifier(client, { kinds: ["movenet-lightning"], need: { requiredJoints: [25] }, preload: true });
+  await flush();
+  assert.equal(v.orchestrator.modelState("movenet-lightning"), "loaded");
+  let t = 0, verdict: unknown = null;
+  for (; t < 2000; t += 33) { const f = aspect(makeFrame(t, {})); const r = v.step(f, f, { costMs: 20, jumped: t > 700 ? [25] : [] }, img); await flush(); if (r.verdict) verdict = r.verdict; }
+  assert.ok(v.stats.results >= 1, "first trigger verified (no dispatch spent on loading)");
+  assert.ok(verdict && (verdict as { confirmed: number[] }).confirmed.includes(25));
+  v.end();
+});
