@@ -43,7 +43,7 @@ ctx.onmessage = async (e) => {
     try {
       const t0 = performance.now();
       fileset ??= await FilesetResolver.forVisionTasks(`${m.base}/mediapipe/wasm`);
-      lastBase = m.base; lastDelegate = m.delegate;
+      lastBase = m.base; if (m.kind === "mp-hand") lastDelegate = m.delegate; // the tracking instance follows the hand model's delegate
       const baseOptions = { delegate: m.delegate };
       if (m.kind === "mp-hand" && !hand) hand = await HandLandmarker.createFromOptions(fileset, { baseOptions: { ...baseOptions, modelAssetPath: `${m.base}/models/regional/hand_landmarker.task` }, ...(m.delegate === "GPU" ? { canvas: new OffscreenCanvas(1, 1) } : {}), runningMode: "IMAGE", numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5 });
       if (m.kind === "mp-face" && !face) face = await FaceLandmarker.createFromOptions(fileset, { baseOptions: { ...baseOptions, modelAssetPath: `${m.base}/models/regional/face_landmarker.task` }, ...(m.delegate === "GPU" ? { canvas: new OffscreenCanvas(1, 1) } : {}), runningMode: "IMAGE", numFaces: 1, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false });

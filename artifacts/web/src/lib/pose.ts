@@ -15,6 +15,8 @@ import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 
 const landmarkers = new Map<number, Promise<PoseLandmarker>>();
 let delegate: "GPU" | "CPU" | null = null;
+/** Phase 7 diagnostics: the primary model's delegate in use on this page (null before the first load). */
+export const currentPoseDelegate = () => delegate;
 
 /**
  * Loads Google's MediaPipe pose model once. Everything is served by Kynex itself

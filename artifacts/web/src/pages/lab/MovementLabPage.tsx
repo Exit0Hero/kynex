@@ -12,7 +12,7 @@ import type { Me } from "@kynex/api-client-react";
 import { DisplaySmoother, EXERCISES, extended, getExercise, PoseSmoother, ViewTracker, type AnatomicalProxy, type FrameReliability, type ViewEstimate } from "@kynex/motion-experimental";
 import type { PoseFrame } from "@kynex/motion";
 import { Shell } from "../../components/Shell.tsx";
-import { useCamera, type FrameTiming } from "../../lib/pose.ts";
+import { currentPoseDelegate, useCamera, type FrameTiming } from "../../lib/pose.ts";
 import { Profiler, heapTrend, type ProfileSnapshot } from "../../lib/lab/profiler.ts";
 import { ViewGate, withReliability, type Readiness } from "../../lib/lab/view-gate.ts";
 import { buildDiagnostics, detectCapabilities, type Capabilities, type ConfigChange } from "../../lib/lab/diagnostics.ts";
@@ -111,7 +111,8 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const logConfig = (what: string, detail?: string) => { configLog.current.push({ t: Math.round(performance.now() - sessionStart.current), what, ...(detail ? { detail } : {}) }); if (configLog.current.length > 500) configLog.current.shift(); };
   const sessionStart = useRef(performance.now());
   const [caps, setCaps] = useState<Capabilities | null>(null);
-  useEffect(() => { void detectCapabilities().then(setCaps); }, []);
+  const capsRef = useRef<Capabilities | null>(null);
+  useEffect(() => { void detectCapabilities().then((c) => { capsRef.current = c; setCaps(c); logConfig("capabilities", `webgl2 ${c.webgl2}${c.webglSoftware ? " (software)" : ""}, webgpu ${c.webgpu}, cores ${c.hardwareConcurrency ?? "?"}`); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const lastModelStates = useRef("");
   const times = useRef<number[]>([]);
   const rec = useRef<{ frames: LabFrame[]; start: number; recorder: MediaRecorder | null; chunks: Blob[]; videoStart: number | null } | null>(null);
@@ -125,7 +126,8 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [full, setFull] = useState(false);
 
   const engineFor = () => {
-    if (!regional.current) regional.current = createRegionalEngine({ profiler: profRef.current, log: (w, d) => logConfig(w, d) });
+    // P7.2: GPU only where WebGL2 is hardware-backed, and even then measured ("auto"); software WebGL ran 4-7x slower.
+    if (!regional.current) regional.current = createRegionalEngine({ profiler: profRef.current, log: (w, d) => logConfig(w, d), delegate: capsRef.current?.webgl2 && capsRef.current.webglSoftware === false ? "auto" : "CPU" });
     return regional.current;
   };
   const setMode = (m: extended.TrackingMode) => {
@@ -310,7 +312,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     discardRecording: () => { rec.current = null; },
     prof: profRef.current, logConfig,
     diagnostics: (benchmarks?: unknown, deviceLabel = "") => buildDiagnostics({ appBuild: typeof __KYNEX_APP_BUILD__ === "string" ? __KYNEX_APP_BUILD__ : "unknown", deviceLabel, capabilities: caps, sessionMs: performance.now() - sessionStart.current,
-      profile: profRef.current.snapshot(), models: regional.current?.models() ?? [], tier: null, configLog: configLog.current, availability: availabilityOf(profRef.current.snapshot()), counts: latest.current.counts, mode, verification: verify, benchmarks }),
+      profile: profRef.current.snapshot(), models: { primaryDelegate: currentPoseDelegate(), regional: regional.current?.models() ?? [] }, tier: null, configLog: configLog.current, availability: availabilityOf(profRef.current.snapshot()), counts: latest.current.counts, mode, verification: verify, benchmarks }),
   };
   const f = ui.frame;
   const allNames = useMemo(() => [...new Set([...ui.proxies.map((p) => p.name), ...ui.regional.map((p) => p.name)])], [ui.proxies, ui.regional]);

@@ -17,7 +17,11 @@ export interface RegionalTransport {
 type Grab = (source: CanvasImageSource, roi: extended.Roi, resize?: { w: number; h: number }) => Promise<ImageBitmap>;
 export interface RegionalEngineOptions {
   base?: string;
-  delegate?: "CPU" | "GPU";
+  /**
+   * "auto" (Phase 7): GPU first, measured; kept only if its median inference is <= 40 ms or beats a CPU probe; CPU on
+   * load failure or lost GPU context. Default CPU (Phase 6 behaviour).
+   */
+  delegate?: "CPU" | "GPU" | "auto";
   scheduler?: extended.SchedulerOptions;
   graph?: extended.GraphOptions;
   grab?: Grab;
@@ -31,7 +35,7 @@ export interface RegionalEngineOptions {
   /** Phase 7 profiling sink (Movement Lab profiler); optional. */
   profiler?: { add(stage: string, ms: number): void; count(name: string, by?: number): void };
 }
-export interface ModelInfo { kind: RegionalKind; state: extended.ModelState; reason?: string; loadMs: number | null; dispatches: number; results: number; failures: number; timeouts: number; skippedStale: number; inferMedMs: number | null; intervalMs: number | null; lastResultAgeMs: number | null }
+export interface ModelInfo { kind: RegionalKind; delegate: "CPU" | "GPU"; state: extended.ModelState; reason?: string; loadMs: number | null; dispatches: number; results: number; failures: number; timeouts: number; skippedStale: number; inferMedMs: number | null; intervalMs: number | null; lastResultAgeMs: number | null }
 
 const unpack = (a: Float32Array): extended.Pt[] => { const out: extended.Pt[] = []; for (let i = 0; i < a.length; i += 3) out.push({ x: a[i]!, y: a[i + 1]!, z: a[i + 2]! }); return out; };
 const median = (a: number[]) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]!; };
@@ -63,6 +67,9 @@ export class RegionalEngine {
   trackHands = 2;
   private oneHandSince = -Infinity;
   private noHandSince = -Infinity;
+  /** Phase 7 (P7.2): delegate per model and the auto-probe state. */
+  delegateOf: Record<RegionalKind, "CPU" | "GPU"> = { "mp-hand": "CPU", "mp-face": "CPU" };
+  private probe: Record<RegionalKind, { gpu: number[]; cpu: number[]; settled: boolean }> = { "mp-hand": { gpu: [], cpu: [], settled: false }, "mp-face": { gpu: [], cpu: [], settled: false } };
   /** Latest primary frame context, so a returning result can dispatch the next request at once (pipelining). */
   private lastCtx: { pose: PoseFrame | null; source: CanvasImageSource; W: number; H: number } | null = null;
   hands: extended.HandInput | null = null;
@@ -76,6 +83,9 @@ export class RegionalEngine {
     this.o = { base: opts.base ?? (typeof location !== "undefined" ? location.origin : ""), delegate: opts.delegate ?? "CPU", grab: opts.grab ?? defaultGrab, trackMaxSide: opts.trackMaxSide ?? 640, clock: opts.clock ?? (() => performance.now()), heapMB: opts.heapMB ?? (() => { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? m.usedJSHeapSize / 1048576 : null; }) };
     this.prof = opts.profiler ?? null;
     this.log = opts.log ?? (() => undefined);
+    const d0 = opts.delegate ?? "CPU";
+    this.delegateOf = { "mp-hand": d0 === "CPU" ? "CPU" : "GPU", "mp-face": d0 === "CPU" ? "CPU" : "GPU" };
+    if (d0 !== "auto") for (const k of ["mp-hand", "mp-face"] as const) this.probe[k].settled = true;
     this.scheduler = new extended.RegionalScheduler(opts.scheduler);
     this.graph = new extended.AnatomyGraph(opts.graph);
   }
@@ -95,7 +105,7 @@ export class RegionalEngine {
   }
   private apply(acts: extended.Action[]) {
     for (const a of acts) {
-      if (a.kind === "load") this.worker().post({ type: "load", kind: a.model, base: this.o.base, delegate: this.o.delegate });
+      if (a.kind === "load") this.worker().post({ type: "load", kind: a.model, base: this.o.base, delegate: this.delegateOf[a.model] });
       else {
         this.transport?.post({ type: "unload", kind: a.model });
         if (a.model === "mp-hand") { this.hands = null; this.handsBySide = {}; } else this.face = null;
@@ -114,12 +124,19 @@ export class RegionalEngine {
   private onMessage(m: FromRegional) {
     const now = this.o.clock();
     if (m.type === "loaded") { this.loadMs[m.kind] = m.ms; this.scheduler.loaded(m.kind, true); return; }
-    if (m.type === "load-error") { this.scheduler.loaded(m.kind, false, m.message); return; }
+    if (m.type === "load-error") {
+      if (this.delegateOf[m.kind] === "GPU") { this.switchDelegate(m.kind, "CPU", `GPU load failed (${m.message}): CPU fallback`); this.probe[m.kind].settled = true; return; }
+      this.scheduler.loaded(m.kind, false, m.message); return;
+    }
     if (m.type === "unloaded") return;
     const p = this.pending.get(m.id);
     if (!p) return; // timed out already
     this.pending.delete(m.id);
-    if (m.type === "error") { this.scheduler.result(m.kind, now, false, undefined, m.message); this.prof?.count(`${m.kind}.errors`); return; }
+    if (m.type === "error") {
+      if (this.delegateOf[m.kind] === "GPU" && /context|webgl|gpu|lost/i.test(m.message)) { this.switchDelegate(m.kind, "CPU", `GPU error (${m.message}): CPU fallback`); this.probe[m.kind].settled = true; this.prof?.count(`${m.kind}.gpuFallback`); return; }
+      this.scheduler.result(m.kind, now, false, undefined, m.message); this.prof?.count(`${m.kind}.errors`); return;
+    }
+    this.autoDelegate(m.kind, m.inferMs);
     this.scheduler.result(m.kind, now, true, m.inferMs);
     if (this.prof) {
       this.prof.add(`${m.kind}.inferMs`, m.inferMs);
@@ -189,6 +206,32 @@ export class RegionalEngine {
       (err: unknown) => { this.pending.delete(id); this.scheduler.result(kind, this.o.clock(), false, undefined, `frame grab failed: ${String(err)}`); },
     );
   }
+  /** Reload a model on another delegate (keeps the scheduler state "loading" until the worker answers). */
+  private switchDelegate(kind: RegionalKind, to: "CPU" | "GPU", why: string) {
+    this.delegateOf[kind] = to;
+    this.log("delegate", `${kind}: ${why}`);
+    for (const [id, p] of this.pending) if (p.kind === kind) this.pending.delete(id);
+    const st = this.scheduler.status[kind];
+    st.inFlight = false; st.state = "loading";
+    this.transport?.post({ type: "unload", kind });
+    this.worker().post({ type: "load", kind, base: this.o.base, delegate: to });
+  }
+  /** Auto delegate: measure 12 GPU inferences; keep GPU if median <= 40 ms, else measure CPU and keep the faster. */
+  private autoDelegate(kind: RegionalKind, inferMs: number) {
+    const pr = this.probe[kind];
+    if (pr.settled) return;
+    const d = this.delegateOf[kind];
+    (d === "GPU" ? pr.gpu : pr.cpu).push(inferMs);
+    const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]!;
+    if (d === "GPU" && pr.gpu.length >= 12) {
+      if (med(pr.gpu) <= 40) { pr.settled = true; this.log("delegate", `${kind}: GPU kept (median ${Math.round(med(pr.gpu))} ms)`); }
+      else this.switchDelegate(kind, "CPU", `GPU median ${Math.round(med(pr.gpu))} ms: measuring CPU`);
+    } else if (d === "CPU" && pr.cpu.length >= 12) {
+      pr.settled = true;
+      if (pr.gpu.length && med(pr.gpu) < med(pr.cpu)) this.switchDelegate(kind, "GPU", `GPU ${Math.round(med(pr.gpu))} ms beats CPU ${Math.round(med(pr.cpu))} ms`);
+      else this.log("delegate", `${kind}: CPU kept (CPU ${Math.round(med(pr.cpu))} ms${pr.gpu.length ? ` vs GPU ${Math.round(med(pr.gpu))} ms` : ""})`);
+    }
+  }
   /** Pipelining: when a result returns, send the next request right away if the scheduler allows (latest frame). */
   private pump(kind: RegionalKind, now: number) {
     const c = this.lastCtx;
@@ -240,7 +283,7 @@ export class RegionalEngine {
   models(now = performance.now()): ModelInfo[] {
     return (["mp-hand", "mp-face"] as const).map((k) => {
       const s = this.scheduler.status[k];
-      return { kind: k, state: s.state, ...(s.reason ? { reason: s.reason } : {}), loadMs: this.loadMs[k] ?? null, dispatches: s.dispatches, results: s.results, failures: s.failures, timeouts: s.timeouts, skippedStale: s.skippedStale,
+      return { kind: k, delegate: this.delegateOf[k], state: s.state, ...(s.reason ? { reason: s.reason } : {}), loadMs: this.loadMs[k] ?? null, dispatches: s.dispatches, results: s.results, failures: s.failures, timeouts: s.timeouts, skippedStale: s.skippedStale,
         inferMedMs: median(s.inferMs), intervalMs: this.scheduler.wanted(k) ? this.scheduler.interval(k) : null, lastResultAgeMs: Number.isFinite(s.lastResult) ? now - s.lastResult : null };
     });
   }

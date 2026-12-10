@@ -50,7 +50,7 @@ async function main() {
     }
     const kinds = kind === "both" ? (["mp-hand", "mp-face"] as const) : kind === "hand" ? (["mp-hand"] as const) : kind === "face" ? (["mp-face"] as const) : ([] as const);
     for (const k of kinds) {
-      const r = await call({ type: "load", kind: k, base: location.origin, delegate: "CPU" }, k);
+      const r = await call({ type: "load", kind: k, base: location.origin, delegate: (q.get("delegate") ?? "CPU") as "CPU" | "GPU" }, k);
       if (r.type !== "loaded") throw new Error(`${k}: ${"message" in r ? r.message : r.type}`);
       out.loadMs[k] = r.ms;
     }

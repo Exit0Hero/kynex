@@ -239,3 +239,36 @@ test("hand strategy: crops for small hands in a full-body view, full-frame track
   eng.setMode("hands", 10);
   assert.equal(eng.chooseHandStrategy(p, 640, 480), "track");
 });
+
+test("regional delegate 'auto': a slow GPU is measured then replaced by CPU; GPU load failure and lost context fall back to CPU", async () => {
+  const w = fakeWorker();
+  const logs: string[] = [];
+  let clock = 0;
+  const eng = new RegionalEngine(() => w.transport, { base: "", delegate: "auto", grab: async () => fakeBitmap(), heapMB: () => null, log: (a, d) => logs.push(`${a}: ${d}`), clock: () => clock });
+  eng.setMode("hands", 0);
+  assert.equal((w.sent[0] as Extract<ToRegional, { type: "load" }>).delegate, "GPU");
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  const p = { ...pose(0), image: pose(0).image.map((q, i) => (i === 15 || i === 16 ? { ...q, visibility: 0.3 } : q)) };
+  const run = async (n: number, ms: number) => { for (let i = 0; i < n; i++) { clock += 200; eng.onPrimaryFrame({ ...p, t: clock }, {} as CanvasImageSource, 640, 480, clock, 60); await flush(); const m = w.sent.filter((x) => x.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }> | undefined; if (m && !(m as { done?: boolean }).done) { (m as { done?: boolean }).done = true; clock += 10; w.reply({ type: "result", id: m.id, kind: "mp-hand", inferMs: ms, perImage: [{ hands: [] }] }); await flush(); } } };
+  await run(12, 190); // software GPU: slow
+  assert.equal(eng.delegateOf["mp-hand"], "CPU");
+  const reload = w.sent.filter((x) => x.type === "load").at(-1) as Extract<ToRegional, { type: "load" }>;
+  assert.equal(reload.delegate, "CPU");
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  await run(14, 30);
+  assert.ok(logs.some((l) => /CPU kept \(CPU 30 ms vs GPU 190 ms\)/.test(l)), logs.join(" | "));
+  // GPU load failure -> CPU at once.
+  const w2 = fakeWorker();
+  const e2 = new RegionalEngine(() => w2.transport, { base: "", delegate: "GPU", grab: async () => fakeBitmap(), heapMB: () => null });
+  e2.setMode("hands", 0);
+  w2.reply({ type: "load-error", kind: "mp-hand", message: "WebGL unavailable" });
+  assert.equal(e2.delegateOf["mp-hand"], "CPU"); assert.equal((w2.sent.at(-1) as Extract<ToRegional, { type: "load" }>).delegate, "CPU");
+  // Lost GPU context during inference -> CPU reload, not a counted model failure.
+  const w3 = fakeWorker();
+  const e3 = new RegionalEngine(() => w3.transport, { base: "", delegate: "GPU", grab: async () => fakeBitmap(), heapMB: () => null });
+  e3.setMode("hands", 0); w3.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  e3.onPrimaryFrame({ ...p, t: 1000 }, {} as CanvasImageSource, 640, 480, 1000, 60); await flush();
+  const inf = w3.sent.filter((x) => x.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
+  w3.reply({ type: "error", id: inf.id, kind: "mp-hand", message: "WebGL context lost" });
+  assert.equal(e3.delegateOf["mp-hand"], "CPU"); assert.equal(e3.scheduler.status["mp-hand"].failures, 0);
+});
