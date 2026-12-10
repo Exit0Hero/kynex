@@ -74,7 +74,11 @@ export function anatomicalProxies(f: PoseFrame, view: Pick<ViewEstimate, "view" 
   });
   add("pelvic tilt proxy (frontal, 2D)", [23, 24], "image-2d", "deg", front, "needs a front view", () => {
     const r = view?.rollDeg ?? 0; // camera roll compensated when estimated
-    return (Math.atan2(I[24]!.y - I[23]!.y, (I[24]!.x - I[23]!.x) * ax) * 180) / Math.PI + r;
+    // Tilt of the hip LINE (orientation, not direction): facing the camera the left hip is on the image's right, so
+    // the left->right vector points backwards; fold to [-90, 90] (fixes -178 deg readings for a level pelvis).
+    let a = (Math.atan2(I[24]!.y - I[23]!.y, (I[24]!.x - I[23]!.x) * ax) * 180) / Math.PI;
+    if (a > 90) a -= 180; else if (a < -90) a += 180;
+    return a + r;
   });
   add("lateral trunk shift (2D, torso lengths)", [11, 12, 23, 24], "image-2d", "ratio", front, "sideways shift needs a front view", () => {
     const s = mid(I[11]!, I[12]!), h = mid(I[23]!, I[24]!);
