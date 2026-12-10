@@ -55,9 +55,13 @@ export class ViewGate {
   }
 }
 
-/** Combine a gate result (computed before the frame's reliability) with that reliability. */
-export function withReliability(r: Readiness, rel: FrameReliability | null): Readiness {
-  const reasons = [...r.reasons];
+/** Combine a gate result (computed before the frame's reliability) with that reliability.
+ *  `viewDependent` is false when the measurement needs no particular camera view (free movement, required view
+ *  "any"): then the view gate does not withhold it (Phase 5/6 semantics: only the tracker's own "uncertain" view
+ *  blocks it, through the reliability), and readiness does not require a named view. The view is still LABELLED
+ *  uncertain; it is just not a reason to withhold a view-independent measurement. */
+export function withReliability(r: Readiness, rel: FrameReliability | null, viewDependent = true): Readiness {
+  const reasons = (viewDependent ? [...r.reasons] : r.reasons.filter((x) => !/^camera view (uncertain|changing)/.test(x)));
   for (const x of rel?.reasons ?? []) if (!reasons.includes(x)) reasons.push(x);
-  return { ...r, ready: !!rel?.measurementAvailable && r.named, reasons };
+  return { ...r, ready: !!rel?.measurementAvailable && (r.named || !viewDependent), reasons };
 }

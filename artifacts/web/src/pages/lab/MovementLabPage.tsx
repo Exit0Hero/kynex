@@ -190,11 +190,13 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     const rawView = viewTracker.current.update(frame as never);
     // P7.8: the view is named (and view-dependent measurements allowed) only with time-smoothed confidence >= 0.5.
     const gate0 = viewGate.current.update(rawView, null, now);
-    const view = gate0.gatedView ?? rawView;
+    // ... but only for measurements that need a front or side view; view-independent ones keep the tracker's view.
+    const viewDependent = req.current.requiredView === "front" || req.current.requiredView === "side";
+    const view = viewDependent ? gate0.gatedView ?? rawView : rawView;
     const suspect = (frame as { suspect?: number[] }).suspect ?? [];
     const t = now - t0.current;
     const { frame: lf, proxies, reliability } = analyseFrame(frame, t, view, req.current.required, req.current.requiredView, suspect);
-    const readiness = withReliability(gate0, reliability);
+    const readiness = withReliability(gate0, reliability, viewDependent);
     lap("lab.analyseMs");
     // Extended anatomy: one graph per primary frame (regional models only in modes that use them; never awaited).
     const m = modeRef.current;
@@ -441,7 +443,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
           <p className="mt-1 text-xs text-ink-soft">Sets which joints must be observed, which camera view the measurement needs, and suggests a tracking mode.</p>
         </details>
         <OverlaySettings value={overlay} onChange={setOverlay} />
-        <ReliabilityPanel rel={ui.rel} view={ui.view} latencyMs={ui.latencyMs} labMs={ui.labMs} />
+        <ReliabilityPanel rel={ui.rel} view={ui.view} gate={ui.readiness ?? null} latencyMs={ui.latencyMs} labMs={ui.labMs} />
         {verify && <VerificationPanel summary={secondary} />}
       </aside>
       </ReactProfiler>
@@ -725,13 +727,14 @@ function OverlaySettings({ value, onChange }: { value: OverlayOptions; onChange:
   );
 }
 
-function ReliabilityPanel({ rel, view, latencyMs, labMs }: { rel: FrameReliability | null; view: ViewEstimate | null; latencyMs: number | null; labMs: number }) {
+function ReliabilityPanel({ rel, view, gate, latencyMs, labMs }: { rel: FrameReliability | null; view: ViewEstimate | null; gate?: Readiness | null; latencyMs: number | null; labMs: number }) {
   const row = (k: string, v: React.ReactNode, ok?: boolean) => <div className="flex justify-between gap-3 border-b border-line py-1 last:border-0"><span className="text-ink-soft">{k}</span><span className={ok === false ? "font-semibold text-amber-700" : "font-semibold"}>{v}</span></div>;
   return (
     <details className="card p-4 text-sm" data-testid="lab-reliability">
       <summary className="cursor-pointer eyebrow">Reliability (separate indicators, no combined score){rel ? ` · ${rel.measurementAvailable ? "measuring" : "unavailable"}` : ""}</summary>
       {!rel || !view ? <p className="text-ink-soft">No pose yet.</p> : <>
-        {row("Camera view", `${view.view} · ${Math.round(view.confidence * 100)}%${view.turnDeg !== null ? ` · turn ${Math.round(view.turnDeg)}°` : ""}`, view.view !== "uncertain" && view.view !== "changing")}
+        {/* P7.8: the view is named only by the time-smoothed gate; otherwise "view uncertain" with its confidence. */}
+        {row("Camera view", `${gate ? gate.label : view.view} · ${Math.round((gate ? gate.confidence : view.confidence) * 100)}%${view.turnDeg !== null ? ` · turn ${Math.round(view.turnDeg)}°` : ""}`, gate ? gate.named : view.view !== "uncertain" && view.view !== "changing")}
         {row("Camera roll (upright)", view.rollDeg === null ? "–" : `${Math.round(view.rollDeg)}°`, view.rollDeg === null || Math.abs(view.rollDeg) < 15)}
         {view.mirroredSuspected && row("Video source", "probably mirrored", false)}
         {row("Lowest visibility (required joints)", rel.observation.toFixed(2), rel.observation >= 0.5)}
@@ -817,7 +820,8 @@ function PlaybackPanel({ id, onBack }: { id: string; onBack: () => void }) {
   const [t, setT] = useState(0);
   const [overlay, setOverlay] = useState<OverlayOptions>(loadOverlay);
   const [speed, setSpeed] = useState(1);
-  const [regions, setRegions] = useState<Set<RegionClass>>(() => new Set(REGION_CLASSES));
+  // P7.10: playback follows the live default: estimated points hidden until switched on.
+  const [regions, setRegions] = useState<Set<RegionClass>>(() => new Set(REGION_CLASSES.filter((r) => r !== "estimated")));
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const canvas3d = useRef<HTMLCanvasElement | null>(null);
