@@ -5,10 +5,15 @@
  * (lib/motion-experimental view.ts), per-frame reliability indicators and the anatomical proxies (anatomy.ts).
  * Nothing is clinically validated; proxies are labelled with their source (estimated-3d / image-2d).
  */
-import { anatomicalProxies, frameReliability, type AnatomicalProxy, type FrameReliability, type ViewEstimate } from "@kynex/motion-experimental";
+import { anatomicalProxies, extended, frameReliability, type AnatomicalProxy, type FrameReliability, type ViewEstimate } from "@kynex/motion-experimental";
+import type { ExtFrame } from "./extended.ts";
 import type { PoseFrame } from "@kynex/motion";
 
 export const LAB_FORMAT = "kynex-movement-lab/1";
+/** Phase 6: v2 adds extended anatomical observations (frame.x) and meta.extended. v1 recordings stay readable. */
+export const LAB_FORMAT_V2 = "kynex-movement-lab/2";
+/** Bounded local storage: a recording stops by itself at this length. */
+export const MAX_RECORDING_MS = 5 * 60 * 1000;
 
 /** One analysed frame, compact enough to store minutes of data locally. */
 export interface LabFrame {
@@ -27,10 +32,24 @@ export interface LabFrame {
   p: Record<string, number | null>;
   /** Reasons the measurement is not available (empty when available). */
   why: string[];
+  /** Phase 6 (v2 recordings only): extended anatomical observations. */
+  x?: ExtFrame;
 }
 
+export interface ExtendedMeta {
+  /** Schema identifiers in storage order (frame.x indices refer to this list). */
+  schemaIds: string[];
+  counts: ReturnType<typeof extended.countsOf>;
+  /** Tracking modes used during the recording. */
+  modes: string[];
+  /** Regional models: state and asset at recording time. */
+  models: { kind: string; asset: string; state: string; reason?: string }[];
+  coordinateSystems: string[];
+}
 export interface LabMeta {
-  format: typeof LAB_FORMAT;
+  format: typeof LAB_FORMAT | typeof LAB_FORMAT_V2;
+  /** Phase 6: present on v2 recordings. */
+  extended?: ExtendedMeta;
   id: string;
   createdAt: string;
   exercise: string | null;
@@ -48,7 +67,9 @@ export const LIMITATIONS = [
   "Angles are proxies from a single phone camera: 'estimated-3d' values come from the pose model's own 3D estimate (not a measured reconstruction); 'image-2d' values are in the picture plane and depend on camera position.",
   "A measurement is shown only when its joints are observed and the camera view supports it; otherwise it is marked unavailable, never filled in.",
   "Independent-model agreement (MoveNet) is agreement between two models, not ground truth.",
-  "No individual vertebrae are tracked; trunk and neck values are whole-segment proxies.",
+  "No individual vertebrae are tracked; trunk and neck values are whole-segment proxies. Spine 'levels' are estimated positions on the trunk line, not observed vertebrae.",
+  "Hand and face points come from separate regional models attached to this person; they are movement observations only: no grip strength, force, pressure or clinical hand / neck function is inferred.",
+  "Derived points are computed from detected ones; estimated points come from proportion rules. Neither is ever counted or drawn as detected.",
 ];
 
 /** Frame -> LabFrame using the library's view, reliability and proxy layers. */
@@ -92,8 +113,12 @@ export interface ProxySummary {
   max: number | null;
   range: number | null;
   mean: number | null;
-  /** Peak rate of change, units per second, over available consecutive frames <= 150 ms apart. */
+  /** Peak rate of change, units per second, over available consecutive frames <= 150 ms apart (RAW, unclamped). */
   peakRate: number | null;
+  /** Phase 6: filtered peak rate (spike-removed local regression) and what drove the raw peak. */
+  filteredPeakRate?: number | null;
+  peakCause?: "spike" | "short-interval" | "sustained" | null;
+  spikes?: number;
   /** Movement cycles: excursions beyond 50% of the range from the session's starting level (estimate). */
   cycles: number;
 }
@@ -115,6 +140,10 @@ export function summarise(frames: readonly LabFrame[], name: string): ProxySumma
     if (dt > 0 && dt <= 0.15) peak = Math.max(peak, Math.abs(ok[i]!.v - ok[i - 1]!.v) / dt);
   }
   out.peakRate = peak || null;
+  const r = extended.rates(vals);
+  out.filteredPeakRate = r.filteredPeak ? Math.abs(r.filteredPeak.rate) : null;
+  out.peakCause = r.rawPeak?.cause ?? null;
+  out.spikes = r.spikes.length;
   // Cycles: leave the starting band (beyond 50% of the range from the first value's side) and come back.
   if (out.range >= minCycleRange(name)) {
     const start = vs.slice(0, Math.min(5, vs.length)).reduce((a, b) => a + b, 0) / Math.min(5, vs.length);
@@ -135,8 +164,10 @@ const csvCell = (v: unknown) => { const s = v === null || v === undefined ? "" :
 
 /** CSV: one row per frame; proxies as columns (empty = unavailable); view and availability columns. */
 export function toCsv(frames: readonly LabFrame[], names: readonly string[]): string {
-  const head = ["t_ms", "view", "view_confidence", "measurement_available", "suspect_joints", ...names, "unavailable_reasons"];
-  const rows = frames.map((f) => [f.t, f.view, f.viewConfidence, f.available, f.suspect.join(" "), ...names.map((n) => f.p[n] ?? ""), f.why.join("; ")]);
+  // v2 recordings add the tracking mode and the live identifier counts (unique, by kind) per frame.
+  const ext = frames.some((f) => f.x);
+  const head = ["t_ms", "view", "view_confidence", "measurement_available", "suspect_joints", ...(ext ? ["tracking_mode", "detected_now", "derived_now", "estimated_now", "detected_beyond_pose_model"] : []), ...names, "unavailable_reasons"];
+  const rows = frames.map((f) => [f.t, f.view, f.viewConfidence, f.available, f.suspect.join(" "), ...(ext ? [f.x?.m ?? "", ...(f.x?.c ?? ["", "", "", ""])] : []), ...names.map((n) => f.p[n] ?? ""), f.why.join("; ")]);
   return [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
 }
 
@@ -148,6 +179,7 @@ export function toJson(meta: LabMeta, frames: readonly LabFrame[]): string {
 
 export function proxyNames(frames: readonly LabFrame[]): string[] {
   const s = new Set<string>();
-  for (const f of frames.slice(0, 50)) for (const k of Object.keys(f.p)) s.add(k);
+  // Every frame: regional proxies (hands, head) may first appear late in a recording.
+  for (const f of frames) for (const k of Object.keys(f.p)) s.add(k);
   return [...s];
 }
