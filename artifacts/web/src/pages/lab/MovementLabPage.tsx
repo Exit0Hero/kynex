@@ -19,7 +19,7 @@ import { AdaptiveTier, TIER_CONFIG, type FixedTier, type Tier } from "../../lib/
 import { buildDiagnostics, detectCapabilities, type Capabilities, type ConfigChange } from "../../lib/lab/diagnostics.ts";
 import { resolveSwitches, savedOverrides, SWITCHES_STORAGE_KEY, type CameraSwitches } from "../../lib/camera-switches.ts";
 import { analyseFrame, frameAt, LAB_FORMAT_V2, LIMITATIONS, MAX_RECORDING_MS, proxyNames, summarise, toCsv, toJson, type LabFrame, type LabMeta } from "../../lib/lab/session.ts";
-import { deleteRecording, getRecording, listRecordings, saveRecording, type LabListing, type LabRecording } from "../../lib/lab/store.ts";
+import { deleteRecording, freeStorageMB, getRecording, listRecordings, saveRecording, type LabListing, type LabRecording } from "../../lib/lab/store.ts";
 import { ANGLES, DEFAULT_OVERLAY, drawOverlay, type OverlayOptions } from "../../lib/lab/draw.ts";
 import { DEFAULT_VIEW3D, draw3d, stepView, VIEW_PRESETS, type Extra3D, type Motion3D, type View3D } from "../../lib/lab/skeleton3d.ts";
 import { containGeom, decodeExtended, drawExtended, encodeExtended, REGION_CLASSES, REGION_LABEL, SCHEMA_IDS, SOURCE_COLOR, type DecodedPoint, type ExtFrame, type RegionClass } from "../../lib/lab/extended.ts";
@@ -146,6 +146,9 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [secondary, setSecondary] = useState<Record<string, unknown> | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [saving, setSaving] = useState(false);
+  // P7.12: a recording that could not be stored stays downloadable (never uploaded).
+  const [saveError, setSaveError] = useState<{ message: string; rec: LabRecording } | null>(null);
+  const [lowStorage, setLowStorage] = useState<number | null>(null);
   const [chartSel, setChartSel] = useState<string[]>([]);
   const [chartWin, setChartWin] = useState(10000);
   const [full, setFull] = useState(false);
@@ -288,6 +291,8 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const toggleFull = () => { const el = stageRef.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => setFull((f) => !f)); };
 
   const startRecording = () => {
+    setSaveError(null);
+    void freeStorageMB().then((mb) => setLowStorage(mb !== null && mb < 100 ? Math.round(mb) : null));
     const stream = cam.videoRef.current?.srcObject as MediaStream | null;
     const state = { frames: [] as LabFrame[], start: performance.now(), recorder: null as MediaRecorder | null, chunks: [] as Blob[], videoStart: null as number | null };
     modesUsed.current = new Set([modeRef.current]);
@@ -321,9 +326,11 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
       durationMs: r.frames.length ? r.frames.at(-1)!.t : 0, limitations: LIMITATIONS,
       extended: { schemaIds: [...SCHEMA_IDS], counts: COUNTS, modes: [...modesUsed.current], models: (["mp-hand", "mp-face"] as const).map((k) => { const x = mi.find((q) => q.kind === k); return { kind: k, asset: MODEL_ASSET[k]!, state: x?.state ?? "unloaded", ...(x?.reason ? { reason: x.reason } : {}) }; }),
         coordinateSystems: ["image-norm (all points, full frame)", "pose-world-m (pose model estimate; derived / estimated points built only from pose points)"] } };
-    const ok = await saveRecording({ meta, frames: r.frames, video, videoStartOffsetMs: r.videoStart !== null ? Math.round(r.videoStart - r.start) : 0 });
+    const recObj = { meta, frames: r.frames, video, videoStartOffsetMs: r.videoStart !== null ? Math.round(r.videoStart - r.start) : 0 };
+    const res = await saveRecording(recObj);
     setSaving(false);
-    if (ok) onSaved(id);
+    if (res.ok) { logConfig("recording", `saved ${r.frames.length} frames, ${Math.round((res.bytes ?? 0) / 1024)} KB in ${Math.round(res.ms ?? 0)} ms`); profRef.current.add("recording.saveMs", res.ms ?? 0); onSaved(id); }
+    else { logConfig("recording", `save failed: ${res.reason}`); setSaveError({ message: res.message ?? "Could not save", rec: recObj }); }
   }
 
   stopRef.current = stopRecording;
@@ -393,6 +400,8 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
             MoveNet verification: {verify ? "on" : "off"}
           </button>
           <span className="text-xs text-ink-soft">Recordings stay on this device · max {MAX_RECORDING_MS / 60000} min</span>
+          {lowStorage !== null && <span className="text-xs font-semibold text-amber-700">Only {lowStorage} MB of browser storage left</span>}
+          {saveError && <span className="text-xs font-semibold text-red-700" data-testid="lab-save-error">{saveError.message} <button className="underline" onClick={() => download(`${saveError.rec.meta.id}.json`, new Blob([toJson(saveError.rec.meta, saveError.rec.frames)], { type: "application/json" }))}>Download recording data</button></span>}
         </div>
         <section className="card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
