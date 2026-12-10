@@ -184,7 +184,20 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     prof.count("frames");
     const video = cam.videoRef.current;
     const vw = video?.videoWidth ?? 0, vh = video?.videoHeight ?? 0;
-    if (!frame) { if (overlayRef.current) drawOverlay(overlayRef.current, vw, vh, null, [], opts.current); latest.current = { ...latest.current, frame: null }; prof.count("frames.noPose"); return; }
+    if (!frame) {
+      if (overlayRef.current) drawOverlay(overlayRef.current, vw, vh, null, [], opts.current);
+      // P7.4: no body in view (close-ups). Regional tracking that does not need the body (hands mode's full-frame
+      // tracking) still runs and its OWN observations are drawn; nothing from the pose model is invented.
+      const eng = regional.current;
+      if (eng && modeRef.current !== "core" && overlayRef.current && vw && vh) {
+        const snap = eng.onPrimaryFrame(null, video ?? null, vw, vh, now, timing?.inferMs);
+        const ctx = overlayRef.current.getContext("2d");
+        const show = TIER_CONFIG[effTierRef.current].derivedOverlay ? regionsRef.current : new Set([...regionsRef.current].filter((r) => r !== "derived"));
+        if (ctx) drawExtended(ctx, decodeExtended(encodeExtended(snap, modeRef.current)).filter((p) => p.source !== "mp-pose"), { ...containGeom(overlayRef.current.width, overlayRef.current.height, vw, vh), mirror: opts.current.mirror, dpr: Math.min(window.devicePixelRatio || 1, 2) }, show);
+        prof.count("frames.noPoseRegionalOnly");
+      }
+      latest.current = { ...latest.current, frame: null }; prof.count("frames.noPose"); return;
+    }
     let tk = performance.now();
     const lap = (stage: string) => { const n = performance.now(); prof.add(stage, n - tk); tk = n; };
     const rawView = viewTracker.current.update(frame as never);

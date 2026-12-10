@@ -317,3 +317,18 @@ test("regional engine: camera restart reloads models lost to a worker crash, at 
   assert.equal(e2.scheduler.status["mp-hand"].state, "failed");
   assert.deepEqual(e2.recoverAfterWorkerCrash(50), []);
 });
+
+test("regional engine: hands mode tracks and reports hands on frames where the pose model finds no body", async () => {
+  const w = fakeWorker();
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, clock: () => 0 });
+  eng.setMode("hands", 0);
+  w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
+  eng.onPrimaryFrame(null, {} as CanvasImageSource, 640, 480, 0); await flush();
+  const inf = w.sent.find((m) => m.type === "infer") as Extract<ToRegional, { type: "infer" }> | undefined;
+  assert.ok(inf, "full-frame hand tracking is dispatched without a body");
+  w.reply({ type: "result", id: inf!.id, kind: "mp-hand", inferMs: 20, perImage: [{ hands: [{ image: new Float32Array(handAt(0.5, 0.5).flatMap((q) => [q.x, q.y, 0])), world: null, handedness: "Right", score: 0.95 }] }] });
+  const s = eng.onPrimaryFrame(null, {} as CanvasImageSource, 640, 480, 30);
+  const hand = [...s.points.values()].filter((p) => p.source === "mp-hand" && p.status === "observed");
+  assert.ok(hand.length >= 21, `hand points observed without a pose (got ${hand.length})`);
+  assert.equal([...s.points.values()].filter((p) => p.source === "mp-pose" && p.status === "observed").length, 0, "no pose points invented");
+});
