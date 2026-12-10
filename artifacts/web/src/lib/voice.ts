@@ -2,16 +2,18 @@ import type { LocalisedText } from "@kynex/motion";
 
 export type Lang = "en" | "hi";
 
-const LOCALE: Record<Lang, string> = { en: "en-IN", hi: "hi-IN" };
-
 /* ------------------------------------------------------------------ recorded voice */
 
 /**
  * Recorded voice: clips made once with Google Gemini TTS, voice Fola (chosen 5 Dec 2026; see the
  * kynex-voice project, script/app-lines.ts) and served from /voice/<lang>/<id>.mp3. /voice/manifest.json maps each spoken phrase to its
  * clip. A line is played from clips when every part of it has one (e.g. "4. Keep your elbow
- * straight." = clip "4" + clip "Keep your elbow straight."); otherwise the phone's own voice
- * says it, so nothing is ever silent.
+ * straight." = clip "4" + clip "Keep your elbow straight.").
+ *
+ * Fola is the ONLY voice in the app (10 Dec 2026: the phone's built-in voice, used at the start
+ * and later kept as a stand-in for lines without a clip, was removed for good). A line with no
+ * clip is not spoken at all: its words still show on screen, and it is listed by `unrecorded()`
+ * so the clip can be recorded. Never add another voice here as a stand-in.
  */
 type Manifest = Record<Lang, Record<string, string>>;
 let manifest: Manifest | null = null;
@@ -157,59 +159,46 @@ function playClips(lang: Lang, ids: string[], done: () => void): () => void {
   };
 }
 
-/** Says a line with the phone's own voice (when a line has no recorded clips). */
-function phoneSays(words: string, lang: Lang, done: () => void): () => void {
-  if (!("speechSynthesis" in window)) {
-    done();
-    return () => {};
-  }
-  const u = new SpeechSynthesisUtterance(words);
-  u.lang = LOCALE[lang];
-  const voice = pickVoice(lang);
-  if (voice) u.voice = voice;
-  u.rate = lang === "hi" ? 0.95 : 1;
-  u.volume = 1;
-  // Some browsers never report the end of a line: move on after a generous time anyway.
-  const guard = setTimeout(done, 2500 + words.length * 120);
-  u.onend = u.onerror = () => {
-    clearTimeout(guard);
-    done();
-  };
-  window.speechSynthesis.speak(u);
-  return () => {
-    clearTimeout(guard);
-    u.onend = u.onerror = null;
-    window.speechSynthesis.cancel();
-  };
+/** Lines asked for that had no Fola clip, so nobody heard them ("en: Step back a little"). */
+const missing = new Set<string>();
+
+/** The lines that were asked for but have no Fola clip yet (for recording them). */
+export function unrecorded(): string[] {
+  return [...missing].sort();
 }
 
 function jobFor(text: LocalisedText | string, lang: Lang): Job {
   const words = typeof text === "string" ? text : text[lang] || text.en;
   return {
     start: (done) => {
-      // Chosen when the line starts, so a line asked for before the clip list loaded still uses clips.
-      const ids = manifest ? clipsFor(words, manifest[lang] ?? {}) : null;
-      return ids ? playClips(lang, ids, done) : phoneSays(words, lang, done);
+      let stop: (() => void) | null = null;
+      let stopped = false;
+      // Chosen when the line starts, and only once the clip list has loaded.
+      const begin = () => {
+        if (stopped) return;
+        const ids = manifest ? clipsFor(words, manifest[lang] ?? {}) : null;
+        if (ids) {
+          stop = playClips(lang, ids, done);
+          return;
+        }
+        if (manifest && !missing.has(`${lang}: ${words}`)) {
+          missing.add(`${lang}: ${words}`);
+          if (import.meta.env.DEV) console.warn(`[voice] no Fola clip, not spoken: ${lang}: ${words}`);
+        }
+        done();
+      };
+      if (manifest) begin();
+      else void loadManifest().then(begin);
+      return () => {
+        stopped = true;
+        stop?.();
+      };
     },
   };
 }
 
-/* ------------------------------------------------------------------ phone voice (fallback) */
-
-/** Picks the most natural voice the device offers (Edge and Chrome "Natural" / Google voices). */
-function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
-  if (!("speechSynthesis" in window)) return undefined;
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
-  const score = (v: SpeechSynthesisVoice) =>
-    (/natural/i.test(v.name) ? 8 : 0) +
-    (/online|google/i.test(v.name) ? 4 : 0) +
-    (v.lang.toLowerCase() === LOCALE[lang].toLowerCase() ? 2 : 0) +
-    (/female|neerja|swara|heera/i.test(v.name) ? 1 : 0);
-  return voices.sort((a, b) => score(b) - score(a))[0];
-}
-
 export function canSpeak(): boolean {
-  return "speechSynthesis" in window || typeof Audio !== "undefined";
+  return typeof Audio !== "undefined";
 }
 
 /** True while a line is still being spoken (or waiting its turn). */
@@ -237,8 +226,4 @@ export function speakCount(n: number, lang: Lang): void {
 export function stopSpeaking(): void {
   queue.length = 0;
   current?.cancel();
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
-
-// Some browsers load their voice list late; asking early makes the first line use the right voice.
-if ("speechSynthesis" in window) window.speechSynthesis.getVoices();

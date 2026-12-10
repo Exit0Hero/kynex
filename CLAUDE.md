@@ -27,4 +27,5 @@ The full patient layout will be redone in this approach once management approves
 - The repo is public. Keep `docs/research` (competitor material) and any `.env` or keys out of git.
 - Log every decision and every build in the guide sheet `1SSWU0G0UbHdrydVPY1ty2gC8dOQQoZAK7QMa-peAiAw`, in the 'Decisions register' (next free D-number) and the 'Progress log' tabs.
 - Deploy: push to `main`, then give the project head the Replit steps. In the shell, run `git fetch origin && git reset --hard origin/main && pnpm install`, then Run, then Republish.
+- Fola is the only voice in the app (D-074, 10 Dec 2026). Never use the phone's or browser's built-in voice, not even as a stand-in. A line with no Fola clip stays silent, with its words on screen, until the clip is recorded.
 - Write to the project head in plain, non-technical English.
