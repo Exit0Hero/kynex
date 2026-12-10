@@ -120,7 +120,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [full, setFull] = useState(false);
 
   const engineFor = () => {
-    if (!regional.current) regional.current = createRegionalEngine({ profiler: profRef.current });
+    if (!regional.current) regional.current = createRegionalEngine({ profiler: profRef.current, log: (w, d) => logConfig(w, d) });
     return regional.current;
   };
   const setMode = (m: extended.TrackingMode) => {
@@ -161,7 +161,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     const m = modeRef.current;
     modesUsed.current.add(m);
     const eng = regional.current;
-    const snap = eng ? eng.onPrimaryFrame(frame, video && vw ? video : null, vw, vh, now) : coreGraph.current.update({ t: now, frameW: vw, frameH: vh, pose: frame });
+    const snap = eng ? eng.onPrimaryFrame(frame, video && vw ? video : null, vw, vh, now, timing?.inferMs) : coreGraph.current.update({ t: now, frameW: vw, frameH: vh, pose: frame });
     lap("lab.fusionMs");
     const ctxR: extended.RegionalContext = { snapshot: snap, pose: frame, hands: eng?.handsBySide ?? {}, face: eng?.face ?? null, view, aspect: frame.aspect || (vw && vh ? vw / vh : 1) };
     const regionalP = [...extended.handProxies(ctxR), ...extended.footProxies(ctxR, 15, vw, vh), ...extended.headProxies(ctxR), ...extended.trunkProxies(ctxR)];
@@ -214,7 +214,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
     const labMs = 0.9 * latest.current.labMs + 0.1 * (labNow - now);
     latest.current = { frame: lf, proxies, regional: regionalP, rel: reliability, view, fps: times.current.length / 2, latencyMs: frame.t ? now - frame.t : null, history, labMs, counts: snap.counts, hands: snap.hands, face: snap.face, primaryRatio: eng?.scheduler.primaryRatio ?? 1 };
     (window as unknown as { __labStats?: unknown }).__labStats = { fps: latest.current.fps, labMs, latencyMs: latest.current.latencyMs, mode: m, counts: snap.counts, models: eng?.models(now) ?? [],
-      hands: { attached: snap.hands.map((h) => h.side), tracked: Object.keys(eng?.handsBySide ?? {}), left: snap.points.get("hand.left_index_tip")?.status, right: snap.points.get("hand.right_index_tip")?.status,
+      hands: { attached: snap.hands.map((h) => h.side), how: snap.hands.map((h) => `${h.method}${h.distForearms !== null ? ` ${h.distForearms.toFixed(2)}` : ""}${h.reason ? ` ${h.reason}` : ""}`), wrists: [15, 16].map((i) => `${(frame.image[i]?.visibility ?? 0).toFixed(2)}/${(frame.image[i - 2]?.visibility ?? 0).toFixed(2)}`), strategy: eng?.handStrategy, trackHands: eng?.trackHands, tracked: Object.keys(eng?.handsBySide ?? {}), left: snap.points.get("hand.left_index_tip")?.status, right: snap.points.get("hand.right_index_tip")?.status,
         sizePx: (eng?.hands?.hands ?? []).map((h) => { const xs = h.image.map((q) => q.x * vw), ys = h.image.map((q) => q.y * vh); return Math.round(Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))); }) } };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cam = useCamera(onFrame, engine as never, def && def.laterality !== "bilateral" ? ["arms", "legs"] : [], required);

@@ -110,11 +110,11 @@ function fakeWorker() {
 const fakeBitmap = () => ({ close() {} }) as unknown as ImageBitmap;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-test("regional engine: loads on mode change, dispatches crops, maps results to the full frame, attaches to this person", async () => {
+test("regional engine: loads on mode change, dispatches crops (small hands, full-body view), maps results to the full frame, attaches to this person", async () => {
   const w = fakeWorker();
   const grabbed: extended.Roi[] = [];
   const eng = new RegionalEngine(() => w.transport, { base: "", grab: async (_s, r) => { grabbed.push(r); return fakeBitmap(); }, heapMB: () => null });
-  eng.setMode("hands", 0);
+  eng.setMode("upper", 0);
   assert.deepEqual(w.sent.map((m) => `${m.type}:${"kind" in m ? m.kind : ""}`), ["load:mp-hand"]);
   w.reply({ type: "loaded", kind: "mp-hand", ms: 12 });
   const p = pose(100);
@@ -194,18 +194,48 @@ test("experimental account restriction: /lab is registered only for test-account
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(page), "the Lab page uploads nothing");
 });
 
-test("regional engine: after 3 empty crop passes the full frame is tried once (at most every 2 s)", async () => {
+test("hands mode: full-frame VIDEO tracker, downscaled, monotonic timestamps; one stable hand turns palm search off; a lost hand turns it back on", async () => {
   const w = fakeWorker();
-  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
+  const sizes: ({ w: number; h: number } | undefined)[] = [];
+  const logs: string[] = [];
+  let clock = 0;
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async (_s, _r, resize) => { sizes.push(resize); return fakeBitmap(); }, heapMB: () => null, log: (a, d) => logs.push(`${a}: ${d}`), clock: () => clock });
   eng.setMode("hands", 0); w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
-  const p = pose(0);
-  const sizes: number[] = [];
-  for (let i = 0; i < 6; i++) {
-    const t = 3000 + i * 300;
-    eng.onPrimaryFrame({ ...p, t }, {} as CanvasImageSource, 640, 480, t); await flush();
-    const m = w.sent.filter((x) => x.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
-    sizes.push(m.images.length);
-    w.reply({ type: "result", id: m.id, kind: "mp-hand", inferMs: 10, perImage: m.images.map(() => ({ hands: [] })) });
+  const p = { ...pose(0), image: pose(0).image.map((q, i) => (i === 15 || i === 16 ? { ...q, visibility: 0.3 } : q)) }; // close-up: wrists unreliable
+  const one = new Float32Array(handAt(0.5, 0.5).flatMap((q) => [q.x, q.y, 0]));
+  let lastTs = -1, answered = 0;
+  for (let k = 0; k < 40; k++) {
+    clock = 100 + k * 100;
+    eng.onPrimaryFrame({ ...p, t: clock }, {} as CanvasImageSource, 1280, 960, clock, 60); await flush();
+    const open = (w.sent.filter((x) => x.type === "infer") as Extract<ToRegional, { type: "infer" }>[]).slice(answered);
+    for (const m of open) {
+      answered++;
+      assert.equal(m.track, true); assert.equal(m.images.length, 1);
+      assert.ok(m.ts! > lastTs, "strictly increasing timestamps"); lastTs = m.ts!;
+      // 0-2.4 s: one hand found; 2.5-2.9 s: nothing; then one hand again.
+      const found = k < 25 || k > 32; // 0-2.4 s one hand; 2.5-3.2 s none (> 500 ms); then one hand again
+      clock += 30;
+      w.reply({ type: "result", id: m.id, kind: "mp-hand", inferMs: 28, perImage: [{ hands: found ? [{ image: one, world: null, handedness: "Left", score: 0.9 }] : [] }] });
+      await flush();
+    }
   }
-  assert.deepEqual(sizes, [2, 2, 2, 1, 2, 2], "crops, crops, crops, one full-frame try, then crops again (2 s spacing)");
+  assert.deepEqual(sizes.find(Boolean), { w: 640, h: 480 }, "1280x960 scaled to a 640 long side");
+  assert.equal(eng.handStrategy, "track");
+  assert.ok(logs.some((l) => l.includes("1 hand")), logs.join(" | "));
+  assert.ok(logs.some((l) => l.includes("2 hands (hand lost")), logs.join(" | "));
+  const infers = w.sent.filter((x) => x.type === "infer") as Extract<ToRegional, { type: "infer" }>[];
+  assert.ok(infers.some((m) => m.numHands === 1) && infers.at(-1)!.numHands !== undefined);
+});
+
+test("hand strategy: crops for small hands in a full-body view, full-frame tracker for big hands or no visible forearm", () => {
+  const eng = new RegionalEngine(() => fakeWorker().transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null });
+  eng.setMode("extended", 0);
+  const p = pose(0);
+  assert.equal(eng.chooseHandStrategy(p, 640, 480), "crops"); // forearm ~62 px: hand ~9% of the long side
+  const big = { ...p, image: p.image.map((q, i) => (i === 13 ? { ...q, y: 0.2 } : q)) }; // forearm 0.35 of the height
+  assert.equal(eng.chooseHandStrategy(big, 640, 480), "track");
+  const noArms = { ...p, image: p.image.map((q, i) => ([13, 14, 15, 16].includes(i) ? { ...q, visibility: 0.1 } : q)) };
+  assert.equal(eng.chooseHandStrategy(noArms, 640, 480), "track");
+  eng.setMode("hands", 10);
+  assert.equal(eng.chooseHandStrategy(p, 640, 480), "track");
 });

@@ -14,7 +14,7 @@ export interface RegionalTransport {
   onFailure(cb: (message: string) => void): void;
   terminate(): void;
 }
-type Grab = (source: CanvasImageSource, roi: extended.Roi) => Promise<ImageBitmap>;
+type Grab = (source: CanvasImageSource, roi: extended.Roi, resize?: { w: number; h: number }) => Promise<ImageBitmap>;
 export interface RegionalEngineOptions {
   base?: string;
   delegate?: "CPU" | "GPU";
@@ -22,6 +22,12 @@ export interface RegionalEngineOptions {
   graph?: extended.GraphOptions;
   grab?: Grab;
   heapMB?: () => number | null;
+  /** Phase 7: configuration-change log (hand strategy, tracked-hand count); optional. */
+  log?: (what: string, detail?: string) => void;
+  /** Clock (performance.now by default); injectable for deterministic tests. */
+  clock?: () => number;
+  /** Long side (px) a full frame is scaled down to before the hand tracker (default 640). */
+  trackMaxSide?: number;
   /** Phase 7 profiling sink (Movement Lab profiler); optional. */
   profiler?: { add(stage: string, ms: number): void; count(name: string, by?: number): void };
 }
@@ -29,16 +35,17 @@ export interface ModelInfo { kind: RegionalKind; state: extended.ModelState; rea
 
 const unpack = (a: Float32Array): extended.Pt[] => { const out: extended.Pt[] = []; for (let i = 0; i < a.length; i += 3) out.push({ x: a[i]!, y: a[i + 1]!, z: a[i + 2]! }); return out; };
 const median = (a: number[]) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]!; };
-export const defaultGrab: Grab = (source, r) => createImageBitmap(source as ImageBitmapSource, r.x, r.y, r.width, r.height);
+export const defaultGrab: Grab = (source, r, resize) => (resize ? createImageBitmap(source as ImageBitmapSource, r.x, r.y, r.width, r.height, { resizeWidth: resize.w, resizeHeight: resize.h, resizeQuality: "low" }) : createImageBitmap(source as ImageBitmapSource, r.x, r.y, r.width, r.height));
 
 export class RegionalEngine {
   readonly scheduler: extended.RegionalScheduler;
   readonly graph: extended.AnatomyGraph;
   private transport: RegionalTransport | null = null;
-  private readonly o: Required<Omit<RegionalEngineOptions, "scheduler" | "graph" | "profiler">>;
+  private readonly o: Required<Omit<RegionalEngineOptions, "scheduler" | "graph" | "profiler" | "log">>;
+  private readonly log: (what: string, detail?: string) => void;
   private readonly prof: RegionalEngineOptions["profiler"] | null;
   private nextId = 1;
-  private pending = new Map<number, { kind: RegionalKind; t: number; rois: (extended.Roi | null)[]; W: number; H: number; postedAt?: number }>();
+  private pending = new Map<number, { kind: RegionalKind; t: number; rois: (extended.Roi | null)[]; W: number; H: number; postedAt?: number; track?: boolean }>();
   private loadMs: Partial<Record<RegionalKind, number>> = {};
   private gaps: number[] = [];
   private lastFrame = -Infinity;
@@ -46,9 +53,18 @@ export class RegionalEngine {
   private lastHouse = -Infinity;
   /** Recent primary poses with the time they were received, so late regional results attach to the right pose. */
   private poses: { t: number; pose: PoseFrame }[] = [];
-  /** Consecutive pose-positioned hand dispatches that found nothing, and when the full frame was last tried. */
-  private handCropMisses = 0;
-  private lastFullFrameTry = -Infinity;
+  /**
+   * Phase 7 (P7.4): hand acquisition strategy. "track": full frame through the VIDEO-mode hand tracker (palm detector
+   * only to acquire; 28 vs 58 ms per call on the close-up clip) for hands mode, close-ups and hands large enough for
+   * the full-frame detector. "crops": crops around this person's wrists (IMAGE mode) for small hands in full-body views.
+   */
+  handStrategy: "track" | "crops" = "crops";
+  /** Hands the tracker looks for: 2 to acquire; 1 once a single hand has been stable for 2 s (no palm search). */
+  trackHands = 2;
+  private oneHandSince = -Infinity;
+  private noHandSince = -Infinity;
+  /** Latest primary frame context, so a returning result can dispatch the next request at once (pipelining). */
+  private lastCtx: { pose: PoseFrame | null; source: CanvasImageSource; W: number; H: number } | null = null;
   hands: extended.HandInput | null = null;
   face: extended.FaceInput | null = null;
   last: extended.GraphSnapshot | null = null;
@@ -57,8 +73,9 @@ export class RegionalEngine {
   private readonly makeTransport: () => RegionalTransport;
   constructor(makeTransport: () => RegionalTransport, opts: RegionalEngineOptions = {}) {
     this.makeTransport = makeTransport;
-    this.o = { base: opts.base ?? (typeof location !== "undefined" ? location.origin : ""), delegate: opts.delegate ?? "CPU", grab: opts.grab ?? defaultGrab, heapMB: opts.heapMB ?? (() => { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? m.usedJSHeapSize / 1048576 : null; }) };
+    this.o = { base: opts.base ?? (typeof location !== "undefined" ? location.origin : ""), delegate: opts.delegate ?? "CPU", grab: opts.grab ?? defaultGrab, trackMaxSide: opts.trackMaxSide ?? 640, clock: opts.clock ?? (() => performance.now()), heapMB: opts.heapMB ?? (() => { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? m.usedJSHeapSize / 1048576 : null; }) };
     this.prof = opts.profiler ?? null;
+    this.log = opts.log ?? (() => undefined);
     this.scheduler = new extended.RegionalScheduler(opts.scheduler);
     this.graph = new extended.AnatomyGraph(opts.graph);
   }
@@ -95,7 +112,7 @@ export class RegionalEngine {
   retry(kind: RegionalKind, now = performance.now()) { this.scheduler.reset(kind); this.apply(this.scheduler.housekeeping(now, null)); }
 
   private onMessage(m: FromRegional) {
-    const now = performance.now();
+    const now = this.o.clock();
     if (m.type === "loaded") { this.loadMs[m.kind] = m.ms; this.scheduler.loaded(m.kind, true); return; }
     if (m.type === "load-error") { this.scheduler.loaded(m.kind, false, m.message); return; }
     if (m.type === "unloaded") return;
@@ -118,40 +135,72 @@ export class RegionalEngine {
           hands.push({ image: img, world: h.world ? unpack(h.world) : null, handedness: h.handedness, score: h.score });
         }
       });
-      if (p.rois.some((r) => r !== null)) this.handCropMisses = hands.length ? 0 : this.handCropMisses + 1;
       this.hands = { t: p.t, hands, mirrored: false };
+      if (p.track) this.adaptTrackedHands(hands.length, now);
     } else {
       const r = m.perImage[0]?.face;
       const roi = p.rois[0];
       this.face = { t: p.t, image: r ? unpack(r.image).map((q) => (roi ? extended.cropToFrame(q, roi, p.W, p.H) : q)) : null, matrix: r?.matrix ?? null };
     }
+    this.pump(m.kind, now);
   }
 
+  /** Which hand strategy fits this frame (see handStrategy). Exported behaviour is unit-tested. */
+  chooseHandStrategy(pose: PoseFrame | null, W: number, H: number): "track" | "crops" {
+    if (this.scheduler.mode === "hands") return "track";
+    const fore = (w: number, e: number) => { const a = pose?.image[w], b = pose?.image[e]; return a && b && (a.visibility ?? 1) >= 0.5 && (b.visibility ?? 1) >= 0.5 ? Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) : 0; };
+    const f = Math.max(fore(15, 13), fore(16, 14));
+    if (!f) return "track"; // no forearm visible: no crop anchor, a close-up is likely
+    // A hand is ~0.9 forearm lengths; the full-frame palm detector needs it at >= ~12% of the frame's long side.
+    return (0.9 * f) / Math.max(W, H) >= 0.12 ? "track" : "crops";
+  }
+  private adaptTrackedHands(n: number, now: number) {
+    if (n === 1) { if (this.oneHandSince === -Infinity) this.oneHandSince = now; } else this.oneHandSince = -Infinity;
+    if (n === 0) { if (this.noHandSince === -Infinity) this.noHandSince = now; } else this.noHandSince = -Infinity;
+    const pose = this.lastCtx?.pose;
+    const bothWrists = !!pose && [15, 16].every((i) => (pose.image[i]?.visibility ?? 0) >= 0.8 && pose.image[i]!.x > 0 && pose.image[i]!.x < 1 && pose.image[i]!.y > 0 && pose.image[i]!.y < 1);
+    if (this.trackHands === 2 && n === 1 && now - this.oneHandSince >= 2000 && !bothWrists) { this.trackHands = 1; this.log("hand tracker", "1 hand (one hand stable for 2 s; palm search off)"); }
+    else if (this.trackHands === 1 && ((n === 0 && now - this.noHandSince >= 500) || bothWrists)) { this.trackHands = 2; this.log("hand tracker", bothWrists ? "2 hands (both wrists in view)" : "2 hands (hand lost: searching)"); }
+  }
   private dispatch(kind: RegionalKind, pose: PoseFrame | null, source: CanvasImageSource, W: number, H: number, now: number) {
-    let rois: (extended.Roi | null)[] = [], numHands = 2;
+    let rois: (extended.Roi | null)[] = [], numHands = 2, track = false;
+    let resize: { w: number; h: number } | undefined;
     if (kind === "mp-hand") {
-      const r = pose ? (["left", "right"] as const).map((s) => extended.handRoi(pose, s, W, H)).filter((x): x is extended.Roi => !!x) : [];
-      // Crops around this person's wrists (one hand each); full frame only when no wrist is visible (hand close-up).
-      // After 3 empty crop passes in a row, look at the whole frame once (close-ups, misplaced wrists), at most every
-      // 2 s. numHands stays 2 throughout: changing it rebuilds the model's graph (measured cost on the dance clip).
-      const tryFull = r.length && this.handCropMisses >= 3 && now - this.lastFullFrameTry > 2000;
-      if (r.length && !tryFull) rois = r; else { rois = [null]; if (tryFull) this.lastFullFrameTry = now; }
-      numHands = 2;
+      const strat = this.chooseHandStrategy(pose, W, H);
+      if (strat !== this.handStrategy) { this.handStrategy = strat; this.log("hand strategy", strat === "track" ? "full-frame tracker" : "crops around the wrists"); }
+      if (strat === "track") {
+        rois = [null]; track = true; numHands = this.trackHands;
+        const sc = Math.min(1, this.o.trackMaxSide / Math.max(W, H));
+        if (sc < 1) resize = { w: Math.round(W * sc), h: Math.round(H * sc) };
+      } else {
+        // Crops around this person's wrists; numHands stays 2 (changing it rebuilds the IMAGE graph).
+        const r = pose ? (["left", "right"] as const).map((s) => extended.handRoi(pose, s, W, H)).filter((x): x is extended.Roi => !!x) : [];
+        rois = r.length ? r : [null];
+      }
     } else rois = [pose ? extended.faceRoi(pose, W, H) : null];
     const id = this.nextId++;
-    this.pending.set(id, { kind, t: now, rois, W, H });
-    void Promise.all(rois.map((r) => this.o.grab(source, r ?? { x: 0, y: 0, width: W, height: H }))).then(
+    this.pending.set(id, { kind, t: now, rois, W, H, track });
+    void Promise.all(rois.map((r) => this.o.grab(source, r ?? { x: 0, y: 0, width: W, height: H }, r ? undefined : resize))).then(
       (images) => {
         const pend = this.pending.get(id);
-        if (pend && this.transport) { pend.postedAt = performance.now(); this.prof?.add(`${kind}.grabMs`, pend.postedAt - now); this.transport.post({ type: "infer", id, kind, images, numHands }, images); }
+        if (pend && this.transport) { pend.postedAt = this.o.clock(); this.prof?.add(`${kind}.grabMs`, pend.postedAt - now); this.transport.post({ type: "infer", id, kind, images, numHands, ...(track ? { track: true, ts: Math.round(now) } : {}) }, images); }
         else images.forEach((b) => b.close());
       },
-      (err: unknown) => { this.pending.delete(id); this.scheduler.result(kind, performance.now(), false, undefined, `frame grab failed: ${String(err)}`); },
+      (err: unknown) => { this.pending.delete(id); this.scheduler.result(kind, this.o.clock(), false, undefined, `frame grab failed: ${String(err)}`); },
     );
+  }
+  /** Pipelining: when a result returns, send the next request right away if the scheduler allows (latest frame). */
+  private pump(kind: RegionalKind, now: number) {
+    const c = this.lastCtx;
+    if (!c) return;
+    const d = this.scheduler.decide(kind, now, c.pose?.t ?? now, this.o.heapMB());
+    if (d.dispatch) { this.prof?.count(`${kind}.pipelined`); this.dispatch(kind, c.pose, c.source, c.W, c.H, now); }
   }
 
   /** Call once per primary frame (after the primary result). Never blocks; returns the fused snapshot. */
-  onPrimaryFrame(pose: PoseFrame | null, source: CanvasImageSource | null, W: number, H: number, now = performance.now()): extended.GraphSnapshot {
+  onPrimaryFrame(pose: PoseFrame | null, source: CanvasImageSource | null, W: number, H: number, now = performance.now(), primaryInferMs?: number): extended.GraphSnapshot {
+    if (primaryInferMs !== undefined) this.scheduler.primaryInference(primaryInferMs);
+    if (source && W > 0 && H > 0) this.lastCtx = { pose, source, W, H };
     if (Number.isFinite(this.lastFrame)) { this.gaps.push(now - this.lastFrame); if (this.gaps.length > 60) this.gaps.shift(); }
     this.lastFrame = now;
     if (now - this.lastHealth > 500 && this.gaps.length >= 10) {
@@ -195,7 +244,7 @@ export class RegionalEngine {
         inferMedMs: median(s.inferMs), intervalMs: this.scheduler.wanted(k) ? this.scheduler.interval(k) : null, lastResultAgeMs: Number.isFinite(s.lastResult) ? now - s.lastResult : null };
     });
   }
-  end() { this.transport?.terminate(); this.transport = null; this.pending.clear(); this.hands = null; this.face = null; this.handsBySide = {}; for (const k of ["mp-hand", "mp-face"] as const) if (this.scheduler.status[k].state !== "disabled") this.scheduler.status[k].state = "unloaded"; }
+  end() { this.lastCtx = null; this.transport?.terminate(); this.transport = null; this.pending.clear(); this.hands = null; this.face = null; this.handsBySide = {}; for (const k of ["mp-hand", "mp-face"] as const) if (this.scheduler.status[k].state !== "disabled") this.scheduler.status[k].state = "unloaded"; }
 }
 
 export function createRegionalEngine(opts: RegionalEngineOptions = {}): RegionalEngine {

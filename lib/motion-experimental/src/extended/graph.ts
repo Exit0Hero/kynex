@@ -62,7 +62,9 @@ export interface Observation {
   /** Other sources' readings for the same identifier, for agreement checks only (never averaged in). */
   alternatives?: { source: ModelId; x: number; y: number; t: number; distPx: number }[];
 }
-export interface HandAttachment { side: "left" | "right" | null; method: "pose-wrist" | "handedness" | "rejected"; handednessAgrees: boolean | null; distForearms: number | null; score: number }
+export interface HandAttachment { side: "left" | "right" | null; method: "pose-wrist" | "continuity" | "handedness" | "rejected"; handednessAgrees: boolean | null; distForearms: number | null; score: number; reason?: string }
+/** Phase 7: where each side's hand was last attached (for identity continuity when no reliable wrist is visible). */
+export interface HandTrack { side: "left" | "right"; x: number; y: number; t: number }
 export interface GraphSnapshot {
   t: number;
   points: Map<string, Observation>;
@@ -91,35 +93,67 @@ export interface GraphOptions {
   minFacePx?: number;
   /** Max hand-wrist to pose-wrist distance, in forearm lengths, for the hand to belong to this subject. */
   attachForearms?: number;
+  /** Phase 7: visibility a pose wrist needs to anchor a hand (lower = less reliable wrists also anchor). */
+  reliableVisibility?: number;
 }
 const DEFAULTS: Required<Omit<GraphOptions, "maxAgeMs">> & { maxAgeMs: Record<ModelId, number> } = {
-  maxAgeMs: { "mp-pose": 250, "mp-hand": 500, "mp-face": 500 }, syncTolMs: 40, minVisibility: 0.5, minHandScore: 0.5, minHandPx: 40, minFacePx: 14, attachForearms: 0.8,
+  maxAgeMs: { "mp-pose": 250, "mp-hand": 500, "mp-face": 500 }, syncTolMs: 40, minVisibility: 0.5, minHandScore: 0.5, minHandPx: 40, minFacePx: 14, attachForearms: 0.8, reliableVisibility: 0.8,
 };
 
 const fin = (p: Pt | undefined | null): p is Pt => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
-/** Attach each detected hand to this subject's left or right pose wrist (or reject it). Exported for tests. */
-export function attachHands(hands: HandDetection[], pose: PoseFrame | null, mirrored: boolean, aspect: number, opts: Pick<Required<GraphOptions>, "minVisibility" | "attachForearms">): HandAttachment[] {
+/**
+ * Attach each detected hand to this subject's left or right pose wrist (or reject it). Exported for tests.
+ * Phase 7: a wrist anchors a hand only when RELIABLE (visibility >= reliableVisibility and its elbow visible). Without a
+ * reliable wrist (hand close-ups) a hand keeps the side of the hand last attached near it (continuity: <= 1 s old,
+ * within 0.15 of the frame), and only a hand appearing fresh takes the model's handedness label. When this person's
+ * shoulders are visible, a hand beyond arm's reach (2.5 shoulder widths from both shoulders) is rejected (not this
+ * person), whatever its label.
+ */
+export function attachHands(hands: HandDetection[], pose: PoseFrame | null, mirrored: boolean, aspect: number, opts: Pick<Required<GraphOptions>, "minVisibility" | "attachForearms"> & { reliableVisibility?: number; previous?: readonly HandTrack[]; t?: number }): HandAttachment[] {
+  const reliable = opts.reliableVisibility ?? opts.minVisibility;
   const labelSide = (h: HandDetection): "left" | "right" =>
     // MediaPipe Tasks reports the hand's own handedness for an UNMIRRORED image ("Left" = subject's left); a mirrored
     // (selfie-flipped) analysis image swaps it. Evidence: on the development squat clip the opposite (legacy
     // "assumes mirrored") reading disagreed with the pose model's side on 93% of attached hands
     // (bench/results/2026-12-10-extended/regional-models.md). The label is only a cross-check when a body is visible.
     (h.handedness === "Left") !== mirrored ? "left" : "right";
-  const wrist = (s: "left" | "right") => { const i = s === "left" ? 15 : 16, e = s === "left" ? 13 : 14; const w = pose?.image[i], el = pose?.image[e]; return fin(w) && (w.visibility ?? 1) >= opts.minVisibility ? { w, fore: fin(el) ? Math.hypot((w.x - el.x) * aspect, w.y - el.y) : null } : null; };
+  const wrist = (s: "left" | "right") => { const i = s === "left" ? 15 : 16, e = s === "left" ? 13 : 14; const w = pose?.image[i], el = pose?.image[e]; return fin(w) && (w.visibility ?? 1) >= reliable && (reliable <= opts.minVisibility || (fin(el) && (el.visibility ?? 1) >= opts.minVisibility)) ? { w, fore: fin(el) ? Math.hypot((w.x - el.x) * aspect, w.y - el.y) : null } : null; };
   const W = { left: wrist("left"), right: wrist("right") };
   const shoulderW = pose && fin(pose.image[11]) && fin(pose.image[12]) ? Math.hypot((pose.image[11]!.x - pose.image[12]!.x) * aspect, pose.image[11]!.y - pose.image[12]!.y) : null;
   const out: HandAttachment[] = hands.map((h) => ({ side: null, method: "rejected", handednessAgrees: null, distForearms: null, score: h.score }));
+  // Reach check (not this person): needs both shoulders clearly visible.
+  const ls = pose?.image[11], rs = pose?.image[12];
+  // Only a CREDIBLE body vetoes: both shoulders clear, spanning >= 8% of the frame height, and an elbow visible. In hand
+  // close-ups the pose model can report small spurious shoulders with high visibility (Phase 7 live finding: 50% of
+  // close-up hands were wrongly rejected as "beyond reach").
+  const elbowSeen = [13, 14].some((i) => (pose?.image[i]?.visibility ?? 0) >= 0.5);
+  if (fin(ls) && fin(rs) && (ls.visibility ?? 1) >= 0.8 && (rs.visibility ?? 1) >= 0.8 && shoulderW && shoulderW >= 0.08 && elbowSeen) {
+    hands.forEach((h, i) => {
+      const hw = h.image[0]; if (!fin(hw)) return;
+      const d = Math.min(Math.hypot((hw.x - ls.x) * aspect, hw.y - ls.y), Math.hypot((hw.x - rs.x) * aspect, hw.y - rs.y)) / shoulderW;
+      if (d > 2.5) out[i] = { ...out[i]!, method: "rejected", reason: `beyond this person's reach (${d.toFixed(1)} shoulder widths)` };
+    });
+  }
+  const reachable = (i: number) => out[i]!.reason === undefined;
   if (!W.left && !W.right) {
-    // No usable pose wrists (hand-only close-up): side from the model's handedness, flagged as such.
-    hands.forEach((h, i) => { out[i] = { side: labelSide(h), method: "handedness", handednessAgrees: null, distForearms: null, score: h.score }; });
+    // No reliable pose wrists (hand close-up): identity by continuity with the previous attachment, else the label.
+    const prev = (opts.previous ?? []).filter((p) => opts.t === undefined || opts.t - p.t <= 1000);
+    const usedPrev = new Set<string>();
+    hands.forEach((h, i) => {
+      if (!reachable(i)) return;
+      const hw = h.image[0];
+      const near = fin(hw) ? prev.filter((p) => !usedPrev.has(p.side)).map((p) => ({ p, d: Math.hypot((hw.x - p.x) * aspect, hw.y - p.y) })).sort((a, b) => a.d - b.d)[0] : undefined;
+      if (near && near.d <= 0.15) { usedPrev.add(near.p.side); out[i] = { side: near.p.side, method: "continuity", handednessAgrees: labelSide(h) === near.p.side, distForearms: null, score: h.score }; }
+      else out[i] = { side: labelSide(h), method: "handedness", handednessAgrees: null, distForearms: null, score: h.score };
+    });
     // Two hands claiming the same side: keep the more confident one.
     for (const s of ["left", "right"] as const) { const c = out.map((o, i) => [o, i] as const).filter(([o]) => o.side === s); if (c.length > 1) c.sort((a, b) => b[0].score - a[0].score).slice(1).forEach(([, i]) => { out[i] = { ...out[i]!, side: null, method: "rejected" }; }); }
     return out;
   }
   // Greedy assignment by distance in forearm lengths (fallback scale: half the shoulder width).
   const pairs: { i: number; s: "left" | "right"; d: number }[] = [];
-  hands.forEach((h, i) => { const hw = h.image[0]; if (!fin(hw)) return; for (const s of ["left", "right"] as const) { const pw = W[s]; if (!pw) continue; const scale = pw.fore ?? (shoulderW ? shoulderW / 2 : null); if (!scale) continue; pairs.push({ i, s, d: Math.hypot((hw.x - pw.w.x) * aspect, hw.y - pw.w.y) / scale }); } });
+  hands.forEach((h, i) => { const hw = h.image[0]; if (!fin(hw) || !reachable(i)) return; for (const s of ["left", "right"] as const) { const pw = W[s]; if (!pw) continue; const scale = pw.fore ?? (shoulderW ? shoulderW / 2 : null); if (!scale) continue; pairs.push({ i, s, d: Math.hypot((hw.x - pw.w.x) * aspect, hw.y - pw.w.y) / scale }); } });
   pairs.sort((a, b) => a.d - b.d);
   const usedH = new Set<number>(), usedS = new Set<string>();
   for (const p of pairs) {
@@ -133,6 +167,8 @@ export function attachHands(hands: HandDetection[], pose: PoseFrame | null, mirr
 
 export class AnatomyGraph {
   private readonly o: typeof DEFAULTS;
+  private tracks: HandTrack[] = [];
+  private tracksFrom = -Infinity;
   constructor(opts: GraphOptions = {}) { this.o = { ...DEFAULTS, ...opts, maxAgeMs: { ...DEFAULTS.maxAgeMs, ...(opts.maxAgeMs ?? {}) } }; }
 
   update(input: GraphInput): GraphSnapshot {
@@ -141,7 +177,12 @@ export class AnatomyGraph {
     // ---- regional inputs: freshness, attachment, size ---------------------------------------------------------
     const handsIn = input.hands ?? null;
     const handAge = handsIn ? t - handsIn.t : Infinity;
-    const attach = handsIn ? attachHands(handsIn.hands, input.poseAt?.(handsIn.t) ?? pose, handsIn.mirrored, aspect, o) : [];
+    const attach = handsIn ? attachHands(handsIn.hands, input.poseAt?.(handsIn.t) ?? pose, handsIn.mirrored, aspect, { ...o, previous: this.tracks, t: handsIn.t }) : [];
+    // Remember where each side's hand was attached (continuity for the next result); only from new results.
+    if (handsIn && handsIn.t !== this.tracksFrom) {
+      this.tracksFrom = handsIn.t;
+      attach.forEach((a, i) => { const w = handsIn.hands[i]!.image[0]; if (a.side && fin(w)) { this.tracks = this.tracks.filter((p) => p.side !== a.side); this.tracks.push({ side: a.side, x: w.x, y: w.y, t: handsIn.t }); } });
+    }
     const handBySide: Partial<Record<"left" | "right", { h: HandDetection; small: boolean }>> = {};
     attach.forEach((a, i) => {
       if (!a.side) return;

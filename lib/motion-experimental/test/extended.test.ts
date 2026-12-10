@@ -259,10 +259,11 @@ test("scheduler: modes, warm-up, interval, in-flight, stale frames, primary prot
   assert.deepEqual(sc.decide("mp-hand", 150, 150), { dispatch: false, why: "interval" });
   assert.deepEqual(sc.decide("mp-hand", 450, 100), { dispatch: false, why: "stale-frame" });
   // Primary protection: baseline 70 ms, then 120 ms -> regional interval doubles; healthy again -> recovers.
+  const base = X.MODE_PLAN.extended["mp-hand"]!;
   sc.primaryHealth(70); sc.primaryHealth(120);
-  assert.equal(sc.interval("mp-hand"), 400);
-  sc.primaryHealth(120); assert.equal(sc.interval("mp-hand"), 800);
-  sc.primaryHealth(70); sc.primaryHealth(70); assert.equal(sc.interval("mp-hand"), 200);
+  assert.equal(sc.interval("mp-hand"), 2 * base);
+  sc.primaryHealth(120); assert.equal(sc.interval("mp-hand"), 4 * base);
+  sc.primaryHealth(70); sc.primaryHealth(70); assert.equal(sc.interval("mp-hand"), base);
   // Memory budget: no dispatch, and housekeeping unloads.
   assert.deepEqual(sc.decide("mp-hand", 5000, 5000, 400), { dispatch: false, why: "memory" });
   assert.equal(sc.housekeeping(5000, 400).some((a) => a.kind === "unload" && a.model === "mp-hand"), true);
@@ -296,4 +297,60 @@ test("late regional results attach to this person's pose at the result's time, n
   const right = g.update({ t: 1300, frameW: W, frameH: H, pose: now, hands: { t: 1000, hands: [h], mirrored: false }, poseAt: (t) => (Math.abs(t - 1000) < 50 ? then : null) });
   assert.equal(right.hands[0]!.side, "left");
   assert.equal(right.points.get("hand.left_index_tip")!.available, true);
+});
+
+test("scheduler: primary protection follows the primary model's own inference p95 (15% slack), not the camera frame gap", () => {
+  const sc = new X.RegionalScheduler();
+  sc.setMode("extended", 0); sc.loaded("mp-hand", true); sc.loaded("mp-face", true);
+  const base = X.MODE_PLAN.extended["mp-hand"]!;
+  for (let i = 0; i < 30; i++) sc.primaryInference(60 + (i % 5)); // uncontended: p95 64
+  assert.equal(sc.primaryInferBaselineMs, 64); assert.equal(sc.interval("mp-hand"), base);
+  for (let i = 0; i < 15; i++) sc.primaryInference(60 + (i % 5) * 4); // p95 76 > 64 * 1.15
+  assert.ok(sc.primaryInferRatio > 1.15); assert.equal(sc.interval("mp-hand"), 2 * base, "regional work slows, the primary does not");
+  for (let i = 0; i < 75; i++) sc.primaryInference(60 + (i % 5) * 0.5); // calm again (gradual: the window first flushes the slow frames)
+  assert.equal(sc.interval("mp-hand"), base);
+  // A camera-limited frame gap (constant 100 ms) alone never looks like contention.
+  const g = new X.RegionalScheduler(); g.setMode("hands", 0);
+  for (let i = 0; i < 5; i++) g.primaryHealth(100);
+  assert.equal(g.interval("mp-hand"), X.MODE_PLAN.hands["mp-hand"]!);
+});
+
+test("hand identity without reliable wrists: continuity keeps the side when the label flips; reach check rejects another person's hand", () => {
+  const g = new X.AnatomyGraph();
+  const at = (t: number, x: number, label: "Left" | "Right") => g.update({ t, frameW: W, frameH: H, pose: null, hands: { t, hands: [hand(x, 0.6, 0.15, 0, label)], mirrored: false } });
+  const a = at(1000, 0.5, "Left");
+  assert.equal(a.hands[0]!.side, "left"); assert.equal(a.hands[0]!.method, "handedness");
+  const b = at(1100, 0.52, "Right"); // label flips (as on the crossing set), the hand barely moved
+  assert.equal(b.hands[0]!.side, "left"); assert.equal(b.hands[0]!.method, "continuity"); assert.equal(b.hands[0]!.handednessAgrees, false);
+  const c = at(2600, 0.52, "Right"); // more than 1 s later: no continuity, the label decides
+  assert.equal(c.hands[0]!.method, "handedness"); assert.equal(c.hands[0]!.side, "right");
+  // Body visible with clear shoulders but low-visibility wrists: wrists do not anchor; a hand far outside reach is rejected.
+  const p = poseAt(3000);
+  const lowWrists: PoseFrame = { ...p, image: p.image.map((q, i) => (i === 15 || i === 16 ? { ...q, visibility: 0.6 } : q)) };
+  const r = X.attachHands([hand(p.image[11]!.x + 0.02, p.image[15]!.y, 0.1, 0, "Left"), hand(0.99, 0.99, 0.05, 0, "Left")], lowWrists, false, 1, { minVisibility: 0.5, attachForearms: 0.8, reliableVisibility: 0.8 });
+  assert.notEqual(r[0]!.method, "pose-wrist", "a 0.6-visibility wrist does not anchor");
+  assert.notEqual(r[0]!.method, "rejected");
+  assert.equal(r[1]!.method, "rejected"); assert.match(r[1]!.reason!, /reach/);
+});
+
+test("reach check needs a credible body: small spurious shoulders in a hand close-up do not reject the hand", () => {
+  const p = poseAt(1000);
+  // Spurious tiny "body" in a corner (shoulders 4% of the height apart, no elbows), hand in the middle of the frame.
+  const spurious: PoseFrame = { ...p, image: p.image.map((q, i) => (i === 11 ? { ...q, x: 0.1, y: 0.1, visibility: 0.9 } : i === 12 ? { ...q, x: 0.13, y: 0.1, visibility: 0.9 } : [13, 14, 15, 16].includes(i) ? { ...q, visibility: 0.1 } : q)) };
+  const a = X.attachHands([hand(0.5, 0.6, 0.15, 0, "Right")], spurious, false, 4 / 3, { minVisibility: 0.5, attachForearms: 0.8, reliableVisibility: 0.8 });
+  assert.notEqual(a[0]!.method, "rejected");
+  // A credible body still rejects a far hand.
+  const credible = X.attachHands([hand(0.99, 0.99, 0.05, 0, "Right")], { ...p, image: p.image.map((q, i) => (i === 15 || i === 16 ? { ...q, visibility: 0.3 } : q)) }, false, 4 / 3, { minVisibility: 0.5, attachForearms: 0.8, reliableVisibility: 0.8 });
+  assert.equal(credible[0]!.method, "rejected");
+});
+
+test("scheduler: the mode's essential model keeps at least half its rate; enrichment models back off fully", () => {
+  const h = new X.RegionalScheduler(); h.setMode("hands", 0); h.loaded("mp-hand", true);
+  for (let i = 0; i < 30; i++) h.primaryInference(60);
+  for (let k = 0; k < 6; k++) for (let i = 0; i < 15; i++) h.primaryInference(120);
+  assert.equal(h.interval("mp-hand"), 2 * X.MODE_PLAN.hands["mp-hand"]!);
+  const e = new X.RegionalScheduler(); e.setMode("extended", 0); e.loaded("mp-hand", true);
+  for (let i = 0; i < 30; i++) e.primaryInference(60);
+  for (let k = 0; k < 6; k++) for (let i = 0; i < 15; i++) e.primaryInference(120);
+  assert.equal(e.interval("mp-hand"), 8 * X.MODE_PLAN.extended["mp-hand"]!);
 });

@@ -21,11 +21,18 @@ export const MODE_LABELS: Record<TrackingMode, string> = {
 /** Regional models each mode wants, and the dispatch interval it asks for (ms). Feet come from the pose model. */
 export const MODE_PLAN: Record<TrackingMode, Partial<Record<RegionalModel, number>>> = {
   core: {}, full: {}, lower: {}, feet: {},
-  upper: { "mp-hand": 250 },
-  hands: { "mp-hand": 100 },
-  head: { "mp-face": 150 },
-  extended: { "mp-hand": 200, "mp-face": 300 },
+  // Phase 7: minimum periods between dispatches. Results now trigger the next dispatch (pipelining), so these are
+  // caps; the primary-protection back-off multiplies them when the primary model slows down.
+  upper: { "mp-hand": 150 },
+  hands: { "mp-hand": 66 },
+  head: { "mp-face": 100 },
+  extended: { "mp-hand": 150, "mp-face": 250 },
 };
+/**
+ * Phase 7 (P7.6): the regional model a mode EXISTS for (the active measurement need). Its back-off is capped at 2x so
+ * it keeps at least half its rate under contention; models that only enrich a mode keep full protection (up to 8x).
+ */
+export const MODE_ESSENTIAL: Partial<Record<TrackingMode, RegionalModel>> = { hands: "mp-hand", head: "mp-face" };
 /** Regions shown by default in each mode (the user can toggle any region). */
 export const MODE_REGIONS: Record<TrackingMode, string[]> = {
   core: ["body"], full: ["body", "derived", "estimated"], upper: ["body", "hand", "derived"], lower: ["body", "foot", "derived"],
@@ -41,7 +48,7 @@ export function modeForExercise(region: string | undefined): TrackingMode {
   return "full";
 }
 
-export interface SchedulerOptions { slack?: number; maxBackoff?: number; maxFrameAgeMs?: number; idleUnloadMs?: number; memoryBudgetMB?: number; maxConsecutiveFailures?: number; timeoutMs?: number }
+export interface SchedulerOptions { inferSlack?: number; slack?: number; maxBackoff?: number; maxFrameAgeMs?: number; idleUnloadMs?: number; memoryBudgetMB?: number; maxConsecutiveFailures?: number; timeoutMs?: number }
 export type ModelState = "unloaded" | "loading" | "ready" | "failed" | "disabled";
 export interface ModelStatus { state: ModelState; inFlight: boolean; lastDispatch: number; lastResult: number; backoff: number; dispatches: number; results: number; failures: number; consecutiveFailures: number; timeouts: number; skippedStale: number; skippedBudget: number; reason?: string; lastWanted: number; inferMs: number[] }
 export type Decision = { dispatch: true } | { dispatch: false; why: "not-wanted" | "not-ready" | "in-flight" | "interval" | "stale-frame" | "disabled" | "memory" };
@@ -53,11 +60,18 @@ export class RegionalScheduler {
   mode: TrackingMode = "core";
   private baseline: number | null = null;
   private health = 1;
+  /** Phase 7: primary-model inference times (the direct contention signal) and the uncontended baseline p95. */
+  private infer: number[] = [];
+  private inferBaseline: number | null = null;
+  private inferRatio = 1;
+  private sinceEval = 0;
   constructor(opts: SchedulerOptions = {}) {
-    this.o = { slack: 0.25, maxBackoff: 8, maxFrameAgeMs: 300, idleUnloadMs: 20000, memoryBudgetMB: 512, maxConsecutiveFailures: 3, timeoutMs: 2000, ...opts };
+    this.o = { inferSlack: 0.15, slack: 0.25, maxBackoff: 8, maxFrameAgeMs: 300, idleUnloadMs: 20000, memoryBudgetMB: 512, maxConsecutiveFailures: 3, timeoutMs: 2000, ...opts };
     const fresh = (): ModelStatus => ({ state: "unloaded", inFlight: false, lastDispatch: -Infinity, lastResult: -Infinity, backoff: 1, dispatches: 0, results: 0, failures: 0, consecutiveFailures: 0, timeouts: 0, skippedStale: 0, skippedBudget: 0, lastWanted: -Infinity, inferMs: [] });
     this.status = { "mp-hand": fresh(), "mp-face": fresh() };
   }
+  /** Back-off ceiling for a model in the current mode (2 for the mode's essential model, else maxBackoff). */
+  maxBackoffFor(m: RegionalModel) { return MODE_ESSENTIAL[this.mode] === m ? Math.min(2, this.o.maxBackoff) : this.o.maxBackoff; }
   wanted(m: RegionalModel) { return MODE_PLAN[this.mode][m] !== undefined; }
   interval(m: RegionalModel) { return (MODE_PLAN[this.mode][m] ?? Infinity) * this.status[m].backoff; }
 
@@ -76,10 +90,34 @@ export class RegionalScheduler {
     const over = this.baseline !== null && gapP95Ms > this.baseline * (1 + this.o.slack);
     for (const m of Object.keys(this.status) as RegionalModel[]) {
       const s = this.status[m];
-      s.backoff = over ? Math.min(this.o.maxBackoff, s.backoff * 2) : Math.max(1, s.backoff / 2);
+      s.backoff = over ? Math.min(this.maxBackoffFor(m), s.backoff * 2) : Math.max(1, s.backoff / 2);
     }
     this.health = this.baseline ? gapP95Ms / this.baseline : 1;
   }
+  /**
+   * Phase 7 (P7.6): feed every primary-model inference time. Every 15 frames the p95 of the last 30 is compared with
+   * the uncontended baseline (the lowest window p95 seen this session; windows while regional work is backed off
+   * re-measure it). Above baseline x (1 + inferSlack) regional intervals double (up to maxBackoff); below
+   * baseline x 1.05 they halve. The frame-gap signal (primaryHealth) stays as a second trigger, but on a camera-limited
+   * device the frame gap is pinned by the camera and does not show contention (Phase 7 profile).
+   */
+  primaryInference(ms: number) {
+    if (!Number.isFinite(ms) || ms <= 0) return;
+    this.infer.push(ms); if (this.infer.length > 30) this.infer.shift();
+    if (++this.sinceEval < 15 || this.infer.length < 30) return;
+    this.sinceEval = 0;
+    const s = [...this.infer].sort((a, b) => a - b), p95 = s[Math.ceil(0.95 * s.length) - 1]!;
+    if (this.inferBaseline === null || p95 < this.inferBaseline) this.inferBaseline = p95;
+    this.inferRatio = p95 / this.inferBaseline;
+    const over = this.inferRatio > 1 + this.o.inferSlack, calm = this.inferRatio < 1.05;
+    for (const m of Object.keys(this.status) as RegionalModel[]) {
+      const st = this.status[m];
+      if (over) st.backoff = Math.min(this.maxBackoffFor(m), st.backoff * 2); else if (calm) st.backoff = Math.max(1, st.backoff / 2);
+    }
+  }
+  /** Current primary inference p95 / uncontended baseline (1 = no measurable contention). */
+  get primaryInferRatio() { return this.inferRatio; }
+  get primaryInferBaselineMs() { return this.inferBaseline; }
   get primaryRatio() { return this.health; }
   get primaryBaselineMs() { return this.baseline; }
 
