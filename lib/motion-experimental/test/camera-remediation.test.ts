@@ -262,3 +262,47 @@ test("FIX-13: a genuine lowering is recognised once; a 300 ms toe tap is not a l
   const tap = placed("single-leg-stance", balance((t) => (t > 15000 && t < 15300 ? 0 : 0.06)), { side: "left" });
   assert.equal(breaks(tap), 0);
 });
+
+/* ---------------- Section 18: the whole exercise library ---------------- */
+import { EXERCISES } from "../src/exercises/index.ts";
+import { framingFor } from "../src/tracker.ts";
+
+for (const def of EXERCISES) {
+  test(`Library: ${def.id}: a still person with landmark noise produces no reps and no holds`, () => {
+    const frames = noisy(run(25000, () => (def.view === "side" ? { turn: 90 } : {})), 0.002, 0.006, def.id.length * 7);
+    const tr = new ExerciseTracker(def, { placement: true, framing: framingFor(def), ...(def.laterality === "unilateral" ? { side: "left" as const } : {}) });
+    for (const f of frames) tr.update(f);
+    const r = tr.finish();
+    assert.equal(r.reps.filter((x) => x.full).length, 0, `${def.id}: counted reps`);
+    assert.equal(r.holds.filter((h) => h.completed).length, 0, `${def.id}: completed holds`);
+  });
+}
+
+for (const def of EXERCISES.filter((d) => d.kind === "reps" && d.reps)) {
+  test(`Library: ${def.id}: a camera gap across one rep never produces a made-up rep`, () => {
+    const r = def.reps!;
+    const hold = (r.holdMs ?? 0) + 600;
+    const period = 1200 + 1200 + hold + 1500;
+    const at = (t: number) => {
+      if (t < 2000) return 0;
+      const u = (t - 2000) % period;
+      return u < 1200 ? u / 1200 : u < 1200 + hold ? 1 : u < 2400 + hold ? 1 - (u - 1200 - hold) / 1200 : 0;
+    };
+    const metric = (f: PoseFrame) => r.rest + (r.target - r.rest) * 1.05 * at(f.t);
+    // Metric-level simulation (as CAT1): picture-only observations are taken out.
+    const sim: ExerciseDefinition = { ...def, reps: { ...r, corroborate: undefined, attributeSide: undefined }, metric: { ...def.metric, compute: metric, ...(def.metric.perSide ? { perSide: metric } : {}) } };
+    const all = run(2000 + period * 4, () => (def.view === "side" ? { turn: 90 } : {}));
+    const opts = def.laterality === "unilateral" ? { side: "left" as const } : {};
+    const count = (frames: PoseFrame[]) => {
+      const tr = new ExerciseTracker(sim, opts);
+      for (const f of frames) tr.update(f);
+      return tr.finish().reps.filter((x) => x.full).length;
+    };
+    const full = count(all);
+    // No frames from just before the top of rep 2 to after its return: that rep was never seen completing.
+    const g0 = 2000 + period + 800, g1 = 2000 + period + 2400 + hold;
+    const gapped = count(all.filter((f) => f.t < g0 || f.t > g1));
+    assert.ok(full >= 3, `${def.id}: ${full}`);
+    assert.ok(gapped <= full - 1, `${def.id}: ${gapped} counted with a gap vs ${full} without`);
+  });
+}
