@@ -147,6 +147,13 @@ export interface RepRule {
    * `required(peak)`, where `peak` is the metric's extreme value in the rep. Engineering rule, not a clinical threshold.
    */
   corroborate?: RepCorroboration;
+  /**
+   * FIX-15 (camera remediation): for an alternating exercise whose cycle can be measured without knowing which leg leads
+   * (forward lunge: both knees bend), one cycle detector runs and each rep's side is attributed by this function, voted
+   * over the frames at the top of the rep. Pose-model left/right label swaps then cost at most the side label of a rep,
+   * never the rep itself. Return null when the side cannot be told on a frame.
+   */
+  attributeSide?: (f: PoseFrame) => Side | null;
 }
 
 export interface RepCorroboration {
@@ -173,6 +180,13 @@ export interface HoldRule {
   comparator: "gte" | "lte";
   /** Seconds to accumulate for one completed hold. */
   targetSeconds: number;
+  /**
+   * FIX-13 (camera remediation): contact-state hysteresis. Once in position, the hold continues until the metric passes
+   * `release` (default: `threshold`) and stays past it for `releaseMs` (default 400 ms). Near-floor landmark jitter of a
+   * raised foot crosses a single threshold many times a second; it no longer resets a valid hold.
+   */
+  release?: number;
+  releaseMs?: number;
 }
 
 export interface FaultRule {

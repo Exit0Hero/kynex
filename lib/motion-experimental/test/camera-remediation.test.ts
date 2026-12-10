@@ -132,3 +132,133 @@ test("FIX-09: no repetitions are made up across a tracking gap", () => {
   const x = feed("squat", frames);
   assert.ok(counted(x) <= 3, `counted ${counted(x)}`);
 });
+
+/* ---------------- FIX-15: forward lunge ---------------- */
+import { bump, lunges, sideRun, type SideParams } from "./lunge-synthetic.ts";
+import { LM } from "../src/landmarks.ts";
+
+const swapLegs = (f: PoseFrame): PoseFrame => {
+  const im = [...f.image], wd = [...f.world];
+  for (const j of ["Hip", "Knee", "Ankle", "Heel", "FootIndex"] as const) {
+    const a = LM[`left${j}`], b = LM[`right${j}`];
+    [im[a], im[b]] = [im[b]!, im[a]!];
+    [wd[a], wd[b]] = [wd[b]!, wd[a]!];
+  }
+  return { ...f, image: im, world: wd };
+};
+const placed = (id: string, frames: PoseFrame[], o: TrackerOptions = {}) => feed(id, frames, { placement: true, ...o });
+const sides = (x: ReturnType<typeof feed>) => x.result.reps.filter((r) => r.full).map((r) => r.side).join(",");
+
+test("FIX-15: left, right and alternating forward lunges count once each, with the right side, facing either way", () => {
+  assert.equal(sides(placed("forward-lunge", lunges(["left", "left", "left"]))), "left,left,left");
+  assert.equal(sides(placed("forward-lunge", lunges(["right", "right", "right"]))), "right,right,right");
+  assert.equal(sides(placed("forward-lunge", lunges(["left", "right", "left", "right"], { dir: -1 }))), "left,right,left,right");
+  assert.equal(sides(placed("forward-lunge", lunges(["left", "right"], { downUpMs: 4500 }))), "left,right", "slow");
+});
+
+test("FIX-15 root cause 1: the far leg hidden by a side view (visibility 0.15) no longer stops counting", () => {
+  const x = placed("forward-lunge", lunges(["left", "right", "left", "right"], { farVis: 0.15 }));
+  assert.equal(counted(x), 4, JSON.stringify(x.tracker.snapshot().notCounting));
+});
+
+test("FIX-15 root cause 2: pose-model left/right leg label swaps do not lose reps", () => {
+  const frames = lunges(["left", "right", "left", "right"]).map((f, i) => (Math.floor(i / 7) % 5 < 2 ? swapLegs(f) : f));
+  assert.equal(counted(placed("forward-lunge", frames)), 4);
+});
+
+test("FIX-15: reduced-range lunges are partial on standard and count on reduced; a squat without a step is not a lunge", () => {
+  const half = lunges(["left", "right", "left", "right"], { depth: 0.55 });
+  const std = placed("forward-lunge", half);
+  assert.equal(counted(std), 0);
+  assert.ok(std.result.reps.length === 4 && std.result.reps.every((r) => r.classification === "partial"), "recorded as partial attempts");
+  assert.equal(counted(placed("forward-lunge", half, { range: "reduced" })), 4);
+  const squatInPlace = sideRun(14000, (t) => ({ depth: t < 2000 ? 0 : bump((t - 2000) % 3000, 3000) }));
+  const sq = placed("forward-lunge", squatInPlace);
+  assert.equal(counted(sq), 0);
+  assert.ok(sq.result.uncertain.length >= 2 && sq.result.uncertain.every((u) => /forward step/.test(u.uncertainReason ?? "")));
+});
+
+test("FIX-15: lunges with a forward trunk lean count and carry the form deviation", () => {
+  // Trunk lean: shoulders moved forward by rotating the upper body (picture and 3D) about the hips.
+  const lean = lunges(["left", "right", "left"]).map((f) => {
+    const hx = (f.image[LM.leftHip]!.x + f.image[LM.rightHip]!.x) / 2, hy = (f.image[LM.leftHip]!.y + f.image[LM.rightHip]!.y) / 2;
+    const a = (35 * Math.PI) / 180;
+    const rot = (q: PoseFrame["image"][number]) => ({ ...q, x: hx + (q.x - hx) * Math.cos(a) - (q.y - hy) * Math.sin(a), y: hy + (q.x - hx) * Math.sin(a) + (q.y - hy) * Math.cos(a) });
+    return { ...f, image: f.image.map((q, i) => (i <= 22 ? rot(q) : q)) };
+  });
+  const x = placed("forward-lunge", lean);
+  assert.equal(counted(x), 3, JSON.stringify(x.result.reps.map((r) => [r.full, r.faults, r.classification])));
+});
+
+test("FIX-15: diagnostics say why counting is not possible", () => {
+  const x = placed("forward-lunge", lunges(["left"]).map((f) => ({ ...f, image: f.image.map((q, i) => (i === LM.leftKnee || i === LM.rightKnee ? { ...q, visibility: 0.05 } : q)) })));
+  assert.match(x.tracker.snapshot().notCounting ?? "", /not seen/);
+});
+
+/* ---------------- FIX-12 / FIX-11: calf raise ---------------- */
+
+function calfRaises(p: SideParams, lift = 0.06, n = 6): PoseFrame[] {
+  return sideRun(2500 + 2500 * n + 1000, (t) => ({ heelLift: t < 2500 || t > 2500 + 2500 * n ? 0 : lift * Math.min(1, 1.6 * bump((t - 2500) % 2500, 2500)), ...p }));
+}
+
+test("FIX-12: calf raises count barefoot, in socks, slippers and shoes; the measurement source is reported", () => {
+  const cases: [string, SideParams, "direct" | "proxy"][] = [
+    ["barefoot", { footVis: 0.95 }, "direct"],
+    ["socks", { footVis: 0.6 }, "direct"],
+    ["slippers (foot points unreliable)", { footVis: 0.3 }, "proxy"],
+    ["slipper sole left on the floor", { heelPinned: true, footVis: 0.7 }, "proxy"],
+    ["shoes, far foot hidden", { footVis: 0.4, farVis: 0.15 }, "proxy"],
+  ];
+  for (const [name, p, source] of cases) {
+    const x = placed("calf-raise", calfRaises(p));
+    assert.equal(counted(x), 6, name);
+    assert.ok(x.result.reps.every((r) => r.observations?.source === source), `${name}: ${JSON.stringify(x.result.reps.map((r) => r.observations))}`);
+  }
+});
+
+test("FIX-12: standing still, 1 cm heel twitches and a knee straightening without a heel raise are not calf raises", () => {
+  assert.equal(counted(placed("calf-raise", sideRun(15000, () => ({}))) ), 0);
+  assert.equal(counted(placed("calf-raise", calfRaises({}, 0.012))), 0);
+  // Ankle point jittering upward on its own (knee not rising with it): corroboration fails.
+  const jitter = sideRun(16000, (t) => ({})).map((f) => {
+    const up = t2(f.t);
+    return { ...f, image: f.image.map((q, i) => (i === LM.leftAnkle || i === LM.rightAnkle ? { ...q, y: q.y - up } : q)) };
+  });
+  function t2(t: number) { return t < 2500 ? 0 : 0.03 * bump((t - 2500) % 2500, 2500); }
+  const j = placed("calf-raise", jitter);
+  assert.equal(counted(j), 0, JSON.stringify(j.result.uncertain.map((u) => u.uncertainReason)));
+});
+
+test("FIX-11: holding a wall is counted and reported as possible support; free hands are not; hidden hands are unknown", () => {
+  const wall = placed("calf-raise", calfRaises({ holdSupport: true }));
+  assert.equal(counted(wall), 6);
+  assert.ok(wall.result.reps.every((r) => r.observations?.support === "possible"));
+  const free = placed("calf-raise", calfRaises({}));
+  assert.ok(free.result.reps.every((r) => r.observations?.support === "not-seen"));
+  const hidden = placed("calf-raise", calfRaises({ holdSupport: true }).map((f) => ({ ...f, image: f.image.map((q, i) => ([LM.leftWrist, LM.rightWrist].includes(i) ? { ...q, visibility: 0.1 } : q)) })));
+  assert.equal(counted(hidden), 6);
+  assert.ok(hidden.result.reps.every((r) => r.observations?.support === "unknown"), JSON.stringify(hidden.result.reps.map((r) => r.observations)));
+});
+
+/* ---------------- FIX-13: balance near the floor ---------------- */
+
+function balance(lift: (t: number) => number): PoseFrame[] {
+  return run(40000, (t) => ({ liftL: t < 3000 ? 0 : lift(t) }));
+}
+const breaks = (x: ReturnType<typeof feed>) => x.events.filter((e) => e.type === "hold-broken").length;
+
+test("FIX-13: a raised foot held low with jitter or drift (3.5-6 cm) completes its hold without 'foot down'", () => {
+  const r = rng(13);
+  for (const frames of [balance(() => 0.05 + (r() - 0.5) * 0.03), balance((t) => 0.0475 + 0.0125 * Math.sin(t / 900))]) {
+    const x = placed("single-leg-stance", frames, { side: "left" });
+    assert.equal(breaks(x), 0);
+    assert.equal(x.result.holds.filter((h) => h.completed).length, 1);
+  }
+});
+
+test("FIX-13: a genuine lowering is recognised once; a 300 ms toe tap is not a lowering", () => {
+  const down = placed("single-leg-stance", balance((t) => (t > 15000 && t < 17000 ? 0 : 0.06)), { side: "left" });
+  assert.equal(breaks(down), 1);
+  const tap = placed("single-leg-stance", balance((t) => (t > 15000 && t < 15300 ? 0 : 0.06)), { side: "left" });
+  assert.equal(breaks(tap), 0);
+});

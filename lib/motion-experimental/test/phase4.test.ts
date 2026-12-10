@@ -133,9 +133,9 @@ for (const def of EXERCISES.filter((d) => d.kind === "reps" && d.reps)) {
     };
     const value = (t: number) => r.rest + (r.target - r.rest) * 1.05 * at(t);
     const metric = (f: PoseFrame) => value(f.t);
-    // Metric-level simulation: the pose does not move, so a corroborating picture observation (FIX-10, squat) is taken out
+    // Metric-level simulation: the pose does not move, so picture observations (FIX-10 corroboration, FIX-15 step side) are taken out
     // here; the test below checks that, with it, such a metric-only "movement" is not counted.
-    const sim: ExerciseDefinition = { ...def, reps: { ...r, corroborate: undefined }, metric: { ...def.metric, compute: metric, ...(def.metric.perSide ? { perSide: metric } : {}) } };
+    const sim: ExerciseDefinition = { ...def, reps: { ...r, corroborate: undefined, attributeSide: undefined }, metric: { ...def.metric, compute: metric, ...(def.metric.perSide ? { perSide: metric } : {}) } };
     const frames = run(2000 + period * 3, () => (def.view === "side" ? { turn: 90 } : {}));
     const R = reps(sim, frames, def.laterality === "unilateral" ? { side: "left" } : {});
     assert.ok(R.length >= 3, `${def.id}: ${R.length} reps`);

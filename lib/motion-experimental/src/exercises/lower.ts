@@ -1,4 +1,4 @@
-import { dist2, facing, fromVertical, img, imgToCm, mid2, torso2 } from "../geometry.ts";
+import { dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2 } from "../geometry.ts";
 import { LM, otherSide } from "../landmarks.ts";
 import type { ExerciseDefinition, PoseFrame } from "../types.ts";
 import {
@@ -226,6 +226,21 @@ function isLeadLeg(f: PoseFrame, s: "left" | "right"): boolean {
   return a > b;
 }
 
+/** FIX-15: the smaller knee angle among legs whose hip, knee and ankle are reliably seen (null if neither is). */
+function mostBentKnee(f: PoseFrame): number | null {
+  const seen = (s: "left" | "right") => [LM[`${s}Hip`], LM[`${s}Knee`], LM[`${s}Ankle`]].every((i) => (f.image[i]?.visibility ?? 0) >= 0.5);
+  const v = (["left", "right"] as const).filter(seen).map((s) => joint(f, s, "Hip", "Knee", "Ankle")).filter((x): x is number => x !== null);
+  return v.length ? Math.min(...v) : null;
+}
+
+/** FIX-15: the leg whose ankle is ahead in the facing direction, when the feet are clearly apart (else null). */
+function leadSide(f: PoseFrame): "left" | "right" | null {
+  const dir = facing(f);
+  const l = img(f, LM.leftAnkle).x * dir, r = img(f, LM.rightAnkle).x * dir;
+  if (Math.abs(l - r) < 0.15 * torso2(f)) return null;
+  return l > r ? "left" : "right";
+}
+
 export const forwardLunge: ExerciseDefinition = {
   id: "forward-lunge",
   name: t("Forward lunge", "आगे लंज"),
@@ -243,13 +258,18 @@ export const forwardLunge: ExerciseDefinition = {
     t("Push back to standing and switch legs.", "वापस खड़े होइए और पैर बदलिए।"),
   ],
   precautions: [t("Use a support if balance is a concern.", "संतुलन की चिंता हो तो सहारा लीजिए।")],
-  required: reqBoth("Hip", "Knee", "Ankle", "FootIndex"),
+  // FIX-15 (camera remediation): a side view hides the far leg (visibility often < 0.2) and the pose model swaps the leg
+  // labels. Requiring both legs paused counting for the whole session ("not visible" while inside the box), and picking
+  // the lead knee by label broke reps on every swap. Now: the near leg must be seen; the cycle is the most-bent reliably
+  // seen knee (both knees bend in a lunge, so labels do not matter), confirmed by the hips dropping toward the ankles;
+  // the leading side is attributed per rep.
+  required: req("Hip", "Knee", "Ankle"),
   metric: {
-    label: "Front knee flexion",
+    label: "Knee flexion (most bent knee)",
     unit: "deg",
-    compute: (f, s) => (isLeadLeg(f, s) ? joint(f, s, "Hip", "Knee", "Ankle") : 175),
+    compute: (f) => mostBentKnee(f),
   },
-  reps: { rest: 165, target: 100, minRepMs: 900 },
+  reps: { rest: 165, target: 100, minRepMs: 700, corroborate: legShortening, attributeSide: leadSide },
   faults: [
     {
       id: "knee-past-toes",
@@ -268,11 +288,33 @@ export const forwardLunge: ExerciseDefinition = {
   calibration: "draft",
 };
 
-function heelLiftCm(f: PoseFrame): number | null {
-  const l = img(f, LM.leftFootIndex).y - img(f, LM.leftHeel).y;
-  const r = img(f, LM.rightFootIndex).y - img(f, LM.rightHeel).y;
-  const v = imgToCm(f, (l + r) / 2);
-  return Number.isFinite(v) ? v : null;
+/**
+ * FIX-12 (camera remediation): the calf raise used to count only on the heel and toe landmarks of BOTH feet. In a side
+ * view the far foot is hidden, and slippers, socks and shoes make the heel / toe points unreliable or move them with the
+ * footwear, so tracking stopped. The ankle point (above the footwear) rises with the heel: counting now uses the near
+ * ankle's rise from the standing baseline, confirmed by the knee rising with it (a shin that tips or a jittering ankle
+ * point does not count). The heel-to-toe reading is a DIRECT observation used only when those points are reliably seen;
+ * otherwise the rep is marked as measured by the movement PROXY. Nothing is drawn or saved for foot points not seen.
+ * Development calibration only (synthetic geometry); not a clinical measure of heel height.
+ */
+const ankleY = (f: PoseFrame, s: "left" | "right") => img(f, LM[`${s}Ankle`]).y;
+const kneeY = (f: PoseFrame, s: "left" | "right") => img(f, LM[`${s}Knee`]).y;
+const footSeen = (f: PoseFrame, s: "left" | "right") => (f.image[LM[`${s}Heel`]]?.visibility ?? 0) >= 0.5 && (f.image[LM[`${s}FootIndex`]]?.visibility ?? 0) >= 0.5;
+
+/** FIX-11: hands reaching forward or out to something at about chest height (wall, door, chair back), when seen. */
+function supportSeen(f: PoseFrame): boolean | null {
+  const t2 = torso2(f);
+  if (!(t2 > 0)) return null;
+  let seen = false;
+  for (const s of ["left", "right"] as const) {
+    const w = f.image[LM[`${s}Wrist`]], sh = f.image[LM[`${s}Shoulder`]], hp = f.image[LM[`${s}Hip`]];
+    if (!w || !sh || !hp || (w.visibility ?? 0) < 0.5 || (sh.visibility ?? 0) < 0.5) continue;
+    seen = true;
+    const reach = Math.abs(w.x - sh.x) / t2;
+    const height = (hp.y - w.y) / t2; // above the hip, in torso lengths
+    if (reach > 0.55 && height > 0.15) return true;
+  }
+  return seen ? false : null;
 }
 
 export const calfRaise: ExerciseDefinition = {
@@ -292,17 +334,42 @@ export const calfRaise: ExerciseDefinition = {
     t("Lower slowly.", "धीरे से नीचे आइए।"),
   ],
   precautions: [t("Keep a support nearby.", "पास में सहारा रखिए।")],
-  required: reqBoth("Knee", "Ankle", "Heel", "FootIndex"),
+  required: req("Knee", "Ankle"),
   metric: {
-    label: "Heel lift",
+    label: "Ankle rise (heel-lift proxy)",
     unit: "cm",
-    baselineOf: (f) => heelLiftCm(f),
-    compute: (f, _s, { baseline }) => {
-      const v = heelLiftCm(f);
-      return v === null ? null : v - (baseline ?? 0);
+    baselineOf: (f, s) => ankleY(f, s),
+    compute: (f, s, { baseline }) => {
+      if (baseline === null) return null;
+      const v = imgToCm(f, baseline - ankleY(f, s));
+      return Number.isFinite(v) ? v : null;
+    },
+    // Source, voted only on frames where the ankle has risen: "direct" when the heel point is seen AND moves with the
+    // ankle (a rigid foot keeps the heel ~5-8 cm below the ankle point); a heel point left behind (slipper sole on the
+    // floor) or not seen means the rep was measured by the ankle proxy.
+    observe: (f, s, { baseline }) => {
+      const rise = baseline === null ? 0 : imgToCm(f, baseline - ankleY(f, s));
+      const heelGap = imgToCm(f, img(f, LM[`${s}Heel`]).y - ankleY(f, s));
+      const source = rise < 1.5 ? undefined : footSeen(f, s) && heelGap < 10 ? ("direct" as const) : ("proxy" as const);
+      return { ...(source ? { source } : {}), support: supportSeen(f) };
     },
   },
-  reps: { rest: 0, target: 5, holdMs: 500, minRepMs: 700 },
+  // Ankle rise of a 5-6 cm heel raise is ~3.5-4.5 cm (the foot pivots about the toe joints).
+  reps: {
+    rest: 0,
+    target: 3.5,
+    holdMs: 400,
+    minRepMs: 700,
+    corroborate: {
+      label: "knee rising with the ankle",
+      // Reference: the standing knee-to-ankle distance in the picture (the shin); measure: how much the knee rose,
+      // as a share of the ankle's rise in the same frame, is checked through the knee's own height.
+      reference: (f) => { const s = nearSide(f); const d = ankleY(f, s) - kneeY(f, s); return d > 0.02 ? kneeY(f, s) : null; },
+      measure: (f, standingKneeY) => { const s = nearSide(f); return imgToCm(f, standingKneeY - kneeY(f, s)); },
+      // The knee must rise at least half as much as the ankle rise that counts (shin length stays the same).
+      required: (peakRise) => Math.max(1.2, 0.5 * peakRise),
+    },
+  },
   faults: [kneeBent(160)],
   dose: { sets: 2, reps: 15, restSeconds: 45 },
   calibration: "draft",
@@ -392,7 +459,10 @@ export const singleLegStance: ExerciseDefinition = {
     unit: "cm",
     compute: (f, s) => imgToCm(f, img(f, LM[`${otherSide(s)}Ankle`]).y - img(f, LM[`${s}Ankle`]).y),
   },
-  hold: { threshold: 4, comparator: "gte", targetSeconds: 30 },
+  // FIX-13 (camera remediation): "down, lift again" while the foot was still up. A raised foot held low reads 3-6 cm with
+  // jitter, crossing the single 4 cm threshold; 400 ms below it reset the hold. Now: start at 4 cm, lowered only below
+  // 1.5 cm for 800 ms (sustained evidence); brief tracking gaps keep the existing rules (Defect E / hold continuity).
+  hold: { threshold: 4, comparator: "gte", targetSeconds: 30, release: 1.5, releaseMs: 800 },
   secondary: [
     {
       id: "sway",

@@ -431,6 +431,8 @@ class SideMachine {
   corrS: { p: number; c: number }[] = [];
   /** FIX-11 / FIX-12: this rep's per-frame observations (MetricDefinition.observe). */
   obs: FrameObservation[] = [];
+  /** FIX-15: side votes with their progress (RepRule.attributeSide). */
+  sideVotes: { p: number; s: Side | null }[] = [];
   readonly side: Side;
 
   constructor(side: Side) {
@@ -454,6 +456,7 @@ class SideMachine {
     this.troughT = 0;
     this.corrS = [];
     this.obs = [];
+    this.sideVotes = [];
   }
 
   /** Faults active right now (past the persistence gate). */
@@ -462,6 +465,14 @@ class SideMachine {
     for (const [id, st] of this.faults) if (st.active) ids.push(id);
     return ids;
   }
+}
+
+/** FIX-15: the side that led at the top of the rep (frames within PEAK_WINDOW of the peak); null if not told apart. */
+function votedSide(votes: { p: number; s: Side | null }[], peakP: number): Side | null {
+  const top = votes.filter((v) => v.p >= peakP - PEAK_WINDOW && v.s !== null);
+  if (!top.length) return null;
+  const left = top.filter((v) => v.s === "left").length;
+  return left * 2 === top.length ? null : left * 2 > top.length ? "left" : "right";
 }
 
 /**
@@ -512,7 +523,7 @@ function qualityOf(faultIds: Iterable<string>, rules: FaultRule[], full: boolean
  */
 export class ExerciseTracker {
   readonly def: ExerciseDefinition;
-  readonly repRule: (Required<Omit<RepRule, "corroborate">> & Pick<RepRule, "corroborate">) | null;
+  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide">> & Pick<RepRule, "corroborate" | "attributeSide">) | null;
   readonly holdRule: HoldRule | null;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
   private machines: SideMachine[] = [];
@@ -591,7 +602,7 @@ export class ExerciseTracker {
     this.countPts = countingPoints(def, options.framing ?? "full");
     this.formPts = formPoints(def, this.countPts);
     this.baselineDone = !def.metric.baselineOf;
-    if (def.laterality === "alternating") {
+    if (def.laterality === "alternating" && !this.repRule?.attributeSide) {
       this.machines = [new SideMachine("left"), new SideMachine("right")];
     }
   }
@@ -603,9 +614,14 @@ export class ExerciseTracker {
     this.machines = [new SideMachine(side)];
   }
 
-  /** For bilateral exercises viewed from the side, follow the near side each frame. */
+  /** FIX-15: one cycle detector with per-rep side attribution (RepRule.attributeSide). */
+  private get attributed(): boolean {
+    return this.def.laterality === "alternating" && !!this.repRule?.attributeSide;
+  }
+
+  /** For bilateral exercises viewed from the side (and attributed alternating ones), follow the near side each frame. */
   private sideFor(m: SideMachine, f: PoseFrame): Side {
-    if (this.def.laterality === "bilateral" && !this.opts.side) return nearSide(f);
+    if ((this.def.laterality === "bilateral" || this.attributed) && !this.opts.side) return nearSide(f);
     return m.side;
   }
 
@@ -990,6 +1006,7 @@ export class ExerciseTracker {
     }
     if (m.phase === "active") {
       m.samples.push(this.sampleOf(m, f, t, v, p));
+      if (r.attributeSide) m.sideVotes.push({ p, s: r.attributeSide(f) });
       if (this.def.metric.observe) m.obs.push(this.def.metric.observe(f, this.sideFor(m, f), { baseline: this.baseline.get(m.side) ?? null }));
       const ref = this.corrReference(m);
       if (r.corroborate && ref !== null) {
@@ -1148,11 +1165,12 @@ export class ExerciseTracker {
         ? { label: r.corroborate.label, value: corrTop === null ? null : Math.round(corrTop * 1000) / 1000, required: Math.round(r.corroborate.required(m.peakV) * 1000) / 1000, ok: false }
         : undefined;
       if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
-      const uncertainReason = corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : null;
+      const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
+      const uncertainReason = noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
-      const side = this.def.laterality === "bilateral" ? null : m.side;
+      const side = this.attributed ? votedSide(m.sideVotes, m.peakP) : this.def.laterality === "bilateral" ? null : m.side;
       const unassessed = [...m.checkSeenMs].filter(([, [seen, unseen]]) => unseen > seen).map(([id]) => id);
       const rep: RepRecord = {
         index: this.reps.length + 1,
@@ -1325,7 +1343,9 @@ export class ExerciseTracker {
   private stepHold(m: SideMachine, t: number, events: TrackerEvent[]): boolean {
     const h = this.holdRule!;
     const v = m.value!;
-    const inZone = h.comparator === "gte" ? v >= h.threshold : v <= h.threshold;
+    // FIX-13: entering needs the threshold; once holding, only passing `release` (hysteresis) leaves the zone.
+    const edge = m.holdStart !== null ? (h.release ?? h.threshold) : h.threshold;
+    const inZone = h.comparator === "gte" ? v >= edge : v <= edge;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
     // Do not resume a continuous hold across an unobserved long gap. Keep the
@@ -1362,7 +1382,7 @@ export class ExerciseTracker {
       return true;
     }
 
-    if (m.holdStart !== null && t - m.lastInZone > HOLD_DROPOUT_MS) {
+    if (m.holdStart !== null && t - m.lastInZone > (h.releaseMs ?? HOLD_DROPOUT_MS)) {
       if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
         this.closeHold(m, false);
         events.push({ type: "hold-broken", seconds: Math.round(m.holdAccMs / 100) / 10 });
