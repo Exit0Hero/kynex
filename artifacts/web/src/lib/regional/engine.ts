@@ -168,7 +168,11 @@ export class RegionalEngine {
     const f = Math.max(fore(15, 13), fore(16, 14));
     // Phase 7: a hand the pose says is below the graph's size rule (~0.9 forearm < 0.8 x 40 px) would be suppressed
     // anyway: skip the inference instead of spending the CPU (the dance clip: 70% of core fps before this rule).
-    if (f && 0.9 * f < 32) return "skip";
+    // Only a CREDIBLE body predicts size: in close-ups the pose model reports small spurious bodies (same test as the
+    // graph's reach check: both shoulders clear and >= 8% of the frame height apart).
+    const ls = pose?.image[11], rs = pose?.image[12];
+    const credible = !!ls && !!rs && (ls.visibility ?? 1) >= 0.8 && (rs.visibility ?? 1) >= 0.8 && Math.hypot((ls.x - rs.x) * W, (ls.y - rs.y) * H) >= 0.08 * H;
+    if (credible && f && 0.9 * f < 32) return "skip";
     if (this.scheduler.mode === "hands") return "track";
     if (!f) return "track"; // no forearm visible: no crop anchor, a close-up is likely
     // A hand is ~0.9 forearm lengths; the full-frame palm detector needs it at >= ~12% of the frame's long side.
@@ -219,7 +223,9 @@ export class RegionalEngine {
       // Pose OUTER eye corners (3, 6): the same geometry as the face model's 14 px rule (face mesh 263 / 33). The eye
       // centres sit ~1.4x closer and wrongly skipped faces that pass the rule (dance clip, first comparison run).
       const a = pose?.image[3], b = pose?.image[6];
-      skip = !!a && !!b && (a.visibility ?? 1) >= 0.5 && (b.visibility ?? 1) >= 0.5 && Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) < 0.8 * 14;
+      const ls = pose?.image[11], rs = pose?.image[12];
+      const credible = !!ls && !!rs && (ls.visibility ?? 1) >= 0.8 && (rs.visibility ?? 1) >= 0.8 && Math.hypot((ls.x - rs.x) * W, (ls.y - rs.y) * H) >= 0.08 * H;
+      skip = credible && !!a && !!b && (a.visibility ?? 1) >= 0.5 && (b.visibility ?? 1) >= 0.5 && Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) < 0.8 * 14;
     }
     if (skip !== this.sizeSkip[kind]) { this.sizeSkip[kind] = skip; this.log("regional size", `${kind}: ${skip ? "too small in this view: inference paused" : "large enough: inference resumed"}`); }
     if (skip) this.prof?.count(`${kind}.skip.tooSmall`);
@@ -255,9 +261,19 @@ export class RegionalEngine {
   private pump(kind: RegionalKind, now: number) {
     const c = this.lastCtx;
     if (!c || this.tooSmall(kind, c.pose, c.W, c.H, now)) return;
-    const d = this.scheduler.decide(kind, now, c.pose?.t ?? now, this.o.heapMB());
-    if (d.dispatch) { this.prof?.count(`${kind}.pipelined`); this.dispatch(kind, c.pose, c.source, c.W, c.H, now); }
+    const d = this.scheduler.decide(kind, now, this.frameTimeFor(kind, c.pose, now), this.o.heapMB());
+    if (d.dispatch) { this.prof?.count(`${kind}.pipelined`); this.dispatch(kind, c.pose, c.source, c.W, c.H, now); return; }
+    // Too early: dispatch exactly when the minimum interval allows, instead of waiting for the next camera frame.
+    if (d.why === "interval" && !this.pumpTimer[kind]) {
+      const wait = Math.max(1, this.scheduler.status[kind].lastDispatch + this.scheduler.interval(kind) - now);
+      const t = setTimeout(() => { this.pumpTimer[kind] = null; this.pump(kind, this.o.clock()); }, wait);
+      (t as { unref?: () => void }).unref?.(); // never keeps a Node test process alive
+      this.pumpTimer[kind] = t;
+    }
   }
+  private pumpTimer: Record<RegionalKind, ReturnType<typeof setTimeout> | null> = { "mp-hand": null, "mp-face": null };
+  /** Freshness reference: the pose's time when a crop is positioned from it; "now" for full-frame tracking. */
+  private frameTimeFor(kind: RegionalKind, pose: PoseFrame | null, now: number) { return kind === "mp-hand" && this.handStrategy === "track" ? now : pose?.t ?? now; }
 
   /** Call once per primary frame (after the primary result). Never blocks; returns the fused snapshot. */
   onPrimaryFrame(pose: PoseFrame | null, source: CanvasImageSource | null, W: number, H: number, now = performance.now(), primaryInferMs?: number): extended.GraphSnapshot {
@@ -276,7 +292,7 @@ export class RegionalEngine {
     if (source && W > 0 && H > 0) {
       for (const kind of ["mp-hand", "mp-face"] as const) {
         if (this.tooSmall(kind, pose, W, H, now)) continue;
-        const d = this.scheduler.decide(kind, now, pose?.t ?? now, this.o.heapMB());
+        const d = this.scheduler.decide(kind, now, this.frameTimeFor(kind, pose, now), this.o.heapMB());
         if (d.dispatch) this.dispatch(kind, pose, source, W, H, now);
         else if (this.scheduler.wanted(kind)) this.prof?.count(`${kind}.skip.${d.why}`);
       }
@@ -307,7 +323,7 @@ export class RegionalEngine {
         inferMedMs: median(s.inferMs), intervalMs: this.scheduler.wanted(k) ? this.scheduler.interval(k) : null, lastResultAgeMs: Number.isFinite(s.lastResult) ? now - s.lastResult : null };
     });
   }
-  end() { this.lastCtx = null; this.transport?.terminate(); this.transport = null; this.pending.clear(); this.hands = null; this.face = null; this.handsBySide = {}; for (const k of ["mp-hand", "mp-face"] as const) if (this.scheduler.status[k].state !== "disabled") this.scheduler.status[k].state = "unloaded"; }
+  end() { for (const k of ["mp-hand", "mp-face"] as const) { const t = this.pumpTimer[k]; if (t) clearTimeout(t); this.pumpTimer[k] = null; } this.lastCtx = null; this.transport?.terminate(); this.transport = null; this.pending.clear(); this.hands = null; this.face = null; this.handsBySide = {}; for (const k of ["mp-hand", "mp-face"] as const) if (this.scheduler.status[k].state !== "disabled") this.scheduler.status[k].state = "unloaded"; }
 }
 
 export function createRegionalEngine(opts: RegionalEngineOptions = {}): RegionalEngine {
