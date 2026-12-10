@@ -141,32 +141,49 @@ test("regional engine: loads on mode change, dispatches crops (small hands, full
 
 test("regional engine: stale results expire, a crashed worker fails in-flight work, repeated failures disable, end() cleans up", async () => {
   const w = fakeWorker();
-  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, scheduler: { maxConsecutiveFailures: 2 }, graph: { maxAgeMs: { "mp-hand": 300 } } });
+  // Deterministic clock on the test's own timeline. Without it the engine timed worker replies (and the requests it
+  // pipelines from them) with the real process clock: once the process had run > ~0.6 s (Windows start-up), the
+  // pipelined request was stamped "after" the synthetic frames below, the interval rule blocked new requests and the
+  // test's errors went to a request no longer tracked, so the model stayed "ready". The app uses one clock throughout.
+  let clk = 0;
+  const eng = new RegionalEngine(() => w.transport, { base: "", grab: async () => fakeBitmap(), heapMB: () => null, clock: () => clk, scheduler: { maxConsecutiveFailures: 2 }, graph: { maxAgeMs: { "mp-hand": 300 } } });
   eng.setMode("hands", 0);
   w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
   const p = pose(0);
   eng.onPrimaryFrame(p, {} as CanvasImageSource, 640, 480, 0); await flush();
   const first = w.sent.find((m) => m.type === "infer") as Extract<ToRegional, { type: "infer" }>;
+  clk = 30; // the result arrives 30 ms later
   w.reply({ type: "result", id: first.id, kind: "mp-hand", inferMs: 20, perImage: [{ hands: [{ image: new Float32Array(handAt(p.image[15]!.x, p.image[15]!.y).flatMap((q) => [q.x, q.y, 0])), world: null, handedness: "Left", score: 0.9 }] }] });
   // No new result for 400 ms: the old one is not shown as current.
+  clk = 400;
   const later = eng.onPrimaryFrame({ ...p, t: 400 }, null, 640, 480, 400);
   assert.equal(later.points.get("hand.left_index_tip")!.status, "stale");
   // Worker crash while a request is in flight.
+  clk = 500;
   eng.onPrimaryFrame({ ...p, t: 500 }, {} as CanvasImageSource, 640, 480, 500); await flush();
   w.fail("boom");
   assert.equal(eng.scheduler.status["mp-hand"].state, "failed");
   assert.match(eng.scheduler.status["mp-hand"].reason!, /worker failed: boom/);
   assert.equal(w.terminated, 1, "dead worker released");
   // Retry recreates the worker and reloads; two inference errors in a row disable the model (core continues).
+  clk = 600;
   eng.retry("mp-hand", 600);
   assert.ok(w.sent.filter((m) => m.type === "load").length >= 2);
   w.reply({ type: "loaded", kind: "mp-hand", ms: 5 });
-  for (const t of [700, 1000]) {
+  let lastId = -1;
+  for (const [i, t] of [700, 1000].entries()) {
+    clk = t;
     eng.onPrimaryFrame({ ...p, t }, {} as CanvasImageSource, 640, 480, t); await flush();
     const inf = w.sent.filter((m) => m.type === "infer").at(-1) as Extract<ToRegional, { type: "infer" }>;
+    // Each error must answer a request that is actually outstanding (a reply to an unknown id is ignored by design).
+    assert.ok(inf.id > lastId, `frame ${t} dispatched a new request`); lastId = inf.id;
+    assert.equal(eng.scheduler.status["mp-hand"].inFlight, true, `request for frame ${t} in flight`);
+    clk = t + 40;
     w.reply({ type: "error", id: inf.id, kind: "mp-hand", message: "bad frame" });
+    assert.equal(eng.scheduler.status["mp-hand"].consecutiveFailures, i + 1, "each error counted once");
   }
   assert.equal(eng.scheduler.status["mp-hand"].state, "disabled");
+  clk = 1300;
   const s = eng.onPrimaryFrame({ ...p, t: 1300 }, {} as CanvasImageSource, 640, 480, 1300);
   assert.equal(s.points.get("body.left_knee")!.available, true, "core body tracking unaffected");
   eng.end();

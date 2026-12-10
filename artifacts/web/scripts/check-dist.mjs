@@ -2,7 +2,7 @@
 // model assets without their licence record. Run after `vite build` (package.json "build").
 //   node scripts/check-dist.mjs [distDir]
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
-import { join, relative, extname, basename, dirname } from "node:path";
+import { join, relative, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEV_MEDIA = new Set([".y4m", ".mp4", ".webm", ".mov", ".avi", ".mkv"]);
@@ -17,6 +17,22 @@ const PATTERNS = [
   [/kynex-rnd\/(?:blob|tree)\/[^"'\s]*held-?out/i, "held-out research data reference"],
 ];
 
+/** dist-relative path with "/" separators whatever the OS: Windows' path.relative gives "models\\secondary\\x.bin".
+ *  Both separators are accepted on every platform (a backslash is never a legitimate character in a dist path). */
+export function normalizeDistPath(rel) { return String(rel).split(/[\\/]+/).filter((seg) => seg && seg !== ".").join("/"); }
+
+/** Problems decided by the path alone (exported so both separator styles are tested on any OS). */
+export function pathProblems(relRaw) {
+  const rel = normalizeDistPath(relRaw);
+  const name = rel.split("/").at(-1) ?? "";
+  const out = [];
+  if (rel.split("/").some((seg) => seg.startsWith("zz-"))) out.push(`development folder shipped: ${rel}`);
+  if (DEV_MEDIA.has(extname(name).toLowerCase())) out.push(`video file shipped: ${rel}`);
+  if (SECRET_FILES.test(name)) out.push(`secret-like file shipped: ${rel}`);
+  if (/^models\/(pose_landmarker_lite\.task|secondary\/blazepose-)/i.test(rel)) out.push(`benchmark-only model fixture shipped: ${rel}`);
+  return out;
+}
+
 function walk(dir) { return readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; }); }
 
 /** Returns the list of problems (empty = clean). Exported for tests. */
@@ -25,17 +41,16 @@ export function checkDist(dist) {
   const problems = [];
   const files = walk(dist);
   for (const f of files) {
-    const rel = relative(dist, f).replace(/\\\\/g, "/");
-    if (rel.split("/").some((seg) => seg.startsWith("zz-"))) problems.push(`development folder shipped: ${rel}`);
-    if (DEV_MEDIA.has(extname(f).toLowerCase())) problems.push(`video file shipped: ${rel}`);
-    if (SECRET_FILES.test(basename(f))) problems.push(`secret-like file shipped: ${rel}`);
-    if (/^models\/(pose_landmarker_lite\.task|secondary\/blazepose-)/.test(rel)) problems.push(`benchmark-only model fixture shipped: ${rel}`);
+    // Windows fix: the old .replace(/\\\\/g, "/") matched TWO backslashes, so on Windows no path was normalised and the
+    // "models/..." rule never matched (benchmark-only models passed the check).
+    const rel = normalizeDistPath(relative(dist, f));
+    problems.push(...pathProblems(rel));
     if (TEXT.has(extname(f).toLowerCase()) && statSync(f).size < 20_000_000) {
       const s = readFileSync(f, "utf8");
       for (const [re, what] of PATTERNS) if (re.test(s)) problems.push(`${what} in ${rel}`);
     }
   }
-  const hasModels = files.some((f) => /[\\/]models[\\/].+\.(task|bin)$/.test(f));
+  const hasModels = files.some((f) => /(^|\/)models\/.+\.(task|bin)$/i.test(normalizeDistPath(relative(dist, f))));
   if (hasModels && !existsSync(join(dist, "licenses", "model-assets.md"))) problems.push("model assets shipped without licenses/model-assets.md");
   return problems;
 }
