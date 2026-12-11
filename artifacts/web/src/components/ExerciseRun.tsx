@@ -26,7 +26,7 @@ import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
 import { RestTimer } from "../lib/rest-timer.ts";
 import { acceptedRepsOf, isSuccessSound, markOf, NO_MARK, repFeedback, setCountOf, setTargetOf, SWITCH_TEXT, type CountMark } from "../lib/rep-feedback.ts";
-import { afterStart, faultCountsAfterStart, StartGate, START_TEXT, type StartStage } from "../lib/start-gate.ts";
+import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -156,7 +156,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const coach = useRef<VoiceCoach | RoutedCoach>(makeCoach());
   const setStart = useRef<CountMark>(NO_MARK);
   const windows = useRef<{ set: number; side: Side | null; start: number; end: number }[]>([]);
-  const results = useRef<{ r: SessionResult; side: Side | null }[]>([]);
+  // Each set keeps its own start signal time (`goT`): only what ended after it belongs to that set.
+  const results = useRef<{ r: SessionResult; side: Side | null; goT: number }[]>([]);
   const track = useRef(new TrackRecorder());
   const recorder = useRef(new CameraRecorder());
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -230,6 +231,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [goAt, setGoAt] = useState<number | null>(null);
   /** When counting started (tracker clock); Infinity until the start signal, so nothing before it is saved. */
   const goT = useRef(Infinity);
+  // The "put your foot down first" line is said at most once per set.
+  const waitHoldSaid = useRef(false);
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   // FIX-07: the same line is never spoken twice in a row within 1.5 s (e.g. a re-mount or two events for one moment).
@@ -288,21 +291,21 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     async (status: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
-      if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null });
+      if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
       tracker.current = null;
       // Reps and holds done while the instruction was still playing are not part of the set (never shown or announced).
       // Each result is one set (a tracker per set): alternating exercises keep only the reps the counter accepted (not the
       // extra ones on a side that already had its share), so the saved result matches what was counted and announced.
-      const counted = results.current.map(({ r, side }) => {
-        const { kept, dropped } = acceptedRepsOf(def, afterStart(r.reps, goT.current), perSet);
+      const counted = results.current.map(({ r, side, goT }) => {
+        const { kept, dropped } = acceptedRepsOf(def, afterStart(r.reps, goT), perSet);
         return {
         side,
         r: {
           ...r,
           reps: kept,
-          holds: afterStart(r.holds, goT.current),
-          faultCounts: faultCountsAfterStart(r.faultCounts, [...r.reps.filter((x) => x.endMs < goT.current), ...dropped]),
-          ...((r as { uncertain?: { endMs: number }[] }).uncertain ? { uncertain: afterStart((r as unknown as { uncertain: { endMs: number }[] }).uncertain, goT.current) } : {}),
+          holds: afterStart(r.holds, goT),
+          faultCounts: faultCountsAfterStart(r.faultCounts, [...r.reps.filter((x) => x.endMs < goT), ...dropped]),
+          ...((r as { uncertain?: { endMs: number }[] }).uncertain ? { uncertain: afterStart((r as unknown as { uncertain: { endMs: number }[] }).uncertain, goT) } : {}),
         },
         };
       });
@@ -417,7 +420,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Every set ends its tracker: the rest is a planned pause, not a tracking gap. Fed to the same tracker it looked
       // like one, and the experimental engine then waited for a standing frame some people never reach (set 2 stuck on 0).
       if (tracker.current) {
-        results.current.push({ r: tracker.current.finish(), side: rounds[r] ?? null });
+        results.current.push({ r: tracker.current.finish(), side: rounds[r] ?? null, goT: goT.current });
         tracker.current = null;
       }
       const restS = item.restSeconds;
@@ -452,7 +455,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     setPhase("live");
     // Counting starts again from 1 in every set, so the coach must announce 1, 2, 3… again.
     coach.current.clear();
-    say(lastSet ? W(`Now the ${SIDE_WORD[rounds[nr]!].en}. Begin.`, `अब ${SIDE_LABEL[rounds[nr]!].hi}। शुरू कीजिए।`) : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"));
+    // Every set and side has its own start signal (beep and "Begin"): nothing counts, and no hold time runs, before it.
+    startGate.current = new StartGate();
+    startGate.current.announce(performance.now());
+    goT.current = Infinity;
+    waitHoldSaid.current = false;
+    setStartStage("announcing");
+    say(lastSet ? W(`Now the ${SIDE_WORD[rounds[nr]!].en}. Start on the beep.`, `अब ${SIDE_LABEL[rounds[nr]!].hi}। बीप पर शुरू कीजिए।`) : W("Next set. Start on the beep.", "अगला सेट। बीप पर शुरू कीजिए।"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
 
@@ -562,7 +571,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           const wasPlaced = everPlacedRef.current;
           const beforeStart = !startGate.current.counting;
           coach.current.hear(
-            events.filter((e) => !(e.type === "placement" || (e as { type: string }).type === "framing" || (e.type === "visibility" && !e.ok))),
+            // Before the start signal a hold is not part of the set: no "foot down" or "hold complete" line for it.
+            events.filter((e) => !(e.type === "placement" || (e as { type: string }).type === "framing" || (e.type === "visibility" && !e.ok) || (beforeStart && (e.type === "hold-broken" || e.type === "hold-complete")))),
             now,
             inSet,
             def.faults,
@@ -573,7 +583,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             const sound = VoiceCoach.soundFor(e);
             // No placement chime (the start signal is the sound that means "go"); no rep sounds before the start signal; a
             // success sound only with an accepted rep or hold (not an extra rep on a finished side).
-            if (sound && !(e.type === "placement" && (wasPlaced || e.ok)) && !(beforeStart && (e.type === "rep" || e.type === "partial")) && !(isSuccessSound(sound) && !fb.success)) playSound(sound);
+            if (sound && !(e.type === "placement" && (wasPlaced || e.ok)) && !(beforeStart && (e.type === "rep" || e.type === "partial" || e.type === "hold-broken")) && !(isSuccessSound(sound) && !fb.success)) playSound(sound);
             // D-FB-1 (experimental): no correction while the person is out of place.
             if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
               diagEvent("speech", { stage: "suppressed", kind: "tip", text: e.fault.cue.en, reason: "correction: out of place" });
@@ -616,7 +626,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               // FIX-09: a partial is about range or hold, not form (form no longer un-counts a rep).
               const reason = e.cue === HOLD_CUE ? (L === "en" ? "hold the top a little longer" : "ऊपर थोड़ा और रुकिए") : L === "en" ? "go a little further" : "थोड़ा और आगे जाइए";
               text = L === "en" ? `Not the full range: ${reason}.` : `पूरी सीमा नहीं: ${reason}।`;
-            } else if (e.type === "hold-broken") {
+            } else if (e.type === "hold-broken" && !beforeStart) {
               text = L === "en" ? "Foot down: the timer starts again." : "पैर नीचे: टाइमर फिर से शुरू।";
             }
             if (text && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
@@ -646,7 +656,16 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             sayInSet(SWITCH_TEXT[switchPending.current], now, true);
             switchPending.current = null;
           }
-          if (startGate.current.update(now, live.current.voiceOn && isSpeaking(), live.current.voiceOn, s.placed) === "go") {
+          const gate = startGate.current.update(now, live.current.voiceOn && isSpeaking(), live.current.voiceOn, s.placed, def.kind !== "reps" && holdInProgress(s));
+          if (gate === "wait-hold" && !waitHoldSaid.current && def.kind !== "reps") {
+            waitHoldSaid.current = true;
+            const t = WAIT_HOLD_TEXT[def.kind];
+            sayInSet(t, now, true);
+            tipShownAt.current.set(t[L], now);
+            setTip({ text: t[L], at: now });
+            diagEvent("start", "wait-hold");
+          }
+          if (gate === "go") {
             // Counting starts from here: anything done before the signal is not part of the set.
             setStart.current = markOf(s);
             acceptedCount.current = 0;
@@ -815,8 +834,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // Fix 2.2: the experimental engine says why the person is not in place.
   const framingIssue = (s as { framing?: FramingIssue | null } | null)?.framing ?? null;
   const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
-  const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
-  const holdFrac = Math.min(1, (s?.holdSeconds ?? 0) / holdSeconds);
+  // No hold time before the start signal (phone test, 11 Dec 2026: the balance timer ran before the beep).
+  const shownHold = shownHoldSeconds(s, startStage === "counting");
+  const holdLeft = Math.max(0, holdSeconds - Math.floor(shownHold));
+  const holdFrac = Math.min(1, shownHold / holdSeconds);
   const points = keyPoints(def, lang, holdSeconds);
   // D-FB-2 (experimental): where to stand, named by the landmarks this exercise counts with.
   if (routed && points.length) points[0] = framingInstruction(def, framing)[lang];

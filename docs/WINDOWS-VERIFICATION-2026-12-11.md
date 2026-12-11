@@ -149,3 +149,25 @@ run one task at a time: 40 + 763 + 100 + 196 (2 todo), bench 7; web build OK; li
 Phone-replay tests now report whether the local fixtures ran ("PHONE FIXTURES EXECUTED ... sha256"); without them every
 test is reported skipped as "NOT RUN ... NOT physical regression verification"; KYNEX_REQUIRE_PHONE_FIXTURES=1 fails a
 run without them.
+
+## Hold timer before the start signal (PHYSICAL report, 11 Dec 2026, retest run 3)
+
+Report: on single-leg stance the hold timer ran before the beep and the "Begin" overlay.
+
+Root cause (code reading, confirmed with the recorded balance run, fixture run 3):
+1. The start gate was created once per exercise. After the rest, the second side (and every later set of any exercise)
+   started with "Now the right side. Begin." and counted at once: no placement wait, no beep, no overlay.
+2. On the first side, the hold ring read the engine's hold time directly. The engine starts a hold on the first frame in
+   the hold zone, so a foot lifted during the instruction ran the timer before the signal (fixture run 3: on one leg
+   14.1-16.7 s, start signal 17.3 s). A hold that began before the signal and ended after it was also kept.
+
+Fix (app only; neither engine changed):
+- Every set and side gets its own start gate: "Next set / Now the right side. Start on the beep.", then the beep and
+  "Begin" overlay once the line has finished and the person is in place.
+- Hold exercises (single-leg stance, plank): the signal waits while a hold is in progress, with one line "Put your foot
+  down first. Then start on the beep." / "Relax first. Then start on the beep.". So every saved hold starts after it.
+- No hold time, "foot down" line or reset sound before the signal. Each set keeps its own start time for the saved result.
+
+Tests: start-gate.test.ts (later set waits for its own signal; a hold in progress holds the signal back past MAX_MS;
+no hold time shown before the signal); phone-replay.test.ts P5 (fixture run 3: the pre-start hold is not shown, the
+signal comes at the recorded time, and would have waited for the foot to come down). Physical retest: pending.

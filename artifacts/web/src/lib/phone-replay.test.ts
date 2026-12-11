@@ -12,7 +12,7 @@ import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { ExerciseTracker, framingFor, getExercise, PoseSmoother, unpackDiagFrame, viewOf } from "@kynex/motion-experimental";
 import { markOf, NO_MARK, repFeedback, setCountOf, acceptedRepsOf, type CountMark } from "./rep-feedback.ts";
-import { StartGate } from "./start-gate.ts";
+import { holdInProgress, shownHoldSeconds, StartGate } from "./start-gate.ts";
 
 const DIR = process.env.KYNEX_PHONE_FIXTURES ?? "D:/dev/kynex-fixtures/phone-2026-12-11";
 const FILE = `${DIR}/diag.json.gz`;
@@ -113,6 +113,35 @@ test("P4 squat (run 0): the start signal waits until the person is back in place
   const firstBack = frames.find((f) => f.t >= liveGo && f.placed)!;
   assert.equal(go.t, firstBack.t);
   assert.ok(go.t > liveGo, `start at ${((go.t - r.startedAt) / 1000).toFixed(1)} s`);
+});
+
+test("P5 balance (run 3): no hold time before the start signal, and the signal never comes during a hold", { skip }, () => {
+  const { r, frames } = replayRun(3, "single-leg-stance");
+  const liveGo = goOf(r);
+  const announcing = r.events.find((e) => e.kind === "start" && e.value === "announcing")!.t;
+  // The recorded defect: the person was already standing on one leg before the beep and the engine's hold time ran.
+  const early = frames.filter((f) => f.t < liveGo && f.snap.holdSeconds >= 1);
+  assert.ok(early.length > 0, "the fixture holds a pre-start hold");
+  // Fixed: the timer shows nothing then.
+  assert.ok(early.every((f) => shownHoldSeconds(f.snap, false) === 0));
+  // Same frames, same instruction timing: the signal still comes at the live time (the foot was down then).
+  const g = new StartGate();
+  g.placed(announcing);
+  const go = frames.find((f) => f.t >= announcing && g.update(f.t, f.t < liveGo, true, f.placed, holdInProgress(f.snap)) === "go");
+  assert.equal(go?.t, frames.find((f) => f.t >= liveGo)!.t);
+  // Had the instruction ended during the early hold (15 s), the signal waits for the foot to come down.
+  const holdAt = early[0]!.t;
+  const g2 = new StartGate();
+  g2.placed(announcing);
+  let waited = false;
+  const go2 = frames.find((f) => {
+    if (f.t < announcing) return false;
+    const u = g2.update(f.t, f.t < holdAt, true, f.placed, holdInProgress(f.snap));
+    waited ||= u === "wait-hold";
+    return u === "go";
+  });
+  assert.ok(waited && go2, "held back, then started");
+  assert.ok(!holdInProgress(go2.snap) && go2.t > holdAt, `start at ${((go2.t - r.startedAt) / 1000).toFixed(1)} s`);
 });
 
 test("OPEN (Defect A, lunge): the lunge right after re-placement (about 30 s) counts", { skip, todo: "defect A recovery is squat-only in the attempt-3 candidate" }, () => {

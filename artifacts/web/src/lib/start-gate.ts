@@ -25,17 +25,32 @@ export class StartGate {
     return true;
   }
 
-  /** Call every frame. Returns "go" once, on the frame the start signal should play and counting begin. */
   /**
+   * A later set or the other side: the person was already placed and the line for it ("Now the right side. Start on
+   * the beep.") starts now. Counting again waits for the start signal (phone test, 11 Dec 2026: on the second side the
+   * balance timer ran before any beep or "Begin", because the gate had already opened for the first side).
+   */
+  announce(now: number): void {
+    this.stage = "announcing";
+    this.placedAt = now;
+  }
+
+  /**
+   * Call every frame. Returns "go" once, on the frame the start signal should play and counting begin.
+   *
    * `placed` (default true): the person is in place on this frame. The signal never comes while they are out of place
    * (phone test, 11 Dec 2026: the beep came at the moment the person stepped out and they were back only 10 s later);
    * it waits, past MAX_MS too, until they are in place again.
+   *
+   * `holding` (default false): a hold (e.g. the foot already lifted) is in progress. A hold must start after the
+   * signal, so the signal waits, past MAX_MS too; "wait-hold" says the signal is due but held back by it.
    */
-  update(now: number, speaking: boolean, voiceOn: boolean, placed = true): "go" | null {
+  update(now: number, speaking: boolean, voiceOn: boolean, placed = true, holding = false): "go" | "wait-hold" | null {
     if (this.stage !== "announcing" || !placed) return null;
     const t = now - this.placedAt;
     const done = voiceOn ? t >= MIN_MS && !speaking : t >= NO_VOICE_MS;
     if (done || t >= MAX_MS) {
+      if (holding) return "wait-hold";
       this.stage = "counting";
       return "go";
     }
@@ -53,6 +68,22 @@ export const START_TEXT = {
   getReady: { en: "Get ready: start on the beep", hi: "तैयार रहिए: बीप पर शुरू कीजिए" },
   go: { en: "Begin", hi: "शुरू" },
 } as const;
+
+/** Said (once) when the start signal is due but a hold is already in progress: it must start after the signal. */
+export const WAIT_HOLD_TEXT = {
+  "timed-balance": { en: "Put your foot down first. Then start on the beep.", hi: "पहले पैर नीचे रखिए। फिर बीप पर शुरू कीजिए।" },
+  hold: { en: "Relax first. Then start on the beep.", hi: "पहले आराम कीजिए। फिर बीप पर शुरू कीजिए।" },
+} as const;
+
+/** A hold is in progress in this snapshot (either engine): one side in the hold zone, or hold time accumulating. */
+export function holdInProgress(s: { status: string; holdSeconds?: number }): boolean {
+  return s.status === "holding" || (s.holdSeconds ?? 0) > 0;
+}
+
+/** The hold time to show: none before the start signal (a hold then is not part of the set). */
+export function shownHoldSeconds(s: { holdSeconds?: number } | null, counting: boolean): number {
+  return counting ? s?.holdSeconds ?? 0 : 0;
+}
 
 /**
  * Only what ended at or after the start signal belongs to the set: reps and holds done while the instruction was
