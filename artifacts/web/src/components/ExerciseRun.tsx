@@ -12,7 +12,7 @@ import { NIco } from "./next/NIco.tsx";
 import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { exercisePicture } from "../lib/pictures.ts";
-import { ExerciseVideo } from "./ExerciseVideo.tsx";
+import { VideoStage } from "./next/VideoStage.tsx";
 import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
@@ -1018,7 +1018,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
-function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false }: Props) {
+function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -1035,7 +1035,8 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
   const video = !!getVideoExercise(def.id);
   // Once counting starts, the video carries on without its voice so the count can be heard.
   const [counting, setCounting] = useState(false);
-  const bigButton = video ? "size-32 lg:size-44" : "size-44";
+  // "Pause" by voice (Kynex AI) holds the rest and hold timers until "carry on".
+  const [paused, setPaused] = useState(false);
 
   const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) =>
     onFinish({
@@ -1074,7 +1075,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
   };
 
   useEffect(() => {
-    if (restLeft === null) return;
+    if (restLeft === null || paused) return;
     if (restLeft <= 0) {
       setRestLeft(null);
       setSetNo((n) => n + 1);
@@ -1085,10 +1086,10 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
     const id = setTimeout(() => setRestLeft((v) => (v ?? 1) - 1), 1000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restLeft]);
+  }, [restLeft, paused]);
 
   useEffect(() => {
-    if (holdLeft === null) return;
+    if (holdLeft === null || paused) return;
     if (holdLeft <= 0) {
       setHoldLeft(null);
       setHolds((h) => h + 1);
@@ -1099,17 +1100,80 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
     const id = setTimeout(() => setHoldLeft((v) => (v ?? 1) - 1), 1000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holdLeft]);
+  }, [holdLeft, paused]);
+
+  const tap = () => {
+    if (restLeft !== null || paused || count >= perSet) return;
+    const c = count + 1;
+    setCounting(true);
+    setCount(c);
+    setReps((r) => r + 1);
+    if (voiceOn) {
+      const [first, ...after] = countLines(c, perSet, clipFor);
+      speakNow(first!, lang);
+      const push = encouragement({ n: c, perSet, encourage, clean: true, previousFlawed: false, saidBetter: true }, clipFor);
+      for (const line of push ? [...after, push] : after) speak(line, lang);
+    }
+    if (c >= perSet) setComplete(reps + 1, holds);
+  };
+  const startHold = () => {
+    setCounting(true);
+    setHoldLeft(holdSeconds);
+    say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
+  };
+
+  // What Kynex AI can do here (video exercises have its button on screen).
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const restingRef = useRef(false);
+  restingRef.current = restLeft !== null;
+  useEffect(
+    () =>
+      onExerciseVoice((action) => {
+        if (action === "pause") setPaused(true);
+        else if (action === "resume") setPaused(false);
+        else if (action === "skip_rest") {
+          if (!restingRef.current) return false;
+          setPaused(false);
+          setRestLeft(0);
+        } else if (action === "stop") doneRef.current("stopped");
+        return true;
+      }),
+    [],
+  );
+
+  if (video) {
+    const detail = [side ? SIDE_LABEL[side][lang] : null, item.sets > 1 ? (lang === "en" ? `Set ${((setNo - 1) % item.sets) + 1} of ${item.sets}` : `सेट ${((setNo - 1) % item.sets) + 1} / ${item.sets}`) : null].filter(Boolean).join(" · ");
+    return (
+      <VideoStage
+        exerciseId={def.id}
+        name={def.name[lang]}
+        detail={detail}
+        lang={lang}
+        facing={facing}
+        voiceOn={voiceOn}
+        setVoiceOn={setVoiceOn}
+        isReps={def.kind === "reps"}
+        count={count}
+        perSet={perSet}
+        holdSeconds={holdSeconds}
+        holdLeft={holdLeft}
+        restLeft={restLeft}
+        restSeconds={item.restSeconds}
+        counting={counting}
+        paused={paused}
+        onResume={() => setPaused(false)}
+        onTap={tap}
+        onStartHold={startHold}
+        onSkipRest={() => setRestLeft(0)}
+        onStop={() => done("stopped")}
+      />
+    );
+  }
 
   return (
     <main className="fixed inset-0 z-20 flex flex-col screen-dark">
-      <div className={video ? "flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:items-center lg:justify-center lg:gap-6 lg:px-8" : "contents"}>
-      {video && (
-        <div className="w-full shrink-0 px-3 pt-3 lg:max-w-[820px] lg:flex-1 lg:p-0">
-          <ExerciseVideo exerciseId={def.id} lang={lang} autoPlay quiet={counting} />
-        </div>
-      )}
-      <div className={`flex flex-1 flex-col items-center justify-center text-center ${video ? "gap-3 p-4 lg:w-[300px] lg:flex-none" : "gap-6 p-6"}`}>
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
         <p className="text-white/80">{def.name[lang]}</p>
         <div className="flex flex-wrap justify-center gap-1.5">
           {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
@@ -1133,23 +1197,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
               {count}
               <span className="text-3xl text-white/60"> / {perSet}</span>
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                const c = count + 1;
-                setCounting(true);
-                setCount(c);
-                setReps((r) => r + 1);
-                if (voiceOn) {
-                  const [first, ...after] = countLines(c, perSet, clipFor);
-                  speakNow(first!, lang);
-                  const push = encouragement({ n: c, perSet, encourage, clean: true, previousFlawed: false, saidBetter: true }, clipFor);
-                  for (const line of push ? [...after, push] : after) speak(line, lang);
-                }
-                if (c >= perSet) setComplete(reps + 1, holds);
-              }}
-              className={`${bigButton} shrink-0 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95`}
-            >
+            <button type="button" onClick={tap} className="size-44 shrink-0 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95">
               +1
             </button>
             <p className="text-sm text-white/70">{lang === "en" ? "Tap once after each rep." : "हर रेप के बाद एक बार टैप कीजिए।"}</p>
@@ -1157,19 +1205,10 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
         ) : holdLeft !== null ? (
           <p className="text-8xl font-bold tabular-nums">{holdLeft}</p>
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setCounting(true);
-              setHoldLeft(holdSeconds);
-              say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
-            }}
-            className={`${bigButton} shrink-0 rounded-full bg-accent-500 text-2xl font-bold shadow-lg`}
-          >
+          <button type="button" onClick={startHold} className="size-44 shrink-0 rounded-full bg-accent-500 text-2xl font-bold shadow-lg">
             {lang === "en" ? `Start ${holdSeconds} s hold` : `${holdSeconds} सेकंड शुरू`}
           </button>
         )}
-      </div>
       </div>
       <div className="flex items-center justify-between gap-3 p-4">
         <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">

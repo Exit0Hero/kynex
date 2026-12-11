@@ -494,7 +494,7 @@ function StartScreen({
         </div>
         <div>
           <p className="nx-lbl !mt-[18px] lg:!mt-0">
-            {items.length} {en ? (items.length === 1 ? "exercise" : "exercises") : "व्यायाम"} · {en ? `about ${minutes} minutes` : `लगभग ${minutes} मिनट`}
+            {items.length} {en ? (items.length === 1 ? "exercise" : "exercises") : "व्यायाम"} · {en ? `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : `लगभग ${minutes} मिनट`}
           </p>
           <div className="nx-car">
             {items.map((i, n) => (

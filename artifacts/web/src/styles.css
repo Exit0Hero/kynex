@@ -855,3 +855,49 @@ input.nx-heat::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%;
 @media (prefers-reduced-motion: reduce) {
   .nx-aura b, .nx-vb::after, .nx-fog.beat, .nx-st3 span.cur { animation: none !important; }
 }
+
+/* Video exercises on the approved exercise screen: one picture fills it, the other sits small bottom left; tap to swap. */
+.nx-full { position: absolute; inset: 0; z-index: 0; }
+.nx-pip { position: absolute; z-index: 3; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); overflow: hidden; border-radius: 20px; border: 1.5px solid rgb(255 255 255 / 0.7); box-shadow: 0 10px 26px rgb(0 0 0 / 0.45); background: #1c2e46; }
+.nx-pip.vid { width: 176px; height: 108px; }
+.nx-pip.cam { width: 104px; height: 140px; }
+.nx-pip.up { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 104px); }
+.nx-swap { z-index: 4; background: transparent; }
+.nx-swap span { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 13px; }
+button.nx-cnt { cursor: pointer; }
+.nx-tapbar { position: absolute; z-index: 3; left: 16px; right: 88px; bottom: max(16px, env(safe-area-inset-bottom)); min-height: 68px; border-radius: 999px; background: #f48020; color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 10px 22px -8px rgb(244 128 32 / 0.7); }
+.nx-tapbar:active { transform: scale(0.97); }
+@media (min-width: 1024px) {
+  .nx-pip { left: 24px; bottom: 24px; }
+  .nx-pip.vid { width: 300px; height: 170px; }
+  .nx-pip.cam { width: 220px; height: 150px; }
+  .nx-pip.up { bottom: 128px; }
+  .nx-tapbar { left: 50%; right: auto; width: 440px; margin-left: -220px; }
+}
+
+/* Progress, Care, Kin and Account, as drawn: glass cards with plain rows. */
+.nx-list { padding: 4px 16px; }
+.nx-row { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 60px; padding: 9px 0; text-align: left; font-size: 15.5px; border-top: 1px solid rgb(31 51 80 / 0.09); }
+.nx-row:first-child { border-top: 0; }
+.nx-row .rl { flex: 1; min-width: 0; line-height: 1.3; }
+.nx-row small { display: block; font-size: 13px; color: var(--color-ink-soft); margin-top: 2px; }
+.nx-row .chip { width: 40px; height: 40px; border-radius: 50%; background: rgb(31 51 80 / 0.06); display: grid; place-items: center; flex: none; }
+.nx-row .chip.red { background: rgb(214 69 69 / 0.12); color: #d64545; }
+.nx-card { padding: 16px; border-radius: 28px; }
+.nx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.nx-learn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.nx-learn > a { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px; border-radius: 24px; text-align: center; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.nx-urgent { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 14px 16px; border-radius: 22px; background: rgb(214 69 69 / 0.1); color: #8f2f2f; font-size: 14px; line-height: 1.35; }
+.nx-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.nx-chips button { min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 15px; background: rgb(255 255 255 / 0.64); border: 1px solid rgb(255 255 255 / 0.9); box-shadow: 0 6px 14px -10px rgb(31 51 80 / 0.24); display: inline-flex; align-items: center; gap: 8px; }
+.nx-chips button[aria-pressed="true"] { background: #28405d; border-color: #28405d; color: #fff; font-weight: 600; }
+.nx-tog { width: 52px; height: 32px; border-radius: 999px; background: rgb(31 51 80 / 0.16); position: relative; flex: none; transition: background 0.2s; }
+.nx-tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.2); transition: transform 0.2s; }
+.nx-row[aria-checked="true"] .nx-tog { background: #f48020; }
+.nx-row[aria-checked="true"] .nx-tog::after { transform: translateX(20px); }
+.nx-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.nx-cols > * { min-width: 0; }
+@media (min-width: 1024px) { .nx-cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; } .nx-cols > div > .nx-lbl:first-child { margin-top: 0; } }
+html[data-text="large"] .nx-page, html[data-text="large"] .nx-sheet, html[data-text="large"] .nx-vb { zoom: 1.12; }
+/* The block Kynex AI is reading aloud. */
+.nx-reading { outline: 3px solid rgb(244 128 32 / 0.65); outline-offset: 2px; }

@@ -1,3 +1,4 @@
+import { getVideoExercise } from "@kynex/motion";
 import { getGetTodayQueryKey, getListMySessionsQueryKey, reportSymptom, useGetToday, useListMySessions, type Me, type Plan, type SessionRow } from "@kynex/api-client-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
@@ -10,6 +11,7 @@ import { Badge, Loading } from "../components/ui.tsx";
 import { failed, must, ok } from "../lib/api.ts";
 import { useLang } from "../lib/lang.ts";
 import { HOME_PICTURE } from "../lib/pictures.ts";
+import { greetOn } from "../lib/prefs.ts";
 import { doneSessions, painSeries } from "../lib/progress.ts";
 
 /** Set when a session has just been finished, so Home's Kynex AI offers a booking once (see SessionPlayer). */
@@ -73,7 +75,7 @@ export function PatientHome({ me }: { me: Me }) {
   const planPrompt = me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden;
 
   return (
-    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt ? prompt : null}>
+    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt && (justFinished || greetOn()) ? prompt : null}>
       {planPrompt && <PlanSheet />}
       {!t ? (
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
@@ -113,7 +115,7 @@ export function PatientHome({ me }: { me: Me }) {
                       </p>
                       <p>
                         <NIco name="cam" />
-                        {en ? "Camera guided" : "कैमरे के साथ"}
+                        {todayItems.length > 0 && todayItems.every((i) => getVideoExercise(i.exercise.slug)) ? (en ? "Video guided" : "वीडियो के साथ") : en ? "Camera guided" : "कैमरे के साथ"}
                       </p>
                     </>
                   )}
@@ -307,7 +309,7 @@ function CloseX({ onClose, en }: { onClose: () => void; en: boolean }) {
 }
 
 /** "Talk to your physio": chat, video call or clinic visit. Each opens the app's own page for it. */
-function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
+export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
   const [, navigate] = useLocation();
   const opts = [
     { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", href: "/care/chat" },
@@ -339,7 +341,7 @@ function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
 }
 
 /** "Report extreme pain": one yes or no, then the alert goes to the clinic as a symptom report with pain 10. */
-function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: string; onClose: () => void }) {
+export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: string; onClose: () => void }) {
   const [state, setState] = useState<"ask" | "busy" | "sent">("ask");
   const [error, setError] = useState<string | null>(null);
   const send = async () => {

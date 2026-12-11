@@ -123,6 +123,14 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
     }
   }, [ai.state]);
 
+  // While a page is read aloud, its first card is outlined so the patient can follow.
+  useEffect(() => {
+    if (!ai.reading) return;
+    const block = document.querySelector("main .card, main .nx-g");
+    block?.classList.add("nx-reading");
+    return () => block?.classList.remove("nx-reading");
+  }, [ai.reading]);
+
   const close = () => {
     setOpen(null);
     setTalk(false);

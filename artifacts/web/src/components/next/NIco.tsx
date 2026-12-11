@@ -3,6 +3,24 @@
  * Kept apart from the older icon set so the doctor and admin screens do not change.
  */
 const PATHS = {
+  flame: <path d="M12 3.500c1 4 5.500 5 5.500 10a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2.500-4.500 0 2 1 3 2 3 1.500-2 0-5 1-8.500z" />,
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.500" />
+      <circle cx="12" cy="12" r="4.500" />
+      <circle cx="12" cy="12" r=".8" />
+    </>
+  ),
+  file: <path d="M7 3.500h7l4 4V20.500H7zM14 3.500v4h4M10 12.500h5M10 16h5" />,
+  lock: (
+    <>
+      <rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500" />
+      <path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500" />
+    </>
+  ),
+  shield: <path d="M12 3.500l7 3v5c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9v-5zM9 12l2 2 4-4" />,
+  mic: <path d="M9 5.500a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM6 11.500a6 6 0 0 0 12 0M12 17.500V21" />,
+  text: <path d="M3 18l4.500-12L12 18M4.700 14h5.600M14 18l3-8 3 8M15 15.500h4" />,
   back: <path d="M15 6l-6 6 6 6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   chev: <path d="M9 6l6 6-6 6" />,
