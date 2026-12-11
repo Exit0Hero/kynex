@@ -425,6 +425,13 @@ class SideMachine {
   shadow: { startT: number; peakP: number } | null = null;
   /** Defect A: after a tracking gap, no rep may start until a rest-zone frame is seen. */
   rearm = false;
+  /**
+   * Defect A attempt 3: the rest-side turning point (progress) of this person's most recent completed rep (the top a
+   * continuous rep came back to), or null before one has been seen.
+   */
+  lastTop: number | null = null;
+  /** Defect A attempt 3: since when (and the progress range) the person has held still at their own return level after a gap. */
+  rearmHold: { t: number; lo: number; hi: number } | null = null;
   /** FIX-10: corroboration reference values on recent resting frames, and this rep's largest measure. */
   corrRef: number[] = [];
   /** This rep's measures with the progress they were taken at (judged near the top of the movement). */
@@ -629,7 +636,7 @@ export class ExerciseTracker {
     const events: TrackerEvent[] = [];
     if (this.firstT === null) this.firstT = f.t;
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
-    if (this.frames > 0 && f.t - this.lastT >= TRACKING_GAP_MS) this.abandonAfterGap();
+    if (this.frames > 0 && f.t - this.lastT >= TRACKING_GAP_MS) this.abandonAfterGap(events);
     this.lastT = f.t;
     this.frames++;
     this.ensureMachines(f);
@@ -781,7 +788,7 @@ export class ExerciseTracker {
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= (this.everPlaced ? REPLACE_IN_MS : PLACE_IN_MS)) {
           // Camera sprint C (attempt 2): back in place, a rep starts only once the rest zone has been seen.
-          if (this.everPlaced) for (const m of this.machines) m.rearm = true;
+          if (this.everPlaced) for (const m of this.machines) { m.rearm = true; m.rearmHold = null; }
           this.placed = true;
           this.everPlaced = true;
           this.outSince = null;
@@ -946,12 +953,62 @@ export class ExerciseTracker {
     m.restP = Math.max(0, Math.min(maxP, sum / buf.length));
   }
 
-  /** Defect A: drop the rep under way (no rep, no partial) and wait for the rest zone before the next one. */
-  private abandonAfterGap(): void {
-    for (const m of this.machines) this.abandonRep(m);
+  /**
+   * Defect A: drop the rep under way (no rep, no partial) and wait for the rest zone before the next one. Attempt 3: a rep
+   * already completed before the gap is kept, and the person's own return level, held still, also re-arms.
+   */
+  private abandonAfterGap(events: TrackerEvent[]): void {
+    for (const m of this.machines) this.abandonRep(m, events);
   }
 
-  private abandonRep(m: SideMachine): void {
+  /**
+   * Defect A attempt 3: this person's own return level, progress. A rest-side turning point is accepted up to the level
+   * of their last completed rep's top (or the rest zone, if higher) plus REST_STEADY units (the engine's existing
+   * "same resting position" tolerance), never beyond the restAdapt band in which the continuous-rep rule already accepts
+   * a top. Exercises without restAdapt: the rest zone, unchanged.
+   */
+  private returnLevel(m: SideMachine, exitP: number): number {
+    const r = this.repRule!;
+    const span = Math.abs(r.target - r.rest);
+    if (!r.restAdapt || span === 0) return exitP;
+    const band = r.exit + r.restAdapt / span;
+    return Math.max(exitP, Math.min(band, Math.max(exitP, m.lastTop ?? -Infinity) + REST_STEADY / span));
+  }
+
+  /**
+   * Defect A attempt 3: was the rep under way already complete before the interruption? It went deep enough, came back
+   * to the person's own return level, and had stopped there (no further return of LIVE_RISE in the last LIVE_PEAK_MS
+   * seen, the live-phase rule for "the movement stopped"). Returns the time it got back, or null.
+   */
+  private returnedBeforeGap(m: SideMachine): number | null {
+    const r = this.repRule!;
+    if (m.phase !== "active" || !r.restAdapt || m.peakP < r.partial || !Number.isFinite(m.troughP)) return null;
+    if (m.troughP > this.returnLevel(m, r.exit + m.restP)) return null;
+    const last = m.samples[m.samples.length - 1];
+    if (!last) return null;
+    // Already at the turning level LIVE_PEAK_MS before the last frame seen.
+    const deepest = this.peakTime(m);
+    const settled = m.samples.some((x) => x.t >= deepest && x.t <= last.t - LIVE_PEAK_MS && x.p <= m.troughP + LIVE_RISE);
+    return settled ? m.troughT : null;
+  }
+
+  /** Time of the deepest frame of the rep under way. */
+  private peakTime(m: SideMachine): number {
+    let best = m.samples[0];
+    for (const x of m.samples) if (best && x.p > best.p) best = x;
+    return best ? best.t : m.startT;
+  }
+
+  private abandonRep(m: SideMachine, events: TrackerEvent[]): void {
+    // Defect A attempt 3: a rep whose whole cycle was seen before the interruption is completed where it got back; the
+    // unseen time adds nothing to it (A3-14). Anything else is dropped as before.
+    const back = this.returnedBeforeGap(m);
+    if (back !== null) {
+      m.lastTop = m.troughP;
+      m.samples = m.samples.filter((x) => x.t <= back);
+      m.feetS = m.feetS.filter((x) => x.t <= back);
+      this.closeRep(m, back, events);
+    }
     m.phase = "rest";
     m.livePhase = "rest";
     m.resetRep();
@@ -960,12 +1017,13 @@ export class ExerciseTracker {
     m.cycleBuf = [];
     m.statBuf = [];
     m.rearm = true;
+    m.rearmHold = null;
   }
 
   private stepReps(m: SideMachine, t: number, events: TrackerEvent[], f: PoseFrame): void {
     const r = this.repRule!;
     // Defect E attempt 4: a rep whose cycle went unseen for TRACKING_GAP_MS has no evidence it happened.
-    if (r.trackedCycle && m.phase === "active" && m.lastStepT !== null && t - m.lastStepT >= TRACKING_GAP_MS) this.abandonRep(m);
+    if (r.trackedCycle && m.phase === "active" && m.lastStepT !== null && t - m.lastStepT >= TRACKING_GAP_MS) this.abandonRep(m, events);
     m.lastStepT = t;
     const v = m.value!;
     const p = this.progressOf(v);
@@ -994,6 +1052,19 @@ export class ExerciseTracker {
       }
       this.stepShadow(m, f, t, enterP, exitP, events);
       if (m.rearm && p <= exitP) m.rearm = false;
+      else if (m.rearm) {
+        // Defect A attempt 3: or once the person has held still for LIVE_PEAK_MS at their own return level (frames after
+        // the interruption only; the first pose seen is never enough on its own).
+        const span = Math.abs(r.target - r.rest);
+        const h = m.rearmHold;
+        if (p > this.returnLevel(m, exitP)) m.rearmHold = null;
+        else if (!h || (Math.max(h.hi, p) - Math.min(h.lo, p)) * span > REST_STEADY) m.rearmHold = { t, lo: p, hi: p };
+        else {
+          h.lo = Math.min(h.lo, p);
+          h.hi = Math.max(h.hi, p);
+          if (t - h.t >= LIVE_PEAK_MS) m.rearm = false;
+        }
+      }
       if (p >= enterP && !m.rearm) {
         m.phase = "active";
         m.startT = t;
@@ -1043,6 +1114,7 @@ export class ExerciseTracker {
         if (p < m.troughP) { m.troughP = p; m.troughT = t; }
         if (m.troughP <= r.exit + maxP && p >= m.troughP + REST_REVERSAL) {
           const top = m.troughT;
+          m.lastTop = m.troughP;
           // The frames after the top belong to the next rep.
           const nextSamples = m.samples.filter((x) => x.t >= top);
           const nextFeet = m.feetS.filter((x) => x.t >= top);

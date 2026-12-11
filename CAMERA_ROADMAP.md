@@ -1512,3 +1512,22 @@ options; five synthetic people: straight, steadyBent, drift, restricted, restric
 Scope: lib/motion-experimental only, branch dev/defect-a-recovery, not merged into the remediation or Phase 7 branches
 until QA passes and the owner accepts. No new clinical threshold; no test changed to pass. If any criterion fails:
 keep the patch, revert, report.
+
+### Defect A, attempt 3: candidate results (criteria and sprint-a3.test.ts as frozen in e80c294, none changed)
+Design (tracker.ts only; generic code, active only for exercises with RepRule.restAdapt, i.e. where a resting posture may
+sit short of the nominal rest; others unchanged): (1) the person's own return level = the rest-side turning point of
+their last completed rep (recorded when the continuous-rep rule closes a rep, or (2) below), or the rest zone if higher,
+plus REST_STEADY units, capped at the restAdapt band in which the continuous-rep rule already accepts a top. (2) At a
+tracking gap (frame gap or trackedCycle), a rep whose whole cycle was seen before the gap (peak >= partial, back at the
+return level, settled there: already within LIVE_RISE of that level LIVE_PEAK_MS before the last frame seen) is closed
+at the time it got back; anything else is dropped as before. (3) After a gap or re-placement, besides a rest-zone frame,
+holding still (within REST_STEADY units) at the return level for LIVE_PEAK_MS on frames after the gap re-arms; a single
+first pose never does. Constants: none new. Reused: REST_STEADY (8 units, "same resting position"), LIVE_PEAK_MS
+(200 ms) and LIVE_RISE (0.02, "the movement stopped"), restAdapt band (existing top limit). No clinical threshold.
+Results (candidate on dev/defect-a-recovery):
+| # | Result | Evidence |
+|---|---|---|
+| A3-0..A3-9, A3-12..A3-14, A3-C | sprint-a3.test.ts 520/520 (before 464/520) | SIMULATED |
+| A3-10 (tests), A3-11 | every other engine test file unchanged and passing (sprint-a 8/8, sprint-e4 10/10, movement 21/21 incl. CF1, tracker 28/28, stepping, reliability, ... 243 tests); typecheck clean | SIMULATED |
+| A3-R | rest_exp2 replay (11.5-40.1 s, gap, 60.1 s on): set-1 events identical to before (13 reps, 14.6-40.0 s); after 60.1 s 21 reps (62.6, 64.8, 67.0, 69.4, 71.3, 73.1, 75.1, 77.2, 79.2, 81.4, 83.4, 85.6, 87.7, 89.8, 91.9, 93.9, 96.0, 98.2, 100.6, 102.6, 104.4 s), before 0. The looped video keeps squatting to the end of the log (106.3 s): 22 deep descents after 60.1 s, the 22nd still at the bottom when the log ends; first 10 reps by 81.4 s | RECORDED VIDEO replay |
+| A3-10 (replays/recordings), A3-Q | not run by the implementer: E4-1/E4-2 phone replays, E4-3 recordings, full check and independent QA pending | - |
