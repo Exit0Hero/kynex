@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { StartGate, MIN_MS, NO_VOICE_MS, MAX_MS, afterStart, faultCountsAfterStart } from "./start-gate.ts";
+
+test("counting starts only after the instruction has finished, once", () => {
+  const g = new StartGate();
+  assert.equal(g.counting, false);
+  assert.equal(g.placed(1000), true);
+  // Instruction spoken from 1.1 s to 3.6 s.
+  const goes: number[] = [];
+  for (let t = 1000; t < 8000; t += 33) if (g.update(t, t >= 1100 && t < 3600, true) === "go") goes.push(t);
+  assert.equal(goes.length, 1);
+  assert.ok(goes[0]! >= 3600 && goes[0]! < 3700, `go at ${goes[0]}`);
+  assert.equal(g.counting, true);
+  assert.equal(g.placed(9000), false, "only the first placement starts the gate");
+});
+
+test("never starts before MIN_MS even if the voice has not started yet", () => {
+  const g = new StartGate();
+  g.placed(0);
+  assert.equal(g.update(100, false, true), null);
+  assert.equal(g.update(MIN_MS, false, true), "go");
+});
+
+test("voice off: starts after NO_VOICE_MS; a stuck voice cannot block beyond MAX_MS", () => {
+  const off = new StartGate();
+  off.placed(0);
+  assert.equal(off.update(NO_VOICE_MS - 1, false, false), null);
+  assert.equal(off.update(NO_VOICE_MS, false, false), "go");
+  const stuck = new StartGate();
+  stuck.placed(0);
+  assert.equal(stuck.update(MAX_MS - 1, true, true), null);
+  assert.equal(stuck.update(MAX_MS, true, true), "go");
+});
+
+test("before placement nothing happens", () => {
+  const g = new StartGate();
+  assert.equal(g.update(5000, false, true), null);
+  assert.equal(g.stage, "waiting");
+});
+
+test("reps and holds that ended before the start signal are not saved", () => {
+  const reps = [{ endMs: 900 }, { endMs: 1999 }, { endMs: 2000 }, { endMs: 3500 }];
+  assert.deepEqual(afterStart(reps, 2000), [{ endMs: 2000 }, { endMs: 3500 }]);
+  assert.deepEqual(afterStart(reps, Infinity), []);
+  assert.deepEqual(afterStart(reps, 0).length, 4);
+});
+
+test("faults of the left-out reps are taken off the fault counts", () => {
+  assert.deepEqual(faultCountsAfterStart({ knee: 3, trunk: 1 }, [{ faults: ["knee", "trunk"] }, { faults: [] }]), { knee: 2 });
+  assert.deepEqual(faultCountsAfterStart({ knee: 1 }, [{ faults: ["knee"] }, { faults: ["knee"] }]), {});
+  assert.deepEqual(faultCountsAfterStart({ knee: 2 }, []), { knee: 2 });
+});

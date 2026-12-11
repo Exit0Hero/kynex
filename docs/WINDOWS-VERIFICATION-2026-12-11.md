@@ -56,3 +56,23 @@ The sprint-D test D3 (Original "1, 4, 7") is replaced by Original tests at 1.5/2
 Hindi (all 8 numbers, in order, no overlap) plus a tip-gap test. In the app (Original engine, bad-squat video, 10 reps):
 before "5, 8, 10. Well done…"; after "3, 4, 5, 6, 7, 8, 9, 10. Well done…" (1 and 2 came while "Begin" was still being
 said and were dropped as stale, by design).
+
+## Approved change: start signal before counting (owner, 11 Dec 2026)
+Reps 1 and 2 went unannounced because counting began while the instruction was still being spoken. Now (start-gate.ts):
+once the person is first in place the app says "Good, you're in place. Start on the beep." and shows "Get ready: start
+on the beep". Counting begins only when that line has finished (at least 0.8 s; 1.5 s with voice off; at most 8 s),
+with the "in" beep and a green "Begin" on screen at the same moment ("Begin." is spoken if sounds are off). Before
+that no rep counts, shows, sounds or is announced, and the coach queue is cleared at the start so nothing stale plays.
+Safety and set-up lines are not affected. Hindi has the same lines.
+
+Defect found while verifying it: reps done during the instruction were left out of the live count but still saved
+("13 of 10 reps completed"). Saved reps, holds and uncertain attempts now include only those that ended at or after the
+start signal; faults recorded on the left-out reps are subtracted from the fault counts. Known limit: a fault episode
+outside any rep before the signal, and the best range of motion, still come from the whole tracker session.
+
+Tests: start-gate.test.ts (6). Full check run one task at a time: 40 + 243 + 100 + 82, bench 7, all pass.
+In the app (INTEGRATION, desktop Chrome, bad-squat video, 10 reps, en):
+- Experimental: "Good, you're in place. Start on the beep." -> beep + "Begin" -> "1 … 9", "10. Well done. Exercise
+  complete." Summary "10 of 10 reps completed" (before the save fix: 13 of 10).
+- Original: the same order, 1 to 10 all spoken, summary 10 of 10.
+Not physically tested yet: how long the gap feels with phone speech, and whether the beep is audible outdoors.

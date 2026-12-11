@@ -10,7 +10,7 @@ import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { CorrectionPopup, EdgeGlow, PrepCard, RepCounter, SetupSheet } from "./camera/CameraParts.tsx";
-import { playSound } from "../lib/sounds.ts";
+import { playSound, soundSettings } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
 import { isSpeaking, speak, stopSpeaking } from "../lib/voice.ts";
@@ -24,6 +24,7 @@ import { bodyBox, FitChooser, type Fit } from "../lib/fit.ts";
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
 import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
+import { afterStart, faultCountsAfterStart, StartGate, START_TEXT, type StartStage } from "../lib/start-gate.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -231,6 +232,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [viewShow, setViewShow] = useState<"front" | "side" | null>(null);
   const viewShowRef = useRef<"front" | "side" | null>(null);
   const viewSayPending = useRef(false);
+  // Start signal (start-gate.ts): counting starts after the "in place" instruction, with one sound and "Begin" on screen.
+  const startGate = useRef(new StartGate());
+  const [startStage, setStartStage] = useState<StartStage>("waiting");
+  const [goAt, setGoAt] = useState<number | null>(null);
+  /** When counting started (tracker clock); Infinity until the start signal, so nothing before it is saved. */
+  const goT = useRef(Infinity);
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   // FIX-07: the same line is never spoken twice in a row within 1.5 s (e.g. a re-mount or two events for one moment).
@@ -288,8 +295,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       finished.current = true;
       if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null });
       tracker.current = null;
+      // Reps and holds done while the instruction was still playing are not part of the set (never shown or announced).
+      const counted = results.current.map(({ r, side }) => ({
+        side,
+        r: {
+          ...r,
+          reps: afterStart(r.reps, goT.current),
+          holds: afterStart(r.holds, goT.current),
+          faultCounts: faultCountsAfterStart(r.faultCounts, r.reps.filter((x) => x.endMs < goT.current)),
+          ...((r as { uncertain?: { endMs: number }[] }).uncertain ? { uncertain: afterStart((r as unknown as { uncertain: { endMs: number }[] }).uncertain, goT.current) } : {}),
+        },
+      }));
       const setOf = (t: number) => windows.current.find((w) => t >= w.start - 200 && t <= w.end + 200)?.set ?? windows.current.at(-1)?.set ?? 1;
-      const reps = results.current.flatMap(({ r }) =>
+      const reps = counted.flatMap(({ r }) =>
         r.reps.map((x) => ({
           set: setOf(x.startMs),
           side: x.side,
@@ -308,7 +326,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           ...savedObservations(x),
         })),
       );
-      const holds = results.current.flatMap(({ r }) =>
+      const holds = counted.flatMap(({ r }) =>
         r.holds.map((h) => ({
           set: setOf(h.startMs),
           side: h.side,
@@ -322,17 +340,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         })),
       );
       const faultCounts: Record<string, number> = {};
-      for (const { r } of results.current) for (const [k, n] of Object.entries(r.faultCounts)) faultCounts[k] = (faultCounts[k] ?? 0) + n;
+      for (const { r } of counted) for (const [k, n] of Object.entries(r.faultCounts)) faultCounts[k] = (faultCounts[k] ?? 0) + n;
       // Best range across both sides: the one furthest toward the target.
       const goal = def.reps?.target ?? def.hold?.threshold ?? 0;
       const rest = def.reps?.rest ?? 0;
-      const bests = results.current.flatMap(({ r }) => Object.values(r.best)).filter((v): v is number => typeof v === "number");
+      const bests = counted.flatMap(({ r }) => Object.values(r.best)).filter((v): v is number => typeof v === "number");
       const best = bests.length ? (goal < rest ? Math.min(...bests) : Math.max(...bests)) : null;
       const qs = [...reps.map((r) => r.quality), ...holds.map((h) => h.quality)];
       // Fix 2.2 / FA2 (experimental engine; Original reps never carry `unassessed`): if a form check could not be assessed
       // in a counted rep, no form score is claimed (the report shows "–").
-      const unassessed = results.current.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
-      const vis = results.current.map(({ r }) => r.visibleRatio);
+      const unassessed = counted.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
+      const vis = counted.map(({ r }) => r.visibleRatio);
       const blob = await recorder.current.stop();
       stopSpeaking();
       // Section 19: the patient's summary (completed reps include form deviations; partial and unconfirmed apart).
@@ -340,8 +358,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const summary = summarise({
         kind: def.kind,
         target: setTargetOf(def, perSet) * item.sets * rounds.length,
-        reps: results.current.flatMap(({ r }) => r.reps as unknown as Parameters<typeof summarise>[0]["reps"]),
-        uncertain: results.current.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
+        reps: counted.flatMap(({ r }) => r.reps as unknown as Parameters<typeof summarise>[0]["reps"]),
+        uncertain: counted.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
         holds: holds.map((h) => ({ completed: h.completed, seconds: h.seconds })),
         trackingLosses: lostCount.current,
         lostSeconds,
@@ -507,17 +525,20 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           const s = tr.snapshot();
           snapshotForFrame = s;
           snapshotTracker = tr;
-          const inSet = () => setCountOf(def, s, setStart.current, perSet);
+          // Nothing counts before the start signal (reps then are neither counted nor announced).
+          const inSet = () => (startGate.current.counting ? setCountOf(def, s, setStart.current, perSet) : 0);
           if (framingText) {
             for (const e of events as { type: string; ok?: boolean; issue?: FramingIssue | null }[]) {
               if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
             }
           }
           // FIX-08: out-of-place and out-of-view guidance comes only from the tracking guide below (one episode, one line);
-          // the coach keeps counts, corrections and milestones. "Begin" is said for the first placement only.
+          // the coach keeps counts, corrections and milestones. The first "in place" line and the start signal come from the
+          // start gate below, not from the coach (its "Begin." came while reps were already counting).
           const wasPlaced = everPlacedRef.current;
+          const beforeStart = !startGate.current.counting;
           coach.current.hear(
-            events.filter((e) => !((e.type === "placement" && (!e.ok || wasPlaced)) || (e as { type: string }).type === "framing" || (e.type === "visibility" && !e.ok))),
+            events.filter((e) => !(e.type === "placement" || (e as { type: string }).type === "framing" || (e.type === "visibility" && !e.ok))),
             now,
             inSet,
             def.faults,
@@ -526,7 +547,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           for (const e of events) {
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
             const sound = VoiceCoach.soundFor(e);
-            if (sound && !(e.type === "placement" && wasPlaced)) playSound(sound);
+            // No placement chime (the start signal is the sound that means "go"); no rep sounds before the start signal.
+            if (sound && !(e.type === "placement" && (wasPlaced || e.ok)) && !(beforeStart && (e.type === "rep" || e.type === "partial"))) playSound(sound);
             // D-FB-1 (experimental): no correction while the person is out of place.
             if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
               diagEvent("speech", { stage: "suppressed", kind: "tip", text: e.fault.cue.en, reason: "correction: out of place" });
@@ -555,6 +577,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             if (e.type === "placement" && e.ok && !everPlacedRef.current) {
               everPlacedRef.current = true;
               setEverPlaced(true);
+              if (startGate.current.placed(now)) {
+                setStartStage("announcing");
+                say(START_TEXT.inPlace);
+                diagEvent("start", "announcing");
+              }
               // After the first placement, tracking-loss guidance uses the normal (shorter) silent tolerance.
               guideCtl.current = new TrackingGuide();
             }
@@ -589,6 +616,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           else if (viewSayPending.current && !(live.current.voiceOn && isSpeaking())) {
             viewSayPending.current = false;
             sayInSet(VIEW_HINT_TEXT[vh.show], now, true);
+          }
+          if (startGate.current.update(now, live.current.voiceOn && isSpeaking(), live.current.voiceOn) === "go") {
+            // Counting starts from here: anything done before the signal is not part of the set.
+            setStart.current = markOf(s);
+            coach.current.clear();
+            if (soundSettings().on) playSound("in");
+            else say(START_TEXT.begin);
+            setStartStage("counting");
+            setGoAt(now);
+            goT.current = now;
+            diagEvent("start", "go");
           }
           state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
           if (inSet() >= setTargetOf(def, perSet)) {
@@ -739,7 +777,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [level, levelEver, phase, say]);
 
   const s = snap;
-  const count = s ? Math.max(0, setCountOf(def, s, setStart.current, perSet)) : 0;
+  const count = s && startStage === "counting" ? Math.max(0, setCountOf(def, s, setStart.current, perSet)) : 0;
   const target = setTargetOf(def, perSet);
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
@@ -765,7 +803,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : placed && seen && levelOk && !notCounting
           ? "ready"
           : "none";
-  const hint = moved ? null : lossLine ? lossLine[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
+  const hint = moved ? null : lossLine ? lossLine[lang] : startStage === "announcing" && placed ? START_TEXT.getReady[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
   const sideCount =
     def.kind === "reps" && def.laterality === "alternating" && s
       ? `${lang === "en" ? "L" : "बायाँ"} ${Math.min(perSet, s.reps.fullLeft - setStart.current.left)} · ${lang === "en" ? "R" : "दायाँ"} ${Math.min(perSet, s.reps.fullRight - setStart.current.right)}`
@@ -857,6 +895,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         />
       )}
       {moved && phase === "live" && <PhoneMoved lang={lang} />}
+      {goAt !== null && phase === "live" && <GoSignal key={goAt} lang={lang} />}
       {camera.status === "loading" && <p className="absolute inset-0 grid place-items-center text-white/80">{lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</p>}
       {camera.error && (
         <div className="absolute inset-0 z-30 grid place-items-center p-6 text-center">
@@ -981,6 +1020,21 @@ function qualityOf(video: HTMLVideoElement, c: HTMLCanvasElement): QualityReport
 }
 
 /** The phone tipped or slid mid-session: counting pauses until it stands upright again. */
+/** The start signal on screen, shown with the start sound; fades by itself (static with reduced motion). */
+function GoSignal({ lang }: { lang: Lang }) {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const id = window.setTimeout(() => setOn(false), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+  if (!on) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 grid place-items-center" role="status" aria-live="assertive" data-testid="go-signal">
+      <p className="rounded-3xl bg-[#16a34a]/90 px-10 py-5 text-5xl font-extrabold text-white shadow-2xl motion-safe:animate-pulse">{START_TEXT.go[lang]}</p>
+    </div>
+  );
+}
+
 function PhoneMoved({ lang }: { lang: Lang }) {
   const en = lang === "en";
   return (
