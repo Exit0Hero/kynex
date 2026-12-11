@@ -69,7 +69,7 @@ describe("exercise library", () => {
     assert.equal(e.name.en, "Glute bridge");
     assert.ok(e.name.hi.length > 0);
     assert.ok(e.steps.length > 0);
-    assert.deepEqual(e.dose, { sets: 2, reps: 10, restSeconds: 45 });
+    assert.deepEqual(e.dose, { sets: 1, reps: 10, restSeconds: 10 });
     assert.equal(e.videoStatus, "none");
     assert.equal(e.calibration, "draft");
   });

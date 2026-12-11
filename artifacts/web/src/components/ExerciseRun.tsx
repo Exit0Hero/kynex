@@ -347,15 +347,20 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     return () => clearTimeout(id);
   }, [guide, introKey, oneRepMs]);
 
-  // Rest countdown.
+  // Rest countdown. It must depend only on the phase and the seconds left: the camera redraws this screen several
+  // times a second, and anything else in the list restarted the one-second timer before it could fire, so the
+  // countdown stuck on phones (found 11 Dec 2026).
+  const startNextSetRef = useRef(startNextSet);
+  startNextSetRef.current = startNextSet;
   useEffect(() => {
     if (phase !== "rest") return;
-    if (restLeft <= 0) return startNextSet();
-    const id = setTimeout(() => {
-      setRestLeft((v) => v - 1);
-    }, 1000);
+    if (restLeft <= 0) {
+      startNextSetRef.current();
+      return;
+    }
+    const id = setTimeout(() => setRestLeft((v) => v - 1), 1000);
     return () => clearTimeout(id);
-  }, [phase, restLeft, say, startNextSet]);
+  }, [phase, restLeft]);
 
   const onFrame = useCallback(
     (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
