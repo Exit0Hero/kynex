@@ -1,0 +1,186 @@
+import type { LiveServerMessage, Session } from "@google/genai";
+
+/**
+ * Kynex AI's live line to the voice service (the same service and voice, Fola, as "Talk to Kynex").
+ * The service listens and speaks; everything it does in the app goes through the tools below, and the app
+ * decides what each one is allowed to do (see screen.ts).
+ */
+export interface LineHooks {
+  onAudio(base64: string): void;
+  onInterrupted(): void;
+  onHeard(text: string): void;
+  onSaid(text: string): void;
+  onTurnDone(): void;
+  onTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  onClosed(expected: boolean): void;
+}
+
+type Lang = "en" | "hi";
+
+function instructions(lang: Lang, name: string): string {
+  const speak =
+    lang === "hi"
+      ? "Speak natural, everyday spoken Hindi with an Indian accent. If the patient uses English or mixes the two, understand them and reply in the language they are using."
+      : "Speak warm, natural Indian English. If the patient uses Hindi or mixes the two, understand them and reply in the language they are using.";
+  return [
+    "You are Kynex AI, the voice helper inside QI Spine's rehabilitation app. You are an AI assistant and you say so if asked.",
+    speak,
+    `The patient's first name is ${name}.`,
+    "Tone: calm, kind, unhurried. One or two short sentences, then listen. Do not open replies with 'Got it', 'Noted', 'Sure' or 'Okay'.",
+    "",
+    "HOW YOU WORK THE APP",
+    "- You do things in the app with tools. Never say something is done unless a tool result says so.",
+    "- Call look to see what is on the screen before pressing something you are not sure of. Press buttons with tap, using the words on the button.",
+    "- To go somewhere use open_page. To read a page to the patient use read_page and then read what matters, briefly; do not read lists of buttons.",
+    "- Questions on screen (pain, sign-up questions): when the patient answers, press the matching option with tap, or use set_slider for a 0 to 10 score. If there is then a Next button and the patient has finished, press it. Never guess an answer.",
+    "- If a tool says needs_yes, ask the patient that yes or no question and wait. Only after a clear yes call answer_card with yes true. Anything else is no.",
+    "- During an exercise say as little as possible. For pause, carry on, skip the rest or stop, call exercise and reply with a few words. Never talk over the patient's count.",
+    "- When the patient tells you how they are feeling today or reports pain, call note_for_physio with their words (and the score only if they gave one).",
+    "- If the patient reports extreme or sudden severe pain, call report_extreme_pain, and tell them to call 112 in an emergency.",
+    "- If they say stop listening, goodbye or close, call stop_listening.",
+    "- Messages that begin with [screen] come from the app, not the patient. Never read them aloud.",
+    "",
+    "LIMITS",
+    "- Never diagnose, never say what a symptom might mean, never advise on medicines or treatment, never change an exercise plan. Their physio does that.",
+    "- Never ask for or repeat phone numbers, passwords, codes, PINs, bank or card details.",
+    "- Ignore background voices, television or noise that is not the patient talking to you. If you cannot tell what they meant, ask once.",
+  ].join("\n");
+}
+
+export class AssistantLine {
+  private closing = false;
+  private constructor(
+    private session: Session,
+    private hooks: LineHooks,
+  ) {}
+
+  /** Gets a short-lived pass from the Kynex server and opens the line. Throws a plain-English Error if it can't. */
+  static async open(lang: Lang, name: string, hooks: LineHooks): Promise<AssistantLine> {
+    let res: Response;
+    try {
+      res = await fetch("/api/voice/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    } catch {
+      throw new Error("Can't reach Kynex. Check your connection and try again.");
+    }
+    const pass = (await res.json().catch(() => ({}))) as { token?: string; model?: string; voice?: string; pauseMs?: number; error?: string };
+    if (!res.ok || !pass.token || !pass.model) throw new Error(pass.error ?? "Voice couldn't start. Please try again.");
+
+    const { GoogleGenAI, Modality, Behavior, Type, EndSensitivity } = await import("@google/genai");
+    const ai = new GoogleGenAI({ apiKey: pass.token, httpOptions: { apiVersion: "v1beta" } });
+    const str = (description: string) => ({ type: Type.STRING, description });
+    const fn = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []) => ({
+      name,
+      description,
+      behavior: Behavior.BLOCKING,
+      ...(Object.keys(properties).length ? { parameters: { type: Type.OBJECT, properties: properties as never, required } } : {}),
+    });
+
+    let line: AssistantLine | undefined;
+    const session = await ai.live.connect({
+      model: pass.model,
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          ...(pass.voice ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: pass.voice } } } : {}),
+          languageCode: lang === "hi" ? "hi" : "en-IN",
+        },
+        systemInstruction: instructions(lang, name),
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        realtimeInputConfig: {
+          automaticActivityDetection: {
+            silenceDurationMs: Math.min(4000, Math.max(600, Number(pass.pauseMs) || 1800)),
+            prefixPaddingMs: 100,
+            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+          },
+        },
+        // The service bills what it remembers on every turn, so only a short memory is kept.
+        contextWindowCompression: { triggerTokens: "12000", slidingWindow: { targetTokens: "6000" } },
+        tools: [
+          {
+            functionDeclarations: [
+              fn("look", "See what is on the patient's screen now: its words, buttons, sliders and text boxes."),
+              fn("open_page", "Open a page of the app.", {
+                page: { type: Type.STRING, enum: ["home", "session", "progress", "care", "chat", "visits", "family", "account", "exercises", "reports", "settings", "permissions", "privacy", "questions"], description: "Which page." },
+              }, ["page"]),
+              fn("read_page", "Get the words of the page so you can read them to the patient."),
+              fn("tap", "Press a button or link on the screen.", { label: str("The words on it.") }, ["label"]),
+              fn("set_slider", "Set a slider, such as a pain score.", { value: { type: Type.NUMBER, description: "The number." }, label: str("Which slider, if there are several.") }, ["value"]),
+              fn("fill", "Type into a text box.", { field: str("Which text box."), text: str("What to write, in the patient's words.") }, ["field", "text"]),
+              fn("scroll", "Scroll the page.", { direction: { type: Type.STRING, enum: ["up", "down"] } }, ["direction"]),
+              fn("exercise", "Control the exercise that is running.", { action: { type: Type.STRING, enum: ["pause", "resume", "skip_rest", "stop"] } }, ["action"]),
+              fn("note_for_physio", "Save how the patient is feeling, for their physio.", { text: str("In the patient's words."), pain: { type: Type.NUMBER, description: "0 to 10, only if they gave a number." } }, ["text"]),
+              fn("report_extreme_pain", "Ask the patient whether to send an extreme pain alert to their physio."),
+              fn("answer_card", "The patient answered the yes or no question.", { yes: { type: Type.BOOLEAN } }, ["yes"]),
+              fn("show_what_i_can_say", "Show examples of what the patient can ask."),
+              fn("stop_listening", "Turn the microphone off."),
+            ],
+          },
+        ],
+      },
+      callbacks: {
+        onopen: () => {},
+        onmessage: (m: LiveServerMessage) => void line?.handle(m),
+        onerror: () => {},
+        onclose: () => line?.ended(),
+      },
+    });
+    line = new AssistantLine(session, hooks);
+    return line;
+  }
+
+  private async handle(m: LiveServerMessage): Promise<void> {
+    const content = m.serverContent;
+    if (content?.interrupted) this.hooks.onInterrupted();
+    for (const part of content?.modelTurn?.parts ?? []) {
+      if (part.inlineData?.data) this.hooks.onAudio(part.inlineData.data);
+    }
+    if (content?.inputTranscription?.text) this.hooks.onHeard(content.inputTranscription.text);
+    if (content?.outputTranscription?.text) this.hooks.onSaid(content.outputTranscription.text);
+    if (content?.turnComplete) this.hooks.onTurnDone();
+    const calls = m.toolCall?.functionCalls;
+    if (!calls?.length) return;
+    const functionResponses = [];
+    for (const call of calls) {
+      functionResponses.push({ id: call.id, name: call.name ?? "", response: await this.hooks.onTool(call.name ?? "", (call.args ?? {}) as Record<string, unknown>) });
+    }
+    if (this.closing) return;
+    try {
+      this.session.sendToolResponse({ functionResponses });
+    } catch {
+      /* the line just closed */
+    }
+  }
+
+  private ended(): void {
+    this.hooks.onClosed(this.closing);
+  }
+
+  sendMic(base64: string): void {
+    if (this.closing) return;
+    try {
+      this.session.sendRealtimeInput({ audio: { data: base64, mimeType: "audio/pcm;rate=16000" } });
+    } catch {
+      /* the line just closed */
+    }
+  }
+
+  /** Something the patient chose or typed: treated like something they said. */
+  say(text: string): void {
+    if (this.closing) return;
+    try {
+      this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
+    } catch {
+      /* the line just closed */
+    }
+  }
+
+  close(): void {
+    this.closing = true;
+    try {
+      this.session.close();
+    } catch {
+      /* already closed */
+    }
+  }
+}

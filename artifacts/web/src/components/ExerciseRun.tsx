@@ -9,6 +9,8 @@ import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { NIco } from "./next/NIco.tsx";
+import { KynexAI } from "./next/KynexAI.tsx";
+import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { exercisePicture } from "../lib/pictures.ts";
 import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
@@ -155,6 +157,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const levelOkRef = useRef(levelOk);
   levelOkRef.current = levelOk;
   // Light check (advice only): too dark, or a bright window behind the person.
+  // "Pause" by voice (Kynex AI): counting and the rest timer hold until "carry on".
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   const [light, setLight] = useState<"ok" | "dark" | "backlit" | null>(null);
   const lightAt = useRef(-Infinity);
   const lightCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -353,14 +359,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const startNextSetRef = useRef(startNextSet);
   startNextSetRef.current = startNextSet;
   useEffect(() => {
-    if (phase !== "rest") return;
+    if (phase !== "rest" || paused) return;
     if (restLeft <= 0) {
       startNextSetRef.current();
       return;
     }
     const id = setTimeout(() => setRestLeft((v) => v - 1), 1000);
     return () => clearTimeout(id);
-  }, [phase, restLeft]);
+  }, [phase, restLeft, paused]);
 
   const onFrame = useCallback(
     (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
@@ -395,7 +401,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         }
         const tr = tracker.current;
         // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
-        const counting = !!tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip";
+        const counting = !!tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip" && !pausedRef.current;
         if (counting !== diagCounting.current) {
           diagCounting.current = counting;
           diagEvent("counting", counting);
@@ -543,10 +549,27 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The phone's Back gesture during an exercise = Stop, so what was done is saved
-  // (on 23 Nov a Back gesture lost a back-extension attempt).
   const finishRef = useRef(finish);
   finishRef.current = finish;
+
+  // What Kynex AI can do while the camera is up.
+  useEffect(
+    () =>
+      onExerciseVoice((action) => {
+        if (action === "pause") setPaused(true);
+        else if (action === "resume") setPaused(false);
+        else if (action === "skip_rest") {
+          if (live.current.phase !== "rest") return false;
+          setPaused(false);
+          setRestLeft(0);
+        } else if (action === "stop") void finishRef.current("stopped");
+        return true;
+      }),
+    [],
+  );
+
+  // The phone's Back gesture during an exercise = Stop, so what was done is saved
+  // (on 23 Nov a Back gesture lost a back-extension attempt).
   useEffect(() => {
     // One extra history entry per exercise. It is left in place afterwards (popping it here
     // would race with a quick re-mount); a later Back on it simply does nothing.
@@ -776,6 +799,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </button>
         )}
         {/* The small reminder, bottom right: the exercise's picture where there is one, otherwise the moving guide. Tap for one rep full screen. */}
+        {/* Kynex AI is on the camera screen once the patient is in place and during rest, never while lining up. */}
+        {running && (ready || phase === "rest") && (
+          <KynexAI
+            compact
+            lang={lang}
+            line={paused ? (lang === "en" ? 'Paused. Say "carry on" when you are ready.' : 'रुका हुआ है। तैयार हों तो "आगे बढ़ो" कहिए।') : null}
+          />
+        )}
+        {paused && (
+          <button type="button" className="nx-pop" onClick={() => setPaused(false)}>
+            {lang === "en" ? "Paused · tap to carry on" : "रुका हुआ · आगे बढ़ने के लिए टैप करें"}
+          </button>
+        )}
         {phase === "live" && guide === "pip" && picture.photo && (
           <button type="button" className="nx-guide" onClick={() => setGuide("big")} aria-label={lang === "en" ? "Watch the exercise" : "व्यायाम देखें"}>
             <img src={picture.src} alt="" />
@@ -796,7 +832,8 @@ const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 t
  * tap it to watch one rep full screen again.
  */
 function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; onClose: () => void; side?: Side }) {
-  const [corner, setCorner] = useState<Corner>("br");
+  // The Kynex AI button has the bottom right corner now, so the guide starts bottom left.
+  const [corner, setCorner] = useState<Corner>("bl");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);

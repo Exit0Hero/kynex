@@ -27,6 +27,7 @@ import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { applyLook } from "./lib/look.ts";
 import { Aura } from "./components/next/Aura.tsx";
+import { AssistantProvider } from "./components/next/Assistant.tsx";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
@@ -84,6 +85,8 @@ function Screens() {
   const user = me.data.data;
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
+  // Kynex AI sits above every patient page, so its microphone stays on while the patient moves around.
+  const withVoice = (page: ReactNode) => (patient ? <AssistantProvider me={user}>{page}</AssistantProvider> : <>{page}</>);
   // Signup steps for patients: consent, then the profile, then their home page.
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage me={user} />;
@@ -91,13 +94,11 @@ function Screens() {
   if (patient && !user.onboarding.questionnaireNeeded) {
     return (
       <PermissionGate>
-        <SecuritySteps>
-          <PatientRoutes me={user} />
-        </SecuritySteps>
+        <SecuritySteps>{withVoice(<PatientRoutes me={user} />)}</SecuritySteps>
       </PermissionGate>
     );
   }
-  return <PatientRoutes me={user} />;
+  return withVoice(<PatientRoutes me={user} />);
 }
 
 function PermissionGate({ children }: { children: ReactNode }) {
