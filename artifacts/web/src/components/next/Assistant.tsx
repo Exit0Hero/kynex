@@ -205,6 +205,10 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         case "exercise":
           return exerciseAction(args.action as ExerciseAction) ? { done: true } : { done: false, error: "No exercise is running that can do that." };
         case "note_for_physio": {
+          // On a page that is asking a question, the words are the answer to it, not a note.
+          if (location.pathname === "/questionnaire" || (location.pathname === "/session" && look().sliders.length)) {
+            return { done: false, error: "A question is on the screen. Answer it with tap or set_slider instead.", ...look() };
+          }
           const pain = typeof args.pain === "number" ? Math.max(0, Math.min(10, Math.round(args.pain))) : null;
           try {
             await must(reportSymptom({ pain, text: `Told Kynex AI: ${String(args.text ?? "").slice(0, 600)}`, sessionId: null }));
@@ -317,7 +321,14 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           if (audio.current) audio.current.muted = busy;
         }, 150);
         setState("listening");
-        opened.say(first ?? `[screen] The patient has just tapped your button on the page ${location.pathname}. Say only a few words to show you are listening.`);
+        const seen = look();
+        const here = `The patient is on the page ${seen.page}. It says: ${seen.text.slice(0, 600)} Buttons: ${seen.buttons.join(" | ")}`;
+        opened.say(
+          first ??
+            (seen.page === "/questionnaire"
+              ? `[screen] ${here}. Ask the question on the screen aloud in a short, natural way and wait. What the patient says next is their answer to it.`
+              : `[screen] ${here}. The patient has just tapped your button. Say only a few words to show you are listening.`),
+        );
       } catch (e) {
         a.stop();
         audio.current = null;

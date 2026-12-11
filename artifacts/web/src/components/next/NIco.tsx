@@ -81,6 +81,38 @@ const PATHS = {
   height: <path d="M12 4v16M8.500 7.500L12 4l3.500 3.500M8.500 16.500L12 20l3.500-3.500" />,
   book: <path d="M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13" />,
   logout: <path d="M10 5H6v14h4M14 8l4 4-4 4M18 12H9.500" />,
+  no: (
+    <>
+      <circle cx="12" cy="12" r="8.500" />
+      <path d="M6 6l12 12" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="3.800" />
+      <path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600L18 18M6 18l1.400-1.400M16.600 7.400L18 6" />
+    </>
+  ),
+  moon: <path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z" />,
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
+  down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  male: (
+    <>
+      <circle cx="10" cy="14" r="5.500" />
+      <path d="M14 10l6-6M15 4h5v5" />
+    </>
+  ),
+  female: (
+    <>
+      <circle cx="12" cy="9" r="5.500" />
+      <path d="M12 14.500V21M8.500 18h7" />
+    </>
+  ),
+  bell: <path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0" />,
+  wave: <path d="M5 10v4M9 7v10M13 9.500v5M17 6v12M21 10.500v3" />,
+  dot: <circle cx="12" cy="12" r="3" />,
+  minus: <path d="M5 12h14" />,
+  plus: <path d="M12 5v14M5 12h14" />,
 } as const;
 
 export type NIcoName = keyof typeof PATHS;

@@ -669,6 +669,59 @@ html[data-look="next"] .screen-dark {
 .nx-vbh { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; display: flex; align-items: center; justify-content: center; z-index: 1; width: 100%; }
 .nx-vbh i { width: 42px; height: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.6); }
 
+/* Sign-up: progress segments, one question at a time, answers with icons, the body, the sliding scales. */
+.nx-segs { flex: 1; display: flex; gap: 5px; }
+.nx-segs i { flex: 1; height: 6px; border-radius: 6px; background: rgb(31 51 80 / 0.08); overflow: hidden; }
+.nx-segs i b { display: block; height: 100%; background: #f48020; border-radius: 6px; transition: width 0.4s; }
+.nx-q { font-size: 27px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.18; }
+@media (min-width: 1024px) { .nx-q { font-size: 32px; } }
+.nx-topic { font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; color: #b3540d; font-weight: 700; margin: 18px 0 8px; }
+.nx-opts { display: flex; flex-direction: column; gap: 9px; }
+.nx-optb { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px 8px 10px; border-radius: 22px; text-align: left; font-size: 15.5px; background: rgb(255 255 255 / 0.64); border: 1px solid rgb(255 255 255 / 0.9); box-shadow: 0 6px 14px -10px rgb(31 51 80 / 0.24); }
+.nx-optb .oi { width: 38px; height: 38px; border-radius: 50%; background: rgb(31 51 80 / 0.06); display: grid; place-items: center; flex: none; }
+.nx-optb[aria-pressed="true"] { background: #28405d; border-color: #28405d; color: #fff; font-weight: 600; }
+.nx-optb[aria-pressed="true"] .oi { background: rgb(255 255 255 / 0.18); }
+.nx-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nx-tiles button { padding: 24px 8px 18px; border-radius: 28px; display: flex; flex-direction: column; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; text-align: center; }
+.nx-tiles button .nx-ic { width: 44px; height: 44px; stroke-width: 1.4; color: #f48020; }
+.nx-tiles button[aria-pressed="true"] { background: #28405d; color: #fff; }
+.nx-tiles button[aria-pressed="true"] .nx-ic { color: #fff; }
+.nx-bodies { display: flex; justify-content: center; gap: 18px; }
+.nx-bodies figure { margin: 0; text-align: center; }
+.nx-bodies svg { height: 318px; width: auto; display: block; overflow: visible; filter: drop-shadow(0 8px 12px rgb(31 51 80 / 0.14)); }
+.nx-bodies figcaption { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-ink-soft); margin-top: 6px; }
+.nx-rul { padding: 12px 16px 14px; border-radius: 26px; }
+.nx-rulv { text-align: center; font-size: 38px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.1; }
+.nx-rulv small { font-size: 15px; color: var(--color-ink-soft); margin-left: 5px; letter-spacing: 0; font-weight: 400; }
+input.nx-tick { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; cursor: pointer; }
+input.nx-tick::-webkit-slider-runnable-track { height: 26px; border-radius: 8px; background: repeating-linear-gradient(90deg, #8a94a0 0 1.5px, transparent 1.5px 8px) 0 100% / 100% 14px no-repeat, repeating-linear-gradient(90deg, #1f3350 0 2px, transparent 2px 40px) 0 100% / 100% 24px no-repeat; }
+input.nx-tick::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 40px; margin-top: -10px; border-radius: 6px; background: #f48020; box-shadow: 0 4px 10px rgb(244 128 32 / 0.5); }
+input.nx-tick::-moz-range-thumb { width: 10px; height: 40px; border: none; border-radius: 6px; background: #f48020; }
+.nx-un { display: inline-flex; background: rgb(31 51 80 / 0.06); border-radius: 999px; padding: 3px; }
+.nx-un button { padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--color-ink-soft); }
+.nx-un button[aria-pressed="true"] { background: #fff; color: var(--color-ink); font-weight: 600; }
+.nx-cmp { padding: 16px 16px 12px; margin-top: 14px; border-radius: 26px; text-align: left; }
+.nx-cmp h4 { margin: 0 0 6px; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.nx-cmp p { display: flex; gap: 10px; font-size: 15.5px; padding: 6px 0; line-height: 1.3; }
+.nx-cmp p .nx-ic { width: 19px; height: 19px; margin-top: 1px; stroke-width: 2.2; }
+.nx-cmp.no h4 { color: #b24a4a; }
+.nx-cmp.no .nx-ic { color: #d06a6a; }
+.nx-cmp.no p { color: var(--color-ink-soft); }
+.nx-cmp.yes { border: 1.5px solid rgb(74 157 106 / 0.6); }
+.nx-cmp.yes h4 { color: #2f7d51; }
+.nx-cmp.yes .nx-ic { color: #4a9d6a; }
+.nx-em { font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #f48020; }
+.nx-logo { font-size: 52px; font-weight: 600; letter-spacing: -0.03em; }
+.nx-logo span { color: #f48020; }
+.nx-dots { display: flex; gap: 6px; justify-content: center; margin-top: 20px; }
+.nx-dots i { width: 7px; height: 7px; border-radius: 7px; background: rgb(31 51 80 / 0.18); transition: width 0.3s; }
+.nx-dots i.on { width: 22px; background: #f48020; }
+.nx-lock { width: 236px; margin: 0 auto; padding: 28px 12px 44px; border-radius: 40px 40px 0 0; background: linear-gradient(180deg, #22364f, #3a5680); color: #fff; text-align: center; border: 6px solid #14181c; border-bottom: none; -webkit-mask: linear-gradient(#000 72%, transparent); mask: linear-gradient(#000 72%, transparent); }
+.nx-bst { display: flex; align-items: center; gap: 10px; font-size: 15.5px; padding: 8px 0; color: #8a94a0; }
+.nx-bst i { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #8a94a0; display: grid; place-items: center; color: #fff; flex: none; }
+.nx-bst.on { color: var(--color-ink); }
+.nx-bst.on i { background: #4a9d6a; border-color: #4a9d6a; }
+
 /* Pop-ups. */
 .nx-dim { position: fixed; inset: 0; z-index: 50; background: rgb(16 26 42 / 0.42); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 14px; animation: nx-fade 0.25s ease; }
 .nx-sheet { position: relative; width: 100%; max-width: 440px; padding: 24px 20px 18px; border-radius: 32px; background: #f6f8fc; color: var(--color-ink); box-shadow: 0 20px 60px rgb(16 26 42 / 0.4); animation: nx-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1); }
