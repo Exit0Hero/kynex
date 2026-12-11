@@ -23,6 +23,7 @@ import { lossCause, TrackingGuide } from "../lib/guidance.ts";
 import { bodyBox, FitChooser, type Fit } from "../lib/fit.ts";
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
 import { withFinalCount } from "../lib/closing-line.ts";
+import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -225,6 +226,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const fitRef = useRef<Fit>("contain");
   const lossLineRef = useRef<{ en: string; hi: string } | null>(null);
   const lastWhy = useRef<string | null>(null);
+  // Wrong view (e.g. side-on for a front-view squat): one stable hint instead of a silent amber edge (view-hint.ts).
+  const viewHint = useRef(new ViewHint());
+  const [viewShow, setViewShow] = useState<"front" | "side" | null>(null);
+  const viewShowRef = useRef<"front" | "side" | null>(null);
+  const viewSayPending = useRef(false);
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   // FIX-07: the same line is never spoken twice in a row within 1.5 s (e.g. a re-mount or two events for one moment).
@@ -572,6 +578,18 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             lastWhy.current = why ?? null;
             diagEvent("not-counting", why ?? null);
           }
+          const vh = viewHint.current.update(why ?? null, now);
+          if (vh.show !== viewShowRef.current) {
+            viewShowRef.current = vh.show;
+            setViewShow(vh.show);
+          }
+          // Said once per episode; if another line is playing it waits (while the hint is still shown) instead of being lost.
+          if (vh.speak) viewSayPending.current = true;
+          if (!vh.show) viewSayPending.current = false;
+          else if (viewSayPending.current && !(live.current.voiceOn && isSpeaking())) {
+            viewSayPending.current = false;
+            sayInSet(VIEW_HINT_TEXT[vh.show], now, true);
+          }
           state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
           if (inSet() >= setTargetOf(def, perSet)) {
             setSnap(s);
@@ -747,7 +765,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : placed && seen && levelOk && !notCounting
           ? "ready"
           : "none";
-  const hint = moved ? null : lossLine ? lossLine[lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
+  const hint = moved ? null : lossLine ? lossLine[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
   const sideCount =
     def.kind === "reps" && def.laterality === "alternating" && s
       ? `${lang === "en" ? "L" : "बायाँ"} ${Math.min(perSet, s.reps.fullLeft - setStart.current.left)} · ${lang === "en" ? "R" : "दायाँ"} ${Math.min(perSet, s.reps.fullRight - setStart.current.right)}`
