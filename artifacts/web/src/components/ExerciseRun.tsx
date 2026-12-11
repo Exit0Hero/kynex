@@ -22,6 +22,7 @@ import { assessQuality, greyOf, qualityAdvice, QUALITY_H, QUALITY_W, type Qualit
 import { lossCause, TrackingGuide } from "../lib/guidance.ts";
 import { bodyBox, FitChooser, type Fit } from "../lib/fit.ts";
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
+import { withFinalCount } from "../lib/closing-line.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -384,7 +385,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const lastSet = s >= item.sets;
       const lastRound = r >= rounds.length - 1;
       if (lastSet && lastRound) {
-        say(def.kind === "reps" ? W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") : W("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"));
+        // FIX-07: the set's last number is said here, once (the coach's queued number is not spoken after the set ends).
+        say(withFinalCount(def.kind === "reps" ? W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") : W("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"), def.kind, setTargetOf(def, perSet)));
         void finish("done");
         return;
       }
@@ -397,13 +399,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       setPhase("rest");
       // Nothing left over from the set (e.g. the last number) is said after "Set done".
       coach.current.clear();
-      say(
+      say(withFinalCount(
         lastSet
           ? W(`Set done. Rest ${restS} seconds. Then the ${SIDE_WORD[rounds[r + 1]!].en}.`, `सेट पूरा। ${restS} सेकंड आराम। फिर ${SIDE_LABEL[rounds[r + 1]!].hi}।`)
           : W(`Set done. Rest ${restS} seconds.`, `सेट पूरा। ${restS} सेकंड आराम।`),
-      );
+        def.kind,
+        setTargetOf(def, perSet),
+      ));
     },
-    [def.kind, finish, item.restSeconds, item.sets, rounds, say],
+    [def, perSet, finish, item.restSeconds, item.sets, rounds, say],
   );
 
   const startNextSet = useCallback(() => {
