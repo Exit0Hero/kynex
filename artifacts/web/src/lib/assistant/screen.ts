@@ -98,7 +98,9 @@ export function tap(label: string): TapResult {
     found.el.scrollIntoView({ block: "center" });
     found.el.click();
   };
-  if (NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
+  // A change to what family can see, asked for by voice, is always confirmed (approved voice screens, 11 Dec 2026).
+  const familySwitch = location.pathname.startsWith("/kin") && (found.el.getAttribute("role") === "switch" || found.el.hasAttribute("aria-pressed"));
+  if (familySwitch || NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
   press();
   return { done: true, pressed: found.label };
 }
