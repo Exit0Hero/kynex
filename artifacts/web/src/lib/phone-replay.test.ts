@@ -59,7 +59,8 @@ function replayRun(i: number, exerciseId: string) {
 const liveOf = (r: Run) => r.events.filter((e) => e.kind === "rep" || e.kind === "partial" || e.kind === "uncertain");
 const goOf = (r: Run) => r.events.find((e) => e.kind === "start" && e.value === "go")!.t;
 
-for (const [i, id] of [[0, "squat"], [1, "calf-raise"], [2, "forward-lunge"]] as const)
+// Run 2 (forward lunge) is checked event by event below (L-EV): an engine that counts more there must keep every live event.
+for (const [i, id] of [[0, "squat"], [1, "calf-raise"]] as const)
   test(`fixture fidelity: run ${i} (${id}) replays to the same engine events as on the phone`, { skip }, () => {
     const { r, events } = replayRun(i, id);
     const live = liveOf(r);
@@ -67,9 +68,10 @@ for (const [i, id] of [[0, "squat"], [1, "calf-raise"], [2, "forward-lunge"]] as
     for (let k = 0; k < live.length; k++) assert.ok(Math.abs(events[k]!.at - live[k]!.t) < 1000, `event ${k} at ${events[k]!.at} vs live ${live[k]!.t}`);
   });
 
-test("P3 lunge (run 2): 12 complete lunges all on the left; only 5 accepted, the rest ask for the right side, no success sound", { skip }, () => {
+test("P3 lunge (run 2): the 12 verified lunges (and any extra) all on the left; only 5 accepted, the rest ask for the right side, no success sound", { skip }, () => {
   const { r, def, frames, events } = replayRun(2, "forward-lunge");
-  assert.equal(events.filter((e) => e.type === "rep").length, 12);
+  // At least the 12 verified lunges (L-EV checks each one and any extra), all on the left.
+  assert.ok(events.filter((e) => e.type === "rep").length >= 12);
   assert.ok(events.every((e) => e.side === "left"));
   const go = goOf(r);
   const perSet = 5;
@@ -142,6 +144,121 @@ test("P5 balance (run 3): no hold time before the start signal, and the signal n
   });
   assert.ok(waited && go2, "held back, then started");
   assert.ok(!holdInProgress(go2.snap) && go2.t > holdAt, `start at ${((go2.t - r.startedAt) / 1000).toFixed(1)} s`);
+});
+
+/**
+ * L-EV: run 2 (forward lunge) checked event by event (owner's instruction, 11 Dec 2026: not "exactly 12" and not "14").
+ * Ground truth limit: the owner did not report exact counts. VERIFIED_12 are the 12 lunges counted live on the phone,
+ * each identified from the landmark trajectories as a complete lunge led by the left leg. Any other counted lunge must be
+ * backed by the recording itself (hips and knees seen, hips going down and back up at least as far as the smallest of the
+ * verified lunges, left knee in front at the bottom) or the test fails as an invented repetition; if its depth cannot be
+ * seen (ankles below the picture at the bottom) it is reported UNCERTAIN, never as verified.
+ */
+const VERIFIED_12 = [17.07, 22.43, 73.7, 77.26, 80.65, 83.44, 86.6, 89.71, 93.19, 96.48, 99.42, 102.34];
+/** The lunge whose feet left the bottom of the picture at about 36.9 s: still missed (open, see the todo test). */
+const MISSED_369: [number, number] = [35.9, 38.6];
+
+function lungeEvidence() {
+  const r = runs()[2]!;
+  const T0 = r.startedAt;
+  const def = getExercise("forward-lunge")!;
+  const tr = new ExerciseTracker(def, { placement: true, framing: framingFor(def) });
+  const sm = new PoseSmoother();
+  const flips = r.events.filter((e) => e.kind === "counting").map((e) => ({ t: e.t, on: e.value === true }));
+  const on = (t: number) => flips.reduce((o, x) => (x.t <= t ? x.on : o), false);
+  type F = ReturnType<typeof unpackDiagFrame>;
+  const raw: F[] = [];
+  const lost: [number, number][] = [];
+  let lostAt: number | null = null;
+  const reps: { type: string; side: string | null; startMs: number; endMs: number }[] = [];
+  let fedAt = -Infinity;
+  for (const f of r.frames) {
+    if (!f.pf) continue;
+    const u = unpackDiagFrame(f.pf);
+    raw.push(u);
+    const fr = sm.apply(u);
+    if (!on(fr.t)) continue;
+    // A gap in the frames fed to the tracker over 1 s is tracking loss too.
+    if (fr.t - fedAt > 1000 && Number.isFinite(fedAt)) lost.push([fedAt, fr.t]);
+    fedAt = fr.t;
+    for (const e of tr.update(fr) as { type: string; rep?: { side: "left" | "right" | null; startMs: number; endMs: number } }[])
+      if (e.rep && (e.type === "rep" || e.type === "partial" || e.type === "uncertain")) reps.push({ type: e.type, ...e.rep });
+    const sn = tr.snapshot();
+    const bad = sn.status === "not-visible" || !sn.placed;
+    if (bad && lostAt === null) lostAt = fr.t;
+    if (!bad && lostAt !== null) {
+      lost.push([lostAt, fr.t]);
+      lostAt = null;
+    }
+  }
+  if (lostAt !== null) lost.push([lostAt, Infinity]);
+  const sec = (t: number) => (t - T0) / 1000;
+  /** Landmark evidence for one counted lunge, from the recorded (unsmoothed) model output only. */
+  const evidence = (x: { startMs: number; endMs: number }) => {
+    const w = raw.filter((f) => f.t >= x.startMs && f.t <= x.endMs);
+    const hipY = w.map((f) => (f.image[23]!.y + f.image[24]!.y) / 2);
+    const torso = w.map((f) => Math.abs((f.image[11]!.y + f.image[12]!.y) / 2 - (f.image[23]!.y + f.image[24]!.y) / 2)).sort((a, b) => a - b);
+    const torsoMed = torso[Math.floor(torso.length / 2)]!;
+    const iBottom = hipY.indexOf(Math.max(...hipY));
+    const b = w[iBottom]!;
+    const seen = w.filter((f) => [23, 24, 25, 26].every((i) => (f.image[i]!.visibility ?? 0) >= 0.5)).length / w.length;
+    return {
+      bottomT: b.t,
+      // Hips down and back up, in torso lengths (shoulder-to-hip, never needs the feet).
+      down: (hipY[iBottom]! - hipY[0]!) / torsoMed,
+      up: (hipY[iBottom]! - hipY.at(-1)!) / torsoMed,
+      seen,
+      // Left knee in front: the same image direction as the verified left-led lunges (person facing +x in this run).
+      leftKneeAhead: b.image[25]!.x - b.image[26]!.x,
+      anklesInPicture: b.image[27]!.y <= 1 && b.image[28]!.y <= 1,
+    };
+  };
+  return { T0, sec, reps, lost, evidence, raw };
+}
+
+test("L-EV lunge (run 2): every verified lunge kept at its time and on the left; any extra is a real movement, never during tracking loss, never a duplicate", { skip }, (t) => {
+  const x = lungeEvidence();
+  const full = x.reps.filter((p) => p.type === "rep");
+  const matched = new Set<(typeof full)[number]>();
+  for (const v of VERIFIED_12) {
+    const m = full.filter((p) => Math.abs(x.sec(p.endMs) - v) < 1.0);
+    assert.equal(m.length, 1, `verified lunge ending ${v} s: counted ${m.length} times`);
+    assert.equal(m[0]!.side, "left", `verified lunge ending ${v} s attributed ${m[0]!.side}`);
+    matched.add(m[0]!);
+  }
+  // No duplicates: counted lunges never overlap in time.
+  const sorted = [...full].sort((a, b) => a.startMs - b.startMs);
+  for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i]!.startMs >= sorted[i - 1]!.endMs, `overlapping lunges at ${x.sec(sorted[i]!.startMs).toFixed(2)} s`);
+  // The smallest hip descent and return among the verified lunges is the bar for any extra one (no new threshold).
+  const ref = [...matched].map((p) => x.evidence(p));
+  const minDown = Math.min(...ref.map((e) => e.down));
+  const minUp = Math.min(...ref.map((e) => e.up));
+  for (const p of full) {
+    const e = x.evidence(p);
+    // Nothing counted with its bottom inside tracking loss, verified or not.
+    const inLoss = x.lost.find(([a, b]) => e.bottomT >= a && e.bottomT <= b);
+    assert.ok(!inLoss, `lunge ending ${x.sec(p.endMs).toFixed(2)} s has its bottom during tracking loss`);
+    if (matched.has(p)) continue;
+    const at = `extra lunge ${x.sec(p.startMs).toFixed(2)}-${x.sec(p.endMs).toFixed(2)} s`;
+    assert.equal(p.side, "left", `${at}: side ${p.side}`);
+    assert.ok(e.seen >= 0.5, `${at}: hips and knees seen in only ${(e.seen * 100).toFixed(0)}% of frames: not backed by the recording`);
+    assert.ok(e.down >= minDown && e.up >= minUp, `${at}: hips down ${e.down.toFixed(2)} / up ${e.up.toFixed(2)} torso lengths, below the verified lunges (${minDown.toFixed(2)} / ${minUp.toFixed(2)})`);
+    assert.ok(e.leftKneeAhead > 0, `${at}: left knee not in front at the bottom`);
+    t.diagnostic(`${at}: movement backed by the recording (hips down ${e.down.toFixed(2)}, up ${e.up.toFixed(2)} torso lengths; hips+knees seen ${(e.seen * 100).toFixed(0)}%); depth ${e.anklesInPicture ? "seen" : "UNCERTAIN: ankles below the picture at the bottom"}`);
+  }
+  t.diagnostic(`counted ${full.length}: ${VERIFIED_12.length} verified, ${full.length - VERIFIED_12.length} extra`);
+});
+
+test("L-EV lunge (run 2): the lunge at about 36.9 s is never counted twice or on the wrong side", { skip }, () => {
+  const x = lungeEvidence();
+  const m = x.reps.filter((p) => p.type === "rep" && x.sec(p.endMs) >= MISSED_369[0] && x.sec(p.endMs) <= MISSED_369[1]);
+  assert.ok(m.length <= 1 && m.every((p) => p.side === "left"));
+});
+
+test("OPEN (lunge framing, run 2): the lunge at about 36.9 s (feet below the picture) is counted once, on the left", { skip, todo: "open: feet out of the picture; must not be solved by guessing landmarks" }, () => {
+  const x = lungeEvidence();
+  const m = x.reps.filter((p) => p.type === "rep" && x.sec(p.endMs) >= MISSED_369[0] && x.sec(p.endMs) <= MISSED_369[1]);
+  assert.equal(m.length, 1, "still missed");
 });
 
 test("OPEN (Defect A, lunge): the lunge right after re-placement (about 30 s) counts", { skip, todo: "defect A recovery is squat-only in the attempt-3 candidate" }, () => {
