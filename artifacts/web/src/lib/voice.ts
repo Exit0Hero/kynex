@@ -218,9 +218,19 @@ export function speak(text: LocalisedText | string, lang: Lang): void {
  * replaces it, so the voice never falls behind the reps.
  */
 export function speakCount(n: number, lang: Lang): void {
+  speakNow(String(n), lang);
+}
+
+/** Says a line the same way as a rep number: at once, cutting short whatever is playing. */
+export function speakNow(text: LocalisedText | string, lang: Lang): void {
   current?.cancel();
-  queue.unshift(jobFor(String(n), lang));
+  queue.unshift(jobFor(text, lang));
   pump();
+}
+
+/** True when this line has a Fola clip (false until the clip list has loaded). */
+export function hasClips(text: LocalisedText, lang: Lang): boolean {
+  return !!manifest && clipsFor(text[lang] || text.en, manifest[lang] ?? {}) !== null;
 }
 
 export function stopSpeaking(): void {

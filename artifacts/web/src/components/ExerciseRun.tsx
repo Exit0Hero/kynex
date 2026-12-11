@@ -16,7 +16,8 @@ import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
-import { isSpeaking, speak, speakCount, stopSpeaking } from "../lib/voice.ts";
+import { countLines, encouragement, setEndLines, SetTally, type Line } from "../lib/commentary.ts";
+import { hasClips, isSpeaking, speak, speakCount, speakNow, stopSpeaking } from "../lib/voice.ts";
 import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
 import { MOVED_DEG, UPRIGHT_DEG, useTilt } from "../lib/tilt.ts";
 
@@ -45,6 +46,8 @@ interface Props {
   onManual?: (cameraError: string | null) => void;
   /** Manual mode after a camera failure: the error, recorded with the result (Phase 1.8). */
   cameraFallback?: string | null;
+  /** The patient found this exercise hard last time: a little extra encouragement during the set. */
+  encourage?: boolean;
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
@@ -94,7 +97,7 @@ function CameraRun(props: Props) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine }: Props & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, encourage = false, engine }: Props & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -167,6 +170,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // Good reps (or holds) per side, for the left / right counts on screen.
   const sideDone = useRef<Record<Side, number>>({ left: 0, right: 0 });
   const framing = framingFor(def);
+  // For the spoken praise: how this set went, and whether every set so far was perfect.
+  const tally = useRef(new SetTally());
+  const allPerfect = useRef(true);
+  const clipFor = (l: Line) => hasClips(l, live.current.lang);
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   const say = useCallback((t: { en: string; hi: string }) => {
@@ -294,16 +301,45 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     [def, facing, onFinish, rounds, engine],
   );
 
+  /** What to say now that this set has reached its count. */
+  const planSetEnd = () => {
+    const { round: r, set: s } = live.current;
+    const lastSet = s >= item.sets;
+    const final = lastSet && r >= rounds.length - 1;
+    const went = def.kind === "reps" ? tally.current.result(perSet, def.laterality === "alternating") : { verdict: "unchecked" as const, good: 0 };
+    const perfectSoFar = allPerfect.current && went.verdict === "perfect";
+    const spoken = setEndLines(
+      {
+        ...went,
+        perSet,
+        final,
+        totalSets: item.sets * rounds.length,
+        allPerfect: perfectSoFar,
+        restSeconds: item.restSeconds,
+        nextSide: lastSet && !final ? rounds[r + 1] : null,
+        done: def.kind === "reps" ? W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") : W("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"),
+      },
+      clipFor,
+    );
+    return { ...spoken, lastSet, final, perfectSoFar };
+  };
+
   // A set is done: rest, move to the next side, or finish.
   const endSet = useCallback(
     (now: number) => {
       const w = windows.current.at(-1);
       if (w) w.end = now;
-      const { round: r, set: s } = live.current;
-      const lastSet = s >= item.sets;
-      const lastRound = r >= rounds.length - 1;
-      if (lastSet && lastRound) {
-        say(def.kind === "reps" ? W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") : W("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"));
+      const { round: r } = live.current;
+      const { lines, replacesCount, lastSet, final, perfectSoFar } = planSetEnd();
+      allPerfect.current = perfectSoFar;
+      // Nothing left over from the set (e.g. the last number) is said after the set's own lines.
+      coach.current.clear();
+      // "Ten! Perfect set!" takes the place of the number 10, so it is said at once.
+      lines.forEach((line, i) => {
+        if (i === 0 && replacesCount && live.current.voiceOn) speakNow(line, live.current.lang);
+        else say(line);
+      });
+      if (final) {
         void finish("done");
         return;
       }
@@ -311,18 +347,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         results.current.push({ r: tracker.current.finish(), side: rounds[r] ?? null });
         tracker.current = null;
       }
-      const restS = item.restSeconds;
-      setRestLeft(restS);
+      setRestLeft(item.restSeconds);
       setPhase("rest");
-      // Nothing left over from the set (e.g. the last number) is said after "Set done".
-      coach.current.clear();
-      say(
-        lastSet
-          ? W(`Set done. Rest ${restS} seconds. Then the ${SIDE_WORD[rounds[r + 1]!].en}.`, `सेट पूरा। ${restS} सेकंड आराम। फिर ${SIDE_LABEL[rounds[r + 1]!].hi}।`)
-          : W(`Set done. Rest ${restS} seconds.`, `सेट पूरा। ${restS} सेकंड आराम।`),
-      );
     },
-    [def.kind, finish, item.restSeconds, item.sets, rounds, say],
+    // planSetEnd reads the same props and refs as listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [def, finish, item.restSeconds, item.sets, perSet, rounds, say],
   );
 
   const startNextSet = useCallback(() => {
@@ -342,6 +372,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     setPhase("live");
     // Counting starts again from 1 in every set, so the coach must announce 1, 2, 3… again.
     coach.current.clear();
+    tally.current = new SetTally();
     say(lastSet ? W(`Now the ${SIDE_WORD[rounds[nr]!].en}. Begin.`, `अब ${SIDE_LABEL[rounds[nr]!].hi}। शुरू कीजिए।`) : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
@@ -416,10 +447,24 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           // Fix 2.2 + D-FB-1 (experimental engine only): the coach says what is out of frame and which way to move, before
           // any technique line (RoutedCoach.hear). Recorded here for the diagnostics.
           coach.current.hear(events, now, inSet, def.faults);
+          const previousFlawed = tally.current.lastFlawed;
+          for (const e of events) {
+            if (e.type === "rep") tally.current.rep(e.rep as Parameters<SetTally["rep"]>[0]);
+            else if (e.type === "partial") tally.current.partial();
+          }
           // A counted rep says its number at once (it replaced the rep beep on 5 Dec 2026), before
-          // "Set done" below, which then follows the last number.
+          // the set's closing lines below, which then follow the last number.
           const n = coach.current.takeCount();
-          if (n !== null && live.current.voiceOn) speakCount(n, live.current.lang);
+          if (n !== null && live.current.voiceOn && !(n >= perSet && planSetEnd().replacesCount)) {
+            const [first, ...after] = countLines(n, perSet, clipFor);
+            speakNow(first!, live.current.lang);
+            const push = encouragement({ n, perSet, encourage, clean: !tally.current.lastFlawed, previousFlawed, saidBetter: tally.current.saidBetter }, clipFor);
+            if (push) {
+              tally.current.saidBetter = true;
+              after.push(push);
+            }
+            for (const line of after) say(line);
+          }
           if (framingText) {
             for (const e of events as { type: string; ok?: boolean; issue?: FramingIssue | null }[]) {
               if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
@@ -519,7 +564,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, endSet, facing, perSet, routed],
+    [def, endSet, encourage, facing, perSet, routed],
   );
   const camera = useCamera(onFrame, engine);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
@@ -932,7 +977,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds), when the camera isn't used. */
-function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallback }: Props) {
+function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -970,13 +1015,16 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
       video: null,
     });
 
+  const clipFor = (l: Line) => hasClips(l, lang);
   const setComplete = (r: number, h: number) => {
-    if (setNo >= totalSets) {
-      say(W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।"));
-      done("done", r, h, totalSets);
-      return;
-    }
-    say(W(`Set done. Rest ${item.restSeconds} seconds.`, `सेट पूरा। ${item.restSeconds} सेकंड आराम।`));
+    // Tap counting sees no form, so no praise about form: "Set done." and the rest line only.
+    const final = setNo >= totalSets;
+    const { lines } = setEndLines(
+      { verdict: "unchecked", good: 0, perSet, final, totalSets, allPerfect: false, restSeconds: item.restSeconds, done: W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") },
+      clipFor,
+    );
+    for (const line of lines) say(line);
+    if (final) return done("done", r, h, totalSets);
     setRestLeft(item.restSeconds);
   };
 
@@ -1040,7 +1088,12 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
                 const c = count + 1;
                 setCount(c);
                 setReps((r) => r + 1);
-                if (voiceOn) speakCount(c, lang);
+                if (voiceOn) {
+                  const [first, ...after] = countLines(c, perSet, clipFor);
+                  speakNow(first!, lang);
+                  const push = encouragement({ n: c, perSet, encourage, clean: true, previousFlawed: false, saidBetter: true }, clipFor);
+                  for (const line of push ? [...after, push] : after) speak(line, lang);
+                }
                 if (c >= perSet) setComplete(reps + 1, holds);
               }}
               className="size-44 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95"

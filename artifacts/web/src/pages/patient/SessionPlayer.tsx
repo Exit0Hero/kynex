@@ -1,7 +1,9 @@
 import {
   finishSession,
+  getGetSessionQueryKey,
   getGetTodayQueryKey,
   getListMySessionsQueryKey,
+  getSession,
   reportSymptom,
   saveSessionExercise,
   startSession,
@@ -13,7 +15,7 @@ import {
   type PlanItem,
 } from "@kynex/api-client-react";
 import { getExercise } from "@kynex/motion";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
@@ -22,6 +24,7 @@ import { NIco } from "../../components/next/NIco.tsx";
 import { PainSlider } from "../../components/next/PainSlider.tsx";
 import { Button, ErrorText, FEELINGS, inputCls, Loading, PainScale } from "../../components/ui.tsx";
 import { must, ok } from "../../lib/api.ts";
+import { markedHard } from "../../lib/commentary.ts";
 import { useLang } from "../../lib/lang.ts";
 import { exercisePicture } from "../../lib/pictures.ts";
 import { streakDays } from "../../lib/progress.ts";
@@ -152,6 +155,10 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
   const [tallies, setTallies] = useState<Tally[]>([]);
   const sessionsQ = useListMySessions({ query: { queryKey: getListMySessionsQueryKey() } });
   const streak = Math.max(1, streakDays(ok(sessionsQ)?.sessions ?? []));
+  // Exercises marked hard last time get a little extra encouragement (the last few finished sessions are enough).
+  const past = (ok(sessionsQ)?.sessions ?? []).filter((s) => s.id !== resumeId && (s.status === "completed" || s.status === "stopped")).slice(0, 5);
+  const reportQs = useQueries({ queries: past.map((s) => ({ queryKey: getGetSessionQueryKey(s.id), queryFn: () => getSession(s.id), staleTime: Infinity })) });
+  const hard = markedHard(reportQs.flatMap((q) => ok(q) ?? []));
 
   const say = (t: { en: string; hi: string }) => voiceOn && speak(t, lang);
 
@@ -311,6 +318,7 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
           def={def}
           item={item}
           mode={step.mode}
+          encourage={hard.has(item.exercise.slug)}
           facing={facing}
           lang={lang}
           voiceOn={voiceOn}
