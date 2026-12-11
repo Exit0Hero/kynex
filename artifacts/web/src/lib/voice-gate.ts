@@ -15,9 +15,13 @@ export function inSetGate(s: { voiceOn: boolean; speaking: boolean; now: number;
 }
 
 /**
- * Which lines skip the gap. Framing or tracking-loss guidance (D-FB-1) always; rep counts with the experimental coach only
- * (camera sprint D: reps 2-4 s apart lost every other number). Original keeps the gap for counts (unchanged).
+ * Which lines skip the gap. Framing or tracking-loss guidance (D-FB-1), and rep counts with BOTH coaches.
+ * Requirement change approved by the owner on 11 Dec 2026 (camera remediation, FIX-07): every confirmed rep is eligible
+ * for one spoken number on the Original engine too (sprint D had limited this to the experimental coach; with the gap,
+ * Original reps 2-4 s apart lost every other number). Unchanged: counts are never spoken over a playing line or with the
+ * voice off; each coach drops a count that waited over 2.5 s (no stale numbers); form tips keep the 6 s gap.
+ * `experimentalCoach` is kept for callers and diagnostics; it no longer changes the result.
  */
-export function inSetPriority(cue: { kind: string; framing?: boolean }, experimentalCoach: boolean): boolean {
-  return !!cue.framing || (experimentalCoach && cue.kind === "count");
+export function inSetPriority(cue: { kind: string; framing?: boolean }, _experimentalCoach: boolean): boolean {
+  return !!cue.framing || cue.kind === "count";
 }

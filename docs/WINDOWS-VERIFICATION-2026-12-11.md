@@ -47,3 +47,12 @@ Local throwaway database, fictional test patient, experimental engine unless sta
 
 All status remains "implemented, physical testing pending" (handover section 5 checklist), plus the side-on check:
 stand side-on for a squat -> "Turn to face the phone" within about 2 s, said once.
+
+## Approved change: rep numbers for both engines (owner, 11 Dec 2026)
+Counts now skip the 6 s in-set voice gap on the Original engine too (voice-gate.ts `inSetPriority`). Unchanged: never over
+a playing line, voice off respected, a count waiting over 2.5 s is dropped (no stale numbers), tips and form cues keep
+the 6 s gap, framing/tracking-loss lines keep their own episode limits, the last number is said in the closing line.
+The sprint-D test D3 (Original "1, 4, 7") is replaced by Original tests at 1.5/2/2.5/3/4 s per rep in English and
+Hindi (all 8 numbers, in order, no overlap) plus a tip-gap test. In the app (Original engine, bad-squat video, 10 reps):
+before "5, 8, 10. Well done…"; after "3, 4, 5, 6, 7, 8, 9, 10. Well done…" (1 and 2 came while "Begin" was still being
+said and were dropped as stale, by design).
