@@ -25,6 +25,7 @@ import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
 import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
 import { RestTimer } from "../lib/rest-timer.ts";
+import { acceptedRepsOf, isSuccessSound, markOf, NO_MARK, repFeedback, setCountOf, setTargetOf, SWITCH_TEXT, type CountMark } from "../lib/rep-feedback.ts";
 import { afterStart, faultCountsAfterStart, StartGate, START_TEXT, type StartStage } from "../lib/start-gate.ts";
 
 type Lang = "en" | "hi";
@@ -64,23 +65,6 @@ function roundsOf(def: ExerciseDefinition, item: PlanItem): (Side | undefined)[]
   return item.side === "both" ? ["left", "right"] : [item.side];
 }
 
-/** Counts at the start of a set (for the count within the set). */
-type CountMark = { total: number; left: number; right: number };
-function markOf(s: TrackerSnapshot): CountMark {
-  return { total: s.holdsCompleted + s.reps.full, left: s.reps.fullLeft, right: s.reps.fullRight };
-}
-/**
- * The count within the current set. FIX-07 / FIX-15: alternating exercises used to show min(left, right), so the
- * counter did not move until both legs had a rep ("lunges don't count"). Now every confirmed rep moves the counter once,
- * toward 2 x reps per set, with each side capped at its share (extra reps on one side are not credited).
- */
-function setCountOf(def: ExerciseDefinition, s: TrackerSnapshot, m: CountMark, perSet: number): number {
-  if (def.kind === "reps" && def.laterality === "alternating") return Math.min(perSet, s.reps.fullLeft - m.left) + Math.min(perSet, s.reps.fullRight - m.right);
-  return s.holdsCompleted + s.reps.full - m.total;
-}
-/** Reps (or holds) the set needs: alternating exercises need `perSet` on each side. */
-const setTargetOf = (def: ExerciseDefinition, perSet: number) => (def.kind === "reps" && def.laterality === "alternating" ? perSet * 2 : perSet);
-const NO_MARK: CountMark = { total: 0, left: 0, right: 0 };
 
 const SIDE_WORD = { left: W("left side", "बायाँ"), right: W("right side", "दायाँ") };
 const SIDE_LABEL = { left: W("Left side", "बायाँ हिस्सा"), right: W("Right side", "दायाँ हिस्सा") };
@@ -235,6 +219,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [viewShow, setViewShow] = useState<"front" | "side" | null>(null);
   const viewShowRef = useRef<"front" | "side" | null>(null);
   const viewSayPending = useRef(false);
+  /** The accepted count within the set after the last frame (success feedback only when it rises). */
+  const acceptedCount = useRef(0);
+  /** Alternating: "switch side" waiting for a free voice, and the side last asked for (said once per episode). */
+  const switchPending = useRef<"left" | "right" | null>(null);
+  const switchAsked = useRef<"left" | "right" | null>(null);
   // Start signal (start-gate.ts): counting starts after the "in place" instruction, with one sound and "Begin" on screen.
   const startGate = useRef(new StartGate());
   const [startStage, setStartStage] = useState<StartStage>("waiting");
@@ -287,6 +276,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       });
       coach.current = makeCoach();
       setStart.current = NO_MARK;
+      acceptedCount.current = 0;
+      switchPending.current = null;
+      switchAsked.current = null;
     },
     [def, holdSeconds],
   );
@@ -299,16 +291,21 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null });
       tracker.current = null;
       // Reps and holds done while the instruction was still playing are not part of the set (never shown or announced).
-      const counted = results.current.map(({ r, side }) => ({
+      // Each result is one set (a tracker per set): alternating exercises keep only the reps the counter accepted (not the
+      // extra ones on a side that already had its share), so the saved result matches what was counted and announced.
+      const counted = results.current.map(({ r, side }) => {
+        const { kept, dropped } = acceptedRepsOf(def, afterStart(r.reps, goT.current), perSet);
+        return {
         side,
         r: {
           ...r,
-          reps: afterStart(r.reps, goT.current),
+          reps: kept,
           holds: afterStart(r.holds, goT.current),
-          faultCounts: faultCountsAfterStart(r.faultCounts, r.reps.filter((x) => x.endMs < goT.current)),
+          faultCounts: faultCountsAfterStart(r.faultCounts, [...r.reps.filter((x) => x.endMs < goT.current), ...dropped]),
           ...((r as { uncertain?: { endMs: number }[] }).uncertain ? { uncertain: afterStart((r as unknown as { uncertain: { endMs: number }[] }).uncertain, goT.current) } : {}),
         },
-      }));
+        };
+      });
       const setOf = (t: number) => windows.current.find((w) => t >= w.start - 200 && t <= w.end + 200)?.set ?? windows.current.at(-1)?.set ?? 1;
       const reps = counted.flatMap(({ r }) =>
         r.reps.map((x) => ({
@@ -537,6 +534,23 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           snapshotTracker = tr;
           // Nothing counts before the start signal (reps then are neither counted nor announced).
           const inSet = () => (startGate.current.counting ? setCountOf(def, s, setStart.current, perSet) : 0);
+          // The one accepted-rep signal for this frame: the counter, the success sound, the spoken number and the saved
+          // result all follow it (rep-feedback.ts).
+          const counted = inSet();
+          const fb = repFeedback(def, acceptedCount.current, counted, s, setStart.current, perSet, events.flatMap((e) => (e.type === "rep" ? [e.rep.side ?? null] : [])));
+          acceptedCount.current = counted;
+          if (fb.accepted) {
+            diagEvent("accepted", counted);
+            switchAsked.current = null;
+          }
+          if (fb.switchTo && fb.switchTo !== switchAsked.current) {
+            switchAsked.current = fb.switchTo;
+            switchPending.current = fb.switchTo;
+            diagEvent("switch-side", fb.switchTo);
+            const t = SWITCH_TEXT[fb.switchTo][live.current.lang];
+            tipShownAt.current.set(t, now);
+            setTip({ text: t, at: now });
+          }
           if (framingText) {
             for (const e of events as { type: string; ok?: boolean; issue?: FramingIssue | null }[]) {
               if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
@@ -557,8 +571,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           for (const e of events) {
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
             const sound = VoiceCoach.soundFor(e);
-            // No placement chime (the start signal is the sound that means "go"); no rep sounds before the start signal.
-            if (sound && !(e.type === "placement" && (wasPlaced || e.ok)) && !(beforeStart && (e.type === "rep" || e.type === "partial"))) playSound(sound);
+            // No placement chime (the start signal is the sound that means "go"); no rep sounds before the start signal; a
+            // success sound only with an accepted rep or hold (not an extra rep on a finished side).
+            if (sound && !(e.type === "placement" && (wasPlaced || e.ok)) && !(beforeStart && (e.type === "rep" || e.type === "partial")) && !(isSuccessSound(sound) && !fb.success)) playSound(sound);
             // D-FB-1 (experimental): no correction while the person is out of place.
             if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
               diagEvent("speech", { stage: "suppressed", kind: "tip", text: e.fault.cue.en, reason: "correction: out of place" });
@@ -627,9 +642,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             viewSayPending.current = false;
             sayInSet(VIEW_HINT_TEXT[vh.show], now, true);
           }
+          if (switchPending.current && !(live.current.voiceOn && isSpeaking())) {
+            sayInSet(SWITCH_TEXT[switchPending.current], now, true);
+            switchPending.current = null;
+          }
           if (startGate.current.update(now, live.current.voiceOn && isSpeaking(), live.current.voiceOn) === "go") {
             // Counting starts from here: anything done before the signal is not part of the set.
             setStart.current = markOf(s);
+            acceptedCount.current = 0;
             coach.current.clear();
             if (soundSettings().on) playSound("in");
             else say(START_TEXT.begin);

@@ -94,3 +94,18 @@ Open (owner decision, engine): the same Defect A rule stalls counting after any 
 person whose standing position stays above progress 0.15 (experimental engine only). Not changed; needs criteria frozen
 before any engine change.
 Full check run one task at a time: 40 + 243 + 100 + 85, bench 7, all pass.
+
+## Accepted-rep synchronisation (owner, 11 Dec 2026, after the phone test)
+Phone report: on calf raises and forward lunges the counter stopped while the rep sound went on. Code audit: the app
+played the "rep" sound for every complete rep the engine reported, while the counter and the spoken number follow the
+count within the set. On alternating exercises each side is capped at its share, so extra reps on a finished side
+sounded like counted reps without moving the counter or being spoken. (The calf-raise cause is not established: the phone
+diagnostics could not be read yet; the change below makes any such mismatch impossible.)
+Now one accepted-rep signal per frame (rep-feedback.ts): a success sound ("rep", "done") only when the count within the
+set rises; the spoken number already follows that count; an extra rep on a finished side gives "That side is done. Now
+your left/right side." (on screen and spoken once per episode, Hindi too) and no success sound; the saved result keeps
+only accepted reps (extra reps on a finished side are left out, their faults taken off the fault counts). Partial
+("redo"), uncertain and broken-hold events never give success feedback.
+Tests: rep-feedback.test.ts, 102 tests over all 25 exercises of both engine libraries (SIMULATED event sequences).
+In the app (INTEGRATION, desktop Chrome, 2 x 10 squats): both engines 20 of 20, numbers 1-10 twice. No lunge or calf
+video on desktop: physical retest needed. Full check run one task at a time: 40 + 243 + 100 + 188, bench 7.
