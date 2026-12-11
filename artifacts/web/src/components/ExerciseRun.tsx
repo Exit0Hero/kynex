@@ -1,6 +1,6 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { getDemo, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
@@ -24,6 +24,7 @@ import { bodyBox, FitChooser, type Fit } from "../lib/fit.ts";
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
 import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
+import { RestTimer } from "../lib/rest-timer.ts";
 import { afterStart, faultCountsAfterStart, StartGate, START_TEXT, type StartStage } from "../lib/start-gate.ts";
 
 type Lang = "en" | "hi";
@@ -144,13 +145,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
-  const rounds = roundsOf(def, item);
+  // Kept stable across renders (a new array every render re-created the set callbacks on each camera frame).
+  const rounds = useMemo(() => roundsOf(def, item), [def, item.side]);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 20;
   const [phase, setPhase] = useState<"live" | "rest">("live");
   const [round, setRound] = useState(0);
   const [set, setSet] = useState(1);
   const [restLeft, setRestLeft] = useState(0);
+  const restTimer = useRef(new RestTimer());
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
   const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
   const [seen, setSeen] = useState(true);
@@ -414,11 +417,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         void finish("done");
         return;
       }
-      if (lastSet && tracker.current) {
+      // Every set ends its tracker: the rest is a planned pause, not a tracking gap. Fed to the same tracker it looked
+      // like one, and the experimental engine then waited for a standing frame some people never reach (set 2 stuck on 0).
+      if (tracker.current) {
         results.current.push({ r: tracker.current.finish(), side: rounds[r] ?? null });
         tracker.current = null;
       }
       const restS = item.restSeconds;
+      restTimer.current.start(performance.now(), restS);
       setRestLeft(restS);
       setPhase("rest");
       // Nothing left over from the set (e.g. the last number) is said after "Set done".
@@ -439,12 +445,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     const lastSet = s >= item.sets;
     const nr = lastSet ? r + 1 : r;
     const ns = lastSet ? 1 : s + 1;
-    if (lastSet) {
-      newTracker(rounds[nr]);
-      // A new side: show one rep of the guide again before counting.
-      setIntroKey((k) => k + 1);
-    }
-    else if (tracker.current) setStart.current = markOf(tracker.current.snapshot());
+    // A new tracker for every set (see endSet); counting in it starts from 0.
+    newTracker(rounds[nr]);
+    // A new side: show one rep of the guide again before counting.
+    if (lastSet) setIntroKey((k) => k + 1);
     windows.current.push({ set: globalSet(nr, ns), side: rounds[nr] ?? null, start: performance.now(), end: 0 });
     setRound(nr);
     setSet(ns);
@@ -465,15 +469,21 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     return () => clearTimeout(id);
   }, [guide, introKey, oneRepMs]);
 
-  // Rest countdown.
+  // Rest countdown: read from the clock (RestTimer), so screen redraws during the rest cannot hold it back.
+  const startNextSetRef = useRef(startNextSet);
+  startNextSetRef.current = startNextSet;
   useEffect(() => {
     if (phase !== "rest") return;
-    if (restLeft <= 0) return startNextSet();
-    const id = setTimeout(() => {
-      setRestLeft((v) => v - 1);
-    }, 1000);
-    return () => clearTimeout(id);
-  }, [phase, restLeft, say, startNextSet]);
+    const id = setInterval(() => {
+      const left = restTimer.current.left(performance.now());
+      setRestLeft(left);
+      if (left <= 0) {
+        clearInterval(id);
+        startNextSetRef.current();
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [phase]);
 
   const onFrame = useCallback(
     (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
@@ -914,7 +924,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           <div>
             <p className="text-lg">{lang === "en" ? "Rest" : "आराम"}</p>
             <p className="text-7xl font-bold tabular-nums">{restLeft}</p>
-            <button type="button" onClick={() => setRestLeft(0)} className="mt-4 rounded-xl bg-white/15 px-4 py-2 font-medium">
+            <button type="button" onClick={() => { restTimer.current.skip(performance.now()); setRestLeft(0); }} className="mt-4 rounded-xl bg-white/15 px-4 py-2 font-medium">
               {lang === "en" ? "Skip rest" : "आराम छोड़ें"}
             </button>
           </div>

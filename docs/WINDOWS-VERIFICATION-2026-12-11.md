@@ -76,3 +76,21 @@ In the app (INTEGRATION, desktop Chrome, bad-squat video, 10 reps, en):
   complete." Summary "10 of 10 reps completed" (before the save fix: 13 of 10).
 - Original: the same order, 1 to 10 all spoken, summary 10 of 10.
 Not physically tested yet: how long the gap feels with phone speech, and whether the beep is audible outdoors.
+
+## Physical test findings fixed (11 Dec 2026)
+1. **Rest between sets never ended** (PHYSICAL, owner's phone: single-leg stance, rest between the left and right side
+   stuck on 20 for over a minute). The countdown re-armed a 1 s timer on every render; during rest the camera re-renders
+   the screen about once a second (picture-quality check) and a new `rounds` array each render re-created the callback,
+   so the timer was cleared before it fired. Now timed from a fixed end time (rest-timer.ts, 3 tests), `rounds` is
+   memoised. In the app (INTEGRATION, desktop Chrome, 2 sets of 10 squats, 20 s rest): rest 40.4 -> 60.4 s, both engines.
+2. **Second set never counted on the experimental engine** (found while verifying 1; never reached before, because the
+   rest never ended). The rest was fed to the same tracker as a 20 s frame gap; Defect A's rule then waits for a frame in
+   the rest zone (progress <= 0.15), and the person in the test video only straightens to 0.17-0.23 between squats, so
+   set 2 stayed on 0 (offline replay of the run's own frames: `rearm` true to the end). Now every set ends its tracker
+   and the next set starts a new one, as a new side already did. In the app: experimental and Original both "20 of 20",
+   set 2 counted 1 to 10.
+
+Open (owner decision, engine): the same Defect A rule stalls counting after any real tracking gap of 1 s or more for a
+person whose standing position stays above progress 0.15 (experimental engine only). Not changed; needs criteria frozen
+before any engine change.
+Full check run one task at a time: 40 + 243 + 100 + 85, bench 7, all pass.
