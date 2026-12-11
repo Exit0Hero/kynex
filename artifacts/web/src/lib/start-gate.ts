@@ -26,8 +26,13 @@ export class StartGate {
   }
 
   /** Call every frame. Returns "go" once, on the frame the start signal should play and counting begin. */
-  update(now: number, speaking: boolean, voiceOn: boolean): "go" | null {
-    if (this.stage !== "announcing") return null;
+  /**
+   * `placed` (default true): the person is in place on this frame. The signal never comes while they are out of place
+   * (phone test, 11 Dec 2026: the beep came at the moment the person stepped out and they were back only 10 s later);
+   * it waits, past MAX_MS too, until they are in place again.
+   */
+  update(now: number, speaking: boolean, voiceOn: boolean, placed = true): "go" | null {
+    if (this.stage !== "announcing" || !placed) return null;
     const t = now - this.placedAt;
     const done = voiceOn ? t >= MIN_MS && !speaking : t >= NO_VOICE_MS;
     if (done || t >= MAX_MS) {

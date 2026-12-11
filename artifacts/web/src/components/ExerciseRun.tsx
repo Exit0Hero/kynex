@@ -646,7 +646,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             sayInSet(SWITCH_TEXT[switchPending.current], now, true);
             switchPending.current = null;
           }
-          if (startGate.current.update(now, live.current.voiceOn && isSpeaking(), live.current.voiceOn) === "go") {
+          if (startGate.current.update(now, live.current.voiceOn && isSpeaking(), live.current.voiceOn, s.placed) === "go") {
             // Counting starts from here: anything done before the signal is not part of the set.
             setStart.current = markOf(s);
             acceptedCount.current = 0;

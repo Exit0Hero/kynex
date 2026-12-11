@@ -51,3 +51,14 @@ test("faults of the left-out reps are taken off the fault counts", () => {
   assert.deepEqual(faultCountsAfterStart({ knee: 1 }, [{ faults: ["knee"] }, { faults: ["knee"] }]), {});
   assert.deepEqual(faultCountsAfterStart({ knee: 2 }, []), { knee: 2 });
 });
+
+test("the start signal never comes while the person is out of place; it comes once they are back", () => {
+  // Phone run (squat, 11 Dec 2026): in place at 34.4 s, the line ended about 38 s, out of place 37.9-47.6 s; the old
+  // gate gave "go" at 37.9 s, as the person stepped out.
+  const g = new StartGate();
+  g.placed(34400);
+  const placedAt = (t: number) => !(t >= 37900 && t < 47600);
+  let go: number | null = null;
+  for (let t = 34400; t < 60000 && go === null; t += 33) if (g.update(t, t < 38000, true, placedAt(t)) === "go") go = t;
+  assert.ok(go !== null && go >= 47600 && go < 47700, `go at ${go}`);
+});

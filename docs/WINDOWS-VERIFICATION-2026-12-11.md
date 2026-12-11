@@ -109,3 +109,30 @@ only accepted reps (extra reps on a finished side are left out, their faults tak
 Tests: rep-feedback.test.ts, 102 tests over all 25 exercises of both engine libraries (SIMULATED event sequences).
 In the app (INTEGRATION, desktop Chrome, 2 x 10 squats): both engines 20 of 20, numbers 1-10 twice. No lunge or calf
 video on desktop: physical retest needed. Full check run one task at a time: 40 + 243 + 100 + 188, bench 7.
+
+## Phone session root causes (11 Dec 2026; PHYSICAL replay of the recovered recordings)
+The phone tab's camera diagnostics (4 runs, experimental engine, build 5ed8c5d) were recovered over USB before the page
+was reloaded and are kept locally only (personal movement data; never committed). Replaying them offline (smoother on
+every frame, tracker only inside the recorded counting windows) reproduces the live engine events exactly for squat,
+calf raise and lunge. Movements were counted independently of the engine from landmark trajectories (hip height; heel
+lift where visible). Per missed or suspect repetition:
+- Lunge (12 complete lunges, all attributed to the left leg; landmarks agree: left foot in front, right knee low, the far
+  leg less visible): reps 6-12 were complete on a side that already had its 5 -> rep sound without count (app counter
+  cap, no instruction to switch; fixed 83c7218). 3 further lunges were not counted: 2 by framing (ankles left the bottom
+  of the picture mid-lunge, 24.5 s and 36.9 s, rep dropped at the placement loss; guidance "Step back" came at 40.8 s),
+  1 by the defect A rule after re-placement (30.1 s; the attempt-3 candidate is squat-only). 2 more during repositioning
+  after a 10 s tracking loss (correctly not counted).
+- Calf raise (5 counted, 9 partial, 5 uncertain): body turn about 54 degrees (side-on in 42 % of frames; the exercise
+  needs side-on), lower-leg landmark visibility about 0.5. The ankle-rise measurement was unreliable both ways: 5
+  rejected by the knee corroboration, 6 partials at 2.0-2.7 cm and 3 not held, and 2 accepted with implausible measures
+  (65 cm in 1.1 s; 18.7 cm over 11.9 s). The sounds heard while the count stood still were the "redo" sound of partials
+  and "Not complete" lines, not success sounds. No threshold lowered; open, needs frozen criteria and owner approval.
+- Squat (10 counted): 2 dips before placement or during the instruction (correct); 2 short shallow dips rejected as
+  "movement too quick to be a rep" (whether intended reps is unknown). Defect found: the start signal fired as the person
+  stepped out of place (37.9 s; back at 40.2 s). Fixed: the signal waits until the person is in place.
+- Balance: the recording shows the 20 s rest lasting 91 s (fixed 30d6a3f).
+Engines on the same frames: Original squat 10 / calf 0 full, 10 partial / lunge 9 (all left); experimental and the
+defect A candidate: squat 10 / calf 5, 9, 5 / lunge 12 (all left), identical.
+Replay tests: phone-replay.test.ts (fixture fidelity x3, lunge feedback, start signal; 2 "todo" open defects: lunge after
+re-placement, calf reps accepted without a side-on view). Skipped when the local fixtures are absent.
+Full check run one task at a time: 40 + 243 + 100 + 196 (2 todo), bench 7.
