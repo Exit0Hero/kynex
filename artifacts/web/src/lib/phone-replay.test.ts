@@ -13,6 +13,7 @@ import { gunzipSync } from "node:zlib";
 import { ExerciseTracker, framingFor, getExercise, PoseSmoother, unpackDiagFrame, viewOf } from "@kynex/motion-experimental";
 import { markOf, NO_MARK, repFeedback, setCountOf, acceptedRepsOf, type CountMark } from "./rep-feedback.ts";
 import { holdInProgress, shownHoldSeconds, StartGate } from "./start-gate.ts";
+import { roomIssueOf } from "./step-room.ts";
 
 const DIR = process.env.KYNEX_PHONE_FIXTURES ?? "D:/dev/kynex-fixtures/phone-2026-12-11";
 const FILE = `${DIR}/diag.json.gz`;
@@ -253,6 +254,30 @@ test("L-EV lunge (run 2): the lunge at about 36.9 s is never counted twice or on
   const x = lungeEvidence();
   const m = x.reps.filter((p) => p.type === "rep" && x.sec(p.endMs) >= MISSED_369[0] && x.sec(p.endMs) <= MISSED_369[1]);
   assert.ok(m.length <= 1 && m.every((p) => p.side === "left"));
+});
+
+test("step-room guidance (run 2): if the engine gives it, the app gets it once, before the first lunge, naming the bottom edge", { skip }, (t) => {
+  const r = runs()[2]!;
+  const def = getExercise("forward-lunge")!;
+  const tr = new ExerciseTracker(def, { placement: true, framing: framingFor(def) });
+  const sm = new PoseSmoother();
+  const flips = r.events.filter((e) => e.kind === "counting").map((e) => ({ t: e.t, on: e.value === true }));
+  const on = (t: number) => flips.reduce((o, x) => (x.t <= t ? x.on : o), false);
+  const hints: { at: number; edges: readonly string[] }[] = [];
+  let firstRepStart = Infinity;
+  for (const f of r.frames) {
+    if (!f.pf) continue;
+    const fr = sm.apply(unpackDiagFrame(f.pf));
+    if (!on(fr.t)) continue;
+    const ev = tr.update(fr) as { type: string; rep?: { startMs: number } }[];
+    for (const e of ev) if (e.type === "rep" && e.rep) firstRepStart = Math.min(firstRepStart, e.rep.startMs);
+    const room = roomIssueOf(ev);
+    if (room) hints.push({ at: fr.t, edges: room.edges });
+  }
+  t.diagnostic(`step-room hints: ${hints.map((h) => `${((h.at - r.startedAt) / 1000).toFixed(1)} s ${h.edges.join("+")}`).join(", ") || "none (engine without step-room guidance)"}`);
+  const early = hints.filter((h) => h.at < firstRepStart);
+  assert.ok(early.length <= 1, "at most once during the first set-up");
+  assert.ok(early.every((h) => h.edges.includes("bottom")));
 });
 
 test("OPEN (lunge framing, run 2): the lunge at about 36.9 s (feet below the picture) is counted once, on the left", { skip, todo: "open: feet out of the picture; must not be solved by guessing landmarks" }, () => {

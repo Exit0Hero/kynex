@@ -26,6 +26,7 @@ import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
 import { RestTimer } from "../lib/rest-timer.ts";
 import { acceptedRepsOf, isSuccessSound, markOf, NO_MARK, repFeedback, setCountOf, setTargetOf, SWITCH_TEXT, type CountMark } from "../lib/rep-feedback.ts";
+import { RoomHint, roomIssueOf } from "../lib/step-room.ts";
 import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
 
 type Lang = "en" | "hi";
@@ -220,6 +221,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [viewShow, setViewShow] = useState<"front" | "side" | null>(null);
   const viewShowRef = useRef<"front" | "side" | null>(null);
   const viewSayPending = useRef(false);
+  // Forward lunge (experimental engine): "leave room for the step" set-up guidance, shown and said once per set.
+  const roomHint = useRef(new RoomHint());
   /** The accepted count within the set after the last frame (success feedback only when it rises). */
   const acceptedCount = useRef(0);
   /** Alternating: "switch side" waiting for a free voice, and the side last asked for (said once per episode). */
@@ -282,6 +285,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       acceptedCount.current = 0;
       switchPending.current = null;
       switchAsked.current = null;
+      roomHint.current = new RoomHint();
     },
     [def, holdSeconds],
   );
@@ -560,6 +564,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             tipShownAt.current.set(t, now);
             setTip({ text: t, at: now });
           }
+          // Step-room guidance (lunge candidate): the person is in place but the step would take the feet out of view.
+          const room = framingText ? roomIssueOf(events) : null;
+          if (room && framingText) {
+            roomHint.current.offer(framingText(room as unknown as FramingIssue), now);
+            diagEvent("step-room", room.edges.join("+"));
+          }
+          if (s.status === "active") roomHint.current.clear();
           if (framingText) {
             for (const e of events as { type: string; ok?: boolean; issue?: FramingIssue | null }[]) {
               if ((e.type === "placement" && !e.ok && e.issue) || (e.type === "framing" && e.issue)) diagEvent("framing", `${e.issue!.edges.join("+")}:${e.issue!.missing.join(",")}`);
@@ -652,6 +663,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             viewSayPending.current = false;
             sayInSet(VIEW_HINT_TEXT[vh.show], now, true);
           }
+          const roomSay = roomHint.current.take(live.current.voiceOn && isSpeaking());
+          if (roomSay) sayInSet(roomSay, now, true);
           if (switchPending.current && !(live.current.voiceOn && isSpeaking())) {
             sayInSet(SWITCH_TEXT[switchPending.current], now, true);
             switchPending.current = null;
@@ -854,7 +867,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : placed && seen && levelOk && !notCounting
           ? "ready"
           : "none";
-  const hint = moved ? null : lossLine ? lossLine[lang] : startStage === "announcing" && placed ? START_TEXT.getReady[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
+  const roomLine = phase === "live" ? roomHint.current.shown(performance.now()) : null;
+  const hint = moved ? null : lossLine ? lossLine[lang] : roomLine ? roomLine[lang] : startStage === "announcing" && placed ? START_TEXT.getReady[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
   const sideCount =
     def.kind === "reps" && def.laterality === "alternating" && s
       ? `${lang === "en" ? "L" : "बायाँ"} ${Math.min(perSet, s.reps.fullLeft - setStart.current.left)} · ${lang === "en" ? "R" : "दायाँ"} ${Math.min(perSet, s.reps.fullRight - setStart.current.right)}`
