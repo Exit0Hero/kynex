@@ -6,6 +6,7 @@
  * "todo" tests are confirmed open defects: they run and report, and do not fail the suite until fixed.
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
@@ -16,7 +17,18 @@ import { StartGate } from "./start-gate.ts";
 const DIR = process.env.KYNEX_PHONE_FIXTURES ?? "D:/dev/kynex-fixtures/phone-2026-12-11";
 const FILE = `${DIR}/diag.json.gz`;
 const have = existsSync(FILE);
-const skip = have ? false : `local phone fixtures not found (${FILE})`;
+const skip = have ? false : `NOT RUN: local phone fixtures not found (${FILE}); this is NOT physical regression verification`;
+
+/**
+ * Says, in every run, whether the physical replays actually ran. Without the fixtures it is reported as skipped (never as
+ * passed); with KYNEX_REQUIRE_PHONE_FIXTURES=1 a missing fixture fails the run (use this when claiming physical regression).
+ */
+test("phone fixtures: present and replayed (PHYSICAL replay regression)", { skip: have || process.env.KYNEX_REQUIRE_PHONE_FIXTURES === "1" ? false : skip }, (t) => {
+  assert.ok(have, `required phone fixtures missing: ${FILE}`);
+  const sha = createHash("sha256").update(readFileSync(FILE)).digest("hex");
+  t.diagnostic(`PHONE FIXTURES EXECUTED: ${FILE} sha256 ${sha.slice(0, 16)}, ${runs().length} runs`);
+  assert.equal(runs().length, 4);
+});
 
 type Ev = { kind: string; t: number; value: unknown };
 type Run = { startedAt: number; frames: { pf?: number[] | null }[]; events: Ev[] };

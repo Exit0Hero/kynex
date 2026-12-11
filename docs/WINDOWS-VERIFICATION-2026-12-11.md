@@ -136,3 +136,16 @@ defect A candidate: squat 10 / calf 5, 9, 5 / lunge 12 (all left), identical.
 Replay tests: phone-replay.test.ts (fixture fidelity x3, lunge feedback, start signal; 2 "todo" open defects: lunge after
 re-placement, calf reps accepted without a side-on view). Skipped when the local fixtures are absent.
 Full check run one task at a time: 40 + 243 + 100 + 196 (2 todo), bench 7.
+
+## Defect A attempt 3 integrated for squats (owner approval, 11 Dec 2026)
+Cherry-picked e80c294 (frozen criteria and 520 tests, unchanged) and ed34789 (candidate, independently QA-passed) as
+d54ec70 and 3e50103; only lib/motion-experimental/src/tracker.ts, the frozen test file and CAMERA_ROADMAP.md change. The
+recovery logic applies only to exercises with restAdapt (squat); no other exercise changes (robust_ex identical).
+Re-run on the integrated branch: sprint-a3 520/520; sprint-a + sprint-e4 18/18; research harness run_suite.sh: phone
+replays (E4-1, E4-2) byte-identical to the QA-passed candidate and to the engine before it; the 36 development
+recordings identical counting (compare.ts) and DF2/PH1/TR1/CF1 pass on all 313 reps; squat and eight-exercise robustness
+byte-identical; the owner's 11 Dec phone recordings replay unchanged (phone-replay.test.ts, fixtures executed). Full check
+run one task at a time: 40 + 763 + 100 + 196 (2 todo), bench 7; web build OK; lib/motion unchanged.
+Phone-replay tests now report whether the local fixtures ran ("PHONE FIXTURES EXECUTED ... sha256"); without them every
+test is reported skipped as "NOT RUN ... NOT physical regression verification"; KYNEX_REQUIRE_PHONE_FIXTURES=1 fails a
+run without them.
