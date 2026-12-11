@@ -1,0 +1,49 @@
+# Camera remediation: independent Windows verification (11 Dec 2026)
+
+Imported bundle `kynex-exercise-camera-remediation.bundle` (SHA-256 1f241836…5e2, matches SHA256SUMS), branch
+`fix/exercise-camera-user-experience` at 1f3b112 on baseline 6e9415b. Phase 7 (1f9781e, PR #21) untouched and separate.
+Machine: Windows 11, Node 26, pnpm 10.20.0, Chrome (desktop, headless, GPU), 6 GB RAM.
+
+## Gates
+| Gate | 1f3b112 as delivered | After fixes below |
+|---|---|---|
+| `pnpm check` | Pass when run sequentially (`npm_config_workspace_concurrency=1`). In parallel, api-server crashed for lack of memory (errno 1455 / spawn UNKNOWN / OpenSSL malloc failure): environment, not code | Pass (sequential) |
+| Tests | 40 + 243 + 100 + 58 + bench 7 = 448, 0 fail | 40 + 243 + 100 + 66 + bench 7 = 456, 0 fail |
+| `bench:typecheck` | pass | pass |
+| `lib/motion` vs 6e9415b | unchanged | unchanged |
+
+## In-app runs (INTEGRATION: desktop Chrome, fake camera, development videos; NOT a phone)
+Local throwaway database, fictional test patient, experimental engine unless stated. Scripts: bench/camera/run-exercise.mjs.
+| Check | Input | Result |
+|---|---|---|
+| FIX-05/06/07 screen | front squat | No box; green edge while counting, amber when paused; full screen while counting; one large counter |
+| FIX-03 spirit level | simulated sensor roll +15 / -10 / level | "Turn the phone's top to the right" / "...left" / "Phone level ✓", 1 vibration |
+| FIX-03 phone bump | simulated pitch change 30 deg mid-set | Paused at 6 ("Your phone has moved"), "Good. Carrying on." on return, set completed 10/10 |
+| FIX-08 tracking loss | squat video with 30 s empty picture spliced in | 2 loss lines in the 30 s episode (25 s apart); no reps during absence; counting resumed |
+| FIX-10 standing still | 40 s still frame of a standing person | 0 reps, 0 uncertain |
+| FIX-09 bad-form video | Mendeley dev subject 001 "bad" front | experimental 10/10, original 10/10 (no form fault was raised by either) |
+| Hindi | front squat | full flow and speech in Hindi, 6/6 |
+| Side-on squat (front-view exercise) | side video | 0 counted (correct: needs a front view); before fix: silent; after fix: "Turn to face the phone." |
+
+## Defects found and fixed here (each with tests, verified in the app)
+1. **807eb04 FIX-07: last rep number never spoken.** The set's last number was replaced by the closing line ("Well done.
+   Exercise complete."), already so in baseline 6e9415b. Now "5. Well done. Exercise complete." (closing-line.test.ts).
+2. **4093cac Summary overstated form.** "10 with good form" on a bad-squat video whose faults a front view cannot check.
+   Now "10 with no form problems seen" (new test in camera-ux.test.ts; existing tests unchanged).
+3. **3689b44 Wrong view was silent.** Side-on squat: 20 s amber edge, no words (engine reason flickered, so the debounced
+   view event never fired). New ViewHint: "Turn to face the phone." / "Turn side-on to the phone.", stable, spoken once
+   per episode (view-hint.test.ts, 4 tests).
+
+## Open findings (not changed)
+- **Original engine drops rep numbers** (FIX-07 for patients on the Original engine): counts go through the 6 s in-set
+  voice gap, so on a 10-rep set only 5, 8 and "10. Well done…" were spoken. Exempting counts was deliberately limited to
+  the experimental coach in sprint D and is asserted by voice-gate.test.ts:98. Changing it changes what real patients
+  hear: owner decision.
+- **Experimental: a rep finished while "Begin" is still queued drops early numbers** (heard 3,4,…: 1 outranked, 2
+  replaced). Stale numbers are dropped by design; the video started squatting before "Begin".
+- **Not testable here (no development video):** calf raise (FIX-11/12), single-leg stance (FIX-13), forward lunge
+  (FIX-15), live correction pop-up (FIX-14: no assessable fault in the available videos). Engine-level simulated tests pass.
+- Desktop speech timing is a headless approximation; phone TTS durations differ.
+
+All status remains "implemented, physical testing pending" (handover section 5 checklist), plus the side-on check:
+stand side-on for a squat -> "Turn to face the phone" within about 2 s, said once.
