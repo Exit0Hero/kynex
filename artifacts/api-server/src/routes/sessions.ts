@@ -18,7 +18,7 @@ import {
   StartSessionResponse,
 } from "@kynex/api-zod";
 import { getDb, schema, type ExerciseTarget } from "@kynex/db";
-import { getExercise } from "@kynex/motion";
+import { findExercise } from "@kynex/motion";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { Router, type Request } from "express";
 import { requireRole } from "../auth/sessions.ts";
@@ -139,7 +139,7 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
   const body = SaveSessionExerciseBody.safeParse(req.body);
   if (!body.success) return void res.status(400).json({ error: "The exercise results couldn't be read." });
   const input = body.data;
-  const def = getExercise(input.exerciseSlug);
+  const def = findExercise(input.exerciseSlug);
   const { db } = await getDb();
   const [exercise] = await db.select().from(exercises).where(eq(exercises.slug, input.exerciseSlug));
   if (!def || !exercise) return void res.status(400).json({ error: "Unknown exercise." });

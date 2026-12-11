@@ -652,11 +652,11 @@ export const ListExercisesResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }))
@@ -684,11 +684,11 @@ export const GetExerciseResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }).and(zod.object({
@@ -739,11 +739,11 @@ export const SetExerciseVisibilityResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 })
@@ -832,11 +832,11 @@ export const GetPatientResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -987,11 +987,11 @@ export const GetPlanResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -1080,11 +1080,11 @@ export const SavePlanResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -1200,11 +1200,11 @@ export const GetTodayResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -1421,11 +1421,11 @@ export const GetSessionResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -1923,11 +1923,11 @@ export const FinishSessionResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -2182,11 +2182,11 @@ export const ReviewSessionResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),

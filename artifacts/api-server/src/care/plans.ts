@@ -1,6 +1,6 @@
 import type { SavePlanBody } from "@kynex/api-zod";
 import { getDb, schema } from "@kynex/db";
-import { getExercise } from "@kynex/motion";
+import { findExercise } from "@kynex/motion";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { toSummary } from "../routes/library.ts";
 import { today, weekdayOf } from "./time.ts";
@@ -82,7 +82,7 @@ export async function savePlan(patientId: string, clinicId: string, byUserId: st
 
   const items = input.items.map((i, n) => {
     const row = bySlug.get(i.exerciseSlug);
-    const def = getExercise(i.exerciseSlug);
+    const def = findExercise(i.exerciseSlug);
     if (!row || !def) throw new PlanProblem(`There is no exercise called "${i.exerciseSlug}".`);
     if (row.hidden && !had.has(i.exerciseSlug)) throw new PlanProblem(`${row.exercise.content.name.en} is hidden in this clinic, so it can't be added.`);
     const reps = def.kind === "reps" ? i.reps : null;
@@ -119,7 +119,7 @@ export async function savePlan(patientId: string, clinicId: string, byUserId: st
   });
 
   // What changed, in words.
-  const name = (slug: string) => getExercise(slug)?.name.en ?? slug;
+  const name = (slug: string) => findExercise(slug)?.name.en ?? slug;
   if (!before) return `new plan with ${input.items.map((i) => `${name(i.exerciseSlug)} ${doseText(items[slugs.indexOf(i.exerciseSlug)]!)}`).join(", ")}`;
   const parts: string[] = [];
   const old = new Map(before.items.map((i) => [i.exercise.slug, i]));

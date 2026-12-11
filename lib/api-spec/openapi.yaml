@@ -1577,7 +1577,7 @@ components:
           enum: [neck, shoulder, elbow, spine, hip, knee, ankle, balance, core]
         position:
           type: string
-          enum: [standing, seated, supine, prone, quadruped]
+          enum: [standing, seated, supine, prone, quadruped, side-lying]
         view:
           type: string
           description: How the person stands to the camera.
@@ -1590,8 +1590,8 @@ components:
           enum: [bilateral, unilateral, alternating]
         calibration:
           type: string
-          description: How far the camera's counting is proven for this exercise.
-          enum: [draft, lab-tested, clinician-reviewed]
+          description: How far the camera's counting is proven for this exercise. no-camera = shown by video, counted by tapping.
+          enum: [draft, lab-tested, clinician-reviewed, no-camera]
         videoStatus:
           type: string
           enum: [none, draft, approved]

@@ -14,7 +14,7 @@ import {
   type Me,
   type PlanItem,
 } from "@kynex/api-client-react";
-import { getExercise } from "@kynex/motion";
+import { findExercise, getExercise, getVideoExercise } from "@kynex/motion";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
@@ -122,7 +122,7 @@ interface Tally {
 }
 
 function tallyOf(item: PlanItem, out: RunOutput): Tally {
-  const def = getExercise(item.exercise.slug);
+  const def = findExercise(item.exercise.slug);
   const r = out.result;
   const isReps = def?.kind === "reps";
   // Left-then-right exercises are done once per side. Alternating ones count both sides' reps with the camera
@@ -165,6 +165,8 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
   /** Called inside a tap, so the phone allows sound and the level sensor during the exercise that follows. */
   const openCamera = (index: number) => {
     unlockSounds();
+    // An exercise shown by video: no camera; watch and count by tapping.
+    if (getVideoExercise(items[index]!.exercise.slug)) return setStep({ kind: "run", index, mode: "manual" });
     // iPhones only share the motion sensor (for the phone level check) when asked inside a tap.
     askMotionPermission();
     const def = getExercise(items[index]!.exercise.slug);
@@ -304,7 +306,7 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
   /* ---------------------------------------------------------- one exercise */
   if (step.kind === "run" || step.kind === "feeling") {
     const item = items[step.index]!;
-    const def = getExercise(item.exercise.slug);
+    const def = findExercise(item.exercise.slug);
     if (!def) return <Flow lang={lang}>Unknown exercise.</Flow>;
     if (step.kind === "run") {
       return (

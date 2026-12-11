@@ -6,6 +6,7 @@ import { exerciseAction, fill, inExercise, look, scrollPage, setSlider, tap, typ
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { TalkAudio } from "../../lib/talk/audio.ts";
+import { videoTalking } from "../../lib/media.ts";
 import { isSpeaking, stopSpeaking } from "../../lib/voice.ts";
 
 /**
@@ -274,7 +275,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         const opened = await AssistantLine.open(lang, name, {
           onAudio: (b) => {
             // Kynex never talks over a recorded exercise line.
-            if (!isSpeaking()) a.play(b);
+            if (!isSpeaking() && !videoTalking()) a.play(b);
           },
           onInterrupted: () => a.hush(),
           onHeard: (text) => {
@@ -316,7 +317,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         a.onMicAudio = (b) => line.current?.sendMic(b);
         // While a recorded exercise line plays, the microphone is held back so Kynex does not answer itself.
         timers.current.tick = setInterval(() => {
-          const busy = isSpeaking();
+          const busy = isSpeaking() || videoTalking();
           if (busy) audio.current?.hush();
           if (audio.current) audio.current.muted = busy;
         }, 150);

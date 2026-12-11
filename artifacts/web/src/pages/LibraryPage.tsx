@@ -102,7 +102,7 @@ function ExerciseCard({ exercise: e, lang }: { exercise: ExerciseSummary; lang: 
       <div className="mt-auto flex flex-wrap gap-1.5 pt-1 text-xs">
         <Tag>{regionLabel(e.region, lang)}</Tag>
         <Tag>{label(POSITION_LABELS, e.position, lang)}</Tag>
-        <Tag>{label(VIEW_LABELS, e.view, lang)}</Tag>
+        <Tag>{e.calibration === "no-camera" ? (lang === "en" ? "Video" : "वीडियो") : label(VIEW_LABELS, e.view, lang)}</Tag>
       </div>
     </Link>
   );

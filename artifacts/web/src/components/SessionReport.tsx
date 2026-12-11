@@ -1,5 +1,5 @@
 import { getGetMotionTrackQueryKey, useGetMotionTrack, type ReportExercise, type SessionReport } from "@kynex/api-client-react";
-import { getExercise, SKELETON, type Side } from "@kynex/motion";
+import { findExercise, getExercise, SKELETON, type Side } from "@kynex/motion";
 import { consistencyOf } from "@kynex/motion-experimental";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ok } from "../lib/api.ts";
@@ -164,7 +164,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
   const track = useMemo(() => (raw ? decodeTrack(raw) : null), [raw]);
   const marks = useMemo(() => marksOf(e, lang), [e, lang]);
   const problems = marks.map((m, i) => ({ m, i })).filter(({ m }) => m.tone === "problem");
-  const def = getExercise(e.exercise.slug);
+  const def = findExercise(e.exercise.slug);
   const lowerIsBetter = e.target.goal !== null && e.target.rest !== null && e.target.goal < e.target.rest;
   const improved = e.best !== null && e.previousBest !== null ? (lowerIsBetter ? e.best < e.previousBest : e.best > e.previousBest) : null;
   // Plan per side: one-side exercises prescribed "both" do every set on the left, then the right.

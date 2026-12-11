@@ -1,5 +1,5 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
-import { getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import { getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
@@ -12,6 +12,7 @@ import { NIco } from "./next/NIco.tsx";
 import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { exercisePicture } from "../lib/pictures.ts";
+import { ExerciseVideo } from "./ExerciseVideo.tsx";
 import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
@@ -34,7 +35,8 @@ export interface RunOutput {
 }
 
 interface Props {
-  def: ExerciseDefinition;
+  /** An exercise shown by video is only ever run in manual mode. */
+  def: ExerciseDefinition | VideoExercise;
   item: PlanItem;
   mode: "camera" | "manual";
   facing: "user" | "environment";
@@ -51,7 +53,7 @@ interface Props {
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
-function roundsOf(def: ExerciseDefinition, item: PlanItem): (Side | undefined)[] {
+function roundsOf(def: Pick<ExerciseDefinition, "laterality">, item: PlanItem): (Side | undefined)[] {
   if (def.laterality !== "unilateral") return [undefined];
   return item.side === "both" ? ["left", "right"] : [item.side];
 }
@@ -84,12 +86,14 @@ function steppingTestSwitch(): boolean {
 }
 
 export function ExerciseRun(props: Props) {
-  return props.mode === "camera" ? <CameraRun {...props} /> : <ManualRun {...props} />;
+  return props.mode === "camera" ? <CameraRun {...props} def={props.def as ExerciseDefinition} /> : <ManualRun {...props} />;
 }
+
+type CameraProps = Omit<Props, "def"> & { def: ExerciseDefinition };
 
 /* ================================================================ camera */
 
-function CameraRun(props: Props) {
+function CameraRun(props: CameraProps) {
   const engine = useMotionEngine();
   if (!engine) return <div className="fixed inset-0 grid place-items-center bg-black text-white/80" role="status">{props.lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</div>;
   // The chosen engine's own definition of this exercise (the experimental engine may measure it differently).
@@ -97,7 +101,7 @@ function CameraRun(props: Props) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, encourage = false, engine }: Props & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, encourage = false, engine }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -1013,7 +1017,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 
 /* ================================================================ manual */
 
-/** Counting by tapping (or a timer for holds), when the camera isn't used. */
+/** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
 function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
@@ -1028,6 +1032,10 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
   const started = useRef(Date.now());
   const say = (t: { en: string; hi: string } | string) => voiceOn && speak(t, lang);
   const side = rounds[Math.floor((setNo - 1) / item.sets)];
+  const video = !!getVideoExercise(def.id);
+  // Once counting starts, the video carries on without its voice so the count can be heard.
+  const [counting, setCounting] = useState(false);
+  const bigButton = video ? "size-32 lg:size-44" : "size-44";
 
   const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) =>
     onFinish({
@@ -1095,7 +1103,13 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
 
   return (
     <main className="fixed inset-0 z-20 flex flex-col screen-dark">
-      <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
+      <div className={video ? "flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:items-center lg:justify-center lg:gap-6 lg:px-8" : "contents"}>
+      {video && (
+        <div className="w-full shrink-0 px-3 pt-3 lg:max-w-[820px] lg:flex-1 lg:p-0">
+          <ExerciseVideo exerciseId={def.id} lang={lang} autoPlay quiet={counting} />
+        </div>
+      )}
+      <div className={`flex flex-1 flex-col items-center justify-center text-center ${video ? "gap-3 p-4 lg:w-[300px] lg:flex-none" : "gap-6 p-6"}`}>
         <p className="text-white/80">{def.name[lang]}</p>
         <div className="flex flex-wrap justify-center gap-1.5">
           {side && <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-brand-900">{SIDE_LABEL[side][lang]}</span>}
@@ -1123,6 +1137,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
               type="button"
               onClick={() => {
                 const c = count + 1;
+                setCounting(true);
                 setCount(c);
                 setReps((r) => r + 1);
                 if (voiceOn) {
@@ -1133,7 +1148,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
                 }
                 if (c >= perSet) setComplete(reps + 1, holds);
               }}
-              className="size-44 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95"
+              className={`${bigButton} shrink-0 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95`}
             >
               +1
             </button>
@@ -1145,14 +1160,16 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
           <button
             type="button"
             onClick={() => {
+              setCounting(true);
               setHoldLeft(holdSeconds);
               say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
             }}
-            className="size-44 rounded-full bg-accent-500 text-2xl font-bold shadow-lg"
+            className={`${bigButton} shrink-0 rounded-full bg-accent-500 text-2xl font-bold shadow-lg`}
           >
             {lang === "en" ? `Start ${holdSeconds} s hold` : `${holdSeconds} सेकंड शुरू`}
           </button>
         )}
+      </div>
       </div>
       <div className="flex items-center justify-between gap-3 p-4">
         <button type="button" onClick={() => setVoiceOn(!voiceOn)} className="rounded-2xl bg-white/[.08] border border-white/10 px-4 py-3 text-sm font-medium">
