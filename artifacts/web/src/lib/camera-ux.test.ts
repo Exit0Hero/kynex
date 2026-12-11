@@ -226,3 +226,15 @@ test("Summary: completed reps include form deviations (by rep number), partial a
   assert.doesNotMatch(en, /%|accuracy|score/i, "no invented clinical percentage");
   assert.ok(summaryLines(s, "reps", "hi").length === summaryLines(s, "reps", "en").length, "Hindi has every line");
 });
+
+test("Summary: reps without a fault are reported as 'no form problems seen', never as 'good form' (checks may not have been possible)", () => {
+  const s = summarise({
+    kind: "reps", target: 5, uncertain: 0, holds: [], trackingLosses: 0, lostSeconds: 0, visibleRatio: 1,
+    faultText: (id) => id,
+    reps: Array.from({ length: 5 }, () => ({ full: true, faults: [], side: null })),
+  });
+  const en = summaryLines(s, "reps", "en").join(" | ");
+  assert.match(en, /5 with no form problems seen/);
+  assert.doesNotMatch(en, /good form/i);
+  assert.doesNotMatch(summaryLines(s, "reps", "hi").join(" | "), /सही तरीके से/);
+});

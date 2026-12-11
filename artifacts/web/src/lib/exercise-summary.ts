@@ -85,7 +85,9 @@ export function summaryLines(s: ExerciseSummary, kind: SummaryInput["kind"], lan
   const out: string[] = [];
   if (kind === "reps") {
     out.push(en ? `${s.completed} of ${s.target} reps completed` : `${s.target} में से ${s.completed} रेप पूरे`);
-    if (s.completed) out.push(en ? `${s.acceptable} with good form` : `${s.acceptable} सही तरीके से`);
+    // Windows Chrome test (11 Dec 2026): "with good form" overstated what was measured. A rep without a fault may have had
+    // checks the camera could not make (not assessable from this view), so the line says what was observed.
+    if (s.completed) out.push(en ? `${s.acceptable} with no form problems seen` : `${s.acceptable} में फ़ॉर्म की कोई समस्या नहीं दिखी`);
     for (const d of s.deviations.slice(0, 4)) out.push(en ? `Rep ${d.rep}: ${d.what.join(", ")}` : `रेप ${d.rep}: ${d.what.join(", ")}`);
     if (s.deviations.length > 4) out.push(en ? `…and ${s.deviations.length - 4} more reps with a form note` : `…और ${s.deviations.length - 4} रेप पर फ़ॉर्म नोट`);
     if (s.partial) out.push(en ? `${s.partial} partial (not the full range)` : `${s.partial} अधूरे (पूरी सीमा नहीं)`);
