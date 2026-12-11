@@ -1475,3 +1475,9 @@ Evaluation record (written before Agent D's evaluation): criteria version = this
 failed without it). Candidate = branch candidate/defect-e4 commit 5a8face (patch scratch-p2/final/defectE_attempt4.patch),
 baseline = 097fa9a. Decision rule (owner, 8 Dec): verified -> integrate, squat-only, status "replay-verified, awaiting
 physical confirmation"; failed -> revert and close defect E until genuinely new evidence. No further E engineering either way.
+Result (11 Dec 2026): independent QA (Agent D) PASS E4-1..E4-8 on candidate 5a8face against baseline 097fa9a; verdict
+scratch-p2/qa/e4-5a8face/verdict.txt. The first full-check run crashed for lack of memory (exit 134; same crash on the
+baseline's api-server tests); the same check run sequentially passed (40/169/99/14, build OK). Criteria unchanged.
+Integrated into fix/mobile-camera-foundation (squat only, RepRule.trackedCycle). Status: **replay-verified, awaiting
+physical confirmation** (one physical item: a squat set where the person walks out and back in; the walk-out must not
+count a rep). Defect E is closed for engineering: no further attempts without genuinely new evidence.
