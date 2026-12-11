@@ -142,7 +142,7 @@ test("D-FB-1: losing placement clears a waiting technique line and says the spec
   c.hear([{ type: "placement", ok: false, issue: feetOut }], 300, () => 0);
   const said = c.take(400, false)!.text.en;
   assert.match(said, /can't see your feet/);
-  assert.doesNotMatch(said, /Not complete|Step back into the box/);
+  assert.doesNotMatch(said, /Not complete|Step back into the box|Get into position/);
   assert.equal(c.take(500, false), null, "the technique line is gone, not just delayed");
 });
 

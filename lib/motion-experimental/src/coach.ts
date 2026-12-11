@@ -14,7 +14,7 @@
  *   quiet so the patient can adjust.
  * - Nothing is ever cut off: a new line waits until the current one has finished.
  * - Only one line waits at a time. A more important line replaces a less important one.
- *   Order: milestone (set done, begin) > count > setup (step back into the box).
+ *   Order: milestone (set done, begin) > count > setup (get back into position).
  * - Setup reminders: at most one every 10 s.
  * - A number is only announced once (alternating exercises count a rep when both sides are done).
  * - D-FB-1 (experimental, 7 Dec 2026): framing and tracking-loss guidance (`framing`) comes before technique feedback.
@@ -218,7 +218,7 @@ export class VoiceCoach {
           if (e.ok) {
             this.framingRestored("placement");
             this.offer("milestone", t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।"), now);
-          } else this.framing(e.issue ? framingText(e.issue) : t("Step back into the box.", "बॉक्स में वापस आइए।"), now, "placement");
+          } else this.framing(e.issue ? framingText(e.issue) : t("Get into position.", "अपनी स्थिति में आइए।"), now, "placement");
           break;
         case "framing":
           // The reason changed while waiting to be placed (fix 2.2): say the new one.

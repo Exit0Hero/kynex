@@ -168,14 +168,9 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
     // iPhones only share the motion sensor (for the phone level check) when asked inside a tap.
     askMotionPermission();
     const def = getExercise(items[index]!.exercise.slug);
-    // The care note is not on screen, so it is said once here, in the same line.
+    // The care note is not on screen, so it is said once here. The camera screen then says "Get into position".
     const care = def?.precautions.length ? def.precautions : null;
-    say(
-      W(
-        `Starting the camera. Get inside the box.${care ? ` Take care. ${care.map((p) => p.en).join(" ")}` : ""}`,
-        `कैमरा शुरू हो रहा है। बॉक्स के अंदर आइए।${care ? ` सावधानी। ${care.map((p) => p.hi).join(" ")}` : ""}`,
-      ),
-    );
+    if (care) say(W(`Take care. ${care.map((p) => p.en).join(" ")}`, `सावधानी। ${care.map((p) => p.hi).join(" ")}`));
     setStep({ kind: "run", index, mode: "camera" });
   };
 

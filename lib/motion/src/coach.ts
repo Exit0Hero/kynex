@@ -13,7 +13,7 @@
  *   quiet so the patient can adjust.
  * - Other lines are never cut off by each other: a new line waits until the current one has finished.
  * - Only one line waits at a time. A more important line replaces a less important one.
- *   Order: milestone (set done, begin) > count > setup (step back into the box).
+ *   Order: milestone (set done, begin) > count > setup (get back into position).
  * - Setup reminders: at most one every 10 s.
  * - A number is only announced once (alternating exercises count a rep when both sides are done).
  */
@@ -140,7 +140,7 @@ export class VoiceCoach {
         case "placement":
           this.offer(
             e.ok ? "milestone" : "setup",
-            e.ok ? t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।") : t("Step back into the box.", "बॉक्स में वापस आइए।"),
+            e.ok ? t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।") : t("Get into position.", "अपनी स्थिति में आइए।"),
             now,
           );
           break;

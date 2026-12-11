@@ -118,9 +118,9 @@ export function framingText(issue: FramingIssue): LocalisedText {
     return t(`Your ${en} are cut off at the top. Step back, or put the phone a little higher.`, `आपके ${hi} ऊपर से कट रहे हैं। थोड़ा पीछे जाइए, या फ़ोन थोड़ा ऊँचा रखिए।`);
   if (issue.view === "front")
     return has("left")
-      ? t("Move a little to your left, into the middle of the box.", "थोड़ा अपनी बाईं ओर जाइए, बॉक्स के बीच में।")
-      : t("Move a little to your right, into the middle of the box.", "थोड़ा अपनी दाईं ओर जाइए, बॉक्स के बीच में।");
-  return t("Move into the middle of the box.", "बॉक्स के बीच में आइए।");
+      ? t("Move a little to your left.", "थोड़ा अपनी बाईं ओर जाइए।")
+      : t("Move a little to your right.", "थोड़ा अपनी दाईं ओर जाइए।");
+  return t("Move into the middle of the picture.", "तस्वीर के बीच में आइए।");
 }
 
 /**
@@ -128,24 +128,24 @@ export function framingText(issue: FramingIssue): LocalisedText {
  * upright exercises; experimental only, QI Spine sign-off pending). Floor exercises keep the whole body.
  */
 export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
-  if (def.position !== "standing" && def.position !== "seated") return t("Whole body in the box", "पूरा शरीर बॉक्स में");
-  if (framing === "upper") return t("Shoulders and hips in the box", "कंधे और कूल्हे बॉक्स में");
+  if (def.position !== "standing" && def.position !== "seated") return t("Whole body in view", "पूरा शरीर कैमरे में");
+  if (framing === "upper") return t("Shoulders and hips in view", "कंधे और कूल्हे कैमरे में");
   return def.position === "seated"
-    ? t("Shoulders to knees in the box", "कंधों से घुटनों तक बॉक्स में")
-    : t("Shoulders to feet in the box", "कंधों से पैरों तक बॉक्स में");
+    ? t("Shoulders to knees in view", "कंधों से घुटनों तक कैमरे में")
+    : t("Shoulders to feet in view", "कंधों से पैरों तक कैमरे में");
 }
 
 /** D-FB-2: the "Remember" line about where to stand, matching framingLabel. */
 export function framingInstruction(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
-  const end = t(" Counting starts when the box turns green.", " बॉक्स हरा होने पर गिनती शुरू होगी।");
+  const end = t(" Counting starts when the edge of the screen turns green.", " स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।");
   if (def.position !== "standing" && def.position !== "seated")
-    return t(`Lie fully inside the box on the screen, head to feet.${end.en}`, `स्क्रीन पर बने बॉक्स के अंदर पूरे लेटिए, सिर से पैर तक।${end.hi}`);
+    return t(`Lie where the camera sees all of you, head to feet.${end.en}`, `ऐसे लेटिए कि आप कैमरे में पूरे दिखें, सिर से पैर तक।${end.hi}`);
   const verb = def.position === "seated" ? t("Sit", "बैठिए") : t("Stand", "खड़े होइए");
   const parts =
     framing === "upper"
-      ? t("so your shoulders and hips are in it", "ताकि आपके कंधे और कूल्हे उसमें दिखें")
+      ? t("so it sees your shoulders and hips", "ताकि आपके कंधे और कूल्हे कैमरे में दिखें")
       : def.position === "seated"
-        ? t("so your shoulders to your knees are in it", "ताकि कंधों से घुटनों तक आप उसमें दिखें")
-        : t("so your shoulders to your feet are in it", "ताकि कंधों से पैरों तक आप उसमें दिखें");
+        ? t("so it sees you from your shoulders to your knees", "ताकि कंधों से घुटनों तक आप कैमरे में दिखें")
+        : t("so it sees you from your shoulders to your feet", "ताकि कंधों से पैरों तक आप कैमरे में दिखें");
   return t(`${verb.en} in front of the phone ${parts.en}.${end.en}`, `फ़ोन के सामने ${verb.hi}, ${parts.hi}।${end.hi}`);
 }

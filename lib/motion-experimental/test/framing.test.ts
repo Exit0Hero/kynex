@@ -122,13 +122,13 @@ test("G7: guidance names the part and the way to move, in English and Hindi", ()
   // Image left is the person's right when facing the camera.
   assert.match(text(move(f, -0.55, 0)).en, /to your left/);
   assert.match(text(move(f, 0.55, 0)).en, /to your right/);
-  assert.match(text(move(f, -0.55, 0), "side").en, /middle of the box/);
+  assert.match(text(move(f, -0.55, 0), "side").en, /middle of the picture/);
   const close: PoseFrame = { ...f, image: f.image.map((p) => ({ ...p, y: 0.5 + (p.y - 0.5) * 3.5 })) };
   assert.match(text(close).en, /too close/);
   for (const g of [move(f, 0, 0.2), move(f, 0, -0.42), move(f, -0.55, 0), close]) {
     const t = text(g);
     assert.ok(t.hi.length > 10 && /[ऀ-ॿ]/.test(t.hi), "Hindi text");
-    assert.ok(!/box: counting is paused|Step back into the box/.test(t.en), "not the generic line");
+    assert.ok(!/box: counting is paused|Step back into the box|Get into position/.test(t.en), "not the generic line");
   }
 });
 
@@ -156,8 +156,8 @@ test("G2: presence reaches framing through the PoseSmoother (side-on crop is see
 
 test("D-FB-2: set-up wording names the counting landmarks, not the whole body, for upright exercises", async () => {
   const { framingLabel, framingInstruction } = await import("../src/framing.ts");
-  assert.equal(framingLabel(squat, "full").en, "Shoulders to feet in the box");
-  assert.equal(framingLabel(getExercise("shoulder-abduction")!, "upper").en, "Shoulders and hips in the box");
+  assert.equal(framingLabel(squat, "full").en, "Shoulders to feet in view");
+  assert.equal(framingLabel(getExercise("shoulder-abduction")!, "upper").en, "Shoulders and hips in view");
   for (const id of ["squat", "shoulder-abduction", "shoulder-flexion"]) {
     const def = getExercise(id)!;
     const f = id === "squat" ? "full" : "upper";
@@ -165,5 +165,5 @@ test("D-FB-2: set-up wording names the counting landmarks, not the whole body, f
     assert.ok(/[ऀ-ॿ]/.test(framingLabel(def, f).hi) && /[ऀ-ॿ]/.test(framingInstruction(def, f).hi), `${id} Hindi`);
   }
   const bridge = getExercise("glute-bridge")!;
-  assert.equal(framingLabel(bridge, "full").en, "Whole body in the box", "floor exercises keep head to feet");
+  assert.equal(framingLabel(bridge, "full").en, "Whole body in view", "floor exercises keep head to feet");
 });

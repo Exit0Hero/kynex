@@ -1,10 +1,10 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
-import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import { getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
-import { drawPose, useCamera } from "../lib/pose.ts";
+import { drawPose, fillsScreen, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
@@ -150,7 +150,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const formFixOn = useRef(false);
   const [formFix, setFormFix] = useState<{ rule: FaultRule; joints: number[]; frames: ReplayFrame[]; full: boolean } | null>(null);
   const tipShownAt = useRef(new Map<string, number>());
-  const everPlacedRef = useRef(false);
   const diagCounting = useRef(false);
   // Phone level check: counting waits until the phone stands upright, and pauses if it moves later.
   const tilt = useTilt();
@@ -405,8 +404,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (!video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
-      let snapshotForFrame: TrackerSnapshot | null = null;
-      let snapshotTracker: typeof tracker.current = null;
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
         setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
@@ -439,10 +436,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         }
         if (tr && counting) {
           const events = tr.update(frame);
-          // Snapshot is a derived read of the tracker, not a live mutable object. Reuse it for this frame.
+          // Snapshot is a derived read of the tracker, not a live mutable object.
           const s = tr.snapshot();
-          snapshotForFrame = s;
-          snapshotTracker = tr;
           const inSet = () => countOf(def, s) - setStart.current;
           // Fix 2.2 + D-FB-1 (experimental engine only): the coach says what is out of frame and which way to move, before
           // any technique line (RoutedCoach.hear). Recorded here for the diagnostics.
@@ -501,7 +496,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             const x = e as unknown as { type: string; rep?: { index: number; side: string | null; startMs: number; endMs: number; analysis?: object } };
             if ((x.type === "rep" || x.type === "partial") && x.rep?.analysis) diagEvent("rep-analysis", { index: x.rep.index, side: x.rep.side, start: x.rep.startMs, end: x.rep.endMs, ...x.rep.analysis });
             if (x.type === "wrong-side") diagEvent("wrong-side", x);
-            if (e.type === "placement") everPlacedRef.current ||= e.ok;
             if (e.type === "placement" && e.ok) setEverPlaced(true);
             // On screen: the same one line the voice says after a rep, never tips during it.
             let text: string | null = null;
@@ -550,7 +544,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       if (canvas.current) {
-        const placed = (snapshotTracker === tracker.current && snapshotForFrame ? snapshotForFrame.placed : tracker.current?.snapshot().placed) ?? false;
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         drawPose(canvas.current, video, display ?? frame, {
           mirror: facing === "user",
@@ -558,7 +551,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           state,
           raw,
           observedOnly: routed,
-          box: { rect: boxFor(def.position), state: placed ? "in" : everPlacedRef.current ? "out" : "wait" },
+          fill: fillsScreen(canvas.current.clientWidth, canvas.current.clientHeight, video.videoWidth, video.videoHeight),
         });
       }
     },
@@ -568,6 +561,26 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   );
   const camera = useCamera(onFrame, engine);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
+
+  // Fill or whole picture: follows the screen being turned or resized, and the camera starting.
+  const stage = useRef<HTMLDivElement | null>(null);
+  const [fill, setFill] = useState(false);
+  useEffect(() => {
+    const el = stage.current;
+    const video = camera.videoRef.current;
+    if (!el || !video) return;
+    const update = () => setFill(fillsScreen(el.clientWidth, el.clientHeight, video.videoWidth, video.videoHeight));
+    update();
+    const sizes = new ResizeObserver(update);
+    sizes.observe(el);
+    video.addEventListener("loadedmetadata", update);
+    video.addEventListener("resize", update);
+    return () => {
+      sizes.disconnect();
+      video.removeEventListener("loadedmetadata", update);
+      video.removeEventListener("resize", update);
+    };
+  }, [camera.videoRef]);
 
   // Start: camera on, recording, first set.
   useEffect(() => {
@@ -757,9 +770,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           }}
         />
       )}
-      {/* The camera fills the screen. One bar on top; fog on the edges (red until in place, then green). */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
+      {/* The camera fills an upright screen; otherwise the whole picture shows with blurred sides.
+          One bar on top; fog on the edges (red until in place, then green). */}
+      <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden">
+        {running && !fill && <SideBlur video={camera.videoRef} mirror={facing === "user"} />}
+        <video ref={camera.videoRef} className={`absolute inset-0 size-full ${fill ? "object-cover" : "object-contain"} ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
         {running && phase === "live" && <div className={`nx-fog ${ready && !level.moved ? "beat" : ""}`} aria-hidden />}
         <div className={`nx-sbar ${ready ? "ok" : ""}`}>
@@ -866,6 +881,28 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       </div>
     </main>
   );
+}
+
+/**
+ * The space beside a whole camera picture: the same picture, very small, stretched and blurred.
+ * Redrawn a few times a second so it costs next to nothing beside the tracking.
+ */
+function SideBlur({ video, mirror }: { video: { current: HTMLVideoElement | null }; mirror: boolean }) {
+  const small = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const draw = () => {
+      const v = video.current;
+      const c = small.current;
+      if (!v || !c || !v.videoWidth) return;
+      c.width = 48;
+      c.height = Math.round((48 * v.videoHeight) / v.videoWidth);
+      c.getContext("2d")?.drawImage(v, 0, 0, c.width, c.height);
+    };
+    draw();
+    const id = setInterval(draw, 150);
+    return () => clearInterval(id);
+  }, [video]);
+  return <canvas ref={small} aria-hidden className="absolute inset-0 size-full object-cover blur-2xl brightness-75" style={{ transform: `scale(${mirror ? -1.15 : 1.15}, 1.15)` }} />;
 }
 
 type Corner = "tl" | "tr" | "bl" | "br";
