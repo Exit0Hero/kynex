@@ -1475,3 +1475,59 @@ Evaluation record (written before Agent D's evaluation): criteria version = this
 failed without it). Candidate = branch candidate/defect-e4 commit 5a8face (patch scratch-p2/final/defectE_attempt4.patch),
 baseline = 097fa9a. Decision rule (owner, 8 Dec): verified -> integrate, squat-only, status "replay-verified, awaiting
 physical confirmation"; failed -> revert and close defect E until genuinely new evidence. No further E engineering either way.
+
+### Defect A, attempt 3 (owner authorised 11 Dec 2026): tracking recovery; frozen criteria (before implementation)
+Problem (found on 11 Dec 2026, recorded video sq_001 in the app, then reproduced offline from the run's own model frames):
+after a tracking gap (TRACKING_GAP_MS) or a re-placement, a rep may start only after a frame in the rest zone (progress
+<= exit + learned resting value). The resting value is learned only from 1 s of steady standing, so a person whose
+resting value was learned straight (progress 0) and who then returns only part-way between continuous reps (0.17-0.23 in
+the video) is never counted again after any interruption. In the app the set-2-after-rest case was removed separately
+(a new tracker per set, 30d6a3f); real interruptions mid-set remain.
+Owner's requirement: no patient must need full knee extension to resume; patient-relative recovery from reliably
+observed pre-interruption posture, movement stability and exercise-specific starting conditions; the first pose after
+return is never accepted automatically.
+Frozen tests: `lib/motion-experimental/test/sprint-a3.test.ts` (520 tests: 15 and 30 fps, plain tracker and the app's
+options; five synthetic people: straight, steadyBent, drift, restricted, restrictedDrift). On the engine before attempt 3:
+464 pass, 56 fail (drift and restrictedDrift: resume after 1-60 s gaps, and the glitchy return), i.e. the defect.
+| # | Owner criterion | Evidence |
+|---|---|---|
+| A3-1 | Walking out of view counts no rep | sprint-a3 A3-1/2, SIMULATED |
+| A3-2 | Walking back into view counts no rep | sprint-a3 A3-1/2, SIMULATED |
+| A3-3 | A rep interrupted by tracking loss (>= TRACKING_GAP_MS) is not completed, every phase | A3-3/12, sprint-a A4, SIMULATED |
+| A3-4 | Standing with slightly bent knees can resume | A3-4/5/6/8 steadyBent, drift; RECORDED VIDEO replay below |
+| A3-5 | Restricted knee extension is not permanently blocked | A3-4/5/6/8 restricted, restrictedDrift |
+| A3-6 | Genuine later reps count exactly | A3-3/12, A3-4/5/6/8 exact totals |
+| A3-7 | Brief occlusion (300, 700 ms) creates no duplicates; a 700 ms gap inside a rep still counts it (E2E1) | A3-7 |
+| A3-8 | Long interruptions (5, 20, 60 s) recover safely | A3-4/5/6/8 |
+| A3-9 | Stationary jitter with interruptions gives 0 reps | A3-9 |
+| A3-10 | No Defect E regression | sprint-e4.test.ts unchanged and passing; the E4-1/E4-2 phone replays and E4-3 recordings identical |
+| A3-11 | Existing tracking-safety rules stay effective | every existing test unchanged and passing (sprint-a A4, CF1, L3, movement, stepping, reliability, ...) |
+| A3-12 | Several interruption lengths and movement phases | A3-3/12 (1-10 s x descending/bottom/ascending), A3-4 (1-60 s) |
+| A3-13 | A different person entering does not continue the previous person's cycle | A3-13 |
+| A3-14 | No invented movement while unobserved (no event in a gap, no counted rep across one) | A3-14 |
+| A3-0 | The first pose after return is not accepted automatically (glitch frames then standing: no extra rep) | A3-0 |
+| A3-C | Controls: every synthetic person counts correctly without interruption (before and after) | A3-C |
+| A3-R | Recorded-video replay (sq_001 app run, 2 x 10 squats, the 20 s rest fed to one tracker as a gap): set 2 counts 10 (before: 0) | RECORDED VIDEO replay |
+| A3-Q | Full check (run one task at a time) passes; lib/motion/ (Original) unchanged; independent QA confirms all rows before integration | tests, QA |
+Scope: lib/motion-experimental only, branch dev/defect-a-recovery, not merged into the remediation or Phase 7 branches
+until QA passes and the owner accepts. No new clinical threshold; no test changed to pass. If any criterion fails:
+keep the patch, revert, report.
+
+### Defect A, attempt 3: candidate results (criteria and sprint-a3.test.ts as frozen in e80c294, none changed)
+Design (tracker.ts only; generic code, active only for exercises with RepRule.restAdapt, i.e. where a resting posture may
+sit short of the nominal rest; others unchanged): (1) the person's own return level = the rest-side turning point of
+their last completed rep (recorded when the continuous-rep rule closes a rep, or (2) below), or the rest zone if higher,
+plus REST_STEADY units, capped at the restAdapt band in which the continuous-rep rule already accepts a top. (2) At a
+tracking gap (frame gap or trackedCycle), a rep whose whole cycle was seen before the gap (peak >= partial, back at the
+return level, settled there: already within LIVE_RISE of that level LIVE_PEAK_MS before the last frame seen) is closed
+at the time it got back; anything else is dropped as before. (3) After a gap or re-placement, besides a rest-zone frame,
+holding still (within REST_STEADY units) at the return level for LIVE_PEAK_MS on frames after the gap re-arms; a single
+first pose never does. Constants: none new. Reused: REST_STEADY (8 units, "same resting position"), LIVE_PEAK_MS
+(200 ms) and LIVE_RISE (0.02, "the movement stopped"), restAdapt band (existing top limit). No clinical threshold.
+Results (candidate on dev/defect-a-recovery):
+| # | Result | Evidence |
+|---|---|---|
+| A3-0..A3-9, A3-12..A3-14, A3-C | sprint-a3.test.ts 520/520 (before 464/520) | SIMULATED |
+| A3-10 (tests), A3-11 | every other engine test file unchanged and passing (sprint-a 8/8, sprint-e4 10/10, movement 21/21 incl. CF1, tracker 28/28, stepping, reliability, ... 243 tests); typecheck clean | SIMULATED |
+| A3-R | rest_exp2 replay (11.5-40.1 s, gap, 60.1 s on): set-1 events identical to before (13 reps, 14.6-40.0 s); after 60.1 s 21 reps (62.6, 64.8, 67.0, 69.4, 71.3, 73.1, 75.1, 77.2, 79.2, 81.4, 83.4, 85.6, 87.7, 89.8, 91.9, 93.9, 96.0, 98.2, 100.6, 102.6, 104.4 s), before 0. The looped video keeps squatting to the end of the log (106.3 s): 22 deep descents after 60.1 s, the 22nd still at the bottom when the log ends; first 10 reps by 81.4 s | RECORDED VIDEO replay |
+| A3-10 (replays/recordings), A3-Q | not run by the implementer: E4-1/E4-2 phone replays, E4-3 recordings, full check and independent QA pending | - |

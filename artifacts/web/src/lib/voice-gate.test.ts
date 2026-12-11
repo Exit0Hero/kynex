@@ -81,11 +81,27 @@ test("D: experimental, tips keep the 6 s gap after a count", () => {
   assert.ok(VOICE_GAP_MS === 6000);
 });
 
-test("D3: Original keeps the gap for counts (unchanged): reps 2.5 s apart lose every other number", () => {
-  const repTimes = evenly(8, 3000, 2500);
-  const { said, dropped } = simulate({ experimental: false, repTimes, endMs: repTimes.at(-1)! + 4000 });
-  assert.deepEqual(said.filter((s) => s.kind === "count").map((s) => s.text), ["1", "4", "7"]);
-  assert.ok(dropped.every((d) => d.why === "voice gap"));
+// D3 replaced (owner-approved requirement change, 11 Dec 2026, FIX-07): the Original engine used to keep the 6 s gap for
+// counts, so reps 2.5 s apart were spoken as "1, 4, 7". Every confirmed rep is now eligible for one number on both engines.
+for (const every of [1500, 2000, 2500, 3000, 4000]) {
+  for (const lang of ["en", "hi"] as const) {
+    test(`FIX-07: Original, 8 reps ${every} ms apart (${lang}): every count spoken once, in order, on time, never overlapping`, () => {
+      const repTimes = evenly(8, 3000, every);
+      const { said, dropped } = simulate({ experimental: false, repTimes, endMs: repTimes.at(-1)! + 4000, lang });
+      const counts = said.filter((s) => s.kind === "count");
+      assert.deepEqual(counts.map((s) => s.text), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+      counts.forEach((s, i) => assert.ok(s.t - repTimes[i]! <= COUNT_MAX_WAIT_MS, `count ${i + 1} late: ${s.t - repTimes[i]!} ms`));
+      assert.ok(noOverlap(said));
+      assert.equal(dropped.filter((d) => d.why === "voice gap").length, 0);
+    });
+  }
+}
+
+test("FIX-07: Original, tips keep the 6 s gap after a count; counts never spoken over a tip", () => {
+  const { said, dropped } = simulate({ experimental: false, repTimes: [3000, 9500], tips: [{ t: 4000, text: "Slow down a little" }], endMs: 13000 });
+  assert.deepEqual(said.filter((s) => s.kind === "count").map((s) => s.text), ["1", "2"]);
+  assert.ok(dropped.some((d) => d.text === "Slow down a little" && d.why === "voice gap"));
+  assert.ok(noOverlap(said));
 });
 
 test("gate: voice off and speaking win over priority; priority skips only the gap", () => {
@@ -95,7 +111,7 @@ test("gate: voice off and speaking win over priority; priority skips only the ga
   assert.equal(inSetGate(base), "voice gap");
   assert.equal(inSetGate({ ...base, priority: true }), null);
   assert.equal(inSetGate({ ...base, now: VOICE_GAP_MS }), null);
-  assert.equal(inSetPriority({ kind: "count" }, false), false);
+  assert.equal(inSetPriority({ kind: "count" }, false), true); // FIX-07 (approved 11 Dec 2026): was false
   assert.equal(inSetPriority({ kind: "count" }, true), true);
   assert.equal(inSetPriority({ kind: "tip" }, true), false);
   assert.equal(inSetPriority({ kind: "setup", framing: true }, false), true);

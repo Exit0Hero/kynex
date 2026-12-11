@@ -1651,10 +1651,11 @@ components:
     PlanItem:
       type: object
       additionalProperties: false
-      required: [id, exercise, sets, reps, holdSeconds, restSeconds, weekdays, timesPerDay, side, note, today]
+      required: [id, exercise, sets, reps, holdSeconds, restSeconds, weekdays, timesPerDay, side, note, today, rangeLevel]
       properties:
         id: {type: string, format: uuid}
         exercise: {$ref: "#/components/schemas/ExerciseSummary"}
+        rangeLevel: {$ref: "#/components/schemas/RangeLevel"}
         sets: {type: integer}
         reps: {type: [integer, "null"]}
         holdSeconds: {type: [integer, "null"]}
@@ -1695,6 +1696,13 @@ components:
         timesPerDay: {type: integer, minimum: 1, maximum: 3}
         side: {$ref: "#/components/schemas/PlanSide"}
         note: {type: string, maxLength: 300}
+        rangeLevel: {$ref: "#/components/schemas/RangeLevel"}
+    RangeLevel:
+      type: string
+      enum: [reduced, standard, advanced]
+      description: >-
+        Camera remediation FIX-10: the movement range the camera counts toward, set by the clinician from the patient's
+        ability and tolerance (never from age). Optional when saving (default standard). Used by the experimental engine.
     PlanInput:
       type: object
       additionalProperties: false
@@ -1900,6 +1908,17 @@ components:
         faults: {type: array, maxItems: 10, items: {type: string, maxLength: 60}}
         quality: {type: integer, minimum: 0, maximum: 100}
         analysis: {$ref: "#/components/schemas/RepAnalysis"}
+        classification:
+          type: string
+          enum: [completed, completed-deviation, partial, uncertain]
+          description: "Camera remediation FIX-09 (optional, experimental engine): counting is separate from form."
+        observations:
+          type: object
+          additionalProperties: false
+          description: "Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements (support = possible use of a wall, door or chair from hand position)."
+          properties:
+            support: {type: string, enum: [not-seen, possible, unknown]}
+            source: {type: string, enum: [direct, proxy]}
     RepAnalysis:
       type: object
       additionalProperties: false
@@ -2070,7 +2089,7 @@ components:
     Feeling: {type: string, enum: [easy, ok, hard, painful]}
     FeedbackTag:
       type: string
-      enum: [unclear, not-counted, not-seen, hurt, too-easy, too-hard]
+      enum: [unclear, not-counted, not-seen, hurt, too-easy, too-hard, held-support]
       description: "Quick feedback: didn't understand the exercise, the app didn't count properly, the camera couldn't see me, it hurt, too easy, too hard."
     SessionExerciseInput:
       type: object
@@ -2110,6 +2129,7 @@ components:
         trackingLosses: {type: [integer, "null"], minimum: 0, maximum: 10000, description: Times the person was out of view for more than 1.5 s.}
         lostSeconds: {type: [number, "null"], minimum: 0, maximum: 7200}
         cameraFallback: {type: [string, "null"], maxLength: 300, description: Camera error that made the patient switch to tapping.}
+        uncertainAttempts: {type: integer, minimum: 0, maximum: 500, description: "Camera remediation (optional): movements the engine could not confirm (not counted, not partial)."}
     SavedExercise:
       type: object
       additionalProperties: false

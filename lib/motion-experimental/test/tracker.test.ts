@@ -242,14 +242,19 @@ function shrugFrames(hipY: number, hipShiftX: number) {
   });
 }
 
-test("a rep with a form fault is not counted, and says why", () => {
+// FIX-09 (owner's requirement, 10 Dec 2026, camera remediation): "Repetitions are lost when form is poor" was a reported
+// defect. Until then this test asserted that a rep with a form fault is NOT counted. The requirement changed: a completed
+// movement counts once; its form deviation is detected and recorded exactly as before (same fault, same rep).
+test("FIX-09: a completed rep with a form fault counts once and is classified as a form deviation", () => {
   // Hips in view and clearly to one side: every rep leans.
   const { events, result } = feed("shoulder-shrug", shrugFrames(0.55, 0.2));
   assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
-  assert.equal(result.reps.filter((r) => r.full).length, 0);
-  assert.ok(result.reps.every((r) => r.faults.includes("trunk-side-lean")));
-  const partial = events.find((e) => e.type === "partial");
-  assert.ok(partial && partial.type === "partial" && partial.cue.en !== HOLD_CUE.en, "asks for the rep again, not to hold longer");
+  assert.equal(result.reps.filter((r) => r.full).length, result.reps.length, "every completed rep counts");
+  assert.ok(result.reps.every((r) => r.faults.includes("trunk-side-lean")), "the fault is still detected on every rep");
+  assert.ok(result.reps.every((r) => r.classification === "completed-deviation" && r.formDeviation === true));
+  assert.equal(events.filter((e) => e.type === "rep").length, result.reps.length, "one rep event per rep");
+  assert.ok(!events.some((e) => e.type === "partial"), "never asked to do it again because of form");
+  assert.ok(result.reps.every((r) => r.quality < 100), "form still lowers the rep's quality score");
 });
 
 test("a form rule is skipped when the body points it needs are off-screen (close-up shrug)", () => {
@@ -286,10 +291,12 @@ test("persistence gate: a 300 ms wobble at the top doesn't fail the rep", () => 
   assert.ok(result.reps.every((r) => r.full), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
 });
 
-test("judged at the peak: a fault held at the top of the movement fails the rep", () => {
+// FIX-09: was "a fault held at the top of the movement fails the rep". The fault is still judged at the peak and
+// recorded on the rep; it no longer un-counts it.
+test("judged at the peak: a fault held at the top of the movement is recorded on the rep (counted, FIX-09)", () => {
   const { result } = feed("shoulder-shrug", shrugWobble(500, 1400));
   assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
-  assert.ok(result.reps.every((r) => !r.full && r.faults.includes("trunk-side-lean")));
+  assert.ok(result.reps.every((r) => r.full && r.faults.includes("trunk-side-lean") && r.classification === "completed-deviation"));
 });
 
 test("judged at the peak: a short lean on the way down, after the top, doesn't fail the rep", () => {

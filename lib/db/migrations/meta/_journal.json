@@ -78,6 +78,13 @@
       "when": 1796548929744,
       "tag": "0010_session_exercise_capture",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796914109946,
+      "tag": "0011_camera_range_level",
+      "breakpoints": true
     }
   ]
 }

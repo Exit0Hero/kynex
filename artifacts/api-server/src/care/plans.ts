@@ -52,6 +52,7 @@ export async function loadPlan(patientId: string, clinicId: string, day = today(
       side: item.side,
       note: item.note,
       today: dueOn(plan.p, item, day),
+      rangeLevel: item.rangeLevel,
     })),
   };
 }
@@ -101,6 +102,8 @@ export async function savePlan(patientId: string, clinicId: string, byUserId: st
       // Left / right only means something for one-side-at-a-time exercises.
       side: def.laterality === "unilateral" ? i.side : ("both" as const),
       note: i.note.trim(),
+      // FIX-10: rep exercises only; older clients do not send it (standard).
+      rangeLevel: def.kind === "reps" ? (i.rangeLevel ?? "standard") : ("standard" as const),
     };
   });
 

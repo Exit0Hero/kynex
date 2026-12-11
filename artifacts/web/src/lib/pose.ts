@@ -353,7 +353,16 @@ export function drawPose(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   frame: PoseFrame | null,
-  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; raw?: PoseFrame | null; observedOnly?: boolean; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
+  o: {
+    mirror: boolean;
+    focus: number[];
+    state: keyof typeof COLOURS;
+    raw?: PoseFrame | null;
+    observedOnly?: boolean;
+    box?: { rect: PlacementBox; state: "wait" | "in" | "out" };
+    /** FIX-06: how the video element is fitted (object-fit); the overlay must use the same mapping. Default contain. */
+    fit?: "contain" | "cover";
+  },
 ) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -369,7 +378,7 @@ export function drawPose(
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh || !w || !h) return;
-  const scale = Math.min(w / vw, h / vh);
+  const scale = o.fit === "cover" ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh);
   const dw = vw * scale;
   const dh = vh * scale;
   const ox = (w - dw) / 2;

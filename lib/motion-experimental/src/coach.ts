@@ -184,10 +184,8 @@ export class VoiceCoach {
         }
         case "partial": {
           // Doesn't count: say why, and ask for it again.
-          const why =
-            e.cue === HOLD_CUE
-              ? t("Hold the top a little longer", "ऊपर थोड़ा और रुकिए")
-              : (cueOf(e.rep.faults) ?? t("Go a little further", "थोड़ा और आगे जाइए"));
+          // FIX-09: a partial is about range (or the hold), never about form: form no longer un-counts a rep.
+          const why = e.cue === HOLD_CUE ? t("Hold the top a little longer", "ऊपर थोड़ा और रुकिए") : t("Go a little further", "थोड़ा और आगे जाइए");
           const line = t(`Not complete. ${why.en}, and do that one again.`, `पूरा नहीं हुआ। ${why.hi}, और वह फिर से कीजिए।`);
           // The same reason again soon after: the "redo" sound is enough, don't repeat the sentence.
           if (now - (this.lastSaid.get(line.en) ?? -Infinity) < this.o.sameTipGapMs) break;
