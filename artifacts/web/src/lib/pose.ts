@@ -221,6 +221,9 @@ export function useCamera(
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
         else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)((sw.repPeakRefinement ? { keepUnsmoothed: true } : {}) as never);
         let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
+        // Where inference actually runs: the workerInference switch alone does not start the worker (pose-worker.ts also
+        // needs its test switch, off by the owner's 7 Dec decision). Recorded so diagnostics never imply off-main-thread work.
+        diagEvent("inference", worker ? worker.backend : "main-thread");
         // Frame clock (frame-clock.ts): capture time where the browser gives one, else as before.
         const clockOn = experimental && sw.captureTimestamps;
         const clock = new FrameClock(clockOn);

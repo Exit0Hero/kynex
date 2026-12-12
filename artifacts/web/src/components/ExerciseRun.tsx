@@ -32,6 +32,7 @@ import { RestTimer } from "../lib/rest-timer.ts";
 import { acceptedRepsOf, isSuccessSound, markOf, NO_MARK, repFeedback, setCountOf, setTargetOf, SWITCH_TEXT, type CountMark } from "../lib/rep-feedback.ts";
 import { RoomHint, roomIssueOf } from "../lib/step-room.ts";
 import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
+import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
 const SWAP_GROUPS = ["arms", "legs"] as const;
@@ -170,7 +171,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const tracker = useRef<InstanceType<MotionEngine["ExerciseTracker"]> | null>(null);
   const coach = useRef<VoiceCoach | RoutedCoach>(makeCoach());
   const setStart = useRef<CountMark>(NO_MARK);
-  const windows = useRef<{ set: number; side: Side | null; start: number; end: number }[]>([]);
+  const windows = useRef<{ set: number; side: Side | null; start: number; end: number; early?: boolean }[]>([]);
   // Each set keeps its own start signal time (`goT`): only what ended after it belongs to that set.
   const results = useRef<{ r: SessionResult; side: Side | null; goT: number }[]>([]);
   const track = useRef(new TrackRecorder());
@@ -317,9 +318,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   // Put the finished rounds together into one result.
   const finish = useCallback(
-    async (status: "done" | "stopped") => {
+    async (requested: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
+      const status = savedStatusOf(requested, windows.current);
       endedWell.current = status === "done";
       if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
       tracker.current = null;
@@ -405,7 +407,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         result: {
           mode: "camera",
           status,
-          setsDone: windows.current.filter((w) => w.end > 0).length,
+          setsDone: setsDoneOf(windows.current),
           repsFull: reps.filter((r) => r.full).length,
           repsPartial: reps.filter((r) => !r.full).length,
           holdsDone: holds.filter((h) => h.completed).length,
@@ -436,12 +438,22 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   // A set is done: rest, move to the next side, or finish.
   const endSet = useCallback(
-    (now: number) => {
+    (now: number, early = false) => {
       const w = windows.current.at(-1);
-      if (w) w.end = now;
+      if (w) {
+        w.end = now;
+        if (early) w.early = true;
+      }
       const { round: r, set: s } = live.current;
       const lastSet = s >= item.sets;
       const lastRound = r >= rounds.length - 1;
+      // End set (test accounts' experimental engine): what was counted is kept; the set is not completed and nothing is added.
+      if (early && lastSet && lastRound) {
+        coach.current.clear();
+        say(W("Exercise ended. What you did is saved.", "व्यायाम समाप्त। आपने जो किया वह सहेजा गया।"));
+        void finish("stopped");
+        return;
+      }
       if (lastSet && lastRound) {
         // FIX-07: the set's last number is said here, once (the coach's queued number is not spoken after the set ends).
         say(withFinalCount(def.kind === "reps" ? W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") : W("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"), def.kind, setTargetOf(def, perSet)));
@@ -460,6 +472,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       setPhase("rest");
       // Nothing left over from the set (e.g. the last number) is said after "Set done".
       coach.current.clear();
+      if (early) {
+        say(W(`Set ended. Rest ${restS} seconds.`, `सेट समाप्त। ${restS} सेकंड आराम।`));
+        return;
+      }
       say(withFinalCount(
         lastSet
           ? W(`Set done. Rest ${restS} seconds. Then the ${SIDE_WORD[rounds[r + 1]!].en}.`, `सेट पूरा। ${restS} सेकंड आराम। फिर ${SIDE_LABEL[rounds[r + 1]!].hi}।`)
@@ -1070,6 +1086,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         {guide !== "pip" && (
           <button type="button" onClick={() => setGuide("pip")} className="rounded-full bg-white px-5 py-2.5 font-semibold text-brand-900">
             {guide === "intro" ? (lang === "en" ? "Skip ›" : "छोड़ें ›") : lang === "en" ? "Back to me ↘" : "वापस मुझ पर ↘"}
+          </button>
+        )}
+        {/* End set (workstream 2, 12 Dec 2026): test accounts' experimental engine only, while a set is being counted. */}
+        {routed && phase === "live" && startStage === "counting" && (
+          <button type="button" onClick={() => { diagEvent("end-set", null); endSet(performance.now(), true); }} className="rounded-full border border-white/30 bg-black/55 px-4 py-2.5 font-semibold">
+            {lang === "en" ? "End set" : "सेट समाप्त"}
           </button>
         )}
         <button type="button" onClick={() => void finish("stopped")} className="rounded-full bg-bad px-5 py-2.5 font-semibold">
