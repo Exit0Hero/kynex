@@ -13,15 +13,15 @@ export function keyPoints(def: ExerciseDefinition, lang: Lang, holdSeconds?: num
   out.push(
     floor
       ? lang === "en"
-        ? "Lie fully inside the box on the screen, head to feet. Counting starts when the box turns green."
-        : "स्क्रीन पर बने बॉक्स के अंदर पूरे लेटिए, सिर से पैर तक। बॉक्स हरा होने पर गिनती शुरू होगी।"
+        ? "Lie where the camera sees all of you, head to feet. Counting starts when the edge of the screen turns green."
+        : "ऐसे लेटिए कि आप कैमरे में पूरे दिखें, सिर से पैर तक। स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।"
       : def.position === "seated"
         ? lang === "en"
-          ? "Sit inside the box on the screen, head to knees. Counting starts when the box turns green."
-          : "स्क्रीन पर बने बॉक्स के अंदर बैठिए, सिर से घुटनों तक। बॉक्स हरा होने पर गिनती शुरू होगी।"
+          ? "Sit where the camera sees you from head to knees. Counting starts when the edge of the screen turns green."
+          : "ऐसे बैठिए कि आप कैमरे में सिर से घुटनों तक दिखें। स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।"
         : lang === "en"
-          ? "Stand fully inside the box on the screen, head to feet. Counting starts when the box turns green."
-          : "स्क्रीन पर बने बॉक्स के अंदर पूरे खड़े होइए, सिर से पैर तक। बॉक्स हरा होने पर गिनती शुरू होगी।",
+          ? "Stand where the camera sees all of you, head to feet. Counting starts when the edge of the screen turns green."
+          : "ऐसे खड़े होइए कि आप कैमरे में पूरे दिखें, सिर से पैर तक। स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।",
   );
   if (def.kind === "reps") {
     const hold = def.reps?.holdMs ?? 0;

@@ -521,6 +521,7 @@ export const ExerciseSummaryPosition = {
   supine: 'supine',
   prone: 'prone',
   quadruped: 'quadruped',
+  'side-lying': 'side-lying',
 } as const;
 
 /**
@@ -553,7 +554,7 @@ export const ExerciseSummaryLaterality = {
 } as const;
 
 /**
- * How far the camera's counting is proven for this exercise.
+ * How far the camera's counting is proven for this exercise. no-camera = shown by video, counted by tapping.
  */
 export type ExerciseSummaryCalibration = typeof ExerciseSummaryCalibration[keyof typeof ExerciseSummaryCalibration];
 
@@ -562,6 +563,7 @@ export const ExerciseSummaryCalibration = {
   draft: 'draft',
   'lab-tested': 'lab-tested',
   'clinician-reviewed': 'clinician-reviewed',
+  'no-camera': 'no-camera',
 } as const;
 
 export type ExerciseSummaryVideoStatus = typeof ExerciseSummaryVideoStatus[keyof typeof ExerciseSummaryVideoStatus];
@@ -583,7 +585,7 @@ export interface ExerciseSummary {
   view: ExerciseSummaryView;
   kind: ExerciseSummaryKind;
   laterality: ExerciseSummaryLaterality;
-  /** How far the camera's counting is proven for this exercise. */
+  /** How far the camera's counting is proven for this exercise. no-camera = shown by video, counted by tapping. */
   calibration: ExerciseSummaryCalibration;
   videoStatus: ExerciseSummaryVideoStatus;
   /** Hidden in this clinic, so it can't be added to new plans. */

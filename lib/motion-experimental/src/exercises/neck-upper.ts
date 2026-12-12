@@ -52,7 +52,7 @@ export const neckRotation: ExerciseDefinition = {
       test: (f) => Math.abs(shouldersYaw(f)) > 30,
     },
   ],
-  dose: { sets: 2, reps: 8, restSeconds: 30 },
+  dose: { sets: 1, reps: 8, restSeconds: 10 },
   reference: { value: 80, note: "Typical adult cervical rotation 70-90 degrees each side" },
   calibration: "draft",
 };
@@ -106,7 +106,7 @@ export const neckSideBend: ExerciseDefinition = {
       test: (f) => Math.abs(earsYaw(f)) > 30,
     },
   ],
-  dose: { sets: 2, reps: 8, restSeconds: 30 },
+  dose: { sets: 1, reps: 8, restSeconds: 10 },
   reference: { value: 45, note: "Typical adult cervical lateral flexion 40-45 degrees" },
   calibration: "draft",
 };
@@ -161,7 +161,7 @@ export const chinTuck: ExerciseDefinition = {
       },
     },
   ],
-  dose: { sets: 2, reps: 10, restSeconds: 30 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -186,7 +186,7 @@ export const shoulderFlexion: ExerciseDefinition = {
   metric: { label: "Shoulder flexion", unit: "deg", compute: (f, s) => armElevation(f, s) },
   reps: { rest: 30, target: 150 },
   faults: [elbowBent(140), leaningBack(12)],
-  dose: { sets: 2, reps: 10, restSeconds: 45 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 180, note: "Typical adult shoulder flexion 160-180 degrees" },
   calibration: "draft",
 };
@@ -212,7 +212,7 @@ export const shoulderAbduction: ExerciseDefinition = {
   metric: { label: "Shoulder abduction", unit: "deg", compute: (f, s) => armElevation(f, s) },
   reps: { rest: 30, target: 150 },
   faults: [elbowBent(140), trunkSideLean(10)],
-  dose: { sets: 2, reps: 10, restSeconds: 45 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 180, note: "Typical adult shoulder abduction 170-180 degrees" },
   calibration: "draft",
 };
@@ -247,7 +247,7 @@ export const elbowFlexion: ExerciseDefinition = {
       test: (f, s) => (armElevation(f, s) ?? 0) > 35,
     },
   ],
-  dose: { sets: 2, reps: 12, restSeconds: 45 },
+  dose: { sets: 1, reps: 12, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -283,7 +283,7 @@ export const shoulderShrug: ExerciseDefinition = {
   },
   reps: { rest: 0, target: 3, holdMs: 700, minRepMs: 700 },
   faults: [trunkSideLean(10)],
-  dose: { sets: 2, reps: 12, restSeconds: 30 },
+  dose: { sets: 1, reps: 12, restSeconds: 10 },
   calibration: "draft",
 };
 

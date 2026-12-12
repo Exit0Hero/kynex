@@ -81,11 +81,13 @@ test("a number is never announced twice (alternating sides)", () => {
   const c = new VoiceCoach();
   const rep = { faults: [] as string[] } as RepRecord;
   c.hear([{ type: "rep", rep }], 0, () => 1);
-  assert.equal(c.take(0, false)?.text.en, "1");
+  assert.equal(c.takeCount(), 1);
+  assert.equal(c.takeCount(), null, "taken once");
   c.hear([{ type: "rep", rep }], 1000, () => 1); // other side done, pair not complete
-  assert.equal(c.take(1000, false), null);
+  assert.equal(c.takeCount(), null);
   c.hear([{ type: "rep", rep }], 2000, () => 2);
-  assert.equal(c.take(2000, false)?.text.en, "2");
+  assert.equal(c.takeCount(), 2);
+  assert.equal(c.take(2000, false), null, "a clean rep has no other line");
 });
 
 test("nothing is spoken during a rep; one correction after a rep that had a problem", () => {
@@ -94,7 +96,9 @@ test("nothing is spoken during a rep; one correction after a rep that had a prob
   c.hear([{ type: "fault", side: "left", fault: elbow }], 0, () => 0, [elbow]);
   assert.equal(c.take(0, false), null);
   c.hear([{ type: "rep", rep: { faults: ["elbow-bent"] } as RepRecord }], 1500, () => 3, [elbow]);
-  assert.equal(c.take(1500, false)?.text.en, "3. Keep your elbow straight");
+  assert.equal(c.takeCount(), 3);
+  assert.equal(c.take(1500, true), null, "the correction waits for the number to finish");
+  assert.equal(c.take(1900, false)?.text.en, "Keep your elbow straight");
   assert.equal(VoiceCoach.soundFor({ type: "fault", side: "left", fault: elbow }), "form");
 });
 
@@ -121,10 +125,10 @@ test("after clear() the next set is counted from 1 again", () => {
   const c = new VoiceCoach();
   const rep = { faults: [] as string[] } as RepRecord;
   c.hear([{ type: "rep", rep }], 0, () => 10);
-  assert.equal(c.take(0, false)?.text.en, "10");
+  assert.equal(c.takeCount(), 10);
   c.clear();
   c.hear([{ type: "rep", rep }], 60000, () => 1);
-  assert.equal(c.take(60000, false)?.text.en, "1");
+  assert.equal(c.takeCount(), 1);
 });
 
 /* ---------------- D-FB-1 / D-DIAG-1 (7 Dec 2026): framing before technique; speech trace ---------------- */
@@ -138,7 +142,7 @@ test("D-FB-1: losing placement clears a waiting technique line and says the spec
   c.hear([{ type: "placement", ok: false, issue: feetOut }], 300, () => 0);
   const said = c.take(400, false)!.text.en;
   assert.match(said, /can't see your feet/);
-  assert.doesNotMatch(said, /Not complete|Step back into the box/);
+  assert.doesNotMatch(said, /Not complete|Step back into the box|Get into position/);
   assert.equal(c.take(500, false), null, "the technique line is gone, not just delayed");
 });
 
@@ -152,7 +156,8 @@ test("D-FB-1: while out of place, form corrections and \"Not complete\" are held
   c.hear([{ type: "placement", ok: true }], 2000, () => 0);
   assert.equal(c.take(2000, false)?.text.en, "Good, you're in place. Begin.");
   c.hear([{ type: "rep", rep: { faults: ["trunk-side-lean"] } as RepRecord }], 3000, () => 1, [lean]);
-  assert.equal(c.take(3000, false)?.text.en, "1. Keep your body upright", "technique allowed again once in place");
+  assert.equal(c.takeCount(), 1);
+  assert.equal(c.take(3000, false)?.text.en, "Keep your body upright", "technique allowed again once in place");
 });
 
 test("D-FB-1: a changed framing line is not held back by the 10 s setup gap; the same line is", () => {

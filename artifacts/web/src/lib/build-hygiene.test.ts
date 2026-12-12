@@ -38,6 +38,10 @@ test("build hygiene: every path rule fires for Windows-style, POSIX-style and mi
     ["development folder shipped", "assets/zz-scratch/x.js"],
     ["video file shipped", "media/clip.y4m"],
     ["video file shipped", "media/CLIP.MP4"],
+    // Only the approved library folder may hold videos, and only lower-case .mp4 directly inside it.
+    ["video file shipped", "exercise-videos/recording.y4m"],
+    ["video file shipped", "exercise-videos/private/session.mp4"],
+    ["video file shipped", "assets/exercise-videos/x.mp4"],
     ["secret-like file shipped", "config/.env.local"],
     ["secret-like file shipped", "keys/server.pem"],
     ["secret-like file shipped", "credentials-prod.json"],
@@ -49,7 +53,7 @@ test("build hygiene: every path rule fires for Windows-style, POSIX-style and mi
     }
   }
   // Shipped, licensed app assets are not flagged in either style.
-  for (const ok of ["models/pose_landmarker_full.task", "models/regional/hand_landmarker.task", "models/secondary/movenet/model.json", "assets/index-abc.js", "licenses/model-assets.md"]) {
+  for (const ok of ["models/pose_landmarker_full.task", "models/regional/hand_landmarker.task", "models/secondary/movenet/model.json", "assets/index-abc.js", "licenses/model-assets.md", "exercise-videos/wall-push-ups.mp4"]) {
     assert.deepEqual(pathProblems(ok), [], ok);
     assert.deepEqual(pathProblems(ok.replaceAll("/", "\\")), [], ok);
   }

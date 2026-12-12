@@ -2,22 +2,54 @@ import type { LocalisedText } from "@kynex/motion";
 
 export type Lang = "en" | "hi";
 
-const LOCALE: Record<Lang, string> = { en: "en-IN", hi: "hi-IN" };
-
 /* ------------------------------------------------------------------ recorded voice */
 
 /**
- * Recorded voice: clips made once with an open-source voice model (see the kynex-voice project)
- * and served from /voice/<lang>/<id>.mp3. /voice/manifest.json maps each spoken phrase to its
+ * Recorded voice: clips made once with Google Gemini TTS, voice Fola (chosen 5 Dec 2026; see the
+ * kynex-voice project, script/app-lines.ts) and served from /voice/<lang>/<id>.mp3. /voice/manifest.json maps each spoken phrase to its
  * clip. A line is played from clips when every part of it has one (e.g. "4. Keep your elbow
- * straight." = clip "4" + clip "Keep your elbow straight."); otherwise the phone's own voice
- * says it, so nothing is ever silent.
+ * straight." = clip "4" + clip "Keep your elbow straight.").
+ *
+ * Fola is the ONLY voice in the app (10 Dec 2026: the phone's built-in voice, used at the start
+ * and later kept as a stand-in for lines without a clip, was removed for good). A line with no
+ * clip is not spoken at all: its words still show on screen, and it is listed by `unrecorded()`
+ * so the clip can be recorded. Never add another voice here as a stand-in.
  */
 type Manifest = Record<Lang, Record<string, string>>;
 let manifest: Manifest | null = null;
 let manifestLoading: Promise<void> | null = null;
 const audioCache = new Map<string, HTMLAudioElement>();
-let playing: { cancel: () => void } | null = null;
+
+/**
+ * One line at a time. A line asked for while another plays waits its turn (lines are never spoken
+ * over each other). Rep numbers are the exception: `speakCount` cuts short whatever is playing and
+ * says the number at once, then anything still waiting carries on (5 Dec 2026, the number replaced
+ * the rep beep, so it must keep up with the reps).
+ */
+type Job = { start: (done: () => void) => () => void };
+const queue: Job[] = [];
+let current: { cancel: () => void } | null = null;
+
+function pump(): void {
+  if (current) return;
+  const job = queue.shift();
+  if (!job) return;
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    if (current === handle) current = null;
+    pump();
+  };
+  const handle = { cancel: () => {} };
+  current = handle;
+  const stop = job.start(done);
+  handle.cancel = () => {
+    finished = true;
+    if (current === handle) current = null;
+    stop();
+  };
+}
 
 /** Lower-case, no punctuation or extra spaces, so small differences don't stop a match. */
 export const normalise = (s: string) =>
@@ -94,20 +126,10 @@ function boost(a: HTMLAudioElement): void {
   }
 }
 
-function playClips(lang: Lang, ids: string[]): void {
+/** Plays clips one after another; returns a function that stops them. */
+function playClips(lang: Lang, ids: string[], done: () => void): () => void {
   let stopped = false;
   let current: HTMLAudioElement | null = null;
-  const done = () => {
-    if (playing === handle) playing = null;
-  };
-  const handle = {
-    cancel: () => {
-      stopped = true;
-      current?.pause();
-      done();
-    },
-  };
-  playing = handle;
   const next = (k: number) => {
     if (stopped) return;
     if (k >= ids.length) return done();
@@ -127,50 +149,91 @@ function playClips(lang: Lang, ids: string[]): void {
     void a.play().catch(() => next(k + 1));
   };
   next(0);
+  return () => {
+    stopped = true;
+    if (current) {
+      current.onended = null;
+      current.onerror = null;
+      current.pause();
+    }
+  };
 }
 
-/* ------------------------------------------------------------------ phone voice (fallback) */
+/** Lines asked for that had no Fola clip, so nobody heard them ("en: Step back a little"). */
+const missing = new Set<string>();
 
-/** Picks the most natural voice the device offers (Edge and Chrome "Natural" / Google voices). */
-function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
-  if (!("speechSynthesis" in window)) return undefined;
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
-  const score = (v: SpeechSynthesisVoice) =>
-    (/natural/i.test(v.name) ? 8 : 0) +
-    (/online|google/i.test(v.name) ? 4 : 0) +
-    (v.lang.toLowerCase() === LOCALE[lang].toLowerCase() ? 2 : 0) +
-    (/female|neerja|swara|heera/i.test(v.name) ? 1 : 0);
-  return voices.sort((a, b) => score(b) - score(a))[0];
+/** The lines that were asked for but have no Fola clip yet (for recording them). */
+export function unrecorded(): string[] {
+  return [...missing].sort();
+}
+
+function jobFor(text: LocalisedText | string, lang: Lang): Job {
+  const words = typeof text === "string" ? text : text[lang] || text.en;
+  return {
+    start: (done) => {
+      let stop: (() => void) | null = null;
+      let stopped = false;
+      // Chosen when the line starts, and only once the clip list has loaded.
+      const begin = () => {
+        if (stopped) return;
+        const ids = manifest ? clipsFor(words, manifest[lang] ?? {}) : null;
+        if (ids) {
+          stop = playClips(lang, ids, done);
+          return;
+        }
+        if (manifest && !missing.has(`${lang}: ${words}`)) {
+          missing.add(`${lang}: ${words}`);
+          if (import.meta.env.DEV) console.warn(`[voice] no Fola clip, not spoken: ${lang}: ${words}`);
+        }
+        done();
+      };
+      if (manifest) begin();
+      else void loadManifest().then(begin);
+      return () => {
+        stopped = true;
+        stop?.();
+      };
+    },
+  };
 }
 
 export function canSpeak(): boolean {
-  return "speechSynthesis" in window || typeof Audio !== "undefined";
+  return typeof Audio !== "undefined";
 }
 
-/** True while a line is still being spoken (or queued). */
+/** True while a line is still being spoken (or waiting its turn). */
 export function isSpeaking(): boolean {
-  if (playing) return true;
-  return "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+  return current !== null || queue.length > 0;
 }
 
+/** Says a line after anything already playing or waiting. */
 export function speak(text: LocalisedText | string, lang: Lang): void {
-  const words = typeof text === "string" ? text : text[lang] || text.en;
-  const ids = manifest ? clipsFor(words, manifest[lang] ?? {}) : null;
-  if (ids) return playClips(lang, ids);
-  if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(words);
-  u.lang = LOCALE[lang];
-  const voice = pickVoice(lang);
-  if (voice) u.voice = voice;
-  u.rate = lang === "hi" ? 0.95 : 1;
-  u.volume = 1;
-  window.speechSynthesis.speak(u);
+  queue.push(jobFor(text, lang));
+  pump();
+}
+
+/**
+ * Says a rep number NOW: whatever is playing is cut short (its words stay on screen), and lines
+ * waiting their turn follow the number. A number that comes while the previous one still plays
+ * replaces it, so the voice never falls behind the reps.
+ */
+export function speakCount(n: number, lang: Lang): void {
+  speakNow(String(n), lang);
+}
+
+/** Says a line the same way as a rep number: at once, cutting short whatever is playing. */
+export function speakNow(text: LocalisedText | string, lang: Lang): void {
+  current?.cancel();
+  queue.unshift(jobFor(text, lang));
+  pump();
+}
+
+/** True when this line has a Fola clip (false until the clip list has loaded). */
+export function hasClips(text: LocalisedText, lang: Lang): boolean {
+  return !!manifest && clipsFor(text[lang] || text.en, manifest[lang] ?? {}) !== null;
 }
 
 export function stopSpeaking(): void {
-  playing?.cancel();
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  queue.length = 0;
+  current?.cancel();
 }
-
-// Some browsers load their voice list late; asking early makes the first line use the right voice.
-if ("speechSynthesis" in window) window.speechSynthesis.getVoices();

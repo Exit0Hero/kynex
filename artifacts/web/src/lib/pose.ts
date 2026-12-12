@@ -484,8 +484,17 @@ const COLOURS = {
 };
 
 /**
+ * Whether the camera picture should fill its space (sides trimmed from view) or be shown whole.
+ * It fills only when both are upright, as on a phone. A wide webcam, or a wide screen, shows the
+ * whole picture, so nothing is cut off. Tracking always uses the whole picture either way.
+ */
+export const fillsScreen = (boxWidth: number, boxHeight: number, videoWidth: number, videoHeight: number): boolean =>
+  boxHeight > boxWidth && videoHeight > videoWidth;
+
+/**
  * Draws the body outline over the video. `focus` = the joints this exercise measures,
- * drawn thicker. The canvas covers the video box; the video uses object-contain.
+ * drawn thicker. The canvas covers the video element; `fill` must match the video's fit
+ * (true: object-cover, false: object-contain).
  */
 export function drawPose(
   canvas: HTMLCanvasElement,
@@ -500,6 +509,8 @@ export function drawPose(
     box?: { rect: PlacementBox; state: "wait" | "in" | "out" };
     /** FIX-06: how the video element is fitted (object-fit); the overlay must use the same mapping. Default contain. */
     fit?: "contain" | "cover";
+    /** Upstream (next look): true = the picture fills the screen; the same as fit "cover". */
+    fill?: boolean;
   },
 ) {
   const rect = canvas.getBoundingClientRect();
@@ -516,27 +527,11 @@ export function drawPose(
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh || !w || !h) return;
-  const scale = o.fit === "cover" ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh);
+  const scale = o.fit === "cover" || o.fill ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh);
   const dw = vw * scale;
   const dh = vh * scale;
   const ox = (w - dw) / 2;
   const oy = (h - dh) / 2;
-  // The box the whole body must be inside: dashed white while waiting, green when in place, red when out.
-  if (o.box) {
-    const b = o.box.rect;
-    const x0 = ox + (o.mirror ? 1 - b.x1 : b.x0) * dw;
-    const y0 = oy + b.y0 * dh;
-    const bw = (b.x1 - b.x0) * dw;
-    const bh = (b.y1 - b.y0) * dh;
-    ctx.save();
-    ctx.lineWidth = Math.max(4, dw / 110);
-    ctx.strokeStyle = o.box.state === "in" ? "rgba(61,220,132,0.95)" : o.box.state === "out" ? "rgba(255,90,78,0.95)" : "rgba(255,255,255,0.8)";
-    if (o.box.state === "wait") ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
-    ctx.beginPath();
-    ctx.roundRect(x0, y0, bw, bh, Math.max(12, dw / 30));
-    ctx.stroke();
-    ctx.restore();
-  }
   if (!frame) return;
   const at = (i: number) => {
     const p = frame.image[i];

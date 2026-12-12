@@ -1,5 +1,5 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
-import { boxFor, getDemo, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot } from "@kynex/motion";
+import { boxFor, getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HOLD_MS as JUMP_HOLD_MS, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
@@ -11,9 +11,13 @@ import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { CorrectionPopup, EdgeGlow, PrepCard, RepCounter, SetupSheet } from "./camera/CameraParts.tsx";
 import { playSound, soundSettings } from "../lib/sounds.ts";
+import { KynexAI } from "./next/KynexAI.tsx";
+import { onExerciseVoice } from "../lib/assistant/screen.ts";
+import { VideoStage } from "./next/VideoStage.tsx";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
-import { isSpeaking, speak, stopSpeaking } from "../lib/voice.ts";
+import { countLines, encouragement, setEndLines, SetTally, type Line } from "../lib/commentary.ts";
+import { hasClips, isSpeaking, speak, speakCount, speakNow, stopSpeaking } from "../lib/voice.ts";
 import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
 import { MoveWatch } from "../lib/level.ts";
 import { buzz, useLevel } from "../lib/use-level.ts";
@@ -47,7 +51,8 @@ export interface RunOutput {
 }
 
 interface Props {
-  def: ExerciseDefinition;
+  /** An exercise shown by video is only ever run in manual mode. */
+  def: ExerciseDefinition | VideoExercise;
   item: PlanItem;
   mode: "camera" | "manual";
   facing: "user" | "environment";
@@ -61,10 +66,12 @@ interface Props {
   cameraFallback?: string | null;
   /** FIX-10: clinician-set movement range for this exercise (experimental engine; the original ignores it). */
   rangeLevel?: RangeLevel | null;
+  /** The patient found this exercise hard last time: a little extra encouragement during the set. */
+  encourage?: boolean;
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
-function roundsOf(def: ExerciseDefinition, item: PlanItem): (Side | undefined)[] {
+function roundsOf(def: Pick<ExerciseDefinition, "laterality">, item: PlanItem): (Side | undefined)[] {
   if (def.laterality !== "unilateral") return [undefined];
   return item.side === "both" ? ["left", "right"] : [item.side];
 }
@@ -114,12 +121,14 @@ function markPrepDone(): void {
 }
 
 export function ExerciseRun(props: Props) {
-  return props.mode === "camera" ? <CameraRun {...props} /> : <ManualRun {...props} />;
+  return props.mode === "camera" ? <CameraRun {...props} def={props.def as ExerciseDefinition} /> : <ManualRun {...props} />;
 }
+
+type CameraProps = Omit<Props, "def"> & { def: ExerciseDefinition };
 
 /* ================================================================ camera */
 
-function CameraRun(props: Props) {
+function CameraRun(props: CameraProps) {
   const engine = useMotionEngine();
   if (!engine) return <div className="fixed inset-0 grid place-items-center bg-black text-white/80" role="status">{props.lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</div>;
   // The chosen engine's own definition of this exercise (the experimental engine may measure it differently).
@@ -127,7 +136,7 @@ function CameraRun(props: Props) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel }: Props & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -148,7 +157,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [everPlaced, setEverPlaced] = useState(false);
   // The 3D guide (approved 5 Dec): one rep full screen first ("intro"), then a small window in a corner
   // like a video call ("pip"); tapping it shows one rep full screen again ("big"). Counting runs only in "pip".
-  const [guide, setGuide] = useState<"intro" | "pip" | "big">("intro");
+  // 11 Dec 2026 (next look, version 3.2): the exercise no longer opens with one rep full screen. The guide starts
+  // as the small picture in the corner ("pip"); tapping it still shows one rep full screen ("big").
+  const [guide, setGuide] = useState<"intro" | "pip" | "big">("pip");
   const guideRef = useRef(guide);
   guideRef.current = guide;
   const [introKey, setIntroKey] = useState(0);
@@ -173,6 +184,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const lostSince = useRef<number | null>(null);
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
+  const endedWell = useRef(false);
   // FIX-14: the last two seconds of frames for the compact correction pop-up; which corrections were shown when.
   const recent = useRef(new ReplayBuffer());
   const lastPicture = useRef(-Infinity);
@@ -239,6 +251,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const goT = useRef(Infinity);
   // The "put your foot down first" line is said at most once per set.
   const waitHoldSaid = useRef(false);
+  // Kynex AI voice (upstream D-084): "pause" holds counting and the rest timer until "carry on".
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   // FIX-07: the same line is never spoken twice in a row within 1.5 s (e.g. a re-mount or two events for one moment).
@@ -304,6 +320,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     async (status: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
+      endedWell.current = status === "done";
       if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
       tracker.current = null;
       // Reps and holds done while the instruction was still playing are not part of the set (never shown or announced).
@@ -368,7 +385,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const unassessed = counted.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
       const vis = counted.map(({ r }) => r.visibleRatio);
       const blob = await recorder.current.stop();
-      stopSpeaking();
+      // Stopped early: silence. Finished: let the last number and "Well done" play out (upstream).
+      if (!endedWell.current) stopSpeaking();
       // Section 19: the patient's summary (completed reps include form deviations; partial and unconfirmed apart).
       const lostSeconds = (lostMs.current + (lostSince.current !== null ? performance.now() - lostSince.current : 0)) / 1000;
       const summary = summarise({
@@ -480,9 +498,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   // The intro (and a re-watch) shows one rep, then the guide shrinks back into its corner.
   useEffect(() => {
-    setGuide("intro");
-  }, [introKey]);
-  useEffect(() => {
     if (guide === "pip") return;
     const id = setTimeout(() => setGuide("pip"), oneRepMs);
     return () => clearTimeout(id);
@@ -491,8 +506,20 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // Rest countdown: read from the clock (RestTimer), so screen redraws during the rest cannot hold it back.
   const startNextSetRef = useRef(startNextSet);
   startNextSetRef.current = startNextSet;
+  const restLeftRef = useRef(restLeft);
+  restLeftRef.current = restLeft;
+  const restPausedAt = useRef<number | null>(null);
   useEffect(() => {
     if (phase !== "rest") return;
+    // Kynex AI "pause" (upstream D-084): the rest holds; "carry on" restarts it from the seconds that were left.
+    if (paused) {
+      restPausedAt.current = restLeftRef.current;
+      return;
+    }
+    if (restPausedAt.current !== null) {
+      restTimer.current.start(performance.now(), restPausedAt.current);
+      restPausedAt.current = null;
+    }
     const id = setInterval(() => {
       const left = restTimer.current.left(performance.now());
       setRestLeft(left);
@@ -502,7 +529,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       }
     }, 250);
     return () => clearInterval(id);
-  }, [phase]);
+  }, [phase, paused]);
 
   const onFrame = useCallback(
     (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
@@ -524,7 +551,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const tr = tracker.current;
       // Counting needs: the live set, the level (FIX-03), the guide in its corner and the preparation done (FIX-02/04).
       // A correction pop-up no longer pauses the set (FIX-14).
-      const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !prepRef.current;
+      const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !prepRef.current && !pausedRef.current;
       if (frame) {
         if (lostSince.current !== null) {
           lostMs.current += now - lostSince.current;
@@ -550,7 +577,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         }
         if (tr && counting) {
           const events = tr.update(frame);
-          // Snapshot is a derived read of the tracker, not a live mutable object. Reuse it for this frame.
+          // Snapshot is a derived read of the tracker, not a live mutable object.
           const s = tr.snapshot();
           snapshotForFrame = s;
           snapshotTracker = tr;
@@ -597,13 +624,23 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             inSet,
             def.faults,
           );
+          // Upstream D-056 (synchronised 12 Dec 2026): both coaches hand a counted rep's number over through takeCount(),
+          // and it is said at once in Fola, cutting short whatever is playing. The number comes from inSet(), i.e. the
+          // accepted count (rep-feedback.ts), so screen, sound and voice still agree. The set's last number is not said
+          // here: endSet says it once with the closing line (FIX-07, withFinalCount).
+          const spokenN = coach.current.takeCount();
+          if (spokenN !== null && live.current.voiceOn && !(def.kind === "reps" && spokenN >= setTargetOf(def, perSet))) {
+            speakCount(spokenN, live.current.lang);
+            diagEvent("speech", { stage: "spoken", kind: "count", text: String(spokenN) });
+          }
           const L = live.current.lang;
           for (const e of events) {
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
+            // With the voice on, the spoken number is the rep sound; the beep is only for voice off.
             const sound = VoiceCoach.soundFor(e);
             // No placement chime (the start signal is the sound that means "go"); no rep sounds before the start signal; a
             // success sound only with an accepted rep or hold (not an extra rep on a finished side).
-            if (sound && !(e.type === "placement" && (wasPlaced || e.ok)) && !(beforeStart && (e.type === "rep" || e.type === "partial" || e.type === "hold-broken")) && !(isSuccessSound(sound) && !fb.success)) playSound(sound);
+            if (sound && !(sound === "rep" && live.current.voiceOn) && !(e.type === "placement" && (wasPlaced || e.ok)) && !(beforeStart && (e.type === "rep" || e.type === "partial" || e.type === "hold-broken")) && !(isSuccessSound(sound) && !fb.success)) playSound(sound);
             // D-FB-1 (experimental): no correction while the person is out of place.
             if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
               diagEvent("speech", { stage: "suppressed", kind: "tip", text: e.fault.cue.en, reason: "correction: out of place" });
@@ -783,15 +820,33 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       recorder.current.discard();
       camera.stop();
       recent.current.clear();
-      stopSpeaking();
+      if (!endedWell.current) stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The phone's Back gesture during an exercise = Stop, so what was done is saved
-  // (on 23 Nov a Back gesture lost a back-extension attempt).
   const finishRef = useRef(finish);
   finishRef.current = finish;
+
+  // What Kynex AI can do while the camera is up.
+  useEffect(
+    () =>
+      onExerciseVoice((action) => {
+        if (action === "pause") setPaused(true);
+        else if (action === "resume") setPaused(false);
+        else if (action === "skip_rest") {
+          if (live.current.phase !== "rest") return false;
+          setPaused(false);
+          restTimer.current.skip(performance.now());
+          setRestLeft(0);
+        } else if (action === "stop") void finishRef.current("stopped");
+        return true;
+      }),
+    [],
+  );
+
+  // The phone's Back gesture during an exercise = Stop, so what was done is saved
+  // (on 23 Nov a Back gesture lost a back-extension attempt).
   useEffect(() => {
     // One extra history entry per exercise. It is left in place afterwards (popping it here
     // would race with a quick re-mount); a later Back on it simply does nothing.
@@ -884,6 +939,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       ? `${lang === "en" ? "L" : "बायाँ"} ${Math.min(perSet, s.reps.fullLeft - setStart.current.left)} · ${lang === "en" ? "R" : "दायाँ"} ${Math.min(perSet, s.reps.fullRight - setStart.current.right)}`
       : null;
   const qualityLine = quality ? qualityAdvice(quality)?.[lang] ?? null : null;
+  const aiShown = running && ((placed && levelOk && phase === "live") || phase === "rest");
 
   return (
     <main data-engine={engine.choice} data-fit={fit} className="fixed inset-0 z-20 overflow-hidden bg-black text-white">
@@ -995,9 +1051,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
         </div>
       )}
-      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} side={side} />
+      <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} onClose={() => setGuide("pip")} side={side} />
+      {/* Kynex AI (upstream D-084) is on the camera screen once the patient is in place and during rest, never while lining up.
+          Its voice actions (pause, carry on, skip rest, stop) are handled by onExerciseVoice above. */}
+      {aiShown && (
+        <KynexAI compact lang={lang} line={paused ? (lang === "en" ? 'Paused. Say "carry on" when you are ready.' : 'रुका हुआ है। तैयार हों तो "आगे बढ़ो" कहिए।') : null} />
+      )}
+      {paused && (
+        <button type="button" className="absolute inset-x-0 top-1/3 z-40 mx-auto w-fit rounded-full bg-black/70 px-5 py-3 font-semibold" onClick={() => setPaused(false)}>
+          {lang === "en" ? "Paused · tap to carry on" : "रुका हुआ · आगे बढ़ने के लिए टैप करें"}
+        </button>
+      )}
       {/* FIX-06: compact floating controls (no bar taking a slice of the camera), clear of the safe areas. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 px-3 [&>*]:pointer-events-auto" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+      <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 px-3 [&>*]:pointer-events-auto ${aiShown ? "pr-20" : ""}`} style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <button type="button" onClick={() => setVoiceOn(!voiceOn)} aria-pressed={voiceOn} className="rounded-full border border-white/15 bg-black/55 px-3 py-2 text-sm font-medium">
           {voiceOn ? (lang === "en" ? "🔊 Voice on" : "🔊 आवाज़ चालू") : lang === "en" ? "🔇 Voice off" : "🔇 आवाज़ बंद"}
         </button>
@@ -1023,7 +1089,7 @@ const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-28", tr: "right-3 t
  * "pip": a small window like the other person in a FaceTime call; drag it to any corner (it snaps),
  * tap it to watch one rep full screen again.
  */
-function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; side?: Side }) {
+function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; onClose: () => void; side?: Side }) {
   const [corner, setCorner] = useState<Corner>("tr");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -1074,10 +1140,10 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, side }: { exerciseId: str
       )}
       <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
       {small && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
-      {mode === "big" && (
-        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
-          {lang === "en" ? "Counting paused" : "गिनती रुकी है"}
-        </span>
+      {!small && (
+        <button type="button" onClick={onClose} className="absolute right-3 top-3 flex min-h-11 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-semibold text-white">
+          {lang === "en" ? "Counting paused · Back to me" : "गिनती रुकी है · वापस मुझ पर"}
+        </button>
       )}
     </div>
   );
@@ -1125,8 +1191,8 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 
 /* ================================================================ manual */
 
-/** Counting by tapping (or a timer for holds), when the camera isn't used. */
-function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallback }: Props) {
+/** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
+function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -1140,6 +1206,11 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
   const started = useRef(Date.now());
   const say = (t: { en: string; hi: string } | string) => voiceOn && speak(t, lang);
   const side = rounds[Math.floor((setNo - 1) / item.sets)];
+  const video = !!getVideoExercise(def.id);
+  // Once counting starts, the video carries on without its voice so the count can be heard.
+  const [counting, setCounting] = useState(false);
+  // "Pause" by voice (Kynex AI) holds the rest and hold timers until "carry on".
+  const [paused, setPaused] = useState(false);
 
   const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) =>
     onFinish({
@@ -1164,18 +1235,21 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
       video: null,
     });
 
+  const clipFor = (l: Line) => hasClips(l, lang);
   const setComplete = (r: number, h: number) => {
-    if (setNo >= totalSets) {
-      say(W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।"));
-      done("done", r, h, totalSets);
-      return;
-    }
-    say(W(`Set done. Rest ${item.restSeconds} seconds.`, `सेट पूरा। ${item.restSeconds} सेकंड आराम।`));
+    // Tap counting sees no form, so no praise about form: "Set done." and the rest line only.
+    const final = setNo >= totalSets;
+    const { lines } = setEndLines(
+      { verdict: "unchecked", good: 0, perSet, final, totalSets, allPerfect: false, restSeconds: item.restSeconds, done: W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") },
+      clipFor,
+    );
+    for (const line of lines) say(line);
+    if (final) return done("done", r, h, totalSets);
     setRestLeft(item.restSeconds);
   };
 
   useEffect(() => {
-    if (restLeft === null) return;
+    if (restLeft === null || paused) return;
     if (restLeft <= 0) {
       setRestLeft(null);
       setSetNo((n) => n + 1);
@@ -1186,21 +1260,90 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
     const id = setTimeout(() => setRestLeft((v) => (v ?? 1) - 1), 1000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restLeft]);
+  }, [restLeft, paused]);
 
   useEffect(() => {
-    if (holdLeft === null) return;
+    if (holdLeft === null || paused) return;
     if (holdLeft <= 0) {
       setHoldLeft(null);
       setHolds((h) => h + 1);
       setComplete(reps, holds + 1);
       return;
     }
-    if (holdLeft <= 3) say(String(holdLeft));
+    if (holdLeft <= 3 && voiceOn) speakCount(holdLeft, lang);
     const id = setTimeout(() => setHoldLeft((v) => (v ?? 1) - 1), 1000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holdLeft]);
+  }, [holdLeft, paused]);
+
+  const tap = () => {
+    if (restLeft !== null || paused || count >= perSet) return;
+    const c = count + 1;
+    setCounting(true);
+    setCount(c);
+    setReps((r) => r + 1);
+    if (voiceOn) {
+      const [first, ...after] = countLines(c, perSet, clipFor);
+      speakNow(first!, lang);
+      const push = encouragement({ n: c, perSet, encourage, clean: true, previousFlawed: false, saidBetter: true }, clipFor);
+      for (const line of push ? [...after, push] : after) speak(line, lang);
+    }
+    if (c >= perSet) setComplete(reps + 1, holds);
+  };
+  const startHold = () => {
+    setCounting(true);
+    setHoldLeft(holdSeconds);
+    say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
+  };
+
+  // What Kynex AI can do here (video exercises have its button on screen).
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const restingRef = useRef(false);
+  restingRef.current = restLeft !== null;
+  useEffect(
+    () =>
+      onExerciseVoice((action) => {
+        if (action === "pause") setPaused(true);
+        else if (action === "resume") setPaused(false);
+        else if (action === "skip_rest") {
+          if (!restingRef.current) return false;
+          setPaused(false);
+          setRestLeft(0);
+        } else if (action === "stop") doneRef.current("stopped");
+        return true;
+      }),
+    [],
+  );
+
+  if (video) {
+    const detail = [side ? SIDE_LABEL[side][lang] : null, item.sets > 1 ? (lang === "en" ? `Set ${((setNo - 1) % item.sets) + 1} of ${item.sets}` : `सेट ${((setNo - 1) % item.sets) + 1} / ${item.sets}`) : null].filter(Boolean).join(" · ");
+    return (
+      <VideoStage
+        exerciseId={def.id}
+        name={def.name[lang]}
+        detail={detail}
+        lang={lang}
+        facing={facing}
+        voiceOn={voiceOn}
+        setVoiceOn={setVoiceOn}
+        isReps={def.kind === "reps"}
+        count={count}
+        perSet={perSet}
+        holdSeconds={holdSeconds}
+        holdLeft={holdLeft}
+        restLeft={restLeft}
+        restSeconds={item.restSeconds}
+        counting={counting}
+        paused={paused}
+        onResume={() => setPaused(false)}
+        onTap={tap}
+        onStartHold={startHold}
+        onSkipRest={() => setRestLeft(0)}
+        onStop={() => done("stopped")}
+      />
+    );
+  }
 
   return (
     <main className="fixed inset-0 z-20 flex flex-col screen-dark">
@@ -1228,17 +1371,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
               {count}
               <span className="text-3xl text-white/60"> / {perSet}</span>
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                const c = count + 1;
-                setCount(c);
-                setReps((r) => r + 1);
-                say(String(c));
-                if (c >= perSet) setComplete(reps + 1, holds);
-              }}
-              className="size-44 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95"
-            >
+            <button type="button" onClick={tap} className="size-44 shrink-0 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95">
               +1
             </button>
             <p className="text-sm text-white/70">{lang === "en" ? "Tap once after each rep." : "हर रेप के बाद एक बार टैप कीजिए।"}</p>
@@ -1246,14 +1379,7 @@ function ManualRun({ def, item, lang, voiceOn, setVoiceOn, onFinish, cameraFallb
         ) : holdLeft !== null ? (
           <p className="text-8xl font-bold tabular-nums">{holdLeft}</p>
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setHoldLeft(holdSeconds);
-              say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
-            }}
-            className="size-44 rounded-full bg-accent-500 text-2xl font-bold shadow-lg"
-          >
+          <button type="button" onClick={startHold} className="size-44 shrink-0 rounded-full bg-accent-500 text-2xl font-bold shadow-lg">
             {lang === "en" ? `Start ${holdSeconds} s hold` : `${holdSeconds} सेकंड शुरू`}
           </button>
         )}

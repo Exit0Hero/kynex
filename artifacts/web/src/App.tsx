@@ -26,9 +26,12 @@ import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { applyLook, useSavedLook } from "./lib/look.ts";
+import { Aura } from "./components/next/Aura.tsx";
+import { AssistantProvider } from "./components/next/Assistant.tsx";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
+import { TalkPage } from "./pages/TalkPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
 import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, KinPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
 
@@ -47,15 +50,27 @@ export function App() {
 
 function SignedInArea() {
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
-  // Phase 1: the consultant look is only for test patients (and the sign-in page they choose it on).
-  const [look] = useSavedLook();
+  // The next look (version 3.2, approved 11 Dec 2026) is the patient app and the sign-in page.
+  // Doctor and admin screens have not been redrawn and keep the earlier look.
   const signedIn = me.data?.status === 200 ? me.data.data : null;
-  const lookAllowed = !signedIn || (signedIn.role === "patient" && signedIn.testAccount);
-  useEffect(() => applyLook(lookAllowed ? look : "current"), [look, lookAllowed]);
+  const nextLook = !me.isPending && (!signedIn || signedIn.role === "patient");
+  useEffect(() => applyLook(nextLook ? "next" : "current"), [nextLook]);
 
   if (me.isPending) {
     return <p className="grid min-h-dvh place-items-center text-ink-soft">Loading…</p>;
   }
+  return (
+    <>
+      {nextLook && <Aura />}
+      <Screens />
+    </>
+  );
+}
+
+function Screens() {
+  // The same request as above (one fetch, shared by the query cache).
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
+  if (me.isPending) return null;
   if (me.isError) {
     return (
       <main className="grid min-h-dvh place-items-center px-6 text-center">
@@ -73,6 +88,8 @@ function SignedInArea() {
   const user = me.data.data;
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
+  // Kynex AI sits above every patient page, so its microphone stays on while the patient moves around.
+  const withVoice = (page: ReactNode) => (patient ? <AssistantProvider me={user}>{page}</AssistantProvider> : <>{page}</>);
   // Signup steps for patients: consent, then the profile, then their home page.
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage me={user} />;
@@ -80,13 +97,11 @@ function SignedInArea() {
   if (patient && !user.onboarding.questionnaireNeeded) {
     return (
       <PermissionGate>
-        <SecuritySteps>
-          <PatientRoutes me={user} />
-        </SecuritySteps>
+        <SecuritySteps>{withVoice(<PatientRoutes me={user} />)}</SecuritySteps>
       </PermissionGate>
     );
   }
-  return <PatientRoutes me={user} />;
+  return withVoice(<PatientRoutes me={user} />);
 }
 
 function PermissionGate({ children }: { children: ReactNode }) {
@@ -100,6 +115,8 @@ function PatientRoutes({ me }: { me: Me }) {
   const patient = user.role === "patient";
   return (
     <Switch>
+      {/* "Talk to Kynex" voice trial: open to every signed-in tester while the app is in internal testing. */}
+      <Route path="/talk">{<TalkPage me={user} />}</Route>
       {staff && <Route path="/library">{<LibraryPage me={user} />}</Route>}
       {staff && <Route path="/library/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
       {staff && <Route path="/library/:slug/try">{(p) => <TryItPage slug={p.slug} />}</Route>}

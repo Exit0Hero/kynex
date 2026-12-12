@@ -6,6 +6,9 @@ import { join, relative, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEV_MEDIA = new Set([".y4m", ".mp4", ".webm", ".mov", ".avi", ".mkv"]);
+/** Approved product videos (upstream sync 12 Dec 2026): the exercise library's demonstration clips, one folder level,
+ *  .mp4 only. Every other video file (recordings, fake-camera .y4m, anything nested) is still refused. */
+const PRODUCT_VIDEO = /^exercise-videos\/[a-z0-9-]+\.mp4$/;
 const SECRET_FILES = /^(\.env.*|.*\.pem|.*\.key|credentials.*\.json|.*\.p12|id_rsa.*)$/i;
 const TEXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".webmanifest", ".txt", ".md", ".svg", ".map"]);
 const PATTERNS = [
@@ -27,7 +30,7 @@ export function pathProblems(relRaw) {
   const name = rel.split("/").at(-1) ?? "";
   const out = [];
   if (rel.split("/").some((seg) => seg.startsWith("zz-"))) out.push(`development folder shipped: ${rel}`);
-  if (DEV_MEDIA.has(extname(name).toLowerCase())) out.push(`video file shipped: ${rel}`);
+  if (DEV_MEDIA.has(extname(name).toLowerCase()) && !PRODUCT_VIDEO.test(rel)) out.push(`video file shipped: ${rel}`);
   if (SECRET_FILES.test(name)) out.push(`secret-like file shipped: ${rel}`);
   if (/^models\/(pose_landmarker_lite\.task|secondary\/blazepose-)/i.test(rel)) out.push(`benchmark-only model fixture shipped: ${rel}`);
   return out;

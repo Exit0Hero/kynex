@@ -44,7 +44,7 @@ export const sitToStand: ExerciseDefinition = {
       test: (f, s) => dist2(img(f, LM[`${s}Wrist`]), img(f, LM[`${s}Knee`])) < 0.25 * torso2(f),
     },
   ],
-  dose: { sets: 2, reps: 10, restSeconds: 60 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -118,7 +118,7 @@ export const squat: ExerciseDefinition = {
     },
     trunkSideLean(12),
   ],
-  dose: { sets: 3, reps: 10, restSeconds: 60 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -151,7 +151,7 @@ export const hipAbduction: ExerciseDefinition = {
   metric: { label: "Hip abduction", unit: "deg", compute: (f, s) => legAbduction(f, s) },
   reps: { rest: 4, target: 28, minRepMs: 700 },
   faults: [trunkSideLean(10), kneeBent(155)],
-  dose: { sets: 2, reps: 10, restSeconds: 45 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 45, note: "Typical adult hip abduction 40-45 degrees" },
   calibration: "draft",
 };
@@ -183,7 +183,7 @@ export const marching: ExerciseDefinition = {
   },
   reps: { rest: 12, target: 75, minRepMs: 400 },
   faults: [trunkSideLean(10)],
-  dose: { sets: 2, reps: 20, restSeconds: 30 },
+  dose: { sets: 1, reps: 20, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -213,7 +213,7 @@ export const hipExtension: ExerciseDefinition = {
   },
   reps: { rest: 2, target: 18, minRepMs: 700 },
   faults: [leaningForward(15), kneeBent(150)],
-  dose: { sets: 2, reps: 10, restSeconds: 45 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 20, note: "Typical adult hip extension 10-30 degrees" },
   calibration: "draft",
 };
@@ -284,7 +284,7 @@ export const forwardLunge: ExerciseDefinition = {
     },
     leaningForward(25),
   ],
-  dose: { sets: 2, reps: 8, restSeconds: 60 },
+  dose: { sets: 1, reps: 8, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -371,7 +371,7 @@ export const calfRaise: ExerciseDefinition = {
     },
   },
   faults: [kneeBent(160)],
-  dose: { sets: 2, reps: 15, restSeconds: 45 },
+  dose: { sets: 1, reps: 15, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -396,7 +396,7 @@ export const seatedKneeExtension: ExerciseDefinition = {
   metric: { label: "Knee extension", unit: "deg", compute: (f, s) => joint(f, s, "Hip", "Knee", "Ankle") },
   reps: { rest: 100, target: 165, holdMs: 1500, minRepMs: 1000 },
   faults: [leaningBack(15)],
-  dose: { sets: 2, reps: 10, restSeconds: 45 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 180, note: "Full knee extension = 180 degrees" },
   calibration: "draft",
 };
@@ -432,7 +432,7 @@ export const hamstringCurl: ExerciseDefinition = {
       test: (f, s) => segmentForward(f, LM[`${s}Knee`], LM[`${s}Hip`]) < -15,
     },
   ],
-  dose: { sets: 2, reps: 10, restSeconds: 45 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -473,7 +473,7 @@ export const singleLegStance: ExerciseDefinition = {
     },
   ],
   faults: [trunkSideLean(12)],
-  dose: { sets: 2, holdSeconds: 30, restSeconds: 30 },
+  dose: { sets: 1, holdSeconds: 30, restSeconds: 10 },
   reference: { value: 30, note: "Healthy adults under 60 typically hold 30 s or more" },
   calibration: "draft",
 };
@@ -536,7 +536,7 @@ export const plank: ExerciseDefinition = {
       test: (f, s) => hipSagCm(f, s) < -9,
     },
   ],
-  dose: { sets: 3, holdSeconds: 30, restSeconds: 45 },
+  dose: { sets: 1, holdSeconds: 30, restSeconds: 10 },
   calibration: "draft",
 };
 

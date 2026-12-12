@@ -17,12 +17,15 @@ import {
   type Me,
   type SessionRow,
 } from "@kynex/api-client-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useLocation } from "wouter";
+import { NIco, type NIcoName } from "../../components/next/NIco.tsx";
+import { ExtremePainSheet, PhysioSheet, Sheet } from "../PatientHome.tsx";
+import { greetOn, largeText, setGreet, setLargeText } from "../../lib/prefs.ts";
+import { saveSoundSettings, soundSettings } from "../../lib/sounds.ts";
 import { Avatar, Ico, Ring, type IconName } from "../../components/icons.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { EngineSwitch } from "../../components/EngineSwitch.tsx";
-import { LookSwitch } from "../../components/LookSwitch.tsx";
 import { SectionTitle, Shell, SignOutButton } from "../../components/Shell.tsx";
 import { Badge, Loading } from "../../components/ui.tsx";
 import { ok } from "../../lib/api.ts";
@@ -84,150 +87,125 @@ function Medal({ icon, locked, size = 58 }: { icon: IconName; locked: boolean; s
   );
 }
 
-/* ---------------- Progress (P11) ---------------- */
+/* ---------------- Progress (next look, version 3.2) ---------------- */
+
+/** One row of a glass list: an icon, a title with a line under it, and an arrow. */
+function NRow({ icon, title, note, href, onClick, red, right }: { icon?: NIcoName; title: string; note?: string; href?: string; onClick?: () => void; red?: boolean; right?: ReactNode }) {
+  const body = (
+    <>
+      {icon && (
+        <span className={`chip ${red ? "red" : ""}`}>
+          <NIco name={icon} />
+        </span>
+      )}
+      <span className="rl">
+        {title}
+        {note && <small>{note}</small>}
+      </span>
+      {right ?? ((href || onClick) && <NIco name="chev" className="text-[#8a94a0]" />)}
+    </>
+  );
+  if (href) return <Link href={href} className="nx-row">{body}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className="nx-row">{body}</button>;
+  return <div className="nx-row">{body}</div>;
+}
 
 export function ProgressPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const sessions = useSessions();
-  const [tab, setTab] = useState<"pain" | "sessions">("pain");
+  const goal = goalText(useGoal());
+  const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
+  const plan = ok(todayQ)?.plan;
   const done = sessions ? doneSessions(sessions) : [];
   const pain = sessions ? painSeries(sessions) : [];
-  const latest = pain[pain.length - 1];
   const first = pain[0];
+  const latest = pain[pain.length - 1];
   const streak = sessions ? streakDays(sessions) : 0;
+  const stages = goalStages(sessions ?? []);
+  const reached = stages.filter((x) => x.done).length;
+
+  // Weeks of the plan, worked out the same way as on Home.
+  const start = plan ? new Date(`${plan.startDate}T00:00:00`).getTime() : 0;
+  const week = plan ? Math.max(1, Math.floor((Date.now() - start) / (7 * 86400000)) + 1) : 0;
+  const total = plan?.endDate ? Math.max(week, Math.ceil((new Date(`${plan.endDate}T00:00:00`).getTime() - start) / (7 * 86400000))) : 0;
+  const painLine =
+    pain.length < 2 || first === undefined || latest === undefined
+      ? en ? "Your pain line appears after two sessions." : "दो सेशन के बाद दर्द की रेखा दिखेगी।"
+      : latest < first
+        ? en ? `Pain down from ${first} to ${latest}.` : `दर्द ${first} से घटकर ${latest}।`
+        : latest > first
+          ? en ? `Pain is ${latest}. It was ${first}. Tell your physio.` : `दर्द ${latest} है। पहले ${first} था। फ़िज़ियो को बताएँ।`
+          : en ? `Pain steady at ${latest}.` : `दर्द ${latest} पर स्थिर।`;
+
+  const pts = pain.slice(-8);
+  const xy = pts.map((v, i) => [4 + (i * 292) / Math.max(1, pts.length - 1), 98 - v * 8.8] as const);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
 
   return (
-    <Shell me={me} title={en ? "Progress" : "प्रगति"} subtitle={sessions ? `${done.length} ${en ? (done.length === 1 ? "session done" : "sessions done") : "सेशन पूरे"}` : undefined}>
-      <div className="flex rounded-full bg-cream p-1">
-        {(["pain", "sessions"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={tab === k}
-            onClick={() => setTab(k)}
-            className={`flex-1 rounded-full px-3 py-2.5 text-[15px] font-semibold ${tab === k ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,.1)]" : "text-ink-soft"}`}
-          >
-            {k === "pain" ? (en ? "Pain" : "दर्द") : en ? "Sessions" : "सेशन"}
-          </button>
-        ))}
-      </div>
-
+    <Shell me={me} title={en ? "Progress" : "प्रगति"}>
       {!sessions ? (
         <Loading />
-      ) : tab === "pain" ? (
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-          <div className="flex flex-col gap-4">
-            <section className="card p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-ink-soft">{en ? "Pain before your last session" : "पिछले सेशन से पहले दर्द"}</p>
-                  <p className="text-[34px] font-bold tracking-[-0.03em]">
-                    {latest ?? "–"}
-                    <span className="text-sm font-medium text-ink-soft">/10</span>
-                  </p>
-                </div>
-                {first !== undefined && latest !== undefined && pain.length > 1 && (
-                  <Badge tone={latest < first ? "good" : latest > first ? "bad" : "plain"}>
-                    {latest < first ? (en ? `Down from ${first}` : `${first} से कम`) : latest > first ? (en ? `Up from ${first}` : `${first} से ज़्यादा`) : en ? "No change" : "कोई बदलाव नहीं"}
-                  </Badge>
-                )}
-              </div>
-              <PainChart points={pain} />
-              {pain.length < 2 && (
-                <p className="mt-2 text-sm text-ink-soft">
-                  {en ? "Your pain line appears here after two or more sessions." : "दो या ज़्यादा सेशन के बाद दर्द की रेखा यहाँ दिखेगी।"}
-                </p>
-              )}
-            </section>
-            <div className="grid grid-cols-2 gap-3">
-              <Stat icon="flame" label={en ? "Streak" : "लगातार"} value={streak} unit={en ? "days" : "दिन"} />
-              <Stat icon="check" label={en ? "Sessions" : "सेशन"} value={done.length} unit={en ? "done" : "पूरे"} />
-            </div>
-          </div>
-          <div className="flex flex-col gap-4">
-            <Link href="/progress/body" className="card flex items-center gap-4 p-4">
-              <span className="flex h-[170px] w-[110px] shrink-0 justify-center overflow-hidden rounded-2xl bg-[#F4EFE6]">
-                <img src="/art/lowback.webp" alt="" className="h-[170px] max-w-none" />
-              </span>
-              <span className="flex flex-col gap-2">
-                <span className="text-[16.5px] font-semibold">{en ? "Recovery Body" : "रिकवरी बॉडी"}</span>
-                <span className="text-sm text-ink-soft">{en ? "See the areas you're working on, on the 3D body." : "जिन हिस्सों पर आप काम कर रहे हैं, 3D शरीर पर देखें।"}</span>
-                <Ico name="chev" size={18} className="text-ink-faint" />
-              </span>
-            </Link>
-            <Link href="/progress/achievements" className="card-navy flex items-center gap-4 p-4">
-              <Medal icon="star" locked={done.length === 0} size={52} />
-              <span className="flex-1">
-                <span className="block text-xs font-bold text-[#FFB15C]">{en ? "ACHIEVEMENTS" : "उपलब्धियाँ"}</span>
-                <span className="block text-[15.5px] font-semibold">{en ? "Badges for sessions and streaks" : "सेशन और लगातार दिनों के बैज"}</span>
-              </span>
-              <Ico name="chev" size={18} className="text-[#FFB15C]" />
-            </Link>
-            <Link href="/progress/goal" className="card flex items-center gap-4 p-4">
-              <Tile icon="mountain" />
-              <span className="flex-1">
-                <span className="block text-xs font-semibold text-ink-soft">{en ? "Life Goal" : "जीवन लक्ष्य"}</span>
-                <span className="block text-[15.5px] font-semibold">{en ? "See your goal and its stages" : "अपना लक्ष्य और उसके चरण देखें"}</span>
-              </span>
-              <Ico name="chev" size={18} className="text-ink-faint" />
-            </Link>
-          </div>
-        </div>
-      ) : !sessions.length ? (
-        <p className="card p-5 text-sm text-ink-soft">{en ? "No sessions yet. Your report appears here after each session." : "अभी कोई सेशन नहीं। हर सेशन के बाद रिपोर्ट यहाँ दिखेगी।"}</p>
       ) : (
-        <section className="card px-4 py-1">
-          {sessions.map((s) => (
-            <Row key={s.id} href={`/reports/${s.id}`}>
-              <Tile icon={s.status === "red-flag" ? "alert" : "check"} tone={s.status === "red-flag" ? "red" : "green"} size={44} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold">{dateTimeText(s.startedAt, lang)}</span>
-                <span className="block text-sm text-ink-soft">
-                  {s.status === "red-flag"
-                    ? en
-                      ? "Stopped at the check-in"
-                      : "जाँच पर रोका गया"
-                    : `${s.exercises} ${en ? "exercises" : "व्यायाम"} · ${s.repsFull} ${en ? "full reps" : "पूरे रेप"} · ${en ? "pain" : "दर्द"} ${s.painBefore ?? "–"} → ${s.painAfter ?? "–"}`}
+        <div className="nx-cols">
+          <div className="flex flex-col gap-3">
+            <section className="card nx-card flex items-center gap-4">
+              <span className="nx-ring size-[92px]">
+                <svg viewBox="0 0 40 40" aria-hidden="true">
+                  <circle cx="20" cy="20" r="15.9" pathLength={100} />
+                  {total > 0 && <circle className="p" cx="20" cy="20" r="15.9" pathLength={100} style={{ stroke: "#f48020", strokeDashoffset: 100 - Math.min(100, (week / total) * 100) }} />}
+                </svg>
+                <span className="relative text-center leading-tight">
+                  <span className="block text-[22px] font-medium">{week || "–"}</span>
+                  <span className="block text-[11px] text-ink-soft">{total ? (en ? `of ${total} weeks` : `/ ${total} सप्ताह`) : en ? "week" : "सप्ताह"}</span>
                 </span>
               </span>
-              {s.reviewed && <Badge tone="good">{en ? "Reviewed" : "देखा गया"}</Badge>}
-              <Ico name="chev" size={18} className="text-ink-faint" />
-            </Row>
-          ))}
-        </section>
+              <div className="min-w-0">
+                <b className="text-[19px] font-semibold">{en ? "Your recovery" : "आपकी रिकवरी"}</b>
+                <p className="nx-sub mt-1">{painLine}</p>
+              </div>
+            </section>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="card nx-stat">
+                <small className="!flex items-center gap-1.5"><NIco name="flame" size={16} />{en ? "In a row" : "लगातार"}</small>
+                <b>{streak} <small>{en ? (streak === 1 ? "day" : "days") : "दिन"}</small></b>
+              </div>
+              <div className="card nx-stat">
+                <small className="!flex items-center gap-1.5"><NIco name="check" size={16} />{en ? "Sessions" : "सेशन"}</small>
+                <b>{done.length} <small>{en ? "done" : "पूरे"}</small></b>
+              </div>
+            </div>
+            {pts.length >= 2 && (
+              <section className="card nx-card">
+                <b className="text-[17px] font-semibold">{en ? "Pain before each session" : "हर सेशन से पहले दर्द"}</b>
+                <svg className="mt-2 block h-[104px] w-full" viewBox="0 0 300 104" preserveAspectRatio="none" role="img" aria-label={en ? "Pain before each session" : "हर सेशन से पहले का दर्द"}>
+                  <defs>
+                    <linearGradient id="nx-prog" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#f48020" stopOpacity=".28" />
+                      <stop offset="1" stopColor="#f48020" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path d={`${line} L296 104 L4 104Z`} fill="url(#nx-prog)" />
+                  <path d={line} fill="none" stroke="#f48020" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                </svg>
+                <div className="flex justify-between text-[13px] text-ink-soft">
+                  <span>{en ? `${pts.length} sessions ago · ${pts[0]}` : `${pts.length} सेशन पहले · ${pts[0]}`}</span>
+                  <span>{en ? `Latest · ${latest}` : `ताज़ा · ${latest}`}</span>
+                </div>
+              </section>
+            )}
+          </div>
+          <div>
+            <section className="card nx-list">
+              <NRow icon="target" href="/progress/goal" title={en ? "Life goal" : "जीवन लक्ष्य"} note={goal ? `${goal} · ${en ? `stage ${Math.max(1, reached)} of 5` : `चरण ${Math.max(1, reached)} / 5`}` : en ? "Pick your goal" : "अपना लक्ष्य चुनें"} />
+              <NRow icon="user" href="/progress/body" title={en ? "Recovery body" : "रिकवरी बॉडी"} note={en ? "The areas you are working on" : "जिन हिस्सों पर आप काम कर रहे हैं"} />
+              <NRow icon="file" href="/reports" title={en ? "Session reports" : "सेशन रिपोर्ट"} note={en ? "What happened, session by session" : "हर सेशन में क्या हुआ"} />
+              <NRow icon="check" href="/progress/achievements" title={en ? "Achievements" : "उपलब्धियाँ"} note={en ? "Badges for sessions and streaks" : "सेशन और लगातार दिनों के बैज"} />
+            </section>
+          </div>
+        </div>
       )}
     </Shell>
-  );
-}
-
-function Stat({ icon, label, value, unit }: { icon: IconName; label: string; value: number | string; unit: string }) {
-  return (
-    <div className="card p-4">
-      <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
-        <Ico name={icon} size={18} className="text-accent-500" />
-        {label}
-      </span>
-      <span className="mt-2 block text-[30px] font-bold leading-none tracking-[-0.03em]">
-        {value} <span className="text-sm font-medium text-ink-soft">{unit}</span>
-      </span>
-    </div>
-  );
-}
-
-function PainChart({ points }: { points: number[] }) {
-  if (points.length < 2) return null;
-  const w = 360;
-  const h = 110;
-  const step = (w - 40) / (points.length - 1);
-  const xy = points.map((v, i) => [20 + i * step, 100 - v * 9] as const);
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="mt-2 block h-[110px] w-full" role="img" aria-label="Pain before each session">
-      <polyline points={xy.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke="#FF7800" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      {xy.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={3.5} fill="#fff" stroke="#FF7800" strokeWidth={2} />
-      ))}
-    </svg>
   );
 }
 
@@ -366,61 +344,79 @@ export function LifeGoalPage({ me }: { me: Me }) {
   );
 }
 
-/* ---------------- Care (P16) ---------------- */
+/* ---------------- Care (next look, version 3.2) ---------------- */
 
 export function CarePage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
+  const [, navigate] = useLocation();
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const today = ok(todayQ);
-  const [urgent, setUrgent] = useState(false);
+  const [sheet, setSheet] = useState<null | "physio" | "sos">(null);
+  const [symptom, setSymptom] = useState(false);
   const physio = today?.plan?.updatedByName;
+  const next = today?.nextAppointment;
+  const firstName = me.displayName.split(/\s+/)[0] ?? me.displayName;
   return (
     <Shell me={me} title={en ? "Care" : "देखभाल"}>
-      <div className="grid grid-cols-2 gap-3">
-        <Link href="/care/chat" className="card p-4 [background:radial-gradient(90%_120%_at_100%_0%,rgba(255,120,0,.18),transparent_55%),radial-gradient(80%_90%_at_0%_100%,rgba(255,217,181,.6),transparent_60%),#fff]">
-          <Tile icon="chat" />
-          <span className="mt-2.5 block text-[16.5px] font-semibold">{en ? "Chat" : "चैट"}</span>
-          <span className="block text-xs text-ink-soft">{en ? "Message your physio" : "अपने फ़िज़ियो को लिखें"}</span>
-        </Link>
-        <Link href="/visits" className="card p-4">
-          <Tile icon="video" tone="blue" />
-          <span className="mt-2.5 block text-[16.5px] font-semibold">{en ? "Visits" : "विज़िट"}</span>
-          <span className="block text-xs text-ink-soft">
-            {today?.nextAppointment ? dateTimeText(today.nextAppointment.startsAt, lang) : en ? "Book a visit" : "विज़िट बुक करें"}
-          </span>
-        </Link>
+      <div className="nx-cols">
+        <div className="flex flex-col gap-3">
+          <section className="card nx-card">
+            <div className="flex items-center gap-3.5">
+              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#28405d] text-white">
+                <NIco name="user" />
+              </span>
+              <div className="min-w-0">
+                <b className="block truncate text-[18px] font-semibold">{physio ?? (en ? "Your physio" : "आपके फ़िज़ियो")}</b>
+                <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang)}` : me.clinic.name}</p>
+              </div>
+            </div>
+            <div className="nx-two">
+              <button type="button" className="nx-pb !min-h-[50px] !text-[15.5px]" onClick={() => navigate("/care/chat")}>
+                <NIco name="chat" />
+                {en ? "Message" : "संदेश"}
+              </button>
+              <button type="button" className="nx-sb !min-h-[50px]" onClick={() => setSheet("physio")}>
+                <NIco name="cal" />
+                {en ? "Book" : "बुक करें"}
+              </button>
+            </div>
+          </section>
+          <section className="card nx-list">
+            <NRow icon="alert" red onClick={() => setSheet("sos")} title={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"} note={en ? "Alert your physio now" : "फ़िज़ियो को अभी बताएँ"} />
+            <NRow icon="file" onClick={() => setSymptom(true)} title={en ? "Report a symptom" : "लक्षण बताएँ"} note={en ? "Tell your physio what changed" : "क्या बदला, फ़िज़ियो को बताएँ"} />
+            <NRow icon="users" title={en ? `${me.clinic.name} care team` : `${me.clinic.name} देखभाल टीम`} note={en ? "Reviews your sessions and symptoms" : "आपके सेशन और लक्षण देखती है"} />
+          </section>
+          {symptom && <SymptomForm lang={lang} sessionId={null} onClose={() => setSymptom(false)} />}
+        </div>
+        <div>
+          <p className="nx-lbl !mt-1">{en ? "Learn" : "सीखें"}</p>
+          <div className="nx-learn">
+            {(
+              [
+                ["play", "/learn?show=mine", en ? "Your exercises" : "आपके व्यायाम"],
+                ["list", "/learn?show=all", en ? "All exercises" : "सभी व्यायाम"],
+                ["book", "/learn?show=how", en ? "How Kynex works" : "Kynex कैसे काम करता है"],
+              ] as const
+            ).map(([icon, href, label]) => (
+              <Link key={href} href={href} className="card">
+                <span className="nx-tn">
+                  <NIco name={icon} />
+                </span>
+                {label}
+              </Link>
+            ))}
+          </div>
+          <div className="nx-urgent">
+            <NIco name="alert" />
+            <span>
+              <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "Severe pain or a new symptom. In an emergency, call 112." : "तेज़ दर्द या नया लक्षण। आपात स्थिति में 112 पर कॉल करें।"}
+            </span>
+          </div>
+        </div>
       </div>
-      <SectionTitle>{en ? "Your care team" : "आपकी देखभाल टीम"}</SectionTitle>
-      <section className="card px-4 py-1">
-        <Row>
-          <Avatar name={physio ?? "QI Spine"} size={48} />
-          <span className="flex-1">
-            <span className="block text-[15.5px] font-semibold">{physio ?? (en ? "Your physio" : "आपके फ़िज़ियो")}</span>
-            <span className="block text-sm text-ink-soft">{physio ? (en ? `Your physio · ${me.clinic.name}` : `आपके फ़िज़ियो · ${me.clinic.name}`) : en ? "Appears here once your plan is set" : "योजना बनते ही यहाँ दिखेंगे"}</span>
-          </span>
-        </Row>
-        <Row>
-          <Avatar name="Care Team" size={48} />
-          <span className="flex-1">
-            <span className="block text-[15.5px] font-semibold">{en ? `${me.clinic.name} care team` : `${me.clinic.name} देखभाल टीम`}</span>
-            <span className="block text-sm text-ink-soft">{en ? "Reviews your sessions and symptoms" : "आपके सेशन और लक्षण देखती है"}</span>
-          </span>
-        </Row>
-      </section>
-      {urgent ? (
-        <SymptomForm lang={lang} sessionId={null} onClose={() => setUrgent(false)} />
-      ) : (
-        <button type="button" onClick={() => setUrgent(true)} className="card flex items-center gap-3.5 !border-[#F3C7C7] p-4 text-left">
-          <Tile icon="alert" tone="red" />
-          <span className="flex-1">
-            <span className="block text-[15px] font-semibold">{en ? "Urgent help" : "तुरंत मदद"}</span>
-            <span className="block text-xs text-ink-soft">{en ? "Severe pain or a new symptom" : "तेज़ दर्द या नया लक्षण"}</span>
-          </span>
-          <Ico name="chev" size={18} className="text-ink-faint" />
-        </button>
-      )}
-      <p className="text-center text-xs text-ink-faint">{en ? "In an emergency, call 112." : "आपात स्थिति में 112 पर कॉल करें।"}</p>
+      {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
+      {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
     </Shell>
   );
 }
@@ -457,37 +453,44 @@ export function ChatPage({ me }: { me: Me }) {
   );
 }
 
-/* ---------------- Kin (P20) ---------------- */
+/* ---------------- Kin (next look, version 3.2) ---------------- */
 
+/** The drawn layout with nothing made up: no one can be added yet, so both lists say so. */
 export function KinPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
+  const [adding, setAdding] = useState(false);
   return (
-    <Shell me={me} title="Kynex Kin">
-      <section className="card p-5 [background:radial-gradient(90%_120%_at_100%_0%,rgba(255,120,0,.18),transparent_55%),radial-gradient(80%_90%_at_0%_100%,rgba(255,217,181,.6),transparent_60%),#fff]">
-        <div className="flex items-center gap-3">
-          <Tile icon="users" />
-          <div>
-            <p className="text-[16.5px] font-semibold">{en ? "No one cheering yet" : "अभी कोई साथ नहीं"}</p>
-            <p className="text-sm text-ink-soft">{en ? "You decide what each person can see" : "हर व्यक्ति क्या देख सकता है, आप तय करते हैं"}</p>
-          </div>
+    <Shell me={me} title={en ? "Kin" : "परिवार"}>
+      <p className="nx-sub -mt-2">{en ? "Your family, with you in your recovery" : "आपकी रिकवरी में आपका परिवार साथ"}</p>
+      <div className="nx-cols">
+        <div>
+          <p className="nx-lbl !mt-1">{en ? "From your family" : "आपके परिवार से"}</p>
+          <section className="card nx-list">
+            <NRow icon="heart" title={en ? "Nothing yet" : "अभी कुछ नहीं"} note={en ? "Cheers and video messages from your family will show here." : "परिवार की शाबाशी और वीडियो संदेश यहाँ दिखेंगे।"} />
+          </section>
         </div>
-      </section>
-      <section className="card px-4 py-1">
-        {[
-          { icon: "check" as const, t: en ? "Streak and sessions done" : "लगातार दिन और पूरे सेशन" },
-          { icon: "mountain" as const, t: en ? "Life Goal progress" : "जीवन लक्ष्य की प्रगति" },
-          { icon: "heart" as const, t: en ? "Cheers and video messages" : "शाबाशी और वीडियो संदेश" },
-        ].map((r) => (
-          <Row key={r.t}>
-            <Tile icon={r.icon} tone="blue" size={40} />
-            <span className="flex-1 text-[15px] font-semibold">{r.t}</span>
-          </Row>
-        ))}
-      </section>
-      <button type="button" disabled className="btn-secondary opacity-60">
-        <Ico name="plus" size={18} /> {en ? "Invite family (coming soon)" : "परिवार को बुलाएँ (जल्द)"}
-      </button>
+        <div>
+          <p className="nx-lbl !mt-1">{en ? "Your family" : "आपका परिवार"}</p>
+          <section className="card nx-list">
+            <NRow icon="users" title={en ? "No one added yet" : "अभी कोई नहीं जोड़ा"} note={en ? "You choose what each person can see." : "हर व्यक्ति क्या देख सके, आप चुनते हैं।"} />
+          </section>
+          <button type="button" className="nx-sb mt-3" onClick={() => setAdding(true)}>
+            <NIco name="plus" />
+            {en ? "Add a family member" : "परिवार के सदस्य को जोड़ें"}
+          </button>
+          <p className="nx-sub mx-1 mt-3 !text-[13px]">{en ? "Your family sees only what you allow. You can remove someone at any time." : "परिवार वही देखता है जो आप अनुमति दें। आप कभी भी हटा सकते हैं।"}</p>
+        </div>
+      </div>
+      {adding && (
+        <Sheet onClose={() => setAdding(false)} label={en ? "Add a family member" : "परिवार के सदस्य को जोड़ें"}>
+          <h3>{en ? "Adding family is not open yet" : "परिवार जोड़ना अभी शुरू नहीं हुआ"}</h3>
+          <p className="nx-sub mt-1.5">{en ? "It comes in a later update. Nothing about you is shared with anyone until you add them." : "यह आगे के अपडेट में आएगा। जब तक आप किसी को न जोड़ें, आपकी कोई जानकारी साझा नहीं होती।"}</p>
+          <button type="button" className="nx-pb mt-4" onClick={() => setAdding(false)}>
+            {en ? "Close" : "बंद करें"}
+          </button>
+        </Sheet>
+      )}
     </Shell>
   );
 }
@@ -507,6 +510,11 @@ export function LearnPage({ me }: { me: Me }) {
     const s = search.trim().toLowerCase();
     return (list ?? []).filter((e) => !e.hidden && (!s || e.name.en.toLowerCase().includes(s) || e.name.hi.includes(s)));
   }, [list, search]);
+  // Care's three Learn tiles open this page at the part asked for.
+  useEffect(() => {
+    const part = new URLSearchParams(window.location.search).get("show");
+    if (part && list) document.getElementById(`learn-${part}`)?.scrollIntoView({ block: "start" });
+  }, [list]);
   const yours = shown.filter((e) => mine.has(e.slug));
   const others = shown.filter((e) => !mine.has(e.slug));
   const item = (e: (typeof shown)[number]) => (
@@ -532,7 +540,7 @@ export function LearnPage({ me }: { me: Me }) {
           className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:font-normal placeholder:text-[#a0a9b0]"
         />
       </label>
-      <section className="card-navy flex items-center gap-3.5 overflow-hidden p-0">
+      <section id="learn-how" className="card-navy flex scroll-mt-4 items-center gap-3.5 overflow-hidden p-0">
         <div className="flex-1 p-5">
           <p className="text-xs font-bold text-[#FFB15C]">{en ? "HOW KYNEX WORKS" : "काइनेक्स कैसे काम करता है"}</p>
           <p className="mt-1 text-[16.5px] font-semibold">{en ? "Your camera counts each rep and checks your form" : "आपका कैमरा हर रेप गिनता है और तरीका जाँचता है"}</p>
@@ -545,12 +553,12 @@ export function LearnPage({ me }: { me: Me }) {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {yours.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <div id="learn-mine" className="flex scroll-mt-4 flex-col gap-2">
               <SectionTitle>{en ? "Your exercises" : "आपके व्यायाम"}</SectionTitle>
               <section className="card px-4 py-1">{yours.map(item)}</section>
             </div>
           )}
-          <div className="flex flex-col gap-2">
+          <div id="learn-all" className="flex scroll-mt-4 flex-col gap-2">
             <SectionTitle>{en ? "All exercises" : "सभी व्यायाम"}</SectionTitle>
             <section className="card px-4 py-1">{others.length ? others.map(item) : <p className="py-4 text-sm text-ink-soft">{en ? "Nothing matches." : "कुछ नहीं मिला।"}</p>}</section>
           </div>
@@ -572,47 +580,85 @@ function ageOf(dob?: string | null) {
 }
 
 export function AccountPage({ me }: { me: Me }) {
-  const [lang] = useLang();
+  const [lang, setLang] = useLang();
   const en = lang === "en";
   const age = ageOf(me.dateOfBirth);
   const line = [me.mobile, age !== undefined ? `${age} ${en ? "years" : "वर्ष"}` : undefined, me.city].filter(Boolean).join(" · ");
-  const rows: { icon: IconName; t: string; d: string; href?: string; right?: ReactNode }[] = [
-    { icon: "user", t: en ? "Edit profile" : "प्रोफ़ाइल बदलें", d: [me.displayName, me.city].filter(Boolean).join(", "), href: "/account/profile" },
-    { icon: "globe", t: en ? "Language" : "भाषा", d: en ? "English or Hindi" : "अंग्रेज़ी या हिंदी", right: <LangSwitch /> },
-    { icon: "speaker", t: en ? "Session sounds" : "सेशन की आवाज़ें", d: en ? "Rep counts and cues" : "रेप गिनती और संकेत", href: "/settings" },
-    { icon: "lock", t: en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट", d: hasPin() ? (biometricOn() ? (en ? "PIN on · fingerprint on" : "पिन चालू · फ़िंगरप्रिंट चालू") : en ? "PIN on · fingerprint off" : "पिन चालू · फ़िंगरप्रिंट बंद") : en ? "Set a PIN" : "पिन बनाएँ", href: "/account/security" },
-    { icon: "activity", t: en ? "Your band" : "आपका बैंड", d: en ? "Sleep, steps and heart rate" : "नींद, कदम और धड़कन", href: "/account/band" },
-    { icon: "cam", t: en ? "App permissions" : "ऐप अनुमतियाँ", d: en ? "Camera, microphone, contacts, notifications" : "कैमरा, माइक, संपर्क, सूचनाएँ", href: "/permissions" },
-    { icon: "shield", t: en ? "Privacy and consent" : "गोपनीयता और सहमति", d: en ? "Consents given at sign-up" : "साइन-अप पर दी गई सहमति", href: "/privacy" },
-    { icon: "doc", t: en ? "My questionnaire" : "मेरी प्रश्नावली", d: en ? "Your answers for your physio" : "फ़िज़ियो के लिए आपके जवाब", href: "/questionnaire" },
-  ];
+  const [large, setLarge] = useState(largeText);
+  const [greet, setGreetState] = useState(greetOn);
+  const [sounds, setSounds] = useState(() => soundSettings().on);
+  const toggle = (title: string, note: string, on: boolean, change: (v: boolean) => void) => (
+    <button type="button" role="switch" aria-checked={on} className="nx-row" onClick={() => change(!on)}>
+      <span className="rl">
+        {title}
+        <small>{note}</small>
+      </span>
+      <span className="nx-tog" aria-hidden />
+    </button>
+  );
   return (
-    <Shell me={me} title={en ? "Account" : "खाता"} back={{ href: "/", label: en ? "Today" : "आज" }}>
-      <div className="flex items-center gap-3.5">
-        <Avatar name={me.displayName} size={72} />
-        <div className="min-w-0">
-          <p className="truncate text-[21px] font-bold tracking-tight">{me.displayName}</p>
-          <p className="truncate text-sm text-ink-soft">{line}</p>
+    <Shell me={me} title={en ? "Account" : "खाता"} back={{ href: "/", label: en ? "Home" : "होम" }}>
+      <div className="nx-cols">
+        <div className="flex flex-col">
+          <Link href="/account/profile" className="card nx-card flex items-center gap-3.5" aria-label={en ? "Edit profile" : "प्रोफ़ाइल बदलें"}>
+            <span className="nx-av !size-14 !text-[19px]">{(me.displayName.trim()[0] ?? "K").toUpperCase()}</span>
+            <span className="min-w-0 flex-1">
+              <b className="block truncate text-[18px] font-semibold">{me.displayName}</b>
+              <span className="nx-sub mt-0.5 block truncate">{line}</span>
+            </span>
+            <NIco name="chev" className="text-[#8a94a0]" />
+          </Link>
+          <p className="nx-lbl">{en ? "Language" : "भाषा"}</p>
+          <div className="nx-chips">
+            <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
+            <button type="button" aria-pressed={lang === "hi"} onClick={() => setLang("hi")}>हिंदी</button>
+          </div>
+          <p className="nx-lbl">{en ? "Appearance" : "दिखावट"}</p>
+          <div className="nx-chips">
+            <button
+              type="button"
+              aria-pressed={large}
+              onClick={() => {
+                setLargeText(!large);
+                setLarge(!large);
+              }}
+            >
+              <NIco name="text" size={18} />
+              {en ? "Larger text" : "बड़े अक्षर"}
+            </button>
+          </div>
+          <p className="nx-lbl">{en ? "Voice and sounds" : "आवाज़"}</p>
+          <section className="card nx-list">
+            {toggle(en ? "Kynex AI greets me" : "Kynex AI मेरा स्वागत करे", en ? "When I open the app" : "जब मैं ऐप खोलूँ", greet, (v) => {
+              setGreet(v);
+              setGreetState(v);
+            })}
+            {toggle(en ? "Session sounds" : "सेशन की आवाज़ें", en ? "Counting and cues" : "गिनती और संकेत", sounds, (v) => {
+              saveSoundSettings({ ...soundSettings(), on: v });
+              setSounds(v);
+            })}
+            <NRow href="/settings" title={en ? "Choose the sounds" : "आवाज़ें चुनें"} />
+          </section>
+        </div>
+        <div>
+          <p className="nx-lbl !mt-1">{en ? "Privacy and security" : "गोपनीयता और सुरक्षा"}</p>
+          <section className="card nx-list">
+            <NRow icon="lock" href="/account/security" title={en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट"} note={hasPin() ? (biometricOn() ? (en ? "PIN on · fingerprint on" : "पिन चालू · फ़िंगरप्रिंट चालू") : en ? "PIN on" : "पिन चालू") : en ? "Set a PIN" : "पिन बनाएँ"} />
+            <NRow icon="cam" href="/permissions" title={en ? "App permissions" : "ऐप अनुमतियाँ"} note={en ? "Camera, microphone, notifications" : "कैमरा, माइक, सूचनाएँ"} />
+            <NRow icon="shield" href="/privacy" title={en ? "Privacy and consent" : "गोपनीयता और सहमति"} />
+            <NRow icon="list" href="/questionnaire" title={en ? "My answers" : "मेरे जवाब"} note={en ? "What I told Kynex for my physio" : "फ़िज़ियो के लिए मैंने क्या बताया"} />
+          </section>
+          <p className="nx-lbl">{en ? "More" : "और"}</p>
+          <section className="card nx-list">
+            <NRow icon="heart" href="/account/band" title={en ? "Your band" : "आपका बैंड"} note={en ? "Sleep, steps and heart rate" : "नींद, कदम और धड़कन"} />
+            <NRow icon="mic" href="/talk" title={en ? "Talk to Kynex (trial)" : "काइनेक्स से बात करें (ट्रायल)"} note={en ? "Answer questions by speaking" : "बोलकर सवालों के जवाब दें"} />
+          </section>
         </div>
       </div>
-      <section className="card px-4 py-1">
-        {rows.map((r) => (
-          <Row key={r.t} href={r.href}>
-            <Tile icon={r.icon} tone="blue" size={40} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">{r.t}</span>
-              <span className="block truncate text-xs text-ink-soft">{r.d}</span>
-            </span>
-            {r.right ?? (r.href ? <Ico name="chev" size={18} className="text-ink-faint" /> : null)}
-          </Row>
-        ))}
-      </section>
       {me.testAccount && (
         <section className="card flex flex-col gap-2 p-4">
           <p className="eyebrow">{en ? "Test account" : "टेस्ट अकाउंट"}</p>
-          <p className="font-semibold">{en ? "Which look?" : "कौन-सा रूप?"}</p>
-          <LookSwitch lang={lang} />
-          <p className="mt-2 font-semibold">{en ? "Motion engine" : "मोशन इंजन"}</p>
+          <p className="font-semibold">{en ? "Motion engine" : "मोशन इंजन"}</p>
           <EngineSwitch lang={lang} />
           <p className="text-xs text-ink-soft">
             {en
