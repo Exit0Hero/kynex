@@ -8,6 +8,18 @@ Two agents build on the same Kynex app. Keep to your own area, work on feature b
 to it only after verification (`pnpm check` passing sequentially, plus the 288-replay identity check for engine changes).
 Older branches are kept for history only; do not build new work on them. Never force-push this branch.
 
+**Upstream synchronisation (permanent policy).** Upstream = the original repository Illuminidli/kynex (remote `upstream`,
+push disabled). Before every substantial new feature, camera development phase or release milestone:
+1. Fetch upstream (`git fetch upstream`).
+2. Check for new upstream changes (`git log dev/kynex-integrated..upstream/main`, `git cherry dev/kynex-integrated upstream/main`).
+3. Review them and integrate the compatible improvements, in an isolated branch or worktree made from `dev/kynex-integrated`.
+4. Resolve conflicts without giving up our camera work (TrueMotion, remediation, Defect A/E4, rep sync, diagnostics) and
+   without bypassing either AI's safety gates. Never rewrite an applied migration.
+5. Run the regression checks sequentially: install, typecheck, all package tests, build, bench, the 288-replay identity check.
+6. Fast-forward `dev/kynex-integrated`, push, and continue development from it.
+Never merge unreviewed upstream changes automatically. Record every sync, including the latest incorporated upstream
+commit, in `docs/UPSTREAM-SYNC.md`.
+
 | Area | Owner | Main places |
 |---|---|---|
 | Movement intelligence and camera: pose, rep counting, form checks, framing, camera lifecycle | Claude | `lib/motion-experimental/`, `artifacts/web/src/lib/{pose,engine,tilt}.ts`, `artifacts/web/src/components/ExerciseRun.tsx` |
@@ -33,4 +45,5 @@ Run locally: `npx -y pnpm@10.20.0 install`, then `PORT=3000 DEMO_PASSWORD=<any> 
   column another area uses. Log each migration in `docs/DATABASE_SCHEMA.md`.
 - Taken: `0010_session_exercise_capture` (Claude, 6 Dec 2026: `session_exercises.capture`, which engine and build produced a result);
   `0011_camera_range_level` (camera remediation); `0012_ai_cognitive_care` (cognitive care AI, renumbered from 0010 during the
-  12 Dec consolidation). The next free number is 0013.
+  12 Dec consolidation). The next free number is 0013 (upstream had added no migrations at the 12 Dec sync; recheck upstream
+  numbering at every sync).
