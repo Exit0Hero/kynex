@@ -179,6 +179,8 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
     tolerance: counted.tolerance,
     source: counted.source,
     goalReason: counted.goalReason,
+    holdMs: counted.holdMs,
+    formBlocksCount: counted.formBlocksCount,
   };
 
   // The movement track must be exactly as long as it says (joints x 3 numbers x 2 bytes per frame).

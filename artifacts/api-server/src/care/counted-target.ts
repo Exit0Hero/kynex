@@ -21,25 +21,28 @@ export interface CountedTarget {
   tolerance: number | null;
   source: "engine-built-in" | null;
   goalReason: string | null;
+  /** R3 (clarified): the hold a rep needs at the target (ms), and whether a form fault stops it counting in this engine. */
+  holdMs: number | null;
+  formBlocksCount: boolean | null;
 }
 
-type Rule = { rest?: number; target?: number; full?: number };
+type Rule = { rest?: number; target?: number; full?: number; holdMs?: number };
 type Def = { kind: string; metric: { unit: string }; reps?: Rule | null; hold?: { threshold?: number } | null };
 
 /** The target, start level and tolerance the given engine counts against for this exercise and range level. */
 export function countedTarget(slug: string, engine: EngineName, rangeLevel: RangeLevel = "standard"): CountedTarget {
   const def = (engine === "experimental" ? experimentalExercise(slug) : findExercise(slug)) as Def | undefined;
   const base = { engine, rangeLevel, source: "engine-built-in" as const };
-  if (!def) return { ...base, rest: null, goal: null, unit: null, rangeApplied: false, tolerance: null, goalReason: `the ${engine} engine has no exercise "${slug}"` };
+  if (!def) return { ...base, rest: null, goal: null, unit: null, rangeApplied: false, tolerance: null, goalReason: `the ${engine} engine has no exercise "${slug}"`, holdMs: null, formBlocksCount: null };
   const unit = def.metric.unit;
   if (def.reps && typeof def.reps.target === "number" && typeof def.reps.rest === "number") {
     // Only the experimental tracker applies the range level, and only to the target (tracker.ts FIX-10).
     const applied = engine === "experimental" && rangeLevel !== "standard";
     const goal = applied ? def.reps.rest + (def.reps.target - def.reps.rest) * RANGE_FACTOR[rangeLevel] : def.reps.target;
-    return { ...base, rest: def.reps.rest, goal, unit, rangeApplied: applied || (engine === "experimental" && rangeLevel === "standard"), tolerance: def.reps.full ?? DEFAULT_TOLERANCE, goalReason: null };
+    return { ...base, rest: def.reps.rest, goal, unit, rangeApplied: applied || (engine === "experimental" && rangeLevel === "standard"), tolerance: def.reps.full ?? DEFAULT_TOLERANCE, goalReason: null, holdMs: def.reps.holdMs ?? 0, formBlocksCount: engine === "original" };
   }
-  if (def.hold && typeof def.hold.threshold === "number") return { ...base, rest: null, goal: def.hold.threshold, unit, rangeApplied: false, tolerance: null, goalReason: null };
-  return { ...base, rest: null, goal: null, unit, rangeApplied: false, tolerance: null, goalReason: `the ${engine} engine defines no movement target for "${slug}"` };
+  if (def.hold && typeof def.hold.threshold === "number") return { ...base, rest: null, goal: def.hold.threshold, unit, rangeApplied: false, tolerance: null, goalReason: null, holdMs: null, formBlocksCount: null };
+  return { ...base, rest: null, goal: null, unit, rangeApplied: false, tolerance: null, goalReason: `the ${engine} engine defines no movement target for "${slug}"`, holdMs: null, formBlocksCount: null };
 }
 
 /**
@@ -48,5 +51,5 @@ export function countedTarget(slug: string, engine: EngineName, rangeLevel: Rang
  */
 export function targetForResult(mode: "camera" | "manual", engine: EngineName | null, slug: string, rangeLevel: RangeLevel): CountedTarget {
   if (mode === "camera" && engine) return countedTarget(slug, engine, rangeLevel);
-  return { rest: null, goal: null, unit: null, engine: null, rangeLevel, rangeApplied: null, tolerance: null, source: null, goalReason: mode === "manual" ? "counted by tapping: no camera target" : "this app build did not report which engine counted" };
+  return { rest: null, goal: null, unit: null, engine: null, rangeLevel, rangeApplied: null, tolerance: null, source: null, holdMs: null, formBlocksCount: null, goalReason: mode === "manual" ? "counted by tapping: no camera target" : "this app build did not report which engine counted" };
 }

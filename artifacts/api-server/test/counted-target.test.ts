@@ -14,11 +14,11 @@ test("R7: every exercise x both engines x three range levels: saved goal/rest = 
     for (const range of RANGES) {
       const o = new OriginalTracker(d, { range } as never).repRule;
       const co = countedTarget(d.id, "original", range);
-      if (o) { assert.ok(close(co.goal, o.target) && close(co.rest, o.rest) && co.tolerance === o.full, `original ${d.id} ${range}`); assert.equal(co.rangeApplied, false); }
+      if (o) { assert.ok(close(co.goal, o.target) && close(co.rest, o.rest) && co.tolerance === o.full && co.holdMs === o.holdMs, `original ${d.id} ${range}`); assert.equal(co.rangeApplied, false); }
       const xd = experimentalExercise(d.id)!;
       const x = new ExperimentalTracker(xd, { range }).repRule;
       const cx = countedTarget(d.id, "experimental", range);
-      if (x) assert.ok(close(cx.goal, x.target) && close(cx.rest, x.rest) && cx.tolerance === x.full, `experimental ${d.id} ${range}: ${cx.goal} vs ${x.target}`);
+      if (x) assert.ok(close(cx.goal, x.target) && close(cx.rest, x.rest) && cx.tolerance === x.full && cx.holdMs === x.holdMs, `experimental ${d.id} ${range}: ${cx.goal} vs ${x.target}`);
       if (!o && !x) assert.equal(co.goal, (d as { hold?: { threshold?: number } }).hold?.threshold ?? null);
       n++;
     }

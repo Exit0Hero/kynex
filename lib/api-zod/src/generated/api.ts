@@ -1460,7 +1460,9 @@ export const GetSessionResponse = zod.object({
   "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
   "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
   "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
-  "goalReason": zod.string().nullish().describe('R6: why goal is null.')
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.'),
+  "holdMs": zod.int().nullish().describe('R3 (clarified): hold the counting engine requires at the target, ms.'),
+  "formBlocksCount": zod.boolean().nullish().describe('R3 (clarified): whether a form fault stops a rep counting in that engine.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -1480,6 +1482,7 @@ export const GetSessionResponse = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(getSessionResponseExercisesItemRepsItemFaultsItemMax)).max(getSessionResponseExercisesItemRepsItemFaultsMax),
   "quality": zod.int().min(getSessionResponseExercisesItemRepsItemQualityMin).max(getSessionResponseExercisesItemRepsItemQualityMax),
@@ -1734,6 +1737,7 @@ export const SaveSessionExerciseBody = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(saveSessionExerciseBodyRepsItemFaultsItemMax)).max(saveSessionExerciseBodyRepsItemFaultsMax),
   "quality": zod.int().min(saveSessionExerciseBodyRepsItemQualityMin).max(saveSessionExerciseBodyRepsItemQualityMax),
@@ -1987,7 +1991,9 @@ export const FinishSessionResponse = zod.object({
   "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
   "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
   "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
-  "goalReason": zod.string().nullish().describe('R6: why goal is null.')
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.'),
+  "holdMs": zod.int().nullish().describe('R3 (clarified): hold the counting engine requires at the target, ms.'),
+  "formBlocksCount": zod.boolean().nullish().describe('R3 (clarified): whether a form fault stops a rep counting in that engine.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -2007,6 +2013,7 @@ export const FinishSessionResponse = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(finishSessionResponseExercisesItemRepsItemFaultsItemMax)).max(finishSessionResponseExercisesItemRepsItemFaultsMax),
   "quality": zod.int().min(finishSessionResponseExercisesItemRepsItemQualityMin).max(finishSessionResponseExercisesItemRepsItemQualityMax),
@@ -2262,7 +2269,9 @@ export const ReviewSessionResponse = zod.object({
   "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
   "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
   "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
-  "goalReason": zod.string().nullish().describe('R6: why goal is null.')
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.'),
+  "holdMs": zod.int().nullish().describe('R3 (clarified): hold the counting engine requires at the target, ms.'),
+  "formBlocksCount": zod.boolean().nullish().describe('R3 (clarified): whether a form fault stops a rep counting in that engine.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -2282,6 +2291,7 @@ export const ReviewSessionResponse = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(reviewSessionResponseExercisesItemRepsItemFaultsItemMax)).max(reviewSessionResponseExercisesItemRepsItemFaultsMax),
   "quality": zod.int().min(reviewSessionResponseExercisesItemRepsItemQualityMin).max(reviewSessionResponseExercisesItemRepsItemQualityMax),

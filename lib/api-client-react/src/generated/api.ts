@@ -1502,6 +1502,8 @@ export interface SavedRep {
   peak: number;
   progress: number;
   full: boolean;
+  /** R3 (clarified): the movement reached the counting engine's completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026. */
+  reached?: boolean;
   heldMs: number;
   /**
      * @maxItems 10
@@ -1848,6 +1850,16 @@ export interface ExerciseTarget {
      * @nullable
      */
   goalReason?: string | null;
+  /**
+     * R3 (clarified): hold the counting engine requires at the target, ms.
+     * @nullable
+     */
+  holdMs?: number | null;
+  /**
+     * R3 (clarified): whether a form fault stops a rep counting in that engine.
+     * @nullable
+     */
+  formBlocksCount?: boolean | null;
 }
 
 export type FaultSummarySeverity = typeof FaultSummarySeverity[keyof typeof FaultSummarySeverity];

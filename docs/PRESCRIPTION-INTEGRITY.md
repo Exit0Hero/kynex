@@ -37,15 +37,27 @@ clinical target is invented, and no default is silently substituted.
 | R10 | The experimental engine stays restricted to test accounts as it is now. Production behaviour on the original engine is unchanged, except that saved results record the facts in R2. |
 | R11 | Reports, the clinician view and the patient view show the recorded target with its source and engine. Where a session used a reduced or advanced range, that is visible. |
 
-Labels for test evidence: SIMULATED (unit and API tests), PHYSICAL (phone run on a test account). Independent QA before
+### R3 clarification — owner-approved 12 Dec 2026 (after independent QA finding D2)
+Original R3 (kept above, unchanged) equated "reached at least tolerance x target" with "counted". Both engines also require
+the exercise's hold (and, in the original engine, no form fault) before a rep counts, and R9 forbids changing that. The
+owner approved this clarification; it replaces R3 for acceptance, with old-to-new traceability:
+| Old R3 wording | Clarified R3 |
+|---|---|
+| "reaching at least tolerance x target is target reached (counted)" | R3.1 Counted = the engine's own full flag (all its counting requirements met). Unchanged counting. |
+| (not distinguished) | R3.2 Target reached but not counted = reached tolerance x target (the engine's own unrounded comparison, saved per rep) but another requirement failed. Reason given only from recorded facts: hold time below the engine's holdMs; a form fault where that engine lets faults stop a count (original only); otherwise "reason not recorded". |
+| "below it is movement detected, target not reached (partial)" | R3.3 Target not reached = below tolerance x target. |
+| (not covered) | R3.4 Unverified = the engine could not confirm the movement (uncertain attempts), or the record predates the saved comparison. Never assigned another outcome. |
+| "completed count and progress use target-reached reps only" | R3.5 Completed counts, progress and adherence use counted reps only. |
+R9 holds in full: no engine, target, hold, form rule or tolerance changes.
+ SIMULATED (unit and API tests), PHYSICAL (phone run on a test account). Independent QA before
 any integration.
 
 ## Implementation (12 Dec 2026, feat/prescription-integrity) — criteria above unchanged
 | Row | Where | Evidence |
 |---|---|---|
 | R1 | api-server care/counted-target.ts; routes/sessions.ts saves its rest/goal | counted-target.test.ts R7 (SIMULATED) |
-| R2 | target.engine, engineVersion (from the existing capture record), rangeLevel, rangeApplied, tolerance, source | R2 test; report line |
-| R3 | unchanged: completed counts use repsFull; partial reported apart; adherence counts sessions | code review |
+| R2 | (QA D1 fixed 69a6ded: tap-counted / engine-less results save no engine or target) target.engine, engineVersion (from the existing capture record), rangeLevel, rangeApplied, tolerance, source | R2 test; report line |
+| R3 (clarified) | per-rep reached flag saved from the engine's own comparison (ExerciseRun); target records holdMs and formBlocksCount; lib/rep-outcome.ts classifies; SessionReport shows the groups and per-rep notes | rep-outcome.test.ts; counted-target R7 incl. holdMs |
 | R4 | calf: experimental 3.5, original 5; 3.6 cm reached vs not | R4 test (SIMULATED) |
 | R5 | rangeApplied false on the original engine, goal unscaled; scaled on the experimental engine | R5 test |
 | R6 | goal null with goalReason; no fallback to the other engine | R6 test |

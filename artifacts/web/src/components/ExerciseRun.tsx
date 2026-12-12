@@ -186,6 +186,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const lostSince = useRef<number | null>(null);
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
+  // R3 clarified: the completion tolerance the tracker compares each rep's progress with (same for every set).
+  const fullTolerance = useRef<number | null>(null);
   // Neck tracking stage 1 (shadow): the existing face model records head angles in diagnostics only.
   const faceShadow = useRef<FaceShadow | null>(null);
   const endedWell = useRef(false);
@@ -311,6 +313,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // P3.1 jointJumpAdaptive: bridge guard-suspect joints for up to the guard's hold time (no measurement meanwhile).
         ...(routed && engine.switches.jointJumpAdaptive ? ({ suspectGraceMs: JUMP_HOLD_MS } as object) : {}),
       });
+      fullTolerance.current = (tracker.current as unknown as { repRule?: { full: number } | null }).repRule?.full ?? null;
       coach.current = makeCoach();
       setStart.current = NO_MARK;
       acceptedCount.current = 0;
@@ -358,6 +361,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           progress: Math.round(x.progress * 100) / 100,
           full: x.full,
           heldMs: Math.round(x.heldMs),
+          ...(fullTolerance.current !== null ? { reached: x.progress >= fullTolerance.current } : {}),
           faults: x.faults,
           quality: Math.round(x.quality),
           // Phase 3 IN1/IN4: the experimental engine's per-rep analysis, saved for the clinician report (marked

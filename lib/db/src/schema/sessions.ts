@@ -56,6 +56,8 @@ export interface SavedRep {
   peak: number;
   progress: number;
   full: boolean;
+  /** R3 clarified: reached the engine's tolerance x target (engine comparison, unrounded). Absent before 12 Dec 2026. */
+  reached?: boolean;
   heldMs: number;
   faults: string[];
   quality: number;
@@ -143,6 +145,9 @@ export interface ExerciseTarget {
   tolerance?: number | null;
   source?: "engine-built-in" | null;
   goalReason?: string | null;
+  /** R3 clarified: hold needed at the target (ms) and whether form faults stop a rep counting in that engine. */
+  holdMs?: number | null;
+  formBlocksCount?: boolean | null;
 }
 
 /**

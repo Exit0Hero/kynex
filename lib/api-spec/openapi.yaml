@@ -2083,6 +2083,7 @@ components:
         peak: {type: number}
         progress: {type: number}
         full: {type: boolean}
+        reached: {type: boolean, description: "R3 (clarified): the movement reached the counting engine's completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026."}
         heldMs: {type: number}
         faults: {type: array, maxItems: 10, items: {type: string, maxLength: 60}}
         quality: {type: integer, minimum: 0, maximum: 100}
@@ -2346,6 +2347,8 @@ components:
         tolerance: {type: [number, "null"], description: "R2: a rep is target reached at tolerance x the movement to goal (0.85)."}
         source: {type: [string, "null"], enum: [engine-built-in, null], description: "R2/R8: where goal came from; absent = unknown (recorded before the fix)."}
         goalReason: {type: [string, "null"], description: "R6: why goal is null."}
+        holdMs: {type: [integer, "null"], description: "R3 (clarified): hold the counting engine requires at the target, ms."}
+        formBlocksCount: {type: [boolean, "null"], description: "R3 (clarified): whether a form fault stops a rep counting in that engine."}
     FaultSummary:
       type: object
       additionalProperties: false

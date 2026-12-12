@@ -1,5 +1,6 @@
 import { getGetMotionTrackQueryKey, useGetMotionTrack, type ReportExercise, type SessionReport } from "@kynex/api-client-react";
 import { targetSourceText } from "../lib/target-source.ts";
+import { outcomeSummary, outcomeText, repNote } from "../lib/rep-outcome.ts";
 import { findExercise, getExercise, SKELETON, type Side } from "@kynex/motion";
 import { consistencyOf } from "@kynex/motion-experimental";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -180,7 +181,9 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
       ? null
       : e.target.reps !== null
         ? `${e.repsFull} / ${e.target.sets * e.target.reps * sides} ${lang === "en" ? "complete reps" : "पूरे रेप"}${sideNote}` +
-          (e.repsPartial ? (lang === "en" ? ` · ${e.repsPartial} not complete` : ` · ${e.repsPartial} अधूरे`) : "")
+          (e.repsPartial ? (lang === "en" ? ` · ${e.repsPartial} not complete` : ` · ${e.repsPartial} अधूरे`) : "") +
+          // R3 (clarified 12 Dec 2026): why the others did not count, from the recorded facts only.
+          (lang === "en" && e.mode === "camera" && (e.repsPartial || (e.capture?.uncertainAttempts ?? 0)) ? ` (${outcomeText(outcomeSummary(e.reps, e.target, e.capture?.uncertainAttempts ?? 0))})` : "")
         : `${e.holdsDone} / ${e.target.sets * sides} ${lang === "en" ? "holds" : "होल्ड"}${sideNote}`;
   const longest = e.holds.length ? Math.max(...e.holds.map((h) => h.seconds)) : null;
   // Problem reps grouped by problem ("Heels lifting: reps 1, 2, 5") instead of a long list.
@@ -283,7 +286,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
                 label: `Rep ${i + 1}${r.side ? ` (${r.side})` : ""}, set ${r.set}`,
                 value: r.peak,
                 tone: r.faults.length ? "problem" : r.full ? "good" : "partial",
-                note: r.faults.length ? faultText(e.exercise.slug, r.faults, "en") : r.full ? "Full rep" : "Short of target",
+                note: r.faults.length ? `${faultText(e.exercise.slug, r.faults, "en")} · ${repNote(r, e.target)}` : repNote(r, e.target),
               }))}
               goal={e.target.goal}
               unit={e.target.unit}
