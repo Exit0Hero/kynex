@@ -123,6 +123,11 @@ questionnaireRouter.put("/questionnaire/answers/:questionId", requireRole("patie
       });
     }
   }
+  // The gender answer is also kept on the account, where the clinic's screens and Edit profile read it.
+  if (questionId === "1.2") {
+    const gender = checked.value === "Female" ? "female" : checked.value === "Male" ? "male" : "prefer_not_to_say";
+    await db.update(users).set({ gender, updatedAt: new Date() }).where(eq(users.id, userId));
+  }
   res.json(toResponse(await loadState(userId)));
 });
 

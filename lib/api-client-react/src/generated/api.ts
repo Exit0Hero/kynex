@@ -345,8 +345,8 @@ export interface ProfileRequest {
      * @maxLength 80
      */
   displayName: string;
-  dateOfBirth: string;
-  gender: ProfileRequestGender;
+  dateOfBirth?: string;
+  gender?: ProfileRequestGender;
   /**
      * @minLength 1
      * @maxLength 80
@@ -4055,7 +4055,7 @@ export const getSaveProfileUrl = () => {
 }
 
 /**
- * @summary Save the signup profile (name, date of birth, gender, city, language). Patients only.
+ * @summary Save the signup profile (name, city, language; date of birth and gender if given). Patients only.
  */
 export const saveProfile = async (profileRequest: ProfileRequest, options?: RequestInit): Promise<saveProfileResponse> => {
 
@@ -4113,7 +4113,7 @@ const {mutation: mutationOptions, fetch: fetchOptions} = options ?
     export type SaveProfileMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse
     export type SaveProfileMutationVariables = {data: ProfileRequest}
 
-    /** @summary Save the signup profile (name, date of birth, gender, city, language). Patients only. */
+    /** @summary Save the signup profile (name, city, language; date of birth and gender if given). Patients only. */
 export const useSaveProfile = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProfile>>, TError,SaveProfileMutationVariables, TContext>, fetch?: RequestInit}
  , queryClient?: QueryClient): UseMutationResult<

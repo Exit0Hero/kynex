@@ -528,7 +528,7 @@ export const StartAgainResponse = zod.object({
 
 
 /**
- * @summary Save the signup profile (name, date of birth, gender, city, language). Patients only.
+ * @summary Save the signup profile (name, city, language; date of birth and gender if given). Patients only.
  */
 export const saveProfileBodyDisplayNameMax = 80;
 
@@ -538,8 +538,8 @@ export const saveProfileBodyCityMax = 80;
 
 export const SaveProfileBody = zod.object({
   "displayName": zod.string().min(1).max(saveProfileBodyDisplayNameMax),
-  "dateOfBirth": zod.iso.date(),
-  "gender": zod.enum(['female', 'male', 'other', 'prefer_not_to_say']),
+  "dateOfBirth": zod.iso.date().optional(),
+  "gender": zod.enum(['female', 'male', 'other', 'prefer_not_to_say']).optional(),
   "city": zod.string().min(1).max(saveProfileBodyCityMax),
   "language": zod.enum(['en', 'hi'])
 })

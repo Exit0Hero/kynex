@@ -426,3 +426,102 @@ async function widestZoom(media: MediaStream): Promise<void> {
     // Some phones refuse; the default view is fine.
   }
 }
+
+/* ------------------------- Where it is going wrong ----------------------- */
+
+const WRONG_LINE = "rgba(232,52,44,0.42)";
+const WRONG_GLOW = "rgba(232,52,44,0.95)";
+
+/** Reddens the part of the body between the given joints, on a canvas already in picture coordinates. */
+function paintWrong(ctx: CanvasRenderingContext2D, at: (i: number) => { x: number; y: number } | null, joints: number[], size: number) {
+  const wanted = new Set(joints);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.shadowColor = WRONG_GLOW;
+  ctx.shadowBlur = size / 14;
+  ctx.strokeStyle = WRONG_LINE;
+  ctx.lineWidth = size / 12;
+  ctx.beginPath();
+  for (const [a, b] of SKELETON) {
+    if (!wanted.has(a) || !wanted.has(b)) continue;
+    const pa = at(a);
+    const pb = at(b);
+    if (!pa || !pb) continue;
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  for (const i of wanted) {
+    const p = at(i);
+    if (!p) continue;
+    const r = size / 14;
+    const soft = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    soft.addColorStop(0, "rgba(232,52,44,0.45)");
+    soft.addColorStop(1, "rgba(232,52,44,0)");
+    ctx.fillStyle = soft;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * The patient camera's only drawing: the part of the body that is going wrong, reddish, over the whole picture
+ * (object-contain). No tracking lines or dots. With no joints it just clears.
+ */
+export function drawHighlight(canvas: HTMLCanvasElement, video: HTMLVideoElement, frame: PoseFrame | null, o: { mirror: boolean; joints: number[] }) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.round(rect.width * dpr);
+  const h = Math.round(rect.height * dpr);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, w, h);
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!frame || !o.joints.length || !vw || !vh || !w || !h) return;
+  const scale = Math.min(w / vw, h / vh);
+  const dw = vw * scale;
+  const dh = vh * scale;
+  const at = (i: number) => {
+    const p = frame.image[i];
+    if (!p || (p.visibility ?? 1) < 0.3) return null;
+    return { x: (w - dw) / 2 + (o.mirror ? 1 - p.x : p.x) * dw, y: (h - dh) / 2 + p.y * dh };
+  };
+  paintWrong(ctx, at, o.joints, Math.min(dw, dh));
+}
+
+/** A small square picture of the part that is going wrong, for the card. Stays on this phone. */
+export function snapHighlight(video: HTMLVideoElement, frame: PoseFrame, joints: number[], mirror: boolean): string | null {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  const points = joints.map((i) => frame.image[i]).filter((p) => p && (p.visibility ?? 1) >= 0.3) as { x: number; y: number }[];
+  if (!vw || !vh || !points.length) return null;
+  const xs = points.map((p) => p.x * vw);
+  const ys = points.map((p) => p.y * vh);
+  const side = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), vh * 0.18) * 1.35;
+  const left = (Math.max(...xs) + Math.min(...xs)) / 2 - side / 2;
+  const top = (Math.max(...ys) + Math.min(...ys)) / 2 - side / 2;
+  const out = document.createElement("canvas");
+  out.width = out.height = 160;
+  const ctx = out.getContext("2d");
+  if (!ctx) return null;
+  if (mirror) {
+    ctx.translate(160, 0);
+    ctx.scale(-1, 1);
+  }
+  const k = 160 / side;
+  ctx.drawImage(video, -left * k, -top * k, vw * k, vh * k);
+  paintWrong(ctx, (i) => {
+    const p = frame.image[i];
+    return p && (p.visibility ?? 1) >= 0.3 ? { x: (p.x * vw - left) * k, y: (p.y * vh - top) * k } : null;
+  }, joints, 160 * 1.6);
+  return out.toDataURL("image/jpeg", 0.8);
+}

@@ -7,12 +7,11 @@ import { ageOn } from "../auth/age.ts";
 import { isTestAccount, resetPatientJourney } from "../auth/reset-journey.ts";
 import { requireRole } from "../auth/sessions.ts";
 import { prepareTester } from "../care/starter.ts";
+import { MIN_AGE } from "../questionnaire/logic.ts";
 import { toMe } from "./auth.ts";
 
 const { users } = schema;
 
-/** The youngest age we let sign up. Adults only for now; QI Spine can change this. */
-export const MIN_AGE = 18;
 const MAX_AGE = 120;
 
 export const meRouter = Router();
@@ -41,13 +40,16 @@ meRouter.post("/me/start-again", requireRole("patient"), async (req, res) => {
   res.json(GetMeResponse.parse(await toMe({ ...req.user!, displayName: "Patient" })));
 });
 
-/** Patients save the profile: name, date of birth, gender, city and language. */
+/**
+ * Patients save the profile: name, city and language. Date of birth and gender are optional: people who join
+ * through the app are asked their gender and age as the first sign-up questions instead.
+ */
 meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
   const parsed = SaveProfileBody.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: "Check the highlighted details and try again." });
   const body = parsed.data;
-  const age = ageOn(body.dateOfBirth, new Date());
-  if (age === undefined || age < MIN_AGE || age > MAX_AGE) {
+  const age = body.dateOfBirth ? ageOn(body.dateOfBirth, new Date()) : undefined;
+  if (body.dateOfBirth && (age === undefined || age < MIN_AGE || age > MAX_AGE)) {
     return void res.status(400).json({ error: `Enter your date of birth. Kynex is for people aged ${MIN_AGE} and over.` });
   }
   const { db } = await getDb();
@@ -55,8 +57,8 @@ meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
     .update(users)
     .set({
       displayName: body.displayName.trim(),
-      dateOfBirth: body.dateOfBirth,
-      gender: body.gender,
+      ...(body.dateOfBirth ? { dateOfBirth: body.dateOfBirth } : {}),
+      ...(body.gender ? { gender: body.gender } : {}),
       city: body.city.trim(),
       language: body.language,
       profileSavedAt: new Date(),

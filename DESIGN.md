@@ -76,12 +76,23 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 - Not on sign-up pages where there is nothing to say, and not while lining up the phone.
 - **Fola is the only voice** (D-074). A line without a Fola clip stays silent, with its words on screen.
 
-## The exercise screen
+## Sign-up questions
 
-- The camera fills the screen.
-- **One bar on top** (stop, checks, sound). Nothing in the middle of the screen.
-- **Lining up:** thick foggy edge glow, red until Place, Height and Level are right, then green, with a sound. The bar stays.
-- **Counting:** the count in a circle under the bar, any correction under the count. The edge glow pulses on all four sides together, like a heartbeat. **No running light round the edge.**
+- The first two screens are **About you**: "To begin, are you…" (Male, Female, Prefer not to say), then **age, height and weight** together on sliding scales. "The QI Spine way" follows them.
+- Gender and age are asked there, not on the profile step (clinic patients still check them on the profile step).
+
+## Before the camera
+
+- One screen: pain, the four small things, the exercises, Start.
+- The four small things (good light, wipe the lens, phone on the floor, face the phone) **light up one after another**, each with one line saying what to do.
+
+## The exercise screen (12 Dec 2026)
+
+- **The whole camera picture**, never zoomed or trimmed, with a soft blurred copy of it around it.
+- **One bar on top** (stop, the phone level, sound). The level is a bubble with words saying which way to move the phone; on a device with no motion sensor it says whether the person is in view. Nothing in the middle of the screen.
+- **Lining up:** thick foggy edge glow, amber until the person and phone are right, then green. The bar turns green when the phone is level.
+- **Nothing drawn on the body** (no tracking lines or dots). When something goes wrong, **only that part turns reddish**, with a small card (picture, what is wrong, what to do). Counting carries on; no full-screen replay.
+- **Counting:** the count in a circle under the bar. The edge glow pulses on all four sides together, like a heartbeat. **No running light round the edge.**
 - **Rest:** a bar along the bottom counting down the time the physio set.
 - **Video exercises** (tap counting): camera large, exercise video small; tapping swaps them. No lining-up step (D-092).
 - After each exercise: "Exercise complete", reps counted, reps with correct form, streak, how it felt as plain words, what is next.

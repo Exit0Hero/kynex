@@ -36,6 +36,7 @@ export const ANSWER_TYPES = [
   "Yes / No toggle",
   "Slider 0-10",
   "Body map",
+  "Number: age",
   "Number: height",
   "Number: weight",
   "Steps: link app or type",
@@ -57,7 +58,7 @@ const NEEDS_OPTIONS = new Set<string>([
 ]);
 
 /** Answer types that need a minimum and maximum. */
-const NEEDS_RANGE = new Set<string>(["Slider 0-10", "Number: height", "Number: weight", "Steps: link app or type"]);
+const NEEDS_RANGE = new Set<string>(["Slider 0-10", "Number: age", "Number: height", "Number: weight", "Steps: link app or type"]);
 
 /** "Show only if" conditions the app can evaluate. Anything else is refused until the app supports it. */
 export const SHOW_ONLY_IF = [

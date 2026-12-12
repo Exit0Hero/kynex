@@ -22,6 +22,7 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
+import { FourThings } from "../../components/next/FourThings.tsx";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { PainSlider } from "../../components/next/PainSlider.tsx";
@@ -534,12 +535,6 @@ function StartScreen({
   const chip = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm ${on ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`;
   const ready = resuming || (pain !== null && flags !== null);
   const minutes = sessionMinutes(items);
-  const tips = [
-    { icon: "bulb", t: en ? "Good light" : "अच्छी रोशनी" },
-    { icon: "lens", t: en ? "Wipe the lens" : "लेंस पोंछें" },
-    { icon: "place", t: en ? "Phone on the floor" : "फ़ोन ज़मीन पर" },
-    { icon: "user", t: en ? "Face the phone" : "फ़ोन की ओर मुँह" },
-  ] as const;
   return (
     <Flow lang={lang}>
       <TopBar
@@ -585,16 +580,7 @@ function StartScreen({
         </div>
         <div>
           <p className="nx-lbl !mt-[18px] lg:!mt-3.5">{en ? "Four small things" : "चार छोटी बातें"}</p>
-          <div className="nx-picons">
-            {tips.map((p) => (
-              <div key={p.t} className="nx-g nx-pi">
-                <span>
-                  <NIco name={p.icon} />
-                </span>
-                {p.t}
-              </div>
-            ))}
-          </div>
+          <FourThings lang={lang} />
         </div>
       </div>
       <p className="nx-lbl">

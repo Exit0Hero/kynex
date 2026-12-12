@@ -4,7 +4,6 @@ import { goalsForAge, WRITE_OWN } from "../../lib/goals.ts";
 import { Ico } from "../icons.tsx";
 import { BodyFigure } from "../next/BodyFigure.tsx";
 import { NIco, type NIcoName } from "../next/NIco.tsx";
-import { Ruler } from "../next/Ruler.tsx";
 
 /** The body areas for the body map. The 3D model comes later; for now the areas are tapped from this list. */
 export const BODY_AREAS = [
@@ -47,6 +46,22 @@ export function QuestionInput({
 
   if (type === "Single choice" || type === "Time of day" || type === "Single choice (5-point)" || type === "Yes / No toggle" || type === "Single choice (cards)") {
     // A few plain choices on cards are big picture tiles; longer lists are rows with an icon.
+    if (type === "Single choice (cards)" && question.options.includes("Male")) {
+      // "To begin, are you…": two tiles, and "Prefer not to say" as a quieter button under them.
+      return (
+        <div className="nx-tiles">
+          {question.options.map((o) => {
+            const tile = o === "Male" || o === "Female";
+            return (
+              <button key={o} type="button" aria-pressed={value === o} onClick={() => onSave(o)} className={`nx-g ${tile ? "" : "nx-wide"}`}>
+                {tile && <NIco name={iconFor(o)} />}
+                {o}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
     if (type === "Single choice (cards)" && question.options.length <= 4) {
       return (
         <div className="nx-tiles">
@@ -92,11 +107,6 @@ export function QuestionInput({
 
   if (type === "Slider 0-10") {
     return <SliderInput min={question.minValue ?? 0} max={question.maxValue ?? 10} unit={question.unit} value={value} onSave={onSave} en={en} label={question.prompt} />;
-  }
-
-  if (type === "Number: height" || type === "Number: weight") {
-    const kind = type === "Number: height" ? "height" : "weight";
-    return <Ruler kind={kind} min={question.minValue ?? (kind === "height" ? 100 : 25)} max={question.maxValue ?? (kind === "height" ? 220 : 200)} value={value} onSave={onSave} label={question.prompt} />;
   }
 
   if (type === "Steps: link app or type") {

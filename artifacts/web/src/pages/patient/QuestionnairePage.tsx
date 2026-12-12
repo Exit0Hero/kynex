@@ -15,6 +15,7 @@ import { useAssistant } from "../../components/next/Assistant.tsx";
 import { Flow, FlowFoot, RoundBack } from "../../components/next/Flow.tsx";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
+import { Ruler, type RulerKind } from "../../components/next/Ruler.tsx";
 import { QuestionInput } from "../../components/questionnaire/QuestionInput.tsx";
 import { SignOutButton } from "../../components/Shell.tsx";
 import { Loading } from "../../components/ui.tsx";
@@ -31,7 +32,17 @@ const STOPPING = /^Yes: (stop|show call 112)/;
 const ONE_TAP = ["Single choice", "Time of day", "Single choice (5-point)", "Yes / No toggle", "Single choice (cards)"];
 
 type Info = "way" | "stats" | "tried";
-type Page = { kind: "q"; question: Question } | { kind: "info"; info: Info };
+/** "body" is the one screen that holds the age, height and weight scales together. */
+type Page = { kind: "q"; question: Question } | { kind: "body"; questions: Question[] } | { kind: "info"; info: Info };
+
+const SCALES: Record<string, RulerKind> = { "Number: age": "age", "Number: height": "height", "Number: weight": "weight" };
+/** Where each scale starts before the patient moves it, and its range if the sheet gives none. */
+const START: Record<RulerKind, { at: number; min: number; max: number }> = {
+  age: { at: 40, min: 5, max: 100 },
+  height: { at: 162, min: 120, max: 220 },
+  weight: { at: 65, min: 30, max: 200 },
+};
+const holds = (p: Page, id: string) => (p.kind === "q" ? p.question.questionId === id : p.kind === "body" && p.questions.some((x) => x.questionId === id));
 type Stage = "questions" | "summary" | "reminders" | "preparing" | "ready";
 
 /**
@@ -65,7 +76,9 @@ export function QuestionnairePage({ me }: { me: Me }) {
   // Come back where you left off: the first question without an answer.
   useEffect(() => {
     if (index !== null || !state) return;
-    const first = pages.findIndex((p) => p.kind === "q" && answers[p.question.questionId] === undefined);
+    const first = pages.findIndex((p) =>
+      p.kind === "q" ? answers[p.question.questionId] === undefined : p.kind === "body" && p.questions.some((x) => answers[x.questionId] === undefined),
+    );
     setIndex(first === -1 ? 0 : first);
     if (first === -1 && questions.length) setStage("summary");
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,7 +96,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
     setIndex(Math.max(0, to));
   };
 
-  async function save(question: Question, value: unknown) {
+  async function save(question: Question, value: unknown): Promise<boolean> {
     setMessage(undefined);
     setSaving(true);
     try {
@@ -106,14 +119,21 @@ export function QuestionnairePage({ me }: { me: Me }) {
             });
           }, 420);
         }
-      } else {
-        setMessage(res.data.error);
+        return true;
       }
+      setMessage(res.data.error);
     } catch {
       setMessage(en ? "Can't reach Kynex right now. Your answer wasn't saved." : "Kynex से अभी संपर्क नहीं हो पा रहा। आपका जवाब सहेजा नहीं गया।");
     } finally {
       setSaving(false);
     }
+    return false;
+  }
+
+  /** The scales are saved together on "Next": what is shown is what is kept, moved or not. */
+  async function saveBody(values: [Question, number][]) {
+    for (const [question, value] of values) if (!(await save(question, value))) return;
+    go(at + 1);
   }
 
   /** A "Yes" that would stop Kynex gets one check first, so a wrong tap can be put right. */
@@ -188,9 +208,9 @@ export function QuestionnairePage({ me }: { me: Me }) {
               {questions
                 .filter((x) => x.chapterNo === no)
                 .map((x) => (
-                  <button key={x.questionId} type="button" className="flex w-full items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 text-left first:border-t-0" onClick={() => go(pages.findIndex((p) => p.kind === "q" && p.question.questionId === x.questionId))}>
+                  <button key={x.questionId} type="button" className="flex w-full items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 text-left first:border-t-0" onClick={() => go(pages.findIndex((p) => holds(p, x.questionId)))}>
                     <span className="min-w-0 flex-1 text-[14.5px]">{ask(x.prompt)}</span>
-                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en)}</span>
+                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en, SCALES[x.answerType])}</span>
                   </button>
                 ))}
             </div>
@@ -247,6 +267,22 @@ export function QuestionnairePage({ me }: { me: Me }) {
   }
   if (!page) return <Loading />;
 
+  if (page.kind === "body") {
+    return (
+      <BodyPage
+        key={page.questions.map((x) => x.questionId).join()}
+        bar={bar}
+        questions={page.questions}
+        answers={answers}
+        age={ageFromBirth(me.dateOfBirth)}
+        en={en}
+        saving={saving}
+        message={message}
+        onNext={(values) => void saveBody(values)}
+      />
+    );
+  }
+
   const question = page.question;
   const value = answers[question.questionId];
   const answered = value !== undefined && !(Array.isArray(value) && value.length === 0);
@@ -262,7 +298,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
         </h1>
       </div>
       <div className="mt-[22px]">
-        <QuestionInput key={question.questionId} question={question} value={value} onSave={(v) => answerFor(question, v)} lang={lang} age={ageFromBirth(me.dateOfBirth)} />
+        <QuestionInput key={question.questionId} question={question} value={value} onSave={(v) => answerFor(question, v)} lang={lang} age={ageFromBirth(me.dateOfBirth) ?? (typeof answers["1.3"] === "number" ? answers["1.3"] : undefined)} />
       </div>
       {ai.available && (
         <p className="mt-4 flex items-center gap-2 text-[13px] text-ink-soft">
@@ -306,23 +342,103 @@ export function QuestionnairePage({ me }: { me: Me }) {
 
 /** The questions in order, with the short pages in between. */
 function buildPages(questions: Question[], answers: Record<string, unknown>): Page[] {
-  const pages: Page[] = questions.map((question) => ({ kind: "q", question }));
-  if (questions.length >= 3) pages.splice(Math.ceil(questions.length / 3), 0, { kind: "info", info: "way" });
-  if (questions.length >= 6) pages.splice(Math.ceil((questions.length * 2) / 3) + 1, 0, { kind: "info", info: "stats" });
+  const pages: Page[] = [];
+  for (const question of questions) {
+    const last = pages.at(-1);
+    if (!SCALES[question.answerType]) pages.push({ kind: "q", question });
+    else if (last?.kind === "body") last.questions.push(question);
+    else pages.push({ kind: "body", questions: [question] });
+  }
+  // "The QI Spine way" follows "About you" (gender, then age, height and weight), as drawn.
+  const body = pages.findIndex((p) => p.kind === "body");
+  if (pages.length >= 3) pages.splice(body >= 0 ? body + 1 : Math.ceil(pages.length / 3), 0, { kind: "info", info: "way" });
+  if (pages.length >= 7) pages.splice(Math.ceil((pages.length * 2) / 3) + 1, 0, { kind: "info", info: "stats" });
   // "You have already tried": only for someone who says they have seen another specialist.
   const seen = questions.some((x) => /specialist|another doctor|physiotherapist before|seen any/i.test(x.prompt) && String(answers[x.questionId] ?? "").startsWith("Yes"));
   if (seen) pages.push({ kind: "info", info: "tried" });
   return pages;
 }
 
-function show(value: unknown, en: boolean): string {
+function show(value: unknown, en: boolean, scale?: RulerKind): string {
   if (value === undefined || value === null || value === "") return en ? "Not answered" : "जवाब नहीं";
   if (Array.isArray(value)) return value.map((v) => (typeof v === "object" && v ? (v as { text?: string }).text : String(v))).join(", ");
   if (typeof value === "object") {
     const o = value as { choice?: string; text?: string; steps?: number };
     return o.text || o.choice || (o.steps !== undefined ? String(o.steps) : "");
   }
+  if (scale) return `${value} ${scale === "age" ? (en ? "years" : "साल") : scale === "height" ? "cm" : "kg"}`;
   return String(value);
+}
+
+/** "Your age, height and weight": touch only, so Kynex AI is not on this screen (D-083). */
+function BodyPage({
+  bar,
+  questions,
+  answers,
+  age,
+  en,
+  saving,
+  message,
+  onNext,
+}: {
+  bar: ReactNode;
+  questions: Question[];
+  answers: Record<string, unknown>;
+  age?: number;
+  en: boolean;
+  saving: boolean;
+  message?: string;
+  onNext: (values: [Question, number][]) => void;
+}) {
+  const [values, setValues] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      questions.map((q) => {
+        const kind = SCALES[q.answerType]!;
+        const saved = answers[q.questionId];
+        return [q.questionId, typeof saved === "number" ? saved : kind === "age" && age !== undefined ? age : START[kind].at];
+      }),
+    ),
+  );
+  const words: Record<RulerKind, string> = en ? { age: "Age", height: "Height", weight: "Weight" } : { age: "उम्र", height: "कद", weight: "वज़न" };
+  const hasAge = questions.some((q) => SCALES[q.answerType] === "age");
+  return (
+    <Flow>
+      {bar}
+      <p className="nx-topic">{questions[0]!.chapter}</p>
+      <div className="flex items-start gap-2.5" aria-busy={saving}>
+        <VoiceMark className="mt-1 size-[30px] shrink-0" />
+        <h1 className="nx-q">{hasAge ? (en ? "Your age, height and weight" : "आपकी उम्र, कद और वज़न") : en ? "Your height and weight" : "आपका कद और वज़न"}</h1>
+      </div>
+      <div className="mt-4 flex flex-col gap-2.5">
+        {questions.map((q) => {
+          const kind = SCALES[q.answerType]!;
+          return (
+            <Ruler
+              key={q.questionId}
+              kind={kind}
+              caption={words[kind]}
+              min={q.minValue ?? START[kind].min}
+              max={q.maxValue ?? START[kind].max}
+              value={values[q.questionId]!}
+              onChange={(v) => setValues((all) => ({ ...all, [q.questionId]: v }))}
+              label={q.prompt}
+            />
+          );
+        })}
+      </div>
+      <p className="mt-2.5 text-[13px] text-ink-soft">{en ? "This helps your physio set the right plan for your body." : "इससे आपके फ़िज़ियो आपके शरीर के लिए सही योजना बनाते हैं।"}</p>
+      {message && (
+        <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
+          {message}
+        </p>
+      )}
+      <FlowFoot>
+        <button type="button" className="nx-pb" disabled={saving} onClick={() => onNext(questions.map((q) => [q, values[q.questionId]!]))}>
+          {en ? "Next" : "आगे"}
+        </button>
+      </FlowFoot>
+    </Flow>
+  );
 }
 
 function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string }) {

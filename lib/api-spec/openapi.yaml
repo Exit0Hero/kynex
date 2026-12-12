@@ -431,7 +431,7 @@ paths:
   /me/profile:
     put:
       operationId: saveProfile
-      summary: Save the signup profile (name, date of birth, gender, city, language). Patients only.
+      summary: Save the signup profile (name, city, language; date of birth and gender if given). Patients only.
       tags: [me]
       requestBody:
         required: true
@@ -1376,7 +1376,7 @@ components:
     ProfileRequest:
       type: object
       additionalProperties: false
-      required: [displayName, dateOfBirth, gender, city, language]
+      required: [displayName, city, language]
       properties:
         displayName:
           type: string

@@ -4,23 +4,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
-import { drawPose, fillsScreen, useCamera } from "../lib/pose.ts";
-import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
-import { ReplayBuffer } from "../lib/replay-buffer.ts";
+import { drawHighlight, snapHighlight, useCamera } from "../lib/pose.ts";
+import { MoveWatch, type LevelHint } from "../lib/level.ts";
+import { placementFor } from "../lib/placement.ts";
+import { buzz, useLevel } from "../lib/use-level.ts";
+import { SideBlur } from "./next/SideBlur.tsx";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { NIco } from "./next/NIco.tsx";
 import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { exercisePicture } from "../lib/pictures.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
-import { FormFix } from "./FormFix.tsx";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
 import { countLines, encouragement, setEndLines, SetTally, type Line } from "../lib/commentary.ts";
 import { hasClips, isSpeaking, speak, speakCount, speakNow, stopSpeaking } from "../lib/voice.ts";
 import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
-import { MOVED_DEG, UPRIGHT_DEG, useTilt } from "../lib/tilt.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -63,6 +63,18 @@ function countOf(def: ExerciseDefinition, s: TrackerSnapshot): number {
   if (def.kind !== "reps") return s.holdsCompleted;
   return def.laterality === "alternating" ? Math.min(s.reps.fullLeft, s.reps.fullRight) : s.reps.full;
 }
+
+/** Which way to move the phone, said in the top bar beside the level. */
+const LEVEL_WORDS: Record<NonNullable<LevelHint>, { en: string; hi: string }> = {
+  "tilt-right": W("Turn the phone to the right", "फ़ोन को दाईं ओर घुमाइए"),
+  "tilt-left": W("Turn the phone to the left", "फ़ोन को बाईं ओर घुमाइए"),
+  "tilt-back": W("Lean the phone back a little", "फ़ोन को थोड़ा पीछे झुकाइए"),
+  "tilt-forward": W("Tip the phone forward a little", "फ़ोन को थोड़ा आगे झुकाइए"),
+  "stand-up": W("Stand the phone up", "फ़ोन को खड़ा कीजिए"),
+};
+
+/** A wrong part of the body stays reddish, with its card, this long after the mistake. */
+const WRONG_MS = 5000;
 
 const SIDE_WORD = { left: W("left side", "बायाँ"), right: W("right side", "दायाँ") };
 const SIDE_LABEL = { left: W("Left side", "बायाँ हिस्सा"), right: W("Right side", "दायाँ हिस्सा") };
@@ -147,19 +159,35 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
   const endedWell = useRef(false);
-  // Form fix: the last two seconds of frames, which mistakes were shown in which set, and the pause.
-  const recent = useRef(new ReplayBuffer());
-  const lastPicture = useRef(-Infinity);
-  const faultShown = useRef(new Map<string, number>());
-  const formFixOn = useRef(false);
-  const [formFix, setFormFix] = useState<{ rule: FaultRule; joints: number[]; frames: ReplayFrame[]; full: boolean } | null>(null);
+  // Going wrong: only the part of the body at fault turns reddish, with a small card. Counting carries on.
+  const [wrong, setWrong] = useState<{ rule: FaultRule; joints: number[]; picture: string | null; at: number } | null>(null);
+  const wrongRef = useRef(wrong);
+  wrongRef.current = wrong;
+  useEffect(() => {
+    if (!wrong) return;
+    const id = setTimeout(() => setWrong(null), WRONG_MS);
+    return () => clearTimeout(id);
+  }, [wrong]);
   const tipShownAt = useRef(new Map<string, number>());
   const diagCounting = useRef(false);
-  // Phone level check: counting waits until the phone stands upright, and pauses if it moves later.
-  const tilt = useTilt();
+  // Phone level: the bubble in the top bar. Counting waits until the phone is level once, and pauses if it is moved
+  // a lot later. A device without a motion sensor (a computer) skips the check.
+  const framing = framingFor(def);
   const [level, setLevel] = useState<{ everOk: boolean; moved: boolean }>({ everOk: false, moved: false });
-  const levelRef = useRef({ everOk: false, moved: false, badSince: null as number | null, goodSince: null as number | null });
-  const levelOk = tilt.supported !== true || (level.everOk && !level.moved);
+  const moveWatch = useRef(new MoveWatch());
+  const phone = useLevel(true, placementFor(def, framing).pitchDeg, facing, () => {
+    buzz();
+    if (levelRef.current.everOk) return;
+    levelRef.current.everOk = true;
+    moveWatch.current.reset(phoneRef.current);
+    setLevel({ everOk: true, moved: false });
+    say(W("Phone is upright.", "फ़ोन बिल्कुल सीधा रखा है।"));
+  });
+  const phoneRef = useRef(phone.reading);
+  phoneRef.current = phone.reading;
+  const levelRef = useRef({ everOk: false });
+  const noSensor = phone.state === "no-sensor";
+  const levelOk = noSensor || (level.everOk && !level.moved);
   const levelOkRef = useRef(levelOk);
   levelOkRef.current = levelOk;
   // Light check (advice only): too dark, or a bright window behind the person.
@@ -172,7 +200,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const lightCanvas = useRef<HTMLCanvasElement | null>(null);
   // Good reps (or holds) per side, for the left / right counts on screen.
   const sideDone = useRef<Record<Side, number>>({ left: 0, right: 0 });
-  const framing = framingFor(def);
   // For the spoken praise: how this set went, and whether every set so far was perfect.
   const tally = useRef(new SetTally());
   const allPerfect = useRef(true);
@@ -407,7 +434,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
-      let state: "good" | "fault" | "idle" = "idle";
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
         setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
@@ -420,20 +446,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           if (coach.current instanceof RoutedCoach) coach.current.framingRestored("tracking");
         }
         lastSeen.current = now;
+        setSeen(true);
         track.current.add(frame);
         recorder.current.mark(frame.image);
-        // Keep a small picture of the camera every ~100 ms for the form-fix replay (the last 2 s only).
-        const entry: ReplayFrame = { pose: frame, pic: null };
-        recent.current.record(entry);
-        if (video.videoWidth && now - lastPicture.current >= PICTURE_EVERY_MS) {
-          lastPicture.current = now;
-          const height = Math.round(PICTURE_WIDTH / (frame.aspect || 16 / 9));
-          if (typeof createImageBitmap === "function" && Number.isFinite(height) && height > 0 && height <= 960)
-            recent.current.capture(entry, () => createImageBitmap(video, { resizeWidth: PICTURE_WIDTH, resizeHeight: height }));
-        }
         const tr = tracker.current;
-        // While a form fix is on screen the set is paused: frames are kept, but nothing is counted.
-        const counting = !!tr && live.current.phase === "live" && !formFixOn.current && levelOkRef.current && guideRef.current === "pip" && !pausedRef.current;
+        const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !pausedRef.current;
         if (counting !== diagCounting.current) {
           diagCounting.current = counting;
           diagEvent("counting", counting);
@@ -481,18 +498,16 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
               diagEvent("speech", { stage: "suppressed", kind: "tip", text: e.fault.cue.en, reason: "form fix: out of place" });
             } else if (e.type === "fault") {
-              // Highlight a wrong rep before the next one: full replay the first time in a set,
-              // then a quick replay again only if it comes back after 8 s.
-              const key = `${live.current.set}:${e.fault.id}`;
-              const last = faultShown.current.get(key);
-              if (!formFixOn.current && (last === undefined || now - last > 8000) && recent.current.length >= 3) {
-                faultShown.current.set(key, now);
-                const sides: Side[] = e.side ? [e.side] : ["left", "right"];
-                const joints = [...new Set(sides.flatMap((s) => e.fault.uses?.(s) ?? []))];
-                formFixOn.current = true;
-                setFormFix({ rule: e.fault, joints: joints.length ? joints : focus, frames: recent.current.retainReview(), full: last === undefined });
-                sayInSet(e.fault.cue, now);
-              }
+              // Show where it is going wrong while the movement is still happening; say the cue once (voice gate).
+              const sides: Side[] = e.side ? [e.side] : ["left", "right"];
+              const joints = [...new Set(sides.flatMap((s) => e.fault.uses?.(s) ?? []))];
+              const shown = joints.length ? joints : focus;
+              const last = wrongRef.current;
+              const same = last?.rule.id === e.fault.id;
+              const next = { rule: e.fault, joints: shown, picture: same ? last.picture : snapHighlight(video, frame, shown, facing === "user"), at: now };
+              wrongRef.current = next;
+              setWrong(next);
+              sayInSet(e.fault.cue, now);
             }
             if (e.type === "placement" || e.type === "rep" || e.type === "partial") diagEvent(e.type, e.type === "placement" ? e.ok : e.rep.full);
             // Phase 3: per-rep analysis (experimental engine) and wrong-arm movements, for replay and review (diagnostics only).
@@ -516,20 +531,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             } else if (e.type === "hold-broken") {
               text = L === "en" ? "Out of position: the timer starts again." : "स्थिति टूटी: टाइमर फिर से शुरू।";
             }
-            if (text && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
+            // The card already says it: no second copy under the count.
+            if (text && text !== wrongRef.current?.rule.cue[L] && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
               tipShownAt.current.set(text, now);
               setTip({ text, at: now });
             }
           }
           diagTrack(s.status, s.progress, s.reps.total);
-          state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
           if (inSet() >= perSet) {
             setSnap(s);
             endSet(now);
           } else if (now - lastUi.current > 100) {
             lastUi.current = now;
             setSnap(s);
-            setSeen(true);
           }
         }
       } else if (now - lastSeen.current > 1500) {
@@ -547,17 +561,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
-      if (canvas.current) {
-        // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
-        drawPose(canvas.current, video, display ?? frame, {
-          mirror: facing === "user",
-          focus,
-          state,
-          raw,
-          observedOnly: routed,
-          fill: fillsScreen(canvas.current.clientWidth, canvas.current.clientHeight, video.videoWidth, video.videoHeight),
-        });
-      }
+      // Nothing is drawn on the body but the part that is going wrong (no tracking lines, project head, 12 Dec).
+      if (canvas.current) drawHighlight(canvas.current, video, display ?? frame, { mirror: facing === "user", joints: wrongRef.current?.joints ?? [] });
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -565,26 +570,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   );
   const camera = useCamera(onFrame, engine);
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
-
-  // Fill or whole picture: follows the screen being turned or resized, and the camera starting.
-  const stage = useRef<HTMLDivElement | null>(null);
-  const [fill, setFill] = useState(false);
-  useEffect(() => {
-    const el = stage.current;
-    const video = camera.videoRef.current;
-    if (!el || !video) return;
-    const update = () => setFill(fillsScreen(el.clientWidth, el.clientHeight, video.videoWidth, video.videoHeight));
-    update();
-    const sizes = new ResizeObserver(update);
-    sizes.observe(el);
-    video.addEventListener("loadedmetadata", update);
-    video.addEventListener("resize", update);
-    return () => {
-      sizes.disconnect();
-      video.removeEventListener("loadedmetadata", update);
-      video.removeEventListener("resize", update);
-    };
-  }, [camera.videoRef]);
 
   // Start: camera on, recording, first set.
   useEffect(() => {
@@ -605,7 +590,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       active = false;
       recorder.current.discard();
       camera.stop();
-      recent.current.clear();
       if (!endedWell.current) stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -667,43 +651,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     };
   }, [camera.status]);
 
-  // Phone level: upright once to start; after that, "moved" only past MOVED_DEG for a second,
-  // and back to normal after it has been upright again for a moment.
+  // A phone knocked or picked up after it was level: pause until it is back.
   useEffect(() => {
-    if (tilt.supported !== true) return;
-    const L = levelRef.current;
-    const now = performance.now();
-    if (!L.everOk) {
-      if (tilt.off <= UPRIGHT_DEG) {
-        L.everOk = true;
-        setLevel({ everOk: true, moved: false });
-        say(W("Phone is upright.", "फ़ोन बिल्कुल सीधा रखा है।"));
-      }
-      return;
+    if (!level.everOk) return;
+    const change = moveWatch.current.update(phone.reading, performance.now());
+    if (change === "moved") {
+      setLevel({ everOk: true, moved: true });
+      stopSpeaking();
+      say(W("Your phone has moved. Stand it upright again.", "आपका फ़ोन हिल गया है। उसे फिर से सीधा खड़ा कीजिए।"));
+    } else if (change === "settled") {
+      setLevel({ everOk: true, moved: false });
+      say(W("Good. Carrying on.", "बहुत बढ़िया, अब आगे जारी रखते हैं।"));
     }
-    if (!L.moved) {
-      if (tilt.off > MOVED_DEG) {
-        L.badSince ??= now;
-        if (now - L.badSince > 1000) {
-          L.moved = true;
-          L.goodSince = null;
-          setLevel({ everOk: true, moved: true });
-          stopSpeaking();
-          say(W("Your phone has moved. Stand it upright again.", "आपका फ़ोन हिल गया है। उसे फिर से सीधा खड़ा कीजिए।"));
-        }
-      } else L.badSince = null;
-      return;
-    }
-    if (tilt.off <= UPRIGHT_DEG + 2) {
-      L.goodSince ??= now;
-      if (now - L.goodSince > 800) {
-        L.moved = false;
-        L.badSince = null;
-        setLevel({ everOk: true, moved: false });
-        say(W("Good. Carrying on.", "बहुत बढ़िया, अब आगे जारी रखते हैं।"));
-      }
-    } else L.goodSince = null;
-  }, [tilt, say]);
+  }, [phone.reading, level.everOk, say]);
 
   const s = snap;
   const count = s ? Math.max(0, countOf(def, s) - setStart.current) : 0;
@@ -715,31 +675,31 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const framingHint = framingText && framingIssue ? framingText(framingIssue)[lang] : undefined;
   const holdLeft = Math.max(0, holdSeconds - Math.floor(s?.holdSeconds ?? 0));
 
-  // The top bar's three checks. "Level" is the phone standing upright. "Place" and "Height" both come from whether
-  // the person is in place: when the experimental engine says a body part is cut off at the top or bottom, that is
-  // "Height" (move the phone up or down); anything else (too close, off to one side) is "Place".
-  const heightIssue = !!framingIssue && framingIssue.edges.some((e) => e === "top" || e === "bottom");
-  const placeOk = placed || (!!framingIssue && heightIssue && framingIssue.edges.every((e) => e === "top" || e === "bottom"));
-  const heightOk = placed || (!!framingIssue && !heightIssue);
-  const levelKnown = tilt.supported !== false;
-  const ready = placed && levelOk;
+  const ready = placed && levelOk && seen;
   const running = camera.status === "running";
-  const checks: { key: string; icon: "place" | "height" | "level"; label: string; ok: boolean }[] = [
-    { key: "place", icon: "place", label: lang === "en" ? "Place" : "जगह", ok: placeOk },
-    { key: "height", icon: "height", label: lang === "en" ? "Height" : "ऊँचाई", ok: heightOk },
-    ...(levelKnown ? [{ key: "level", icon: "level" as const, label: lang === "en" ? "Level" : "सीध", ok: levelOk }] : []),
-  ];
-  const firstOpen = checks.findIndex((c) => !c.ok);
-  // One short line under the bar while lining up (the same guidance as before, said in the fewest words).
+  // The top bar: the phone's level and which way to move it. Without a sensor it says whether the person is in view.
+  const barOk = noSensor ? placed && seen : levelOk;
+  const barText = noSensor
+    ? placed && seen
+      ? lang === "en" ? "You're in view ✓" : "आप दिख रहे हैं ✓"
+      : lang === "en" ? "Step into view" : "कैमरे के सामने आइए"
+    : levelOk
+      ? lang === "en" ? "Phone level ✓" : "फ़ोन सीधा है ✓"
+      : phone.hint
+        ? LEVEL_WORDS[phone.hint][lang]
+        : phone.state === "waiting"
+          ? lang === "en" ? "Checking the phone…" : "फ़ोन जाँच रहे हैं…"
+          : lang === "en" ? "Hold it there…" : "वहीं रखिए…";
+  // One short line under the bar while lining up.
   const liningUp = running && phase === "live" && !level.moved && !ready;
-  const hint = !levelOk
-    ? lang === "en" ? "Stand the phone upright" : "फ़ोन को सीधा खड़ा कीजिए"
-    : framingHint ??
-      (everPlaced
-        ? lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए"
-        : framing === "upper"
-          ? lang === "en" ? "Stand about 2 metres from the phone" : "फ़ोन से लगभग 2 मीटर दूर खड़े हों"
-          : lang === "en" ? "Stand about 3 metres from the phone" : "फ़ोन से लगभग 3 मीटर दूर खड़े हों");
+  const metres = framing === "upper" ? 2 : 3;
+  const hint =
+    framingHint ??
+    (everPlaced
+      ? lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए"
+      : lang === "en"
+        ? `Stand about ${metres} metres away${def.view === "side" ? ", side-on" : ""}`
+        : `लगभग ${metres} मीटर दूर${def.view === "side" ? ", बगल से" : ""} खड़े हों`);
   const lightHint =
     light === "dark"
       ? lang === "en" ? "A little dark. Turn on a light." : "रोशनी कम है। लाइट जला लीजिए।"
@@ -757,41 +717,24 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   return (
     <main data-engine={engine.choice} className="fixed inset-0 z-20 flex flex-col bg-black text-white">
-      {formFix && (
-        <FormFix
-          frames={formFix.frames}
-          joints={formFix.joints}
-          cue={formFix.rule.cue[lang]}
-          repLabel={lang === "en" ? `Set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`}
-          mirror={facing === "user"}
-          full={formFix.full}
-          exerciseId={def.id}
-          lang={lang}
-          onDone={() => {
-            formFixOn.current = false;
-            recent.current.releaseReview();
-            setFormFix(null);
-          }}
-        />
-      )}
-      {/* The camera fills an upright screen; otherwise the whole picture shows with blurred sides.
-          One bar on top; fog on the edges (red until in place, then green). */}
-      <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden">
-        {running && !fill && <SideBlur video={camera.videoRef} mirror={facing === "user"} />}
-        <video ref={camera.videoRef} className={`absolute inset-0 size-full ${fill ? "object-cover" : "object-contain"} ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
+      {/* The whole camera picture, never zoomed or trimmed, with a soft copy of itself around it.
+          One bar on top; fog on the edges (amber while lining up, green when ready). */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {running && <SideBlur video={camera.videoRef} mirror={facing === "user"} />}
+        <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
-        {running && phase === "live" && <div className={`nx-fog ${ready && !level.moved ? "beat" : ""}`} aria-hidden />}
-        <div className={`nx-sbar ${ready ? "ok" : ""}`}>
+        {running && phase === "live" && <div className={`nx-fog ${ready && !level.moved ? "beat" : "wait"}`} aria-hidden />}
+        <div className={`nx-sbar ${barOk ? "ok" : ""}`}>
           <button type="button" className="nx-cbtn stop" onClick={() => void finish("stopped")} aria-label={lang === "en" ? "Stop" : "रोकें"}>
             <NIco name="close" />
           </button>
-          <div className="nx-st3" role="status">
-            {checks.map((c, n) => (
-              <span key={c.key} className={c.ok ? "on" : n === firstOpen ? "cur" : ""}>
-                <NIco name={c.ok ? "check" : c.icon} />
-                {c.label}
-              </span>
-            ))}
+          <div className="nx-lvl" role="status">
+            {!noSensor && (
+              <i className={`nx-bub ${levelOk ? "ok" : ""}`} aria-hidden>
+                <b style={levelOk ? undefined : { transform: `translate(${phone.bubble.x * 12}px, ${phone.bubble.y * 12}px)` }} />
+              </i>
+            )}
+            <span>{barText}</span>
           </div>
           <button type="button" className={`nx-cbtn ${voiceOn ? "" : "off"}`} aria-pressed={voiceOn} onClick={() => setVoiceOn(!voiceOn)} aria-label={voiceOn ? (lang === "en" ? "Voice on" : "आवाज़ चालू") : lang === "en" ? "Voice off" : "आवाज़ बंद"}>
             <NIco name="sound" />
@@ -876,37 +819,27 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             {lang === "en" ? "Paused · tap to carry on" : "रुका हुआ · आगे बढ़ने के लिए टैप करें"}
           </button>
         )}
-        {phase === "live" && guide === "pip" && picture.photo && (
+        {phase === "live" && guide === "pip" && picture.photo && !wrong && (
           <button type="button" className="nx-guide" onClick={() => setGuide("big")} aria-label={lang === "en" ? "Watch the exercise" : "व्यायाम देखें"}>
             <img src={picture.src} alt="" />
           </button>
         )}
-        {(guide !== "pip" || (!picture.photo && phase === "live")) && <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} onClose={() => setGuide("pip")} side={side} />}
+        {wrong && phase === "live" && (
+          <div className="nx-wrong" role="alert">
+            {wrong.picture && <img src={wrong.picture} alt="" />}
+            <p>
+              <b>{wrong.rule.message[lang]}</b>
+              <small>{wrong.rule.cue[lang]}</small>
+            </p>
+            <button type="button" onClick={() => setWrong(null)} aria-label={lang === "en" ? "Close" : "बंद करें"}>
+              <NIco name="close" />
+            </button>
+          </div>
+        )}
+        {(guide !== "pip" || (!picture.photo && phase === "live" && !wrong)) && <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} onClose={() => setGuide("pip")} side={side} />}
       </div>
     </main>
   );
-}
-
-/**
- * The space beside a whole camera picture: the same picture, very small, stretched and blurred.
- * Redrawn a few times a second so it costs next to nothing beside the tracking.
- */
-function SideBlur({ video, mirror }: { video: { current: HTMLVideoElement | null }; mirror: boolean }) {
-  const small = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const draw = () => {
-      const v = video.current;
-      const c = small.current;
-      if (!v || !c || !v.videoWidth) return;
-      c.width = 48;
-      c.height = Math.round((48 * v.videoHeight) / v.videoWidth);
-      c.getContext("2d")?.drawImage(v, 0, 0, c.width, c.height);
-    };
-    draw();
-    const id = setInterval(draw, 150);
-    return () => clearInterval(id);
-  }, [video]);
-  return <canvas ref={small} aria-hidden className="absolute inset-0 size-full object-cover blur-2xl brightness-75" style={{ transform: `scale(${mirror ? -1.15 : 1.15}, 1.15)` }} />;
 }
 
 type Corner = "tl" | "tr" | "bl" | "br";
@@ -1009,7 +942,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
       <div className="w-full max-w-sm rounded-3xl bg-white p-5 text-center text-ink">
         <p className="text-xs font-bold uppercase tracking-wide text-[#b45309]">{en ? "Paused" : "रुका हुआ"}</p>
         <p className="mt-1 text-xl font-bold">{en ? "Your phone has moved" : "आपका फ़ोन हिल गया है"}</p>
-        <p className="mt-1 text-sm text-ink-soft">{en ? "Stand it upright again. We'll carry on by ourselves." : "उसे फिर से सीधा खड़ा कीजिए। हम अपने-आप आगे बढ़ेंगे।"}</p>
+        <p className="mt-1 text-sm text-ink-soft">{en ? "Follow the level at the top. We'll carry on by ourselves." : "ऊपर के लेवल के हिसाब से रखिए। हम अपने-आप आगे बढ़ेंगे।"}</p>
       </div>
     </div>
   );

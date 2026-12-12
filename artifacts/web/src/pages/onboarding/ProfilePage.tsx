@@ -53,16 +53,19 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
   const [language, setLanguage] = useState<"en" | "hi">(editing ? lang : "en");
   const [message, setMessage] = useState<string>();
   const save = useSaveProfile();
-  const ready = name.trim() && dateOfBirth && gender && city.trim();
+  // People who join through the app are asked gender and age as the first sign-up questions, as drawn, so this
+  // step does not ask twice. Clinic patients never get those questions: they check the details here.
+  const birth = !!editing || fromClinic;
+  const ready = name.trim() && city.trim() && (!fromClinic || (dateOfBirth && gender));
   const age = ageFrom(dateOfBirth);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!ready || !gender) return;
+    if (!ready) return;
     setMessage(undefined);
     try {
       const res = await save.mutateAsync({
-        data: { displayName: name.trim(), dateOfBirth, gender, city: city.trim(), language },
+        data: { displayName: name.trim(), ...(dateOfBirth ? { dateOfBirth } : {}), ...(gender ? { gender } : {}), city: city.trim(), language },
       });
       if (res.status === 200) {
         setLang(language); // the app reads in the language they chose
@@ -92,6 +95,8 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
             <span className={label}>Full name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required className={input} />
           </label>
+          {birth && (
+          <>
           <DateOfBirthField
             label="Date of birth"
             value={dateOfBirth}
@@ -114,6 +119,8 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
               ))}
             </div>
           </div>
+          </>
+          )}
           <label className="field flex flex-col py-2.5">
             <span className={label}>Where do you live?</span>
             <span className="flex items-center gap-2">
