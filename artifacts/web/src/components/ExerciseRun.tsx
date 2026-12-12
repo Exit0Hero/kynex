@@ -33,6 +33,7 @@ import { acceptedRepsOf, isSuccessSound, markOf, NO_MARK, repFeedback, setCountO
 import { RoomHint, roomIssueOf } from "../lib/step-room.ts";
 import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
 import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
+import { FaceShadow, faceShadowWanted } from "../lib/face-shadow.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
 const SWAP_GROUPS = ["arms", "legs"] as const;
@@ -185,6 +186,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const lostSince = useRef<number | null>(null);
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
+  // Neck tracking stage 1 (shadow): the existing face model records head angles in diagnostics only.
+  const faceShadow = useRef<FaceShadow | null>(null);
   const endedWell = useRef(false);
   // FIX-14: the last two seconds of frames for the compact correction pop-up; which corrections were shown when.
   const recent = useRef(new ReplayBuffer());
@@ -323,6 +326,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     async (requested: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
+      faceShadow.current?.stop();
       const status = savedStatusOf(requested, windows.current);
       endedWell.current = status === "done";
       if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
@@ -554,6 +558,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
+      faceShadow.current?.tick(now, !!frame && [11, 12].every((i) => ((frame.image[i] as { presence?: number; visibility?: number } | undefined)?.presence ?? frame.image[i]?.visibility ?? 0) >= 0.5));
       let state: "good" | "fault" | "idle" = "idle";
       let snapshotForFrame: TrackerSnapshot | null = null;
       let snapshotTracker: typeof tracker.current = null;
@@ -827,6 +832,18 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
       recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
+      if (faceShadowWanted(def.id, routed)) {
+        const v = camera.videoRef.current;
+        faceShadow.current = new FaceShadow({
+          base: location.origin,
+          transport: () => {
+            const w = new Worker(`${location.origin}/regional/regional.worker.js`);
+            return { post: (m, tr) => w.postMessage(m, tr ?? []), onMessage: (cb) => { w.onmessage = (e) => cb(e.data); }, onFailure: (cb) => { w.onerror = (e) => { e.preventDefault(); cb(e.message || "face worker failed"); }; }, terminate: () => w.terminate() };
+          },
+          grab: async () => (v && v.videoWidth ? createImageBitmap(v, { resizeWidth: Math.min(640, v.videoWidth), resizeHeight: Math.round((Math.min(640, v.videoWidth) * v.videoHeight) / v.videoWidth) }) : null),
+          record: diagEvent,
+        });
+      }
     });
     say(
       rounds[0]
@@ -835,6 +852,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     );
     return () => {
       active = false;
+      faceShadow.current?.stop();
+      faceShadow.current = null;
       recorder.current.discard();
       camera.stop();
       recent.current.clear();
