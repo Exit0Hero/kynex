@@ -17,6 +17,13 @@ export const PRESENCE_MIN = 0.5;
 /** Once in place, the box may be overstepped by this much (also used to resume, so resuming is never stricter). */
 export const BOX_SLACK = 0.05;
 
+/**
+ * Start-only foot room (physical baseline 12 Dec 2026, owner-approved): before the first placement the ankles must be no
+ * lower than this (image height, 0..1). Phone evidence: ankle presence < 0.5 in 0.1-0.6 % of frames at y 0.85-0.95,
+ * 4.2 % at 0.95-0.98, 79 % at >= 0.98; feet moved 0.02-0.04 lower during sets. Never applied once counting has begun.
+ */
+export const START_FOOT_ROOM = 0.9;
+
 export type Edge = "top" | "bottom" | "left" | "right";
 
 /** Why the person is not in place: the counting landmarks that are out, and which edges they are out at. */
@@ -25,6 +32,8 @@ export interface FramingIssue {
   edges: Edge[];
   /** The exercise's camera view, so guidance can say left/right only when the person faces the camera. */
   view: "front" | "side";
+  /** In frame, but too near the bottom edge to start (START_FOOT_ROOM). */
+  room?: boolean;
 }
 
 /** The on-screen box (camera-image coordinates, 0..1). Same box as before fix 2.2. */
@@ -77,6 +86,12 @@ export function outAt(f: PoseFrame, i: number, position: Position, slack = BOX_S
   return null;
 }
 
+/** Start-only: counting ankles lower than `room` (image y), as a framing issue; null when there is room or no ankle counts. */
+export function footRoomIssue(f: PoseFrame, points: number[], room: number, view: "front" | "side"): FramingIssue | null {
+  const low = points.filter((i) => (i === LM.leftAnkle || i === LM.rightAnkle) && (f.image[i]?.y ?? 0) > room);
+  return low.length ? { missing: low, edges: ["bottom"], view, room: true } : null;
+}
+
 /** Null when every point is in frame; otherwise what is out and where. */
 export function framingIssue(f: PoseFrame, points: number[], position: Position, view: "front" | "side"): FramingIssue | null {
   const missing: number[] = [];
@@ -110,6 +125,8 @@ export function framingText(issue: FramingIssue): LocalisedText {
   const en = bodyPartNames(issue.missing, "en") || "body";
   const hi = bodyPartNames(issue.missing, "hi") || "शरीर";
   const has = (e: Edge) => issue.edges.includes(e);
+  if (issue.room)
+    return t("Your feet are too close to the bottom of the picture. Step back a little, or put the phone a little lower.", "आपके पैर तस्वीर के निचले किनारे के बहुत पास हैं। थोड़ा पीछे जाइए, या फ़ोन थोड़ा नीचे रखिए।");
   if ((has("top") && has("bottom")) || (has("left") && has("right")))
     return t("You're too close for me to see all of you. Step back a little.", "आप फ़ोन के बहुत पास हैं, पूरे नहीं दिख रहे। थोड़ा पीछे जाइए।");
   if (has("bottom"))

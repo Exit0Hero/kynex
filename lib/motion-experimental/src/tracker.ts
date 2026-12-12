@@ -1,6 +1,6 @@
 import { reliabilityOf } from "./reliability.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
-import { countingPoints, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
+import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
 import { LM, type Side } from "./landmarks.ts";
 import {
@@ -202,6 +202,8 @@ export interface TrackerOptions {
    * position (standing, lying...), for a moment. Leaving the box pauses counting.
    */
   placement?: boolean;
+  /** Start-only foot room (framing.ts START_FOOT_ROOM): first placement needs the counting ankles at or above this image y. */
+  startFootRoom?: number;
   /**
    * What must be inside the box: "full" (head to feet; seated: head to knees) or "upper" (head to
    * hips, for upper-body exercises, so the phone can stand closer). Defaults to "full".
@@ -638,6 +640,7 @@ export class ExerciseTracker {
   private placeSince: number | null = null;
   /** Camera sprint C: placed at least once (re-placement uses REPLACE_IN_MS). */
   private everPlaced = false;
+  private footRoom: number | null = null;
   /** Camera sprint C: time of the previous frame seen by the placement gate. */
   private placeLastT: number | null = null;
   private outSince: number | null = null;
@@ -674,6 +677,7 @@ export class ExerciseTracker {
     this.holdRule = def.hold ? { ...def.hold, ...options.overrides?.hold } : null;
     this.lockedSide = options.side ?? null;
     this.placed = !options.placement;
+    this.footRoom = options.startFootRoom ?? null;
     this.countPts = countingPoints(def, options.framing ?? "full");
     this.formPts = formPoints(def, this.countPts);
     this.baselineDone = !def.metric.baselineOf;
@@ -875,7 +879,9 @@ export class ExerciseTracker {
    */
   private stepPlacement(f: PoseFrame, events: TrackerEvent[]): boolean {
     const pos = this.def.position;
-    const issue = framingIssue(f, this.countPts, pos, this.def.view);
+    const inFrame = framingIssue(f, this.countPts, pos, this.def.view);
+    // Foot room is checked before the first placement only: an active set is never interrupted by it.
+    const issue = inFrame ?? (!this.placed && !this.everPlaced && this.footRoom !== null ? footRoomIssue(f, this.countPts, this.footRoom, this.def.view) : null);
     this.framingNow = issue;
     this.formUnseen = this.formPts.filter((i) => outAt(f, i, pos) !== null);
     const gapBefore = this.placeLastT === null ? 0 : f.t - this.placeLastT;
