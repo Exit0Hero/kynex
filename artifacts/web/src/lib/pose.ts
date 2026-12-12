@@ -278,7 +278,8 @@ export function useCamera(
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso
           // scale and torso visibility, and the decision reason; on every reason change and at least once a second.
-          if (diagOn && (subject.lastReason !== lastSubjectReason || performance.now() - lastSubjectDiag >= 1000)) {
+          const sinceSubjectDiag = performance.now() - lastSubjectDiag; // at most 4 events/s, at least 1/s
+          if (diagOn && ((subject.lastReason !== lastSubjectReason && sinceSubjectDiag >= 250) || sinceSubjectDiag >= 1000)) {
             diagEvent("subject", { n: candidates.length, reason: subject.lastReason, c: subject.lastCandidates, ...(subject.lastRatios ? { ratios: subject.lastRatios } : {}) });
             lastSubjectReason = subject.lastReason; lastSubjectDiag = performance.now();
           }

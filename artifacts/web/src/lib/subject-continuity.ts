@@ -23,7 +23,7 @@ export const PROFILE_MAX = 1.33;
 const PROFILE_N = 90; // accepted frames kept for the patient's size profile
 const PROFILE_MIN_SAMPLES = 15;
 const MAX_DISTRACTORS = 6;
-type Dims = { sh: number; to: number };
+type Dims = { sh: number | null; to: number | null };
 export type CandidateSummary = { x: number; y: number; scale: number; vis: number };
 
 export interface SubjectOptions {
@@ -52,10 +52,12 @@ export class SubjectContinuity {
   /** Diagnostics: the last frame's candidates, image centre / torso scale / torso visibility only (2 decimals). */
   lastCandidates: CandidateSummary[] = [];
   /** Diagnostics: body-size ratios of the last re-acquisition or stale recovery (candidate / patient). */
-  lastRatios: { sh: number; to: number } | null = null;
+  lastRatios: { sh: number | null; to: number | null } | null = null;
   private profile: Dims[] = [];
   /** People seen while the patient was clearly kept (poster, TV, reflection, bystander): never acquired. */
   private distractors: Anchor[] = [];
+  /** Where each distractor was first seen: a distractor still within its own continuity gate of that spot is stationary. */
+  private distractorOrigins: Anchor[] = [];
   private reacq: { anchor: Anchor; since: number; n: number; dims: Dims[] } | null = null;
   private recDims: Dims[] = [];
   private lastAcceptedT: number | null = null;
@@ -99,7 +101,7 @@ export class SubjectContinuity {
     const r = this.selectContinuous(frames);
     if (r) { this.reacq = null; this.accepted(r); return r; }
     // Re-acquire only when nothing is continuous with the (stale) lock: never while the existing recovery is counting.
-    if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple")) {
+    if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple" || this.lastReason === "lock-ambiguous")) {
       const re = this.tryReacquire(frames);
       if (re) { this.accepted(re); return re; }
     } else if (this.lastReason !== "missing") this.reacq = null;
@@ -107,6 +109,9 @@ export class SubjectContinuity {
   }
 
   private selectContinuous(frames: readonly PoseFrame[]): PoseFrame | null {
+    // QA defect 1: after a loss whose last known position coincides with a known distractor (e.g. the patient walked
+    // past a poster), continuity cannot tell them apart: only full re-acquisition may resume the lock.
+    if (this.interrupted && this.lockAmbiguous()) return this.reject(frames.length ? "lock-ambiguous" : "missing");
     let frame: PoseFrame;
     if (frames.length === 1) { frame = frames[0]!; this.lastDecision = "single"; }
     else if (frames.length > 1 && this.multiple === "continuity" && this.canPickAmongMany(frames[0]!.t)) {
@@ -165,7 +170,8 @@ export class SubjectContinuity {
   private tryReacquire(frames: readonly PoseFrame[]): PoseFrame | null {
     const desc = frames.map((f) => ({ f, a: this.describe(f) }));
     if (desc.some((d) => !d.a)) { this.reacq = null; this.lastReason = "reacq-malformed"; return null; }
-    const rest = desc.filter((d) => !this.isDistractor(d.a!));
+    const ignoreLock = this.lockAmbiguous();
+    const rest = desc.filter((d) => !this.isDistractor(d.a!, ignoreLock));
     if (rest.length !== 1) { if (rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
     const { f } = rest[0]!; const a = rest[0]!.a!;
     // Never decide around an overlapping person (the existing OVERLAP protection): a swap could have happened.
@@ -192,33 +198,60 @@ export class SubjectContinuity {
   /** Distance-invariant body size from the 3D world landmarks (metres), or null if not measurable. */
   private dims(f: PoseFrame): Dims | null {
     const w = f.world;
-    if ([11, 12, 23, 24].some((i) => !w[i] || !((w[i]!.visibility ?? 1) >= .2) || !Number.isFinite(w[i]!.x + w[i]!.y + w[i]!.z))) return null;
+    const ok = (i: number) => !!w[i] && (w[i]!.visibility ?? 1) >= .2 && Number.isFinite(w[i]!.x + w[i]!.y + w[i]!.z);
     const d = (a: number, b: number) => Math.hypot(w[a]!.x - w[b]!.x, w[a]!.y - w[b]!.y, w[a]!.z - w[b]!.z);
-    const mx = (a: number, b: number, k: "x" | "y" | "z") => (w[a]![k] + w[b]![k]) / 2;
-    const to = Math.hypot(mx(11, 12, "x") - mx(23, 24, "x"), mx(11, 12, "y") - mx(23, 24, "y"), mx(11, 12, "z") - mx(23, 24, "z"));
-    const sh = d(11, 12);
-    return sh > 0 && to > 0 ? { sh, to } : null;
+    const sh = ok(11) && ok(12) ? d(11, 12) : null;
+    // Torso length from whichever side(s) are measurable (side-on views often expose one shoulder/hip pair).
+    const sides = ([[11, 23], [12, 24]] as const).filter(([s, h]) => ok(s) && ok(h)).map(([s, h]) => d(s, h));
+    const to = sides.length ? sides.reduce((x, y) => x + y, 0) / sides.length : null;
+    const r = { sh: sh && sh > 0 ? sh : null, to: to && to > 0 ? to : null };
+    return r.sh === null && r.to === null ? null : r;
   }
 
   /** Body size plausibly the patient's; true when no profile exists yet (then it is like the first acquisition). */
+  /**
+   * Body size plausibly the patient's. Inconclusive (no profile yet, or no measure available on both sides): allowed,
+   * like the first acquisition, and recorded in lastRatios as null values (QA defect 2: unmeasurable is not a mismatch).
+   */
   private plausible(cand: Dims[]): boolean {
-    if (this.profile.length < PROFILE_MIN_SAMPLES) return true;
-    if (!cand.length) return false;
-    const med = (v: number[]) => [...v].sort((x, y) => x - y)[v.length >> 1]!;
-    const sh = med(cand.map((x) => x.sh)) / med(this.profile.map((x) => x.sh));
-    const to = med(cand.map((x) => x.to)) / med(this.profile.map((x) => x.to));
-    this.lastRatios = { sh: Math.round(sh * 100) / 100, to: Math.round(to * 100) / 100 };
-    return sh >= PROFILE_MIN && sh <= PROFILE_MAX && to >= PROFILE_MIN && to <= PROFILE_MAX;
+    const med = (v: number[]) => (v.length ? [...v].sort((x, y) => x - y)[v.length >> 1]! : null);
+    const ratio = (k: "sh" | "to") => {
+      const p = this.profile.map((x) => x[k]).filter((x): x is number => x !== null), c = cand.map((x) => x[k]).filter((x): x is number => x !== null);
+      return p.length >= PROFILE_MIN_SAMPLES && c.length ? med(c)! / med(p)! : null;
+    };
+    const sh = ratio("sh"), to = ratio("to");
+    const r2 = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100);
+    this.lastRatios = { sh: r2(sh), to: r2(to) };
+    return [sh, to].every((x) => x === null || (x >= PROFILE_MIN && x <= PROFILE_MAX));
+  }
+
+  /**
+   * The (stale) lock lies within the continuity gate of a known STATIONARY distractor (poster, TV, mirror, a person
+   * standing still): position alone cannot tell them apart. A distractor that has moved away from where it was first
+   * seen (someone crossing) does not make the lock ambiguous, so the patient resumes as before (subject-selection test).
+   */
+  private lockAmbiguous(): boolean {
+    const k = this.anchor;
+    if (!k) return false;
+    return this.distractors.some((d, i) => {
+      if (this.continuity(this.distractorOrigins[i]!, d, true) === null) return false;
+      const ratio = d.scale / k.scale, disp = Math.hypot(d.x - k.x, d.y - k.y) / Math.max(d.scale, k.scale);
+      return ratio >= .45 && ratio <= 2.2 && disp <= .95;
+    });
   }
 
   private learnDistractor(a: Anchor): void {
     const i = this.distractors.findIndex((d) => this.continuity(d, a, true) !== null);
-    if (i >= 0) this.distractors[i] = a; else { this.distractors.push(a); if (this.distractors.length > MAX_DISTRACTORS) this.distractors.shift(); }
+    if (i >= 0) this.distractors[i] = a;
+    else {
+      this.distractors.push(a); this.distractorOrigins.push(a);
+      if (this.distractors.length > MAX_DISTRACTORS) { this.distractors.shift(); this.distractorOrigins.shift(); }
+    }
   }
 
   /** A candidate that continues a known distractor better than it continues the patient's lock. Updates that distractor. */
-  private isDistractor(a: Anchor): boolean {
-    const sp = this.anchor ? this.continuity(this.anchor, a) : null;
+  private isDistractor(a: Anchor, ignoreLock = false): boolean {
+    const sp = this.anchor && !ignoreLock ? this.continuity(this.anchor, a) : null;
     let best = -1, bs = Infinity;
     this.distractors.forEach((d, i) => { const s = this.continuity(d, a, true); if (s !== null && s < bs) { bs = s; best = i; } });
     if (best < 0 || (sp !== null && sp <= bs)) return false;

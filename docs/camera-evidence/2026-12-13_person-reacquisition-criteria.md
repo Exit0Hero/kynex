@@ -78,3 +78,33 @@ continuitySelection on (CS1); the original-engine line is unchanged.
   the patient costs nothing (side-wall mirror 100 %); one overlapping the patient or partly outside the picture is
   withheld by the existing protection (ghosts near the patient 77 %, a reflection right beside the patient 51 %).
 - Not handled: a second person-like source in view from the very start (acquisition still needs exactly one person).
+
+## Independent QA round 1 (candidate dd8a2f6): FAIL, and the fixes
+
+QA passed every suite but found two real defects. Both are fixed. The criteria rows above are unchanged; regression
+tests were added, and each was confirmed to FAIL on dd8a2f6 and PASS on the fix.
+
+| Defect | Cause | Fix | Regression test |
+|---|---|---|---|
+| D1 (major): patient walks past a stationary poster; afterwards the poster is delivered as the patient | During the overlap the lock's last position ends on the poster, so the poster became the "continuous" candidate | If the stale lock lies within the continuity gate of a known *stationary* distractor (still within its own gate of where it was first seen), the quick paths are refused (`lock-ambiguous`) and only full re-acquisition (1 s, size check, distractors ignored) can resume | QA-D1 (3 walking speeds) |
+| D2 (medium): side-on frames with one shoulder/hip pair hidden made body size unmeasurable, which was treated as a mismatch and could block recovery indefinitely | `dims()` required all four points | Each measure (shoulder width; torso from whichever side is visible) is used when available; an unmeasurable measure is inconclusive (allowed, recorded as `null` in `lastRatios`), never a mismatch | QA-D2 (recovery in place, re-acquisition elsewhere) and QA-D2 negative (a 0.6x body is still refused on the torso alone) |
+
+Also: RQ10 and RQ12 now assert zero other-person frames (QA note); camera diagnostics for person tracking are capped
+at 4 events per second (at least 1 per second).
+
+First fix attempt (recorded): applying the D1 guard to *any* remembered distractor failed the existing frozen
+subject-selection criterion (person crossing behind: 79.7 % availability against >= 95 % when apart), because a
+moving person's stale entry stayed at the patient's spot. The guard was narrowed to stationary distractors; the
+frozen criterion was not changed and passes.
+
+Remaining limitations (documented, not fixed):
+- Before 15 body-size samples exist there is no size check (as for first acquisition).
+- A person who *moves* to the patient's last spot while the patient walks away can still be taken over through the
+  quick paths, as before this work (the D1 guard covers stationary distractors only).
+- Distractor memory holds 6 entries; the oldest is forgotten first.
+- A similar-sized person alone in view after a loss is locked after the 1 s wait: no identity recognition is claimed.
+- A person-like source in view from the very start blocks the first lock (exactly one person required).
+- A detection overlapping the patient withholds frames by design (simulated availability 51-77 %).
+
+Results after the fixes: person-tracking tests 30/30 (19 re-acquisition, 11 existing); web 299 pass, 0 fail, 3 todo;
+typecheck clean; lib/ identical to 8086f76, so the engine suites (895/895, 41/41) and the 288 replays are unaffected.

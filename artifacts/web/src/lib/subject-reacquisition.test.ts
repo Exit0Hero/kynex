@@ -89,6 +89,7 @@ test("RQ10 repeated loss and recovery (5 cycles, new places)", () => {
     const t0 = 3000 + k * 4000;
     const o = runSeq(g, (t) => (t < t0 + 600 ? [] : [person(t, cx!, cy!, 0.28, "patient")]), t0, t0 + 4000);
     assert.ok(firstAt(o, "patient") !== null, `cycle ${k}`);
+    assert.equal(o.filter((x) => x.who && x.who !== "patient").length, 0, `cycle ${k}: other person delivered`);
   });
 });
 test("RQ11 static poster: patient re-acquired elsewhere; poster never delivered, also when alone", () => {
@@ -102,9 +103,9 @@ test("RQ11 static poster: patient re-acquired elsewhere; poster never delivered,
 });
 test("RQ12 TV person moving within a screen area: never delivered; patient continues and is re-acquired", () => {
   const g = cont(); const tv = (t: number) => person(t, 0.15 + 0.05 * Math.sin(t / 300), 0.3 + 0.03 * Math.cos(t / 200), 0.12, "tv");
-  runSeq(g, (t) => [person(t, 0.55, 0.5, 0.3, "patient"), ...(t >= 1500 ? [tv(t)] : [])], 0, 4000);
+  const before = runSeq(g, (t) => [person(t, 0.55, 0.5, 0.3, "patient"), ...(t >= 1500 ? [tv(t)] : [])], 0, 4000);
   const o = runSeq(g, (t) => (t < 4600 ? [tv(t)] : [person(t, 0.7, 0.62, 0.2, "patient"), tv(t)]), 4000, 8000);
-  assert.equal(o.filter((x) => x.who === "tv").length, 0);
+  assert.equal([...before, ...o].filter((x) => x.who && x.who !== "patient").length, 0);
   assert.ok(firstAt(o, "patient") !== null);
 });
 test("RQ13 mirror reflection moving with the patient: never delivered; reflection alone never acquired", () => {
@@ -146,4 +147,31 @@ test("RQ8b/RQ13b protection kept: a detection overlapping the patient is never d
   assert.equal(o.filter((x) => x.who === "reflection").length, 0);
   assert.ok(o.some((x) => x.t >= 1500 && x.who === null), "some frames withheld while overlapping");
   assert.ok(!o.some((x, i) => i > 0 && g.lastReason === "reacquired" && x.who === "reflection"));
+});
+
+// QA round 1 regressions (criteria doc, "QA defects").
+test("QA-D1 patient walks past a stationary poster (3 speeds): poster never delivered; patient delivered again", () => {
+  for (const speed of [0.75, 0.4, 0.2]) {
+    const g = cont(); const poster = (t: number) => person(t, 0.6, 0.5, 0.2, "poster");
+    runSeq(g, (t) => [person(t, 0.2, 0.5, 0.3, "patient"), ...(t >= 1500 ? [poster(t)] : [])], 0, 4000);
+    const o = runSeq(g, (t) => [person(t, Math.min(0.95, 0.2 + speed * (t - 4000) / 3000), 0.5, 0.3, "patient"), poster(t)], 4000, 14000);
+    assert.equal(o.filter((x) => x.who === "poster").length, 0, `speed ${speed}: poster delivered`);
+    assert.ok(o.filter((x) => x.who === "patient").length > 0, `speed ${speed}: patient never delivered`);
+  }
+});
+/** Side-on: one shoulder/hip pair hidden (visibility 0.1), so shoulder width cannot be measured. */
+const sideOn = (f: F): F => { for (const i of [12, 24]) { f.image[i]!.visibility = 0.1; f.world[i]!.visibility = 0.1; } return f; };
+test("QA-D2 side-on (shoulder width unmeasurable): recovery in place and re-acquisition elsewhere both succeed", () => {
+  const g = cont(); lockPatient(g);
+  const inPlace = runSeq(g, (t) => (t < 4200 ? [] : [sideOn(person(t, 0.5, 0.5, 0.3, "patient"))]), 3000, 6000);
+  assert.ok(firstAt(inPlace, "patient") !== null, "recovery in place");
+  const away = runSeq(g, (t) => (t < 6600 ? [] : [sideOn(person(t, 0.85, 0.5, 0.3, "patient"))]), 6000, 10000);
+  const first = firstAt(away, "patient");
+  assert.ok(first !== null && first - 6600 >= 1000 && first - 6600 <= 1500, `re-acquired at ${first}`);
+  assert.ok(g.lastRatios === null || g.lastRatios.sh === null, "shoulder ratio reported as unmeasurable");
+});
+test("QA-D2 side-on throughout: a clearly different body is still refused on the measurable torso", () => {
+  const g = cont(); runSeq(g, (t) => [sideOn(person(t, 0.5, 0.5, 0.3, "patient"))], 0, 3000);
+  const o = runSeq(g, (t) => (t < 3600 ? [] : [sideOn(person(t, 0.85, 0.5, 0.3, "other", 0.6))]), 3000, 7000);
+  assert.equal(o.filter((x) => x.who === "other").length, 0);
 });
