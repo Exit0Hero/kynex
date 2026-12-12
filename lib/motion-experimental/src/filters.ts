@@ -115,6 +115,8 @@ export class PoseSmoother {
       aspect: frame.aspect,
       image: this.smoothSet("i", frame.image, frame.t, frame.image),
       world: this.smoothSet("w", frame.world, frame.t, frame.image),
+      // P3.1: which hidden joints a guard marked suspect (metadata only; nothing smoothed or invented).
+      ...(frame.suspect ? { suspect: frame.suspect } : {}),
     };
     if (this.keepUnsmoothed) {
       // The same hidden-joint gate as the smoothed landmarks, with the model's own coordinates.

@@ -26,6 +26,12 @@ export interface PoseFrame {
    * Never drawn and never used for live decisions.
    */
   unsmoothed?: { image: Point3[]; world: Point3[] };
+  /**
+   * Landmarks a guard hid because they are SUSPECT (implausible jump), as opposed to hidden by the model. Set only by
+   * JointJumpGuard({ adaptive: true }). The tracker may bridge these briefly (TrackerOptions.suspectGraceMs): frames
+   * are skipped without measuring anything; no position is ever invented.
+   */
+  suspect?: number[];
 }
 
 export type Region =

@@ -170,7 +170,24 @@ export interface TrackerOptions {
    * reported peak and the hold time use it; whether a rep is counted at all, and when, is unchanged.
    */
   peakRefinement?: boolean;
+  /**
+   * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
+   * measured on the side nearest the camera: the side is chosen once, switched only when the other side has been
+   * clearly more visible (by SIDE_MARGIN) for SIDE_SWITCH_MS, and never during a rep (a rep is measured on one leg or
+   * arm from start to end). Without it, the side is re-picked on every frame.
+   */
+  sideContinuity?: boolean;
+  /**
+   * Phase 3 (P3.1): required joints hidden ONLY because a guard marked them suspect (PoseFrame.suspect) are bridged for
+   * up to this long: those frames are skipped quietly, exactly like the existing short-dropout grace, so a rep under
+   * way is not interrupted. Nothing is measured on skipped frames and no position is invented. 0/absent = off.
+   */
+  suspectGraceMs?: number;
 }
+
+/** Measurement-side continuity: visibility margin and persistence needed to change the measured side. */
+export const SIDE_MARGIN = 0.1;
+export const SIDE_SWITCH_MS = 500;
 
 /** Half-width of the local quadratic fit used by rep peak refinement: at least this, and at least 2.5 frame intervals. */
 export const REFINE_HALF_WIDTH_MS = 100;
@@ -510,6 +527,9 @@ export class ExerciseTracker {
   private lastVisibility = 0;
   private status: TrackerStatus = "ready";
   private missing: number[] = [];
+  private suspectSince: number | null = null;
+  /** Diagnostics: frames bridged by suspectGraceMs. */
+  suspectBridged = 0;
   private turn: number | null = null;
   private wrongView = false;
   private wrongViewSince: number | null = null;
@@ -571,8 +591,27 @@ export class ExerciseTracker {
 
   /** For bilateral exercises viewed from the side, follow the near side each frame. */
   private sideFor(m: SideMachine, f: PoseFrame): Side {
-    if (this.def.laterality === "bilateral" && !this.opts.side) return nearSide(f);
+    if (this.def.laterality === "bilateral" && !this.opts.side) return this.opts.sideContinuity ? this.continuousSide(m, f) : nearSide(f);
     return m.side;
+  }
+
+  /** Measurement-side continuity (TrackerOptions.sideContinuity). Called once per machine per frame. */
+  private measured: Side | null = null;
+  private otherSince: number | null = null;
+  /** Side changes made by the continuity rule (diagnostics). */
+  sideSwitches = 0;
+  private continuousSide(m: SideMachine, f: PoseFrame): Side {
+    const near = nearSide(f);
+    if (this.measured === null) { this.measured = near; return near; }
+    const sideIds = (s: Side) => (s === "left"
+      ? [LM.leftShoulder, LM.leftHip, LM.leftKnee, LM.leftAnkle, LM.leftElbow]
+      : [LM.rightShoulder, LM.rightHip, LM.rightKnee, LM.rightAnkle, LM.rightElbow]);
+    const other: Side = this.measured === "left" ? "right" : "left";
+    const clearlyOther = visibility(f, sideIds(other)) > visibility(f, sideIds(this.measured)) + SIDE_MARGIN;
+    if (!clearlyOther || m.phase === "active") { if (!clearlyOther) this.otherSince = null; return this.measured; }
+    this.otherSince ??= f.t;
+    if (f.t - this.otherSince >= SIDE_SWITCH_MS) { this.measured = other; this.otherSince = null; this.sideSwitches++; }
+    return this.measured;
   }
 
   update(f: PoseFrame): TrackerEvent[] {
@@ -601,6 +640,13 @@ export class ExerciseTracker {
     // Persistence gate: a joint that drops out for a few frames doesn't stop tracking or trigger
     // "I can't see your ..."; those frames are skipped quietly.
     let visible = seenNow;
+    // P3.1: only guard-suspect joints missing -> bridge quietly for suspectGraceMs (no measurement on these frames).
+    const suspectOnly = !seenNow && !!f.suspect?.length && this.missing.length > 0 && this.missing.every((i) => f.suspect!.includes(i));
+    if (!suspectOnly) this.suspectSince = null;
+    if (suspectOnly && this.wasVisible && (this.opts.suspectGraceMs ?? 0) > 0) {
+      this.suspectSince ??= f.t;
+      if (f.t - this.suspectSince < this.opts.suspectGraceMs!) { this.suspectBridged++; return events; }
+    }
     if (seenNow) {
       this.hiddenSince = null;
       this.hiddenFrames = 0;
