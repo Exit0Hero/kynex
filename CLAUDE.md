@@ -20,6 +20,10 @@ All UI/UX follows the design approach of the consultant, Jehremy. His prototype 
 
 The full patient layout will be redone in this approach once management approves it. Colours are still open, so ask before choosing them.
 
+## Design principle for every screen (12 Dec 2026)
+
+Read [DESIGN.md](DESIGN.md) before drawing or building any screen, and follow it.
+
 ## Other standing rules
 
 - Plan, then mockups, then approval, then build. No code before approval.
