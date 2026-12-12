@@ -6,6 +6,7 @@ import { recordConsent } from "../auth/consent.ts";
 import { ageOn } from "../auth/age.ts";
 import { isTestAccount, resetPatientJourney } from "../auth/reset-journey.ts";
 import { requireRole } from "../auth/sessions.ts";
+import { prepareTester } from "../care/starter.ts";
 import { toMe } from "./auth.ts";
 
 const { users } = schema;
@@ -35,7 +36,9 @@ meRouter.post("/me/plan-prompt/dismiss", requireRole("patient"), async (req, res
 meRouter.post("/me/start-again", requireRole("patient"), async (req, res) => {
   if (!isTestAccount(req.user!.mobile)) return void res.status(403).json({ error: "Only test accounts can start again." });
   await resetPatientJourney(req.user!.id);
-  res.json(GetMeResponse.parse(await toMe(req.user!)));
+  await prepareTester(req.user!.id, req.user!.clinicId);
+  // req.user was read before the wipe, which also clears the name.
+  res.json(GetMeResponse.parse(await toMe({ ...req.user!, displayName: "Patient" })));
 });
 
 /** Patients save the profile: name, date of birth, gender, city and language. */

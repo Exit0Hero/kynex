@@ -787,6 +787,10 @@ input.nx-heat::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%;
 @media (min-width: 1024px) {
   .nx-car { overflow: visible; margin: 0; padding: 0; }
   .nx-cc { flex: 1; width: auto; max-width: none; }
+  /* More than a handful of exercises: rows of five. */
+  .nx-car.many { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .nx-more { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; }
+  .nx-more .nx-row:nth-child(2) { border-top: 0; }
 }
 .nx-picons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .nx-pi { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 3px; border-radius: 20px; font-size: 12.5px; line-height: 1.2; font-weight: 600; text-align: center; }
@@ -883,6 +887,7 @@ button.nx-cnt { cursor: pointer; }
 .nx-row small { display: block; font-size: 13px; color: var(--color-ink-soft); margin-top: 2px; }
 .nx-row .chip { width: 40px; height: 40px; border-radius: 50%; background: rgb(31 51 80 / 0.06); display: grid; place-items: center; flex: none; }
 .nx-row .chip.red { background: rgb(214 69 69 / 0.12); color: #d64545; }
+.nx-row .nx-pt { width: 56px; height: 44px; border-radius: 12px; flex: none; }
 .nx-card { padding: 16px; border-radius: 28px; }
 .nx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .nx-learn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

@@ -8,6 +8,7 @@ process.env.LOCAL_DB_DIR = "memory://";
 const PASSWORD = "test-password-123";
 process.env.DEMO_PASSWORD = PASSWORD;
 process.env.TEST_SIGN_IN_CODE = "482915";
+process.env.KYNEX_OPEN_TESTING = "off"; // open testing has its own tests: open-testing.test.ts
 
 const { createApp } = await import("../src/app.ts");
 const { prepareDatabase } = await import("../src/setup.ts");

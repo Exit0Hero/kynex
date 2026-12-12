@@ -19,7 +19,7 @@ import {
 } from "@kynex/api-zod";
 import { getDb, schema, type ExerciseTarget } from "@kynex/db";
 import { findExercise } from "@kynex/motion";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { Router, type Request } from "express";
 import { requireRole } from "../auth/sessions.ts";
 import { expireOffers, loadWaitlist, nextAppointment } from "../bookings/rules.ts";
@@ -38,6 +38,7 @@ import { patientFor } from "../care/access.ts";
 import { plannedOn, RED_FLAG_WORDS } from "../care/insights.ts";
 import { loadPlan } from "../care/plans.ts";
 import { sessionReport, sessionRows } from "../care/reports.ts";
+import { prepareTester } from "../care/starter.ts";
 import { clock, describeDay, today } from "../care/time.ts";
 
 const { exercises, motionTracks, prescriptionItems, prescriptions, sessionExercises, sessions, symptomReports, waitlist } = schema;
@@ -45,18 +46,32 @@ const { exercises, motionTracks, prescriptionItems, prescriptions, sessionExerci
 export const sessionsRouter = Router();
 const NO_SESSION = { error: "No such session." };
 
+/** The place given to an exercise that isn't in the plan (one the patient tried on its own). Plans hold at most 15. */
+const NOT_IN_PLAN = 99;
+
+/** Sessions that were only a try of exercises outside the plan: they don't count as today's session being done. */
+async function triesOnly(ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const { db } = await getDb();
+  const rows = await db.select({ id: sessionExercises.sessionId, sort: sessionExercises.sort }).from(sessionExercises).where(inArray(sessionExercises.sessionId, ids));
+  return new Set(ids.filter((id) => rows.some((r) => r.id === id) && rows.every((r) => r.id !== id || r.sort === NOT_IN_PLAN)));
+}
+
 /* ------------------------------------------------------------------ patient */
 
 sessionsRouter.get("/me/today", requireRole("patient"), async (req, res) => {
   const me = req.user!;
   const day = today();
   const { db } = await getDb();
-  const plan = await loadPlan(me.id, me.clinicId, day);
+  // Testers already signed in when open testing began get their exercises here.
+  const plan = (await loadPlan(me.id, me.clinicId, day)) ?? (await prepareTester(me.id, me.clinicId), await loadPlan(me.id, me.clinicId, day));
   const todays = await db.select().from(sessions).where(and(eq(sessions.patientId, me.id), eq(sessions.day, day))).orderBy(desc(sessions.startedAt));
   const open = todays.find((s) => s.status === "in-progress");
   const done = open
     ? await db.select({ itemId: sessionExercises.prescriptionItemId }).from(sessionExercises).where(eq(sessionExercises.sessionId, open.id))
     : [];
+  const ended = todays.filter((s) => s.status === "completed" || s.status === "stopped");
+  const tries = await triesOnly(ended.map((s) => s.id));
   const [last] = await db.select().from(sessions).where(and(eq(sessions.patientId, me.id), isNotNull(sessions.endedAt))).orderBy(desc(sessions.startedAt)).limit(1);
   await expireOffers(me.clinicId);
   res.setHeader("Cache-Control", "no-store");
@@ -66,7 +81,7 @@ sessionsRouter.get("/me/today", requireRole("patient"), async (req, res) => {
       hasPlan: !!plan,
       plan,
       timesPerDay: plannedOn(plan, day),
-      sessionsDoneToday: todays.filter((s) => s.status === "completed" || s.status === "stopped").length,
+      sessionsDoneToday: ended.filter((s) => !tries.has(s.id)).length,
       inProgress: open ? { id: open.id, doneItemIds: done.map((d) => d.itemId).filter((x): x is string => !!x) } : null,
       nextAppointment: await nextAppointment(me.id, me),
       offers: await loadWaitlist(and(eq(waitlist.patientId, me.id), eq(waitlist.status, "offered"))),
@@ -182,7 +197,7 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
         sessionId: s.id,
         prescriptionItemId: item?.id ?? null,
         exerciseId: exercise.id,
-        sort: item?.sort ?? 99,
+        sort: item?.sort ?? NOT_IN_PLAN,
         mode: input.mode,
         status: input.status,
         target,

@@ -19,6 +19,8 @@ import {
 } from "../auth/sign-in-codes.ts";
 import { hasFullConsent } from "../auth/consent.ts";
 import { DEMO_INVITE_CODES, redeemInvite } from "../auth/invite-codes.ts";
+import { openTesting } from "../auth/open-testing.ts";
+import { prepareTester } from "../care/starter.ts";
 
 /** "Remind me later" hides the dashboard sheet for this many hours. */
 export const PLAN_PROMPT_HOURS = 24;
@@ -39,6 +41,15 @@ export const authRouter = Router();
 const signInLimit = rateLimit({
   windowMs: 15 * 60_000,
   limit: Number(process.env.SIGN_IN_LIMIT ?? 20),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many sign-in attempts from this network. Please wait 15 minutes." },
+});
+
+// Patients' codes have their own count. In open testing a whole office may sign in from one network at once.
+const codeLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: () => (openTesting() ? 600 : Number(process.env.SIGN_IN_LIMIT ?? 20)),
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "Too many sign-in attempts from this network. Please wait 15 minutes." },
@@ -91,7 +102,7 @@ authRouter.post("/auth/sign-in", signInLimit, async (req, res) => {
 });
 
 /** Patients: send a one-time code by SMS to their mobile number. */
-authRouter.post("/auth/code", signInLimit, async (req, res) => {
+authRouter.post("/auth/code", codeLimit, async (req, res) => {
   const parsed = RequestSignInCodeBody.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: "Enter a mobile number with its country code, like +91 98765 43210." });
   const mobile = parsed.data.mobile;
@@ -116,7 +127,7 @@ authRouter.post("/auth/code", signInLimit, async (req, res) => {
 });
 
 /** Patients: check the code. The first successful sign in creates the patient's account. */
-authRouter.post("/auth/code/verify", signInLimit, async (req, res) => {
+authRouter.post("/auth/code/verify", codeLimit, async (req, res) => {
   const parsed = VerifySignInCodeBody.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: "Enter the 6-digit code." });
   const { mobile, code } = parsed.data;
@@ -171,6 +182,7 @@ authRouter.post("/auth/code/verify", signInLimit, async (req, res) => {
       .returning();
     account = { user: created!, clinicName: clinic.name };
   }
+  await prepareTester(account.user.id, account.user.clinicId);
 
   await db
     .update(users)
@@ -274,6 +286,7 @@ export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?:
     origin: patient ? ((profile?.origin === "centre" ? "centre" : "direct") as "centre" | "direct") : null,
     physioName: patient ? await physioOf(user.id) : null,
     testAccount: patient && isTestAccount(user.mobile),
+    assessmentDoneAt: patient ? (profile?.questionnaireDoneAt?.toISOString() ?? null) : null,
     // Staff never see the signup steps.
     onboarding: {
       consented: patient ? await hasFullConsent(user.id) : true,

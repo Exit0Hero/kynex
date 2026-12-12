@@ -419,8 +419,13 @@ export type MeOnboarding = {
 };
 
 export interface Me {
-  /** A ready-made test account (phase 1). Test accounts can start the journey again from the app. */
+  /** A test account: a ready-made one, or any patient while the app is in open testing. Test accounts can start the journey again from the app. */
   testAccount: boolean;
+  /**
+     * Patients: when the assessment questions were finished, or null.
+     * @nullable
+     */
+  assessmentDoneAt: string | null;
   /**
      * Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.
      * @nullable

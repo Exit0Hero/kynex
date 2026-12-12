@@ -52,7 +52,7 @@ export const neckRotation: ExerciseDefinition = {
       test: (f) => Math.abs(shouldersYaw(f)) > 30,
     },
   ],
-  dose: { sets: 1, reps: 8, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 80, note: "Typical adult cervical rotation 70-90 degrees each side" },
   calibration: "draft",
 };
@@ -106,7 +106,7 @@ export const neckSideBend: ExerciseDefinition = {
       test: (f) => Math.abs(earsYaw(f)) > 30,
     },
   ],
-  dose: { sets: 1, reps: 8, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 45, note: "Typical adult cervical lateral flexion 40-45 degrees" },
   calibration: "draft",
 };
@@ -167,7 +167,7 @@ export const chinTuck: ExerciseDefinition = {
 
 export const shoulderFlexion: ExerciseDefinition = {
   id: "shoulder-flexion",
-  name: t("Shoulder flexion (front raise)", "कंधा आगे उठाना"),
+  name: t("Front arm raise", "कंधा आगे उठाना"),
   region: "shoulder",
   tags: ["shoulder", "mobility", "posture"],
   view: "side",
@@ -193,7 +193,7 @@ export const shoulderFlexion: ExerciseDefinition = {
 
 export const shoulderAbduction: ExerciseDefinition = {
   id: "shoulder-abduction",
-  name: t("Shoulder abduction (side raise)", "कंधा बगल से उठाना"),
+  name: t("Side arm raise", "कंधा बगल से उठाना"),
   region: "shoulder",
   tags: ["shoulder", "mobility"],
   view: "front",
@@ -247,7 +247,7 @@ export const elbowFlexion: ExerciseDefinition = {
       test: (f, s) => (armElevation(f, s) ?? 0) > 35,
     },
   ],
-  dose: { sets: 1, reps: 12, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -283,7 +283,7 @@ export const shoulderShrug: ExerciseDefinition = {
   },
   reps: { rest: 0, target: 3, holdMs: 700, minRepMs: 700 },
   faults: [trunkSideLean(10)],
-  dose: { sets: 1, reps: 12, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 

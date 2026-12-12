@@ -150,7 +150,11 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
   }, [phase, stopCamera]);
 
   function begin() {
-    tracker.current = new ExerciseTracker(def, side === "auto" ? {} : { side });
+    tracker.current = new ExerciseTracker(def, {
+      ...(side === "auto" ? {} : { side }),
+      // Holds last as long as the usual dose says, the same as in a patient's session.
+      ...(def.dose.holdSeconds ? { overrides: { hold: { targetSeconds: def.dose.holdSeconds } } } : {}),
+    });
     coach.current = new VoiceCoach();
     finished.current = false;
     lastSeen.current = performance.now();
@@ -199,8 +203,8 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
                   ? `Do ${target} reps. The phone counts out loud and gives a tip if your form slips.`
                   : `${target} बार कीजिए। फ़ोन गिनती बोलेगा और फ़ॉर्म बिगड़ने पर सुझाव देगा।`
                 : lang === "en"
-                  ? `Hold the position for ${def.hold?.targetSeconds ?? def.dose.holdSeconds ?? 0} seconds. The timer runs only while you're in position.`
-                  : `${def.hold?.targetSeconds ?? def.dose.holdSeconds ?? 0} सेकंड तक स्थिति में रहिए। टाइमर तभी चलता है जब आप सही स्थिति में हों।`}
+                  ? `Hold the position for ${def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 0} seconds. The timer runs only while you're in position.`
+                  : `${def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 0} सेकंड तक स्थिति में रहिए। टाइमर तभी चलता है जब आप सही स्थिति में हों।`}
             </li>
           </ol>
 

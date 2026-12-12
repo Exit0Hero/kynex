@@ -72,7 +72,7 @@ export const VIDEO_EXERCISES: readonly VideoExercise[] = [
       { en: "Hold it there and keep breathing.", hi: "यहीं रुकिए और साँस लेते रहिए।" },
       { en: "Then slowly come back.", hi: "फिर धीरे-धीरे वापस आइए।" },
     ],
-    dose: { sets: 1, holdSeconds: 20, restSeconds: 10 },
+    dose: { sets: 1, holdSeconds: 10, restSeconds: 10 },
   }),
   video({
     id: "glutes-all-fours-foam-pads",
@@ -298,7 +298,7 @@ export const VIDEO_EXERCISES: readonly VideoExercise[] = [
       { en: "Then lower slowly.", hi: "फिर धीरे-धीरे नीचे लाइए।" },
       { en: "Keep your other leg flat on the floor.", hi: "दूसरा पैर ज़मीन पर सीधा रखिए।" },
     ],
-    dose: { sets: 1, holdSeconds: 20, restSeconds: 10 },
+    dose: { sets: 1, holdSeconds: 10, restSeconds: 10 },
   }),
 ];
 

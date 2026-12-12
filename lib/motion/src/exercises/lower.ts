@@ -154,7 +154,7 @@ export const marching: ExerciseDefinition = {
   },
   reps: { rest: 12, target: 75, minRepMs: 400 },
   faults: [trunkSideLean(10)],
-  dose: { sets: 1, reps: 20, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -235,7 +235,7 @@ export const forwardLunge: ExerciseDefinition = {
     },
     leaningForward(25),
   ],
-  dose: { sets: 1, reps: 8, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -275,7 +275,7 @@ export const calfRaise: ExerciseDefinition = {
   },
   reps: { rest: 0, target: 5, holdMs: 500, minRepMs: 700 },
   faults: [kneeBent(160)],
-  dose: { sets: 1, reps: 15, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -374,7 +374,7 @@ export const singleLegStance: ExerciseDefinition = {
     },
   ],
   faults: [trunkSideLean(12)],
-  dose: { sets: 1, holdSeconds: 30, restSeconds: 10 },
+  dose: { sets: 1, holdSeconds: 10, restSeconds: 10 },
   reference: { value: 30, note: "Healthy adults under 60 typically hold 30 s or more" },
   calibration: "draft",
 };
@@ -437,7 +437,7 @@ export const plank: ExerciseDefinition = {
       test: (f, s) => hipSagCm(f, s) < -9,
     },
   ],
-  dose: { sets: 1, holdSeconds: 30, restSeconds: 10 },
+  dose: { sets: 1, holdSeconds: 10, restSeconds: 10 },
   calibration: "draft",
 };
 

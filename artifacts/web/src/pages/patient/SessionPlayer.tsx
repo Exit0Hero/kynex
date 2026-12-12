@@ -2,14 +2,17 @@ import {
   finishSession,
   getGetSessionQueryKey,
   getGetTodayQueryKey,
+  getListExercisesQueryKey,
   getListMySessionsQueryKey,
   getSession,
   reportSymptom,
   saveSessionExercise,
   startSession,
   useGetToday,
+  useListExercises,
   useListMySessions,
   type CheckInFlag,
+  type ExerciseSummary,
   type FeedbackTag,
   type Me,
   type PlanItem,
@@ -73,7 +76,39 @@ type Step =
   | { kind: "feeling"; index: number; out: RunOutput }
   | { kind: "after" };
 
+/** Under the session, the video exercises come first (the two with little movement to see last), then the camera ones. */
+const TRY_FIRST = [
+  "wall-push-ups",
+  "corner-stretch",
+  "side-walking",
+  "ball-squats",
+  "rows-medium-band",
+  "glutes-all-fours-foam-pads",
+  "squats-foam-pad",
+  "lats-light-band",
+  "lower-traps-wall-band",
+  "lower-traps-ball",
+  "hip-abduction-gluteus-medius",
+  "hip-abduction-gluteus-minimus",
+  "hamstring-stretch-belt",
+  "diaphragmatic-breathing",
+  "pelvic-tilts-ball",
+];
+const tryOrder = (e: ExerciseSummary) => (TRY_FIRST.includes(e.slug) ? TRY_FIRST.indexOf(e.slug) : TRY_FIRST.length);
+
+/** An exercise that isn't in the plan, at its usual dose, to try on its own. */
+function tryItem(exercise: ExerciseSummary): PlanItem | null {
+  const dose = findExercise(exercise.slug)?.dose;
+  if (!dose) return null;
+  return { id: `try-${exercise.slug}`, exercise, sets: dose.sets, reps: dose.reps ?? null, holdSeconds: dose.holdSeconds ?? null, restSeconds: dose.restSeconds, weekdays: [], timesPerDay: 1, side: "both", note: "", today: true };
+}
+
 export function SessionPlayer({ me }: { me: Me }) {
+  const libraryQ = useListExercises({ query: { queryKey: getListExercisesQueryKey(), enabled: me.testAccount } });
+  // Test app (D-094): one exercise from the list below the session, opened on its own.
+  const [solo, setSolo] = useState<PlanItem | null>(null);
+  // The pain score already chosen, kept when going to one of those exercises and back.
+  const [chosenPain, setChosenPain] = useState<number | null>(null);
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey(), staleTime: Infinity, refetchOnWindowFocus: false } });
   const today = ok(todayQ);
   const [lang] = useLang();
@@ -90,8 +125,19 @@ export function SessionPlayer({ me }: { me: Me }) {
   const done = new Set(today.inProgress?.doneItemIds ?? []);
   const all = due.length ? due : today.plan.items;
   const items = all.filter((i) => !done.has(i.id));
+  const name = me.displayName.split(/\s+/)[0] ?? me.displayName;
+  const resumeId = today.inProgress?.id ?? null;
+  if (solo) return <Player key={solo.id} items={[solo]} offset={0} total={1} resumeId={resumeId} lang={lang} name={name} startPain={chosenPain} solo={{ onBack: () => setSolo(null) }} />;
+  // Testers can also try every exercise that isn't in their plan. Real patients only see what their physio set.
+  const planned = new Set(today.plan.items.map((i) => i.exercise.slug));
+  const more = me.testAccount
+    ? (ok(libraryQ)?.exercises ?? [])
+        .filter((e) => !e.hidden && !planned.has(e.slug))
+        .sort((a, b) => tryOrder(a) - tryOrder(b))
+        .flatMap((e) => tryItem(e) ?? [])
+    : [];
   // After a resume, keep numbering the whole session ("3 of 5"), not just what's left.
-  return <Player items={items} offset={all.length - items.length} total={all.length} resumeId={today.inProgress?.id ?? null} lang={lang} name={me.displayName.split(/\s+/)[0] ?? me.displayName} />;
+  return <Player items={items} offset={all.length - items.length} total={all.length} resumeId={resumeId} lang={lang} name={name} extras={more} startPain={chosenPain} onTry={(item, pain) => (setChosenPain(pain), setSolo(item))} />;
 }
 
 /** Quick feedback a patient can tap after an exercise (all optional). */
@@ -134,7 +180,31 @@ function tallyOf(item: PlanItem, out: RunOutput): Tally {
   return { counted, target, good };
 }
 
-function Player({ items, offset, total, resumeId, lang, name }: { items: PlanItem[]; offset: number; total: number; resumeId: string | null; lang: Lang; name: string }) {
+function Player({
+  items,
+  offset,
+  total,
+  resumeId,
+  lang,
+  name,
+  extras = [],
+  onTry,
+  solo,
+  startPain,
+}: {
+  items: PlanItem[];
+  offset: number;
+  total: number;
+  resumeId: string | null;
+  lang: Lang;
+  name: string;
+  /** Exercises outside the plan, listed under the session to try one at a time. */
+  extras?: PlanItem[];
+  onTry?: (item: PlanItem, pain: number | null) => void;
+  /** This is one of those exercises, on its own, with the way back to the list. */
+  solo?: { onBack: () => void };
+  startPain: number | null;
+}) {
   const [, navigate] = useLocation();
   const qc = useQueryClient();
   const en = lang === "en";
@@ -214,7 +284,7 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
       const saved = await must(
         saveSessionExercise(sessionId!, {
           ...out.result,
-          itemId: item.id,
+          itemId: solo ? null : item.id,
           exerciseSlug: item.exercise.slug,
           feeling: (feeling || null) as never,
           feedbackTags: tags,
@@ -234,6 +304,8 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
         await qc.invalidateQueries();
         navigate("/");
       } else if (index + 1 < items.length) openCamera(index + 1);
+      // Tried in the middle of an unfinished session: it is kept there, and the session can still be carried on.
+      else if (solo && resumeId) solo.onBack();
       else setStep({ kind: "after" });
     } catch (e) {
       setError((e as Error).message);
@@ -249,6 +321,10 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
         lang={lang}
         items={items}
         resuming={!!sessionId}
+        more={extras}
+        onTry={onTry}
+        solo={solo}
+        startPain={startPain}
         busy={busy}
         error={error}
         onStart={async (pain, flags) => {
@@ -404,7 +480,7 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
         <Foot>
           <ErrorText>{error}</ErrorText>
           <button type="button" className="nx-pb" disabled={busy} onClick={() => saveResult(step.index, step.out, "next")}>
-            {busy ? (en ? "Saving…" : "सेव हो रहा है…") : last ? (en ? "Finish session" : "सेशन पूरा करें") : (
+            {busy ? (en ? "Saving…" : "सेव हो रहा है…") : last ? (solo ? (en ? "Finish" : "पूरा करें") : en ? "Finish session" : "सेशन पूरा करें") : (
               <>
                 <NIco name="play" />
                 {en ? "Next exercise" : "अगला व्यायाम"}
@@ -426,6 +502,10 @@ function StartScreen({
   lang,
   items,
   resuming,
+  more,
+  onTry,
+  solo,
+  startPain,
   busy,
   error,
   onStart,
@@ -434,12 +514,16 @@ function StartScreen({
   items: PlanItem[];
   /** A session left unfinished earlier: the pain score was already given, so it is not asked again. */
   resuming: boolean;
+  more: PlanItem[];
+  onTry?: (item: PlanItem, pain: number | null) => void;
+  solo?: { onBack: () => void };
+  startPain: number | null;
   busy: boolean;
   error: string | null;
   onStart: (pain: number, flags: CheckInFlag[]) => void;
 }) {
   const [, navigate] = useLocation();
-  const [pain, setPain] = useState<number | null>(null);
+  const [pain, setPain] = useState<number | null>(startPain);
   // null = not answered; [] = "No, all as before"; otherwise the warning signs picked.
   const [flags, setFlags] = useState<CheckInFlag[] | null>(ASK_WARNING_SIGNS ? null : []);
   const [confirm, setConfirm] = useState(false);
@@ -456,10 +540,15 @@ function StartScreen({
   ] as const;
   return (
     <Flow lang={lang}>
-      <TopBar left={<RoundLink label={en ? "Back to Home" : "होम पर वापस"} icon="back" onClick={() => navigate("/")} />} caption={en ? "Today's session" : "आज का सेशन"} />
+      <TopBar
+        left={<RoundLink label={solo ? (en ? "Back to the list" : "सूची पर वापस") : en ? "Back to Home" : "होम पर वापस"} icon="back" onClick={() => (solo ? solo.onBack() : navigate("/"))} />}
+        caption={solo ? (en ? "One exercise" : "एक व्यायाम") : en ? "Today's session" : "आज का सेशन"}
+      />
       <div className="grid lg:mt-[18px] lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
         <div>
-          {resuming ? (
+          {resuming && solo ? (
+            <h1 className="nx-h2 mt-3">{items[0]?.exercise.name[lang]}</h1>
+          ) : resuming ? (
             <>
               <h1 className="nx-h2 mt-3">{en ? "Welcome back. Let's carry on." : "वापसी पर स्वागत है। आगे बढ़ते हैं।"}</h1>
               <p className="nx-sub mt-1.5">{en ? "What you did earlier is kept." : "आपने पहले जो किया, वह सेव है।"}</p>
@@ -493,20 +582,7 @@ function StartScreen({
           )}
         </div>
         <div>
-          <p className="nx-lbl !mt-[18px] lg:!mt-0">
-            {items.length} {en ? (items.length === 1 ? "exercise" : "exercises") : "व्यायाम"} · {en ? `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : `लगभग ${minutes} मिनट`}
-          </p>
-          <div className="nx-car">
-            {items.map((i, n) => (
-              <div key={i.id} className="nx-g nx-cc">
-                <Thumb item={i} tone={n % 3} />
-                <h3>{i.exercise.name[lang]}</h3>
-                <p>{doseLine(i, lang)}</p>
-                {i.note && <p className="!text-ink">{i.note}</p>}
-              </div>
-            ))}
-          </div>
-          <p className="nx-lbl !mt-[18px]">{en ? "Four small things" : "चार छोटी बातें"}</p>
+          <p className="nx-lbl !mt-[18px] lg:!mt-3.5">{en ? "Four small things" : "चार छोटी बातें"}</p>
           <div className="nx-picons">
             {tips.map((p) => (
               <div key={p.t} className="nx-g nx-pi">
@@ -519,13 +595,48 @@ function StartScreen({
           </div>
         </div>
       </div>
-      <Foot>
+      <p className="nx-lbl">
+        {items.length} {en ? (items.length === 1 ? "exercise" : "exercises") : "व्यायाम"} · {en ? `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : `लगभग ${minutes} मिनट`}
+      </p>
+      <div className={`nx-car ${items.length > 4 ? "many" : ""}`}>
+        {items.map((i, n) => (
+          <div key={i.id} className="nx-g nx-cc">
+            <Thumb item={i} tone={n % 3} />
+            <h3>{i.exercise.name[lang]}</h3>
+            <p>{doseLine(i, lang)}</p>
+            {i.note && <p className="!text-ink">{i.note}</p>}
+          </div>
+        ))}
+      </div>
+      {/* Kept clear of the Kynex AI button on a phone. */}
+      <div className="mt-3.5 w-full pr-[76px] lg:mx-auto lg:max-w-[420px] lg:pr-0">
         <ErrorText>{error}</ErrorText>
         <button type="button" disabled={!ready || busy} onClick={() => (flags?.length ? setConfirm(true) : onStart(pain ?? 0, []))} className="nx-pb">
           <NIco name="play" />
-          {resuming ? (en ? "Continue" : "जारी रखें") : en ? "Start" : "शुरू करें"}
+          {resuming && !solo ? (en ? "Continue" : "जारी रखें") : en ? "Start" : "शुरू करें"}
         </button>
-      </Foot>
+      </div>
+      {more.length > 0 && (
+        <>
+          <p className="nx-lbl">{en ? `${more.length} more to try, one at a time` : `${more.length} और व्यायाम, एक-एक करके आज़माएँ`}</p>
+          <div className="nx-g nx-list nx-more">
+            {more.map((i, n) => (
+              <button key={i.id} type="button" className="nx-row" disabled={busy} onClick={() => onTry?.(i, pain)}>
+                <Thumb item={i} tone={n % 3} />
+                <span className="rl">
+                  {i.exercise.name[lang]}
+                  <small>{doseLine(i, lang)}</small>
+                </span>
+                <span className="text-[#8a94a0]">
+                  <NIco name="chev" />
+                </span>
+              </button>
+            ))}
+          </div>
+          {/* Keeps the last row clear of the Kynex AI button. */}
+          <div className="h-20 shrink-0 lg:h-4" />
+        </>
+      )}
       {confirm && flags && (
         <div className="nx-dim" role="dialog" aria-modal="true" aria-labelledby="checkin-confirm">
           <div className="nx-sheet">

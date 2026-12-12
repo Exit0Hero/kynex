@@ -29,6 +29,7 @@ import { applyLook } from "./lib/look.ts";
 import { Aura } from "./components/next/Aura.tsx";
 import { AssistantProvider } from "./components/next/Assistant.tsx";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
+import { shouldAsk, WelcomeBack } from "./pages/onboarding/WelcomeBack.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
 import { TalkPage } from "./pages/TalkPage.tsx";
@@ -67,6 +68,7 @@ function SignedInArea() {
 function Screens() {
   // The same request as above (one fetch, shared by the query cache).
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
+  const [, redraw] = useState(0);
   if (me.isPending) return null;
   if (me.isError) {
     return (
@@ -90,6 +92,8 @@ function Screens() {
   // Signup steps for patients: consent, then the profile, then their home page.
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage me={user} />;
+  // Test app: someone signing in again with a finished assessment chooses Home or a fresh start first.
+  if (patient && shouldAsk(user)) return <WelcomeBack me={user} onHome={() => redraw((n) => n + 1)} />;
   // After the questionnaire (or straight after the dashboard for centre patients): the four permission pop-ups.
   if (patient && !user.onboarding.questionnaireNeeded) {
     return (

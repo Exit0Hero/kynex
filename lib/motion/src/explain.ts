@@ -127,8 +127,8 @@ export function explainExercise(
     const cmp = hold.comparator === "gte" ? (lang === "en" ? "at least" : "कम से कम") : lang === "en" ? "at most" : "ज़्यादा से ज़्यादा";
     counting =
       lang === "en"
-        ? `The timer runs only while ${def.metric.label.toLowerCase()} is ${cmp} ${n(hold.threshold)}. Target: ${hold.targetSeconds} s.`
-        : `टाइमर तभी चलता है जब ${def.metric.label} ${cmp} ${n(hold.threshold)} हो। लक्ष्य: ${hold.targetSeconds} सेकंड।`;
+        ? `The timer runs only while ${def.metric.label.toLowerCase()} is ${cmp} ${n(hold.threshold)}. Target: ${def.dose.holdSeconds ?? hold.targetSeconds} s.`
+        : `टाइमर तभी चलता है जब ${def.metric.label} ${cmp} ${n(hold.threshold)} हो। लक्ष्य: ${def.dose.holdSeconds ?? hold.targetSeconds} सेकंड।`;
   }
 
   const checks = def.faults.map((f) => ({ text: L(f.message), severity: f.severity }));

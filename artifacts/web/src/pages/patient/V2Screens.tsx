@@ -31,6 +31,7 @@ import { Badge, Loading } from "../../components/ui.tsx";
 import { ok } from "../../lib/api.ts";
 import { dateTimeText } from "../../lib/format.ts";
 import { useLang } from "../../lib/lang.ts";
+import { clearVideos } from "../../lib/videos.ts";
 import { biometricOn, hasPin } from "../../lib/pin.ts";
 import { bodyArt, doneSessions, goalStages, painSeries, streakDays } from "../../lib/progress.ts";
 import { SymptomForm } from "./SessionPlayer.tsx";
@@ -675,7 +676,7 @@ export function AccountPage({ me }: { me: Me }) {
 
 /** Test accounts only: wipe the journey and go back to the first sign-up step. */
 function StartAgainCard({ en }: { en: boolean }) {
-  const startAgain = useStartAgain({ mutation: { onSuccess: () => window.location.assign("/") } });
+  const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => window.location.assign("/")) } });
   return (
     <section className="flex flex-col gap-2 rounded-3xl border border-dashed border-field p-4">
       <p className="text-[15px] font-semibold">{en ? "Test account" : "टेस्ट खाता"}</p>

@@ -22,6 +22,7 @@ import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { failed, ok } from "../../lib/api.ts";
 import { ageFromBirth } from "../../lib/goals.ts";
 import { useLang } from "../../lib/lang.ts";
+import { clearVideos } from "../../lib/videos.ts";
 import { askBrowser, savePermission } from "../../lib/permissions.ts";
 
 /** Answers that stop the questionnaire (call 112, or an urgent call from the physio) are checked once before saving. */
@@ -531,7 +532,7 @@ function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: boolean;
 function StopScreen({ kind, me }: { kind: string; me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
-  const startAgain = useStartAgain({ mutation: { onSuccess: () => window.location.assign("/") } });
+  const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => window.location.assign("/")) } });
   const call = kind === "call_112";
   const title = call ? (en ? "Call 112 now" : "अभी 112 पर कॉल करें") : en ? "Please call your clinic" : "कृपया अपने क्लिनिक को कॉल करें";
   const explain = call

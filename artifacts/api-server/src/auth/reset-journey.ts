@@ -1,5 +1,6 @@
 import { getDb, schema } from "@kynex/db";
 import { eq } from "drizzle-orm";
+import { openTesting } from "./open-testing.ts";
 import { TEST_ACCOUNTS } from "./test-accounts.ts";
 
 const {
@@ -18,15 +19,16 @@ const {
 
 const TEST_MOBILES = new Set(TEST_ACCOUNTS.flatMap((a) => (a.role === "patient" && a.mobile ? [a.mobile] : [])));
 
-/** A ready-made phase 1 test patient (never a real patient's number). */
+/** A test patient: one of the ready-made numbers, or, in open testing, anyone who signs in with a mobile number. */
 export function isTestAccount(mobile: string | null | undefined): boolean {
-  return !!mobile && TEST_MOBILES.has(mobile);
+  return !!mobile && (openTesting() || TEST_MOBILES.has(mobile));
 }
 
 /**
  * Clears a patient's journey so it can be tried again from the first step: consents, profile step,
  * questionnaire answers and safety stops, plan, sessions and results, symptom reports, notes, visits,
- * waiting list and activity. Name, mobile and the assigned doctor stay.
+ * waiting list, activity and their own details (name, birthday, gender, city). Only the mobile number and the
+ * assigned doctor stay.
  */
 export async function resetPatientJourney(patientId: string): Promise<void> {
   const { db } = await getDb();
@@ -38,6 +40,6 @@ export async function resetPatientJourney(patientId: string): Promise<void> {
   }
   await db
     .update(users)
-    .set({ profileSavedAt: null, questionnaireDoneAt: null, planPromptDismissedAt: null, freshSince: new Date(), updatedAt: new Date() })
+    .set({ displayName: "Patient", dateOfBirth: null, gender: null, city: null, profileSavedAt: null, questionnaireDoneAt: null, planPromptDismissedAt: null, freshSince: new Date(), updatedAt: new Date() })
     .where(eq(users.id, patientId));
 }

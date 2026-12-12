@@ -1444,11 +1444,15 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, origin, physioName, onboarding, testAccount]
+      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, origin, physioName, onboarding, testAccount, assessmentDoneAt]
       properties:
         testAccount:
           type: boolean
-          description: "A ready-made test account (phase 1). Test accounts can start the journey again from the app."
+          description: "A test account: a ready-made one, or any patient while the app is in open testing. Test accounts can start the journey again from the app."
+        assessmentDoneAt:
+          type: [string, "null"]
+          format: date-time
+          description: "Patients: when the assessment questions were finished, or null."
         origin:
           type: [string, "null"]
           enum: [direct, centre, null]

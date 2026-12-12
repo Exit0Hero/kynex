@@ -1,4 +1,5 @@
 import { WelcomeIntro } from "../components/next/Welcome.tsx";
+import { askOnReturn } from "./onboarding/WelcomeBack.tsx";
 import { inFrame } from "./onboarding/ConsentPage.tsx";
 import { getGetMeQueryKey, useRequestSignInCode, useSignIn, useSignInWithInvite, useVerifySignInCode } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -6,15 +7,12 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 /** Phase 1 test accounts, listed so testers can pick one. Removed before real patients use Kynex. */
 const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
-/** Test patient numbers (no SMS is sent). */
-/** Demo numbers for management (99999 00011 to 00020) and the team's own (00001 to 00003). Phase 1 only. */
-const DEMO_NUMBERS = Array.from({ length: 10 }, (_, i) => `99999 000${11 + i}`);
-const TEAM_NUMBERS = ["99999 00001", "99999 00002", "99999 00003"];
-/** Clinic demo patients, added "by the clinic" (99999 00021 to 00025), with their fixed invite codes 2026 0021 to 0025. */
-const CLINIC_DEMO_NUMBERS = Array.from({ length: 5 }, (_, i) => `99999 000${21 + i}`);
+/** Clinic demo patients, added "by the clinic", with their fixed invite codes 2026 0021 to 0025. */
 const CLINIC_DEMO_CODES = Array.from({ length: 5 }, (_, i) => `202600${21 + i}`);
-const TEST_MOBILES = [...DEMO_NUMBERS, ...CLINIC_DEMO_NUMBERS, ...TEAM_NUMBERS].map((n) => `+91${n.replace(/\s/g, "")}`);
-/** Phase 1 placeholder code for the test numbers (the server's PLACEHOLDER_TEST_CODE). Removed before go-live. */
+/**
+ * Open testing (D-094): any mobile number signs in with this fixed code (the server's open-testing.ts).
+ * Before real patients, switch that off and remove the two hints below that show the code.
+ */
 const TEST_CODE = "123456";
 
 const COUNTRY_CODE = "+91";
@@ -153,6 +151,7 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
     try {
       const res = await verify.mutateAsync({ data: { mobile, code } });
       if (res.status === 200) {
+        askOnReturn(res.data);
         queryClient.setQueryData(getGetMeQueryKey(), res);
         return;
       }
@@ -217,32 +216,7 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
           <WhatsAppTick />
           <Alert message={message} />
           <TestHint>
-            <span className="block">
-              Demo numbers (tap one), code <b className="text-ink">{TEST_CODE}</b>:
-            </span>
-            <span className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-              {DEMO_NUMBERS.map((n, i) => (
-                <button
-                  key={n}
-                  type="button"
-                  className="rounded-full bg-white px-2 py-1 text-[12.5px] font-semibold text-accent-600 ring-1 ring-accent-200"
-                  onClick={() => setTyped(n)}
-                >
-                  {i + 1}. …{n.slice(-5)}
-                </button>
-              ))}
-            </span>
-            <span className="mt-2 block text-xs">
-              Team:{" "}
-              {TEAM_NUMBERS.map((n, i) => (
-                <span key={n}>
-                  {i > 0 && ", "}
-                  <button type="button" className="font-semibold text-accent-600 underline underline-offset-2" onClick={() => setTyped(n)}>
-                    {n}
-                  </button>
-                </span>
-              ))}
-            </span>
+            Use any mobile number. The code is always <b className="text-ink">{TEST_CODE}</b>. Please don't enter real health details.
           </TestHint>
         </Step>
       </form>
@@ -279,11 +253,9 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
           )}
         </p>
         <Alert message={message} />
-        {TEST_MOBILES.includes(mobile) && (
-          <TestHint>
-            Test code <b className="text-ink">{TEST_CODE}</b>
-          </TestHint>
-        )}
+        <TestHint>
+          The code is always <b className="text-ink">{TEST_CODE}</b>
+        </TestHint>
       </Step>
     </form>
   );

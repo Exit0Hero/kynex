@@ -9,6 +9,7 @@ const PASSWORD = "test-password-123";
 process.env.DEMO_PASSWORD = PASSWORD;
 const TEST_CODE = "482915";
 process.env.TEST_SIGN_IN_CODE = TEST_CODE;
+process.env.KYNEX_OPEN_TESTING = "off"; // open testing has its own tests: open-testing.test.ts
 process.env.TEST_MOBILE_NUMBERS = "+919999900077";
 process.env.SIGN_IN_LIMIT = "1000"; // the suite signs in many times in a few seconds
 

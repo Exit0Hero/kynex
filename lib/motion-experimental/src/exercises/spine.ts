@@ -52,7 +52,7 @@ export const forwardBend: ExerciseDefinition = {
   ],
   reps: { rest: 15, target: 90, holdMs: 800, minRepMs: 1200 },
   faults: [kneeBent(150)],
-  dose: { sets: 1, reps: 6, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 0, note: "Fingertip-to-floor of 0 cm = touching the floor" },
   calibration: "draft",
 };
@@ -98,7 +98,7 @@ export const sideBend: ExerciseDefinition = {
       test: (f) => Math.abs(shouldersYaw(f)) > 22,
     },
   ],
-  dose: { sets: 1, reps: 8, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   reference: { value: 30, note: "Typical adult lateral trunk flexion 25-35 degrees" },
   calibration: "draft",
 };
@@ -142,7 +142,7 @@ export const trunkRotation: ExerciseDefinition = {
       test: (f) => Math.abs(hipsYaw(f)) > 18,
     },
   ],
-  dose: { sets: 1, reps: 8, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 
@@ -231,7 +231,7 @@ export const birdDog: ExerciseDefinition = {
       },
     },
   ],
-  dose: { sets: 1, reps: 6, restSeconds: 10 },
+  dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
 };
 

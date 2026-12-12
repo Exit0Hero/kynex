@@ -2,6 +2,7 @@ import { schema, getDb } from "@kynex/db";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { config } from "../config.ts";
+import { openTesting } from "./open-testing.ts";
 import { TEST_ACCOUNTS } from "./test-accounts.ts";
 
 const { signInCodes } = schema;
@@ -46,8 +47,12 @@ export function testMobileNumbers(): Set<string> {
 /** Phase 1 placeholder: shown on the sign-in screen so testers can sign in. Remove before go-live. */
 export const PLACEHOLDER_TEST_CODE = "123456";
 
-/** TEST_SIGN_IN_CODE overrides the placeholder; test numbers only, never live numbers. */
+/**
+ * In open testing the code is always 123456, as the sign-in page says. Otherwise TEST_SIGN_IN_CODE overrides
+ * the placeholder; test numbers only, never live numbers.
+ */
 export function fixedTestCode(): string {
+  if (openTesting()) return PLACEHOLDER_TEST_CODE;
   const code = process.env.TEST_SIGN_IN_CODE?.trim();
   return code && /^[0-9]{6}$/.test(code) ? code : PLACEHOLDER_TEST_CODE;
 }
@@ -87,16 +92,18 @@ export async function issueCode(mobile: string): Promise<void> {
   const now = Date.now();
   if (latest?.lockedUntil && latest.lockedUntil.getTime() > now) throw new LockedError(latest.lockedUntil);
   const sinceLast = latest ? (now - latest.createdAt.getTime()) / 1000 : Infinity;
-  if (sinceLast < RESEND_SECONDS) throw new TooSoonError(Math.ceil(RESEND_SECONDS - sinceLast));
+  // Nothing is sent in open testing, so there is no phone to protect from repeated messages.
+  const open = openTesting();
+  if (!open && sinceLast < RESEND_SECONDS) throw new TooSoonError(Math.ceil(RESEND_SECONDS - sinceLast));
 
   const hourAgo = new Date(now - 60 * 60_000);
   const recent = await db
     .select({ id: signInCodes.id })
     .from(signInCodes)
     .where(and(eq(signInCodes.mobile, mobile), gt(signInCodes.createdAt, hourAgo)));
-  if (recent.length >= CODES_PER_HOUR) throw new TooManyCodesError();
+  if (!open && recent.length >= CODES_PER_HOUR) throw new TooManyCodesError();
 
-  const isTest = testMobileNumbers().has(mobile);
+  const isTest = open || testMobileNumbers().has(mobile);
   let code: string;
   if (isTest) {
     code = fixedTestCode();
