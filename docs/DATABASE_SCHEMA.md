@@ -212,6 +212,14 @@ tables there but not in Kynex's migration record; a plain `CREATE TABLE` then fa
 Start-up steps (migrations, exercise library, test accounts) now run independently and each logs whether it worked;
 the status page shows the library count.
 
+## Cognitive care AI tables (migration 0012, consolidation 12 Dec 2026)
+
+`0012_ai_cognitive_care.sql` (from `feat/cognitive-care-ai`, where it was numbered 0010; renumbered during the
+consolidation into `dev/kynex-integrated` because `0010_session_exercise_capture` and `0011_camera_range_level` already
+existed). Adds `ai_conversations`, `ai_messages`, `ai_memories`, `ai_escalations`, `knowledge_documents` and
+`knowledge_chunks`, all `IF NOT EXISTS`. Used only when the server runs with `AI_CARE_ENABLED=1`; the feature is off by
+default. Schema: `lib/db/src/schema/ai.ts`; design: `docs/AI_ARCHITECTURE.md`.
+
 ## Start-up data
 
 Every start copies the camera engine's 25 exercises into `exercises` (see above).

@@ -3,6 +3,11 @@
 Two agents build on the same Kynex app. Keep to your own area, work on feature branches, and integrate into
 `dev/kynex-integrated`, the one development build the owner tests on their phone.
 
+**`dev/kynex-integrated` is the single source of truth for all Kynex development (consolidated 12 Dec 2026; see
+`docs/CONSOLIDATION-2026-12-12.md`).** Every new feature branch starts from the current `dev/kynex-integrated` and returns
+to it only after verification (`pnpm check` passing sequentially, plus the 288-replay identity check for engine changes).
+Older branches are kept for history only; do not build new work on them. Never force-push this branch.
+
 | Area | Owner | Main places |
 |---|---|---|
 | Movement intelligence and camera: pose, rep counting, form checks, framing, camera lifecycle | Claude | `lib/motion-experimental/`, `artifacts/web/src/lib/{pose,engine,tilt}.ts`, `artifacts/web/src/components/ExerciseRun.tsx` |
@@ -26,4 +31,6 @@ Run locally: `npx -y pnpm@10.20.0 install`, then `PORT=3000 DEMO_PASSWORD=<any> 
   number on `dev/kynex-integrated` and on open PR branches; take the next free number and name it in your commit message.
 - Only backward-compatible changes: new nullable columns or new tables, `ADD COLUMN IF NOT EXISTS`; never drop or rename a
   column another area uses. Log each migration in `docs/DATABASE_SCHEMA.md`.
-- Taken: `0010_session_exercise_capture` (Claude, 6 Dec 2026: `session_exercises.capture`, which engine and build produced a result).
+- Taken: `0010_session_exercise_capture` (Claude, 6 Dec 2026: `session_exercises.capture`, which engine and build produced a result);
+  `0011_camera_range_level` (camera remediation); `0012_ai_cognitive_care` (cognitive care AI, renumbered from 0010 during the
+  12 Dec consolidation). The next free number is 0013.
