@@ -625,9 +625,22 @@ export const PlanSide = {
   right: 'right',
 } as const;
 
+/**
+ * Camera remediation FIX-10: the movement range the camera counts toward, set by the clinician from the patient's ability and tolerance (never from age). Optional when saving (default standard). Used by the experimental engine.
+ */
+export type RangeLevel = typeof RangeLevel[keyof typeof RangeLevel];
+
+
+export const RangeLevel = {
+  reduced: 'reduced',
+  standard: 'standard',
+  advanced: 'advanced',
+} as const;
+
 export interface PlanItem {
   id: string;
   exercise: ExerciseSummary;
+  rangeLevel: RangeLevel;
   sets: number;
   /** @nullable */
   reps: number | null;
@@ -699,6 +712,7 @@ export interface PlanItemInput {
   side: PlanSide;
   /** @maxLength 300 */
   note: string;
+  rangeLevel?: RangeLevel;
 }
 
 export interface PlanInput {
@@ -1077,6 +1091,44 @@ export const Side = {
 } as const;
 
 /**
+ * Camera remediation FIX-09 (optional, experimental engine): counting is separate from form.
+ */
+export type SavedRepClassification = typeof SavedRepClassification[keyof typeof SavedRepClassification];
+
+
+export const SavedRepClassification = {
+  completed: 'completed',
+  'completed-deviation': 'completed-deviation',
+  partial: 'partial',
+  uncertain: 'uncertain',
+} as const;
+
+export type SavedRepObservationsSupport = typeof SavedRepObservationsSupport[keyof typeof SavedRepObservationsSupport];
+
+
+export const SavedRepObservationsSupport = {
+  'not-seen': 'not-seen',
+  possible: 'possible',
+  unknown: 'unknown',
+} as const;
+
+export type SavedRepObservationsSource = typeof SavedRepObservationsSource[keyof typeof SavedRepObservationsSource];
+
+
+export const SavedRepObservationsSource = {
+  direct: 'direct',
+  proxy: 'proxy',
+} as const;
+
+/**
+ * Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements (support = possible use of a wall, door or chair from hand position).
+ */
+export type SavedRepObservations = {
+  support?: SavedRepObservationsSupport;
+  source?: SavedRepObservationsSource;
+};
+
+/**
  * Format version.
  */
 export type RepAnalysisV = typeof RepAnalysisV[keyof typeof RepAnalysisV];
@@ -1406,6 +1458,10 @@ export interface SavedRep {
      */
   quality: number;
   analysis?: RepAnalysis;
+  /** Camera remediation FIX-09 (optional, experimental engine): counting is separate from form. */
+  classification?: SavedRepClassification;
+  /** Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements (support = possible use of a wall, door or chair from hand position). */
+  observations?: SavedRepObservations;
 }
 
 export interface SavedHold {
@@ -1480,6 +1536,7 @@ export const FeedbackTag = {
   hurt: 'hurt',
   'too-easy': 'too-easy',
   'too-hard': 'too-hard',
+  'held-support': 'held-support',
 } as const;
 
 export type SessionExerciseInputMode = typeof SessionExerciseInputMode[keyof typeof SessionExerciseInputMode];
@@ -1548,6 +1605,12 @@ export interface CaptureInfo {
      * @nullable
      */
   cameraFallback: string | null;
+  /**
+     * Camera remediation (optional): movements the engine could not confirm (not counted, not partial).
+     * @minimum 0
+     * @maximum 500
+     */
+  uncertainAttempts?: number;
 }
 
 export interface SessionExerciseInput {

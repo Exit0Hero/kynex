@@ -89,6 +89,17 @@ export interface MetricDefinition {
    * the phone). A reading further out is thrown away and taken again.
    */
   baselineLimit?: number;
+  /**
+   * FIX-11 / FIX-12 (camera remediation): per-frame observations, aggregated per rep into RepRecord.observations.
+   * `support`: true = hand / arm position consistent with holding something, false = hands seen and free,
+   * null = hands not seen. `source`: whether this frame's value came from the direct landmarks or a movement proxy.
+   */
+  observe?: (f: PoseFrame, side: Side, ctx: { baseline: number | null }) => FrameObservation;
+}
+
+export interface FrameObservation {
+  support?: boolean | null;
+  source?: "direct" | "proxy";
 }
 
 export interface SecondaryMetric {
@@ -140,7 +151,40 @@ export interface RepRule {
    * leave the picture at the top. Default false.
    */
   trackedCycle?: boolean;
+  /**
+   * FIX-10 (camera remediation): an independent observation that must agree with the metric before a rep counts. The
+   * metric alone (e.g. the pose model's 3D knee angle in a front view) can swing by tens of degrees without the body
+   * moving; the corroboration is measured in the picture. `reference` is read on resting frames (median), `measure`
+   * on every frame of the rep (its maximum is used), and the rep counts only if that maximum reaches
+   * `required(peak)`, where `peak` is the metric's extreme value in the rep. Engineering rule, not a clinical threshold.
+   */
+  corroborate?: RepCorroboration;
+  /**
+   * FIX-15 (camera remediation): for an alternating exercise whose cycle can be measured without knowing which leg leads
+   * (forward lunge: both knees bend), one cycle detector runs and each rep's side is attributed by this function, voted
+   * over the frames at the top of the rep. Pose-model left/right label swaps then cost at most the side label of a rep,
+   * never the rep itself. Return null when the side cannot be told on a frame.
+   */
+  attributeSide?: (f: PoseFrame) => Side | null;
 }
+
+export interface RepCorroboration {
+  /** Short name for reports and diagnostics (e.g. "hip-to-ankle shortening"). */
+  label: string;
+  /** Value on a resting frame (null = not measurable on this frame). */
+  reference: (f: PoseFrame) => number | null;
+  /** Value on a frame of the rep, given the resting reference (null = not measurable). */
+  measure: (f: PoseFrame, reference: number) => number | null;
+  /** Minimum of the rep's largest measure for the given metric peak. */
+  required: (peak: number) => number;
+}
+
+/**
+ * FIX-10: clinician-set movement range for an exercise (PlanItem.rangeLevel). Scales the distance between `rest` and
+ * `target`; never chosen from age. "standard" = the definition as written.
+ */
+export type RangeLevel = "reduced" | "standard" | "advanced";
+export const RANGE_FACTOR: Record<RangeLevel, number> = { reduced: 0.6, standard: 1, advanced: 1.2 };
 
 export interface HoldRule {
   /** Metric threshold that defines the "in position" zone. */
@@ -148,6 +192,13 @@ export interface HoldRule {
   comparator: "gte" | "lte";
   /** Seconds to accumulate for one completed hold. */
   targetSeconds: number;
+  /**
+   * FIX-13 (camera remediation): contact-state hysteresis. Once in position, the hold continues until the metric passes
+   * `release` (default: `threshold`) and stays past it for `releaseMs` (default 400 ms). Near-floor landmark jitter of a
+   * raised foot crosses a single threshold many times a second; it no longer resets a valid hold.
+   */
+  release?: number;
+  releaseMs?: number;
 }
 
 export interface FaultRule {

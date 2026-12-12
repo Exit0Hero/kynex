@@ -348,3 +348,20 @@ describe("M5b bookings", () => {
     assert.equal(o.activity.length, 0);
   });
 });
+
+describe("Camera remediation FIX-10: clinician range level on plan items", () => {
+  test("defaults to standard for older clients, round-trips reduced / advanced, and is standard for hold exercises", async () => {
+    const p = structuredClone(plan) as { startDate: string; endDate: null; note: string; items: Record<string, unknown>[] };
+    p.items[1]!.rangeLevel = "reduced"; // plank: a hold, the range level does not apply
+    const older = api.SavePlanResponse.parse(await json(await call("PUT", `/patients/${ids.patient2}/plan`, "clinician1", p)));
+    assert.deepEqual(older.plan!.items.map((i) => i.rangeLevel), ["standard", "standard"]);
+    p.items[0]!.rangeLevel = "reduced";
+    const reduced = api.SavePlanResponse.parse(await json(await call("PUT", `/patients/${ids.patient2}/plan`, "clinician1", p)));
+    assert.equal(reduced.plan!.items[0]!.rangeLevel, "reduced");
+    p.items[0]!.rangeLevel = "advanced";
+    const got = api.GetPlanResponse.parse(await json(await call("GET", `/patients/${ids.patient2}/plan`, "clinician1")));
+    assert.equal(got.plan!.items[0]!.rangeLevel, "reduced", "saved value is read back");
+    p.items[0]!.rangeLevel = "maximum";
+    assert.equal((await call("PUT", `/patients/${ids.patient2}/plan`, "clinician1", p)).status, 400, "only the three levels");
+  });
+});

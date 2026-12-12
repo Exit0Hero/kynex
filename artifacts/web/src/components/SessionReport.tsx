@@ -44,6 +44,7 @@ const FEEDBACK_WORDS: Record<string, { en: string; hi: string }> = {
   hurt: W("It hurt", "दर्द हुआ"),
   "too-easy": W("Too easy", "बहुत आसान"),
   "too-hard": W("Too hard", "बहुत कठिन"),
+  "held-support": W("Held on to something", "सहारा लिया"),
 };
 
 const SESSION_STATUS: Record<SessionReport["status"], { en: string; hi: string; tone: "good" | "warn" | "bad" | "brand" }> = {
@@ -81,6 +82,9 @@ function shortReason(slug: string, r: { progress: number; heldMs: number }, lang
   return { key: "range", text: lang === "en" ? `not far enough (${Math.round(r.progress * 100)}% of the target)` : `पूरा नहीं पहुँचे (लक्ष्य का ${Math.round(r.progress * 100)}%)` };
 }
 
+/** Camera remediation FIX-11 / FIX-12: what the camera observed (observations, not measurements). */
+const observationText = (r: { observations?: { support?: string; source?: string } }, lang: Lang) =>
+  `${r.observations?.support === "possible" ? (lang === "en" ? " · possible support use seen" : " · शायद सहारा लिया") : ""}${r.observations?.source === "proxy" ? (lang === "en" ? " · measured from the ankle (feet not clearly seen)" : " · टखने से नापा गया") : ""}`;
 const faultText = (slug: string, ids: string[], lang: Lang) => ids.map((id) => getExercise(slug)?.faults.find((f) => f.id === id)?.message[lang] ?? id).join("; ");
 
 /** Reps and holds as marks on the replay timeline. */
@@ -90,7 +94,7 @@ export function marksOf(e: ReportExercise, lang: Lang): Mark[] {
     startMs: r.startMs,
     endMs: r.endMs,
     tone: r.faults.length ? ("problem" as const) : r.full ? ("good" as const) : ("partial" as const),
-    label: `${lang === "en" ? "Rep" : "रेप"} ${i + 1}${r.side ? ` (${r.side})` : ""}${r.faults.length ? `: ${faultText(slug, r.faults, lang)}` : ""}${r.full ? "" : `${r.faults.length ? ";" : ":"} ${lang === "en" ? "didn't count, " : "गिना नहीं गया, "}${shortReason(slug, r, lang).text}`}`,
+    label: `${lang === "en" ? "Rep" : "रेप"} ${i + 1}${r.side ? ` (${r.side})` : ""}${r.faults.length ? `: ${faultText(slug, r.faults, lang)}` : ""}${r.full ? "" : `${r.faults.length ? ";" : ":"} ${lang === "en" ? "didn't count, " : "गिना नहीं गया, "}${shortReason(slug, r, lang).text}`}${observationText(r, lang)}`,
     joints: faultJoints(slug, r.faults, r.side),
   }));
   const holds = e.holds.map((h, i) => ({

@@ -133,10 +133,25 @@ for (const def of EXERCISES.filter((d) => d.kind === "reps" && d.reps)) {
     };
     const value = (t: number) => r.rest + (r.target - r.rest) * 1.05 * at(t);
     const metric = (f: PoseFrame) => value(f.t);
-    const sim: ExerciseDefinition = { ...def, metric: { ...def.metric, compute: metric, ...(def.metric.perSide ? { perSide: metric } : {}) } };
+    // Metric-level simulation: the pose does not move, so picture observations (FIX-10 corroboration, FIX-15 step side) are taken out
+    // here; the test below checks that, with it, such a metric-only "movement" is not counted.
+    const sim: ExerciseDefinition = { ...def, reps: { ...r, corroborate: undefined, attributeSide: undefined }, metric: { ...def.metric, compute: metric, ...(def.metric.perSide ? { perSide: metric } : {}) } };
     const frames = run(2000 + period * 3, () => (def.view === "side" ? { turn: 90 } : {}));
     const R = reps(sim, frames, def.laterality === "unilateral" ? { side: "left" } : {});
     assert.ok(R.length >= 3, `${def.id}: ${R.length} reps`);
     assert.ok(R.every((x) => x.analysis && x.analysis.trajectory.length === 21 && x.analysis.assessed), def.id);
   });
 }
+
+test("FIX-10: with its corroboration, a squat whose knee angle moves while the body does not is never counted (uncertain)", () => {
+  const def = EXERCISES.find((d) => d.id === "squat")!;
+  const r = def.reps!;
+  const at = (t: number) => (t < 2000 ? 0 : 0.5 - 0.5 * Math.cos(((t - 2000) / 4000) * 2 * Math.PI));
+  const metric = (f: PoseFrame) => r.rest + (r.target - r.rest) * 1.1 * at(f.t);
+  const sim: ExerciseDefinition = { ...def, metric: { ...def.metric, compute: metric, perSide: metric } };
+  const tr = new ExerciseTracker(sim);
+  for (const f of run(2000 + 4000 * 3, () => ({}))) tr.update(f);
+  const res = tr.finish();
+  assert.equal(res.reps.filter((x) => x.full).length, 0, "no rep counted from the angle alone");
+  assert.ok(res.uncertain.length >= 2 && res.uncertain.every((u) => u.classification === "uncertain" && /hip-to-ankle/.test(u.uncertainReason ?? "")), JSON.stringify(res.uncertain.map((u) => u.uncertainReason)));
+});
