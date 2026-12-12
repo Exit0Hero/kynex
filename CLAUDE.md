@@ -18,7 +18,7 @@ All UI/UX follows the design approach of the consultant, Jehremy. His prototype 
 - keep the care team visible;
 - use medical imagery, not fitness photos.
 
-The full patient layout will be redone in this approach once management approves it. Colours are still open, so ask before choosing them.
+The patient layout has been redone in this approach and approved (D-082). Colours, type and layout are settled: follow [DESIGN.md](DESIGN.md). The dark version is not approved.
 
 ## Design principle for every screen (12 Dec 2026)
 
