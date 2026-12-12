@@ -11,3 +11,9 @@ export function targetSourceText(t: T): string {
   const tol = t.goal !== null && t.tolerance ? `; counted as reached from ${Math.round(t.tolerance * 100)} % of the movement` : "";
   return `${goal}: ${engine}'s built-in value${range}${tol}. Not a clinician-set target.`;
 }
+
+/** R11: the clinician progress chart's target label. */
+export function chartTargetLabel(goal: number, unit: string, g: { source: string | null; engine: string | null; rangeLevel: string | null; rangeApplied: boolean | null; varies: boolean }): string {
+  const who = !g.source ? "source unknown" : `${g.engine === "experimental" ? "experimental" : "original"} engine built-in${g.rangeLevel && g.rangeLevel !== "standard" ? (g.rangeApplied ? `, ${g.rangeLevel} range` : `, ${g.rangeLevel} range not applied`) : ""}`;
+  return `Target ${fmt(goal)}${unitText(unit)} (${who}${g.varies ? "; latest session, varied" : ""})`;
+}

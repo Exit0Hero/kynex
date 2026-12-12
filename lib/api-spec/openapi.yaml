@@ -1964,12 +1964,23 @@ components:
     RomSeries:
       type: object
       additionalProperties: false
-      required: [slug, name, unit, goal, points]
+      required: [slug, name, unit, goal, goalSource, points]
       properties:
         slug: {type: string}
         name: {$ref: "#/components/schemas/Text"}
         unit: {type: string}
-        goal: {type: [number, "null"]}
+        goal: {type: [number, "null"], description: "R11: the target saved with the most recent session (what was counted against)."}
+        goalSource:
+          description: "R11: where goal came from and which engine used it; source null = unknown (saved before 12 Dec 2026)."
+          type: object
+          additionalProperties: false
+          required: [source, engine, rangeLevel, rangeApplied, varies]
+          properties:
+            source: {type: [string, "null"], enum: [engine-built-in, null]}
+            engine: {type: [string, "null"], enum: [original, experimental, null]}
+            rangeLevel: {type: [string, "null"], enum: [reduced, standard, advanced, null]}
+            rangeApplied: {type: [boolean, "null"]}
+            varies: {type: boolean, description: "The saved target differed between sessions in this window."}
         points:
           type: array
           items:

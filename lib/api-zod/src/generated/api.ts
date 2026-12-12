@@ -871,7 +871,14 @@ export const GetPatientResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "unit": zod.string(),
-  "goal": zod.number().nullable(),
+  "goal": zod.number().nullable().describe('R11: the target saved with the most recent session (what was counted against).'),
+  "goalSource": zod.object({
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullable(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullable(),
+  "rangeApplied": zod.boolean().nullable(),
+  "varies": zod.boolean().describe('The saved target differed between sessions in this window.')
+}).describe('R11: where goal came from and which engine used it; source null = unknown (saved before 12 Dec 2026).'),
   "points": zod.array(zod.object({
   "day": zod.iso.date().describe('A clinic day (India time), YYYY-MM-DD.'),
   "sessionId": zod.uuid(),

@@ -53,5 +53,5 @@ any integration.
 | R8 | new target fields optional; old rows untouched; report says "Target source unknown (recorded before 12 Dec 2026)" | target-source.test.ts |
 | R9 | lib/motion and lib/motion-experimental unchanged; no new clinical value | git diff |
 | R10 | experimental claim from a non-test account is refused (400) | code review |
-| R11 | SessionReport shows target, source, engine, range applied or not (clinician and patient report) | target-source.test.ts; the clinician progress chart label (PatientPage) still shows "Target N" without source: open |
+| R11 | SessionReport shows target, source, engine, range applied or not (clinician and patient report); the clinician progress chart uses the target saved with the latest session, labelled with source, engine, range and whether it varied | target-source.test.ts |
 PHYSICAL evidence: pending (retest on a test account). Independent QA: pending.

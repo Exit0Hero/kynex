@@ -905,6 +905,55 @@ export interface PainPoint {
   after: number | null;
 }
 
+/**
+ * @nullable
+ */
+export type RomSeriesGoalSourceSource = typeof RomSeriesGoalSourceSource[keyof typeof RomSeriesGoalSourceSource] | null;
+
+
+export const RomSeriesGoalSourceSource = {
+  'engine-built-in': 'engine-built-in',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RomSeriesGoalSourceEngine = typeof RomSeriesGoalSourceEngine[keyof typeof RomSeriesGoalSourceEngine] | null;
+
+
+export const RomSeriesGoalSourceEngine = {
+  original: 'original',
+  experimental: 'experimental',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RomSeriesGoalSourceRangeLevel = typeof RomSeriesGoalSourceRangeLevel[keyof typeof RomSeriesGoalSourceRangeLevel] | null;
+
+
+export const RomSeriesGoalSourceRangeLevel = {
+  reduced: 'reduced',
+  standard: 'standard',
+  advanced: 'advanced',
+} as const;
+
+/**
+ * R11: where goal came from and which engine used it; source null = unknown (saved before 12 Dec 2026).
+ */
+export type RomSeriesGoalSource = {
+  /** @nullable */
+  source: RomSeriesGoalSourceSource;
+  /** @nullable */
+  engine: RomSeriesGoalSourceEngine;
+  /** @nullable */
+  rangeLevel: RomSeriesGoalSourceRangeLevel;
+  /** @nullable */
+  rangeApplied: boolean | null;
+  /** The saved target differed between sessions in this window. */
+  varies: boolean;
+};
+
 export type RomSeriesPointsItem = {
   day: Day;
   sessionId: string;
@@ -915,8 +964,13 @@ export interface RomSeries {
   slug: string;
   name: Text;
   unit: string;
-  /** @nullable */
+  /**
+     * R11: the target saved with the most recent session (what was counted against).
+     * @nullable
+     */
   goal: number | null;
+  /** R11: where goal came from and which engine used it; source null = unknown (saved before 12 Dec 2026). */
+  goalSource: RomSeriesGoalSource;
   points: RomSeriesPointsItem[];
 }
 
