@@ -268,12 +268,14 @@ export function useCamera(
         let lastSubjectState: string | null = null;
         let lastSubjectReason: string | null = null;
         let lastSubjectDiag = 0;
+        let pendingReacquired = false; // mark the next delivered frame: the tracker then needs a fresh placement
         const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
           if (!subject) {
             const first = candidates[0];
             return first && first.image.length && first.world.length ? first : null;
           }
           const selected = subject.select(candidates);
+          if (selected && subject.lastReason === "reacquired") pendingReacquired = true;
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso
@@ -333,6 +335,7 @@ export function useCamera(
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
           const timing: FrameTiming = { t0, inferMs, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1 };
+          if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
           onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({

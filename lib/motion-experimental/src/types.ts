@@ -32,6 +32,12 @@ export interface PoseFrame {
    * are skipped without measuring anything; no position is ever invented.
    */
   suspect?: number[];
+  /**
+   * 13 Dec (person re-acquisition): set by the web person-tracking layer on the first frame delivered after the person
+   * was RE-ACQUIRED by body-size continuity rather than followed continuously. Identity is not established, so the
+   * tracker pauses and needs a fresh placement (start position) and rest before counting again. Never set otherwise.
+   */
+  reacquired?: boolean;
 }
 
 export type Region =
