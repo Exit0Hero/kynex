@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 /**
- * Things the project head asked for after testing the voice on an iPhone (12 Dec 2026, D-096), checked so that a
+ * Things the project head asked for after testing the voice on an iPhone (12 Dec 2026, D-097), checked so that a
  * later change cannot quietly undo them. If one of these must change, ask first, then change the test with it.
  */
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
