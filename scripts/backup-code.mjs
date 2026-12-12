@@ -6,7 +6,7 @@
 // Only committed files go in, so .env files and keys never do.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,7 +28,22 @@ git("archive", "--format=zip", "--prefix=kynex/", "-o", zip, "backup-main");
 git("bundle", "create", "-q", bundle, "backup-main");
 git("bundle", "verify", "-q", bundle);
 git("branch", "-D", "-q", "backup-main");
-for (const file of [zip, bundle]) {
+
+// Google Drive's connector takes at most about 7 MB a file, so the zip is also cut into parts for it. They go in this
+// project's .backup-upload folder (ignored by git; delete it after uploading).
+// Join again on Windows: copy /b kynex.zip.part1+kynex.zip.part2+... kynex.zip
+const parts = path.join(root, ".backup-upload");
+rmSync(parts, { recursive: true, force: true });
+mkdirSync(parts);
+const whole = readFileSync(zip);
+const PART = 6_700_000;
+const files = [zip, bundle];
+for (let i = 0; i * PART < whole.length; i++) {
+  const file = path.join(parts, `kynex.zip.part${i + 1}`);
+  writeFileSync(file, whole.subarray(i * PART, (i + 1) * PART));
+  files.push(file);
+}
+for (const file of files) {
   const hash = createHash("sha256").update(readFileSync(file)).digest("hex");
   console.log(`${(statSync(file).size / 1048576).toFixed(1)} MB  sha256:${hash}  ${file.replaceAll("\\", "/")}`);
 }
