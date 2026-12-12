@@ -106,5 +106,30 @@ Remaining limitations (documented, not fixed):
 - A person-like source in view from the very start blocks the first lock (exactly one person required).
 - A detection overlapping the patient withholds frames by design (simulated availability 51-77 %).
 
-Results after the fixes: person-tracking tests 30/30 (19 re-acquisition, 11 existing); web 299 pass, 0 fail, 3 todo;
-typecheck clean; lib/ identical to 8086f76, so the engine suites (895/895, 41/41) and the 288 replays are unaffected.
+Results after the round-1 fixes (459f394): person-tracking tests 30/30; web 299 pass, 0 fail, 3 todo.
+
+## Independent QA round 2 (candidate 459f394): FAIL, and the fixes
+
+The swap was gone, but the genuine patient was locked out indefinitely (QA repro v3.mts): while the patient walked
+through the poster, the poster's distractor entry was re-assigned to the patient and then followed them, so the patient
+was always "a known distractor" (`reacq-only-distractors`). The same happened after the poster vanished, and when the
+patient later stood on the poster's former spot. The round-1 statement that the patient was "delivered again" was
+wrong: the QA-D1 test only checked for patient frames, and the frames from before the overlap satisfied it.
+
+Fixes:
+- One candidate per remembered distractor per frame: each entry is claimed only by the candidate that continues it
+  best, so a static poster keeps its own entry and the passing patient is not dragged into it.
+- A distractor not seen for MULTI_RECOVERY_MS (the existing 2 s constant, no new number) is forgotten.
+- QA-D1 now requires patient frames after the patient is clear of the poster; two liveness tests were added (poster
+  gone with the patient in view; patient returning to the poster's former spot at two sizes).
+
+QA's repros after the fix: walk-past at all speeds and end positions, poster vanishing, return to the poster's spot,
+TV figure, standing bystander, two posters: patient delivered again in each, and no poster, TV or bystander frame. Two
+cases still end withheld (`reacq-overlap`), by design of the existing overlap protection: the patient stopping within
+0.6 combined sizes of a poster, and a poster twice the patient's size.
+
+Added limitation: a remembered background figure that the detector misses for 2 s is forgotten; if it is then the
+only figure in view, it can be locked after the 1 s re-acquisition wait unless the body-size check refuses it.
+
+Results (this candidate): person-tracking tests 32/32; web 301 pass, 0 fail, 3 todo; typecheck clean; lib/ identical
+to 8086f76, so the engine suites (895/895, 41/41) and the 288 replays are unaffected.

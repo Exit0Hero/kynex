@@ -156,7 +156,26 @@ test("QA-D1 patient walks past a stationary poster (3 speeds): poster never deli
     runSeq(g, (t) => [person(t, 0.2, 0.5, 0.3, "patient"), ...(t >= 1500 ? [poster(t)] : [])], 0, 4000);
     const o = runSeq(g, (t) => [person(t, Math.min(0.95, 0.2 + speed * (t - 4000) / 3000), 0.5, 0.3, "patient"), poster(t)], 4000, 14000);
     assert.equal(o.filter((x) => x.who === "poster").length, 0, `speed ${speed}: poster delivered`);
-    assert.ok(o.filter((x) => x.who === "patient").length > 0, `speed ${speed}: patient never delivered`);
+    // QA round 2: delivered again AFTER the pass (the patient clear of the poster), not just before the overlap.
+    const clearT = 4000 + 3000 * (0.6 + 0.5 * (0.3 + 0.2) - 0.2) / speed; // patient centre >= one combined half-size past the poster
+    assert.ok(o.some((x) => x.who === "patient" && x.t >= clearT), `speed ${speed}: patient not delivered after the pass`);
+  }
+});
+test("QA-R2 liveness: poster gone, patient stays in view after a walk-past: patient delivered again", () => {
+  const g = cont(); const poster = (t: number) => person(t, 0.6, 0.5, 0.2, "poster");
+  runSeq(g, (t) => [person(t, 0.2, 0.5, 0.3, "patient"), ...(t >= 1500 ? [poster(t)] : [])], 0, 4000);
+  const o = runSeq(g, (t) => [person(t, Math.min(0.8, 0.2 + 0.6 * (t - 4000) / 3000), 0.5, 0.3, "patient"), ...(t < 10000 ? [poster(t)] : [])], 4000, 16000);
+  assert.equal(o.filter((x) => x.who === "poster").length, 0);
+  assert.ok(o.some((x) => x.who === "patient" && x.t >= 7000), "patient delivered after the walk-past");
+});
+test("QA-R2 liveness: poster gone, patient returns to the poster's former spot: re-acquired, poster never delivered", () => {
+  for (const scale of [0.3, 0.2]) {
+    const g = cont(); const poster = (t: number) => person(t, 0.6, 0.5, 0.2, "poster");
+    runSeq(g, (t) => [person(t, 0.2, 0.5, 0.3, "patient"), ...(t >= 1500 ? [poster(t)] : [])], 0, 4000);
+    const o = runSeq(g, (t) => (t < 6000 ? [poster(t)] : t < 8000 ? [] : [person(t, 0.6, 0.5, scale, "patient")]), 4000, 14000);
+    assert.equal(o.filter((x) => x.who === "poster").length, 0);
+    const first = firstAt(o, "patient");
+    assert.ok(first !== null && first - 8000 >= 1000 && first - 8000 <= 1500, `scale ${scale}: re-acquired at ${first}`);
   }
 });
 /** Side-on: one shoulder/hip pair hidden (visibility 0.1), so shoulder width cannot be measured. */

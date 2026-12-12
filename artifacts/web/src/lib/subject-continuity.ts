@@ -98,6 +98,7 @@ export class SubjectContinuity {
   select(frames: readonly PoseFrame[]): PoseFrame | null {
     this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
+    if (frames.length) this.expireDistractors(frames[0]!.t);
     const r = this.selectContinuous(frames);
     if (r) { this.reacq = null; this.accepted(r); return r; }
     // Re-acquire only when nothing is continuous with the (stale) lock: never while the existing recovery is counting.
@@ -171,7 +172,8 @@ export class SubjectContinuity {
     const desc = frames.map((f) => ({ f, a: this.describe(f) }));
     if (desc.some((d) => !d.a)) { this.reacq = null; this.lastReason = "reacq-malformed"; return null; }
     const ignoreLock = this.lockAmbiguous();
-    const rest = desc.filter((d) => !this.isDistractor(d.a!, ignoreLock));
+    const matched = this.matchDistractors(desc.map((d) => d.a!), ignoreLock);
+    const rest = desc.filter((_, i) => !matched[i]);
     if (rest.length !== 1) { if (rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
     const { f } = rest[0]!; const a = rest[0]!.a!;
     // Never decide around an overlapping person (the existing OVERLAP protection): a swap could have happened.
@@ -247,6 +249,38 @@ export class SubjectContinuity {
       this.distractors.push(a); this.distractorOrigins.push(a);
       if (this.distractors.length > MAX_DISTRACTORS) { this.distractors.shift(); this.distractorOrigins.shift(); }
     }
+  }
+
+  /**
+   * QA round 2: a distractor not seen for MULTI_RECOVERY_MS (the existing 2 s) is forgotten, so a poster or TV that has
+   * gone can no longer shut out the patient who later stands where it was.
+   */
+  private expireDistractors(t: number): void {
+    for (let i = this.distractors.length - 1; i >= 0; i--) {
+      if (t - this.distractors[i]!.t >= MULTI_RECOVERY_MS) { this.distractors.splice(i, 1); this.distractorOrigins.splice(i, 1); }
+    }
+  }
+
+  /**
+   * Distractor matching for one frame, one candidate per remembered distractor (QA round 2): each distractor is claimed
+   * only by the candidate that continues it best, so a patient walking through a poster cannot drag the poster's entry
+   * along (which locked the patient out). A candidate continuing the lock at least as well is never a distractor
+   * (unless ignoreLock). Matched entries are updated.
+   */
+  private matchDistractors(as: readonly Anchor[], ignoreLock: boolean): boolean[] {
+    const best = as.map((a) => {
+      const sp = this.anchor && !ignoreLock ? this.continuity(this.anchor, a) : null;
+      let bi = -1, bs = Infinity;
+      this.distractors.forEach((d, i) => { const s = this.continuity(d, a, true); if (s !== null && s < bs) { bs = s; bi = i; } });
+      return bi >= 0 && !(sp !== null && sp <= bs) ? { bi, bs } : null;
+    });
+    const out = as.map(() => false);
+    for (let i = 0; i < this.distractors.length; i++) {
+      let w = -1;
+      best.forEach((b, k) => { if (b && b.bi === i && (w < 0 || b.bs < best[w]!.bs)) w = k; });
+      if (w >= 0) { out[w] = true; this.distractors[i] = as[w]!; }
+    }
+    return out;
   }
 
   /** A candidate that continues a known distractor better than it continues the patient's lock. Updates that distractor. */
