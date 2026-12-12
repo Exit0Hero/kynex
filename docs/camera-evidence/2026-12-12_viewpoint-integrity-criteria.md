@@ -40,3 +40,15 @@ Offline study (D:/dev/tmp/turn-study.mts): hip and shoulder turns agree (median 
 median changes the p10-p90 spread little (only one lunge video 50 -> 35 deg). The spread is mostly genuine turning
 during runs, so neither smoothing nor locking the starting orientation is supported by evidence; locking would count
 movement at genuinely wrong angles. The existing debounce remains the hysteresis.
+
+## Results of the candidate (filled after implementation; criteria above unchanged)
+- VP1-VP10: 9 of 9 tests pass (base 249d466 failed VP2 and VP3). Experimental suite 895/895.
+- Implementation detail: an unverified attempt is recorded only if the movement seen had reached partial range (0.5,
+  the engine's existing partial threshold); smaller starts are dropped as the gap rule always did.
+- VP11: 63 of 288 replays differ. All are this rule: 116 full and 78 partial records become 223 "camera angle lost"
+  unverified attempts; no rep added, no other reason changed (D:/dev/tmp/ident2.mts, d2-base.json vs d2-view.json).
+  These replays feed every exercise definition with the 11 Dec phone runs, so front exercises see a side-on person and
+  wrong-view periods are frequent.
+- Real 12 Dec phone runs (each against its own exercise): 0 of 15 differ. Internet lunge video 63765016:
+  full/partial/unverified 4/4/0 -> 0/3/5.
+- VP12: lib/motion diff vs 249d466 empty.

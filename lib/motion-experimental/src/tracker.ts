@@ -798,6 +798,16 @@ export class ExerciseTracker {
       } else if (this.wrongView && this.rightViewSince !== null && f.t - this.rightViewSince >= VIEW_DEBOUNCE_MS / 2) {
         this.wrongView = false;
         events.push({ type: "view", ok: true, want: this.def.view });
+        // VP2/VP3 (12 Dec): the rep machines saw nothing while the view was rejected. A rep under way whose cycle went
+        // unseen for TRACKING_GAP_MS (the Defect A/E rule) is not completed from the next frame: it is kept as an
+        // unverified attempt and rest must be seen before the next rep. Shorter interruptions continue (VP1).
+        if (this.repRule) {
+          for (const m of this.machines) {
+            if (m.phase !== "active" || m.lastStepT === null) continue;
+            const unseen = f.t - m.lastStepT;
+            if (unseen >= TRACKING_GAP_MS) this.abandonRep(m, events, `movement not observed: camera angle lost for ${(unseen / 1000).toFixed(1)} s`);
+          }
+        }
       }
     }
     if (this.wrongView) {
@@ -1104,7 +1114,7 @@ export class ExerciseTracker {
     return best ? best.t : m.startT;
   }
 
-  private abandonRep(m: SideMachine, events: TrackerEvent[]): void {
+  private abandonRep(m: SideMachine, events: TrackerEvent[], unseenReason?: string): void {
     // Defect A attempt 3: a rep whose whole cycle was seen before the interruption is completed where it got back; the
     // unseen time adds nothing to it (A3-14). Anything else is dropped as before.
     const back = this.returnedBeforeGap(m);
@@ -1113,6 +1123,10 @@ export class ExerciseTracker {
       m.samples = m.samples.filter((x) => x.t <= back);
       m.feetS = m.feetS.filter((x) => x.t <= back);
       this.closeRep(m, back, events);
+    } else if (unseenReason !== undefined && m.phase === "active" && m.lastStepT !== null && m.peakP >= this.repRule!.partial) {
+      // Only a movement that reached partial range before it went unseen is kept as an attempt; smaller starts are
+      // dropped as the gap rule always did (no attempt is invented from noise).
+      this.closeRep(m, m.lastStepT, events, unseenReason);
     }
     m.phase = "rest";
     m.livePhase = "rest";
@@ -1318,13 +1332,13 @@ export class ExerciseTracker {
   }
 
   /** Ends the current rep at `t`: records it (full / partial) if it was long and deep enough. */
-  private closeRep(m: SideMachine, t: number, events: TrackerEvent[]): void {
+  private closeRep(m: SideMachine, t: number, events: TrackerEvent[], forceUncertain?: string): void {
     const r = this.repRule!;
     const dur = t - m.startT;
     // D-MR-1 attempt 2: net feet travel between the start and the end of the rep, on reliable ankle frames only.
     const feetTravel = r.plantedFeet ? this.feetTravel(m, t) : null;
     const stepped = feetTravel !== null && feetTravel > r.plantedFeet;
-    if (dur >= r.minRepMs && m.peakP >= r.partial && !stepped) {
+    if (forceUncertain !== undefined || (dur >= r.minRepMs && m.peakP >= r.partial && !stepped)) {
       const refined = this.refinePeak(m);
       const peakV = refined ? refined.peak : m.peakV;
       const peakP = refined ? refined.progress : m.peakP;
@@ -1351,7 +1365,7 @@ export class ExerciseTracker {
         : undefined;
       if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
       const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
-      const uncertainReason = noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : null;
+      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
