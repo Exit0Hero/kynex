@@ -142,8 +142,10 @@ similarity is a continuity signal, not identity verification. It is not clinical
 **Identity-continuity limitation (explicit):** re-acquisition establishes *spatial and body-size continuity only*. Nothing
 in this layer recognises a person. Any person of similar build who is alone in view after a loss can be re-acquired
 after the 1 s wait. A person who walks onto the patient's last spot can be taken over by the quick continuity paths,
-as before this work. RQ18 limits the consequence: nothing is counted from a re-acquired person until a fresh readiness
-confirmation. It cannot prevent a different person's later movements from being counted after they get ready.
+as before this work. RQ18 limits the consequence ONLY on the re-acquisition path: nothing is counted from a re-acquired
+person until a fresh readiness confirmation. Takeovers through the quick paths (in-gate continuity, the 3-frame
+recovery) get no fresh readiness (QA round 3, case X4). In no case can a different person's later movements be
+prevented from counting once they are in the start position.
 
 **RQ18 (added before integration, owner requirement): fresh readiness after re-acquisition.**
 - Mechanism: the web layer marks the first frame delivered after a `reacquired` decision (`PoseFrame.reacquired`). The
@@ -161,16 +163,19 @@ confirmation. It cannot prevent a different person's later movements from being 
 - 1,553 windows over 20 recordings (4 had no full-body frames).
 - Windows outside the range: 0 % at 0.75–1.33, also 0 % at 0.80–1.25 and 0.70–1.43. Observed ratios were 0.80–1.23,
   lowest in the forward lunge, glute bridge (lying) and shoulder flexion.
-- Covered: changes in distance within a set, side-on and lying exercises, and occlusion of the far side.
+- Scope (QA round 4): each window is compared with the 90 frames just before it in one continuous session. This shows
+  within-session stability only: not a re-acquisition after a real move to a new place or position, or after a gap.
+  The windows are autocorrelated, from one person and one device. Side-on and lying exercises are included; far-side
+  occlusion was never exercised (see next point).
 - MediaPipe gave visibility >= 0.2 to all four torso points in every frame, side-on and lying included. So the far side's
   3D position is often the model's estimate, and "partial dims" never occurred on the phone.
-- False rejection: none observed for this person.
+- Supportable claim: no false rejection was observed for this person within sessions.
 - False acceptance of a different person: cannot be measured with one participant. In simulation, a 0.6x or 1.6x body is
   refused, and a 1.0x body is accepted (by design).
 
 **First-lock limitation (investigation only, nothing implemented):**
 - A mirror, TV, poster or second person in view at session start blocks the first lock, which needs exactly one
-  candidate. 805da15 retest: withheld for 2+ people 1.8 s (squat), 5 s (calf raise), 7 s (glute bridge).
+  candidate. 805da15 retest: withheld for 2+ people 1.8 s (squat; 2 s in the rounded table of the root-cause report), 5 s (calf raise), 7 s (glute bridge).
 - The infrastructure that could choose the intended person without weakening the multi-person safeguard is the
   existing placement step: the patient must be inside the placement box and in the exercise's start position for
   PLACE_IN_MS. A poster or TV image would rarely satisfy both. A static figure that never moves is a second, weaker
@@ -180,3 +185,20 @@ confirmation. It cannot prevent a different person's later movements from being 
 
 **Process note (restated for the owner):** the RQ criteria, the tests and the implementation were committed *together*
 (dd8a2f6), not frozen in Git first. QA was asked to judge the five test-geometry corrections (RQ4, RQ5, RQ6, RQ8, RQ13).
+
+## Independent QA round 4 (candidate 43dbef5): PASS, with disclosures
+
+- RQ18, the 288 replays (byte-identical to 8086f76), the out-of-box refactor (behaviour-identical) and hold handling:
+  PASS. The flag reaches the tracker and cannot leak onto later frames.
+- Test-geometry corrections: no correction weakened a safety ("never delivered") requirement.
+  - RQ4 and RQ5 were strengthened: they now exercise re-acquisition rather than the existing recovery.
+  - RQ6, RQ8 and RQ13 narrowed the availability part to "second source apart from the patient", consistent with the
+    frozen subject-selection criterion.
+  - With a source overlapping the patient, availability is a measured limit, not a pass: 77 % (ghosts) and 51 %
+    (reflection beside the patient), in simulation. RQ8b tests the reflection only; there is no ghost-overlap test.
+- The original geometries were never committed, so QA judged the corrections from this document and the final tests.
+- The owner accepted the approach on 13 Dec. These disclosures are recorded as remaining limitations:
+  1. Overlapping-source availability of 51–77 %.
+  2. RQ18 does not cover quick-path takeovers.
+  3. The 2 s distractor expiry.
+  4. The body-size evidence is within-session and from one person.
