@@ -1,5 +1,6 @@
 import { useStartAgain, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
+import { replayIntro } from "../../lib/prefs.ts";
 import { Flow, FlowFoot } from "../../components/next/Flow.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { HOME_PICTURE } from "../../lib/pictures.ts";
@@ -59,6 +60,7 @@ export function WelcomeBack({ me, onHome }: { me: Me; onHome: () => void }) {
     // The exercise videos are kept on this phone, not on the server, so they are cleared here.
     await clearVideos();
     answered();
+    replayIntro(true);
     window.location.assign("/");
   }
 

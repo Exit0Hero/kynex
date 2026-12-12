@@ -8,7 +8,7 @@ import { NIco } from "./NIco.tsx";
  * The first screens a person sees (next look, version 3.3): the welcome, then three short pages on what they
  * get: the service, the camera, Kynex AI. Then sign-in by mobile number.
  */
-export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; onClinic: () => void }) {
+export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** Not given to someone already signed in: the sign-in and clinic choices are left out. */ onClinic?: () => void }) {
   const [lang] = useLang();
   const en = lang === "en";
   const [slide, setSlide] = useState<number | null>(null);
@@ -31,19 +31,23 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; onCli
           <button type="button" className="nx-pb" onClick={() => setSlide(0)}>
             {en ? "Let us begin" : "आइए शुरू करें"}
           </button>
-          <button type="button" className="nx-txtb" onClick={onStart}>
-            {en ? "Already have an account? Sign in" : "पहले से खाता है? साइन इन करें"}
-          </button>
-          <button type="button" className="nx-g flex w-full items-center gap-3 p-4 text-left" onClick={onClinic}>
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[rgba(244,128,32,.12)] text-[#b3540d]">
-              <NIco name="home" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">{en ? "Coming from a QI Spine clinic?" : "QI Spine क्लिनिक से आ रहे हैं?"}</span>
-              <span className="block text-sm text-ink-soft">{en ? "Sign in with the code your clinic sent you" : "क्लिनिक के भेजे कोड से साइन इन करें"}</span>
-            </span>
-            <NIco name="chev" />
-          </button>
+          {onClinic && (
+            <>
+              <button type="button" className="nx-txtb" onClick={onStart}>
+                {en ? "Already have an account? Sign in" : "पहले से खाता है? साइन इन करें"}
+              </button>
+              <button type="button" className="nx-g flex w-full items-center gap-3 p-4 text-left" onClick={onClinic}>
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[rgba(244,128,32,.12)] text-[#b3540d]">
+                  <NIco name="home" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold">{en ? "Coming from a QI Spine clinic?" : "QI Spine क्लिनिक से आ रहे हैं?"}</span>
+                  <span className="block text-sm text-ink-soft">{en ? "Sign in with the code your clinic sent you" : "क्लिनिक के भेजे कोड से साइन इन करें"}</span>
+                </span>
+                <NIco name="chev" />
+              </button>
+            </>
+          )}
         </FlowFoot>
       </Flow>
     );

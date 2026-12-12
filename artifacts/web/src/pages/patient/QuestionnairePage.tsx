@@ -23,6 +23,7 @@ import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { failed, ok } from "../../lib/api.ts";
 import { ageFromBirth } from "../../lib/goals.ts";
 import { useLang } from "../../lib/lang.ts";
+import { replayIntro } from "../../lib/prefs.ts";
 import { clearVideos } from "../../lib/videos.ts";
 import { askBrowser, savePermission } from "../../lib/permissions.ts";
 
@@ -159,14 +160,16 @@ export function QuestionnairePage({ me }: { me: Me }) {
 
   if (stage === "preparing") return <Preparing en={en} done={!!state.done} onReady={() => setStage("ready")} />;
   if (stage === "ready" || state.done) {
+    const leave = (to: string) => {
+      void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      navigate(to);
+    };
     return (
       <Ready
         en={en}
         name={firstName}
-        onGo={() => {
-          void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-          navigate("/");
-        }}
+        onGift={() => leave("/learn/diaphragmatic-breathing")}
+        onGo={() => leave("/")}
       />
     );
   }
@@ -576,7 +579,7 @@ function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady:
   );
 }
 
-function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void }) {
+function Ready({ en, name, onGo, onGift }: { en: boolean; name: string; onGo: () => void; onGift: () => void }) {
   const rows = [
     { icon: "user", t: en ? "Your own physio" : "आपके अपने फ़िज़ियो", d: en ? "Sets your plan and changes it as you improve" : "योजना बनाते और सुधार के साथ बदलते हैं" },
     { icon: "cam", t: en ? "Camera-guided sessions" : "कैमरे के साथ सेशन", d: en ? "Counts and corrects, on your phone" : "आपके फ़ोन पर गिनती और सुधार" },
@@ -610,6 +613,16 @@ function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void
             </div>
           ))}
         </div>
+        <button type="button" className="nx-g nx-gift" onClick={onGift}>
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[rgba(244,128,32,.12)] text-[#b3540d]">
+            <NIco name="gift" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b>{en ? "You read to the end. A small gift." : "आपने आख़िर तक पढ़ा। एक छोटा तोहफ़ा।"}</b>
+            <small>{en ? "A short breathing exercise for tonight." : "आज रात के लिए साँस का एक छोटा व्यायाम।"}</small>
+          </span>
+          <NIco name="chev" />
+        </button>
       </div>
       <FlowFoot>
         <button type="button" className="nx-pb" onClick={onGo}>
@@ -648,7 +661,7 @@ function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: boolean;
 function StopScreen({ kind, me }: { kind: string; me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
-  const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => window.location.assign("/")) } });
+  const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => (replayIntro(true), window.location.assign("/"))) } });
   const call = kind === "call_112";
   const title = call ? (en ? "Call 112 now" : "अभी 112 पर कॉल करें") : en ? "Please call your clinic" : "कृपया अपने क्लिनिक को कॉल करें";
   const explain = call

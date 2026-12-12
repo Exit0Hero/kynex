@@ -29,6 +29,8 @@ import { applyLook } from "./lib/look.ts";
 import { Aura } from "./components/next/Aura.tsx";
 import { AssistantProvider } from "./components/next/Assistant.tsx";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
+import { WelcomeIntro } from "./components/next/Welcome.tsx";
+import { introDue, replayIntro } from "./lib/prefs.ts";
 import { shouldAsk, WelcomeBack } from "./pages/onboarding/WelcomeBack.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
@@ -90,6 +92,16 @@ function Screens() {
   // Kynex AI sits above every patient page, so its microphone stays on while the patient moves around.
   const withVoice = (page: ReactNode) => (patient ? <AssistantProvider me={user}>{page}</AssistantProvider> : <>{page}</>);
   // Signup steps for patients: consent, then the profile, then their home page.
+  if (patient && !user.onboarding.consented && introDue()) {
+    return (
+      <WelcomeIntro
+        onStart={() => {
+          replayIntro(false);
+          redraw((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage me={user} />;
   // Test app: someone signing in again with a finished assessment chooses Home or a fresh start first.

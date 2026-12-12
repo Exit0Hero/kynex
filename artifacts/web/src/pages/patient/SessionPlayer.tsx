@@ -20,6 +20,7 @@ import {
 import { findExercise, getExercise, getVideoExercise } from "@kynex/motion";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { ExtremePainSheet } from "../PatientHome.tsx";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
 import { FourThings } from "../../components/next/FourThings.tsx";
@@ -220,6 +221,7 @@ function Player({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [alarm, setAlarm] = useState(false);
   // For the recap: pain at the check-in, each exercise's left / right results, and the session's figures.
   const [painBefore, setPainBefore] = useState<number | null>(null);
   const [recap, setRecap] = useState<RecapRow[]>([]);
@@ -412,7 +414,13 @@ function Player({
         <TopBar
           left={<RoundLink label={en ? "Save and go Home" : "सेव करके होम"} icon="home" disabled={busy} onClick={() => saveResult(step.index, step.out, "home")} />}
           caption={en ? `${offset + step.index + 1} of ${total}` : `${offset + step.index + 1} / ${total}`}
+          right={
+            <button type="button" aria-label={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"} onClick={() => setAlarm(true)} className="nx-rb nx-g !text-[#d64545]">
+              <NIco name="alert" />
+            </button>
+          }
         />
+        {alarm && <ExtremePainSheet en={en} name={name} onClose={() => setAlarm(false)} />}
         <div className="flex flex-1 flex-col items-center pt-2 text-center">
           <DoneRing done={!stopped || t.counted > 0} />
           <h1 className="nx-h2 mt-4">{stopped ? (en ? "Exercise stopped" : "व्यायाम रोका गया") : en ? "Exercise complete" : "व्यायाम पूरा"}</h1>
@@ -854,12 +862,12 @@ function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNod
   );
 }
 
-function TopBar({ left, caption }: { left: ReactNode; caption: string }) {
+function TopBar({ left, caption, right }: { left: ReactNode; caption: string; right?: ReactNode }) {
   return (
     <div className="flex min-h-[46px] items-center gap-2.5">
       {left}
       <p className="flex-1 text-center text-[13px] uppercase tracking-[.08em] text-ink-soft">{caption}</p>
-      <span className="w-[46px]" />
+      {right ?? <span className="w-[46px]" />}
     </div>
   );
 }

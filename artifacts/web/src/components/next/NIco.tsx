@@ -3,6 +3,12 @@
  * Kept apart from the older icon set so the doctor and admin screens do not change.
  */
 const PATHS = {
+  gift: (
+    <>
+      <path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20" />
+      <path d="M12 7.5C10 3 6.5 4 7.5 6s4.5 1.500 4.500 1.500S15.500 8 16.500 6 14 3 12 7.500z" />
+    </>
+  ),
   flame: <path d="M12 3.500c1 4 5.500 5 5.500 10a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2.500-4.500 0 2 1 3 2 3 1.500-2 0-5 1-8.500z" />,
   target: (
     <>

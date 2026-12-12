@@ -30,3 +30,20 @@ export function setLargeText(on: boolean): void {
   write(TEXT, on ? "large" : "normal");
   applyTextSize(on);
 }
+
+/** Test app: after "Restart assessment" the welcome screens play again, so the whole start can be seen. */
+export function replayIntro(on: boolean): void {
+  try {
+    if (on) sessionStorage.setItem("kynex-intro", "1");
+    else sessionStorage.removeItem("kynex-intro");
+  } catch {
+    /* private mode: the intro is simply not replayed */
+  }
+}
+export function introDue(): boolean {
+  try {
+    return sessionStorage.getItem("kynex-intro") === "1";
+  } catch {
+    return false;
+  }
+}

@@ -21,7 +21,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { NIco, type NIcoName } from "../../components/next/NIco.tsx";
 import { ExtremePainSheet, PhysioSheet, Sheet } from "../PatientHome.tsx";
-import { greetOn, largeText, setGreet, setLargeText } from "../../lib/prefs.ts";
+import { greetOn, largeText, setGreet, setLargeText, replayIntro } from "../../lib/prefs.ts";
 import { saveSoundSettings, soundSettings } from "../../lib/sounds.ts";
 import { Avatar, Ico, Ring, type IconName } from "../../components/icons.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
@@ -676,7 +676,7 @@ export function AccountPage({ me }: { me: Me }) {
 
 /** Test accounts only: wipe the journey and go back to the first sign-up step. */
 function StartAgainCard({ en }: { en: boolean }) {
-  const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => window.location.assign("/")) } });
+  const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => (replayIntro(true), window.location.assign("/"))) } });
   return (
     <section className="flex flex-col gap-2 rounded-3xl border border-dashed border-field p-4">
       <p className="text-[15px] font-semibold">{en ? "Test account" : "टेस्ट खाता"}</p>

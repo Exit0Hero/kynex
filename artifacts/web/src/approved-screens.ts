@@ -1,0 +1,68 @@
+/**
+ * Every approved screen of the patient app (next look, version 3.3, D-082, and the changes of 12 Dec, D-098),
+ * and where it lives. The project head, 12 Dec 2026: "With every update, I need to make sure that all the screens
+ * are there." approved-screens.test.ts, part of `pnpm check`, fails when one of them disappears.
+ *
+ * Removing or replacing a screen needs the project head's yes first; then change this list with it.
+ * The voice screens (D-085, D-097) are checked in lib/assistant/approved.test.ts.
+ *
+ * `in` names files (from src/) and, for each, things that must still be in them: the words on the screen, or the
+ * line that puts the screen in the app.
+ */
+export interface ApprovedScreen {
+  screen: string;
+  in: Record<string, string[]>;
+}
+
+export const APPROVED_SCREENS: ApprovedScreen[] = [
+  // Start-up
+  { screen: "Welcome", in: { "components/next/Welcome.tsx": ["Let us begin", "Coming from a QI Spine clinic?"], "pages/SignIn.tsx": ["<WelcomeIntro"] } },
+  { screen: "What you get: your physio", in: { "components/next/Welcome.tsx": ["Your own physio, with you every day"] } },
+  { screen: "What you get: the camera", in: { "components/next/Welcome.tsx": ["The camera counts and corrects"] } },
+  { screen: "What you get: Kynex AI", in: { "components/next/Welcome.tsx": ["Just talk to Kynex AI"] } },
+  { screen: "Start-up again after a restart (test app)", in: { "App.tsx": ["introDue()", "<WelcomeIntro"], "pages/onboarding/WelcomeBack.tsx": ["replayIntro(true)"] } },
+
+  // Sign-up questions
+  { screen: "About you: gender", in: { "components/questionnaire/QuestionInput.tsx": ['options.includes("Male")', "nx-tiles"] } },
+  { screen: "Age, height and weight", in: { "pages/patient/QuestionnairePage.tsx": ["<BodyPage", "Your age, height and weight", "<Ruler"] } },
+  { screen: "The QI Spine way", in: { "pages/patient/QuestionnairePage.tsx": ['info: "way"', "With QI Spine and Kynex"] } },
+  { screen: "Where it hurts (body picture)", in: { "components/questionnaire/QuestionInput.tsx": ['type === "Body map"', "<BodyFigure"] } },
+  { screen: "You are not alone", in: { "pages/patient/QuestionnairePage.tsx": ['info: "stats"', "You are not alone"] } },
+  { screen: "Do not lose heart", in: { "pages/patient/QuestionnairePage.tsx": ['info: "tried"', "You have already tried. That takes effort."] } },
+  { screen: "Summary for the physio", in: { "pages/patient/QuestionnairePage.tsx": ["This is what your physio will see"] } },
+  { screen: "Daily reminder", in: { "pages/patient/QuestionnairePage.tsx": ["<Reminders", "A gentle reminder each day?"] } },
+  { screen: "Preparing your Kynex", in: { "pages/patient/QuestionnairePage.tsx": ["<Preparing", "Preparing your Kynex"] } },
+  { screen: "Thank you for trusting us, with the small gift", in: { "pages/patient/QuestionnairePage.tsx": ["<Ready", "Thank you for trusting us", "A small gift"] } },
+
+  // Home
+  { screen: "Home: plan week, today's session, pain level", in: { "pages/PatientHome.tsx": ["Your recovery plan", "Start session", "Your pain level"] } },
+  { screen: "Home: after the session", in: { "pages/PatientHome.tsx": ["See result", "book a session with your physio"] } },
+  { screen: "Talk to your physio", in: { "pages/PatientHome.tsx": ["<PhysioSheet", "How would you like to reach your physio?"] } },
+  { screen: "Pick a day, pick a time, Booked", in: { "pages/PatientHome.tsx": ["<QuickBook"], "components/next/QuickBook.tsx": ["Which day suits you?", "What time suits you?", "Booked"] } },
+  { screen: "Report extreme pain, and Sent", in: { "pages/PatientHome.tsx": ["<ExtremePainSheet", "Shall I send this alert to your physio now?", "Sent to your physio"] } },
+
+  // The session
+  { screen: "Session start: pain, four small things, exercises", in: { "pages/patient/SessionPlayer.tsx": ["How is your pain right now?", "<FourThings"], "components/next/FourThings.tsx": ["Good light", "Wipe the lens", "Phone on the floor", "Face the phone"] } },
+  { screen: "Lining up the phone (level)", in: { "components/ExerciseRun.tsx": ["useLevel(", "nx-lvl", "nx-fog", "Lean the phone back a little"] } },
+  { screen: "Lined up", in: { "components/ExerciseRun.tsx": ["Perfect. Stay there."] } },
+  { screen: "Counting on the camera", in: { "components/ExerciseRun.tsx": ["nx-cnt", "object-contain", "drawHighlight("] } },
+  { screen: "Going wrong: card and red part", in: { "components/ExerciseRun.tsx": ["nx-wrong", "snapHighlight("] } },
+  { screen: "Rest", in: { "components/ExerciseRun.tsx": ["nx-restbar", "set by your physio"] } },
+  { screen: "Video exercise", in: { "components/ExerciseRun.tsx": ["<VideoStage"], "components/next/VideoStage.tsx": ["nx-swap", "nx-restbar"] } },
+  { screen: "Exercise complete", in: { "pages/patient/SessionPlayer.tsx": ["Exercise complete", "How did it feel?", "Up next", "<ExtremePainSheet"] } },
+  { screen: "Session complete", in: { "pages/patient/SessionPlayer.tsx": ["Session complete", "How is your pain now?"] } },
+
+  // The rest of the app
+  { screen: "Progress", in: { "App.tsx": ["<ProgressPage"], "pages/patient/V2Screens.tsx": ["Pain before each session", "Recovery body", "Session reports"] } },
+  { screen: "Care, with Learn inside", in: { "App.tsx": ["<CarePage"], "pages/patient/V2Screens.tsx": ["Report a symptom", "Urgent help", "How Kynex works"] } },
+  { screen: "Kin", in: { "App.tsx": ["<KinPage"], "pages/patient/V2Screens.tsx": ["Your family, with you in your recovery", "Add a family member"] } },
+  { screen: "Account", in: { "App.tsx": ["<AccountPage"], "pages/patient/V2Screens.tsx": ["Larger text", "Kynex AI greets me", "Privacy and consent", "My answers"] } },
+];
+
+/** Drawn in the approved design and not in the app yet, so that nobody takes them as done. */
+export const NOT_BUILT: { screen: string; why: string }[] = [
+  { screen: "\"Tell me, in your own words\", Listening, What Kynex understood", why: "Waiting for the project head to decide on the sign-up questions." },
+  { screen: "The design's other tap questions (how far it travels, time to settle, morning stiffness and more)", why: "The published question list is shorter; the project head decides which questions are asked." },
+  { screen: "A family member's page, and cheers and video messages from family", why: "Family cannot be added yet: the server has no family accounts." },
+  { screen: "Dark look", why: "Not approved." },
+];

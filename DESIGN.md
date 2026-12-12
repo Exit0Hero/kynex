@@ -104,6 +104,10 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 - Pain is "No pain / Moderate / Extreme".
 - Emergencies: "call 112".
 
+## Screens that must stay
+
+Every approved screen is listed in [artifacts/web/src/approved-screens.ts](artifacts/web/src/approved-screens.ts), with what is drawn but not built yet. `pnpm check` fails when one disappears. Removing or replacing a screen needs the project head's yes first.
+
 ## Not yet in this design
 
 - Doctor and admin screens still wear the earlier look. Draw them, phone and computer, before changing them.

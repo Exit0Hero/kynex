@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { OfferCard } from "../components/Booking.tsx";
 import { PlanSheet } from "../components/PlanSheet.tsx";
+import { QuickBook } from "../components/next/QuickBook.tsx";
 import type { KynexPrompt } from "../components/next/KynexAI.tsx";
 import { NIco } from "../components/next/NIco.tsx";
 import { Shell } from "../components/Shell.tsx";
@@ -311,21 +312,30 @@ function CloseX({ onClose, en }: { onClose: () => void; en: boolean }) {
   );
 }
 
-/** "Talk to your physio": chat, video call or clinic visit. Each opens the app's own page for it. */
+/** "Talk to your physio": chat, video call or clinic visit. Chat opens the chat; a call or a visit is booked right here, as drawn. */
 export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
   const [, navigate] = useLocation();
+  const [booking, setBooking] = useState<"video" | "clinic" | null>(null);
   const opts = [
-    { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", href: "/care/chat" },
-    { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", href: "/visits" },
-    { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", href: "/visits" },
+    { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", mode: null },
+    { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "video" },
+    { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" },
   ] as const;
+  if (booking) {
+    return (
+      <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
+        <CloseX onClose={onClose} en={en} />
+        <QuickBook mode={booking} en={en} onDone={onClose} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
       <CloseX onClose={onClose} en={en} />
       <h3 className="pr-10">{en ? "How would you like to reach your physio?" : "आप अपने फ़िज़ियो से कैसे बात करना चाहेंगे?"}</h3>
       <div className="mt-4">
         {opts.map((o) => (
-          <button key={o.t} type="button" className="nx-opt" onClick={() => navigate(o.href)}>
+          <button key={o.t} type="button" className="nx-opt" onClick={() => (o.mode ? setBooking(o.mode) : navigate("/care/chat"))}>
             <span className="nx-tn">
               <NIco name={o.icon} />
             </span>

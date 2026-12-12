@@ -690,6 +690,16 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : phone.state === "waiting"
           ? lang === "en" ? "Checking the phone…" : "फ़ोन जाँच रहे हैं…"
           : lang === "en" ? "Hold it there…" : "वहीं रखिए…";
+  // "Perfect. Stay there." for a moment the first time the person and the phone are right.
+  const [justReady, setJustReady] = useState(false);
+  const wasReady = useRef(false);
+  useEffect(() => {
+    if (!ready || wasReady.current) return;
+    wasReady.current = true;
+    setJustReady(true);
+    const id = setTimeout(() => setJustReady(false), 2500);
+    return () => clearTimeout(id);
+  }, [ready]);
   // One short line under the bar while lining up.
   const liningUp = running && phase === "live" && !level.moved && !ready;
   const metres = framing === "upper" ? 2 : 3;
@@ -744,6 +754,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           <p className="nx-shint" role="status">
             {hint}
             {lightHint && <span className="mt-1 block text-[15px] font-medium text-white/85">{lightHint}</span>}
+          </p>
+        ) : justReady && count === 0 ? (
+          <p className="nx-shint" role="status">
+            {lang === "en" ? "Perfect. Stay there." : "बहुत बढ़िया। वहीं रहिए।"}
           </p>
         ) : (
           running &&
