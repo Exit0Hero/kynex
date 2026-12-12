@@ -156,7 +156,7 @@ access is scoped to the clinic's own list.
 
 ## Tables
 
-New in migration `0010_ai_cognitive_care.sql` (idempotent), schema in
+New in migration `0012_ai_cognitive_care.sql` (renumbered from 0010 during consolidation) (idempotent), schema in
 `lib/db/src/schema/ai.ts`:
 
 `ai_conversations`, `ai_messages`, `ai_memories`, `ai_escalations`,
