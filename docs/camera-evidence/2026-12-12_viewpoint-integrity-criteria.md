@@ -45,10 +45,26 @@ movement at genuinely wrong angles. The existing debounce remains the hysteresis
 - VP1-VP10: 9 of 9 tests pass (base 249d466 failed VP2 and VP3). Experimental suite 895/895.
 - Implementation detail: an unverified attempt is recorded only if the movement seen had reached partial range (0.5,
   the engine's existing partial threshold); smaller starts are dropped as the gap rule always did.
-- VP11: 63 of 288 replays differ. All are this rule: 116 full and 78 partial records become 223 "camera angle lost"
-  unverified attempts; no rep added, no other reason changed (D:/dev/tmp/ident2.mts, d2-base.json vs d2-view.json).
-  These replays feed every exercise definition with the 11 Dec phone runs, so front exercises see a side-on person and
-  wrong-view periods are frequent.
+- VP11 (corrected after independent QA): 63 of 288 replays differ in events/result (68 including per-frame snapshots).
+  194 base records (116 full, 78 partial) disappear: 189 become "camera angle lost" unverified attempts and 5 partials
+  are dropped because the movement seen before the loss was below partial range (the rule records an attempt only from
+  partial range). 34 further unverified attempts were previously dropped silently. Total 223 unverified. No counted record
+  added; no other reason changed.
+- Classification of the 194 (QA): all are cross-exercise replay artefacts (the 288 replays apply every definition to
+  the 11 Dec runs, which were squat, calf raise, forward lunge and single-leg stance); 0 on a run's own exercise, so 0
+  correctly rejected, 0 wrongly rejected, 0 insufficient evidence in this set. Same-exercise evidence exists only for the
+  internet lunge video 63765016: 4 records correctly rejected (peak seen, return unseen 1.9-5.1 s), 1 borderline
+  (exactly 1.0 s unseen); the video has no labels.
 - Real 12 Dec phone runs (each against its own exercise): 0 of 15 differ. Internet lunge video 63765016:
   full/partial/unverified 4/4/0 -> 0/3/5.
 - VP12: lib/motion diff vs 249d466 empty.
+
+## Known limitation: unseen periods under 1 s (documented, no new threshold)
+- A wrong-view period shorter than 1 s can hide part of a rep that is still counted. Synthetic: about 0.67 s unseen
+  centred on the top still counts a full rep, with the peak under-measured (142 vs true 160 deg) and the hold shortened.
+- A counted rep is always built from observed samples: the top cannot be invented, but the hold and return can be
+  partly unseen.
+- Frequency: 11 Dec replays, 12 of 640 counted reps contain a 0.35-1.0 s unseen interval, all cross-exercise; 0 of 68
+  own-exercise reps. Real own-exercise sources (15 phone runs of 12 Dec + 13 internet videos, 178 reps): 0.
+- Adversarial QA: 520 loss start/duration cases, exactly one record each, no duplicates; reps completed before a loss
+  always count once. VP8 tests the debounce only (its flicker never reaches a view event).
