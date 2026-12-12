@@ -4,6 +4,7 @@ const fmt = (v: number) => (Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 1
 const unitText = (u: string) => (u === "deg" || u === "°" ? "°" : u ? ` ${u}` : "");
 
 export function targetSourceText(t: T): string {
+  if (!t.source && t.goalReason) return `No movement target: ${t.goalReason}.`;
   if (!t.source) return "Target source unknown (recorded before 12 Dec 2026).";
   const engine = t.engine === "experimental" ? "experimental engine" : "original engine";
   const goal = t.goal === null ? `No movement target${t.goalReason ? ` (${t.goalReason})` : ""}` : `Target ${fmt(t.goal)}${unitText(t.unit)}`;

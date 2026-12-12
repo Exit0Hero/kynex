@@ -37,7 +37,7 @@ const FEEDBACK_WORDS: Record<string, string> = {
 import { patientFor } from "../care/access.ts";
 import { plannedOn, RED_FLAG_WORDS } from "../care/insights.ts";
 import { loadPlan } from "../care/plans.ts";
-import { countedTarget } from "../care/counted-target.ts";
+import { targetForResult } from "../care/counted-target.ts";
 import { isTestAccount } from "../auth/reset-journey.ts";
 import { sessionReport, sessionRows } from "../care/reports.ts";
 import { clock, describeDay, today } from "../care/time.ts";
@@ -159,9 +159,11 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
   }
   // Prescription integrity R1/R2/R5/R6/R10: record the target the counting engine actually used. The experimental engine
   // is only ever offered to test accounts, so a claim of it from anyone else is refused rather than recorded.
-  const engine = input.capture?.engine ?? "original";
+  // QA D1: only a camera result names the engine that counted. Tap-counted results and app builds that do not report an
+  // engine get no movement target (R6): never an engine, target or tolerance that did not count them.
+  const engine = input.mode === "camera" ? (input.capture?.engine ?? null) : null;
   if (engine === "experimental" && !isTestAccount(req.user!.mobile)) return void res.status(400).json({ error: "The exercise results couldn't be read." });
-  const counted = countedTarget(input.exerciseSlug, engine, item?.rangeLevel ?? "standard");
+  const counted = targetForResult(input.mode, engine, input.exerciseSlug, item?.rangeLevel ?? "standard");
   const target: ExerciseTarget = {
     sets: item?.sets ?? def.dose.sets,
     reps: def.kind === "reps" ? (item?.reps ?? def.dose.reps ?? null) : null,
@@ -171,7 +173,7 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
     goal: counted.goal,
     unit: counted.unit ?? def.metric.unit,
     engine,
-    engineVersion: input.capture?.engineVersion ?? null,
+    engineVersion: engine ? (input.capture?.engineVersion ?? null) : null,
     rangeLevel: counted.rangeLevel,
     rangeApplied: counted.rangeApplied,
     tolerance: counted.tolerance,

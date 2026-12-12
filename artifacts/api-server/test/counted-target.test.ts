@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EXERCISES as ORIGINAL, ExerciseTracker as OriginalTracker } from "@kynex/motion";
 import { ExerciseTracker as ExperimentalTracker, getExercise as experimentalExercise } from "@kynex/motion-experimental";
-import { countedTarget, type RangeLevel } from "../src/care/counted-target.ts";
+import { countedTarget, targetForResult, type RangeLevel } from "../src/care/counted-target.ts";
 
 const RANGES: RangeLevel[] = ["reduced", "standard", "advanced"];
 const close = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) < 1e-9);
@@ -50,4 +50,13 @@ test("R6: no substitution when the engine has no such exercise", () => {
 
 test("R2: the source is always the engine's built-in value", () => {
   for (const e of ["original", "experimental"] as const) assert.equal(countedTarget("squat", e).source, "engine-built-in");
+});
+
+test("QA D1: tap-counted and engine-less results claim no engine, target or tolerance", () => {
+  for (const [mode, engine] of [["manual", null], ["manual", "original"], ["camera", null]] as const) {
+    const t = targetForResult(mode, engine, "calf-raise", "standard");
+    assert.deepEqual([t.engine, t.goal, t.rest, t.tolerance, t.source, t.rangeApplied], [null, null, null, null, null, null]);
+    assert.ok(t.goalReason);
+  }
+  assert.equal(targetForResult("camera", "experimental", "calf-raise", "standard").goal, 3.5);
 });

@@ -15,11 +15,11 @@ export interface CountedTarget {
   rest: number | null;
   goal: number | null;
   unit: string | null;
-  engine: EngineName;
+  engine: EngineName | null;
   rangeLevel: RangeLevel;
-  rangeApplied: boolean;
+  rangeApplied: boolean | null;
   tolerance: number | null;
-  source: "engine-built-in";
+  source: "engine-built-in" | null;
   goalReason: string | null;
 }
 
@@ -40,4 +40,13 @@ export function countedTarget(slug: string, engine: EngineName, rangeLevel: Rang
   }
   if (def.hold && typeof def.hold.threshold === "number") return { ...base, rest: null, goal: def.hold.threshold, unit, rangeApplied: false, tolerance: null, goalReason: null };
   return { ...base, rest: null, goal: null, unit, rangeApplied: false, tolerance: null, goalReason: `the ${engine} engine defines no movement target for "${slug}"` };
+}
+
+/**
+ * QA D1 (R2/R6): the target saved for one result. Only a camera result that names its engine gets that engine's target;
+ * tap-counted results and app builds that report no engine get none, never an engine or tolerance that did not count them.
+ */
+export function targetForResult(mode: "camera" | "manual", engine: EngineName | null, slug: string, rangeLevel: RangeLevel): CountedTarget {
+  if (mode === "camera" && engine) return countedTarget(slug, engine, rangeLevel);
+  return { rest: null, goal: null, unit: null, engine: null, rangeLevel, rangeApplied: null, tolerance: null, source: null, goalReason: mode === "manual" ? "counted by tapping: no camera target" : "this app build did not report which engine counted" };
 }
