@@ -149,7 +149,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   cameraFrameScheduling: true,
   workerInference: true,
   captureTimestamps: false,
-  continuitySelection: false,
+  continuitySelection: true, // 13 Dec 2026 person re-acquisition (RQ6, RQ11-RQ13): keep the patient when another person is clearly apart
   repPeakRefinement: false,
   limbSwapGuard: false,
   jointJumpGuard: false,

@@ -13,6 +13,18 @@ export const MULTI_RECOVERY_MS = 2000;
 export const OVERLAP = 0.6;
 /** A runner-up whose continuity score is within this of the best makes the choice ambiguous: the frame is withheld. */
 export const AMBIGUITY_MARGIN = 0.35;
+/**
+ * Re-acquisition (13 Dec 2026, docs/camera-evidence/2026-12-13_person-reacquisition-criteria.md): a recovered person's
+ * distance-invariant body size (3D world shoulder width and torso length, median) must lie within this range of the
+ * patient's. Same-person 1 s medians in 24 phone recordings: 0.76-1.25. A gross plausibility check, not identity.
+ */
+export const PROFILE_MIN = 0.75;
+export const PROFILE_MAX = 1.33;
+const PROFILE_N = 90; // accepted frames kept for the patient's size profile
+const PROFILE_MIN_SAMPLES = 15;
+const MAX_DISTRACTORS = 6;
+type Dims = { sh: number; to: number };
+export type CandidateSummary = { x: number; y: number; scale: number; vis: number };
 
 export interface SubjectOptions {
   /**
@@ -35,14 +47,26 @@ export class SubjectContinuity {
   private readonly multiple: "withhold" | "continuity";
   /** Diagnostics: why the last multi-person frame was decided as it was. */
   lastDecision: "single" | "kept-continuous" | "ambiguous" | "overlap" | "none-continuous" | "acquire-multiple" | null = null;
+  /** Diagnostics: why the last select() delivered or withheld its frame (every call). */
+  lastReason: string | null = null;
+  /** Diagnostics: the last frame's candidates, image centre / torso scale / torso visibility only (2 decimals). */
+  lastCandidates: CandidateSummary[] = [];
+  /** Diagnostics: body-size ratios of the last re-acquisition or stale recovery (candidate / patient). */
+  lastRatios: { sh: number; to: number } | null = null;
+  private profile: Dims[] = [];
+  /** People seen while the patient was clearly kept (poster, TV, reflection, bystander): never acquired. */
+  private distractors: Anchor[] = [];
+  private reacq: { anchor: Anchor; since: number; n: number; dims: Dims[] } | null = null;
+  private recDims: Dims[] = [];
+  private lastAcceptedT: number | null = null;
 
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
   }
 
   /** Continuity of a candidate with the anchor: null when outside the gate, else a score (lower = more continuous). */
-  private continuity(prev: Anchor, next: Anchor): number | null {
-    if (next.t <= prev.t || Math.abs(next.aspect - prev.aspect) > .01) return null;
+  private continuity(prev: Anchor, next: Anchor, sameFrameOk = false): number | null {
+    if ((sameFrameOk ? next.t < prev.t : next.t <= prev.t) || Math.abs(next.aspect - prev.aspect) > .01) return null;
     const ratio = next.scale / prev.scale;
     const displacement = Math.hypot(next.x-prev.x,next.y-prev.y) / Math.max(prev.scale,next.scale);
     // Allow normal torso movement and foreshortening; never expand the spatial gate after loss.
@@ -65,31 +89,53 @@ export class SubjectContinuity {
       if (sep < OVERLAP) { this.lastDecision = "overlap"; return null; }
     }
     this.lastDecision = "kept-continuous";
+    for (const o of scored.slice(1)) this.learnDistractor(o.a!);
     return best.f;
   }
 
   select(frames: readonly PoseFrame[]): PoseFrame | null {
+    this.lastCandidates = frames.map((f) => this.summary(f));
+    this.lastRatios = null;
+    const r = this.selectContinuous(frames);
+    if (r) { this.reacq = null; this.accepted(r); return r; }
+    // Re-acquire only when nothing is continuous with the (stale) lock: never while the existing recovery is counting.
+    if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple")) {
+      const re = this.tryReacquire(frames);
+      if (re) { this.accepted(re); return re; }
+    } else if (this.lastReason !== "missing") this.reacq = null;
+    return null;
+  }
+
+  private selectContinuous(frames: readonly PoseFrame[]): PoseFrame | null {
     let frame: PoseFrame;
     if (frames.length === 1) { frame = frames[0]!; this.lastDecision = "single"; }
     else if (frames.length > 1 && this.multiple === "continuity" && this.canPickAmongMany(frames[0]!.t)) {
       const chosen = this.pick(frames);
-      if (!chosen) return this.reject();
+      if (!chosen) return this.reject("multiple");
       frame = chosen;
-    } else return this.reject();
+    } else return this.reject(frames.length ? "multiple" : "missing");
     const next = this.describe(frame);
-    if (!next) return this.reject();
+    if (!next) return this.reject("malformed");
     const prev = this.anchor;
-    if (!prev) { this.anchor = next; return frame; }
-    if (this.continuity(prev, next) === null) return this.reject();
+    if (!prev) { this.anchor = next; this.lastReason = "acquired"; return frame; }
+    if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
+    if (this.continuity(prev, next) === null) return this.reject("outside-gate");
     if (next.t-prev.t >= MAX_GAP_MS) this.interrupted = true;
     if (this.interrupted) {
       // Require three successive accepted observations before resuming measurement.
       this.recovery++;
       this.anchor = next;
-      if (this.recovery < 3) return null;
+      const d = this.dims(frame); if (d) this.recDims.push(d);
+      if (this.recovery < 3) { this.lastReason = "recovering"; return null; }
+      // After a gap of MAX_GAP_MS or more, the person resuming must also be plausibly the patient by body size.
+      if (this.lastAcceptedT !== null && next.t - this.lastAcceptedT >= MAX_GAP_MS && !this.plausible(this.recDims)) {
+        this.recovery = 2; this.recDims = this.recDims.slice(-PROFILE_N); this.lastReason = "size-mismatch"; return null;
+      }
       this.interrupted = false;
       this.recovery = 0;
-    } else this.anchor = next;
+      this.recDims = [];
+      this.lastReason = "recovered";
+    } else { this.anchor = next; this.lastReason = frames.length > 1 ? "kept-continuous" : "continuous"; }
     return frame;
   }
 
@@ -103,10 +149,88 @@ export class SubjectContinuity {
     return !this.interrupted || (Number.isFinite(t) && t - this.anchor.t < MULTI_RECOVERY_MS);
   }
 
-  private reject(): null {
+  private reject(reason = "rejected"): null {
     this.interrupted = this.anchor !== null;
     this.recovery = 0;
+    this.recDims = [];
+    this.lastReason = reason;
     return null;
+  }
+
+  /**
+   * Re-acquisition after a loss (RQ1-RQ13): ignoring known distractors, exactly one person must remain, be seen
+   * continuously (each frame within the continuity gate of the previous, gaps < MAX_GAP_MS) for >= MAX_GAP_MS and
+   * >= 3 frames, and be plausibly the patient by body size. Two or more unexplained people: withhold.
+   */
+  private tryReacquire(frames: readonly PoseFrame[]): PoseFrame | null {
+    const desc = frames.map((f) => ({ f, a: this.describe(f) }));
+    if (desc.some((d) => !d.a)) { this.reacq = null; this.lastReason = "reacq-malformed"; return null; }
+    const rest = desc.filter((d) => !this.isDistractor(d.a!));
+    if (rest.length !== 1) { if (rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
+    const { f } = rest[0]!; const a = rest[0]!.a!;
+    // Never decide around an overlapping person (the existing OVERLAP protection): a swap could have happened.
+    if (desc.some((o) => o.a !== a && Math.hypot(o.a!.x - a.x, o.a!.y - a.y) / Math.max(o.a!.scale, a.scale) < OVERLAP)) {
+      this.reacq = null; this.lastReason = "reacq-overlap"; return null;
+    }
+    const d = this.dims(f);
+    if (this.reacq && a.t - this.reacq.anchor.t < MAX_GAP_MS && this.continuity(this.reacq.anchor, a) !== null) {
+      this.reacq.anchor = a; this.reacq.n++; if (d) this.reacq.dims.push(d);
+    } else this.reacq = { anchor: a, since: a.t, n: 1, dims: d ? [d] : [] };
+    if (this.reacq.n < 3 || a.t - this.reacq.since < MAX_GAP_MS) { this.lastReason = "reacq-observing"; return null; }
+    if (!this.plausible(this.reacq.dims)) { this.lastReason = "reacq-size-mismatch"; return null; }
+    this.anchor = a; this.interrupted = false; this.recovery = 0; this.recDims = []; this.reacq = null;
+    this.lastReason = "reacquired";
+    return f;
+  }
+
+  private accepted(f: PoseFrame): void {
+    this.lastAcceptedT = f.t;
+    const d = this.dims(f);
+    if (d) { this.profile.push(d); if (this.profile.length > PROFILE_N) this.profile.shift(); }
+  }
+
+  /** Distance-invariant body size from the 3D world landmarks (metres), or null if not measurable. */
+  private dims(f: PoseFrame): Dims | null {
+    const w = f.world;
+    if ([11, 12, 23, 24].some((i) => !w[i] || !((w[i]!.visibility ?? 1) >= .2) || !Number.isFinite(w[i]!.x + w[i]!.y + w[i]!.z))) return null;
+    const d = (a: number, b: number) => Math.hypot(w[a]!.x - w[b]!.x, w[a]!.y - w[b]!.y, w[a]!.z - w[b]!.z);
+    const mx = (a: number, b: number, k: "x" | "y" | "z") => (w[a]![k] + w[b]![k]) / 2;
+    const to = Math.hypot(mx(11, 12, "x") - mx(23, 24, "x"), mx(11, 12, "y") - mx(23, 24, "y"), mx(11, 12, "z") - mx(23, 24, "z"));
+    const sh = d(11, 12);
+    return sh > 0 && to > 0 ? { sh, to } : null;
+  }
+
+  /** Body size plausibly the patient's; true when no profile exists yet (then it is like the first acquisition). */
+  private plausible(cand: Dims[]): boolean {
+    if (this.profile.length < PROFILE_MIN_SAMPLES) return true;
+    if (!cand.length) return false;
+    const med = (v: number[]) => [...v].sort((x, y) => x - y)[v.length >> 1]!;
+    const sh = med(cand.map((x) => x.sh)) / med(this.profile.map((x) => x.sh));
+    const to = med(cand.map((x) => x.to)) / med(this.profile.map((x) => x.to));
+    this.lastRatios = { sh: Math.round(sh * 100) / 100, to: Math.round(to * 100) / 100 };
+    return sh >= PROFILE_MIN && sh <= PROFILE_MAX && to >= PROFILE_MIN && to <= PROFILE_MAX;
+  }
+
+  private learnDistractor(a: Anchor): void {
+    const i = this.distractors.findIndex((d) => this.continuity(d, a, true) !== null);
+    if (i >= 0) this.distractors[i] = a; else { this.distractors.push(a); if (this.distractors.length > MAX_DISTRACTORS) this.distractors.shift(); }
+  }
+
+  /** A candidate that continues a known distractor better than it continues the patient's lock. Updates that distractor. */
+  private isDistractor(a: Anchor): boolean {
+    const sp = this.anchor ? this.continuity(this.anchor, a) : null;
+    let best = -1, bs = Infinity;
+    this.distractors.forEach((d, i) => { const s = this.continuity(d, a, true); if (s !== null && s < bs) { bs = s; best = i; } });
+    if (best < 0 || (sp !== null && sp <= bs)) return false;
+    this.distractors[best] = a;
+    return true;
+  }
+
+  private summary(f: PoseFrame): CandidateSummary {
+    const a = this.describe(f);
+    const v = [11, 12, 23, 24].map((i) => f.image[i]?.visibility ?? 0);
+    const r = (x: number) => Math.round(x * 100) / 100;
+    return a ? { x: r(a.x / (a.aspect || 1)), y: r(a.y), scale: r(a.scale), vis: r(v.reduce((s, x) => s + x, 0) / 4) } : { x: -1, y: -1, scale: 0, vis: r(v.reduce((s, x) => s + x, 0) / 4) };
   }
 
   private describe(f: PoseFrame): Anchor | null {

@@ -266,6 +266,8 @@ export function useCamera(
         let previousDisplay: Stamp | null = null;
         let previousMeasurement: Stamp | null = null;
         let lastSubjectState: string | null = null;
+        let lastSubjectReason: string | null = null;
+        let lastSubjectDiag = 0;
         const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
           if (!subject) {
             const first = candidates[0];
@@ -274,6 +276,12 @@ export function useCamera(
           const selected = subject.select(candidates);
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
+          // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso
+          // scale and torso visibility, and the decision reason; on every reason change and at least once a second.
+          if (diagOn && (subject.lastReason !== lastSubjectReason || performance.now() - lastSubjectDiag >= 1000)) {
+            diagEvent("subject", { n: candidates.length, reason: subject.lastReason, c: subject.lastCandidates, ...(subject.lastRatios ? { ratios: subject.lastRatios } : {}) });
+            lastSubjectReason = subject.lastReason; lastSubjectDiag = performance.now();
+          }
           lastSubjectState = state;
           return selected;
         };
