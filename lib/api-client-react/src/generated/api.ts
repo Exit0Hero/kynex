@@ -1712,6 +1712,41 @@ export interface ReviewRequest {
   note: string;
 }
 
+/**
+ * R2: engine that counted; absent on sessions saved before 12 Dec 2026.
+ * @nullable
+ */
+export type ExerciseTargetEngine = typeof ExerciseTargetEngine[keyof typeof ExerciseTargetEngine] | null;
+
+
+export const ExerciseTargetEngine = {
+  original: 'original',
+  experimental: 'experimental',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ExerciseTargetRangeLevel = typeof ExerciseTargetRangeLevel[keyof typeof ExerciseTargetRangeLevel] | null;
+
+
+export const ExerciseTargetRangeLevel = {
+  reduced: 'reduced',
+  standard: 'standard',
+  advanced: 'advanced',
+} as const;
+
+/**
+ * R2/R8: where goal came from; absent = unknown (recorded before the fix).
+ * @nullable
+ */
+export type ExerciseTargetSource = typeof ExerciseTargetSource[keyof typeof ExerciseTargetSource] | null;
+
+
+export const ExerciseTargetSource = {
+  'engine-built-in': 'engine-built-in',
+} as const;
+
 export interface ExerciseTarget {
   sets: number;
   /** @nullable */
@@ -1730,6 +1765,35 @@ export interface ExerciseTarget {
      */
   goal: number | null;
   unit: string;
+  /**
+     * R2: engine that counted; absent on sessions saved before 12 Dec 2026.
+     * @nullable
+     */
+  engine?: ExerciseTargetEngine;
+  /** @nullable */
+  engineVersion?: string | null;
+  /** @nullable */
+  rangeLevel?: ExerciseTargetRangeLevel;
+  /**
+     * R5: whether that engine applied the range level to goal.
+     * @nullable
+     */
+  rangeApplied?: boolean | null;
+  /**
+     * R2: a rep is target reached at tolerance x the movement to goal (0.85).
+     * @nullable
+     */
+  tolerance?: number | null;
+  /**
+     * R2/R8: where goal came from; absent = unknown (recorded before the fix).
+     * @nullable
+     */
+  source?: ExerciseTargetSource;
+  /**
+     * R6: why goal is null.
+     * @nullable
+     */
+  goalReason?: string | null;
 }
 
 export type FaultSummarySeverity = typeof FaultSummarySeverity[keyof typeof FaultSummarySeverity];

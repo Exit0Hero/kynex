@@ -1446,7 +1446,14 @@ export const GetSessionResponse = zod.object({
   "side": zod.enum(['both', 'left', 'right']),
   "rest": zod.number().nullable().describe('Camera value at the start position.'),
   "goal": zod.number().nullable().describe('Camera value for the full target range.'),
-  "unit": zod.string()
+  "unit": zod.string(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullish().describe('R2: engine that counted; absent on sessions saved before 12 Dec 2026.'),
+  "engineVersion": zod.string().nullish(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullish(),
+  "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
+  "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -1966,7 +1973,14 @@ export const FinishSessionResponse = zod.object({
   "side": zod.enum(['both', 'left', 'right']),
   "rest": zod.number().nullable().describe('Camera value at the start position.'),
   "goal": zod.number().nullable().describe('Camera value for the full target range.'),
-  "unit": zod.string()
+  "unit": zod.string(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullish().describe('R2: engine that counted; absent on sessions saved before 12 Dec 2026.'),
+  "engineVersion": zod.string().nullish(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullish(),
+  "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
+  "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -2234,7 +2248,14 @@ export const ReviewSessionResponse = zod.object({
   "side": zod.enum(['both', 'left', 'right']),
   "rest": zod.number().nullable().describe('Camera value at the start position.'),
   "goal": zod.number().nullable().describe('Camera value for the full target range.'),
-  "unit": zod.string()
+  "unit": zod.string(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullish().describe('R2: engine that counted; absent on sessions saved before 12 Dec 2026.'),
+  "engineVersion": zod.string().nullish(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullish(),
+  "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
+  "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),

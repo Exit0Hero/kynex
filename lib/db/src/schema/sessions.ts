@@ -133,6 +133,16 @@ export interface ExerciseTarget {
   rest: number | null;
   goal: number | null;
   unit: string;
+  /** Prescription integrity R2/R5/R6 (12 Dec 2026). Absent on results saved before: target source unknown (R8). */
+  engine?: "original" | "experimental" | null;
+  engineVersion?: string | null;
+  rangeLevel?: "reduced" | "standard" | "advanced" | null;
+  /** Whether the counting engine applied the range level to goal (only the experimental engine does). */
+  rangeApplied?: boolean | null;
+  /** A rep is target reached at tolerance x the movement from rest to goal. */
+  tolerance?: number | null;
+  source?: "engine-built-in" | null;
+  goalReason?: string | null;
 }
 
 /**

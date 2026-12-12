@@ -37,6 +37,8 @@ const FEEDBACK_WORDS: Record<string, string> = {
 import { patientFor } from "../care/access.ts";
 import { plannedOn, RED_FLAG_WORDS } from "../care/insights.ts";
 import { loadPlan } from "../care/plans.ts";
+import { countedTarget } from "../care/counted-target.ts";
+import { isTestAccount } from "../auth/reset-journey.ts";
 import { sessionReport, sessionRows } from "../care/reports.ts";
 import { clock, describeDay, today } from "../care/time.ts";
 
@@ -155,14 +157,26 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
       .then((r) => r.map((x) => x.i));
     if (!item) return void res.status(400).json({ error: "That exercise isn't in your plan any more." });
   }
+  // Prescription integrity R1/R2/R5/R6/R10: record the target the counting engine actually used. The experimental engine
+  // is only ever offered to test accounts, so a claim of it from anyone else is refused rather than recorded.
+  const engine = input.capture?.engine ?? "original";
+  if (engine === "experimental" && !isTestAccount(req.user!.mobile)) return void res.status(400).json({ error: "The exercise results couldn't be read." });
+  const counted = countedTarget(input.exerciseSlug, engine, item?.rangeLevel ?? "standard");
   const target: ExerciseTarget = {
     sets: item?.sets ?? def.dose.sets,
     reps: def.kind === "reps" ? (item?.reps ?? def.dose.reps ?? null) : null,
     holdSeconds: def.kind === "reps" ? null : (item?.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? null),
     side: item?.side ?? "both",
-    rest: def.reps?.rest ?? null,
-    goal: def.reps?.target ?? def.hold?.threshold ?? null,
-    unit: def.metric.unit,
+    rest: counted.rest,
+    goal: counted.goal,
+    unit: counted.unit ?? def.metric.unit,
+    engine,
+    engineVersion: input.capture?.engineVersion ?? null,
+    rangeLevel: counted.rangeLevel,
+    rangeApplied: counted.rangeApplied,
+    tolerance: counted.tolerance,
+    source: counted.source,
+    goalReason: counted.goalReason,
   };
 
   // The movement track must be exactly as long as it says (joints x 3 numbers x 2 bytes per frame).

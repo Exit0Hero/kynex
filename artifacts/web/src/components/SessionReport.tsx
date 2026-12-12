@@ -1,4 +1,5 @@
 import { getGetMotionTrackQueryKey, useGetMotionTrack, type ReportExercise, type SessionReport } from "@kynex/api-client-react";
+import { targetSourceText } from "../lib/target-source.ts";
 import { findExercise, getExercise, SKELETON, type Side } from "@kynex/motion";
 import { consistencyOf } from "@kynex/motion-experimental";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -290,6 +291,8 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
               onPick={(i) => setOpen(i)}
             />
           )}
+          {/* Prescription integrity R11: the recorded target, its source and the engine that used it. */}
+          <p className="text-xs text-ink-soft" data-target-source={e.target.source ?? "unknown"}>{targetSourceText(e.target)}</p>
           {open !== null && marks[open] && (
             <div className="rounded-2xl border border-line p-3">
               <FigurePlayer track={track} marks={marks} startMs={Math.max(0, marks[open].startMs - 500)} endMs={marks[open].endMs + 500} compact title={marks[open].label} />
