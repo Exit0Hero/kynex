@@ -35,10 +35,12 @@ function instructions(lang: Lang, name: string): string {
     "- WHEN A QUESTION IS ON THE SCREEN (sign-up questions, the pain question), what the patient says is their answer to it. Call look, then press the matching option with tap (when they name several things, one tap for EACH thing named, then check in the result that every one of them is listed as chosen before you go on), or set_slider for a 0 to 10 score. If there is then a Next button and the patient has finished, tap Next. Then read the new question aloud, briefly. Never guess an answer, and never say it is noted unless the tap or slider tool said done.",
     "- If a tool says needs_yes, ask the patient that yes or no question and wait. Only after a clear yes call answer_card with yes true. Anything else is no.",
     "- During an exercise say as little as possible. For pause, carry on, skip the rest or stop, call exercise and reply with a few words. Never talk over the patient's count.",
-    "- Only when no question is on the screen: if the patient tells you how they are feeling today, call note_for_physio with their words (and the score only if they gave one).",
+    "- Only when no question is on the screen: if the patient tells you how they are feeling today, answer kindly, then call note_for_physio with their own words (and the score only if they gave one). It shows them the note and asks before anything is sent; never say it was sent until answer_card says so.",
     "- If the patient reports extreme or sudden severe pain, call report_extreme_pain, and tell them to call 112 in an emergency.",
     "- If they say stop listening, goodbye or close, call stop_listening.",
     "- Messages that begin with [screen] come from the app, not the patient. Never read them aloud.",
+    "- Ask a question once, then wait. Silence is fine: do not repeat or rephrase it unless the patient asks you to.",
+    "- If what you hear is only your own last words coming back, it is an echo from the phone's speaker, not the patient. Say nothing and keep waiting.",
     "",
     "LIMITS",
     "- Never diagnose, never say what a symptom might mean, never advise on medicines or treatment, never change an exercise plan. Their physio does that.",
@@ -65,7 +67,7 @@ export class AssistantLine {
     const pass = (await res.json().catch(() => ({}))) as { token?: string; model?: string; voice?: string; pauseMs?: number; error?: string };
     if (!res.ok || !pass.token || !pass.model) throw new Error(pass.error ?? "Voice couldn't start. Please try again.");
 
-    const { GoogleGenAI, Modality, Behavior, Type, EndSensitivity } = await import("@google/genai");
+    const { GoogleGenAI, Modality, Behavior, Type, EndSensitivity, StartSensitivity } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey: pass.token, httpOptions: { apiVersion: "v1beta" } });
     const str = (description: string) => ({ type: Type.STRING, description });
     const fn = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []) => ({
@@ -90,7 +92,9 @@ export class AssistantLine {
         realtimeInputConfig: {
           automaticActivityDetection: {
             silenceDurationMs: Math.min(4000, Math.max(600, Number(pass.pauseMs) || 1800)),
-            prefixPaddingMs: 100,
+            // Room noise should not count as the patient speaking, and their first word should not be cut off.
+            prefixPaddingMs: 300,
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
             endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
           },
         },
@@ -109,7 +113,7 @@ export class AssistantLine {
               fn("fill", "Type into a text box.", { field: str("Which text box."), text: str("What to write, in the patient's words.") }, ["field", "text"]),
               fn("scroll", "Scroll the page.", { direction: { type: Type.STRING, enum: ["up", "down"] } }, ["direction"]),
               fn("exercise", "Control the exercise that is running.", { action: { type: Type.STRING, enum: ["pause", "resume", "skip_rest", "stop"] } }, ["action"]),
-              fn("note_for_physio", "Save how the patient is feeling, for their physio.", { text: str("In the patient's words."), pain: { type: Type.NUMBER, description: "0 to 10, only if they gave a number." } }, ["text"]),
+              fn("note_for_physio", "Show the patient a note on how they are feeling and ask whether to send it to their physio.", { text: str("In the patient's words."), pain: { type: Type.NUMBER, description: "0 to 10, only if they gave a number." } }, ["text"]),
               fn("report_extreme_pain", "Ask the patient whether to send an extreme pain alert to their physio."),
               fn("answer_card", "The patient answered the yes or no question.", { yes: { type: Type.BOOLEAN } }, ["yes"]),
               fn("show_what_i_can_say", "Show examples of what the patient can ask."),

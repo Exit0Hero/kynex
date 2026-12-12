@@ -5,7 +5,8 @@ import { AssistantLine } from "../../lib/assistant/line.ts";
 import { exerciseAction, fill, inExercise, look, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
-import { TalkAudio } from "../../lib/talk/audio.ts";
+import { allowSound, soundAllowed, TalkAudio } from "../../lib/talk/audio.ts";
+import { isEcho } from "../../lib/talk/echo.ts";
 import { videoTalking } from "../../lib/media.ts";
 import { isSpeaking, stopSpeaking } from "../../lib/voice.ts";
 
@@ -35,6 +36,12 @@ interface AssistantApi {
   reading: boolean;
   /** Turns the microphone on (must be called from a tap), optionally with a first request. */
   start(first?: string): Promise<void>;
+  /** Starts the conversation itself (the Home greeting), where the phone allows it. False: the patient has to tap. */
+  greet(words: string): Promise<boolean>;
+  /** Stops it talking so the patient can answer now (a tap on the bubble). */
+  hush(): void;
+  /** How loud the patient and the assistant are right now, 0 to 1. */
+  levels(): { mic: number; voice: number };
   stop(): void;
   ask(text: string): void;
   answerCard(yes: boolean): void;
@@ -54,6 +61,9 @@ const NONE: AssistantApi = {
   showSay: false,
   reading: false,
   start: async () => {},
+  greet: async () => false,
+  hush: () => {},
+  levels: () => ({ mic: 0, voice: 0 }),
   stop: () => {},
   ask: () => {},
   answerCard: () => {},
@@ -93,6 +103,21 @@ const PAGES: Record<string, string> = {
   questions: "/questionnaire",
 };
 
+/** If nobody answers the greeting, the microphone goes off again and the button goes still. */
+const NO_ANSWER_MS = 20_000;
+
+/** The microphone can be turned on without the phone asking again. */
+async function micAllowed(): Promise<boolean> {
+  if (micUsed) return true;
+  try {
+    return (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "granted";
+  } catch {
+    return false;
+  }
+}
+/** The patient has already used the microphone since this page was opened. */
+let micUsed = false;
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isOffline = (): boolean => !navigator.onLine;
 
@@ -113,13 +138,16 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   const audio = useRef<TalkAudio | null>(null);
   const pending = useRef<null | (() => Promise<string>)>(null);
   const turn = useRef({ heard: "", said: "", fresh: true });
-  const timers = useRef<{ wait?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval> }>({});
+  const timers = useRef<{ wait?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval>; quiet?: ReturnType<typeof setTimeout> }>({});
+  /** What it said last, to recognise its own echo. */
+  const lastSaid = useRef("");
   const openedAt = useRef(0);
   const name = me.displayName.split(/\s+/)[0] ?? me.displayName;
 
   const stop = useCallback(() => {
     clearTimeout(timers.current.wait);
     clearInterval(timers.current.tick);
+    clearTimeout(timers.current.quiet);
     line.current?.close();
     line.current = null;
     audio.current?.stop();
@@ -211,12 +239,14 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             return { done: false, error: "A question is on the screen. Answer it with tap or set_slider instead.", ...look() };
           }
           const pain = typeof args.pain === "number" ? Math.max(0, Math.min(10, Math.round(args.pain))) : null;
-          try {
-            await must(reportSymptom({ pain, text: `Told Kynex AI: ${String(args.text ?? "").slice(0, 600)}`, sessionId: null }));
-            return { done: true };
-          } catch (e) {
-            return { done: false, error: (e as Error).message };
-          }
+          const text = String(args.text ?? "").trim().slice(0, 600);
+          if (!text) return { done: false, error: "There is nothing to note yet." };
+          // Anything sent by voice needs a yes: a misheard word must not reach the physio as the patient's own.
+          askYes(en ? "Shall I tell your physio this?" : "क्या मैं यह आपके फ़िज़ियो को बता दूँ?", `“${text}”${pain === null ? "" : en ? ` Pain ${pain} of 10.` : ` दर्द ${pain} / 10।`}`, async () => {
+            await must(reportSymptom({ pain, text: `Told Kynex AI: ${text}`, sessionId: null }));
+            return en ? "Your physio will see this" : "आपके फ़िज़ियो यह देखेंगे";
+          });
+          return { needs_yes: true, question: "Shall I tell your physio this?" };
         }
         case "report_extreme_pain":
           askYes(
@@ -271,6 +301,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           audio.current = null;
           return setState("nomic");
         }
+        micUsed = true;
         a.onSpeaking = (speaking) => setState((s) => (s === "off" ? s : speaking ? "speaking" : "listening"));
         const opened = await AssistantLine.open(lang, name, {
           onAudio: (b) => {
@@ -281,6 +312,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           onHeard: (text) => {
             if (turn.current.fresh) turn.current = { heard: "", said: "", fresh: false };
             turn.current.heard += text;
+            if (isEcho(turn.current.heard, lastSaid.current)) return;
+            clearTimeout(timers.current.quiet);
             setHeard(turn.current.heard.trim());
             setSaid("");
             setState("listening");
@@ -290,9 +323,11 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           onSaid: (text) => {
             clearTimeout(timers.current.wait);
             turn.current.said += text;
+            lastSaid.current = turn.current.said;
             setSaid(turn.current.said.trim());
           },
           onTurnDone: () => {
+            a.endTurn();
             const { heard: h, said: k } = turn.current;
             if (h.trim() || k.trim()) setLog((l) => [...l, ...(h.trim() ? [{ who: "you" as const, text: h.trim() }] : []), ...(k.trim() ? [{ who: "kynex" as const, text: k.trim() }] : [])].slice(-30));
             turn.current = { heard: "", said: "", fresh: true };
@@ -340,6 +375,30 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     [available, lang, name, stop],
   );
 
+  const greet = useCallback(
+    async (words: string): Promise<boolean> => {
+      if (!available || line.current || audio.current || !soundAllowed() || isOffline() || !(await micAllowed())) return false;
+      await start(`[screen] The app has just opened. Say warmly, in one short sentence: "${words}" Then wait for the answer.`);
+      if (!line.current) return false;
+      timers.current.quiet = setTimeout(stop, NO_ANSWER_MS);
+      return true;
+    },
+    [available, start, stop],
+  );
+
+  // Phones let a page speak only after it has been touched once. The first touch anywhere is enough.
+  useEffect(() => {
+    if (!available) return;
+    const touched = () => {
+      allowSound();
+      if (soundAllowed()) for (const e of ["pointerup", "touchend", "keydown"]) window.removeEventListener(e, touched);
+    };
+    for (const e of ["pointerup", "touchend", "keydown"]) window.addEventListener(e, touched);
+    return () => {
+      for (const e of ["pointerup", "touchend", "keydown"]) window.removeEventListener(e, touched);
+    };
+  }, [available]);
+
   // The microphone closes when the app is put away, on the voice trial page (it has its own), and on leaving.
   useEffect(() => {
     const hidden = () => document.visibilityState === "hidden" && line.current && stop();
@@ -373,6 +432,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       showSay,
       reading,
       start,
+      greet,
+      hush: () => audio.current?.hush(),
+      levels: () => audio.current?.levels() ?? { mic: 0, voice: 0 },
       stop,
       ask: (text) => {
         setShowSay(false);
@@ -394,7 +456,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         line.current?.say("[screen] The patient pressed Stop reading. Say nothing more about the page.");
       },
     }),
-    [available, state, heard, said, error, log, card, showSay, reading, start, stop, runCard],
+    [available, state, heard, said, error, log, card, showSay, reading, start, greet, stop, runCard],
   );
 
   // On the local development build only: type a request in place of speaking, to test without a microphone.

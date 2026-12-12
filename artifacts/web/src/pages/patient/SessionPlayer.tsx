@@ -413,11 +413,13 @@ function Player({
           caption={en ? `${offset + step.index + 1} of ${total}` : `${offset + step.index + 1} / ${total}`}
         />
         <div className="flex flex-1 flex-col items-center pt-2 text-center">
-          <DoneRing />
+          <DoneRing done={!stopped || t.counted > 0} />
           <h1 className="nx-h2 mt-4">{stopped ? (en ? "Exercise stopped" : "व्यायाम रोका गया") : en ? "Exercise complete" : "व्यायाम पूरा"}</h1>
           <p className="nx-sub mt-1.5">
             {stopped
-              ? en ? `What you did of ${def.name.en} is kept.` : `${def.name.hi} में जो किया, वह सेव है।`
+              ? t.counted === 0
+                ? en ? `No ${def.kind === "reps" ? "reps were" : "hold was"} counted for ${def.name.en} this time.` : `इस बार ${def.name.hi} में कुछ गिना नहीं गया।`
+                : en ? `What you did of ${def.name.en} is kept.` : `${def.name.hi} में जो किया, वह सेव है।`
               : en ? `Nice work, ${name}. ${def.name.en} is done.` : `बहुत बढ़िया, ${name}। ${def.name.hi} पूरा हुआ।`}
           </p>
           <Stats3 lang={lang} tallies={[t]} streak={streak} holds={def.kind !== "reps"} />
@@ -682,15 +684,16 @@ function Thumb({ item, tone }: { item: PlanItem; tone: number }) {
 
 /* ------------------------------------------------------------------ result pieces */
 
-function DoneRing() {
+/** The green tick is for something done. Stopped with nothing counted: a quiet grey ring, no tick. */
+function DoneRing({ done = true }: { done?: boolean }) {
   return (
-    <span className="nx-ring mt-2 size-[112px]">
+    <span className={`nx-ring mt-2 size-[112px] ${done ? "" : "quiet"}`}>
       <svg viewBox="0 0 40 40">
         <circle cx="20" cy="20" r="15.9" pathLength={100} />
         <circle className="p" cx="20" cy="20" r="15.9" pathLength={100} />
       </svg>
       <b>
-        <NIco name="check" />
+        <NIco name={done ? "check" : "clock"} />
       </b>
     </span>
   );
@@ -778,13 +781,19 @@ function After({
   const [pain, setPain] = useState<number | null>(null);
   const [comment, setComment] = useState("");
   const [more, setMore] = useState(false);
+  // After a resume there are no figures here, so the session is taken as done.
+  const did = tallies.length === 0 || tallies.some((t) => t.counted > 0);
   const en = lang === "en";
   return (
     <Flow lang={lang} slim>
       <div className="flex flex-1 flex-col items-center pt-2.5 text-center">
-        <DoneRing />
-        <h1 className="nx-h2 mt-[18px]">{en ? "Session complete" : "सेशन पूरा"}</h1>
-        <p className="nx-sub mt-1.5">{en ? `Well done, ${name}. Your physio can see today's session.` : `बहुत बढ़िया, ${name}। आपके फ़िज़ियो आज का सेशन देख सकते हैं।`}</p>
+        <DoneRing done={did} />
+        <h1 className="nx-h2 mt-[18px]">{did ? (en ? "Session complete" : "सेशन पूरा") : en ? "Session ended" : "सेशन समाप्त"}</h1>
+        <p className="nx-sub mt-1.5">
+          {did
+            ? en ? `Well done, ${name}. Your physio can see today's session.` : `बहुत बढ़िया, ${name}। आपके फ़िज़ियो आज का सेशन देख सकते हैं।`
+            : en ? `Nothing was counted today, ${name}. You can try again whenever you are ready.` : `आज कुछ गिना नहीं गया, ${name}। जब तैयार हों, फिर कोशिश कीजिए।`}
+        </p>
         {tallies.length > 0 && <Stats3 lang={lang} tallies={tallies} streak={streak} />}
         {recap.length > 0 && (
           <section className="nx-g mt-3 flex w-full flex-col gap-3 p-4 text-left" aria-labelledby="lr">

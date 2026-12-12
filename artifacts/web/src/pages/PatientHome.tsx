@@ -62,7 +62,10 @@ export function PatientHome({ me }: { me: Me }) {
         choices: [{ label: en ? "Yes please" : "हाँ, ज़रूर", href: "/visits" }, { label: en ? "Not now" : "अभी नहीं" }],
       }
     : {
+        // The page already says "Good morning, Joel", so this is only asked aloud, never shown as a silent box.
         key: "hello",
+        voiceOnly: true,
+        aloud: en ? `How are you feeling today, ${firstName}?` : `${firstName}, आज आप कैसा महसूस कर रहे हैं?`,
         text: en ? `${greeting}, ${firstName}. What would you like to do today?` : `नमस्ते, ${firstName}। आज आप क्या करना चाहेंगे?`,
         choices: [
           { label: en ? "Start today's session" : "आज का सेशन शुरू करें", href: "/session" },

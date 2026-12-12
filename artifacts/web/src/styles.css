@@ -314,9 +314,11 @@ html[data-look="consultant"] .text-bad {
 }
 
 /*
- * Kynex voice button (design option A, chosen 9 Dec 2026): the QI Spine dot plus sign on deep navy,
- * brought to life. The dots pulse outwards, a ring of light turns slowly around the button, and
- * while Kynex speaks the dots move like a voice. Used wherever the patient talks to Kynex.
+ * Kynex voice button (design option A, chosen 9 Dec 2026): the QI Spine dot plus sign on deep navy.
+ * Still when it is not in use (12 Dec 2026). In use, each state moves in its own way and colour, and `--lv`
+ * (0 to 1, set by KynexAI.tsx) makes it follow the real sound:
+ *   listening: a green ring spreads out, "your turn"      hearing: the dots grow with the patient's voice
+ *   thinking: a light runs round the button               speaking: the dots ripple and it glows orange
  */
 .kx-voice {
   position: relative;
@@ -336,17 +338,56 @@ html[data-look="consultant"] .text-bad {
   background: conic-gradient(from 0deg, rgb(244 128 32 / 0) 0deg, #f48020 120deg, #ffdcc0 180deg, #a8c8b1 240deg, rgb(168 200 177 / 0) 330deg);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
-  animation: kx-voice-spin 5s linear infinite;
+  opacity: 0.55;
   pointer-events: none;
 }
-.kx-voice.is-listening::after {
+.kx-voice.is-listening::before,
+.kx-voice.is-hearing::before {
+  background: #35b58a;
+  opacity: 1;
+}
+.kx-voice.is-listening::after,
+.kx-voice.is-hearing::after {
   content: "";
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 2px solid rgb(244 128 32 / 0.45);
-  animation: kx-voice-ring 2.8s ease-out infinite;
+  border: 3px solid rgb(53 181 138 / 0.75);
+  animation: kx-voice-ring 1.8s ease-out infinite;
   pointer-events: none;
+}
+.kx-voice.is-hearing {
+  box-shadow: 0 0 0 calc(6px + var(--lv, 0) * 18px) rgb(53 181 138 / 0.28), 0 10px 22px rgb(40 64 93 / 0.34);
+}
+.kx-voice.is-hearing::after {
+  display: none;
+}
+.kx-voice.is-hearing .kx-voice-mark {
+  transform: scale(calc(1 + var(--lv, 0) * 0.55));
+}
+.kx-voice.is-thinking::before {
+  inset: -6px;
+  background: conic-gradient(from 0deg, rgb(255 255 255 / 0) 0deg, rgb(255 255 255 / 0) 200deg, #9fc2ff 300deg, #fff 350deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.4px));
+  opacity: 1;
+  animation: kx-voice-spin 0.9s linear infinite;
+}
+.kx-voice.is-thinking .kx-voice-mark circle {
+  animation: kx-voice-pulse 1.1s ease-in-out infinite;
+}
+.kx-voice.is-thinking .kx-voice-mark .r1 {
+  animation-delay: 0.14s;
+}
+.kx-voice.is-thinking .kx-voice-mark .r2 {
+  animation-delay: 0.28s;
+}
+.kx-voice.is-speaking {
+  box-shadow: 0 0 0 calc(5px + var(--lv, 0) * 16px) rgb(244 128 32 / 0.34), 0 0 34px rgb(244 128 32 / 0.6);
+}
+.kx-voice.is-speaking::before {
+  background: #f48020;
+  opacity: 1;
 }
 .kx-voice.is-off {
   background: #8f99a3;
@@ -365,18 +406,15 @@ html[data-look="consultant"] .text-bad {
 .kx-voice-mark circle {
   transform-box: fill-box;
   transform-origin: center;
-  animation: kx-voice-pulse 2.6s ease-in-out infinite;
 }
 .kx-voice-mark .r0 {
   fill: #fff;
 }
 .kx-voice-mark .r1 {
   fill: #ffcfa3;
-  animation-delay: 0.18s;
 }
 .kx-voice-mark .r2 {
   fill: #f8973f;
-  animation-delay: 0.36s;
 }
 .kx-voice.is-off .kx-voice-mark {
   filter: none;
@@ -659,8 +697,19 @@ html[data-look="next"] .screen-dark {
 .nx-vbc::-webkit-scrollbar { display: none; }
 .nx-vbc button, .nx-vbc a { flex: none; min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; font-size: 14px; color: #fff; background: rgb(255 255 255 / 0.13); border: 1px solid rgb(255 255 255 / 0.24); white-space: nowrap; }
 
-/* Kynex AI's other states: waiting to be sure the patient has finished, the open-microphone note, the camera screen's line. */
-.nx-orb.nx-wait .kx-voice::before { animation-duration: 1.2s; opacity: 0.4; }
+/* While they talk the bubble is one short line, so the question under it stays in view; its edge takes the state's colour. */
+.nx-vb.brief { padding: 8px 14px 18px; border-radius: 24px; }
+.nx-vb.brief .nx-vbl { min-height: 26px; font-size: 11.5px; }
+.nx-vb.brief .nx-vbl button { width: 30px; height: 30px; }
+.nx-vb.brief .nx-vbq { margin-top: 0; font-size: 16px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.nx-vb.brief .nx-vbq.you { color: rgb(255 255 255 / 0.82); font-style: italic; }
+.nx-vb.brief .nx-vbh { height: 18px; }
+.nx-vb.is-listening::after, .nx-vb.is-hearing::after { background: linear-gradient(90deg, #35b58a, #a8e6cf 45%, #35b58a); }
+.nx-vb.is-thinking::after { background: linear-gradient(90deg, #9fc2ff, #fff 45%, #9fc2ff); animation-duration: 0.9s; }
+
+/* Kynex AI's other notes: what it is doing while the bubble is away, and the camera screen's line. */
+.nx-note.is-listening, .nx-note.is-hearing { background: #1f7d5d; }
+.nx-note.is-speaking { background: #b3540d; }
 .nx-note { position: fixed; z-index: 40; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px); padding: 8px 14px; border-radius: 999px; background: #1c2e46; color: #fff; font-size: 13.5px; box-shadow: 0 10px 22px -8px rgb(16 28 48 / 0.6); animation: nx-in 0.3s ease; }
 .nx-cline { position: fixed; z-index: 40; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 74px); max-width: min(78vw, 360px); padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: rgb(20 32 50 / 0.92); color: #fff; font-size: 14px; line-height: 1.3; text-align: left; animation: nx-in 0.3s ease; }
 .nx-vlog { max-height: 260px; overflow-y: auto; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / 0.16); display: flex; flex-direction: column; gap: 8px; }
@@ -802,6 +851,8 @@ input.nx-heat::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%;
 .nx-ring circle.p { stroke: #4a9d6a; stroke-linecap: round; stroke-dasharray: 100; }
 .nx-ring b { position: relative; display: grid; place-items: center; color: #4a9d6a; }
 .nx-ring b .nx-ic { width: 42px; height: 42px; stroke-width: 2.2; }
+.nx-ring.quiet circle.p { stroke: rgb(31 51 80 / 0.14); }
+.nx-ring.quiet b { color: #566170; }
 .nx-stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 18px; }
 .nx-stat { padding: 13px 11px; text-align: left; border-radius: 24px; }
 .nx-stat > small { font-size: 12.5px; color: var(--color-ink-soft); display: block; }
@@ -857,7 +908,7 @@ input.nx-heat::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%;
   .nx-restbar { left: 50%; right: auto; width: 440px; margin-left: -220px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nx-aura b, .nx-vb::after, .nx-fog.beat, .nx-st3 span.cur { animation: none !important; }
+  .nx-aura b, .nx-vb::after, .nx-fog.beat, .nx-st3 span.cur, .kx-voice::after { animation: none !important; }
 }
 
 /* Video exercises on the approved exercise screen: one picture fills it, the other sits small bottom left; tap to swap. */
@@ -867,6 +918,8 @@ input.nx-heat::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%;
 .nx-pip.cam { width: 104px; height: 140px; }
 .nx-pip.up { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 104px); }
 .nx-swap { z-index: 4; background: transparent; }
+/* A long press must not bring up the iPhone's "Copy / Look Up" menu over the exercise. */
+.nx-swap, .nx-pip, .nx-cnt, .nx-sbar, .nx-tapbar, .nx-setl, .nx-orb, .nx-guide { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .nx-swap span { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 13px; }
 button.nx-cnt { cursor: pointer; }
 .nx-tapbar { position: absolute; z-index: 3; left: 16px; right: 88px; bottom: max(16px, env(safe-area-inset-bottom)); min-height: 68px; border-radius: 999px; background: #f48020; color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 10px 22px -8px rgb(244 128 32 / 0.7); }

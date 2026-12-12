@@ -67,10 +67,12 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 
 ## Kynex AI
 
-- One fixed button, bottom right. Its listening, waiting and speaking animation runs **only there**; no second animated mark anywhere.
-- What is said appears in a dark bubble that drops from the top and pulls down to show the conversation. On the camera screen, a short line above the button instead.
+- One fixed button, bottom right. **Completely still when it is not in use** (D-096). In use, each state has its own movement and colour: listening (green ring spreading), hearing you (grows with the patient's voice), understanding (a light running round it), speaking (orange glow, dots rippling), and a small word above it says the same. This runs **only there**; no second animated mark anywhere.
+- What is said appears in a dark bubble that drops from the top. While they talk it is at most two lines, so the question under it stays in view; it pulls down to show the conversation.
+- On Home it asks "How are you feeling today?" **aloud**. The page already greets the patient, so the greeting is never written a second time in a silent box.
+- On the camera screen, a short line above the button instead.
 - The microphone stays on until the patient closes it.
-- Send, book, cancel, sign out and family access by voice need a yes.
+- Send (a note to the physio too), book, cancel, sign out and family access by voice need a yes.
 - Not on sign-up pages where there is nothing to say, and not while lining up the phone.
 - **Fola is the only voice** (D-074). A line without a Fola clip stays silent, with its words on screen.
 
