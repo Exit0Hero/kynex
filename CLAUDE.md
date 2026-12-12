@@ -28,7 +28,7 @@ Read [DESIGN.md](DESIGN.md) before drawing or building any screen, and follow it
 
 - Plan, then mockups, then approval, then build. No code before approval.
 - Keep screens uncluttered: little to read, with one or two numbers on screen.
-- The repo is public. Keep `docs/research` (competitor material) and any `.env` or keys out of git.
+- The repo is private (since 12 Dec 2026, D-095; it was public before, and copies made then, such as a fork, still are). Still keep `docs/research` (competitor material) and any `.env` or keys out of git.
 - Log every decision and every build in the guide sheet `1SSWU0G0UbHdrydVPY1ty2gC8dOQQoZAK7QMa-peAiAw`, in the 'Decisions register' (next free D-number) and the 'Progress log' tabs.
 - Deploy: push to `main`, then give the project head the Replit steps. In the shell, run `git fetch origin && git reset --hard origin/main && pnpm install`, then Run, then Republish.
 - Backup (D-095): each time the project head says the app is published, run `node scripts/backup-code.mjs` and upload the numbered parts it makes to a new dated folder inside the Google Drive folder "Kynex Code Backups" (id `1WC7QqbMcKsApIvDshNFpy-ydhReS-dLm`), with a note on how to join them. The full zip and the history stay in `F:\Projects\kynex-backups`.
