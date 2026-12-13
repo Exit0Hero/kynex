@@ -9,7 +9,7 @@ work without earlier conversations. Read AGENTS.md first, then this file.
 |---|---|
 | Single development branch | `dev/kynex-integrated` on github.com/Exit0Hero/kynex (the fork) |
 | Copy in the original repository | `dev/kynex-camera-integrated` on github.com/Illuminidli/kynex (draft PR #46 into `main`, never merge without the owner) |
-| Accepted code commit | `42807af` (person re-acquisition); this handover and the notes are documentation commits on top |
+| Accepted code commit | `a226bd5` (background-track contamination fix, 13 Dec, QA PASS); earlier: `42807af` (person re-acquisition) |
 | Upstream incorporated | Illuminidli `main` b8809e7 (docs/UPSTREAM-SYNC.md). Upstream main has 7 newer commits up to 21f833e, NOT yet reviewed or merged (one is the camera-screen restyle D-096) |
 | Archived research | `archive/camera-research/*` and `archive/fork-history/*` branches on Illuminidli (section 6) |
 | Detailed notes copied from local disk | `docs/dev-notes/2026-12-13/` (section 9) |
@@ -52,6 +52,7 @@ TrueMotion phases 1–7 (Phase 7 mobile optimisation, head 1f9781e), plus:
 | Prescription integrity R1–R11 (target source and engine saved; result groups counted / target reached but not counted / not reached / unverified) | 249d466, docs/PRESCRIPTION-INTEGRITY.md |
 | Viewpoint integrity VP1–VP12 (a rep unseen >= 1 s across a wrong-view period becomes an unverified attempt) | 8086f76, 2026-12-12_viewpoint-integrity-criteria.md |
 | Person re-acquisition RQ1–RQ18 (re-acquire a moved patient; background posters, TVs, mirrors and people never delivered when apart; fresh readiness before counting after re-acquisition) | 42807af, 2026-12-13_person-reacquisition-criteria.md |
+| Background-track contamination BG1–BG16 (background-figure memory keeps its first-seen size; lock ambiguity judged per candidate; one isolated missed frame resumes within 250 ms if the lock is strong and the body size plausible; readiness after any resumption of >= 1 s, quick path included). 36-video live-chain benchmark: affected tracking-layer loss -75 %, longest rejection 25.5 s -> 3.3 s | a226bd5, 2026-12-13_background-contamination-criteria.md; bench/datasets/reports/kynex-camera-baseline-2026-12-13.md |
 
 ## 4. Pending physical verification (phone: iQOO Neo 9 over the HTTPS relay)
 
@@ -65,8 +66,11 @@ TrueMotion phases 1–7 (Phase 7 mobile optimisation, head 1f9781e), plus:
 
 - **Person tracking:**
   - Spatial and body-size continuity only; no identity recognition.
-  - A similar-sized person alone in view after a loss is re-acquired after 1 s. A person stepping onto the patient's
-    last spot can be taken over through the quick paths, without the readiness pause.
+  - A similar-sized person alone in view after a loss is re-acquired after 1 s (readiness required before counting).
+  - **Same-sized substitution (a226bd5, QA-disclosed):** a person of the same image and body size stepping into the
+    patient's exact spot within one missed frame (<= 250 ms) is delivered at once, without readiness: position and
+    size cannot tell two such people apart. A differently-sized person triggers readiness. Not identity recognition.
+  - Strictly alternating misses (P M P M) now deliver every other frame (the base delivered none).
   - A source overlapping the patient withholds 23–49 % of frames (simulated).
   - A person-like source in view from the start blocks the first lock.
   - A background figure unseen for 2 s is forgotten.
@@ -163,13 +167,14 @@ files, raw calf trial outputs. The scripts reference local D:/ paths: adjust the
 
 ## 11. Next priorities (owner's order; each waits for assignment)
 
-1. Analyse the 42807af physical retest (person tracking A1–A8, viewpoint V1–V7) against independent counts.
-2. Extend offline benchmarking to include the live person-tracking layer (today's replays bypass it).
-3. Re-evaluate off-main-thread (worker) inference against the frozen W4–W6 criteria. Do not enable it for FPS alone.
-4. Evaluate the two disabled 3D guards (jointJumpGuard, limbSwapGuard) offline on the retest recordings.
-5. Measure landmark stability across the 67-video dataset.
-6. Investigate the remaining foot and ankle tracking limitations (calf raise, lunge).
-7. Then: calf-raise reliability, forward-lunge continuity, neck tracking, Phase 8A for all 25 exercises, batch 2.
+1. Off-main-thread inference and camera responsiveness (next assigned workstream; briefing to come from the owner).
+2. Analyse the 42807af physical retest (person tracking A1–A8, viewpoint V1–V7) against independent counts.
+3. ~~Extend offline benchmarking to include the live person-tracking layer~~ done (bench/datasets/tools/benchmark/live-chain.mts).
+4. Re-evaluate off-main-thread (worker) inference against the frozen W4–W6 criteria. Do not enable it for FPS alone.
+5. ~~Evaluate the two disabled 3D guards~~ done on the 36 Multi-View videos: both rejected (jointJumpGuard suppresses genuine squat reps; limbSwapGuard no effect).
+6. Measure landmark stability across the 67-video dataset.
+7. Investigate the remaining foot and ankle tracking limitations (calf raise, lunge).
+8. Then: calf-raise reliability, forward-lunge continuity, neck tracking, Phase 8A for all 25 exercises, batch 2.
 
 **Deferred until the current camera phases and physical verification are complete:**
 - SAM models.
