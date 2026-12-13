@@ -203,7 +203,9 @@
    "doi": "10.17632/kgbb3yn47p.3",
    "url": "https://data.mendeley.com/datasets/kgbb3yn47p/3",
    "match": "README content (26 subjects, 7 exercises, 3 views) matches the release; version 3 not provable from local files",
-   "updated": "2026-12-13"
+   "updated": "2026-12-13",
+   "split": "by subject, frozen 2026-12-13: dev 1-18, held-out 19-26",
+   "used": "dev subjects 1-2 (squat, bicep_curl, shoulder; good/bad; front/side/diagonal) via Exercise-wise folder only"
   },
   {
    "id": "stroke-upper-limb-video",
@@ -256,7 +258,8 @@
    "doi": "10.5281/zenodo.17935737",
    "url": "https://zenodo.org/records/17935737",
    "match": "MD5 of the 3 priority files equals published values",
-   "updated": "2026-12-13"
+   "updated": "2026-12-13",
+   "rgb": "samples.zip = optical flow, segmentation, silhouettes only (subject 0, 5 cams); no RGB: movement-reference dataset only"
   },
   {
    "id": "derived-modalities",
