@@ -1,5 +1,7 @@
 # Annotated dataset integration and anatomical benchmark: pilot (13 Dec 2026)
 
+> **Status (2026-12-13, later): PROVISIONAL.** Units confirmed as cm by anthropometric ratio; the reconstruction convention is supported by bilateral squat symmetry but not proven. See `optical-benchmark-pilot-2026-12-13.md` section 5.
+
 **Code:** `dev/kynex-integrated` d134364; engine code equals the accepted 42807af.
 **Tools:** `tools/benchmark/` (schema, adapters, metrics with tests, pilot runner, person-tracking harness).
 **Outputs:** `derived/ui-prmd/` (local only).

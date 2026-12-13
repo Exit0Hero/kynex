@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-12",
+ "checked": "2026-12-13",
  "rule": "acquire.mjs downloads an external dataset only when licence.verified and licence.commercialUse are both true. Never bypass access controls; no private patient data.",
  "datasets": [
   {
@@ -139,104 +139,138 @@
    "name": "CMU Graphics Lab Motion Capture (C3D, AVI; ASF/AMC incomplete)",
    "files": "*.c3d, *.avi, allc3d_1b.zip (+ incomplete all*.zip)",
    "licence": {
-    "name": "not stated in local files",
-    "verified": false,
-    "commercialUse": null
+    "name": "CMU Graphics Lab Motion Capture terms",
+    "verified": true,
+    "commercialUse": true,
+    "condition": "no direct resale of the motion data",
+    "source": "owner-supplied official terms, 2026-12-13"
    },
-   "status": "QUARANTINED",
-   "reason": "licence not documented locally; owner to confirm. C3D reader validated for engineering only",
-   "added": "2026-12-13"
+   "status": "ACCEPTED",
+   "reason": "toe and hand markers noisy; fingers/thumbs not captured; movement-logic use only, not RGB accuracy",
+   "added": "2026-12-13",
+   "url": "https://mocap.cs.cmu.edu/faqs.php",
+   "match": "subject_trial file naming matches the CMU database",
+   "updated": "2026-12-13"
   },
   {
    "id": "addbiomechanics-b3d",
    "name": "AddBiomechanics-style .b3d files",
    "files": "test-*.zip, train-*.zip (incomplete), p*-*.b3d, s3-012.b3d",
    "licence": {
-    "name": "not stated in local files",
-    "verified": false,
-    "commercialUse": null
+    "name": "CC BY 4.0 + dataset-specific LICENSE files",
+    "verified": true,
+    "commercialUse": true,
+    "condition": "preserve source attribution and per-dataset LICENSE",
+    "source": "owner-supplied official terms, 2026-12-13"
    },
-   "status": "QUARANTINED",
-   "reason": "licence not documented locally; .b3d needs nimblephysics (large framework, not installed)",
-   "added": "2026-12-13"
+   "status": "ACCEPTED_NOT_USABLE",
+   "reason": "licence accepted; .b3d needs nimblephysics (large framework, not installed per storage rules); per-dataset LICENSE files must be checked inside each archive before use; downloads incomplete",
+   "added": "2026-12-13",
+   "url": "https://addbiomechanics.org/download_data.html",
+   "updated": "2026-12-13"
   },
   {
    "id": "marker-vs-markerless",
-   "name": "Marker-based (.trc) + markerless (.csv) + OpenSim model, 01-04 zips",
+   "name": "Synchronized marker-based and markerless motion capture",
    "files": "01_..04_ zips",
    "licence": {
-    "name": "not stated in local files",
-    "verified": false,
-    "commercialUse": null
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
    },
-   "status": "QUARANTINED",
-   "reason": "dataset name and licence not in the archive; no RGB video",
-   "added": "2026-12-13"
+   "status": "ACCEPTED",
+   "reason": "21 participants; OptiTrack 120 Hz TRC (39 markers, metres) + YOLOv8 COCO-17 2D keypoints from smartphone (30 Hz). No RGB video and no sync/calibration file in the release.",
+   "added": "2026-12-13",
+   "doi": "10.5281/zenodo.18399031",
+   "url": "https://zenodo.org/records/18399031",
+   "match": "MD5 of all 4 archives equals published values",
+   "updated": "2026-12-13"
   },
   {
    "id": "multiview-fitness-7",
    "name": "Multi-View Raw Video Dataset of Seven Fitness Exercises (26 subjects, 3 views, good/bad)",
    "files": "A Multi-View Raw Video Dataset of Seven Fitness Ex.zip",
    "licence": {
-    "name": "not stated in local files",
-    "verified": false,
-    "commercialUse": null
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
    },
-   "status": "QUARANTINED",
-   "reason": "README has no licence; labels are good/bad only (no keypoints, no rep counts)",
-   "added": "2026-12-13"
+   "status": "ACCEPTED",
+   "reason": "RGB video, good/bad form labels only; 3 folder organisations hold identical videos, process one. Not position ground truth.",
+   "added": "2026-12-13",
+   "doi": "10.17632/kgbb3yn47p.3",
+   "url": "https://data.mendeley.com/datasets/kgbb3yn47p/3",
+   "match": "README content (26 subjects, 7 exercises, 3 views) matches the release; version 3 not provable from local files",
+   "updated": "2026-12-13"
   },
   {
    "id": "stroke-upper-limb-video",
    "name": "Upper limb stroke rehabilitation exercise video (491 mp4)",
    "files": "An upper limb stroke rehabilitation exercise video.zip",
    "licence": {
-    "name": "not stated in local files",
-    "verified": false,
-    "commercialUse": null
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
    },
    "status": "QUARANTINED",
-   "reason": "no documentation; patient videos: privacy terms unknown",
-   "added": "2026-12-13"
+   "reason": "licence known, but archive not matched to the release by content; patient video: not used in this task",
+   "added": "2026-12-13",
+   "doi": null,
+   "url": "https://data.mendeley.com/datasets/49h9dcwx5v/1",
+   "match": "archive title only; no README inside",
+   "updated": "2026-12-13"
   },
   {
    "id": "dyntherapy",
    "name": "DynTherapy Physical Therapy Exercises (33-landmark CSV + class)",
    "files": "DynTherapy ... .zip",
    "licence": {
-    "name": "not stated in local files",
-    "verified": false,
-    "commercialUse": null
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
    },
    "status": "QUARANTINED",
-   "reason": "landmarks are pose-model output (not ground truth); licence not documented",
-   "added": "2026-12-13"
+   "reason": "licence known; archive not content-matched; MediaPipe landmarks are not ground truth; movement-logic use only after matching",
+   "added": "2026-12-13",
+   "url": "https://data.mendeley.com/datasets/hghdm99rwg/1",
+   "match": "title only",
+   "updated": "2026-12-13"
   },
   {
    "id": "uco-phyrehab2",
-   "name": "UCO physical rehabilitation: rep boundaries + scores (jsonl); 3D joints with angles (json)",
-   "files": "ucophyrehab2_data.jsonl, dataset_3d_with_angles.json",
+   "name": "UCOPhyRehab++",
+   "files": "ucophyrehab2_data.jsonl, dataset_3d_with_angles.json, samples.zip",
    "licence": {
-    "name": "not stated in local files",
-    "verified": false,
-    "commercialUse": null
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
    },
-   "status": "QUARANTINED",
-   "reason": "licence and 3D provenance not documented locally",
-   "added": "2026-12-13"
+   "status": "ACCEPTED",
+   "reason": "optical mocap annotations + derived modalities; original RGB not assumed included or covered",
+   "added": "2026-12-13",
+   "doi": "10.5281/zenodo.17935737",
+   "url": "https://zenodo.org/records/17935737",
+   "match": "MD5 of the 3 priority files equals published values",
+   "updated": "2026-12-13"
   },
   {
    "id": "derived-modalities",
    "name": "Optical flow / silhouettes / segmentation videos (2160 mp4 each)",
-   "files": "of_*.zip, sils*.zip, semantic_segmentation.zip, samples.zip",
+   "files": "of_*.zip, sils*.zip, semantic_segmentation.zip",
    "licence": {
     "name": "not stated in local files",
     "verified": false,
     "commercialUse": null
    },
    "status": "QUARANTINED",
-   "reason": "source dataset unidentified; no keypoints",
-   "added": "2026-12-13"
+   "reason": "probably UCOPhyRehab++ derived modalities, but no published MD5 supplied: unverified, stays quarantined (samples.zip moved to uco-phyrehab2)",
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
   },
   {
    "id": "coco-2017-annotations",
@@ -249,6 +283,18 @@
    },
    "status": "QUARANTINED",
    "reason": "owner instruction: COCO family excluded; images absent",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "extreme-keypoints",
+   "name": "Extreme Keypoints",
+   "url": "https://humansintheloop.org/resources/datasets/extreme-keypoints-dataset/",
+   "licence": {
+    "name": "CC0",
+    "verified": true,
+    "commercialUse": true
+   },
+   "status": "NOT_DOWNLOADED",
    "added": "2026-12-13"
   }
  ]
