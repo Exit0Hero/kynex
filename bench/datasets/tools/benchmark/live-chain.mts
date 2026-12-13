@@ -7,7 +7,7 @@
 //   tsx live-chain.mts <dir with *.mpf.json.gz> <out.json>
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-const REPO = "D:/dev/kynex-wt/integrated", E = `${REPO}/lib/motion-experimental/src`;
+const REPO = process.env.KYNEX_REPO ?? "D:/dev/kynex-wt/integrated", E = `${REPO}/lib/motion-experimental/src`;
 const { SubjectContinuity } = await import(`file:///${REPO}/artifacts/web/src/lib/subject-continuity.ts`);
 const { PoseIntegrity } = await import(`file:///${REPO}/artifacts/web/src/lib/pose-integrity.ts`);
 const { unpackDiagFrame } = await import(`file:///${E}/replay.ts`);
@@ -39,6 +39,7 @@ function run(file: string, cfg: "A" | "B" | "C" | "D") {
   const jump = cfg === "C" || cfg === "D" ? new JointJumpGuard({ adaptive: false }) : null;
   const tr = def ? new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM }) : null;
   const N = data.frames.length, reasons: Record<string, number> = {}, status: Record<string, number> = {}, ev: Record<string, number> = {};
+  let rejStart: number | null = null, longestRej = 0, readiness = 0;
   let detected = 0, multi = 0, accepted = 0, intactN = 0, swaps = 0, jumps = 0, visS = 0, visN = 0, reacq = 0, discont = 0, procMs = 0;
   const gaps: number[] = []; let lastT: number | null = null, prev: P[] | null = null, prevTorso = 0;
   const angleSeries: number[] = [], bones: Record<string, number[]> = {};
@@ -49,7 +50,9 @@ function run(file: string, cfg: "A" | "B" | "C" | "D") {
     const t0 = performance.now();
     const sel = subject_.select(cands);
     reasons[subject_.lastReason] = (reasons[subject_.lastReason] ?? 0) + 1;
-    if (!sel) { procMs += performance.now() - t0; angleSeries.push(NaN); prev = null; continue; }
+    if (!sel) { if (cands.length && t !== null) { rejStart ??= t; longestRej = Math.max(longestRej, t - rejStart + 1000 / data.fps); } procMs += performance.now() - t0; angleSeries.push(NaN); prev = null; continue; }
+    rejStart = null;
+    if ((subject_ as { needsReadiness?: boolean }).needsReadiness ?? subject_.lastReason === "reacquired") readiness++;
     accepted++;
     if (subject_.lastReason === "reacquired") reacq++;
     const tt = sel.t;
@@ -85,7 +88,7 @@ function run(file: string, cfg: "A" | "B" | "C" | "D") {
   return {
     video: name, subject, exercise: ex, kynex: KYNEX[ex], label, view, cfg, frames: N,
     rawDetection: r3(detected / N), multiPersonFrames: r3(multi / N), acceptedTracking: r3(accepted / N), trackingLossPts: r3((detected - accepted) / N),
-    afterIntegrity: r3(intactN / N), rejectionReasons: reasons, reacquisitions: reacq,
+    afterIntegrity: r3(intactN / N), rejectionReasons: reasons, reacquisitions: reacq, readinessConfirmations: readiness, longestRejectionMs: Math.round(longestRej),
     meanKeyVisibility: r3(visN ? visS / visN : null), interruptions1s: gaps.length, recoveryMs: { mean: gaps.length ? Math.round(gaps.reduce((x, y) => x + y) / gaps.length) : null, max: gaps.length ? Math.max(...gaps) : null },
     boneCV: cv, discontinuitiesPerMin: r3((discont / Math.max(1, N)) * data.fps * 60),
     angle: { p5: r3(pct(fin, 0.05)), p95: r3(pct(fin, 0.95)), range: fin.length ? r3(pct(fin, 0.95)! - pct(fin, 0.05)!) : null, jitterMedian: r3(pct(d2, 0.5)), jitterP90: r3(pct(d2, 0.9)) },

@@ -49,3 +49,40 @@ Held-out subjects 19–26 are not used.
 - **Rationale:** a remembered background figure (poster, TV, reflection, bystander) keeps its image size from frame to frame, so a candidate with a very different size is not that figure.
 - This is an association gate, not identity.
 - The continuity gate for the patient (0.45–2.2) is unchanged.
+
+---
+
+## Candidate result (appended after implementation; the criteria above are unchanged)
+
+**Fix** (`subject-continuity.ts`, plus one line in `pose.ts`):
+1. **Background-figure association needs a stable image size:** within PROFILE_MIN–MAX of the size when the figure was **first seen**. Comparing with the last-updated size let a chain of small steps absorb the patient (ghost 0.14 → 0.16 → 0.21 → patient 0.24).
+2. **Lock ambiguity is judged per candidate:** a stationary figure makes the lock ambiguous only for a candidate of that figure's size.
+   - The check runs in `pick()` before anything is learned. This keeps QA-D1 and QA-R2 passing; an earlier draft that narrowed the global ambiguity check broke them and was reverted.
+3. **`needsReadiness` is set on any resumption after ≥ MAX_GAP_MS without a delivered frame,** through the quick path or full re-acquisition. `pose.ts` uses it in place of `lastReason === "reacquired"`.
+
+**Synthetic tests:**
+- BG2–BG7 pass. The full web suite is 306 pass, 1 fail, 3 todo; typecheck is clean.
+- **BG1 FAILS:** 50 % of patient-present frames delivered, against ≥ 80 % required. The ghost is never delivered, and the longest withheld run is within 2 s.
+  - **Cause:** BG1's pattern drops the patient from every 5th frame. Each drop is an interruption, and the preserved 3-frame recovery rule then withholds the next 2 patient frames.
+  - The criterion is **not amended.** Meeting it needs either an owner decision to restate BG1 (old-to-new traceability) or a change to the 3-frame rule for single-frame dropouts, which this task did not authorise.
+
+**BG8, BG9:** no file under `lib/` changed, so the engines, the 288 replays and the original engine are unchanged by construction. RQ18 and viewpoint-integrity tests are unchanged.
+
+**Benchmark** (36 dev videos, cached, live chain config A; `derived/multiview-livechain-bgfix.json`):
+- **BM1:** baseline reproduced exactly.
+- **BM2:** affected summed loss went from 372.7 to 101.1 points, a **73 % reduction** (target ≥ 50 %). Per video, accepted availability before → after:
+  - curl good diagonal 0.18 → 0.93
+  - curl bad diagonal 0.24 → 0.90
+  - shoulder good side 0.36 → 0.95
+  - shoulder bad side 0.26 → 0.60
+  - squat good side (subject 2) 0.63 → 0.91
+  - squat bad side (subject 2) 0.85 → 0.95
+  - squat good and bad side (subject 1) unchanged, at 0.73 and 0.86
+- **BM3:** 25 well-tracked and 3 in-between videos unchanged (0.0 points).
+- **BM4:**
+  - longest rejection episode 25.5 s → 3.3 s;
+  - readiness confirmations 4 → 8;
+  - ambiguous and overlap frames 97 → 97;
+  - processing 0.042 → 0.043 ms per frame (median).
+  - Reps changed only on the two curl diagonal videos, from 1 to 3 and 0 to 2 full; that is more frames observed, not validated.
+- **BM5:** no identity labels exist, so no identity accuracy is claimed.

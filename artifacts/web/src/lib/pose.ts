@@ -275,7 +275,7 @@ export function useCamera(
             return first && first.image.length && first.world.length ? first : null;
           }
           const selected = subject.select(candidates);
-          if (selected && subject.lastReason === "reacquired") pendingReacquired = true;
+          if (selected && subject.needsReadiness) pendingReacquired = true; // BG2/BG3: re-acquisition or recovery after >= 1 s
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso

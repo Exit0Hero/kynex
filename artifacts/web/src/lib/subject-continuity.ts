@@ -51,6 +51,12 @@ export class SubjectContinuity {
   lastReason: string | null = null;
   /** Diagnostics: the last frame's candidates, image centre / torso scale / torso visibility only (2 decimals). */
   lastCandidates: CandidateSummary[] = [];
+  /**
+   * BG2/BG3 (13 Dec 2026, background-contamination criteria): true when the frame just delivered resumes the lock after
+   * MAX_GAP_MS or more without a delivered frame (full re-acquisition or the quick 3-frame recovery). Continuity is then
+   * uncertain, so the tracker must ask for a fresh readiness confirmation before counting.
+   */
+  needsReadiness = false;
   /** Diagnostics: body-size ratios of the last re-acquisition or stale recovery (candidate / patient). */
   lastRatios: { sh: number | null; to: number | null } | null = null;
   private profile: Dims[] = [];
@@ -64,6 +70,20 @@ export class SubjectContinuity {
 
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
+  }
+
+  /**
+   * Association with a remembered background figure (BG1): the continuity gate plus a stable image size. A poster, TV,
+   * reflection or bystander keeps its size from frame to frame; a candidate of clearly different size (e.g. the patient
+   * next to a small partial "ghost" pose on the patient's own legs) is not that figure. Reuses PROFILE_MIN/PROFILE_MAX
+   * (disclosed in the criteria); the patient's own continuity gate is unchanged.
+   */
+  private sameFigure(i: number, next: Anchor, sameFrameOk = true): number | null {
+    // Size is compared with where the figure was FIRST seen: updating it frame by frame would let a chain of small
+    // steps (ghost 0.14 -> 0.16 -> 0.21 -> patient 0.24, seen in subject_001_bicep_curl_bad_diagonal) absorb the patient.
+    const prev = this.distractors[i]!, ratio = next.scale / this.distractorOrigins[i]!.scale;
+    if (ratio < PROFILE_MIN || ratio > PROFILE_MAX) return null;
+    return this.continuity(prev, next, sameFrameOk);
   }
 
   /** Continuity of a candidate with the anchor: null when outside the gate, else a score (lower = more continuous). */
@@ -86,6 +106,8 @@ export class SubjectContinuity {
     const best = scored[0]!, second = scored[1]!;
     if (best.s === null) { this.lastDecision = "none-continuous"; return null; }
     if (second.s !== null && second.s - best.s < AMBIGUITY_MARGIN) { this.lastDecision = "ambiguous"; return null; }
+    // BG1/QA-D1: after a loss, never resume on a candidate that could be a stationary distractor at the lock (learn nothing).
+    if (this.interrupted && this.lockAmbiguous(best.a!)) { this.lastDecision = "ambiguous"; return null; }
     for (const o of scored.slice(1)) {
       const sep = Math.hypot(o.a!.x - best.a!.x, o.a!.y - best.a!.y) / Math.max(o.a!.scale, best.a!.scale);
       if (sep < OVERLAP) { this.lastDecision = "overlap"; return null; }
@@ -98,13 +120,19 @@ export class SubjectContinuity {
   select(frames: readonly PoseFrame[]): PoseFrame | null {
     this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
+    this.needsReadiness = false;
     if (frames.length) this.expireDistractors(frames[0]!.t);
+    const gapBefore = this.lastAcceptedT;
     const r = this.selectContinuous(frames);
-    if (r) { this.reacq = null; this.accepted(r); return r; }
+    if (r) {
+      this.reacq = null;
+      if (this.lastReason === "recovered" && gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) this.needsReadiness = true;
+      this.accepted(r); return r;
+    }
     // Re-acquire only when nothing is continuous with the (stale) lock: never while the existing recovery is counting.
     if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple" || this.lastReason === "lock-ambiguous")) {
       const re = this.tryReacquire(frames);
-      if (re) { this.accepted(re); return re; }
+      if (re) { this.needsReadiness = true; this.accepted(re); return re; }
     } else if (this.lastReason !== "missing") this.reacq = null;
     return null;
   }
@@ -112,7 +140,8 @@ export class SubjectContinuity {
   private selectContinuous(frames: readonly PoseFrame[]): PoseFrame | null {
     // QA defect 1: after a loss whose last known position coincides with a known distractor (e.g. the patient walked
     // past a poster), continuity cannot tell them apart: only full re-acquisition may resume the lock.
-    if (this.interrupted && this.lockAmbiguous()) return this.reject(frames.length ? "lock-ambiguous" : "missing");
+    // BG1: decided per candidate (lockAmbiguous(candidate)): a stationary distractor makes the lock ambiguous only for a
+    // candidate that could be that distractor by size; the patient's own pose next to a small partial ghost is not.
     let frame: PoseFrame;
     if (frames.length === 1) { frame = frames[0]!; this.lastDecision = "single"; }
     else if (frames.length > 1 && this.multiple === "continuity" && this.canPickAmongMany(frames[0]!.t)) {
@@ -122,6 +151,7 @@ export class SubjectContinuity {
     } else return this.reject(frames.length ? "multiple" : "missing");
     const next = this.describe(frame);
     if (!next) return this.reject("malformed");
+    if (this.interrupted && frames.length === 1 && this.lockAmbiguous(next)) return this.reject("lock-ambiguous");
     const prev = this.anchor;
     if (!prev) { this.anchor = next; this.lastReason = "acquired"; return frame; }
     if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
@@ -232,18 +262,20 @@ export class SubjectContinuity {
    * standing still): position alone cannot tell them apart. A distractor that has moved away from where it was first
    * seen (someone crossing) does not make the lock ambiguous, so the patient resumes as before (subject-selection test).
    */
-  private lockAmbiguous(): boolean {
+  private lockAmbiguous(candidate?: Anchor): boolean {
     const k = this.anchor;
     if (!k) return false;
     return this.distractors.some((d, i) => {
       if (this.continuity(this.distractorOrigins[i]!, d, true) === null) return false;
+      // BG1: a candidate that cannot be this distractor (clearly different image size) is not confused with it.
+      if (candidate && this.sameFigure(i, candidate) === null) return false;
       const ratio = d.scale / k.scale, disp = Math.hypot(d.x - k.x, d.y - k.y) / Math.max(d.scale, k.scale);
       return ratio >= .45 && ratio <= 2.2 && disp <= .95;
     });
   }
 
   private learnDistractor(a: Anchor): void {
-    const i = this.distractors.findIndex((d) => this.continuity(d, a, true) !== null);
+    const i = this.distractors.findIndex((_, k) => this.sameFigure(k, a) !== null);
     if (i >= 0) this.distractors[i] = a;
     else {
       this.distractors.push(a); this.distractorOrigins.push(a);
@@ -271,7 +303,7 @@ export class SubjectContinuity {
     const best = as.map((a) => {
       const sp = this.anchor && !ignoreLock ? this.continuity(this.anchor, a) : null;
       let bi = -1, bs = Infinity;
-      this.distractors.forEach((d, i) => { const s = this.continuity(d, a, true); if (s !== null && s < bs) { bs = s; bi = i; } });
+      this.distractors.forEach((_, i) => { const s = this.sameFigure(i, a); if (s !== null && s < bs) { bs = s; bi = i; } });
       return bi >= 0 && !(sp !== null && sp <= bs) ? { bi, bs } : null;
     });
     const out = as.map(() => false);
@@ -287,7 +319,7 @@ export class SubjectContinuity {
   private isDistractor(a: Anchor, ignoreLock = false): boolean {
     const sp = this.anchor && !ignoreLock ? this.continuity(this.anchor, a) : null;
     let best = -1, bs = Infinity;
-    this.distractors.forEach((d, i) => { const s = this.continuity(d, a, true); if (s !== null && s < bs) { bs = s; best = i; } });
+    this.distractors.forEach((_, i) => { const s = this.sameFigure(i, a); if (s !== null && s < bs) { bs = s; best = i; } });
     if (best < 0 || (sp !== null && sp <= bs)) return false;
     this.distractors[best] = a;
     return true;
