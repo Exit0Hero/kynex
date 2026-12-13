@@ -1,0 +1,255 @@
+{
+ "checked": "2026-12-12",
+ "rule": "acquire.mjs downloads an external dataset only when licence.verified and licence.commercialUse are both true. Never bypass access controls; no private patient data.",
+ "datasets": [
+  {
+   "id": "ui-prmd",
+   "url": "https://webpages.uidaho.edu/ui-prmd/",
+   "licence": {
+    "name": "ODC PDDL 1.0",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "Vicon + Kinect v1 skeletons, 10 exercises (deep squat, hurdle step, inline lunge, side lunge, sit to stand, straight leg raise, shoulder abduction/extension/rotation/scaption); NO RGB video",
+   "useForKynex": "independent movement reference only after a Kinect/Vicon -> MediaPipe joint mapping (not built)"
+  },
+  {
+   "id": "intellirehabds",
+   "url": "https://zenodo.org/records/4610859",
+   "licence": {
+    "name": "CC BY 4.0 (as listed on Zenodo; confirm before use)",
+    "verified": false,
+    "commercialUse": true
+   },
+   "content": "Kinect skeletons + depth, 29 people; no RGB video found",
+   "useForKynex": "as UI-PRMD"
+  },
+  {
+   "id": "kimore",
+   "url": "https://vrai.dii.univpm.it/node/204704",
+   "licence": {
+    "name": "not stated",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "Kinect v2 RGB + depth + skeleton, 78 people, 5 low-back exercises, clinical scores",
+   "useForKynex": "BLOCKED until the authors confirm commercial-use terms in writing"
+  },
+  {
+   "id": "rehab24-6",
+   "url": "https://zenodo.org/records/13305826",
+   "licence": {
+    "name": "academic / non-profit non-commercial only",
+    "verified": true,
+    "commercialUse": false
+   },
+   "content": "2-camera RGB + mocap, 1,072 segmented repetitions",
+   "useForKynex": "BLOCKED: commercial use needs the authors' permission (contact on the Zenodo record)"
+  },
+  {
+   "id": "repcount",
+   "url": "https://svip-lab.github.io/dataset/RepCount_dataset.html",
+   "licence": {
+    "name": "no licence file; described as academic use; Part A from YouTube",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "RGB fitness videos with repetition counts",
+   "useForKynex": "BLOCKED"
+  },
+  {
+   "id": "countix",
+   "url": "https://sites.google.com/view/repnet",
+   "licence": {
+    "name": "YouTube IDs only; videos under YouTube terms",
+    "verified": true,
+    "commercialUse": false
+   },
+   "content": "repetition counts on Kinetics YouTube clips",
+   "useForKynex": "BLOCKED: downloading YouTube videos is not authorised"
+  },
+  {
+   "id": "fit3d",
+   "url": "https://fit3d.imar.ro/",
+   "licence": {
+    "name": "research licence on registration (not confirmed for commercial use)",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "multi-view RGB + 3D mocap fitness exercises with repetition info",
+   "useForKynex": "BLOCKED until terms are read and permit commercial use"
+  },
+  {
+   "id": "kynex-demo-videos",
+   "url": "repo: artifacts/web/public/exercise-videos",
+   "licence": {
+    "name": "project asset (upstream Kynex; AI-generated drafts, not physio-approved)",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "15 short demonstration videos",
+   "useForKynex": "pipeline smoke test only; development split; NOT independent ground truth"
+  },
+  {
+   "id": "kynex-own",
+   "url": "local: RECORDING-PROTOCOL.md",
+   "licence": {
+    "name": "own recordings; written consent for internal development required",
+    "verified": false,
+    "commercialUse": true
+   },
+   "content": "labelled phone videos per RECORDING-PROTOCOL.md",
+   "useForKynex": "set verified=true once consent forms for every person are on file"
+  },
+  {
+   "id": "wikimedia-commons",
+   "url": "https://commons.wikimedia.org",
+   "licence": {
+    "name": "per file: only CC0, public domain, CC BY, CC BY-SA accepted (tools/commons.mjs); attribution kept per video",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "user-uploaded exercise videos, varied people, cameras and settings",
+   "useForKynex": "robustness (tracking availability, framing, start, pauses) only; no independent rep labels"
+  },
+  {
+   "id": "internet-archive",
+   "url": "https://archive.org",
+   "licence": {
+    "name": "per item: only CC0, public domain mark, CC BY, CC BY-SA licenseurl accepted (tools/archive.mjs); NC/ND/unlicensed rejected; attribution kept per video",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "user-uploaded videos; exercise not verified",
+   "useForKynex": "robustness only; no independent rep labels"
+  },
+  {
+   "id": "infiniterep",
+   "url": "https://toinfinity.ai/infiniterep",
+   "licence": {
+    "name": "unverified: official page redirects to infinity.ai root and the official GitHub repo is gone (12 Dec 2026); a third-party mirror lists CC BY 4.0, not accepted without the official source",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "synthetic avatars, 10 exercises, rep counts",
+   "useForKynex": "blocked until the licence is confirmed from an official source"
+  },
+  {
+   "id": "cmu-mocap",
+   "name": "CMU Graphics Lab Motion Capture (C3D, AVI; ASF/AMC incomplete)",
+   "files": "*.c3d, *.avi, allc3d_1b.zip (+ incomplete all*.zip)",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "licence not documented locally; owner to confirm. C3D reader validated for engineering only",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "addbiomechanics-b3d",
+   "name": "AddBiomechanics-style .b3d files",
+   "files": "test-*.zip, train-*.zip (incomplete), p*-*.b3d, s3-012.b3d",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "licence not documented locally; .b3d needs nimblephysics (large framework, not installed)",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "marker-vs-markerless",
+   "name": "Marker-based (.trc) + markerless (.csv) + OpenSim model, 01-04 zips",
+   "files": "01_..04_ zips",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "dataset name and licence not in the archive; no RGB video",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "multiview-fitness-7",
+   "name": "Multi-View Raw Video Dataset of Seven Fitness Exercises (26 subjects, 3 views, good/bad)",
+   "files": "A Multi-View Raw Video Dataset of Seven Fitness Ex.zip",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "README has no licence; labels are good/bad only (no keypoints, no rep counts)",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "stroke-upper-limb-video",
+   "name": "Upper limb stroke rehabilitation exercise video (491 mp4)",
+   "files": "An upper limb stroke rehabilitation exercise video.zip",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "no documentation; patient videos: privacy terms unknown",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "dyntherapy",
+   "name": "DynTherapy Physical Therapy Exercises (33-landmark CSV + class)",
+   "files": "DynTherapy ... .zip",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "landmarks are pose-model output (not ground truth); licence not documented",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "uco-phyrehab2",
+   "name": "UCO physical rehabilitation: rep boundaries + scores (jsonl); 3D joints with angles (json)",
+   "files": "ucophyrehab2_data.jsonl, dataset_3d_with_angles.json",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "licence and 3D provenance not documented locally",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "derived-modalities",
+   "name": "Optical flow / silhouettes / segmentation videos (2160 mp4 each)",
+   "files": "of_*.zip, sils*.zip, semantic_segmentation.zip, samples.zip",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "source dataset unidentified; no keypoints",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "coco-2017-annotations",
+   "name": "COCO 2017 annotations (no images)",
+   "files": "annotations_trainval2017*.zip",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "owner instruction: COCO family excluded; images absent",
+   "added": "2026-12-13"
+  }
+ ]
+}
