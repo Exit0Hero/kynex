@@ -139,3 +139,12 @@ Held-out subjects 19–26 are not used.
 - **Other 28 videos:** no drop; 002_squat_bad_front rose 0.964 → 0.970.
 - **Processing:** 0.042 → 0.045 ms per frame (median).
 - **Reproducibility:** identical across reruns, timing excluded.
+
+### Independent QA (2026-12-13): PASS on all frozen criteria
+
+No frozen test was changed, no engine file changed, and the benchmark was reproduced (−74.5 %). The QA review disclosed these behaviour changes; none fails a criterion.
+- **Same-sized newcomer stepping into the spot during one missed frame:** delivered immediately, without readiness. The base delivered it 2 frames later, also without readiness. Spatial continuity can't tell the two apart: an existing limitation, now 2 frames sooner. A different-sized newcomer triggers readiness.
+- **Strictly alternating misses (P M P M):** every other frame is delivered. The base delivered none.
+- **Contrived alternation of patient, other and miss at the same spot:** the "other" frames are delivered. The base delivered none.
+- **Boundary:** a 250 ms gap resumes (inclusive), 251 ms does not.
+- **A bystander growing beyond 1.33× its first-seen size** is no longer matched to its background-figure entry. No delivery regression was constructed.
