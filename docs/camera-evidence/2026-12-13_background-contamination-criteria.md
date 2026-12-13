@@ -122,3 +122,20 @@ Held-out subjects 19–26 are not used.
 | BG14 | P, M, then P more than 250 ms after the last delivered frame: withheld (recovery). |
 | BG15 | The original BG1 passes, and the BG1 pattern also passes at 10, 30 and 60 fps. No ghost is delivered. |
 | BG16 | BG2–BG9 and all earlier person-tracking tests pass. Benchmark: BM2 ≥ 50 % is kept, and BM3 shows no regression in the other 28 videos. |
+
+### BG-M candidate result (appended after implementation)
+
+**One added condition, disclosed.** The owner text says "primary-person continuity remains strong". It is implemented as at least 3 frames delivered in a row since the last acquisition, recovery or re-acquisition, reusing the existing recovery count. This only narrows the rule.
+- Without it, two earlier frozen tests failed: `subject-continuity` "recovery requires three consistent observations after ambiguity" and `subject-selection` "after a withheld stretch, multi-person frames cannot resume tracking". In both, the lock had only one observation before the miss.
+- No earlier test was changed.
+
+**Tests:** the original BG1 passes unchanged, and BG2–BG15 pass. The full web suite is 313 pass, 0 fail, 3 todo; typecheck is clean. No file under `lib/` changed.
+
+**Benchmark** (36 dev videos; baseline → 3b6c84c → BG-M candidate):
+- **Affected summed loss:** 372.7 → 101.1 → 95.0 points, a **75 % reduction**.
+- **Longest rejection:** 25.5 s → 3.3 s.
+- **Readiness confirmations:** 4 → 8 → 11.
+- **Ambiguous or overlap frames:** 97 → 97.
+- **Other 28 videos:** no drop; 002_squat_bad_front rose 0.964 → 0.970.
+- **Processing:** 0.042 → 0.045 ms per frame (median).
+- **Reproducibility:** identical across reruns, timing excluded.

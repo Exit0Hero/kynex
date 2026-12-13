@@ -23,6 +23,12 @@ export const PROFILE_MAX = 1.33;
 const PROFILE_N = 90; // accepted frames kept for the patient's size profile
 const PROFILE_MIN_SAMPLES = 15;
 const MAX_DISTRACTORS = 6;
+/**
+ * Amendment BG-M (owner-approved 13 Dec 2026): after exactly ONE missing frame (nothing, or only known background figures),
+ * the lock resumes without the 3-frame recovery if the returning frame is continuous, unambiguous, plausibly the patient by
+ * body size and captured at most this long after the last delivered frame (timestamps, not frame counts).
+ */
+export const SHORT_GAP_MS = 250;
 type Dims = { sh: number | null; to: number | null };
 export type CandidateSummary = { x: number; y: number; scale: number; vis: number };
 
@@ -67,6 +73,12 @@ export class SubjectContinuity {
   private reacq: { anchor: Anchor; since: number; n: number; dims: Dims[] } | null = null;
   private recDims: Dims[] = [];
   private lastAcceptedT: number | null = null;
+  /** BG-M: one isolated missing frame seen while the lock was live (the lock is not interrupted by it). */
+  private softMiss = false;
+  /** BG-M "continuity remains strong": frames delivered in a row since the last interruption (needs >= 3, the recovery count). */
+  private streak = 0;
+  /** BG-M/BG13: a returning person failed the body-size check; their eventual resumption needs readiness. */
+  private sizeDoubt = false;
 
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
@@ -126,7 +138,8 @@ export class SubjectContinuity {
     const r = this.selectContinuous(frames);
     if (r) {
       this.reacq = null;
-      if (this.lastReason === "recovered" && gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) this.needsReadiness = true;
+      if (this.lastReason === "recovered" && ((gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) || this.sizeDoubt)) this.needsReadiness = true;
+      if (this.lastReason === "recovered" || this.lastReason === "resumed-after-miss") this.sizeDoubt = false;
       this.accepted(r); return r;
     }
     // Re-acquire only when nothing is continuous with the (stale) lock: never while the existing recovery is counting.
@@ -157,6 +170,16 @@ export class SubjectContinuity {
     if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
     if (this.continuity(prev, next) === null) return this.reject("outside-gate");
     if (next.t-prev.t >= MAX_GAP_MS) this.interrupted = true;
+    if (this.softMiss && !this.interrupted) {
+      // BG-M: resume after one isolated miss only when brief (capture time) and plausibly the patient by body size.
+      this.softMiss = false;
+      const d = this.dims(frame);
+      const brief = this.lastAcceptedT !== null && next.t - this.lastAcceptedT <= SHORT_GAP_MS;
+      const sizeOk = this.plausible(d ? [d] : []);
+      if (!sizeOk) this.sizeDoubt = true;
+      if (brief && sizeOk) { this.anchor = next; this.lastReason = "resumed-after-miss"; return frame; }
+      this.interrupted = true; this.recovery = 0; this.recDims = [];
+    }
     if (this.interrupted) {
       // Require three successive accepted observations before resuming measurement.
       this.recovery++;
@@ -186,6 +209,13 @@ export class SubjectContinuity {
   }
 
   private reject(reason = "rejected"): null {
+    // BG-M: the first missing frame (nothing, or only a known background figure) while the lock is live does not interrupt
+    // it; a second consecutive miss, or any other rejection (ambiguous, overlap, outside the gate...), does.
+    if (this.anchor && !this.interrupted && !this.softMiss && this.streak >= 3 && (reason === "missing" || reason === "known-distractor")) {
+      this.softMiss = true; this.lastReason = reason; return null;
+    }
+    this.softMiss = false;
+    this.streak = 0;
     this.interrupted = this.anchor !== null;
     this.recovery = 0;
     this.recDims = [];
@@ -223,6 +253,8 @@ export class SubjectContinuity {
 
   private accepted(f: PoseFrame): void {
     this.lastAcceptedT = f.t;
+    // A fresh lock (acquired, recovered, re-acquired) starts a new streak: it is not yet strong continuity.
+    this.streak = this.lastReason === "acquired" || this.lastReason === "recovered" || this.lastReason === "reacquired" ? 1 : this.streak + 1;
     const d = this.dims(f);
     if (d) { this.profile.push(d); if (this.profile.length > PROFILE_N) this.profile.shift(); }
   }
