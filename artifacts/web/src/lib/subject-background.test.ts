@@ -106,3 +106,61 @@ test("BG6 with the patient gone, a ghost-sized detection alone is never delivere
   const o = runSeq(g, (t) => [person(t, 0.5, 0.72, 0.16, "ghost", 0.5)], 4500, 14500);
   assert.equal(o.filter((x) => x.who === "ghost").length, 0);
 });
+
+// ---- Amendment BG-M (isolated missing frame), frozen before implementation ----
+type Ev = { who: string | null; present: boolean; t: number; needs: boolean };
+function play(g: SubjectContinuity, seq: { t: number; fr: F[] }[]): Ev[] {
+  return seq.map(({ t, fr }) => { const s = g.select(fr as never) as F | null; return { t, who: s ? s.who ?? "?" : null, present: fr.some((f) => f.who === "patient"), needs: needs(g) }; });
+}
+/** Lock the patient for 3 s at `dt` ms per frame, then follow `pattern` (P = patient, M = nothing, A = patient + overlapping person, X = newcomer). */
+function pattern(pat: string, dt: number, jitter = 0): { t: number; fr: F[] }[] {
+  const out: { t: number; fr: F[] }[] = []; let t = 0, k = 0;
+  const step = () => { k++; return dt * (1 + (jitter ? jitter * Math.sin(k * 2.3) : 0)); };
+  for (; t < 3000; t += step()) out.push({ t, fr: [person(t, 0.5, 0.5, 0.3, "patient")] });
+  for (const c of pat) {
+    const fr = c === "P" ? [person(t, 0.5, 0.5, 0.3, "patient")] : c === "A" ? [person(t, 0.5, 0.5, 0.3, "patient"), person(t, 0.56, 0.5, 0.3, "other")] : c === "X" ? [person(t, 0.5, 0.5, 0.3, "newcomer", 0.6)] : [];
+    out.push({ t, fr }); t += step();
+  }
+  return out;
+}
+const tail = (e: Ev[], n: number) => e.slice(-n);
+test("BG10 P P P M P P resumes immediately at 10/15/30/60 fps and with irregular intervals; nothing during M", () => {
+  for (const [dt, j] of [[100, 0], [66, 0], [33, 0], [16.7, 0], [66, 0.3], [33, 0.3]] as const) {
+    const e = tail(play(cont(), pattern("PPPMPP", dt, j)), 6);
+    assert.equal(e[3]!.who, null, `dt ${dt}: nothing during M`);
+    for (const i of [0, 1, 2, 4, 5]) assert.equal(e[i]!.who, "patient", `dt ${dt} jitter ${j}: P#${i} delivered`);
+  }
+});
+test("BG11 P P M M P P keeps the 3-frame recovery", () => {
+  const e = tail(play(cont(), pattern("PPMMPPP", 66)), 7);
+  assert.equal(e[4]!.who, null); assert.equal(e[5]!.who, null); assert.equal(e[6]!.who, "patient");
+});
+test("BG12 P P A P P: no isolated-miss resume after an ambiguous frame; the other person never delivered", () => {
+  const e = tail(play(cont(), pattern("PPAPPP", 66)), 6);
+  assert.notEqual(e[2]!.who, "other"); assert.equal(e[3]!.who, null, "P after A withheld (recovery)");
+  assert.equal(e.filter((x) => x.who === "other").length, 0);
+});
+test("BG13 P P M then a different-bodied newcomer at the patient's place: never delivered without readiness", () => {
+  const e = tail(play(cont(), pattern("PPMXXXXXXXX", 66)), 9);
+  const first = e.find((x) => x.who === "newcomer");
+  assert.ok(!first || first.needs, "first delivered newcomer frame must need readiness");
+});
+test("BG14 a returning frame more than 250 ms after the last delivered frame does not use the isolated-miss resume", () => {
+  const g = cont(); const s = pattern("", 66); play(g, s); const t0 = s.at(-1)!.t;
+  const e = play(g, [{ t: t0 + 66, fr: [] }, { t: t0 + 320, fr: [person(t0 + 320, 0.5, 0.5, 0.3, "patient")] }]);
+  assert.equal(e[1]!.who, null);
+});
+test("BG15 the BG1 ghost pattern also passes at 10, 30 and 60 fps", () => {
+  for (const dt of [100, 33, 16.7]) {
+    const g = cont(); for (let t = 0; t < 3000; t += dt) g.select([person(t, 0.5, 0.5, 0.3, "patient")] as never);
+    const ghost = (t: number) => person(t, 0.5, 0.72, 0.16, "ghost", 0.5), pat = (t: number) => person(t, 0.5 + 0.02 * Math.sin(t / 700), 0.5, 0.3, "patient");
+    let i = 0, ghosts = 0, pres = 0, got = 0;
+    for (let t = 3000; t < 15000; t += dt, i++) {
+      const fr = t < 4000 ? [pat(t), ghost(t)] : i % 5 === 0 ? [ghost(t)] : i % 5 === 3 ? [pat(t), ghost(t)] : [pat(t)];
+      const s = g.select(fr as never) as F | null;
+      if (s?.who === "ghost") ghosts++;
+      if (t >= 5000 && fr.some((f) => f.who === "patient")) { pres++; if (s?.who === "patient") got++; }
+    }
+    assert.equal(ghosts, 0, `dt ${dt}`); assert.ok(got / pres >= 0.8, `dt ${dt}: ${(100 * got / pres).toFixed(0)} %`);
+  }
+});

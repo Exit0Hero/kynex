@@ -86,3 +86,39 @@ Held-out subjects 19–26 are not used.
   - processing 0.042 → 0.043 ms per frame (median).
   - Reps changed only on the two curl diagonal videos, from 1 to 3 and 0 to 2 full; that is more frames observed, not validated.
 - **BM5:** no identity labels exist, so no identity accuracy is claimed.
+
+---
+
+## Amendment BG-M (owner-approved option 2, 2026-12-13): isolated missing frame
+
+**Frozen before implementation, in a separate commit.** The original BG1 is unchanged: same pattern, same 80 % threshold.
+
+**Definitions:**
+- **M (isolated miss):** a frame with no candidate, or whose only candidates are known background figures, matched by stable size, that do not continue the lock better.
+- **A (ambiguous):** a multi-person frame withheld as ambiguous, overlapping, lock-ambiguous, outside the gate or malformed. It is never treated as M.
+
+**Rule:** after exactly one M, with the lock live (not already interrupted), the next frame resumes the lock without the 3-frame recovery only if all of the following hold:
+1. it has exactly one candidate continuous with the lock that is not a known background figure, or `pick()` keeps the lock without ambiguity or overlap;
+2. its capture time is ≤ SHORT_GAP_MS after the last delivered frame (timestamp, not frame count);
+3. its body size is plausible against the patient's profile, by the existing check.
+
+**When the rule doesn't apply:**
+- If any condition fails, the existing recovery applies.
+- If the size check fails, the eventual resumption also carries `needsReadiness`.
+- Nothing is delivered for the M frame itself.
+- The existing 3-frame recovery is unchanged for two or more consecutive misses, A frames, outside-gate frames and delayed frames.
+- Readiness after ≥ 1 s is unchanged.
+
+**New parameter: SHORT_GAP_MS = 250 ms.**
+- **Rationale:** one missed frame at 10–60 fps spans 33–200 ms between delivered frames. 250 ms admits a single miss at ≥ 10 fps (the phone runs 13–15 fps), while a delayed or stalled frame (> 250 ms) falls back to recovery.
+- **Sensitivity:** reported on the 36-video benchmark.
+
+| ID | Requirement |
+|---|---|
+| BG10 | P P P M P P at 10, 15, 30 and 60 fps, and with ±30 % irregular intervals: every P frame is delivered; the M frame delivers nothing. |
+| BG11 | P P M M P P: the first P after M M is withheld (3-frame recovery). |
+| BG12 | P P A P P (A = an overlapping second person): the P after A is withheld (recovery). The overlapping figure is never delivered. |
+| BG13 | P P M, then a different-bodied person (body 0.6) at the patient's place: never delivered without `needsReadiness` on its first delivered frame. |
+| BG14 | P, M, then P more than 250 ms after the last delivered frame: withheld (recovery). |
+| BG15 | The original BG1 passes, and the BG1 pattern also passes at 10, 30 and 60 fps. No ghost is delivered. |
+| BG16 | BG2–BG9 and all earlier person-tracking tests pass. Benchmark: BM2 ≥ 50 % is kept, and BM3 shows no regression in the other 28 videos. |
