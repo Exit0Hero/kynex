@@ -9,7 +9,7 @@
  * The exercise camera does not use this module.
  */
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
-import { extended, models, secondary } from "@kynex/motion-experimental";
+import { extended, modelAnatomy, models, secondary } from "@kynex/motion-experimental";
 import { createSecondaryClient } from "../secondary/secondary-worker.ts";
 
 type Adapter = models.ModelAdapter;
@@ -137,14 +137,14 @@ export class RegionalAdapter implements Adapter {
       ? { id: "mp-hand", label: "MediaPipe Hand Landmarker", family: "hand", landmarkCount: 21, landmarkScheme: "MediaPipe Hand 21",
           spaces: ["image-normalized", "world-metric-hand-centred"], confidenceKind: "none",
           limitations: [
-            "Full-frame detection here: small hands in a full-body view are often missed (the app normally crops).",
+            "Full frame unless a crop is given: small hands in a full-body view are often missed without one.",
             "Only an instance-level score per hand; no per-landmark confidence.",
             "Handedness assumes an unmirrored image.",
           ], availability: available }
       : { id: "mp-face", label: "MediaPipe Face Landmarker", family: "face", landmarkCount: 478, landmarkScheme: "MediaPipe Face Mesh 478",
           spaces: ["image-normalized"], confidenceKind: "none",
           limitations: [
-            "Full-frame detection here: faces far from the camera are often missed.",
+            "Full frame unless a crop is given: faces far from the camera are often missed without one.",
             "No per-landmark confidence; z is relative mesh depth, not metric.",
             "Facial geometry alone does not give cervical range of motion.",
           ], availability: available };
@@ -168,7 +168,9 @@ export class RegionalAdapter implements Adapter {
   async infer(input: Input): Promise<Obs> {
     if (!this.worker) throw new Error("not initialised");
     const t0 = performance.now();
-    const copy = await createImageBitmap(bitmap(input)); // transferred and closed by the worker
+    // Transferred and closed by the worker. With a crop, only that region is analysed and mapped back below.
+    const roi = input.roi;
+    const copy = roi ? await createImageBitmap(bitmap(input), roi.x, roi.y, roi.width, roi.height) : await createImageBitmap(bitmap(input));
     const id = this.nextId++;
     const reply = new Promise<RegionalMsg>((resolve) => this.pending.set(id, resolve));
     this.send({ type: "infer", id, kind: this.kind, images: [copy], numHands: 2 }, [copy]);
@@ -184,8 +186,10 @@ export class RegionalAdapter implements Adapter {
         landmarks: unpack(h.world, (i) => extended.HAND_NAMES[i]!) });
     });
     if (r?.face) sets.push({ label: "face", space: "image-normalized", confidenceKind: "none", landmarks: unpack(r.face.image, (i) => `face_${i}`) });
-    return { modelId: this.descriptor.id, frameId: input.frameId, t: input.t, imageWidth: input.width, imageHeight: input.height, latencyMs, sets,
-      ...(sets.length ? {} : { notes: [this.kind === "mp-hand" ? "no hand detected" : "no face detected"] }) };
+    const mapped = roi ? sets.map((s) => modelAnatomy.cropSetToFrame(s, roi, input.width, input.height)) : sets;
+    return { modelId: this.descriptor.id, frameId: input.frameId, t: input.t, imageWidth: input.width, imageHeight: input.height, latencyMs, sets: mapped,
+      notes: [...(roi ? [`crop ${roi.x},${roi.y} ${roi.width}x${roi.height} px mapped to the full frame`] : []),
+        ...(sets.length ? [] : [this.kind === "mp-hand" ? "no hand detected" : "no face detected"])] };
   }
   async dispose() {
     const w = this.worker;

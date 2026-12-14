@@ -83,6 +83,8 @@ export interface ModelInput {
   height: number;
   /** Browser: ImageBitmap (or anything the adapter accepts). Opaque to the registry. */
   image: unknown;
+  /** Optional crop (source pixels) for regional models; their image landmarks are mapped back to the full frame. */
+  roi?: { x: number; y: number; width: number; height: number };
 }
 
 export interface ModelAdapter {

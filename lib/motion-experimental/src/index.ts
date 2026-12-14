@@ -20,3 +20,4 @@ export { ViewTracker, viewOf as cameraViewOf, viewSupports, frameReliability, VI
 export { anatomicalProxies, type Proxy as AnatomicalProxy, type ProxySource } from "./anatomy.ts";
 export * as extended from "./extended/index.ts";
 export * as models from "./models/registry.ts";
+export * as modelAnatomy from "./models/anatomy.ts";

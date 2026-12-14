@@ -19,6 +19,7 @@ await page.waitForFunction(() => window.__registry, null, { timeout: 900000, pol
 const res = await page.evaluate(() => window.__registry);
 writeFileSync(out, JSON.stringify(res, null, 1));
 for (const d of res.diagnostics) console.log(d.modelId, d.skipped ? `SKIPPED ${JSON.stringify(d.skipped)}` : `init ${Math.round(d.initMs)}ms calls ${d.calls} fail ${d.failures} p50 ${d.latencyP50?.toFixed(1)} p95 ${d.latencyP95?.toFixed(1)} det ${d.detectionRate} lm ${d.meanLandmarks?.toFixed(1)} cov ${d.primaryCoverage?.toFixed(2)} heap ${d.heapBeforeMB?.toFixed(0)}/${d.heapPeakMB?.toFixed(0)} ${d.lastError ?? ""}`);
+console.log(JSON.stringify(res.anatomy, null, 1));
 console.log("active during frames:", res.activeDuringFrames, "active after:", res.activeAfter);
 clearInterval(progress);
 await browser.close();

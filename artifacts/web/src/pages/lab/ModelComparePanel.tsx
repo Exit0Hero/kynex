@@ -5,7 +5,7 @@
  * concurrently. Results are model output, not ground truth.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { models } from "@kynex/motion-experimental";
+import { modelAnatomy, type models } from "@kynex/motion-experimental";
 import { createModelRegistry, videoFrames } from "../../lib/models/adapters.ts";
 
 const COLORS: Record<string, string> = { "mp-pose-full": "#22c55e", "movenet-lightning": "#f59e0b", "movenet-thunder": "#ef4444", "mp-hand": "#3b82f6", "mp-face": "#a855f7" };
@@ -46,6 +46,10 @@ export function ModelComparePanel() {
     setObs(byModel); setBusy(null);
     (window as unknown as { __modelCompare?: unknown }).__modelCompare = { video: src.name, frames: count, diagnostics: registry.diagnostics(), observations: Object.fromEntries(byModel) };
   }
+
+  // Anatomical view of the current frame: every model mapped to schema identifiers, compared pairwise (never averaged).
+  const anat = useMemo(() => [...obs.values()].flatMap((l) => l.filter((o) => o.frameId === frame && modelAnatomy.LAYOUT_OF[o.modelId]).map((o) => modelAnatomy.toAnatomical(o))), [obs, frame]);
+  const disagree = useMemo(() => { try { return modelAnatomy.disagreements(anat).sort((a, b) => b.distancePx - a.distancePx); } catch (e) { return String(e); } }, [anat]);
 
   useEffect(() => {
     const c = canvasRef.current, img = stills.current[frame];
@@ -102,6 +106,26 @@ export function ModelComparePanel() {
         <div className="flex flex-col gap-2">
           <input type="range" min={0} max={stills.current.length - 1} value={frame} onChange={(e) => setFrame(Number(e.target.value))} aria-label="Frame" />
           <canvas ref={canvasRef} className="max-h-[60vh] w-full object-contain" data-testid="model-overlay" />
+          <div className="overflow-x-auto" data-testid="model-anatomy">
+            <p className="font-semibold">Anatomical observations, frame {frame + 1}</p>
+            <table className="w-full text-left text-xs">
+              <thead><tr><th>Model</th><th>Observed</th><th>Uncertain</th><th>Derived</th><th>Unavailable</th><th>Unmapped native</th></tr></thead>
+              <tbody>{anat.map((a) => {
+                const n = (st: string) => a.points.filter((p) => p.status === st && p.space === "image-normalized").length;
+                return <tr key={a.modelId}><td style={{ color: COLORS[a.modelId] }}>{a.modelId}</td><td>{n("observed")}</td><td>{n("uncertain")}</td><td>{n("derived")}</td><td>{a.unavailable.length}</td><td>{a.unmapped.length}</td></tr>;
+              })}</tbody>
+            </table>
+            <p className="mt-2 font-semibold">Disagreement between models (image plane, largest first)</p>
+            <p className="text-ink-soft">Distance between two models' points for the same identifier. "Definitions differ" means one model's point is only an approximate match, so part of the distance is a definition difference, not an error.</p>
+            {typeof disagree === "string" ? <p className="text-red-600">{disagree}</p> : (
+              <table className="w-full text-left text-xs" data-testid="model-disagreement">
+                <thead><tr><th>Identifier</th><th>Models</th><th>Distance (px)</th><th>% of diagonal</th><th>Definitions</th></tr></thead>
+                <tbody>{disagree.slice(0, 25).map((d) => (
+                  <tr key={`${d.id}-${d.a.modelId}-${d.b.modelId}`}><td>{d.id}{d.a.status === "derived" ? " (derived)" : ""}</td><td>{d.a.modelId} / {d.b.modelId}</td><td>{fmt(d.distancePx, 1)}</td><td>{fmt(d.relative * 100, 1)}</td><td>{d.definitionDiffers ? "differ" : "same"}</td></tr>
+                ))}</tbody>
+              </table>
+            )}
+          </div>
         </div>
       )}
       <details><summary className="cursor-pointer font-semibold">Model limitations</summary>
