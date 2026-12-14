@@ -29,6 +29,8 @@ export interface DiagFrame {
   /** Stage timings (ms): pose smoothing (both smoothers), then counting + feedback + drawing (onFrame). */
   smoothMs?: number;
   onFrameMs?: number;
+  /** Phase 7 v2: main-thread ms before smoothing: frame grab + transfer (worker path, incl. replaced grabs) and subject selection. */
+  preMs?: number;
   /** Capture time of the newest camera frame the video element had presented when drawing finished. */
   shownCapture?: number | null;
   presentedFrames?: number | null;
@@ -157,6 +159,7 @@ export function diagFrame(f: {
   video: HTMLVideoElement;
   smoothMs?: number;
   onFrameMs?: number;
+  preMs?: number;
   shownCapture?: number | null;
   presentedFrames?: number | null;
   stamp?: { t: number; source: string; presentation: number | null };
@@ -179,6 +182,7 @@ export function diagFrame(f: {
     presence: f.raw ? KEYS.map((k) => (typeof f.raw![k]?.presence === "number" ? Math.round(f.raw![k]!.presence! * 100) / 100 : null)) : null,
     smoothMs: f.smoothMs,
     onFrameMs: f.onFrameMs,
+    preMs: f.preMs,
     shownCapture: f.shownCapture,
     presentedFrames: f.presentedFrames,
     ...(f.stamp ? { t: f.stamp.t, clock: f.stamp.source, presentation: f.stamp.presentation } : {}),

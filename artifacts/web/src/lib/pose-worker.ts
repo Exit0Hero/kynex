@@ -70,11 +70,20 @@ export class PoseWorker {
   async infer(video: HTMLVideoElement, t: number): Promise<{ frames: PoseFrame[]; inferMs: number }> {
     if (this.dead) throw this.dead;
     if (this.busy) throw new Error("pose worker already busy");
+    const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0;
+    const image = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(t * 1000) }) : await createImageBitmap(video);
+    return this.inferImage(image, t, aspect, () => (video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0));
+  }
+
+  /**
+   * Phase 7 v2: analyses an image grabbed earlier (the pending slot keeps the newest grabbed frame while the worker is busy).
+   * Takes ownership of `image`: it is transferred to the worker or closed here. `t` is that frame's own time.
+   */
+  async inferImage(image: VideoFrame | ImageBitmap, t: number, aspect: number, currentAspectOf: () => number): Promise<{ frames: PoseFrame[]; inferMs: number }> {
+    if (this.dead) { image.close(); throw this.dead; }
+    if (this.busy) { image.close(); throw new Error("pose worker already busy"); }
     this.busy = true;
     try {
-      const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0;
-      const image = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(t * 1000) }) : await createImageBitmap(video);
-      if (this.dead) { image.close(); throw this.dead; }
       const id = ++this.seq;
       const ts = Math.max(t, this.lastTs + 1); // MediaPipe needs strictly increasing times
       this.lastTs = ts;
@@ -92,7 +101,7 @@ export class PoseWorker {
         }
       });
       if (reply.type !== "result") throw new Error("unexpected pose worker reply");
-      const currentAspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0;
+      const currentAspect = currentAspectOf();
       const frames = aspect > 0 && currentAspect > 0 && Math.abs(currentAspect - aspect) <= .01 ? reply.poses.map(p => ({ t, aspect, image: unpack(p.image), world: unpack(p.world) })) : [];
       return { frames, inferMs: reply.inferMs };
     } finally {

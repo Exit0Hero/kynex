@@ -2,6 +2,7 @@ import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
+import { LatestFrame } from "./latest-frame.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
@@ -141,6 +142,8 @@ export function useCamera(
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
   const monitorCleanup = useRef<(() => void) | null>(null);
+  /** Phase 7 v2: stops the worker frame scheduler and closes its pending frame (P5). */
+  const schedStop = useRef<(() => void) | null>(null);
   /** P3.4: live secondary verification of the current session (switch secondaryVerification). */
   const verifierRef = useRef<secondary.SecondaryVerifier | null>(null);
   const measuredRef = useRef(measuredJoints);
@@ -154,6 +157,8 @@ export function useCamera(
     run.current++;
     monitorCleanup.current?.();
     monitorCleanup.current = null;
+    schedStop.current?.();
+    schedStop.current = null;
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
     if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
@@ -293,7 +298,7 @@ export function useCamera(
          * `image`: the camera image this result was computed from (worker path: captured when the frame was sent), or
          * null. Taken by the verifier when it dispatches; otherwise closed here.
          */
-        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null) => {
+        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null, preMs = 0) => {
           const ts = performance.now();
           const intact = raw && integrity ? integrity.apply(raw) : raw;
           let checked = intact;
@@ -340,7 +345,7 @@ export function useCamera(
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, stamp, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
-              smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
+              smoothMs: t1 - ts, onFrameMs: performance.now() - t1, preMs, shownCapture: meta.capture, presentedFrames: meta.presented,
             });
           }
         };
@@ -376,10 +381,12 @@ export function useCamera(
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
             const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
+            const ti = performance.now();
             const raw = selectSubject(candidates);
+            const preMs = performance.now() - ti;
             // Main-thread path: the video still shows the frame just analysed.
             const image = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
-            deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image);
+            deliver(raw, t0, ti - t0, capture, captureSource, stamp, image, preMs);
             return true;
           } catch (e) {
             fail(e);
@@ -388,50 +395,75 @@ export function useCamera(
         };
         if ((worker || (experimental && sw.cameraFrameScheduling)) && "requestVideoFrameCallback" in video) {
           // Never pair a current video image with metadata from a previously queued callback.
+          // Phase 7 v2 (P1-P5): at most one frame in the worker and one pending; a newer camera frame replaces the pending
+          // one (closed at once). Each frame keeps its own grab time, stamp and capture time. Results from a stopped run,
+          // a replaced worker or a reset scheduler never arrive (LatestFrame epoch) or are dropped below.
+          type Grab = { image: VideoFrame; held: VideoFrame | null; t0: number; stamp: FrameStamp; capture: number | null; source: Source; aspect: number; sendMs: number; delivered: boolean };
+          type Out = { g: Grab; ok: { frames: PoseFrame[]; inferMs: number } | null; err: unknown };
+          let sched: LatestFrame<Grab, Out> | null = null;
+          let schedFor: PoseWorker | null = null;
+          let replacedMs = 0; // main-thread cost of grabs replaced before analysis, charged to the next delivered frame
+          const aspectNow = () => (video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0);
+          const workerFailed = (w: PoseWorker, err: unknown, g: Grab) => {
+            // W7: carry on with the model on this thread; the session is not interrupted.
+            worker = null;
+            sched?.stop(); sched = null; schedFor = null;
+            discardPoseWorker(w);
+            diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+            selectSubject([]);
+            try { deliver(null, g.t0, 0, g.capture, g.source, g.stamp); } catch (e) { fail(e); return; }
+            void loadLandmarker(numPoses).then(
+              (mdl) => {
+                if (id !== run.current) return;
+                model = mdl;
+                diagEvent("delegate", delegate);
+              },
+              (e2: unknown) => {
+                if (id === run.current) fail(e2);
+              },
+            );
+          };
+          const schedulerFor = (w: PoseWorker) => {
+            if (sched && schedFor === w) return sched;
+            sched?.stop();
+            schedFor = w;
+            sched = new LatestFrame<Grab, Out>(
+              async (f) => {
+                try { return { g: f.value, ok: await w.inferImage(f.value.image, f.value.stamp.t, f.value.aspect, aspectNow), err: null }; }
+                catch (err) { return { g: f.value, ok: null, err }; }
+              },
+              ({ g, ok, err }) => {
+                if (id !== run.current || worker !== w) return; // stopped or switched meanwhile: stale result (release closes g.held)
+                if (!ok) { workerFailed(w, err, g); return; }
+                try {
+                  const t2 = performance.now();
+                  const fresh = workerFrameFresh(g.t0, t2, g.aspect, aspectNow());
+                  if (!fresh) diagEvent("worker-stale-result", null);
+                  const raw = selectSubject(fresh ? ok.frames : []);
+                  const held = g.held; g.held = null; g.delivered = true;
+                  const preMs = g.sendMs + replacedMs + (performance.now() - t2);
+                  replacedMs = 0;
+                  deliver(raw, g.t0, ok.inferMs, g.capture, g.source, g.stamp, held, preMs);
+                } catch (e) {
+                  fail(e);
+                }
+              },
+            );
+            schedStop.current = () => { sched?.stop(); sched = null; schedFor = null; };
+            return sched;
+          };
           const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null) => {
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
-            const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
+            const aspect = aspectNow();
+            const s2 = schedulerFor(w);
             // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
-            let image: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
-            w.infer(video, stamp.t).then(
-              ({ frames, inferMs }) => {
-                if (id !== run.current || worker !== w) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
-                try {
-                  const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
-                  const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect);
-                  if (!fresh) diagEvent("worker-stale-result", null);
-                  const candidates = fresh ? frames : [];
-                  const raw = selectSubject(candidates);
-                  const held = image; image = null;
-                  deliver(raw, t0, inferMs, capture, source, stamp, held);
-                } catch (e) {
-                  fail(e);
-                  return;
-                }
-
-              },
-              (err: unknown) => {
-                image?.close(); image = null;
-                if (id !== run.current || worker !== w) return;
-                // W7: carry on with the model on this thread; the session is not interrupted.
-                worker = null;
-                discardPoseWorker(w);
-                diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-                selectSubject([]);
-                try { deliver(null, t0, 0, capture, source, stamp); } catch (e) { fail(e); return; }
-                void loadLandmarker(numPoses).then(
-                  (mdl) => {
-                    if (id !== run.current) return;
-                    model = mdl;
-                    diagEvent("delegate", delegate);
-                  },
-                  (e2: unknown) => {
-                    if (id === run.current) fail(e2);
-                  },
-                );
-              },
-            );
+            const held: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            const g: Grab = { image: new VideoFrame(video, { timestamp: Math.round(stamp.t * 1000) }), held, t0, stamp, capture, source, aspect, sendMs: 0, delivered: false };
+            const replacing = s2.busy;
+            const accepted = s2.submit({ captureMs: stamp.t, value: g, release: () => { g.image.close(); g.held?.close(); g.held = null; if (!g.delivered) replacedMs += g.sendMs; } });
+            g.sendMs = performance.now() - t0;
+            if (diagOn && (replacing || !accepted)) diagEvent(accepted ? "pending" : "rejected-timestamp", null);
           };
           const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
             if (id !== run.current) return;
@@ -442,10 +474,8 @@ export function useCamera(
             // Metadata of THIS frame (the callback's own), never a previous callback's.
             const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime };
             const w = worker;
-            if (w) {
-              if (w.busy) { if (diagOn) diagEvent("stale", null); }
-              else send(w, capture, source, frameMeta);
-            } else if (!process(capture, source, frameMeta)) return;
+            if (w) send(w, capture, source, frameMeta);
+            else if (!process(capture, source, frameMeta)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
           };
