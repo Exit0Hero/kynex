@@ -13,12 +13,12 @@ ws.onmessage = (e) => { const d = JSON.parse(e.data); pend.get(d.id)?.(d); pend.
 await new Promise((r) => (ws.onopen = r));
 const ev = async (expr) => (await call("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
 const tBefore = temp();
-await call("Page.navigate", { url: `https://192.168.31.75:3444/bench.html?${query}` });
+await call("Page.navigate", { url: query.startsWith("/") ? `https://192.168.31.75:3444${query}` : `https://192.168.31.75:3444/bench.html?${query}` });
 await new Promise((r) => setTimeout(r, 3000));
 let st;
 const pss = () => { try { return execSync("adb shell dumpsys meminfo").toString().split("\n").filter((l) => /K: com\.android\.chrome/.test(l)).reduce((t, l) => t + +l.trim().split("K:")[0].replace(/,/g, ""), 0); } catch { return null; } };
 const mem = [];
-for (let i = 0; i < 400; i++) { st = await ev("window.__bench?.state"); if (st === "done" || st === "error") break; if (i % 10 === 5 && st === "running") mem.push(pss()); await new Promise((r) => setTimeout(r, 1000)); }
+for (let i = 0; i < 1800; i++) { st = await ev("window.__bench?.state"); if (st === "done" || st === "error") break; if (i % 10 === 5 && st === "running") mem.push(pss()); await new Promise((r) => setTimeout(r, 1000)); }
 const b = await ev("JSON.stringify(window.__bench)");
 const tAfter = temp();
 writeFileSync(`${out}/${label}.json`, JSON.stringify({ label, query, tempBefore: tBefore, tempAfter: tAfter, chromePssKbMax: mem.length ? Math.max(...mem.filter(Number.isFinite)) : null, bench: JSON.parse(b ?? "null") }));

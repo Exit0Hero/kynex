@@ -71,3 +71,52 @@ Compare auto exposure against manual exposure at supported settings, in bright, 
 - **S1-5 gate: met for Option B at V = 200, 300 and 500 ms.** The cut is at least 25 %, and Option B adds no long tasks over 100 ms: 2 per run, the same as the baseline, both at model load.
 
 **Not yet shown:** that person-tracking safety is preserved. That is Stage 2 and Stage 3.
+
+---
+## Stage 2 (implemented, `b6a6564`)
+
+- **Selection:** `SubjectContinuity.selectPrimaryOnly` treats one-person frames as primary-only evidence. It never acquires, recovers, re-acquires, learns or expires background figures, and never counts a frame as a miss. Any doubt withholds the frame without changing the lock and forces the next frame to be two-person.
+- **Forced checks (`needsVerification`):** no lock; interrupted; soft miss; re-acquisition in progress; streak < 3; size doubt; any rejected one-person frame.
+- **Inference:** a second one-person model instance is used on the main-thread path only, behind the device test switch `kynex-adaptive-persons` (experimental engine, off by default).
+- **Tests:** AP1–AP5 added. The web suite has 318 passing and 0 failing, including every BG and RQ test unchanged. No file under `lib/` changed.
+
+## Stage 3A results: composited RGB scenarios, real inference on the phone
+
+**Method**
+- **Patient:** development subject 1, squat (good, front view).
+- **Newcomer:** development subject 2 (shoulder press, or squat for substitution), cut out as a rectangle using its cached landmarks and pasted with known geometry. The reflection is a mirrored patient copy at α = 0.55.
+- **Frames:** 15 fps, 180 frames per scenario. The newcomer enters at frame `ke`; three entry phases (60/61/62) for background and substitution.
+- **Models:** each configuration uses fresh model instances and a fresh SubjectContinuity on identical JPEG composite frames. Held-out subjects are blocked by the server.
+- **Truth:** by construction (each pasted person's transformed cached torso). Rep counts come from running the delivered frames through `live-chain.mts`, configuration A.
+- **Tools:** `bench/camera/adaptive/composite.html` and `analyze3a.mjs`. Raw data is on D: under `kynex-fixtures/phone-2026-12-14-adaptive-3a`.
+
+**Results.** V = 0 is the two-person baseline. Wrong = frames delivering a non-patient. Blind = time from entry to the first two-person frame.
+
+| Scenario | Wrong (V 0 / 200 / 300 / 500) | Availability % | Blind ms (200 / 300 / 500) | Interruptions | Mean model ms (0 → 200) | Reps, full (0 / 200 / 300 / 500) |
+|---|---|---|---|---|---|---|
+| alone | 0 / 0 / 0 / 0 | 100 / 100 / 97 / 94 | 133 / 133 / 200 | 0 / 0 / 2 / 3 | 60.7 → 48.0 (−21 %) | 5 / 5 / 5 / 5 |
+| background (3 phases) | 0 in every case | 100 / 100 / 58–95 / 89–93 | 0–133 / 0–133 / 67–200 | 0 / 0 / 2–4 / 4–6 | 62.6–63.1 → 34.1–48.0 | (5,5,5) / (6,5,5) / (5,6,3) / (6,6,5) |
+| crossing | 0 / 0 / 0 / 0 | 90 / 88 / 84 / 84 | 133 / 133 / 200 | 1 / 2 / 3 / 3 | 62.9 → 51.0 (−19 %) | 3 / 3 / 3 / 3 |
+| substitution (3 phases) | **94–103 / 101–108 / 100–106 / 98–109** | 95–100 | 0–67 / 0–67 / 67 | 4–7 | 58.9–63.3 → 49.8–51.7 (−15 to −21 %) | (4,5,4) / (5,5,4) / (4,3,5) / (5,4,5) |
+| larger | 0 / 0 / 0 / 0 | 100 / 100 / 96 / 98 | 133 / 0 / 200 | 0 / 0 / 3 / 1 | 54.9 → 49.1 (−11 %) | 6 / 5 / 5 / 5 |
+| overlap | **9 / 7 / 11 / 4** | 51 / 59 / 70 / 78 | 67 / 133 / 200 | 7 / 9 / 13 / 9 | 62.9 → 56.7 (−10 %) | 2 / 3 / 2 / 3 |
+| disappear and return | 0 / 0 / 0 / 0 | 97 / 97 / 93 / 89 | 133 / 67 / 67 | 2 / 2 / 5 / 6 | 61.0 → 49.3 (−19 %) | 3 / 2 / 3 / 2 |
+| reflection | 0 / 0 / 0 / 0 | 100 / 100 / 98 / 98 | 133 / 133 / 200 | 0 / 0 / 1 / 1 | 68.2 → 49.6 (−27 %) | 6 / 6 / 5 / 6 |
+
+Readiness confirmations: 1 in crossing and disappearance for every configuration, 2 in baseline overlap; otherwise 0.
+
+## Stage 3A verdict: all three candidates rejected
+
+**V = 200 (primary candidate): rejected.**
+1. **More wrong-person frames** than the baseline in all three substitution phases (+5, +9, +7 frames). The baseline itself fails substitution: the known same-sized-substitution limitation.
+2. **Model cost cut of only 10–27 %** (median about 19 %) on these 15 fps composites. That misses the 25 % target. Two-person frames are a 34–45 % share here, against 23 % in the live 20 fps Stage 1 run.
+3. **Rep count changes against the baseline** in 5 of 12 scenarios, by ±1 rep. These can't be classed as false or correct without rep truth, and baseline run-to-run variation wasn't measured.
+
+**V = 300 and 500: rejected.** Interruptions and availability losses appear in benign scenarios (alone 97 / 94 %; background down to 58 %), more wrong frames in overlap at V = 300, and the same substitution excess.
+
+**Limitations**
+- Composites are artificial: rectangular cut-outs and flat lighting.
+- One run per configuration, so GPU non-determinism isn't quantified.
+- The background newcomer (scale 0.55) was never detected even by the baseline, so that scenario tests only the patient's continuity.
+
+**Stage 3B, physical testing: not started** (gated on Stage 3A passing). Adaptive inference stays off.
