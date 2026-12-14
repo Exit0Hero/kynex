@@ -32,14 +32,14 @@ const img = () => { const o = { closed: 0, close() { o.closed++; } }; return o; 
 const frame = (frameId: number, image = img()): ModelInput & { image: { closed: number } } => ({ frameId, t: frameId * 33, width: 1000, height: 1000, image });
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
-function rig(opts: { poseVis?: (i: number) => number; moveNetFails?: boolean; moveNetEmpty?: boolean; budgetMs?: number } = {}) {
+function rig(opts: { poseVis?: (i: number) => number; moveNetFails?: boolean; moveNetEmpty?: boolean; budgetMs?: number; toleranceDiag?: number } = {}) {
   const pose = new Fake(desc("mp-pose-full"), () => [poseSet(opts.poseVis)]);
   const light = new Fake(desc("movenet-lightning", "pose", 17), () => (opts.moveNetEmpty ? [] : [cocoSet()]), !!opts.moveNetFails);
   const thunder = new Fake(desc("movenet-thunder", "pose", 17), () => [cocoSet()]);
   const hand = new Fake(desc("mp-hand", "hand", 21));
   const face = new Fake(desc("mp-face", "face", 478));
   const frames: OrchestratedFrame[] = [], skips: SkipRecord[] = [];
-  const o = new Orchestrator([pose, light, thunder, hand, face, new Unavail()], { budgetMs: opts.budgetMs ?? 1000, onFrame: (f) => frames.push(f), onSkip: (s) => skips.push(s) });
+  const o = new Orchestrator([pose, light, thunder, hand, face, new Unavail()], { budgetMs: opts.budgetMs ?? 1000, ...(opts.toleranceDiag !== undefined ? { toleranceDiag: opts.toleranceDiag } : {}), onFrame: (f) => frames.push(f), onSkip: (s) => skips.push(s) });
   return { o, pose, light, thunder, hand, face, frames, skips };
 }
 
@@ -182,4 +182,28 @@ test("frames are delivered in order only; an older frame arriving later is stale
   o.submit(frame(4)); await o.flush(); await o.stop();
   assert.deepEqual(frames.map((f) => f.frameId), [5]);
   assert.ok(skips.some((s) => s.frameId === 4 && s.reason === "stale"));
+});
+
+test("day 4B arbitration: crop-associated regional points confirm or conflict; full-frame verification is unknown-subject; no substitution", async () => {
+  // Left wrist (pose 15) at x=0.7,y=0.475 (poseSet). Hand crop reports its wrist 1 px away in the full frame (crop note present).
+  const r = rig({ poseVis: (i) => (i === 25 ? 0.2 : 0.9), toleranceDiag: 0.01 });
+  r.hand.sets = (i) => i.roi ? [{ label: "hand-0", space: "image-normalized", confidenceKind: "none", handedness: "Left", landmarks: [{ name: "wrist", index: 0, x: 0.701, y: 0.475 }] }] : [];
+  const notes = r.hand.infer.bind(r.hand);
+  r.hand.infer = async (i) => ({ ...(await notes(i)), notes: ["crop test"] });
+  await r.o.setExercise("elbow-flexion"); r.o.submit(frame(0)); await r.o.flush(); await r.o.stop();
+  const a = r.frames[0]!.arbitration!;
+  assert.ok(Math.abs(a.tolerancePx - 0.01 * Math.hypot(1000, 1000)) < 1e-9);
+  const wrist = a.points.find((p) => p.id === "body.left_wrist" && p.space === "image-normalized")!;
+  assert.equal(wrist.agreement, "compatible"); assert.equal(wrist.selected!.modelId, "mp-pose-full"); assert.equal(wrist.selected!.x, 0.7);
+  assert.ok(a.associations.filter((x) => x.role === "regional").every((x) => x.subjectId === a.associations[0]!.subjectId));
+  // Squat with an uncertain knee: MoveNet runs full frame, so it is unknown-subject and never confirms.
+  const s = rig({ poseVis: (i) => (i === 25 ? 0.2 : 0.9), toleranceDiag: 0.02 });
+  await s.o.setExercise("squat"); s.o.submit(frame(0)); await s.o.flush(); await s.o.stop();
+  const b = s.frames[0]!.arbitration!;
+  assert.deepEqual(b.rejected, [{ modelId: "movenet-lightning", reason: "unknown-subject" }]);
+  assert.ok(b.points.every((p) => p.agreement === "primary-only" || p.agreement === "unavailable"));
+  assert.ok(b.points.every((p) => p.selected === null || p.selected.modelId === "mp-pose-full"));
+  // Unset tolerance: no arbitration.
+  const c = rig(); await c.o.setExercise("squat"); c.o.submit(frame(0)); await c.o.flush(); await c.o.stop();
+  assert.equal(c.frames[0]!.arbitration, undefined);
 });

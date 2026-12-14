@@ -18,6 +18,7 @@ export function OrchestrationPanel() {
   const [frames, setFrames] = useState(30);
   const [seconds, setSeconds] = useState(6);
   const [budgetMs, setBudgetMs] = useState(150);
+  const [tol, setTol] = useState(0.01);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<RunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export function OrchestrationPanel() {
     if (!src) return;
     setBusy(true); setError(null); setRes(null);
     try {
-      const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs });
+      const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}) });
       setRes(r);
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -53,6 +54,7 @@ export function OrchestrationPanel() {
         <label>Frames <input type="number" min={2} max={120} value={frames} className="w-16 rounded border px-1" onChange={(e) => setFrames(Math.max(2, Math.min(120, Number(e.target.value) || 2)))} /></label>
         <label>Over seconds <input type="number" min={1} max={60} value={seconds} className="w-16 rounded border px-1" onChange={(e) => setSeconds(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label>
         <label>Budget ms <input type="number" min={20} max={2000} value={budgetMs} className="w-20 rounded border px-1" onChange={(e) => setBudgetMs(Math.max(20, Math.min(2000, Number(e.target.value) || 20)))} /></label>
+        <label title="Experimental sensitivity values; none is an accuracy threshold">Arbitration tolerance <select value={tol} disabled={busy} onChange={(e) => setTol(Number(e.target.value))} data-testid="orch-tolerance">{[0, 0.005, 0.01, 0.02].map((v) => <option key={v} value={v}>{v ? `${v * 100}% of diagonal` : "off"}</option>)}</select></label>
         <button className="btn-primary btn-compact" disabled={!src || busy} onClick={() => void run()} data-testid="orch-run">{busy ? "Running…" : "Run orchestration"}</button>
       </div>
       {policy && <p><b>Policy:</b> {policy.rationale} Required: {orchestration.requiredIds(exerciseId).join(", ")}.</p>}
@@ -65,6 +67,7 @@ export function OrchestrationPanel() {
           <table className="w-full text-left text-xs" data-testid="orch-latency"><thead><tr><th>Model</th><th>Calls</th><th>Latency p50 (ms)</th><th>Skipped calls</th></tr></thead>
             <tbody>{Object.entries(perModel(res.frames)).map(([id, m]) => <tr key={id}><td>{id}</td><td>{m.ok}</td><td>{fmt(res.latencyP50[id], 1)}</td><td>{m.skipped}{m.reasons.size ? ` (${[...m.reasons].join("; ")})` : ""}</td></tr>)}</tbody></table>
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
+          {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}
           <table className="w-full text-left text-xs" data-testid="orch-verification"><thead><tr><th>Required point</th><th>Primary uncertain/missing</th><th>Secondary observed</th><th>Secondary missing</th><th>Not run</th><th>Median distance (px)</th></tr></thead>
             <tbody>{verif.map((v) => <tr key={v.id}><td>{v.id}</td><td>{v.doubt}</td><td>{v.observed}</td><td>{v.missing}</td><td>{v.notRun}</td><td>{fmt(v.medianPx, 1)}</td></tr>)}</tbody></table>
         </>
@@ -100,4 +103,14 @@ function summariseVerification(frames: orchestration.OrchestratedFrame[]) {
     m.set(v.id, s);
   }
   return [...m.values()].map((s) => ({ ...s, medianPx: s.d.length ? [...s.d].sort((a, b) => a - b)[Math.floor(s.d.length / 2)]! : undefined }));
+}
+
+function summariseArbitration(frames: orchestration.OrchestratedFrame[]) {
+  if (!frames.some((f) => f.arbitration)) return null;
+  const outcomes: Record<string, number> = {}, rejected: Record<string, number> = {};
+  for (const f of frames) {
+    for (const p of f.arbitration?.points ?? []) if (p.space === "image-normalized") outcomes[p.agreement] = (outcomes[p.agreement] ?? 0) + 1;
+    for (const r of f.arbitration?.rejected ?? []) { const k = `${r.modelId} ${r.reason}`; rejected[k] = (rejected[k] ?? 0) + 1; }
+  }
+  return { outcomes, rejected };
 }

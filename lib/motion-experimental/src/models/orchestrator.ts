@@ -18,6 +18,7 @@ import { EXERCISES } from "../exercises/index.ts";
 import type { ExerciseDefinition, PoseFrame, Point3 } from "../types.ts";
 import { faceRoi, handRoi, type Roi } from "../extended/crop.ts";
 import { coverageOf, disagreements, LAYOUT_OF, poseIdOf, toAnatomical, type AnatomicalObservation, type Disagreement } from "./anatomy.ts";
+import { arbitrate, type Arbitrated, type Rejection } from "./fusion.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
@@ -155,7 +156,16 @@ export interface OrchestratedFrame {
   anatomy: AnatomicalObservation[];
   verification: VerificationRecord[];
   disagreements: Disagreement[];
+  /** Present when OrchestratorOptions.toleranceDiag is set (experimental day 4B). */
+  arbitration?: FrameArbitration;
 }
+/**
+ * Subject association per observation. Conservative: the primary defines the subject; a regional crop placed from
+ * THIS frame's primary pose is associated through its crop provenance; anything else (a full-frame single-person model
+ * picks its own person) is unknown and can never confirm or contradict the primary.
+ */
+export interface Association { modelId: string; role: Role; target?: string; subjectId: string | null; basis: string }
+export interface FrameArbitration { toleranceDiag: number; tolerancePx: number; associations: Association[]; points: Arbitrated[]; rejected: Rejection[] }
 export interface SkipRecord { frameId: number; reason: "superseded" | "stale" | "not-running" | "exercise-changed" | "stopped" }
 export interface OrchestratorStats { submitted: number; processed: number; delivered: number; superseded: number; stale: number; errors: number; maxConcurrent: number }
 
@@ -164,6 +174,8 @@ export interface OrchestratorOptions {
   onFrame: (f: OrchestratedFrame) => void;
   onSkip?: (s: SkipRecord) => void;
   now?: () => number;
+  /** Experimental arbitration tolerance as a fraction of the image diagonal (e.g. 0.005, 0.01, 0.02). Not an accuracy threshold. Unset: no arbitration. */
+  toleranceDiag?: number;
 }
 
 const close = (i: ModelInput | null) => (i?.image as { close?: () => void } | null)?.close?.();
@@ -334,6 +346,18 @@ export class Orchestrator {
     if (gen !== this.generation || input.frameId <= this.lastDelivered) { this.stats.stale++; this.opts.onSkip?.({ frameId: input.frameId, reason: "stale" }); return; }
     this.lastDelivered = input.frameId;
     this.stats.delivered++;
-    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis });
+    let arbitration: FrameArbitration | undefined;
+    const tol = this.opts.toleranceDiag;
+    const pi = observations.findIndex((o) => o.role === "primary");
+    if (tol !== undefined && pi >= 0) {
+      const subject = `f${input.frameId}:primary`;
+      const associations: Association[] = observations.map((o) => o.role === "primary" ? { modelId: o.observation.modelId, role: o.role, subjectId: subject, basis: "primary model defines the subject" }
+        : o.role === "regional" && o.observation.notes?.some((n) => n.startsWith("crop ")) ? { modelId: o.observation.modelId, role: o.role, ...(o.target ? { target: o.target } : {}), subjectId: subject, basis: "crop placed from this frame's primary pose" }
+        : { modelId: o.observation.modelId, role: o.role, ...(o.target ? { target: o.target } : {}), subjectId: null, basis: "full-frame model chooses its own person: association unknown" });
+      const tolerancePx = tol * Math.hypot(input.width, input.height);
+      const r = arbitrate({ obs: anatomy[pi]!, subjectId: subject }, anatomy.map((a, i) => ({ obs: a, subjectId: associations[i]!.subjectId })).filter((_, i) => i !== pi), tolerancePx);
+      arbitration = { toleranceDiag: tol, tolerancePx, associations, ...r };
+    }
+    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis, ...(arbitration ? { arbitration } : {}) });
   }
 }

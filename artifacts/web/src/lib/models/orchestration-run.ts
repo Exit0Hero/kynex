@@ -6,7 +6,7 @@
 import { orchestration } from "@kynex/motion-experimental";
 import { createAdapters, videoFrames } from "./adapters.ts";
 
-export interface RunOptions { frames: number; seconds: number; budgetMs: number; maxSide?: number }
+export interface RunOptions { frames: number; seconds: number; budgetMs: number; maxSide?: number; toleranceDiag?: number }
 export interface RunResult {
   exerciseId: string;
   plan: orchestration.PlanEntry[];
@@ -22,7 +22,7 @@ export async function runOrchestration(exerciseId: string, url: string, opts: Ru
   const decoded = [];
   for await (const f of videoFrames(url, opts.frames, opts.seconds, opts.maxSide ?? 960)) decoded.push(f);
   const frames: orchestration.OrchestratedFrame[] = [], skips: orchestration.SkipRecord[] = [];
-  const orch = new orchestration.Orchestrator(createAdapters(), { budgetMs: opts.budgetMs, onFrame: (f) => { frames.push(f); onFrame?.(f); }, onSkip: (s) => skips.push(s) });
+  const orch = new orchestration.Orchestrator(createAdapters(), { budgetMs: opts.budgetMs, ...(opts.toleranceDiag ? { toleranceDiag: opts.toleranceDiag } : {}), onFrame: (f) => { frames.push(f); onFrame?.(f); }, onSkip: (s) => skips.push(s) });
   const t0 = performance.now();
   await orch.setExercise(exerciseId);
   const setupMs = performance.now() - t0;

@@ -7,7 +7,8 @@
  */
 import type { AnatomicalObservation, AnatomicalPoint } from "./anatomy.ts";
 
-export interface Tagged { obs: AnatomicalObservation; subjectId: string }
+/** subjectId null = association unknown: such an observation can never confirm or contradict the primary. */
+export interface Tagged { obs: AnatomicalObservation; subjectId: string | null }
 export type Agreement = "compatible" | "conflicting" | "approximate" | "primary-only" | "unavailable";
 export interface Arbitrated {
   id: string;
@@ -18,14 +19,14 @@ export interface Arbitrated {
   reason?: string;
   support: { modelId: string; distancePx: number; sameDefinition: boolean }[];
 }
-export interface Rejection { modelId: string; reason: "stale" | "different-subject" | "incompatible-image" | "same-model" }
+export interface Rejection { modelId: string; reason: "stale" | "different-subject" | "unknown-subject" | "incompatible-image" | "same-model" }
 
 export function arbitrate(primary: Tagged, others: Tagged[], tolerancePx: number): { points: Arbitrated[]; rejected: Rejection[] } {
   if (!(tolerancePx > 0)) throw new Error("tolerancePx must be given explicitly (experimental)");
   const P = primary.obs, rejected: Rejection[] = [], usable: AnatomicalObservation[] = [];
   for (const { obs, subjectId } of others) {
     const reason: Rejection["reason"] | null = obs.modelId === P.modelId ? "same-model" : obs.frameId !== P.frameId || obs.t !== P.t ? "stale"
-      : subjectId !== primary.subjectId ? "different-subject" : obs.imageWidth !== P.imageWidth || obs.imageHeight !== P.imageHeight ? "incompatible-image" : null;
+      : subjectId === null || primary.subjectId === null ? "unknown-subject" : subjectId !== primary.subjectId ? "different-subject" : obs.imageWidth !== P.imageWidth || obs.imageHeight !== P.imageHeight ? "incompatible-image" : null;
     if (reason) rejected.push({ modelId: obs.modelId, reason }); else usable.push(obs);
   }
   const key = (p: AnatomicalPoint) => `${p.space}|${p.id}`;

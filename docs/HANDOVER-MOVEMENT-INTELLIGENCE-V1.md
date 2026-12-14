@@ -1,4 +1,4 @@
-# Handover: Movement Intelligence V1 (days 1–3 done; day 4 not started)
+# Handover: Movement Intelligence V1 (days 1–3, 4A and 4B done)
 
 This handover is for the next coding agent. Days 1–3 are done and accepted; day 4 (fusion) has not been started.
 
@@ -86,7 +86,23 @@ Development only (not in the production build):
 - **Reliability and filtering:** `movement.ts` (`RELIABLE_VISIBILITY` = 0.5) and `filters.ts` (`PoseSmoother`).
   - Don't change the smoothing: see D-11.
 
-## Day 4 integration points
+## Day 4A and 4B (done)
+- **4A:** `src/models/fusion.ts` (exported as `fusion`) provides `arbitrate(primary, others, tolerancePx)`.
+  - It keeps the primary point, with its model and origin.
+  - Each point comes out as `compatible`, `conflicting` (the primary is kept but marked uncertain), `approximate`,
+    `primary-only` or `unavailable`.
+  - It rejects observations that are stale, from a different subject, from an unknown subject, or from a different
+    image size.
+- **4B:** setting `OrchestratorOptions.toleranceDiag` (0.005, 0.01 or 0.02 of the image diagonal; all experimental)
+  adds `OrchestratedFrame.arbitration`.
+  - Subject association: the primary model defines the subject; a regional crop placed from this frame's primary pose
+    is associated with it; anything else is unknown (null) and never confirms.
+  - The Orchestration tab has a tolerance selector and an outcome summary.
+- **Tests:** `test/model-fusion.test.ts`, plus the day 4B test in `test/model-orchestrator.test.ts`.
+- **Still open:** a continuity-based association for full-frame verification models (D-33), validation of the
+  tolerance values (D-34), and phone runs.
+
+## Day 4 integration points (original notes)
 - **Input:** `OrchestratedFrame.anatomy`, which is per model and kept separate.
 - **Where fusion goes:** a new module after `Orchestrator.process()`. Leave `toAnatomical` unchanged.
 - **Source choice:** reuse the graph.ts "first available source, in priority order" rule. Don't average across models
@@ -114,7 +130,7 @@ Always limit tests to two processes at a time (D-32).
 
 | Check | Command |
 |---|---|
-| Experimental engine | `cd lib/motion-experimental && TEMP=D:/dev/tmp node --test --test-concurrency=2 --test-reporter=tap "test/**/*.test.ts"` (924 pass) |
+| Experimental engine | `cd lib/motion-experimental && TEMP=D:/dev/tmp node --test --test-concurrency=2 --test-reporter=tap "test/**/*.test.ts"` (931 pass) |
 | Original engine | `cd lib/motion && node --test --test-concurrency=2 --test-reporter=tap "test/**/*.test.ts"` (41 pass) |
 | Web | `cd artifacts/web && node --test --test-concurrency=2 --test-reporter=tap "src/**/*.test.ts"` (313 pass, 3 todo) |
 | Type-check | `node ../../node_modules/.pnpm/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit`, in both packages |
@@ -122,7 +138,7 @@ Always limit tests to two processes at a time (D-32).
 
 The replay script needs the local, private phone fixture `D:/dev/kynex-fixtures/phone-2026-12-11/diag.json.gz`.
 
-## The 32 defects and limitations
+## Defects and limitations (D-01 to D-34; D-33 and D-34 were added on day 4B)
 Full evidence and status are in `docs/camera-evidence/DEFECT-REGISTER.md`.
 
 ### Person tracking
