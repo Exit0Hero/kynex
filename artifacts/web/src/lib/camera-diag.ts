@@ -29,6 +29,8 @@ export interface DiagFrame {
   /** Stage timings (ms): pose smoothing (both smoothers), then counting + feedback + drawing (onFrame). */
   smoothMs?: number;
   onFrameMs?: number;
+  /** Adaptive person inference: 1 or 2 = which model instance analysed this frame (absent when not adaptive). */
+  persons?: 1 | 2;
   /** Capture time of the newest camera frame the video element had presented when drawing finished. */
   shownCapture?: number | null;
   presentedFrames?: number | null;
@@ -157,6 +159,7 @@ export function diagFrame(f: {
   video: HTMLVideoElement;
   smoothMs?: number;
   onFrameMs?: number;
+  persons?: 1 | 2;
   shownCapture?: number | null;
   presentedFrames?: number | null;
   stamp?: { t: number; source: string; presentation: number | null };
@@ -179,6 +182,7 @@ export function diagFrame(f: {
     presence: f.raw ? KEYS.map((k) => (typeof f.raw![k]?.presence === "number" ? Math.round(f.raw![k]!.presence! * 100) / 100 : null)) : null,
     smoothMs: f.smoothMs,
     onFrameMs: f.onFrameMs,
+    persons: f.persons,
     shownCapture: f.shownCapture,
     presentedFrames: f.presentedFrames,
     ...(f.stamp ? { t: f.stamp.t, clock: f.stamp.source, presentation: f.stamp.presentation } : {}),

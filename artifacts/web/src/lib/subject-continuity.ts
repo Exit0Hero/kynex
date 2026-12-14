@@ -79,6 +79,46 @@ export class SubjectContinuity {
   private streak = 0;
   /** BG-M/BG13: a returning person failed the body-size check; their eventual resumption needs readiness. */
   private sizeDoubt = false;
+  /** Adaptive person inference (Stage 2): a one-person frame could not confirm the patient; the next frame must be two-person. */
+  private verifyNext = true;
+
+  /**
+   * Adaptive person inference (feat/adaptive-person-inference, Stage 2): true when the next frame must come from
+   * two-person inference. A one-person result can only confirm an already-strong lock; it never shows that nobody else is
+   * there, so any loss, interruption, recovery, re-acquisition, readiness doubt or rejected one-person frame forces a check.
+   */
+  get needsVerification(): boolean {
+    return this.verifyNext || !this.anchor || this.interrupted || this.softMiss || this.reacq !== null || this.streak < 3 || this.sizeDoubt;
+  }
+
+  /**
+   * Adaptive person inference: a frame from ONE-person inference. Primary-only evidence: it may continue a strong lock
+   * (continuous, brief since the last delivered frame, plausible body size, not a known background figure) but never
+   * acquires, recovers, re-acquires, learns or expires background figures, or counts as a miss. Anything doubtful is
+   * withheld WITHOUT changing the lock, and the next frame is forced to be two-person (needsVerification).
+   */
+  selectPrimaryOnly(frames: readonly PoseFrame[]): PoseFrame | null {
+    this.lastCandidates = frames.map((f) => this.summary(f));
+    this.lastRatios = null;
+    this.needsReadiness = false;
+    this.lastDecision = "single";
+    const doubt = (why: string): null => { this.verifyNext = true; this.lastReason = `verify:${why}`; return null; };
+    if (this.needsVerification) return doubt("required");
+    if (frames.length !== 1) return doubt(frames.length ? "several" : "missing");
+    const frame = frames[0]!;
+    const next = this.describe(frame);
+    const prev = this.anchor;
+    if (!next || !prev) return doubt("malformed");
+    if (this.lastAcceptedT === null || next.t - this.lastAcceptedT > SHORT_GAP_MS) return doubt("gap");
+    if (this.isDistractor(next)) return doubt("known-distractor");
+    if (this.continuity(prev, next) === null) return doubt("outside-gate");
+    const d = this.dims(frame);
+    if (!this.plausible(d ? [d] : [])) return doubt("size");
+    this.anchor = next;
+    this.lastReason = "continuous-single";
+    this.accepted(frame);
+    return frame;
+  }
 
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
@@ -130,6 +170,7 @@ export class SubjectContinuity {
   }
 
   select(frames: readonly PoseFrame[]): PoseFrame | null {
+    this.verifyNext = false;
     this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
     this.needsReadiness = false;

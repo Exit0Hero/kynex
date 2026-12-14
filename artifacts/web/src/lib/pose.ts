@@ -55,6 +55,21 @@ function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
 
 let lastTs = 0;
 
+/**
+ * Adaptive person inference (feat/adaptive-person-inference, Stage 2, EXPERIMENTAL, off by default). Device test switch
+ * (test accounts' experimental engine only): localStorage "kynex-adaptive-persons" = two-person verification interval in
+ * ms (50-2000). One-person inference runs between two-person checks; SubjectContinuity forces a check whenever continuity
+ * is in any doubt. Anything else (or nothing) keeps two-person inference on every frame.
+ */
+function adaptiveVerifyMs(): number | null {
+  try {
+    const v = Number(localStorage.getItem("kynex-adaptive-persons"));
+    return Number.isFinite(v) && v >= 50 && v <= 2000 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** `mpTs`: the model's timestamp when the frame clock is on (capture-time stamps); otherwise the current time, as before. */
 function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, mpTs?: number): PoseFrame[] {
   const ts = Math.max(mpTs ?? performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
@@ -234,6 +249,11 @@ export function useCamera(
           return st;
         };
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
+        // Adaptive person inference: a second, one-person model instance (never run at the same time as the first).
+        const adaptiveMs = experimental && subject && numPoses === 2 && !worker ? adaptiveVerifyMs() : null;
+        const model1: PoseLandmarker | null = adaptiveMs !== null ? await loadLandmarker(1) : null;
+        let lastTwoPerson = -Infinity;
+        if (adaptiveMs !== null) diagEvent("adaptive-persons", { verifyMs: adaptiveMs });
         if (id !== run.current || !videoRef.current) return;
         const media = await navigator.mediaDevices.getUserMedia({
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
@@ -269,12 +289,12 @@ export function useCamera(
         let lastSubjectReason: string | null = null;
         let lastSubjectDiag = 0;
         let pendingReacquired = false; // mark the next delivered frame: the tracker then needs a fresh placement
-        const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
+        const selectSubject = (candidates: PoseFrame[], primaryOnly = false): PoseFrame | null => {
           if (!subject) {
             const first = candidates[0];
             return first && first.image.length && first.world.length ? first : null;
           }
-          const selected = subject.select(candidates);
+          const selected = primaryOnly ? subject.selectPrimaryOnly(candidates) : subject.select(candidates);
           if (selected && subject.needsReadiness) pendingReacquired = true; // BG2/BG3: re-acquisition or recovery after >= 1 s
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
@@ -293,7 +313,7 @@ export function useCamera(
          * `image`: the camera image this result was computed from (worker path: captured when the frame was sent), or
          * null. Taken by the verifier when it dispatches; otherwise closed here.
          */
-        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null) => {
+        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null, persons?: 1 | 2) => {
           const ts = performance.now();
           const intact = raw && integrity ? integrity.apply(raw) : raw;
           let checked = intact;
@@ -340,7 +360,7 @@ export function useCamera(
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, stamp, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
-              smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
+              smoothMs: t1 - ts, onFrameMs: performance.now() - t1, persons, shownCapture: meta.capture, presentedFrames: meta.presented,
             });
           }
         };
@@ -375,11 +395,13 @@ export function useCamera(
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
-            const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
-            const raw = selectSubject(candidates);
+            const one = model1 !== null && adaptiveMs !== null && subject !== null && !subject.needsVerification && stamp.t - lastTwoPerson < adaptiveMs;
+            const candidates = detect(one ? model1 : model, video, stamp.t, clockOn ? stamp.t : undefined);
+            if (!one) lastTwoPerson = stamp.t;
+            const raw = selectSubject(candidates, one);
             // Main-thread path: the video still shows the frame just analysed.
             const image = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
-            deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image);
+            deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image, model1 ? (one ? 1 : 2) : undefined);
             return true;
           } catch (e) {
             fail(e);
