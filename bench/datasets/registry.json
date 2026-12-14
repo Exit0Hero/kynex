@@ -1,0 +1,304 @@
+{
+ "checked": "2026-12-13",
+ "rule": "acquire.mjs downloads an external dataset only when licence.verified and licence.commercialUse are both true. Never bypass access controls; no private patient data.",
+ "datasets": [
+  {
+   "id": "ui-prmd",
+   "url": "https://webpages.uidaho.edu/ui-prmd/",
+   "licence": {
+    "name": "ODC PDDL 1.0",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "Vicon + Kinect v1 skeletons, 10 exercises (deep squat, hurdle step, inline lunge, side lunge, sit to stand, straight leg raise, shoulder abduction/extension/rotation/scaption); NO RGB video",
+   "useForKynex": "independent movement reference only after a Kinect/Vicon -> MediaPipe joint mapping (not built)"
+  },
+  {
+   "id": "intellirehabds",
+   "url": "https://zenodo.org/records/4610859",
+   "licence": {
+    "name": "CC BY 4.0 (as listed on Zenodo; confirm before use)",
+    "verified": false,
+    "commercialUse": true
+   },
+   "content": "Kinect skeletons + depth, 29 people; no RGB video found",
+   "useForKynex": "as UI-PRMD"
+  },
+  {
+   "id": "kimore",
+   "url": "https://vrai.dii.univpm.it/node/204704",
+   "licence": {
+    "name": "not stated",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "Kinect v2 RGB + depth + skeleton, 78 people, 5 low-back exercises, clinical scores",
+   "useForKynex": "BLOCKED until the authors confirm commercial-use terms in writing"
+  },
+  {
+   "id": "rehab24-6",
+   "url": "https://zenodo.org/records/13305826",
+   "licence": {
+    "name": "academic / non-profit non-commercial only",
+    "verified": true,
+    "commercialUse": false
+   },
+   "content": "2-camera RGB + mocap, 1,072 segmented repetitions",
+   "useForKynex": "BLOCKED: commercial use needs the authors' permission (contact on the Zenodo record)"
+  },
+  {
+   "id": "repcount",
+   "url": "https://svip-lab.github.io/dataset/RepCount_dataset.html",
+   "licence": {
+    "name": "no licence file; described as academic use; Part A from YouTube",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "RGB fitness videos with repetition counts",
+   "useForKynex": "BLOCKED"
+  },
+  {
+   "id": "countix",
+   "url": "https://sites.google.com/view/repnet",
+   "licence": {
+    "name": "YouTube IDs only; videos under YouTube terms",
+    "verified": true,
+    "commercialUse": false
+   },
+   "content": "repetition counts on Kinetics YouTube clips",
+   "useForKynex": "BLOCKED: downloading YouTube videos is not authorised"
+  },
+  {
+   "id": "fit3d",
+   "url": "https://fit3d.imar.ro/",
+   "licence": {
+    "name": "research licence on registration (not confirmed for commercial use)",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "multi-view RGB + 3D mocap fitness exercises with repetition info",
+   "useForKynex": "BLOCKED until terms are read and permit commercial use"
+  },
+  {
+   "id": "kynex-demo-videos",
+   "url": "repo: artifacts/web/public/exercise-videos",
+   "licence": {
+    "name": "project asset (upstream Kynex; AI-generated drafts, not physio-approved)",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "15 short demonstration videos",
+   "useForKynex": "pipeline smoke test only; development split; NOT independent ground truth"
+  },
+  {
+   "id": "kynex-own",
+   "url": "local: RECORDING-PROTOCOL.md",
+   "licence": {
+    "name": "own recordings; written consent for internal development required",
+    "verified": false,
+    "commercialUse": true
+   },
+   "content": "labelled phone videos per RECORDING-PROTOCOL.md",
+   "useForKynex": "set verified=true once consent forms for every person are on file"
+  },
+  {
+   "id": "wikimedia-commons",
+   "url": "https://commons.wikimedia.org",
+   "licence": {
+    "name": "per file: only CC0, public domain, CC BY, CC BY-SA accepted (tools/commons.mjs); attribution kept per video",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "user-uploaded exercise videos, varied people, cameras and settings",
+   "useForKynex": "robustness (tracking availability, framing, start, pauses) only; no independent rep labels"
+  },
+  {
+   "id": "internet-archive",
+   "url": "https://archive.org",
+   "licence": {
+    "name": "per item: only CC0, public domain mark, CC BY, CC BY-SA licenseurl accepted (tools/archive.mjs); NC/ND/unlicensed rejected; attribution kept per video",
+    "verified": true,
+    "commercialUse": true
+   },
+   "content": "user-uploaded videos; exercise not verified",
+   "useForKynex": "robustness only; no independent rep labels"
+  },
+  {
+   "id": "infiniterep",
+   "url": "https://toinfinity.ai/infiniterep",
+   "licence": {
+    "name": "unverified: official page redirects to infinity.ai root and the official GitHub repo is gone (12 Dec 2026); a third-party mirror lists CC BY 4.0, not accepted without the official source",
+    "verified": false,
+    "commercialUse": false
+   },
+   "content": "synthetic avatars, 10 exercises, rep counts",
+   "useForKynex": "blocked until the licence is confirmed from an official source"
+  },
+  {
+   "id": "cmu-mocap",
+   "name": "CMU Graphics Lab Motion Capture (C3D, AVI; ASF/AMC incomplete)",
+   "files": "*.c3d, *.avi, allc3d_1b.zip (+ incomplete all*.zip)",
+   "licence": {
+    "name": "CMU Graphics Lab Motion Capture terms",
+    "verified": true,
+    "commercialUse": true,
+    "condition": "no direct resale of the motion data",
+    "source": "owner-supplied official terms, 2026-12-13"
+   },
+   "status": "ACCEPTED",
+   "reason": "toe and hand markers noisy; fingers/thumbs not captured; movement-logic use only, not RGB accuracy",
+   "added": "2026-12-13",
+   "url": "https://mocap.cs.cmu.edu/faqs.php",
+   "match": "subject_trial file naming matches the CMU database",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "addbiomechanics-b3d",
+   "name": "AddBiomechanics-style .b3d files",
+   "files": "test-*.zip, train-*.zip (incomplete), p*-*.b3d, s3-012.b3d",
+   "licence": {
+    "name": "CC BY 4.0 + dataset-specific LICENSE files",
+    "verified": true,
+    "commercialUse": true,
+    "condition": "preserve source attribution and per-dataset LICENSE",
+    "source": "owner-supplied official terms, 2026-12-13"
+   },
+   "status": "ACCEPTED_NOT_USABLE",
+   "reason": "licence accepted; .b3d needs nimblephysics (large framework, not installed per storage rules); per-dataset LICENSE files must be checked inside each archive before use; downloads incomplete",
+   "added": "2026-12-13",
+   "url": "https://addbiomechanics.org/download_data.html",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "marker-vs-markerless",
+   "name": "Synchronized marker-based and markerless motion capture",
+   "files": "01_..04_ zips",
+   "licence": {
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
+   },
+   "status": "ACCEPTED",
+   "reason": "21 participants; OptiTrack 120 Hz TRC (39 markers, metres) + YOLOv8 COCO-17 2D keypoints from smartphone (30 Hz). No RGB video and no sync/calibration file in the release.",
+   "added": "2026-12-13",
+   "doi": "10.5281/zenodo.18399031",
+   "url": "https://zenodo.org/records/18399031",
+   "match": "MD5 of all 4 archives equals published values",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "multiview-fitness-7",
+   "name": "Multi-View Raw Video Dataset of Seven Fitness Exercises (26 subjects, 3 views, good/bad)",
+   "files": "A Multi-View Raw Video Dataset of Seven Fitness Ex.zip",
+   "licence": {
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
+   },
+   "status": "ACCEPTED",
+   "reason": "RGB video, good/bad form labels only; 3 folder organisations hold identical videos, process one. Not position ground truth.",
+   "added": "2026-12-13",
+   "doi": "10.17632/kgbb3yn47p.3",
+   "url": "https://data.mendeley.com/datasets/kgbb3yn47p/3",
+   "match": "README content (26 subjects, 7 exercises, 3 views) matches the release; version 3 not provable from local files",
+   "updated": "2026-12-13",
+   "split": "by subject, frozen 2026-12-13: dev 1-18, held-out 19-26",
+   "used": "dev subjects 1-2 (squat, bicep_curl, shoulder; good/bad; front/side/diagonal) via Exercise-wise folder only"
+  },
+  {
+   "id": "stroke-upper-limb-video",
+   "name": "Upper limb stroke rehabilitation exercise video (491 mp4)",
+   "files": "An upper limb stroke rehabilitation exercise video.zip",
+   "licence": {
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
+   },
+   "status": "QUARANTINED",
+   "reason": "licence known, but archive not matched to the release by content; patient video: not used in this task",
+   "added": "2026-12-13",
+   "doi": null,
+   "url": "https://data.mendeley.com/datasets/49h9dcwx5v/1",
+   "match": "archive title only; no README inside",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "dyntherapy",
+   "name": "DynTherapy Physical Therapy Exercises (33-landmark CSV + class)",
+   "files": "DynTherapy ... .zip",
+   "licence": {
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
+   },
+   "status": "QUARANTINED",
+   "reason": "licence known; archive not content-matched; MediaPipe landmarks are not ground truth; movement-logic use only after matching",
+   "added": "2026-12-13",
+   "url": "https://data.mendeley.com/datasets/hghdm99rwg/1",
+   "match": "title only",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "uco-phyrehab2",
+   "name": "UCOPhyRehab++",
+   "files": "ucophyrehab2_data.jsonl, dataset_3d_with_angles.json, samples.zip",
+   "licence": {
+    "name": "CC BY 4.0",
+    "verified": true,
+    "commercialUse": true,
+    "source": "owner-supplied official terms, 2026-12-13"
+   },
+   "status": "ACCEPTED",
+   "reason": "optical mocap annotations + derived modalities; original RGB not assumed included or covered",
+   "added": "2026-12-13",
+   "doi": "10.5281/zenodo.17935737",
+   "url": "https://zenodo.org/records/17935737",
+   "match": "MD5 of the 3 priority files equals published values",
+   "updated": "2026-12-13",
+   "rgb": "samples.zip = optical flow, segmentation, silhouettes only (subject 0, 5 cams); no RGB: movement-reference dataset only"
+  },
+  {
+   "id": "derived-modalities",
+   "name": "Optical flow / silhouettes / segmentation videos (2160 mp4 each)",
+   "files": "of_*.zip, sils*.zip, semantic_segmentation.zip",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "probably UCOPhyRehab++ derived modalities, but no published MD5 supplied: unverified, stays quarantined (samples.zip moved to uco-phyrehab2)",
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "coco-2017-annotations",
+   "name": "COCO 2017 annotations (no images)",
+   "files": "annotations_trainval2017*.zip",
+   "licence": {
+    "name": "not stated in local files",
+    "verified": false,
+    "commercialUse": null
+   },
+   "status": "QUARANTINED",
+   "reason": "owner instruction: COCO family excluded; images absent",
+   "added": "2026-12-13"
+  },
+  {
+   "id": "extreme-keypoints",
+   "name": "Extreme Keypoints",
+   "url": "https://humansintheloop.org/resources/datasets/extreme-keypoints-dataset/",
+   "licence": {
+    "name": "CC0",
+    "verified": true,
+    "commercialUse": true
+   },
+   "status": "NOT_DOWNLOADED",
+   "added": "2026-12-13"
+  }
+ ]
+}

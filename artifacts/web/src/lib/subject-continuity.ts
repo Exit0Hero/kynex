@@ -1,0 +1,392 @@
+import type { PoseFrame } from "@kynex/motion";
+
+type Anchor = { x: number; y: number; scale: number; aspect: number; t: number };
+const TORSO = [[11,23],[12,24]] as const;
+const MAX_GAP_MS = 1000;
+
+/**
+ * With continuity selection, how long after the last accepted frame a lock may still be resumed while another person is
+ * in view (e.g. after someone walked past in front of the patient). Longer gaps need the patient alone again.
+ */
+export const MULTI_RECOVERY_MS = 2000;
+/** Separation, in torso lengths of the larger body, below which two candidates overlap (one may occlude the other). */
+export const OVERLAP = 0.6;
+/** A runner-up whose continuity score is within this of the best makes the choice ambiguous: the frame is withheld. */
+export const AMBIGUITY_MARGIN = 0.35;
+/**
+ * Re-acquisition (13 Dec 2026, docs/camera-evidence/2026-12-13_person-reacquisition-criteria.md): a recovered person's
+ * distance-invariant body size (3D world shoulder width and torso length, median) must lie within this range of the
+ * patient's. Same-person 1 s medians in 24 phone recordings: 0.76-1.25. A gross plausibility check, not identity.
+ */
+export const PROFILE_MIN = 0.75;
+export const PROFILE_MAX = 1.33;
+const PROFILE_N = 90; // accepted frames kept for the patient's size profile
+const PROFILE_MIN_SAMPLES = 15;
+const MAX_DISTRACTORS = 6;
+/**
+ * Amendment BG-M (owner-approved 13 Dec 2026): after exactly ONE missing frame (nothing, or only known background figures),
+ * the lock resumes without the 3-frame recovery if the returning frame is continuous, unambiguous, plausibly the patient by
+ * body size and captured at most this long after the last delivered frame (timestamps, not frame counts).
+ */
+export const SHORT_GAP_MS = 250;
+type Dims = { sh: number | null; to: number | null };
+export type CandidateSummary = { x: number; y: number; scale: number; vis: number };
+
+export interface SubjectOptions {
+  /**
+   * What to do when the model reports more than one person while a subject is already locked:
+   * - "withhold" (default, the behaviour before this option): withhold the frame.
+   * - "continuity" (camera switch continuitySelection): keep the candidate that is spatially continuous with the locked
+   *   subject, if exactly one is and it is clearly closer than any other and not overlapping another person;
+   *   otherwise withhold. Never used to acquire a subject: locking still needs exactly one person.
+   */
+  multiple?: "withhold" | "continuity";
+}
+
+/** Spatial continuity only, not identity recognition: it does not recognise who anyone is.
+ * It never chooses among people at acquisition. Missing/ambiguous frames are withheld; a similar-looking person who
+ * takes the patient's exact place (same position and size) can still evade this guard. */
+export class SubjectContinuity {
+  private anchor: Anchor | null = null;
+  private recovery = 0;
+  private interrupted = false;
+  private readonly multiple: "withhold" | "continuity";
+  /** Diagnostics: why the last multi-person frame was decided as it was. */
+  lastDecision: "single" | "kept-continuous" | "ambiguous" | "overlap" | "none-continuous" | "acquire-multiple" | null = null;
+  /** Diagnostics: why the last select() delivered or withheld its frame (every call). */
+  lastReason: string | null = null;
+  /** Diagnostics: the last frame's candidates, image centre / torso scale / torso visibility only (2 decimals). */
+  lastCandidates: CandidateSummary[] = [];
+  /**
+   * BG2/BG3 (13 Dec 2026, background-contamination criteria): true when the frame just delivered resumes the lock after
+   * MAX_GAP_MS or more without a delivered frame (full re-acquisition or the quick 3-frame recovery). Continuity is then
+   * uncertain, so the tracker must ask for a fresh readiness confirmation before counting.
+   */
+  needsReadiness = false;
+  /** Diagnostics: body-size ratios of the last re-acquisition or stale recovery (candidate / patient). */
+  lastRatios: { sh: number | null; to: number | null } | null = null;
+  private profile: Dims[] = [];
+  /** People seen while the patient was clearly kept (poster, TV, reflection, bystander): never acquired. */
+  private distractors: Anchor[] = [];
+  /** Where each distractor was first seen: a distractor still within its own continuity gate of that spot is stationary. */
+  private distractorOrigins: Anchor[] = [];
+  private reacq: { anchor: Anchor; since: number; n: number; dims: Dims[] } | null = null;
+  private recDims: Dims[] = [];
+  private lastAcceptedT: number | null = null;
+  /** BG-M: one isolated missing frame seen while the lock was live (the lock is not interrupted by it). */
+  private softMiss = false;
+  /** BG-M "continuity remains strong": frames delivered in a row since the last interruption (needs >= 3, the recovery count). */
+  private streak = 0;
+  /** BG-M/BG13: a returning person failed the body-size check; their eventual resumption needs readiness. */
+  private sizeDoubt = false;
+
+  constructor(opts: SubjectOptions = {}) {
+    this.multiple = opts.multiple ?? "withhold";
+  }
+
+  /**
+   * Association with a remembered background figure (BG1): the continuity gate plus a stable image size. A poster, TV,
+   * reflection or bystander keeps its size from frame to frame; a candidate of clearly different size (e.g. the patient
+   * next to a small partial "ghost" pose on the patient's own legs) is not that figure. Reuses PROFILE_MIN/PROFILE_MAX
+   * (disclosed in the criteria); the patient's own continuity gate is unchanged.
+   */
+  private sameFigure(i: number, next: Anchor, sameFrameOk = true): number | null {
+    // Size is compared with where the figure was FIRST seen: updating it frame by frame would let a chain of small
+    // steps (ghost 0.14 -> 0.16 -> 0.21 -> patient 0.24, seen in subject_001_bicep_curl_bad_diagonal) absorb the patient.
+    const prev = this.distractors[i]!, ratio = next.scale / this.distractorOrigins[i]!.scale;
+    if (ratio < PROFILE_MIN || ratio > PROFILE_MAX) return null;
+    return this.continuity(prev, next, sameFrameOk);
+  }
+
+  /** Continuity of a candidate with the anchor: null when outside the gate, else a score (lower = more continuous). */
+  private continuity(prev: Anchor, next: Anchor, sameFrameOk = false): number | null {
+    if ((sameFrameOk ? next.t < prev.t : next.t <= prev.t) || Math.abs(next.aspect - prev.aspect) > .01) return null;
+    const ratio = next.scale / prev.scale;
+    const displacement = Math.hypot(next.x-prev.x,next.y-prev.y) / Math.max(prev.scale,next.scale);
+    // Allow normal torso movement and foreshortening; never expand the spatial gate after loss.
+    if (ratio < .45 || ratio > 2.2 || displacement > .95) return null;
+    return displacement + Math.abs(Math.log(ratio));
+  }
+
+  private pick(frames: readonly PoseFrame[]): PoseFrame | null {
+    const prev = this.anchor;
+    if (!prev) { this.lastDecision = "acquire-multiple"; return null; }
+    const described = frames.map((f) => ({ f, a: this.describe(f) }));
+    // A malformed candidate could be anyone, including an occluder: never decide around it.
+    if (described.some((d) => !d.a)) { this.lastDecision = "ambiguous"; return null; }
+    const scored = described.map((d) => ({ ...d, s: this.continuity(prev, d.a!) })).sort((x, y) => (x.s ?? Infinity) - (y.s ?? Infinity));
+    const best = scored[0]!, second = scored[1]!;
+    if (best.s === null) { this.lastDecision = "none-continuous"; return null; }
+    if (second.s !== null && second.s - best.s < AMBIGUITY_MARGIN) { this.lastDecision = "ambiguous"; return null; }
+    // BG1/QA-D1: after a loss, never resume on a candidate that could be a stationary distractor at the lock (learn nothing).
+    if (this.interrupted && this.lockAmbiguous(best.a!)) { this.lastDecision = "ambiguous"; return null; }
+    for (const o of scored.slice(1)) {
+      const sep = Math.hypot(o.a!.x - best.a!.x, o.a!.y - best.a!.y) / Math.max(o.a!.scale, best.a!.scale);
+      if (sep < OVERLAP) { this.lastDecision = "overlap"; return null; }
+    }
+    this.lastDecision = "kept-continuous";
+    for (const o of scored.slice(1)) this.learnDistractor(o.a!);
+    return best.f;
+  }
+
+  select(frames: readonly PoseFrame[]): PoseFrame | null {
+    this.lastCandidates = frames.map((f) => this.summary(f));
+    this.lastRatios = null;
+    this.needsReadiness = false;
+    if (frames.length) this.expireDistractors(frames[0]!.t);
+    const gapBefore = this.lastAcceptedT;
+    const r = this.selectContinuous(frames);
+    if (r) {
+      this.reacq = null;
+      if (this.lastReason === "recovered" && ((gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) || this.sizeDoubt)) this.needsReadiness = true;
+      if (this.lastReason === "recovered" || this.lastReason === "resumed-after-miss") this.sizeDoubt = false;
+      this.accepted(r); return r;
+    }
+    // Re-acquire only when nothing is continuous with the (stale) lock: never while the existing recovery is counting.
+    if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple" || this.lastReason === "lock-ambiguous")) {
+      const re = this.tryReacquire(frames);
+      if (re) { this.needsReadiness = true; this.accepted(re); return re; }
+    } else if (this.lastReason !== "missing") this.reacq = null;
+    return null;
+  }
+
+  private selectContinuous(frames: readonly PoseFrame[]): PoseFrame | null {
+    // QA defect 1: after a loss whose last known position coincides with a known distractor (e.g. the patient walked
+    // past a poster), continuity cannot tell them apart: only full re-acquisition may resume the lock.
+    // BG1: decided per candidate (lockAmbiguous(candidate)): a stationary distractor makes the lock ambiguous only for a
+    // candidate that could be that distractor by size; the patient's own pose next to a small partial ghost is not.
+    let frame: PoseFrame;
+    if (frames.length === 1) { frame = frames[0]!; this.lastDecision = "single"; }
+    else if (frames.length > 1 && this.multiple === "continuity" && this.canPickAmongMany(frames[0]!.t)) {
+      const chosen = this.pick(frames);
+      if (!chosen) return this.reject("multiple");
+      frame = chosen;
+    } else return this.reject(frames.length ? "multiple" : "missing");
+    const next = this.describe(frame);
+    if (!next) return this.reject("malformed");
+    if (this.interrupted && frames.length === 1 && this.lockAmbiguous(next)) return this.reject("lock-ambiguous");
+    const prev = this.anchor;
+    if (!prev) { this.anchor = next; this.lastReason = "acquired"; return frame; }
+    if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
+    if (this.continuity(prev, next) === null) return this.reject("outside-gate");
+    if (next.t-prev.t >= MAX_GAP_MS) this.interrupted = true;
+    if (this.softMiss && !this.interrupted) {
+      // BG-M: resume after one isolated miss only when brief (capture time) and plausibly the patient by body size.
+      this.softMiss = false;
+      const d = this.dims(frame);
+      const brief = this.lastAcceptedT !== null && next.t - this.lastAcceptedT <= SHORT_GAP_MS;
+      const sizeOk = this.plausible(d ? [d] : []);
+      if (!sizeOk) this.sizeDoubt = true;
+      if (brief && sizeOk) { this.anchor = next; this.lastReason = "resumed-after-miss"; return frame; }
+      this.interrupted = true; this.recovery = 0; this.recDims = [];
+    }
+    if (this.interrupted) {
+      // Require three successive accepted observations before resuming measurement.
+      this.recovery++;
+      this.anchor = next;
+      const d = this.dims(frame); if (d) this.recDims.push(d);
+      if (this.recovery < 3) { this.lastReason = "recovering"; return null; }
+      // After a gap of MAX_GAP_MS or more, the person resuming must also be plausibly the patient by body size.
+      if (this.lastAcceptedT !== null && next.t - this.lastAcceptedT >= MAX_GAP_MS && !this.plausible(this.recDims)) {
+        this.recovery = 2; this.recDims = this.recDims.slice(-PROFILE_N); this.lastReason = "size-mismatch"; return null;
+      }
+      this.interrupted = false;
+      this.recovery = 0;
+      this.recDims = [];
+      this.lastReason = "recovered";
+    } else { this.anchor = next; this.lastReason = frames.length > 1 ? "kept-continuous" : "continuous"; }
+    return frame;
+  }
+
+  /**
+   * Multi-person frames may be decided only while the lock is fresh: not interrupted, or interrupted (e.g. by an overlap)
+   * for less than MULTI_RECOVERY_MS since the last accepted frame. Resuming still takes three consecutive accepted frames,
+   * each continuous with the last accepted position and clearly closer to it than anyone else.
+   */
+  private canPickAmongMany(t: number): boolean {
+    if (!this.anchor) return true; // pick() refuses acquisition itself
+    return !this.interrupted || (Number.isFinite(t) && t - this.anchor.t < MULTI_RECOVERY_MS);
+  }
+
+  private reject(reason = "rejected"): null {
+    // BG-M: the first missing frame (nothing, or only a known background figure) while the lock is live does not interrupt
+    // it; a second consecutive miss, or any other rejection (ambiguous, overlap, outside the gate...), does.
+    if (this.anchor && !this.interrupted && !this.softMiss && this.streak >= 3 && (reason === "missing" || reason === "known-distractor")) {
+      this.softMiss = true; this.lastReason = reason; return null;
+    }
+    this.softMiss = false;
+    this.streak = 0;
+    this.interrupted = this.anchor !== null;
+    this.recovery = 0;
+    this.recDims = [];
+    this.lastReason = reason;
+    return null;
+  }
+
+  /**
+   * Re-acquisition after a loss (RQ1-RQ13): ignoring known distractors, exactly one person must remain, be seen
+   * continuously (each frame within the continuity gate of the previous, gaps < MAX_GAP_MS) for >= MAX_GAP_MS and
+   * >= 3 frames, and be plausibly the patient by body size. Two or more unexplained people: withhold.
+   */
+  private tryReacquire(frames: readonly PoseFrame[]): PoseFrame | null {
+    const desc = frames.map((f) => ({ f, a: this.describe(f) }));
+    if (desc.some((d) => !d.a)) { this.reacq = null; this.lastReason = "reacq-malformed"; return null; }
+    const ignoreLock = this.lockAmbiguous();
+    const matched = this.matchDistractors(desc.map((d) => d.a!), ignoreLock);
+    const rest = desc.filter((_, i) => !matched[i]);
+    if (rest.length !== 1) { if (rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
+    const { f } = rest[0]!; const a = rest[0]!.a!;
+    // Never decide around an overlapping person (the existing OVERLAP protection): a swap could have happened.
+    if (desc.some((o) => o.a !== a && Math.hypot(o.a!.x - a.x, o.a!.y - a.y) / Math.max(o.a!.scale, a.scale) < OVERLAP)) {
+      this.reacq = null; this.lastReason = "reacq-overlap"; return null;
+    }
+    const d = this.dims(f);
+    if (this.reacq && a.t - this.reacq.anchor.t < MAX_GAP_MS && this.continuity(this.reacq.anchor, a) !== null) {
+      this.reacq.anchor = a; this.reacq.n++; if (d) this.reacq.dims.push(d);
+    } else this.reacq = { anchor: a, since: a.t, n: 1, dims: d ? [d] : [] };
+    if (this.reacq.n < 3 || a.t - this.reacq.since < MAX_GAP_MS) { this.lastReason = "reacq-observing"; return null; }
+    if (!this.plausible(this.reacq.dims)) { this.lastReason = "reacq-size-mismatch"; return null; }
+    this.anchor = a; this.interrupted = false; this.recovery = 0; this.recDims = []; this.reacq = null;
+    this.lastReason = "reacquired";
+    return f;
+  }
+
+  private accepted(f: PoseFrame): void {
+    this.lastAcceptedT = f.t;
+    // A fresh lock (acquired, recovered, re-acquired) starts a new streak: it is not yet strong continuity.
+    this.streak = this.lastReason === "acquired" || this.lastReason === "recovered" || this.lastReason === "reacquired" ? 1 : this.streak + 1;
+    const d = this.dims(f);
+    if (d) { this.profile.push(d); if (this.profile.length > PROFILE_N) this.profile.shift(); }
+  }
+
+  /** Distance-invariant body size from the 3D world landmarks (metres), or null if not measurable. */
+  private dims(f: PoseFrame): Dims | null {
+    const w = f.world;
+    const ok = (i: number) => !!w[i] && (w[i]!.visibility ?? 1) >= .2 && Number.isFinite(w[i]!.x + w[i]!.y + w[i]!.z);
+    const d = (a: number, b: number) => Math.hypot(w[a]!.x - w[b]!.x, w[a]!.y - w[b]!.y, w[a]!.z - w[b]!.z);
+    const sh = ok(11) && ok(12) ? d(11, 12) : null;
+    // Torso length from whichever side(s) are measurable (side-on views often expose one shoulder/hip pair).
+    const sides = ([[11, 23], [12, 24]] as const).filter(([s, h]) => ok(s) && ok(h)).map(([s, h]) => d(s, h));
+    const to = sides.length ? sides.reduce((x, y) => x + y, 0) / sides.length : null;
+    const r = { sh: sh && sh > 0 ? sh : null, to: to && to > 0 ? to : null };
+    return r.sh === null && r.to === null ? null : r;
+  }
+
+  /** Body size plausibly the patient's; true when no profile exists yet (then it is like the first acquisition). */
+  /**
+   * Body size plausibly the patient's. Inconclusive (no profile yet, or no measure available on both sides): allowed,
+   * like the first acquisition, and recorded in lastRatios as null values (QA defect 2: unmeasurable is not a mismatch).
+   */
+  private plausible(cand: Dims[]): boolean {
+    const med = (v: number[]) => (v.length ? [...v].sort((x, y) => x - y)[v.length >> 1]! : null);
+    const ratio = (k: "sh" | "to") => {
+      const p = this.profile.map((x) => x[k]).filter((x): x is number => x !== null), c = cand.map((x) => x[k]).filter((x): x is number => x !== null);
+      return p.length >= PROFILE_MIN_SAMPLES && c.length ? med(c)! / med(p)! : null;
+    };
+    const sh = ratio("sh"), to = ratio("to");
+    const r2 = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100);
+    this.lastRatios = { sh: r2(sh), to: r2(to) };
+    return [sh, to].every((x) => x === null || (x >= PROFILE_MIN && x <= PROFILE_MAX));
+  }
+
+  /**
+   * The (stale) lock lies within the continuity gate of a known STATIONARY distractor (poster, TV, mirror, a person
+   * standing still): position alone cannot tell them apart. A distractor that has moved away from where it was first
+   * seen (someone crossing) does not make the lock ambiguous, so the patient resumes as before (subject-selection test).
+   */
+  private lockAmbiguous(candidate?: Anchor): boolean {
+    const k = this.anchor;
+    if (!k) return false;
+    return this.distractors.some((d, i) => {
+      if (this.continuity(this.distractorOrigins[i]!, d, true) === null) return false;
+      // BG1: a candidate that cannot be this distractor (clearly different image size) is not confused with it.
+      if (candidate && this.sameFigure(i, candidate) === null) return false;
+      const ratio = d.scale / k.scale, disp = Math.hypot(d.x - k.x, d.y - k.y) / Math.max(d.scale, k.scale);
+      return ratio >= .45 && ratio <= 2.2 && disp <= .95;
+    });
+  }
+
+  private learnDistractor(a: Anchor): void {
+    const i = this.distractors.findIndex((_, k) => this.sameFigure(k, a) !== null);
+    if (i >= 0) this.distractors[i] = a;
+    else {
+      this.distractors.push(a); this.distractorOrigins.push(a);
+      if (this.distractors.length > MAX_DISTRACTORS) { this.distractors.shift(); this.distractorOrigins.shift(); }
+    }
+  }
+
+  /**
+   * QA round 2: a distractor not seen for MULTI_RECOVERY_MS (the existing 2 s) is forgotten, so a poster or TV that has
+   * gone can no longer shut out the patient who later stands where it was.
+   */
+  private expireDistractors(t: number): void {
+    for (let i = this.distractors.length - 1; i >= 0; i--) {
+      if (t - this.distractors[i]!.t >= MULTI_RECOVERY_MS) { this.distractors.splice(i, 1); this.distractorOrigins.splice(i, 1); }
+    }
+  }
+
+  /**
+   * Distractor matching for one frame, one candidate per remembered distractor (QA round 2): each distractor is claimed
+   * only by the candidate that continues it best, so a patient walking through a poster cannot drag the poster's entry
+   * along (which locked the patient out). A candidate continuing the lock at least as well is never a distractor
+   * (unless ignoreLock). Matched entries are updated.
+   */
+  private matchDistractors(as: readonly Anchor[], ignoreLock: boolean): boolean[] {
+    const best = as.map((a) => {
+      const sp = this.anchor && !ignoreLock ? this.continuity(this.anchor, a) : null;
+      let bi = -1, bs = Infinity;
+      this.distractors.forEach((_, i) => { const s = this.sameFigure(i, a); if (s !== null && s < bs) { bs = s; bi = i; } });
+      return bi >= 0 && !(sp !== null && sp <= bs) ? { bi, bs } : null;
+    });
+    const out = as.map(() => false);
+    for (let i = 0; i < this.distractors.length; i++) {
+      let w = -1;
+      best.forEach((b, k) => { if (b && b.bi === i && (w < 0 || b.bs < best[w]!.bs)) w = k; });
+      if (w >= 0) { out[w] = true; this.distractors[i] = as[w]!; }
+    }
+    return out;
+  }
+
+  /** A candidate that continues a known distractor better than it continues the patient's lock. Updates that distractor. */
+  private isDistractor(a: Anchor, ignoreLock = false): boolean {
+    const sp = this.anchor && !ignoreLock ? this.continuity(this.anchor, a) : null;
+    let best = -1, bs = Infinity;
+    this.distractors.forEach((_, i) => { const s = this.sameFigure(i, a); if (s !== null && s < bs) { bs = s; best = i; } });
+    if (best < 0 || (sp !== null && sp <= bs)) return false;
+    this.distractors[best] = a;
+    return true;
+  }
+
+  private summary(f: PoseFrame): CandidateSummary {
+    const a = this.describe(f);
+    const v = [11, 12, 23, 24].map((i) => f.image[i]?.visibility ?? 0);
+    const r = (x: number) => Math.round(x * 100) / 100;
+    return a ? { x: r(a.x / (a.aspect || 1)), y: r(a.y), scale: r(a.scale), vis: r(v.reduce((s, x) => s + x, 0) / 4) } : { x: -1, y: -1, scale: 0, vis: r(v.reduce((s, x) => s + x, 0) / 4) };
+  }
+
+  private describe(f: PoseFrame): Anchor | null {
+    if (!Number.isFinite(f.t) || !Number.isFinite(f.aspect) || f.aspect <= 0 ||
+        f.image.length !== 33 || f.world.length !== 33) return null;
+    // Nonfinite geometry must not enter smoothing, metric or drawing state.
+    if (![...f.image,...f.world].every(p => p && Number.isFinite(p.x) &&
+        Number.isFinite(p.y) && Number.isFinite(p.z))) return null;
+    const visible = (i: number) => {
+      const p = f.image[i] as (typeof f.image[number] & { presence?: number }) | undefined;
+      return p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 &&
+        Number.isFinite(p.visibility ?? 1) && (p.visibility ?? 1) >= .2 &&
+        Number.isFinite(p.presence ?? 1) && (p.presence ?? 1) >= .5 ? p : null;
+    };
+    const pairs = TORSO.flatMap(([s,h]) => {
+      const shoulder = visible(s), hip = visible(h);
+      return shoulder && hip ? [{ sx:shoulder.x*f.aspect, sy:shoulder.y,
+        hx:hip.x*f.aspect, hy:hip.y }] : [];
+    });
+    // A side-on exercise may expose only one shoulder/hip pair.
+    if (!pairs.length) return null;
+    const mean = (key: "sx"|"sy"|"hx"|"hy") => pairs.reduce((n,p)=>n+p[key],0)/pairs.length;
+    const sx=mean("sx"), sy=mean("sy"), hx=mean("hx"), hy=mean("hy");
+    const scale=Math.hypot(sx-hx,sy-hy);
+    if (!Number.isFinite(scale) || scale < .025) return null;
+    return {x:(sx+hx)/2,y:(sy+hy)/2,scale,aspect:f.aspect,t:f.t};
+  }
+}

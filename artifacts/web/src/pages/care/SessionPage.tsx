@@ -27,7 +27,7 @@ export function SessionPage({ me, sessionId }: { me: Me; sessionId: string }) {
       ) : (
         <>
           {staff && <ReviewBox sessionId={sessionId} reviewed={!!report.review} note={report.review?.note ?? ""} status={report.status} />}
-          <SessionReportView report={report} lang={staff ? "en" : lang} viewer={staff ? "doctor" : "patient"} />
+          <SessionReportView report={report} lang={staff ? "en" : lang} viewer={staff ? "doctor" : "patient"} showCapture={me.testAccount} />
         </>
       )}
     </Shell>

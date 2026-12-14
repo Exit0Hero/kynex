@@ -1,0 +1,361 @@
+{
+ "input": "squat720",
+ "wallS": 88.014,
+ "errors": [],
+ "format": "kynex-lab-benchmark/1",
+ "tests": [
+  {
+   "id": "primary-only",
+   "label": "Primary only (core)",
+   "mode": "core",
+   "verification": false,
+   "recording": false,
+   "durationS": 20.3,
+   "fps": 10,
+   "fpsP10": 8.8,
+   "primaryInferMs": {
+    "med": 70.1,
+    "p90": 79.7,
+    "p95": 88,
+    "p99": 98.3,
+    "n": 200
+   },
+   "verifyMs": {
+    "med": 0,
+    "p90": 0,
+    "p95": 0.1,
+    "p99": 0.1,
+    "n": 200
+   },
+   "captureToRenderMs": {
+    "med": 77.1,
+    "p90": 93.3,
+    "p95": 100.6,
+    "p99": 114.2,
+    "n": 200
+   },
+   "inferStartToRenderMs": {
+    "med": 70.8,
+    "p90": 80.7,
+    "p95": 88.9,
+    "p99": 99.3,
+    "n": 200
+   },
+   "cameraFrameGapMs": {
+    "med": 100,
+    "p90": 102.5,
+    "p95": 103.6,
+    "p99": 187.3,
+    "n": 200
+   },
+   "labOnFrameMs": {
+    "med": 0.8,
+    "p90": 1,
+    "p95": 1.3,
+    "p99": 1.8,
+    "n": 200
+   },
+   "fusionMs": {
+    "med": 0.1,
+    "p90": 0.2,
+    "p95": 0.2,
+    "p99": 0.3,
+    "n": 200
+   },
+   "overlayMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.4,
+    "p99": 0.4,
+    "n": 200
+   },
+   "draw3dMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.3,
+    "p99": 0.4,
+    "n": 200
+   },
+   "recordPushMs": null,
+   "uiRenderMs": {
+    "med": 4.7,
+    "p90": 7.3,
+    "p95": 7.9,
+    "p99": 10.5,
+    "n": 162
+   },
+   "handInferMs": null,
+   "handAgeAtUseMs": null,
+   "handQueueMs": null,
+   "faceInferMs": null,
+   "faceAgeAtUseMs": null,
+   "availability": {
+    "frames": 200,
+    "measurementAvailable": 0.94
+   },
+   "longTasks": {
+    "n": 200,
+    "totalMs": 14918,
+    "maxMs": 119
+   },
+   "heapStartMB": 42,
+   "heapEndMB": 50.2,
+   "heapTrendMBperMin": null
+  },
+  {
+   "id": "extended",
+   "label": "Extended tracking",
+   "mode": "extended",
+   "verification": false,
+   "recording": false,
+   "durationS": 20.1,
+   "fps": 9.7,
+   "fpsP10": 6,
+   "primaryInferMs": {
+    "med": 69.2,
+    "p90": 104.7,
+    "p95": 111.5,
+    "p99": 126.3,
+    "n": 174
+   },
+   "verifyMs": {
+    "med": 0,
+    "p90": 0,
+    "p95": 0,
+    "p99": 0.1,
+    "n": 174
+   },
+   "captureToRenderMs": {
+    "med": 85.2,
+    "p90": 124.1,
+    "p95": 141.4,
+    "p99": 191.5,
+    "n": 174
+   },
+   "inferStartToRenderMs": {
+    "med": 72.1,
+    "p90": 107.9,
+    "p95": 113.5,
+    "p99": 128.6,
+    "n": 174
+   },
+   "cameraFrameGapMs": {
+    "med": 100.1,
+    "p90": 198.6,
+    "p95": 200.1,
+    "p99": 203.8,
+    "n": 174
+   },
+   "labOnFrameMs": {
+    "med": 1.5,
+    "p90": 5.2,
+    "p95": 5.8,
+    "p99": 7.4,
+    "n": 174
+   },
+   "fusionMs": {
+    "med": 0.6,
+    "p90": 4.5,
+    "p95": 4.9,
+    "p99": 5.9,
+    "n": 174
+   },
+   "overlayMs": {
+    "med": 0.3,
+    "p90": 0.4,
+    "p95": 0.4,
+    "p99": 0.8,
+    "n": 174
+   },
+   "draw3dMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.3,
+    "p99": 0.5,
+    "n": 174
+   },
+   "recordPushMs": null,
+   "uiRenderMs": {
+    "med": 5.1,
+    "p90": 9.7,
+    "p95": 10.3,
+    "p99": 11.2,
+    "n": 143
+   },
+   "handInferMs": {
+    "med": 135,
+    "p90": 214.1,
+    "p95": 233.7,
+    "p99": 271.6,
+    "n": 87
+   },
+   "handAgeAtUseMs": {
+    "med": 319.7,
+    "p90": 433.7,
+    "p95": 447.6,
+    "p99": 493.3,
+    "n": 147
+   },
+   "handQueueMs": {
+    "med": 31.1,
+    "p90": 85.3,
+    "p95": 98.1,
+    "p99": 127.3,
+    "n": 87
+   },
+   "faceInferMs": {
+    "med": 28.4,
+    "p90": 40.7,
+    "p95": 42,
+    "p99": 46.7,
+    "n": 61
+   },
+   "faceAgeAtUseMs": {
+    "med": 305.1,
+    "p90": 423.8,
+    "p95": 462.9,
+    "p99": 491.7,
+    "n": 147
+   },
+   "availability": {
+    "frames": 174,
+    "measurementAvailable": 0.954,
+    "handDetected": 0.977,
+    "handAttached": 0.977,
+    "handObserved": 0.845,
+    "handStale": 0.109,
+    "faceDetected": 1,
+    "faceObserved": 0.845
+   },
+   "longTasks": {
+    "n": 174,
+    "totalMs": 14535,
+    "maxMs": 139
+   },
+   "heapStartMB": 37,
+   "heapEndMB": 61.7,
+   "heapTrendMBperMin": null
+  },
+  {
+   "id": "hands",
+   "label": "Hand tracking",
+   "mode": "hands",
+   "verification": false,
+   "recording": false,
+   "durationS": 20.3,
+   "fps": 9.8,
+   "fpsP10": 7.1,
+   "primaryInferMs": {
+    "med": 67.8,
+    "p90": 93.8,
+    "p95": 98.8,
+    "p99": 115.6,
+    "n": 186
+   },
+   "verifyMs": {
+    "med": 0,
+    "p90": 0,
+    "p95": 0,
+    "p99": 0,
+    "n": 186
+   },
+   "captureToRenderMs": {
+    "med": 82.4,
+    "p90": 130.8,
+    "p95": 154.6,
+    "p99": 188.7,
+    "n": 186
+   },
+   "inferStartToRenderMs": {
+    "med": 69,
+    "p90": 96.6,
+    "p95": 99.9,
+    "p99": 117.1,
+    "n": 186
+   },
+   "cameraFrameGapMs": {
+    "med": 100.1,
+    "p90": 109.1,
+    "p95": 200,
+    "p99": 201.6,
+    "n": 186
+   },
+   "labOnFrameMs": {
+    "med": 1,
+    "p90": 2.1,
+    "p95": 4,
+    "p99": 6.2,
+    "n": 186
+   },
+   "fusionMs": {
+    "med": 0.3,
+    "p90": 0.8,
+    "p95": 3.1,
+    "p99": 5.4,
+    "n": 186
+   },
+   "overlayMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.4,
+    "p99": 1.4,
+    "n": 186
+   },
+   "draw3dMs": {
+    "med": 0.2,
+    "p90": 0.3,
+    "p95": 0.3,
+    "p99": 1,
+    "n": 186
+   },
+   "recordPushMs": null,
+   "uiRenderMs": {
+    "med": 4,
+    "p90": 6.5,
+    "p95": 7.6,
+    "p99": 11,
+    "n": 154
+   },
+   "handInferMs": {
+    "med": 68.7,
+    "p90": 103.9,
+    "p95": 117,
+    "p99": 151.8,
+    "n": 176
+   },
+   "handAgeAtUseMs": {
+    "med": 199.2,
+    "p90": 292.3,
+    "p95": 317,
+    "p99": 343.9,
+    "n": 152
+   },
+   "handQueueMs": {
+    "med": 25.6,
+    "p90": 54.5,
+    "p95": 64.4,
+    "p99": 95.3,
+    "n": 176
+   },
+   "faceInferMs": null,
+   "faceAgeAtUseMs": null,
+   "availability": {
+    "frames": 186,
+    "measurementAvailable": 0.941,
+    "handDetected": 0.833,
+    "handAttached": 0.817,
+    "handObserved": 0.817,
+    "handStale": 0
+   },
+   "longTasks": {
+    "n": 186,
+    "totalMs": 14659,
+    "maxMs": 124
+   },
+   "heapStartMB": 56.5,
+   "heapEndMB": 64.1,
+   "heapTrendMBperMin": null
+  }
+ ],
+ "stopped": false
+}

@@ -1,0 +1,918 @@
+{
+ "family": "velocity",
+ "sequences": 192,
+ "best": {
+  "name": "vel 1-8 c4",
+  "params": {
+   "fMin": 1,
+   "fMax": 8,
+   "c": 4
+  },
+  "J": 12.944382292432426,
+  "agg": {
+   "sequences": 192,
+   "precision": 1,
+   "precisionCI": [
+    0.9968789978160246,
+    1
+   ],
+   "recall": 0.9467592592592593,
+   "recallCI": [
+    0.9331625372310658,
+    0.9577153402884192
+   ],
+   "falsePositives": 0,
+   "missed": 69,
+   "labelled": 1296,
+   "fullAcc": 0.9944994499449945,
+   "partialAcc": 0.9968553459119497,
+   "partialAccCI": [
+    0.982405211398312,
+    0.9994446754944438
+   ],
+   "sideErrorRate": 0,
+   "peakAbsMedian": 1.5737937587138617,
+   "peakAbsP95": 6.48336340533577,
+   "peakBias": -0.49363425148855605,
+   "peakBiasCI": [
+    -0.796851995120152,
+    -0.2537958857442387
+   ],
+   "lagMedianMs": 30,
+   "lagP95Ms": 65,
+   "stillMetricSd": 1.739349232253505,
+   "stillMetricSdCI": [
+    1.6511187206099782,
+    1.8372105609680012
+   ],
+   "stillLandmarkPct": 0.5562392335515679,
+   "interruptions": 0
+  }
+ },
+ "all": [
+  {
+   "name": "vel 1-8 c4",
+   "params": {
+    "fMin": 1,
+    "fMax": 8,
+    "c": 4
+   },
+   "J": 12.944382292432426,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968789978160246,
+     1
+    ],
+    "recall": 0.9467592592592593,
+    "recallCI": [
+     0.9331625372310658,
+     0.9577153402884192
+    ],
+    "falsePositives": 0,
+    "missed": 69,
+    "labelled": 1296,
+    "fullAcc": 0.9944994499449945,
+    "partialAcc": 0.9968553459119497,
+    "partialAccCI": [
+     0.982405211398312,
+     0.9994446754944438
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.5737937587138617,
+    "peakAbsP95": 6.48336340533577,
+    "peakBias": -0.49363425148855605,
+    "peakBiasCI": [
+     -0.796851995120152,
+     -0.2537958857442387
+    ],
+    "lagMedianMs": 30,
+    "lagP95Ms": 65,
+    "stillMetricSd": 1.739349232253505,
+    "stillMetricSdCI": [
+     1.6511187206099782,
+     1.8372105609680012
+    ],
+    "stillLandmarkPct": 0.5562392335515679,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 0.5-8 c4",
+   "params": {
+    "fMin": 0.5,
+    "fMax": 8,
+    "c": 4
+   },
+   "J": 12.971248088840497,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968739182312477,
+     1
+    ],
+    "recall": 0.9452160493827161,
+    "recallCI": [
+     0.9314597896941057,
+     0.9563407894574365
+    ],
+    "falsePositives": 0,
+    "missed": 71,
+    "labelled": 1296,
+    "fullAcc": 0.9922992299229924,
+    "partialAcc": 0.9968354430379747,
+    "partialAccCI": [
+     0.9822952330495244,
+     0.9994411594065143
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.5223577408571316,
+    "peakAbsP95": 6.3909387048681605,
+    "peakBias": -0.43752713708137286,
+    "peakBiasCI": [
+     -0.7148756338666762,
+     -0.1861771542787437
+    ],
+    "lagMedianMs": 30,
+    "lagP95Ms": 80,
+    "stillMetricSd": 1.6711608480799207,
+    "stillMetricSdCI": [
+     1.5775364320668528,
+     1.7743474771852752
+    ],
+    "stillLandmarkPct": 0.5233694645574145,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 1-4 c2",
+   "params": {
+    "fMin": 1,
+    "fMax": 4,
+    "c": 2
+   },
+   "J": 13.059698379332618,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968865863165443,
+     0.9999999999999999
+    ],
+    "recall": 0.9490740740740741,
+    "recallCI": [
+     0.9357219503578996,
+     0.9597718747134999
+    ],
+    "falsePositives": 0,
+    "missed": 66,
+    "labelled": 1296,
+    "fullAcc": 0.987885462555066,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.9882106503743115,
+     1
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.5990559280903156,
+    "peakAbsP95": 6.158742223281507,
+    "peakBias": -0.6230260487175111,
+    "peakBiasCI": [
+     -0.8527801470596503,
+     -0.3290889438233238
+    ],
+    "lagMedianMs": 40,
+    "lagP95Ms": 70,
+    "stillMetricSd": 1.6221699380645174,
+    "stillMetricSdCI": [
+     1.5542006119910488,
+     1.6952452296476819
+    ],
+    "stillLandmarkPct": 0.5343483593325217,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 0.5-8 c2",
+   "params": {
+    "fMin": 0.5,
+    "fMax": 8,
+    "c": 2
+   },
+   "J": 13.09615169526121,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968739182312477,
+     1
+    ],
+    "recall": 0.9452160493827161,
+    "recallCI": [
+     0.9314597896941057,
+     0.9563407894574365
+    ],
+    "falsePositives": 0,
+    "missed": 71,
+    "labelled": 1296,
+    "fullAcc": 0.9966996699669967,
+    "partialAcc": 0.9968354430379747,
+    "partialAccCI": [
+     0.9822952330495244,
+     0.9994411594065143
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.8819308500330294,
+    "peakAbsP95": 6.664388919037697,
+    "peakBias": -0.5211013218442059,
+    "peakBiasCI": [
+     -0.9265901585293547,
+     -0.2875336586034839
+    ],
+    "lagMedianMs": 20,
+    "lagP95Ms": 40,
+    "stillMetricSd": 1.8994389828019094,
+    "stillMetricSdCI": [
+     1.816986950806965,
+     1.9914105207216615
+    ],
+    "stillLandmarkPct": 0.6325221292528006,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 0.5-4 c2",
+   "params": {
+    "fMin": 0.5,
+    "fMax": 4,
+    "c": 2
+   },
+   "J": 13.098476706439667,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968815314230576,
+     0.9999999999999999
+    ],
+    "recall": 0.9475308641975309,
+    "recallCI": [
+     0.93401495493655,
+     0.9584015717669065
+    ],
+    "falsePositives": 0,
+    "missed": 68,
+    "labelled": 1296,
+    "fullAcc": 0.986784140969163,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.9881378409837756,
+     0.9999999999999998
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.5670906506280318,
+    "peakAbsP95": 6.194555022372382,
+    "peakBias": -0.5660789988150333,
+    "peakBiasCI": [
+     -0.791129400709072,
+     -0.26541352306929816
+    ],
+    "lagMedianMs": 40,
+    "lagP95Ms": 85,
+    "stillMetricSd": 1.5640410550035726,
+    "stillMetricSdCI": [
+     1.4926052813288142,
+     1.6422619290826557
+    ],
+    "stillLandmarkPct": 0.508017221553858,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 0.5-16 c4",
+   "params": {
+    "fMin": 0.5,
+    "fMax": 16,
+    "c": 4
+   },
+   "J": 13.213913941471167,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968713722333532,
+     0.9999999999999999
+    ],
+    "recall": 0.9444444444444444,
+    "recallCI": [
+     0.930609432500399,
+     0.9556524974671715
+    ],
+    "falsePositives": 0,
+    "missed": 72,
+    "labelled": 1296,
+    "fullAcc": 0.9966923925027563,
+    "partialAcc": 0.9936908517350158,
+    "partialAccCI": [
+     0.9772916127418385,
+     0.9982680954435144
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.8868874370252442,
+    "peakAbsP95": 6.862607367077538,
+    "peakBias": -0.48182592973156446,
+    "peakBiasCI": [
+     -0.9200452990792041,
+     -0.23744878263221308
+    ],
+    "lagMedianMs": 15,
+    "lagP95Ms": 40,
+    "stillMetricSd": 1.9682731756803002,
+    "stillMetricSdCI": [
+     1.8712331122763284,
+     2.0782704051635794
+    ],
+    "stillLandmarkPct": 0.640739699924819,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 1-8 c2",
+   "params": {
+    "fMin": 1,
+    "fMax": 8,
+    "c": 2
+   },
+   "J": 13.236579533220123,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968713722333532,
+     0.9999999999999999
+    ],
+    "recall": 0.9444444444444444,
+    "recallCI": [
+     0.930609432500399,
+     0.9556524974671715
+    ],
+    "falsePositives": 0,
+    "missed": 72,
+    "labelled": 1296,
+    "fullAcc": 0.9966996699669967,
+    "partialAcc": 0.9968253968253968,
+    "partialAccCI": [
+     0.9822397266867202,
+     0.9994393846126961
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.8847583711919,
+    "peakAbsP95": 6.693770462823061,
+    "peakBias": -0.5235869567407713,
+    "peakBiasCI": [
+     -0.9323628126217338,
+     -0.29176045913622917
+    ],
+    "lagMedianMs": 20,
+    "lagP95Ms": 35,
+    "stillMetricSd": 1.9243160254534935,
+    "stillMetricSdCI": [
+     1.8427369318286517,
+     2.013941535412216
+    ],
+    "stillLandmarkPct": 0.6424827183912696,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 2-4 c2",
+   "params": {
+    "fMin": 2,
+    "fMax": 4,
+    "c": 2
+   },
+   "J": 13.244766468483249,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968865863165443,
+     0.9999999999999999
+    ],
+    "recall": 0.9490740740740741,
+    "recallCI": [
+     0.9357219503578996,
+     0.9597718747134999
+    ],
+    "falsePositives": 0,
+    "missed": 66,
+    "labelled": 1296,
+    "fullAcc": 0.9900990099009901,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.9881743577481599,
+     0.9999999999999998
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.681400443080065,
+    "peakAbsP95": 6.277933986049844,
+    "peakBias": -0.6811725282018948,
+    "peakBiasCI": [
+     -0.9429470544171692,
+     -0.3951250042207006
+    ],
+    "lagMedianMs": 40,
+    "lagP95Ms": 55,
+    "stillMetricSd": 1.712238234781567,
+    "stillMetricSdCI": [
+     1.6475525541786393,
+     1.781407534157782
+    ],
+    "stillLandmarkPct": 0.5728168224810929,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 2-8 c4",
+   "params": {
+    "fMin": 2,
+    "fMax": 8,
+    "c": 4
+   },
+   "J": 13.251068908631598,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968688220849671,
+     1
+    ],
+    "recall": 0.9436728395061729,
+    "recallCI": [
+     0.929759735555374,
+     0.9549635452282252
+    ],
+    "falsePositives": 0,
+    "missed": 73,
+    "labelled": 1296,
+    "fullAcc": 0.9966996699669967,
+    "partialAcc": 0.9968152866242038,
+    "partialAccCI": [
+     0.9821838711942448,
+     0.9994375985100032
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.7206190237645984,
+    "peakAbsP95": 6.397783754286644,
+    "peakBias": -0.5331912859886939,
+    "peakBiasCI": [
+     -0.8837132978535008,
+     -0.29552033055000254
+    ],
+    "lagMedianMs": 25,
+    "lagP95Ms": 50,
+    "stillMetricSd": 1.8437994900557682,
+    "stillMetricSdCI": [
+     1.7601174525890102,
+     1.935403731114262
+    ],
+    "stillLandmarkPct": 0.602734215911711,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 2-8 c2",
+   "params": {
+    "fMin": 2,
+    "fMax": 8,
+    "c": 2
+   },
+   "J": 13.27942217304728,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968739182312477,
+     1
+    ],
+    "recall": 0.9452160493827161,
+    "recallCI": [
+     0.9314597896941057,
+     0.9563407894574365
+    ],
+    "falsePositives": 0,
+    "missed": 71,
+    "labelled": 1296,
+    "fullAcc": 0.9966996699669967,
+    "partialAcc": 0.9968354430379747,
+    "partialAccCI": [
+     0.9822952330495244,
+     0.9994411594065143
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.9152476374371474,
+    "peakAbsP95": 6.774325478415777,
+    "peakBias": -0.5340023110853767,
+    "peakBiasCI": [
+     -0.9505365314230632,
+     -0.29313982954399415
+    ],
+    "lagMedianMs": 20,
+    "lagP95Ms": 35,
+    "stillMetricSd": 1.9683856865409408,
+    "stillMetricSdCI": [
+     1.8881113742811044,
+     2.0554169118738055
+    ],
+    "stillLandmarkPct": 0.659442069696992,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 1-16 c4",
+   "params": {
+    "fMin": 1,
+    "fMax": 16,
+    "c": 4
+   },
+   "J": 13.478518106341404,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968688220849671,
+     1
+    ],
+    "recall": 0.9436728395061729,
+    "recallCI": [
+     0.929759735555374,
+     0.9549635452282252
+    ],
+    "falsePositives": 0,
+    "missed": 73,
+    "labelled": 1296,
+    "fullAcc": 0.9966960352422908,
+    "partialAcc": 0.9904761904761905,
+    "partialAccCI": [
+     0.9723778297183753,
+     0.9967558616283329
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.9430409252019274,
+    "peakAbsP95": 6.809008380305141,
+    "peakBias": -0.49035721201952254,
+    "peakBiasCI": [
+     -0.940875297393607,
+     -0.24380418548786617
+    ],
+    "lagMedianMs": 15,
+    "lagP95Ms": 35,
+    "stillMetricSd": 2.0002366303817567,
+    "stillMetricSdCI": [
+     1.9045249994102533,
+     2.108036772262985
+    ],
+    "stillLandmarkPct": 0.6543106069543606,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 2-16 c4",
+   "params": {
+    "fMin": 2,
+    "fMax": 16,
+    "c": 4
+   },
+   "J": 13.525629264984957,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968688220849671,
+     1
+    ],
+    "recall": 0.9436728395061729,
+    "recallCI": [
+     0.929759735555374,
+     0.9549635452282252
+    ],
+    "falsePositives": 0,
+    "missed": 73,
+    "labelled": 1296,
+    "fullAcc": 0.9966960352422908,
+    "partialAcc": 0.9936507936507937,
+    "partialAccCI": [
+     0.977149313038386,
+     0.9982570882846761
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.009226312452796,
+    "peakAbsP95": 6.784932375348366,
+    "peakBias": -0.48553431053117674,
+    "peakBiasCI": [
+     -0.9449962317975471,
+     -0.2390435964920818
+    ],
+    "lagMedianMs": 15,
+    "lagP95Ms": 30,
+    "stillMetricSd": 2.0545653911877486,
+    "stillMetricSdCI": [
+     1.9607375059840277,
+     2.1601064573582502
+    ],
+    "stillLandmarkPct": 0.6763370375670911,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 2-4 c4",
+   "params": {
+    "fMin": 2,
+    "fMax": 4,
+    "c": 4
+   },
+   "J": 13.543486089981887,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968840609198996,
+     0.9999999999999999
+    ],
+    "recall": 0.9483024691358025,
+    "recallCI": [
+     0.9348680876621555,
+     0.9590870882252726
+    ],
+    "falsePositives": 0,
+    "missed": 67,
+    "labelled": 1296,
+    "fullAcc": 0.9857142857142858,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.988101097998357,
+     0.9999999999999999
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.6645457931823273,
+    "peakAbsP95": 6.4142915176072215,
+    "peakBias": -0.7161463759401406,
+    "peakBiasCI": [
+     -0.9488823126211208,
+     -0.3999780940116228
+    ],
+    "lagMedianMs": 45,
+    "lagP95Ms": 65,
+    "stillMetricSd": 1.6435688235673955,
+    "stillMetricSdCI": [
+     1.57778100468242,
+     1.7144954388090765
+    ],
+    "stillLandmarkPct": 0.541146631115294,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 1-4 c4",
+   "params": {
+    "fMin": 1,
+    "fMax": 4,
+    "c": 4
+   },
+   "J": 13.689467350819115,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968840609198996,
+     0.9999999999999999
+    ],
+    "recall": 0.9483024691358025,
+    "recallCI": [
+     0.9348680876621555,
+     0.9590870882252726
+    ],
+    "falsePositives": 0,
+    "missed": 67,
+    "labelled": 1296,
+    "fullAcc": 0.9791208791208791,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.988101097998357,
+     0.9999999999999999
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.7177385367756557,
+    "peakAbsP95": 6.279297670608663,
+    "peakBias": -0.6463388480381804,
+    "peakBiasCI": [
+     -0.8310904801925714,
+     -0.2873937182355317
+    ],
+    "lagMedianMs": 50,
+    "lagP95Ms": 100,
+    "stillMetricSd": 1.4822618237417116,
+    "stillMetricSdCI": [
+     1.4099114425014214,
+     1.5592311773783238
+    ],
+    "stillLandmarkPct": 0.4684820320562766,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 2-16 c2",
+   "params": {
+    "fMin": 2,
+    "fMax": 16,
+    "c": 2
+   },
+   "J": 14.161697957387553,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983633387888707,
+    "precisionCI": [
+     0.9940521494030241,
+     0.9995510536666028
+    ],
+    "recall": 0.941358024691358,
+    "recallCI": [
+     0.9272144827278334,
+     0.9528928505038513
+    ],
+    "falsePositives": 2,
+    "missed": 76,
+    "labelled": 1296,
+    "fullAcc": 0.9977949283351709,
+    "partialAcc": 0.9936102236421726,
+    "partialAccCI": [
+     0.9770052187030688,
+     0.9982459403182834
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.2687165474781494,
+    "peakAbsP95": 7.450905308359529,
+    "peakBias": -0.5322148384022731,
+    "peakBiasCI": [
+     -1.0730135199717683,
+     -0.2678069721213897
+    ],
+    "lagMedianMs": 10,
+    "lagP95Ms": 20,
+    "stillMetricSd": 2.1965241684793346,
+    "stillMetricSdCI": [
+     2.1051542133496404,
+     2.296269825819655
+    ],
+    "stillLandmarkPct": 0.7408687802993779,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 1-16 c2",
+   "params": {
+    "fMin": 1,
+    "fMax": 16,
+    "c": 2
+   },
+   "J": 14.17473454759941,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983633387888707,
+    "precisionCI": [
+     0.9940521494030241,
+     0.9995510536666028
+    ],
+    "recall": 0.941358024691358,
+    "recallCI": [
+     0.9272144827278334,
+     0.9528928505038513
+    ],
+    "falsePositives": 2,
+    "missed": 76,
+    "labelled": 1296,
+    "fullAcc": 0.9966923925027563,
+    "partialAcc": 0.9936102236421726,
+    "partialAccCI": [
+     0.9770052187030688,
+     0.9982459403182834
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.287958950979842,
+    "peakAbsP95": 7.397231524365321,
+    "peakBias": -0.5389114298603594,
+    "peakBiasCI": [
+     -1.089396213099748,
+     -0.27638107537059853
+    ],
+    "lagMedianMs": 10,
+    "lagP95Ms": 20,
+    "stillMetricSd": 2.1829202175530646,
+    "stillMetricSdCI": [
+     2.0921789782057334,
+     2.2841979900467946
+    ],
+    "stillLandmarkPct": 0.7378209736354364,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 0.5-16 c2",
+   "params": {
+    "fMin": 0.5,
+    "fMax": 16,
+    "c": 2
+   },
+   "J": 14.175668914597093,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983633387888707,
+    "precisionCI": [
+     0.9940521494030241,
+     0.9995510536666028
+    ],
+    "recall": 0.941358024691358,
+    "recallCI": [
+     0.9272144827278334,
+     0.9528928505038513
+    ],
+    "falsePositives": 2,
+    "missed": 76,
+    "labelled": 1296,
+    "fullAcc": 0.9966923925027563,
+    "partialAcc": 0.9936102236421726,
+    "partialAccCI": [
+     0.9770052187030688,
+     0.9982459403182834
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.3052099206649643,
+    "peakAbsP95": 7.404602690975071,
+    "peakBias": -0.5468326887661643,
+    "peakBiasCI": [
+     -1.0981370271702329,
+     -0.2825732946247868
+    ],
+    "lagMedianMs": 10,
+    "lagP95Ms": 20,
+    "stillMetricSd": 2.177425863031926,
+    "stillMetricSdCI": [
+     2.0866832434944595,
+     2.278248512765623
+    ],
+    "stillLandmarkPct": 0.7372667215079942,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "vel 0.5-4 c4",
+   "params": {
+    "fMin": 0.5,
+    "fMax": 4,
+    "c": 4
+   },
+   "J": 14.354541887235602,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968789978160246,
+     1
+    ],
+    "recall": 0.9467592592592593,
+    "recallCI": [
+     0.9331625372310658,
+     0.9577153402884192
+    ],
+    "falsePositives": 0,
+    "missed": 69,
+    "labelled": 1296,
+    "fullAcc": 0.969264544456641,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.98798949049716,
+     1
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.0387986205298176,
+    "peakAbsP95": 6.601060660238506,
+    "peakBias": -0.5110826714127101,
+    "peakBiasCI": [
+     -0.682734534401885,
+     -0.07179144922135045
+    ],
+    "lagMedianMs": 55,
+    "lagP95Ms": 135,
+    "stillMetricSd": 1.3674811203181811,
+    "stillMetricSdCI": [
+     1.2895516154942972,
+     1.451967011894397
+    ],
+    "stillLandmarkPct": 0.41303847016439627,
+    "interruptions": 0
+   }
+  }
+ ]
+}

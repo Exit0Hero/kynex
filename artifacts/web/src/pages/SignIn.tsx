@@ -1,8 +1,8 @@
+import { WelcomeIntro } from "../components/next/Welcome.tsx";
 import { inFrame } from "./onboarding/ConsentPage.tsx";
 import { getGetMeQueryKey, useRequestSignInCode, useSignIn, useSignInWithInvite, useVerifySignInCode } from "@kynex/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LookSwitch } from "../components/LookSwitch.tsx";
 
 /** Phase 1 test accounts, listed so testers can pick one. Removed before real patients use Kynex. */
 const TEST_EMAILS = ["admin@kynex.test", "clinician1@kynex.test"];
@@ -29,7 +29,7 @@ function toMobile(typed: string): string | undefined {
 export function SignIn() {
   // The clinic's invite link opens /clinic (with the code): straight to the clinic patients' sign-in.
   const [mode, setMode] = useState<"welcome" | "patient" | "clinic" | "staff">(() => (window.location.pathname === "/clinic" ? "clinic" : "welcome"));
-  if (mode === "welcome") return <Welcome onStart={() => setMode("patient")} onClinic={() => setMode("clinic")} />;
+  if (mode === "welcome") return <WelcomeIntro onStart={() => setMode("patient")} onClinic={() => setMode("clinic")} />;
   if (mode === "staff") return <StaffSignIn onPatient={() => setMode("patient")} />;
   if (mode === "clinic") return <ClinicCodeSignIn onBack={() => setMode("welcome")} onMobile={() => setMode("patient")} />;
   return <PatientSignIn onBack={() => setMode("welcome")} onStaff={() => setMode("staff")} />;
@@ -56,61 +56,6 @@ function IndiaFlag() {
       <rect y="10" width="22" height="5" fill="#138808" />
       <circle cx="11" cy="7.5" r="1.8" fill="none" stroke="#000080" strokeWidth=".7" />
     </svg>
-  );
-}
-
-/** First screen: dark, the 3D body glowing behind the promise (Mobile Screens v2, O1). */
-function Welcome({ onStart, onClinic }: { onStart: () => void; onClinic: () => void }) {
-  return (
-    <main className="relative min-h-dvh overflow-hidden bg-[#081620] text-[#EDEBE7]">
-      {inFrame() && (
-        <p className="relative z-10 bg-accent-500 px-4 py-2 text-center text-sm font-semibold text-ink">
-          Kynex is open inside another page, where sign-in can't be kept.{" "}
-          <a href={window.location.href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-            Open it in its own tab
-          </a>
-        </p>
-      )}
-      <div className="absolute inset-0 bg-[radial-gradient(110%_50%_at_100%_0%,rgba(255,138,31,.16),transparent_60%),linear-gradient(180deg,#0C1E2C,#081620)]" />
-      <img src="/art/hero34.webp" alt="" className="absolute left-1/2 top-4 h-[76dvh] max-w-none -translate-x-[20%] opacity-90 drop-shadow-[0_0_40px_rgba(255,138,31,.35)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,22,32,0)_30%,rgba(8,22,32,.85)_62%,#081620_78%)]" />
-      <div className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-end gap-5 px-6 pb-9">
-        <div className="flex items-center gap-2.5">
-          <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#FFB15C] to-accent-500 text-xl font-extrabold text-ink">K</div>
-          <div>
-            <div className="text-[22px] font-extrabold tracking-tight">Kynex</div>
-            <div className="-mt-0.5 text-xs font-semibold text-[#A9B7C3]">by QI Spine</div>
-          </div>
-        </div>
-        <h1 className="h-display text-[36px]">
-          Your physio,
-          <br />
-          with you at every
-          <br />
-          exercise.
-        </h1>
-        <p className="text-base text-[#A9B7C3]">Guided by your camera. Checked by QI Spine experts. Built around the life you want back.</p>
-        <button type="button" onClick={onStart} className="btn-primary">
-          Get started
-        </button>
-        <p className="text-center text-xs text-[#A9B7C3]">
-          Already have an account?{" "}
-          <button type="button" onClick={onStart} className="font-bold text-[#FFB15C]">
-            Sign in
-          </button>
-        </p>
-        <button type="button" onClick={onClinic} className="flex items-center gap-3 rounded-[20px] border border-white/10 bg-white/[.06] px-4 py-3.5 text-left">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-500/20 text-[#FFB15C]">
-            <Icon d={CLINIC} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-[15px] font-semibold">Coming from a QI Spine clinic?</span>
-            <span className="block text-xs text-[#A9B7C3]">Sign in with the code your clinic sent you</span>
-          </span>
-          <Icon d={CHEV} size={18} className="text-[#A9B7C3]" />
-        </button>
-      </div>
-    </main>
   );
 }
 
@@ -299,13 +244,6 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
               ))}
             </span>
           </TestHint>
-          <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-accent-200 p-3">
-            <p className="text-sm text-ink-soft">
-              <span className="mr-1.5 rounded-full bg-accent-100 px-2 py-0.5 text-xs font-bold text-accent-700">Testing</span>
-              Test accounts only: which look? You can change it later in Account.
-            </p>
-            <LookSwitch />
-          </div>
         </Step>
       </form>
     );

@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler, type Express } from "express";
 import { loadUser } from "./auth/sessions.ts";
 import { adminRouter } from "./routes/admin.ts";
+import { aiRouter } from "./routes/ai.ts";
 import { authRouter } from "./routes/auth.ts";
 import { meRouter } from "./routes/me.ts";
 import { questionsRouter } from "./routes/questions.ts";
@@ -13,6 +14,7 @@ import { libraryRouter } from "./routes/library.ts";
 import { overviewRouter } from "./routes/overview.ts";
 import { placesRouter } from "./routes/places.ts";
 import { sessionsRouter } from "./routes/sessions.ts";
+import { voiceRouter } from "./routes/voice.ts";
 import { applySecurity, sameSiteOnly } from "./security.ts";
 
 /** Builds the server without starting it, so tests can call it directly. */
@@ -28,6 +30,7 @@ export function createApp(): Express {
   api.use(loadUser);
   api.use(healthRouter);
   api.use(authRouter);
+  api.use(aiRouter);
   api.use(meRouter);
   api.use(questionsRouter);
   api.use(questionnaireRouter);
@@ -39,6 +42,7 @@ export function createApp(): Express {
   api.use(bookingsRouter);
   api.use(overviewRouter);
   api.use(placesRouter);
+  api.use(voiceRouter);
   api.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
   });

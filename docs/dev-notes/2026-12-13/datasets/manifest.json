@@ -1,0 +1,1312 @@
+{
+  "budgetBytes": 5000000000,
+  "maxVideos": 100,
+  "videos": [
+    {
+      "id": "demo-squats-foam-pad",
+      "dataset": "kynex-demo-videos",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "path": "D:/dev/kynex-wt/integrated/artifacts/web/public/exercise-videos/squats-foam-pad.mp4"
+      },
+      "labels": null
+    },
+    {
+      "id": "demo-ball-squats",
+      "dataset": "kynex-demo-videos",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "path": "D:/dev/kynex-wt/integrated/artifacts/web/public/exercise-videos/ball-squats.mp4"
+      },
+      "labels": null
+    },
+    {
+      "id": "demo-hip-abduction-medius",
+      "dataset": "kynex-demo-videos",
+      "exercise": "hip-abduction",
+      "split": "dev",
+      "source": {
+        "path": "D:/dev/kynex-wt/integrated/artifacts/web/public/exercise-videos/hip-abduction-gluteus-medius.mp4"
+      },
+      "labels": null
+    },
+    {
+      "id": "commons-squat-25553506",
+      "dataset": "wikimedia-commons",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/21/Squats_Wikipedia.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "artist": "CRiles23",
+        "page": "https://commons.wikimedia.org/?curid=25553506",
+        "title": "File:Squats Wikipedia.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-squat-63761399",
+      "dataset": "wikimedia-commons",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/df/Kettlebell_Dead_Clean_Squat_Thruster_Snatch_Combo.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63761399",
+        "title": "File:Kettlebell Dead Clean Squat Thruster Snatch Combo.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-squat-63765023",
+      "dataset": "wikimedia-commons",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/3/38/Kettlebell_Dead_Clean_Squat_Thruster_Snatch.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63765023",
+        "title": "File:Kettlebell Dead Clean Squat Thruster Snatch.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-squat-63807725",
+      "dataset": "wikimedia-commons",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Kettlebell_Goblet_Squat.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63807725",
+        "title": "File:Kettlebell Goblet Squat.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-forward-lunge-63765016",
+      "dataset": "wikimedia-commons",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Dead_Snatch_into_Reverse_Lunge.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63765016",
+        "title": "File:Dead Snatch into Reverse Lunge.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-forward-lunge-63807727",
+      "dataset": "wikimedia-commons",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Overhead_Lunge_and_Twist.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63807727",
+        "title": "File:Overhead Lunge and Twist.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-forward-lunge-63807730",
+      "dataset": "wikimedia-commons",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/Kettlebell_Snatch_into_Overhead_Reverse_Lunge.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63807730",
+        "title": "File:Kettlebell Snatch into Overhead Reverse Lunge.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-forward-lunge-63807731",
+      "dataset": "wikimedia-commons",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/21/Kettlebell_Lunge_and_Twist.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63807731",
+        "title": "File:Kettlebell Lunge and Twist.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-calf-raise-139301091",
+      "dataset": "wikimedia-commons",
+      "exercise": "calf-raise",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/df/Humpback_whale_Tail_Sailing_behaviour.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "NOAA Sanctuaries",
+        "page": "https://commons.wikimedia.org/?curid=139301091",
+        "title": "File:Humpback whale Tail Sailing behaviour.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-elbow-flexion-118463537",
+      "dataset": "wikimedia-commons",
+      "exercise": "elbow-flexion",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/CURL_B%C3%8DCEPS.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "MariaMilagrosPérez\nObra derivada de / Derivate of:\nParedes\n2022 textures.com\nSuelo\n2022 textures.com\nObjetos usados:\n2022 mixamo\n2022 QuantumRez\n2022 QuantumRez\n\n2022 Enlightenment",
+        "page": "https://commons.wikimedia.org/?curid=118463537",
+        "title": "File:CURL BÍCEPS.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-elbow-flexion-119510906",
+      "dataset": "wikimedia-commons",
+      "exercise": "elbow-flexion",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/58/Movimiento_del_biceps.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Estefania Henriquez\nObra derivada de / Derivative work:\n\n2022 printable_models",
+        "page": "https://commons.wikimedia.org/?curid=119510906",
+        "title": "File:Movimiento del biceps.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-elbow-flexion-152523825",
+      "dataset": "wikimedia-commons",
+      "exercise": "elbow-flexion",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/e/ec/Video_of_EZ_Bar_Curl_and_Straight_Bar_Curl.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "Colossus Fitness",
+        "page": "https://commons.wikimedia.org/?curid=152523825",
+        "title": "File:Video of EZ Bar Curl and Straight Bar Curl.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-side-bend-48180732",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-side-bend",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Neck_nanowire.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Jorge Guerra Pires",
+        "page": "https://commons.wikimedia.org/?curid=48180732",
+        "title": "File:Neck nanowire.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-side-bend-67106788",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-side-bend",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/88/Massage_Therapy_Swedish_%28Prone_Position_-_Head_and_Neck%29_%28TESDA%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "TESDA Online Program",
+        "page": "https://commons.wikimedia.org/?curid=67106788",
+        "title": "File:Massage Therapy Swedish (Prone Position - Head and Neck) (TESDA).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-side-bend-152955633",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-side-bend",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/3/34/Oswald_The_Lucky_Rabbit_Neck_N_Neck_%281928%29_%282_minutes_shortened%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Walt Disney, Universal Studios",
+        "page": "https://commons.wikimedia.org/?curid=152955633",
+        "title": "File:Oswald The Lucky Rabbit Neck N Neck (1928) (2 minutes shortened).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-side-bend-154195980",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-side-bend",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Interview_with_Jeff_Nippard_%E2%80%93_Science_communication_and_neck_training_%28science-based_bodybuilding%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "JPS Health &amp; Fitness",
+        "page": "https://commons.wikimedia.org/?curid=154195980",
+        "title": "File:Interview with Jeff Nippard – Science communication and neck training (science-based bodybuilding).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-forward-lunge-82334241",
+      "dataset": "wikimedia-commons",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Strength_Training_Circuit-_Forward_Lunge.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Army Combat Fitness Test",
+        "page": "https://commons.wikimedia.org/?curid=82334241",
+        "title": "File:Strength Training Circuit- Forward Lunge.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-forward-lunge-111464050",
+      "dataset": "wikimedia-commons",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/02/Forward_lunge_training.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Skhulile Mthiyane",
+        "page": "https://commons.wikimedia.org/?curid=111464050",
+        "title": "File:Forward lunge training.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-side-bend-158420582",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-side-bend",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/29/Neck_%27N%27_Neck_%281928%29_Oswald_The_Lucky_Rabbit.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Walt Disney / Ub Iwerks",
+        "page": "https://commons.wikimedia.org/?curid=158420582",
+        "title": "File:Neck 'N' Neck (1928) Oswald The Lucky Rabbit.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-side-bend-168054231",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-side-bend",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Botulism-like_serial_cases_Dropped_head_and_neck_stiffness.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "EL MONTACER Kaoutar",
+        "page": "https://commons.wikimedia.org/?curid=168054231",
+        "title": "File:Botulism-like serial cases Dropped head and neck stiffness.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-chin-tuck-167892818",
+      "dataset": "wikimedia-commons",
+      "exercise": "chin-tuck",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/52/HeLa_S3_Cell_Transfected_with_GFP-Myo10.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC0",
+        "commercialUse": true,
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "artist": "Gabe.offenback",
+        "page": "https://commons.wikimedia.org/?curid=167892818",
+        "title": "File:HeLa S3 Cell Transfected with GFP-Myo10.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-rotation-64777109",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-rotation",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/a/ad/Spinning_Dancer.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "artist": "Nobuyuki Kayahara",
+        "page": "https://commons.wikimedia.org/?curid=64777109",
+        "title": "File:Spinning Dancer.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-single-leg-stance-73754226",
+      "dataset": "wikimedia-commons",
+      "exercise": "single-leg-stance",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/f/f0/Standing_sexual_intercourse.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Susudela",
+        "page": "https://commons.wikimedia.org/?curid=73754226",
+        "title": "File:Standing sexual intercourse.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-single-leg-stance-77336126",
+      "dataset": "wikimedia-commons",
+      "exercise": "single-leg-stance",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Turn_taking_in_Katolo.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "NyalusiAsembo",
+        "page": "https://commons.wikimedia.org/?curid=77336126",
+        "title": "File:Turn taking in Katolo.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-single-leg-stance-132085438",
+      "dataset": "wikimedia-commons",
+      "exercise": "single-leg-stance",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Man_Gets_Shot_After_Running_Towards_Oxnard_Officers_With_Steel_Bar.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Oxnard P.D.",
+        "page": "https://commons.wikimedia.org/?curid=132085438",
+        "title": "File:Man Gets Shot After Running Towards Oxnard Officers With Steel Bar.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-single-leg-stance-132108935",
+      "dataset": "wikimedia-commons",
+      "exercise": "single-leg-stance",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/1/10/19-year-old_Murder_Suspect_Gets_Tased_by_Deputies_During_Arrest_in_Bunnell%2C_Florida.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "FCSO.",
+        "page": "https://commons.wikimedia.org/?curid=132108935",
+        "title": "File:19-year-old Murder Suspect Gets Tased by Deputies During Arrest in Bunnell, Florida.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-single-leg-stance-176431683",
+      "dataset": "wikimedia-commons",
+      "exercise": "single-leg-stance",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/OpenAI_-_This_is_Sora_2.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Sora / OpenAI",
+        "page": "https://commons.wikimedia.org/?curid=176431683",
+        "title": "File:OpenAI - This is Sora 2.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-single-leg-stance-60338031",
+      "dataset": "wikimedia-commons",
+      "exercise": "single-leg-stance",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Finding_A_Balance.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Centers for Disease Control and Prevention",
+        "page": "https://commons.wikimedia.org/?curid=60338031",
+        "title": "File:Finding A Balance.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-squat-63916536",
+      "dataset": "wikimedia-commons",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/2c/Kettlebell_Dead_Snatch_Squat_and_Kettlebell_Windmill.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63916536",
+        "title": "File:Kettlebell Dead Snatch Squat and Kettlebell Windmill.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-squat-63916703",
+      "dataset": "wikimedia-commons",
+      "exercise": "squat",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/71/Kettlebell_Dead_Snatch_Squat_Slow-mo.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=63916703",
+        "title": "File:Kettlebell Dead Snatch Squat Slow-mo.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-sit-to-stand-70653305",
+      "dataset": "wikimedia-commons",
+      "exercise": "sit-to-stand",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/73/Do_Democrats_Stand_with_the_Poor_or_with_Corporations-.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "Bernie Sanders",
+        "page": "https://commons.wikimedia.org/?curid=70653305",
+        "title": "File:Do Democrats Stand with the Poor or with Corporations-.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-sit-to-stand-71043916",
+      "dataset": "wikimedia-commons",
+      "exercise": "sit-to-stand",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Idaho-_Caucus_Today.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "Bernie Sanders",
+        "page": "https://commons.wikimedia.org/?curid=71043916",
+        "title": "File:Idaho- Caucus Today.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-sit-to-stand-77471293",
+      "dataset": "wikimedia-commons",
+      "exercise": "sit-to-stand",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Despotis1946_edit.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public Domain",
+        "commercialUse": true,
+        "url": "https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/",
+        "artist": "Encyclopaedia Britannica Films",
+        "page": "https://commons.wikimedia.org/?curid=77471293",
+        "title": "File:Despotis1946 edit.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-sit-to-stand-131571468",
+      "dataset": "wikimedia-commons",
+      "exercise": "sit-to-stand",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/55/Juliet_by_Cavetown_%28Official_Audio%29_-_Animal_Kingdom.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "cavetown",
+        "page": "https://commons.wikimedia.org/?curid=131571468",
+        "title": "File:Juliet by Cavetown (Official Audio) - Animal Kingdom.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-sit-to-stand-175125546",
+      "dataset": "wikimedia-commons",
+      "exercise": "sit-to-stand",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/0c/The_29th_Presidential_Inauguration_Ceremony_%28HD%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Joint Congressional Committee on Inaugural Ceremonies (JCCIC)",
+        "page": "https://commons.wikimedia.org/?curid=175125546",
+        "title": "File:The 29th Presidential Inauguration Ceremony (HD).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-sit-to-stand-182803136",
+      "dataset": "wikimedia-commons",
+      "exercise": "sit-to-stand",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/a/a6/The_Roman_Space_Telescope_-_Just_Before_Integration-_Beauty_Shots_%28SVS14961_-_Romans_Two_Halves_ready_for_Integration%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "NASA's Scientific Visualization Studio - eMITS/Sophia Roberts, eMITS/Scott Wiessinger, eMITS/Rob Andreoli, eMITS/John D. Philyaw, ADNET Systems, Inc./Aaron E. Lepsch",
+        "page": "https://commons.wikimedia.org/?curid=182803136",
+        "title": "File:The Roman Space Telescope - Just Before Integration- Beauty Shots (SVS14961 - Romans Two Halves ready for Integration).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-shoulder-shrug-76084478",
+      "dataset": "wikimedia-commons",
+      "exercise": "shoulder-shrug",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Trump_motorcade_leaves_NH_event_%28Donald%2C_Bedford%2C_cops%2C_police%2C_pd%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "RidleyReport",
+        "page": "https://commons.wikimedia.org/?curid=76084478",
+        "title": "File:Trump motorcade leaves NH event (Donald, Bedford, cops, police, pd).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-shoulder-shrug-152522752",
+      "dataset": "wikimedia-commons",
+      "exercise": "shoulder-shrug",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Common_Lat_Pulldown_Mistakes.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "Andrew Kwong",
+        "page": "https://commons.wikimedia.org/?curid=152522752",
+        "title": "File:Common Lat Pulldown Mistakes.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-neck-rotation-132547580",
+      "dataset": "wikimedia-commons",
+      "exercise": "neck-rotation",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/df/Peso_Muerto_sumo.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "artist": "Martars022 Obra derivada de / Derivative work: \nSandeep 2022 \nstorque12 2022 \nwollieson 2022 \n\naaravanimates 2022",
+        "page": "https://commons.wikimedia.org/?curid=132547580",
+        "title": "File:Peso Muerto sumo.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-glute-bridge-124275913",
+      "dataset": "wikimedia-commons",
+      "exercise": "glute-bridge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Theo_Berthet_-_Glut_Can%27t_Weight_%282017%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "Theo Berthet",
+        "page": "https://commons.wikimedia.org/?curid=124275913",
+        "title": "File:Theo Berthet - Glut Can't Weight (2017).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-glute-bridge-182112567",
+      "dataset": "wikimedia-commons",
+      "exercise": "glute-bridge",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d5/Glutfarbe_%28Holzofen%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Rhetos",
+        "page": "https://commons.wikimedia.org/?curid=182112567",
+        "title": "File:Glutfarbe (Holzofen).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-elbow-flexion-60642554",
+      "dataset": "wikimedia-commons",
+      "exercise": "elbow-flexion",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Muscle_Strengthening_at_the_Gym_-_Bicep_Machine.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Centers for Disease Control and Prevention",
+        "page": "https://commons.wikimedia.org/?curid=60642554",
+        "title": "File:Muscle Strengthening at the Gym - Bicep Machine.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-elbow-flexion-60643014",
+      "dataset": "wikimedia-commons",
+      "exercise": "elbow-flexion",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/4/44/Muscle_Strengthening_at_Home_-_Bicep_Curls.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Centers for Disease Control and Prevention",
+        "page": "https://commons.wikimedia.org/?curid=60643014",
+        "title": "File:Muscle Strengthening at Home - Bicep Curls.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-elbow-flexion-85896314",
+      "dataset": "wikimedia-commons",
+      "exercise": "elbow-flexion",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/04/T.Fleur_Lift.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Taco fleur",
+        "page": "https://commons.wikimedia.org/?curid=85896314",
+        "title": "File:T.Fleur Lift.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-marching-58251400",
+      "dataset": "wikimedia-commons",
+      "exercise": "marching",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Marche_pour_les_Sciences_Paris%2C_rassemblement_et_discours_%C3%A0_la_Place_Jussieu.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/4.0",
+        "artist": "Solstag",
+        "page": "https://commons.wikimedia.org/?curid=58251400",
+        "title": "File:Marche pour les Sciences Paris, rassemblement et discours à la Place Jussieu.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-marching-63542549",
+      "dataset": "wikimedia-commons",
+      "exercise": "marching",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Place_Bellecour.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "Louis Lumière",
+        "page": "https://commons.wikimedia.org/?curid=63542549",
+        "title": "File:Place Bellecour.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-marching-64316992",
+      "dataset": "wikimedia-commons",
+      "exercise": "marching",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/09/Frozen_drop.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/4.0",
+        "artist": "Maxim Bilovitskiy",
+        "page": "https://commons.wikimedia.org/?curid=64316992",
+        "title": "File:Frozen drop.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-marching-71044442",
+      "dataset": "wikimedia-commons",
+      "exercise": "marching",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/6f/NATO_Protesters_Marching_to_McCormick_Place..webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "jeremykissel",
+        "page": "https://commons.wikimedia.org/?curid=71044442",
+        "title": "File:NATO Protesters Marching to McCormick Place..webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-marching-71044651",
+      "dataset": "wikimedia-commons",
+      "exercise": "marching",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/4/45/Cermak_Green_Line_Station-Night_March_2015.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "BitoftheDay",
+        "page": "https://commons.wikimedia.org/?curid=71044651",
+        "title": "File:Cermak Green Line Station-Night March 2015.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-marching-117549874",
+      "dataset": "wikimedia-commons",
+      "exercise": "marching",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Pick_and_Place_Mechanism.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Thắng Nguyễn Đức",
+        "page": "https://commons.wikimedia.org/?curid=117549874",
+        "title": "File:Pick and Place Mechanism.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-plank-48012302",
+      "dataset": "wikimedia-commons",
+      "exercise": "plank",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/da/Hover-effekt.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Svenar",
+        "page": "https://commons.wikimedia.org/?curid=48012302",
+        "title": "File:Hover-effekt.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-plank-69607682",
+      "dataset": "wikimedia-commons",
+      "exercise": "plank",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/3/3e/1a._user_sandbox%2B_add_hover_highlighting.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "ManosHacker",
+        "page": "https://commons.wikimedia.org/?curid=69607682",
+        "title": "File:1a. user sandbox+ add hover highlighting.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-plank-151570116",
+      "dataset": "wikimedia-commons",
+      "exercise": "plank",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/5a/%2229_Days_On_The_Edge%22_Director%27s_Cut_Animations_%28SVS20352_-_JWST_Hover_Cam_h264_1080%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "NASA's Scientific Visualization Studio - KBR Wyle Services, LLC/Jonathan North, ADNET Systems, Inc./Aaron E. Lepsch, KBR Wyle Services, LLC/Michael McClare",
+        "page": "https://commons.wikimedia.org/?curid=151570116",
+        "title": "File:\"29 Days On The Edge\" Director's Cut Animations (SVS20352 - JWST Hover Cam h264 1080).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-plank-176293399",
+      "dataset": "wikimedia-commons",
+      "exercise": "plank",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/69/Clouds_Hover_Over_the_Alaska_Peninsula_%28154162%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "NASA Earth Observatory images by Michala Garrison, using VIIRS data from NASA EOSDIS LANCE, GIBS/Worldview, Suomi National Polar-orbiting Partnership, and the Joint Polar Satellite System (JPSS). Stor",
+        "page": "https://commons.wikimedia.org/?curid=176293399",
+        "title": "File:Clouds Hover Over the Alaska Peninsula (154162).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-plank-195371617",
+      "dataset": "wikimedia-commons",
+      "exercise": "plank",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Naval_Station_Rota_Navy_250_Plank_Challenge_%28986473%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "U.S. Navy photo by Petty Officer 2nd Class Jett Morgan",
+        "page": "https://commons.wikimedia.org/?curid=195371617",
+        "title": "File:Naval Station Rota Navy 250 Plank Challenge (986473).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-plank-198094992",
+      "dataset": "wikimedia-commons",
+      "exercise": "plank",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Hovering_drone_-_Ystad_2026.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/4.0",
+        "artist": "Foto: Jonn Leffmann",
+        "page": "https://commons.wikimedia.org/?curid=198094992",
+        "title": "File:Hovering drone - Ystad 2026.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "archive-forward-lunge-ZumWeltaidstagAidsNEineNeueErkrankung_klatv-4745",
+      "dataset": "internet-archive",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://archive.org/download/ZumWeltaidstagAidsNEineNeueErkrankung_klatv-4745/03_Video_2014-12-01a_ZumWeltaidstagAidsNEineNeueErk_klatv4745_720p.mp4"
+      },
+      "licence": {
+        "name": "https://creativecommons.org/licenses/by/3.0/ch/deed.de",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0/ch/deed.de",
+        "artist": "Kla.TV",
+        "page": "https://archive.org/details/ZumWeltaidstagAidsNEineNeueErkrankung_klatv-4745",
+        "title": "Zum Weltaidstag: Aids – eine neue Erkrankung?"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels",
+      "excluded": "not an exercise video: query \"lunge\" matched German \"Lunge\" (lung) news items"
+    },
+    {
+      "id": "archive-forward-lunge-DasCoronavirusBzufallsproduktlOderAlsBiowaffeGezieltEingesetzt_klatv-15760",
+      "dataset": "internet-archive",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://archive.org/download/DasCoronavirusBzufallsproduktlOderAlsBiowaffeGezieltEingesetzt_klatv-15760/04_Video_2020-02-24a_DasCoronavirusBzufallsproduktl_klatv15760_480p.mp4"
+      },
+      "licence": {
+        "name": "https://creativecommons.org/licenses/by/3.0/ch/deed.de",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0/ch/deed.de",
+        "artist": "Kla.TV",
+        "page": "https://archive.org/details/DasCoronavirusBzufallsproduktlOderAlsBiowaffeGezieltEingesetzt_klatv-15760",
+        "title": "Das Coronavirus: „Zufallsprodukt“ oder als Biowaffe gezielt eingesetzt?"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels",
+      "excluded": "not an exercise video: query \"lunge\" matched German \"Lunge\" (lung) news items"
+    },
+    {
+      "id": "archive-forward-lunge-OperaAriasAndChoruses",
+      "dataset": "internet-archive",
+      "exercise": "forward-lunge",
+      "split": "dev",
+      "source": {
+        "url": "https://archive.org/download/OperaAriasAndChoruses/06PurcellDidoAeneasWhenIAmLaid_512kb.mp4"
+      },
+      "licence": {
+        "name": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "commercialUse": true,
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "artist": "smce",
+        "page": "https://archive.org/details/OperaAriasAndChoruses",
+        "title": "Opera Arias And Choruses"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels",
+      "excluded": "not an exercise video: query \"lunge\" matched German \"Lunge\" (lung) news items"
+    },
+    {
+      "id": "commons-straight-leg-raise-80342052",
+      "dataset": "wikimedia-commons",
+      "exercise": "straight-leg-raise",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/NEFFEX_-_Never_Give_Up_%EF%B8%8F_%28Copyright_Free%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "NEFFEX Music",
+        "page": "https://commons.wikimedia.org/?curid=80342052",
+        "title": "File:NEFFEX - Never Give Up ️ (Copyright Free).webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-straight-leg-raise-146189544",
+      "dataset": "wikimedia-commons",
+      "exercise": "straight-leg-raise",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/e/eb/Half_rack_resistance_exercise_workout.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "FitnessScape",
+        "page": "https://commons.wikimedia.org/?curid=146189544",
+        "title": "File:Half rack resistance exercise workout.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-straight-leg-raise-162440157",
+      "dataset": "wikimedia-commons",
+      "exercise": "straight-leg-raise",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/5e/Hanging_crunches_-_exercise_demonstration_video.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "FitnessScape",
+        "page": "https://commons.wikimedia.org/?curid=162440157",
+        "title": "File:Hanging crunches - exercise demonstration video.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-straight-leg-raise-162440159",
+      "dataset": "wikimedia-commons",
+      "exercise": "straight-leg-raise",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Leg_raises_-_exercise_demonstration_video.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY 3.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by/3.0",
+        "artist": "FitnessScape",
+        "page": "https://commons.wikimedia.org/?curid=162440159",
+        "title": "File:Leg raises - exercise demonstration video.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-seated-knee-extension-202832520",
+      "dataset": "wikimedia-commons",
+      "exercise": "seated-knee-extension",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Leg_extension_exercise_demonstration.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC BY-SA 4.0",
+        "commercialUse": true,
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "artist": "Your Move",
+        "page": "https://commons.wikimedia.org/?curid=202832520",
+        "title": "File:Leg extension exercise demonstration.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-forward-bend-122457574",
+      "dataset": "wikimedia-commons",
+      "exercise": "forward-bend",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/62/Five_Things_to_Know_Before_Flying_the_Stars_and_Stripes_This_Fourth_of_July.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "USAgov/archive",
+        "page": "https://commons.wikimedia.org/?curid=122457574",
+        "title": "File:Five Things to Know Before Flying the Stars and Stripes This Fourth of July.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-shoulder-abduction-164066665",
+      "dataset": "wikimedia-commons",
+      "exercise": "shoulder-abduction",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/69/He_Kidnapped_Himself.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "CC0",
+        "commercialUse": true,
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "artist": "Potatosomeone",
+        "page": "https://commons.wikimedia.org/?curid=164066665",
+        "title": "File:He Kidnapped Himself.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    },
+    {
+      "id": "commons-shoulder-abduction-191858287",
+      "dataset": "wikimedia-commons",
+      "exercise": "shoulder-abduction",
+      "split": "dev",
+      "source": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/51/%E2%80%9CCLUB_AND_KNIFE_FIGHTING%E2%80%9D_WWII_U.S._MARINE_CORPS_BASIC_TRAINING_HAND-TO-HAND_FIGHTING_FILM.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+      },
+      "licence": {
+        "name": "Public domain",
+        "commercialUse": true,
+        "url": "",
+        "artist": "USMC",
+        "page": "https://commons.wikimedia.org/?curid=191858287",
+        "title": "File:“CLUB AND KNIFE FIGHTING” WWII U.S. MARINE CORPS BASIC TRAINING HAND-TO-HAND FIGHTING FILM.webm"
+      },
+      "labels": null,
+      "note": "query match only: the exercise shown is NOT verified; no independent labels"
+    }
+  ]
+}

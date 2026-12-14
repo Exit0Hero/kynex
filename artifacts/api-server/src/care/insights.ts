@@ -211,13 +211,14 @@ export async function patientOverview(patientId: string, clinicId: string) {
 
   // Range of motion over time, per exercise measured by the camera.
   const romRows = await db
-    .select({ sessionId: sessions.id, day: sessions.day, best: sessionExercises.best, slug: exercises.slug, content: exercises.content })
+    .select({ sessionId: sessions.id, day: sessions.day, best: sessionExercises.best, target: sessionExercises.target, slug: exercises.slug, content: exercises.content })
     .from(sessionExercises)
     .innerJoin(sessions, eq(sessions.id, sessionExercises.sessionId))
     .innerJoin(exercises, eq(exercises.id, sessionExercises.exerciseId))
     .where(and(eq(sessions.patientId, patientId), gte(sessions.day, from)))
     .orderBy(asc(sessions.startedAt));
-  const rom = new Map<string, { slug: string; name: { en: string; hi: string }; unit: string; goal: number | null; points: { day: string; sessionId: string; best: number }[] }>();
+  type GoalSource = { source: "engine-built-in" | null; engine: "original" | "experimental" | null; rangeLevel: "reduced" | "standard" | "advanced" | null; rangeApplied: boolean | null; varies: boolean };
+  const rom = new Map<string, { slug: string; name: { en: string; hi: string }; unit: string; goal: number | null; goalSource: GoalSource; points: { day: string; sessionId: string; best: number }[] }>();
   for (const r of romRows) {
     if (r.best === null) continue;
     const def = getExercise(r.slug);
@@ -225,9 +226,19 @@ export async function patientOverview(patientId: string, clinicId: string) {
       slug: r.slug,
       name: r.content.name,
       unit: def?.metric.unit ?? "deg",
-      goal: def?.reps?.target ?? def?.hold?.threshold ?? null,
+      goal: null as number | null,
+      goalSource: { source: null, engine: null, rangeLevel: null, rangeApplied: null, varies: false } as GoalSource,
       points: [],
     };
+    // Prescription integrity R11: the chart's target is the one saved with the session (rows are oldest first, so the
+    // newest wins), with its source; never the original engine's built-in value substituted for what was counted.
+    const t = r.target;
+    const g: GoalSource = { source: t.source ?? null, engine: t.engine ?? null, rangeLevel: t.rangeLevel ?? null, rangeApplied: t.rangeApplied ?? null, varies: false };
+    if (series.points.length && (series.goal !== t.goal || series.goalSource.source !== g.source || series.goalSource.engine !== g.engine || series.goalSource.rangeLevel !== g.rangeLevel)) g.varies = true;
+    else g.varies = series.goalSource.varies;
+    series.goal = t.goal;
+    series.goalSource = g;
+    if (!series.points.length) series.unit = t.unit || series.unit;
     series.points.push({ day: r.day, sessionId: r.sessionId, best: Math.round(r.best * 10) / 10 });
     rom.set(r.slug, series);
   }

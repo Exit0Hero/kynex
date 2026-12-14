@@ -15,7 +15,7 @@ import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
 import { useLang } from "../lib/lang.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
-import { canSpeak, isSpeaking, speak, stopSpeaking, type Lang } from "../lib/voice.ts";
+import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from "../lib/voice.ts";
 
 type Phase = "setup" | "live" | "done";
 
@@ -92,6 +92,9 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
         lastSeen.current = now;
         const events = tr.update(frame);
         coach.current.hear(events, now, () => countOf(def, tr.snapshot()));
+        // The rep number is said at once, cutting short any line still playing.
+        const n = coach.current.takeCount();
+        if (n !== null && live.current.voiceOn) speakCount(n, live.current.lang);
         for (const e of events) {
           const text = e.type === "fault" ? e.fault.message[live.current.lang] : e.type === "partial" ? e.cue[live.current.lang] : null;
           // The same tip at most once every 10 s, so it never looks stuck on screen.

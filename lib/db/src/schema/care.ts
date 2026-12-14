@@ -66,6 +66,11 @@ export const prescriptionItems = pgTable(
     timesPerDay: integer("times_per_day").notNull().default(1),
     side: text("side").$type<PlanSide>().notNull().default("both"),
     note: text("note").notNull().default(""),
+    /**
+     * Camera remediation FIX-10: the clinician's movement range for the camera count (reduced / standard / advanced),
+     * set from the patient's ability and tolerance, never from age. Used by the experimental engine (test accounts).
+     */
+    rangeLevel: text("range_level").$type<"reduced" | "standard" | "advanced">().notNull().default("standard"),
   },
   (t) => [index("prescription_items_plan_idx").on(t.prescriptionId)],
 );

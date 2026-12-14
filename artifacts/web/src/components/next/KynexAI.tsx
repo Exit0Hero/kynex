@@ -1,0 +1,292 @@
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import { soundSettings } from "../../lib/sounds.ts";
+import { VoiceMark } from "../VoiceMark.tsx";
+import { useAssistant } from "./Assistant.tsx";
+import { NIco } from "./NIco.tsx";
+
+type Lang = "en" | "hi";
+
+/** One thing the bubble can say on its own (the Home greeting, the offer after a session). */
+export interface KynexPrompt {
+  /** Shown once per key on this phone per day. */
+  key: string;
+  text: string;
+  choices: { label: string; href?: string }[];
+}
+
+let ctx: AudioContext | null = null;
+/** The short sound when the bubble drops. A plain tone made in the page, not a voice. */
+function tapSound() {
+  if (!soundSettings().on) return;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume();
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.value = 620;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.15, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    o.connect(g).connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.13);
+  } catch {
+    /* no sound on this device */
+  }
+}
+
+const today = () => new Date().toDateString();
+function seenToday(key: string): boolean {
+  try {
+    return localStorage.getItem(`kynex-ai-${key}`) === today();
+  } catch {
+    return false;
+  }
+}
+function markSeen(key: string): void {
+  try {
+    localStorage.setItem(`kynex-ai-${key}`, today());
+  } catch {
+    /* private mode: shown each time */
+  }
+}
+
+const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
+  { en: ["Move around", ["Open my progress", "Show my family"]], hi: ["कहीं भी जाएँ", ["मेरी प्रगति दिखाओ", "मेरा परिवार दिखाओ"]] },
+  { en: ["Today", ["Start today's session", "My pain is four"]], hi: ["आज", ["आज का सेशन शुरू करो", "मेरा दर्द चार है"]] },
+  { en: ["During exercise", ["Pause", "Skip the rest", "Stop"]], hi: ["व्यायाम के समय", ["रुको", "आराम छोड़ो", "बंद करो"]] },
+  { en: ["Your physio", ["Book a visit", "I have extreme pain"]], hi: ["आपके फ़िज़ियो", ["विज़िट बुक करो", "बहुत तेज़ दर्द है"]] },
+  { en: ["Reading", ["Read this page to me"]], hi: ["पढ़कर सुनाएँ", ["यह पेज पढ़कर सुनाओ"]] },
+  { en: ["Microphone", ["Stop listening"]], hi: ["माइक", ["सुनना बंद करो"]] },
+];
+
+/**
+ * Kynex AI: one fixed button, bottom right. Tapping it gives a short sound, turns the microphone on and
+ * drops a dark bubble from the top that shows what is said. After an answer the bubble goes and the button
+ * keeps listening until it is tapped again, "X" is pressed, or the patient says "stop listening".
+ *
+ * `compact` is for the camera screen: no bubble from the top (the top bar must stay), just a short dark
+ * line above the button.
+ */
+export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; prompt?: KynexPrompt | null; compact?: boolean; line?: string | null }) {
+  const [, navigate] = useLocation();
+  const ai = useAssistant();
+  const en = lang === "en";
+  const [open, setOpen] = useState<null | "menu" | "prompt">(null);
+  const [talk, setTalk] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [note, setNote] = useState(false);
+  const noted = useRef(false);
+  const on = ai.state !== "off" && ai.state !== "nomic" && ai.state !== "offline" && ai.state !== "error";
+
+  useEffect(() => {
+    if (!prompt || compact || seenToday(prompt.key)) return;
+    const key = prompt.key;
+    const show = setTimeout(() => {
+      markSeen(key);
+      setOpen("prompt");
+    }, 700);
+    const hide = setTimeout(() => setOpen((o) => (o === "prompt" ? null : o)), 15700);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [prompt?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The bubble shows while something is being said, then goes; the button keeps listening.
+  useEffect(() => {
+    if (ai.heard || ai.said) {
+      setTalk(true);
+      setOpen(null);
+    }
+  }, [ai.heard, ai.said]);
+  useEffect(() => {
+    if (!talk || ai.state !== "listening" || ai.reading || expanded) return;
+    const id = setTimeout(() => {
+      setTalk(false);
+      if (!noted.current) {
+        noted.current = true;
+        setNote(true);
+        setTimeout(() => setNote(false), 7000);
+      }
+    }, 5000);
+    return () => clearTimeout(id);
+  }, [talk, ai.state, ai.said, ai.heard, ai.reading, expanded]);
+  useEffect(() => {
+    if (ai.state === "off") {
+      setTalk(false);
+      setNote(false);
+      noted.current = false;
+    }
+  }, [ai.state]);
+
+  // While a page is read aloud, its first card is outlined so the patient can follow.
+  useEffect(() => {
+    if (!ai.reading) return;
+    const block = document.querySelector("main .card, main .nx-g");
+    block?.classList.add("nx-reading");
+    return () => block?.classList.remove("nx-reading");
+  }, [ai.reading]);
+
+  const close = () => {
+    setOpen(null);
+    setTalk(false);
+    setExpanded(false);
+    ai.stop();
+  };
+  const press = () => {
+    tapSound();
+    if (on) return close();
+    if (!ai.available) return setOpen((o) => (o ? null : "menu"));
+    setOpen("menu");
+    void ai.start();
+  };
+  const go = (href?: string) => {
+    setOpen(null);
+    if (href) navigate(href);
+  };
+
+  const menu: { label: string; href: string }[] = [
+    { label: en ? "Start today's session" : "आज का सेशन शुरू करें", href: "/session" },
+    { label: en ? "Talk to my physio" : "फ़िज़ियो से बात करें", href: "/care" },
+    { label: en ? "Book a visit" : "विज़िट बुक करें", href: "/visits" },
+    { label: en ? "My progress" : "मेरी प्रगति", href: "/progress" },
+    { label: en ? "My family" : "मेरा परिवार", href: "/kin" },
+  ];
+  const problem = ai.state === "nomic" || ai.state === "offline" || ai.state === "error";
+  const showing = open === "prompt" && prompt && !talk ? prompt : null;
+  const bubble = !compact && !ai.card && (problem || talk || open !== null);
+  const mood = ai.state === "speaking" ? "speaking" : on ? "listening" : problem ? "off" : "idle";
+  const label =
+    ai.state === "connecting" ? (en ? "starting" : "शुरू हो रहा है")
+    : ai.reading ? (en ? "reading this page" : "पेज पढ़ रहा है")
+    : ai.state === "waiting" ? (en ? "making sure you have finished" : "सुन रहा है कि आप पूरा कर लें")
+    : ai.state === "speaking" ? (en ? "speaking" : "बोल रहा है")
+    : on ? (en ? "listening" : "सुन रहा है")
+    : "";
+
+  return (
+    <div data-kynex-ai>
+      <button type="button" className={`nx-orb ${ai.state === "waiting" ? "nx-wait" : ""}`} aria-label={on ? (en ? "Kynex AI, listening. Tap to close." : "Kynex AI सुन रहा है। बंद करने के लिए टैप करें।") : "Kynex AI"} aria-expanded={bubble} onClick={press}>
+        <VoiceMark mood={mood} className="size-full" />
+        {problem && (
+          <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-[#d64545] text-white">
+            <NIco name="close" size={11} />
+          </span>
+        )}
+      </button>
+
+      {compact && (line || ai.said || ai.heard) && (
+        <p className="nx-cline" role="status">
+          {line ?? ai.said ?? ai.heard}
+        </p>
+      )}
+      {!compact && note && on && !bubble && <p className="nx-note">{en ? "Listening. Tap to close." : "सुन रहा है। बंद करने के लिए टैप करें।"}</p>}
+
+      {bubble && (
+        <div className="nx-vb" role="dialog" aria-label="Kynex AI">
+          <div className="nx-vbl">
+            <span>
+              <b>Kynex AI</b>
+              {label && ` · ${label}`}
+            </span>
+            <button type="button" aria-label={en ? "Close" : "बंद करें"} onClick={close}>
+              <NIco name="close" size={17} />
+            </button>
+          </div>
+          {problem ? (
+            <>
+              <p className="nx-vbq">
+                {ai.state === "nomic"
+                  ? en ? "I cannot hear you. The microphone is turned off for Kynex." : "मैं आपको सुन नहीं पा रहा। Kynex के लिए माइक बंद है।"
+                  : ai.state === "offline"
+                    ? en ? "No internet. I will be back as soon as you are connected." : "इंटरनेट नहीं है। जुड़ते ही मैं लौट आऊँगा।"
+                    : ai.error}
+              </p>
+              <div className="nx-vbc">
+                <button type="button" onClick={() => void ai.start()}>{en ? "Try again" : "फिर कोशिश करें"}</button>
+                {ai.state === "nomic" && <button type="button" onClick={() => (close(), navigate("/permissions"))}>{en ? "How to turn it on" : "कैसे चालू करें"}</button>}
+                <button type="button" onClick={close}>{en ? "Use touch for now" : "अभी टच से करें"}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="nx-vbq">
+                {showing ? showing.text : ai.said || ai.heard || (ai.state === "connecting" ? (en ? "One moment…" : "एक पल…") : en ? "What would you like to do?" : "आप क्या करना चाहेंगे?")}
+              </p>
+              {ai.said && ai.heard && <p className="nx-vbs">“{ai.heard}”</p>}
+              <div className="nx-vbc">
+                {ai.reading && <button type="button" onClick={ai.stopReading}>{en ? "Stop reading" : "पढ़ना बंद करें"}</button>}
+                {!showing && ai.available && <button type="button" onClick={() => ai.setShowSay(true)}>{en ? "What can I say?" : "मैं क्या कह सकता हूँ?"}</button>}
+                {showing && ai.available && <button type="button" onClick={() => (setOpen("menu"), void ai.start(`[screen] The patient wants to answer your greeting by voice. Say: "${showing.text}" and wait.`))}>{en ? "Answer by voice" : "बोलकर जवाब दें"}</button>}
+                {(showing ? showing.choices : menu).map((c) => (
+                  <button key={c.label} type="button" onClick={() => go(c.href)}>
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              {!ai.available && !showing && <p className="nx-vbs">{en ? "Voice is on for test accounts only for now." : "आवाज़ अभी सिर्फ़ टेस्ट खातों पर है।"}</p>}
+              {expanded && (
+                <div className="nx-vlog">
+                  {ai.log.length === 0 && <p>{en ? "What you and Kynex AI say is kept here." : "आप और Kynex AI जो कहते हैं, वह यहाँ रहेगा।"}</p>}
+                  {ai.log.map((x, i) => (
+                    <p key={i} className={x.who === "you" ? "u" : ""}>{x.text}</p>
+                  ))}
+                </div>
+              )}
+              {ai.available && (
+                <button type="button" className="nx-vbh" onClick={() => setExpanded((v) => !v)} aria-label={en ? "Show what was said" : "क्या कहा गया, देखें"}>
+                  <i />
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {ai.card && (
+        <div className="nx-dim" role="dialog" aria-modal="true" aria-label={ai.card.question}>
+          <div className="nx-sheet">
+            <h3 className={ai.card.done ? "text-center" : ""}>{ai.card.question}</h3>
+            {ai.card.detail && <p className="nx-sub mt-1.5">{ai.card.detail}</p>}
+            {ai.card.done ? (
+              <button type="button" className="nx-pb mt-4" onClick={ai.closeCard}>{en ? "Close" : "बंद करें"}</button>
+            ) : (
+              <>
+                <div className="mt-3.5 flex gap-2.5">
+                  <button type="button" className="nx-pb flex-1" onClick={() => ai.answerCard(true)}>{en ? "Yes" : "हाँ"}</button>
+                  <button type="button" className="nx-sb grey flex-1" onClick={() => ai.answerCard(false)}>{en ? "No" : "नहीं"}</button>
+                </div>
+                <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "Press, or just say yes or no." : "दबाइए, या हाँ या नहीं कहिए।"}</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {ai.showSay && (
+        <div className="nx-dim" role="dialog" aria-modal="true" aria-label={en ? "What can I say?" : "मैं क्या कह सकता हूँ?"} onClick={(e) => e.target === e.currentTarget && ai.setShowSay(false)}>
+          <div className="nx-sheet max-h-[86dvh] overflow-y-auto">
+            <h3>{en ? "What can I say?" : "मैं क्या कह सकता हूँ?"}</h3>
+            {SAY.map((g) => (
+              <div key={g.en[0]}>
+                <p className="nx-lbl !mb-1.5 !mt-4">{g[lang][0]}</p>
+                <div className="flex flex-wrap gap-2">
+                  {g[lang][1].map((s) => (
+                    <button key={s} type="button" className="rounded-full bg-white px-3.5 py-2 text-sm shadow-sm" onClick={() => ai.ask(s)}>
+                      “{s}”
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <button type="button" className="nx-pb mt-5" onClick={() => ai.setShowSay(false)}>{en ? "Close" : "बंद करें"}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,89 +1,150 @@
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
-import { PoseSmoother, PoseSubjectGuard, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
+import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
+import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
+import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { SubjectContinuity } from "./subject-continuity.ts";
+import { PoseIntegrity } from "./pose-integrity.ts";
+import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
+import { createSecondaryClient } from "./secondary/secondary-worker.ts";
+import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
+import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
-let landmarker: Promise<PoseLandmarker> | null = null;
+const landmarkers = new Map<number, Promise<PoseLandmarker>>();
+let delegate: "GPU" | "CPU" | null = null;
+/** Phase 7 diagnostics: the primary model's delegate in use on this page (null before the first load). */
+export const currentPoseDelegate = () => delegate;
 
 /**
  * Loads Google's MediaPipe pose model once. Everything is served by Kynex itself
  * (/mediapipe/wasm, /models), and camera video is analysed on the device: it is never uploaded.
  */
-function loadLandmarker(): Promise<PoseLandmarker> {
-  landmarker ??= (async () => {
+function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
+  const existing = landmarkers.get(numPoses);
+  if (existing) return existing;
+  const pending = (async () => {
     const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
     const fileset = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
     const make = (delegate: "GPU" | "CPU") =>
       PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate },
         runningMode: "VIDEO",
-        numPoses: 2,
+        numPoses,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
     try {
-      return await make("GPU");
+      // DEV BUILDS ONLY (sandbox without a GPU): localStorage "kynex-pose-delegate" = "CPU" skips the GPU attempt.
+      if (import.meta.env.DEV && (() => { try { return localStorage.getItem("kynex-pose-delegate") === "CPU"; } catch { return false; } })()) throw new Error("dev: CPU delegate requested");
+      const m = await make("GPU");
+      delegate = "GPU";
+      return m;
     } catch {
+      delegate = "CPU";
       return await make("CPU"); // older phones without usable graphics acceleration
     }
   })();
-  landmarker.catch(() => (landmarker = null));
-  return landmarker;
+  landmarkers.set(numPoses, pending);
+  pending.catch(() => { if (landmarkers.get(numPoses) === pending) landmarkers.delete(numPoses); });
+  return pending;
 }
 
 let lastTs = 0;
 
-function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, subject: PoseSubjectGuard): PoseFrame | null {
-  const ts = Math.max(performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
+/** `mpTs`: the model's timestamp when the frame clock is on (capture-time stamps); otherwise the current time, as before. */
+function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, mpTs?: number): PoseFrame[] {
+  const ts = Math.max(mpTs ?? performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times
   lastTs = ts;
-  let frame: PoseFrame | null = null;
+  const frames: PoseFrame[] = [];
   const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
   model.detectForVideo(video, ts, (res) => {
-    // Copy: the result is only valid inside this callback.
-    const candidates: PoseFrame[] = [];
     for (let i = 0; i < res.landmarks.length; i++) {
-      const image = res.landmarks[i];
-      const world = res.worldLandmarks[i];
-      if (!image || !world) continue;
-      candidates.push({
-        t, aspect,
-        image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
+      const image = res.landmarks[i] ?? [];
+      const world = res.worldLandmarks[i] ?? [];
+      frames.push({ t, aspect,
+        image: image.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility, presence: p.presence })),
         world: world.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })),
       });
     }
-    frame = subject.select(candidates);
   });
-  return frame;
+  return frames;
+}
+
+/** DEV BUILDS ONLY (stress measurement): localStorage "kynex-secondary-audit-ms" shortens the audit interval. */
+function devAuditInterval(): { auditIntervalMs?: number; budgets?: { primaryCostMs: number } } {
+  if (!import.meta.env.DEV) return {};
+  try {
+    const v = Number(localStorage.getItem("kynex-secondary-audit-ms"));
+    // Also dev only: "kynex-secondary-primary-budget-ms" raises the primary-cost budget (slow sandbox CPUs).
+    const b = Number(localStorage.getItem("kynex-secondary-primary-budget-ms"));
+    return { ...(v > 0 ? { auditIntervalMs: v } : {}), ...(b > 0 ? { budgets: { primaryCostMs: b } } : {}) };
+  } catch { return {}; }
+}
+
+/** DEV BUILDS ONLY (long-session tests): localStorage "kynex-secondary-fault" injects a secondary-worker fault. */
+function devFault(): { fault?: string } {
+  if (!import.meta.env.DEV) return {};
+  try { const v = localStorage.getItem("kynex-secondary-fault"); return v ? { fault: v } : {}; } catch { return {}; }
 }
 
 /* ------------------------------ Camera loop ----------------------------- */
 
 export type CameraStatus = "idle" | "loading" | "running" | "error";
 
-/** Local processing telemetry only; no video, coordinates, or patient identifiers. */
-export interface CameraDiagnostics {
-  fps: number;
-  detectedRatio: number;
-  inferenceMs: number;
-  processingMs: number;
-  width: number;
-  height: number;
-}
-
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
-export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
+/** Phase 7: per-frame timing handed to onFrame (optional 4th argument; existing callers ignore it). */
+export interface FrameTiming {
+  /** Inference start (performance clock). */
+  t0: number;
+  inferMs: number;
+  /** Camera capture (or receive) time of the analysed frame on the performance clock, when the browser reports it. */
+  capture: number | null;
+  captureSource: string | null;
+  guardsMs: number;
+  verifyMs: number;
+  smoothMs: number;
+  /** When onFrame was called. */
+  deliveredAt: number;
+}
+/** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
+export function useCamera(
+  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null, timing?: FrameTiming) => void,
+  engine?: {
+    PoseSmoother: typeof PoseSmoother;
+    DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null;
+    /** Fix 2.4: run the model once per new camera frame (requestVideoFrameCallback) instead of on every screen refresh. */
+    perCameraFrame?: boolean;
+    /** Fix 2.5: run the model in a Web Worker (GPU, else CPU), falling back to the main thread. */
+    workerInference?: boolean;
+    choice?: string;
+    /** Per-change switches (camera-switches.ts). Absent: the engine's default bundle. */
+    switches?: CameraSwitches;
+  },
+  /** Limb groups whose left/right matters for this exercise (switch limbSwapGuard); empty for both-sided exercises. */
+  swapGroups?: readonly LimbGroup[],
+  /** P3.4: MediaPipe indices the exercise measures (secondary verification's need); absent = all limb joints. */
+  measuredJoints?: readonly number[],
+) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [diagnostics, setDiagnostics] = useState<CameraDiagnostics | null>(null);
   const onFrameRef = useRef(onFrame);
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef<number | null>(null);
-  const smoother = useRef(new PoseSmoother());
+  const vfc = useRef<{ video: HTMLVideoElement; handle: number } | null>(null);
+  const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
+  const displaySmoother = useRef(engine?.DisplaySmoother ? new engine.DisplaySmoother() : null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
+  const monitorCleanup = useRef<(() => void) | null>(null);
+  /** P3.4: live secondary verification of the current session (switch secondaryVerification). */
+  const verifierRef = useRef<secondary.SecondaryVerifier | null>(null);
+  const measuredRef = useRef(measuredJoints);
+  measuredRef.current = measuredJoints;
 
   useEffect(() => {
     onFrameRef.current = onFrame;
@@ -91,109 +152,323 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
 
   const stop = useCallback(() => {
     run.current++;
+    monitorCleanup.current?.();
+    monitorCleanup.current = null;
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
+    if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
+    vfc.current = null;
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
+    if (verifierRef.current) diagEvent("secondary-summary", verifierRef.current.summary());
+    verifierRef.current?.end(); // terminates the secondary worker and releases its models
+    verifierRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    releasePoseWorkerSoon();
     setStatus("idle");
   }, []);
 
   useEffect(() => stop, [stop]);
 
+  // The engine is read when the camera STARTS (not captured at mount), so a caller that changes switches
+  // between sessions (Movement Lab's verification toggle) gets them. Existing callers pass a stable engine.
+  const engineRef = useRef(engine);
+  engineRef.current = engine;
+
   const start = useCallback(
     async (facingMode: "user" | "environment") => {
+      const engine = engineRef.current;
       stop();
       const id = run.current;
+      const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
+      diagStart(engine?.choice ?? "original", sw);
       setError(null);
-      setDiagnostics(null);
       setStatus("loading");
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error("This browser can't use the camera. Open Kynex in Chrome, Edge or Safari.");
         }
-        const [model, media] = await Promise.all([
-          loadLandmarker(),
-          navigator.mediaDevices.getUserMedia({
+        // Resolve the model before opening the camera: a failed module or model download
+        // must not leave a permission request or an unowned camera stream running.
+        // Fix 2.5 (experimental): the model runs in a worker where the device allows it; otherwise on this thread.
+        const experimental = engine?.choice === "experimental";
+        // Each experimental change follows its own switch (camera-switches.ts); defaults equal the previous bundle.
+        const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
+        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold" }) : null;
+        const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
+        const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
+        // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
+        // P5.1: jointJumpSecondaryAssisted = time-aware guard whose holds are decided by the live secondary model.
+        const assisted = sw.jointJumpSecondaryAssisted && sw.secondaryVerification;
+        const jumpGuard = experimental && (sw.jointJumpGuard || sw.jointJumpAdaptive || assisted) ? new JointJumpGuard({ adaptive: sw.jointJumpAdaptive || assisted, secondaryAssisted: assisted }) : null;
+        // P3.4: live secondary verification (MoveNet in its own worker, veto-only). Never blocks the primary.
+        const kinds: secondary.SecondaryKind[] = [...(sw.secondaryLightning ? ["movenet-lightning" as const] : []), ...(sw.secondaryThunder ? ["movenet-thunder" as const] : [])];
+        const canGrab = typeof VideoFrame !== "undefined";
+        let verifier: secondary.SecondaryVerifier | null = null;
+        if (experimental && sw.secondaryVerification && kinds.length) {
+          if (!canGrab) diagEvent("secondary", { unavailable: "VideoFrame not supported" });
+          else {
+            const client = createSecondaryClient(devFault());
+            client.begin();
+            verifier = new secondary.SecondaryVerifier(client, {
+              kinds, need: { requiredJoints: measuredRef.current?.length ? [...measuredRef.current] : [13, 14, 15, 16, 25, 26, 27, 28] }, audit: sw.secondaryAudit, relative: sw.secondaryRelativeBudgets, robustIdentity: sw.secondaryRobustIdentity, preload: assisted,
+              ...devAuditInterval(),
+            });
+            verifierRef.current = verifier;
+          }
+        }
+        // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
+        if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
+        else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)((sw.repPeakRefinement ? { keepUnsmoothed: true } : {}) as never);
+        let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
+        // Where inference actually runs: the workerInference switch alone does not start the worker (pose-worker.ts also
+        // needs its test switch, off by the owner's 7 Dec decision). Recorded so diagnostics never imply off-main-thread work.
+        diagEvent("inference", worker ? worker.backend : "main-thread");
+        // Frame clock (frame-clock.ts): capture time where the browser gives one, else as before.
+        const clockOn = experimental && sw.captureTimestamps;
+        const clock = new FrameClock(clockOn);
+        let clockReported = false;
+        const stampFrame = (meta: FrameMeta | null, t0: number): FrameStamp => {
+          const st = clock.stamp(meta, t0);
+          if (!clockReported) { clockReported = true; diagEvent("clock", { enabled: clockOn, source: clock.source }); }
+          return st;
+        };
+        let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
+        if (id !== run.current || !videoRef.current) return;
+        const media = await navigator.mediaDevices.getUserMedia({
             // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
             video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
             audio: false,
-          }).then((media) => {
-            // Claim the stream immediately, even while the model is still loading.
-            // A failed model load, stop or newer start must not leak a late camera stream.
-            if (id !== run.current) {
-              media.getTracks().forEach((track) => track.stop());
-              return null;
-            }
-            stream.current = media;
-            return media;
-          }),
-        ]);
-        if (id !== run.current || !media) return;
-        if (!videoRef.current) {
-          stop();
+        });
+        if (id !== run.current || !videoRef.current) {
+          media.getTracks().forEach((t) => t.stop());
           return;
         }
+        stream.current = media;
+        diagEvent("stream", null);
         await widestZoom(media);
-        // Zoom constraints are asynchronous; an older start must not attach its
-        // stopped stream to the video element owned by a newer session.
         if (id !== run.current) return;
+        if (!videoRef.current) { stop(); return; }
         const video = videoRef.current;
-        if (!video) {
-          stop();
-          return;
-        }
         video.srcObject = media;
         video.muted = true;
         video.playsInline = true;
         await video.play();
         if (id !== run.current) return;
         smoother.current.reset();
+        displaySmoother.current?.reset();
         setStatus("running");
-        const subject = new PoseSubjectGuard();
-        let lastVideoTime = -1;
-        let windowStart = performance.now();
-        let frames = 0, detected = 0, inferenceTotal = 0, processingTotal = 0;
-        const tick = () => {
-          if (id !== run.current) return;
-          try {
-            if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-              lastVideoTime = video.currentTime;
-              const began = performance.now();
-              const raw = detect(model, video, began, subject);
-              const inferenceDone = performance.now();
-              onFrameRef.current(raw ? smoother.current.apply(raw) : null);
-              const done = performance.now();
-              if (id !== run.current) return;
-              frames++;
-              if (raw) detected++;
-              inferenceTotal += inferenceDone - began;
-              processingTotal += done - began;
-              const elapsed = done - windowStart;
-              if (elapsed >= 1000) {
-                setDiagnostics({
-                  fps: frames * 1000 / elapsed,
-                  detectedRatio: detected / frames,
-                  inferenceMs: inferenceTotal / frames,
-                  processingMs: processingTotal / frames,
-                  width: video.videoWidth, height: video.videoHeight,
-                });
-                frames = detected = inferenceTotal = processingTotal = 0;
-                windowStart = done;
-              }
-            }
-            // onFrame can synchronously stop or restart the session.
-            if (id === run.current) raf.current = requestAnimationFrame(tick);
-          } catch (e) {
-            // Inference errors happen outside the start() promise. Stop the
-            // stream and report an error instead of leaving a frozen camera.
-            if (id !== run.current) return;
-            stop();
-            setError(e instanceof Error ? e.message : "Camera tracking stopped unexpectedly. Please restart the camera.");
-            setStatus("error");
+        diagEvent("running", null);
+        diagEvent("delegate", worker ? worker.backend : delegate);
+        diagCamera(media.getVideoTracks()[0], video, () => id === run.current);
+        const meta = watchVideoFrames(video, () => id === run.current);
+        type Source = "captureTime" | "receiveTime" | null;
+        let previousDisplay: Stamp | null = null;
+        let previousMeasurement: Stamp | null = null;
+        let lastSubjectState: string | null = null;
+        let lastSubjectReason: string | null = null;
+        let lastSubjectDiag = 0;
+        let pendingReacquired = false; // mark the next delivered frame: the tracker then needs a fresh placement
+        const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
+          if (!subject) {
+            const first = candidates[0];
+            return first && first.image.length && first.world.length ? first : null;
+          }
+          const selected = subject.select(candidates);
+          if (selected && subject.needsReadiness) pendingReacquired = true; // BG2/BG3: re-acquisition or recovery after >= 1 s
+          const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
+          if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
+          // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso
+          // scale and torso visibility, and the decision reason; on every reason change and at least once a second.
+          const sinceSubjectDiag = performance.now() - lastSubjectDiag; // at most 4 events/s, at least 1/s
+          if (diagOn && ((subject.lastReason !== lastSubjectReason && sinceSubjectDiag >= 250) || sinceSubjectDiag >= 1000)) {
+            diagEvent("subject", { n: candidates.length, reason: subject.lastReason, c: subject.lastCandidates, ...(subject.lastRatios ? { ratios: subject.lastRatios } : {}) });
+            lastSubjectReason = subject.lastReason; lastSubjectDiag = performance.now();
+          }
+          lastSubjectState = state;
+          return selected;
+        };
+        /** Smoothing -> onFrame (counting, feedback, drawing) for one model result; the same for every inference path. */
+        /**
+         * `image`: the camera image this result was computed from (worker path: captured when the frame was sent), or
+         * null. Taken by the verifier when it dispatches; otherwise closed here.
+         */
+        const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null) => {
+          const ts = performance.now();
+          const intact = raw && integrity ? integrity.apply(raw) : raw;
+          let checked = intact;
+          if (swapGuard && intact) {
+            const d = swapGuard.apply(intact);
+            checked = d.frame;
+            if (diagOn && d.swapped.length) diagEvent("limb-swap", d.swapped);
+          }
+          let jumped: number[] = [];
+          if (jumpGuard && checked) {
+            const j = jumpGuard.apply(checked);
+            checked = j.frame;
+            jumped = j.jumped;
+            if (diagOn && j.jumped.length) diagEvent("joint-jump", j.jumped);
+          }
+          const tv = performance.now();
+          if (verifier && verifierRef.current === verifier) {
+            let taken = false;
+            const v = verifier.step(raw, checked, { costMs: inferMs, jumped }, () => { taken = true; return image ?? null; });
+            if (!taken) image?.close();
+            checked = v.frame;
+            if (jumpGuard && v.confirmed.length && checked) jumpGuard.confirm(v.confirmed, checked.t); // expires after 250 ms
+            if (jumpGuard && v.verdict?.confirmed.length) jumpGuard.confirmAt(v.verdict.confirmed, v.verdict.sourceT); // P5.1
+            if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
+          } else image?.close();
+          if (experimental && checked) {
+            if (resetDisplay(previousMeasurement, checked)) smoother.current.reset();
+            previousMeasurement = { t: checked.t, aspect: checked.aspect };
+            if (diagOn && checked !== raw) diagEvent("anatomical-outlier", checked.image.flatMap((p,i) => p.visibility === 0 && raw?.image[i]?.visibility !== 0 ? [i] : []));
+          }
+          const tvEnd = performance.now();
+          const smoothed = checked ? smoother.current.apply(checked) : null;
+          // Display only: do not blend coordinates from before a dropout or geometry change.
+          if (experimental) {
+            if (!raw || resetDisplay(previousDisplay, raw)) displaySmoother.current?.reset();
+            previousDisplay = raw ? { t: raw.t, aspect: raw.aspect } : null;
+          }
+          const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
+          const t1 = performance.now();
+          // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
+          const timing: FrameTiming = { t0, inferMs, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1 };
+          if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
+          onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
+          if (diagOn) {
+            diagFrame({
+              full: raw, start: t0, inferMs, capture, captureSource, stamp, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+              smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
+            });
           }
         };
-        raf.current = requestAnimationFrame(tick);
+        const fail = (e: unknown) => {
+          if (id !== run.current) return;
+          stop();
+          setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
+          setStatus("error");
+        };
+        const watch = experimental ? new CameraContinuity(performance.now(), document.visibilityState === "visible") : null;
+        if (watch) {
+          const track = media.getVideoTracks()[0];
+          const onVisibility = () => watch.visibility(performance.now(), document.visibilityState === "visible");
+          const onEnded = () => fail(new Error("Camera disconnected. Use manual counting or finish the exercise."));
+          const timer = window.setInterval(() => {
+            if (id !== run.current) return;
+            onVisibility();
+            if (watch.stalled(performance.now())) fail(new Error("Camera stopped supplying frames. Use manual counting or finish the exercise."));
+          }, 500);
+          track?.addEventListener("ended", onEnded);
+          document.addEventListener("visibilitychange", onVisibility);
+          monitorCleanup.current = () => {
+            clearInterval(timer);
+            track?.removeEventListener("ended", onEnded);
+            document.removeEventListener("visibilitychange", onVisibility);
+          };
+          if (!track || track.readyState === "ended") { onEnded(); return; }
+        }
+        /** Model on this thread -> deliver. False if tracking had to stop. */
+        const process = (capture: number | null, captureSource: Source, frameMeta: FrameMeta | null): boolean => {
+          try {
+            if (!model) return true; // still loading after a worker failure: skip this frame
+            const t0 = performance.now();
+            const stamp = stampFrame(frameMeta, t0);
+            const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
+            const raw = selectSubject(candidates);
+            // Main-thread path: the video still shows the frame just analysed.
+            const image = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image);
+            return true;
+          } catch (e) {
+            fail(e);
+            return false;
+          }
+        };
+        if ((worker || (experimental && sw.cameraFrameScheduling)) && "requestVideoFrameCallback" in video) {
+          // Never pair a current video image with metadata from a previously queued callback.
+          const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null) => {
+            const t0 = performance.now();
+            const stamp = stampFrame(frameMeta, t0);
+            const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
+            // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
+            let image: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            w.infer(video, stamp.t).then(
+              ({ frames, inferMs }) => {
+                if (id !== run.current || worker !== w) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
+                try {
+                  const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
+                  const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect);
+                  if (!fresh) diagEvent("worker-stale-result", null);
+                  const candidates = fresh ? frames : [];
+                  const raw = selectSubject(candidates);
+                  const held = image; image = null;
+                  deliver(raw, t0, inferMs, capture, source, stamp, held);
+                } catch (e) {
+                  fail(e);
+                  return;
+                }
+
+              },
+              (err: unknown) => {
+                image?.close(); image = null;
+                if (id !== run.current || worker !== w) return;
+                // W7: carry on with the model on this thread; the session is not interrupted.
+                worker = null;
+                discardPoseWorker(w);
+                diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+                selectSubject([]);
+                try { deliver(null, t0, 0, capture, source, stamp); } catch (e) { fail(e); return; }
+                void loadLandmarker(numPoses).then(
+                  (mdl) => {
+                    if (id !== run.current) return;
+                    model = mdl;
+                    diagEvent("delegate", delegate);
+                  },
+                  (e2: unknown) => {
+                    if (id === run.current) fail(e2);
+                  },
+                );
+              },
+            );
+          };
+          const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
+            if (id !== run.current) return;
+            watch?.frame(performance.now());
+            if (diagOn) diagTick(performance.now());
+            const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
+            const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
+            // Metadata of THIS frame (the callback's own), never a previous callback's.
+            const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime };
+            const w = worker;
+            if (w) {
+              if (w.busy) { if (diagOn) diagEvent("stale", null); }
+              else send(w, capture, source, frameMeta);
+            } else if (!process(capture, source, frameMeta)) return;
+            if (id !== run.current) return;
+            vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
+          };
+          vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
+          diagEvent("scheduling", "camera-frame");
+        } else {
+          // Browsers without requestVideoFrameCallback (and the original engine): check every screen refresh.
+          let lastVideoTime = -1;
+          const tick = () => {
+            if (id !== run.current) return;
+            if (diagOn) diagTick(performance.now());
+            if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+              lastVideoTime = video.currentTime;
+              watch?.frame(performance.now());
+              // Screen-refresh path: video.currentTime is the media time of the frame being analysed (paired, unlike
+              // `meta`, which may describe a later frame).
+              if (!process(meta.capture, meta.source, { mediaTime: video.currentTime })) return;
+            }
+            if (id === run.current) raf.current = requestAnimationFrame(tick);
+          };
+          raf.current = requestAnimationFrame(tick);
+          diagEvent("scheduling", "screen-refresh");
+        }
       } catch (e) {
         if (id !== run.current) return; // overtaken by a newer start or a stop: not an error
         stop();
@@ -210,7 +485,9 @@ export function useCamera(onFrame: (frame: PoseFrame | null) => void) {
     [stop],
   );
 
-  return { videoRef, status, error, start, stop, diagnostics };
+  /** Movement Lab: live counters of this session's secondary verification (null when it is off). */
+  const secondarySummary = useCallback(() => verifierRef.current?.summary() ?? null, []);
+  return { videoRef, status, error, start, stop, secondarySummary };
 }
 
 /* ------------------------------- Drawing -------------------------------- */
@@ -222,14 +499,34 @@ const COLOURS = {
 };
 
 /**
+ * Whether the camera picture should fill its space (sides trimmed from view) or be shown whole.
+ * It fills only when both are upright, as on a phone. A wide webcam, or a wide screen, shows the
+ * whole picture, so nothing is cut off. Tracking always uses the whole picture either way.
+ */
+export const fillsScreen = (boxWidth: number, boxHeight: number, videoWidth: number, videoHeight: number): boolean =>
+  boxHeight > boxWidth && videoHeight > videoWidth;
+
+/**
  * Draws the body outline over the video. `focus` = the joints this exercise measures,
- * drawn thicker. The canvas covers the video box; the video uses object-contain.
+ * drawn thicker. The canvas covers the video element; `fill` must match the video's fit
+ * (true: object-cover, false: object-contain).
  */
 export function drawPose(
   canvas: HTMLCanvasElement,
   video: HTMLVideoElement,
   frame: PoseFrame | null,
-  o: { mirror: boolean; focus: number[]; state: keyof typeof COLOURS; box?: { rect: PlacementBox; state: "wait" | "in" | "out" } },
+  o: {
+    mirror: boolean;
+    focus: number[];
+    state: keyof typeof COLOURS;
+    raw?: PoseFrame | null;
+    observedOnly?: boolean;
+    box?: { rect: PlacementBox; state: "wait" | "in" | "out" };
+    /** FIX-06: how the video element is fitted (object-fit); the overlay must use the same mapping. Default contain. */
+    fit?: "contain" | "cover";
+    /** Upstream (next look): true = the picture fills the screen; the same as fit "cover". */
+    fill?: boolean;
+  },
 ) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -242,33 +539,19 @@ export function drawPose(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
-  const vw = video.videoWidth || 16;
-  const vh = video.videoHeight || 9;
-  const scale = Math.min(w / vw, h / vh);
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh || !w || !h) return;
+  const scale = o.fit === "cover" || o.fill ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh);
   const dw = vw * scale;
   const dh = vh * scale;
   const ox = (w - dw) / 2;
   const oy = (h - dh) / 2;
-  // The box the whole body must be inside: dashed white while waiting, green when in place, red when out.
-  if (o.box) {
-    const b = o.box.rect;
-    const x0 = ox + (o.mirror ? 1 - b.x1 : b.x0) * dw;
-    const y0 = oy + b.y0 * dh;
-    const bw = (b.x1 - b.x0) * dw;
-    const bh = (b.y1 - b.y0) * dh;
-    ctx.save();
-    ctx.lineWidth = Math.max(4, dw / 110);
-    ctx.strokeStyle = o.box.state === "in" ? "rgba(61,220,132,0.95)" : o.box.state === "out" ? "rgba(255,90,78,0.95)" : "rgba(255,255,255,0.8)";
-    if (o.box.state === "wait") ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
-    ctx.beginPath();
-    ctx.roundRect(x0, y0, bw, bh, Math.max(12, dw / 30));
-    ctx.stroke();
-    ctx.restore();
-  }
   if (!frame) return;
   const at = (i: number) => {
     const p = frame.image[i];
     if (!p || (p.visibility ?? 1) < 0.3) return null;
+    if (o.observedOnly && (!observedPoint(p) || !observedPoint(o.raw?.image[i]))) return null;
     return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh };
   };
   const focus = new Set(o.focus);

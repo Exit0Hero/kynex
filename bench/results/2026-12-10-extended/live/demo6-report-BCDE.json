@@ -1,0 +1,235 @@
+{
+ "steps": [
+  "signed in as a test patient (sign-in + onboarding screens)",
+  "recorded 10 s (extended, squats)",
+  "recorded 8 s (hands, close-up)",
+  "phase5-v1: no \"Video\" export (not applicable)",
+  "Phase 5 recording opened: 20 analytics rows"
+ ],
+ "errors": [],
+ "downloads": [
+  "bench/out/lab-demo6/downloads/squats-extended-lab-2026-12-10T08-39-13-159Z.json",
+  "bench/out/lab-demo6/downloads/squats-extended-lab-2026-12-10T08-39-13-159Z.csv",
+  "bench/out/lab-demo6/downloads/squats-extended-lab-2026-12-10T08-39-13-159Z.webm",
+  "bench/out/lab-demo6/downloads/squats-extended-lab-2026-12-10T08-39-13-159Z-5141ms.png",
+  "bench/out/lab-demo6/downloads/asl-hands-lab-2026-12-10T08-40-09-279Z.json",
+  "bench/out/lab-demo6/downloads/asl-hands-lab-2026-12-10T08-40-09-279Z.csv",
+  "bench/out/lab-demo6/downloads/asl-hands-lab-2026-12-10T08-40-09-279Z.webm",
+  "bench/out/lab-demo6/downloads/asl-hands-lab-2026-12-10T08-40-09-279Z-248ms.png",
+  "bench/out/lab-demo6/downloads/phase5-v1-phase5-v1-import.json",
+  "bench/out/lab-demo6/downloads/phase5-v1-phase5-v1-import.csv",
+  "bench/out/lab-demo6/downloads/phase5-v1-phase5-v1-import-5324ms.png"
+ ],
+ "stats": {
+  "squatsCore": {
+   "fpsMean": 8.8,
+   "fpsMin": 7.5,
+   "latencyMean": 81.91999999998758,
+   "labMsMean": 1.1966647115869322,
+   "counts": {
+    "detected": 33,
+    "derived": 21,
+    "estimated": 17,
+    "byModel": {
+     "mp-pose": 33,
+     "mp-hand": 0,
+     "mp-face": 0
+    },
+    "beyondPose": 0
+   },
+   "models": [],
+   "samples": 15
+  },
+  "squatsExtended": {
+   "fpsMean": 7.166666666666667,
+   "fpsMin": 6,
+   "latencyMean": 102.87999999982615,
+   "labMsMean": 4.695313690840986,
+   "counts": {
+    "detected": 86,
+    "derived": 27,
+    "estimated": 17,
+    "byModel": {
+     "mp-pose": 27,
+     "mp-hand": 40,
+     "mp-face": 19
+    },
+    "beyondPose": 53
+   },
+   "models": [
+    {
+     "kind": "mp-hand",
+     "state": "ready",
+     "loadMs": 807.3000000007451,
+     "dispatches": 61,
+     "results": 60,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 0,
+     "inferMedMs": 205.8999999994412,
+     "intervalMs": 200,
+     "lastResultAgeMs": 99.90000000037253
+    },
+    {
+     "kind": "mp-face",
+     "state": "ready",
+     "loadMs": 759.9000000003725,
+     "dispatches": 58,
+     "results": 58,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 0,
+     "inferMedMs": 38.5,
+     "intervalMs": 300,
+     "lastResultAgeMs": 78.1000000005588
+    }
+   ],
+   "samples": 15
+  },
+  "squatsHandObservedShare": 0.5789473684210527,
+  "squatsHead": {
+   "fpsMean": 6.9375,
+   "fpsMin": 6.5,
+   "latencyMean": 89.37499999988358,
+   "labMsMean": 2.991214860017238,
+   "counts": {
+    "detected": 47,
+    "derived": 19,
+    "estimated": 16,
+    "byModel": {
+     "mp-pose": 28,
+     "mp-hand": 0,
+     "mp-face": 19
+    },
+    "beyondPose": 19
+   },
+   "models": [
+    {
+     "kind": "mp-hand",
+     "state": "ready",
+     "loadMs": 807.3000000007451,
+     "dispatches": 85,
+     "results": 85,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 0,
+     "inferMedMs": 210.3999999994412,
+     "intervalMs": null,
+     "lastResultAgeMs": 14991.200000000186
+    },
+    {
+     "kind": "mp-face",
+     "state": "ready",
+     "loadMs": 759.9000000003725,
+     "dispatches": 145,
+     "results": 144,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 0,
+     "inferMedMs": 34.59999999962747,
+     "intervalMs": 150,
+     "lastResultAgeMs": 160
+    }
+   ],
+   "samples": 8
+  },
+  "aslHands": {
+   "fpsMean": 7.375,
+   "fpsMin": 7,
+   "latencyMean": 114.91666666666667,
+   "labMsMean": 2.345325421565922,
+   "counts": {
+    "detected": 22,
+    "derived": 15,
+    "estimated": 16,
+    "byModel": {
+     "mp-pose": 22,
+     "mp-hand": 0,
+     "mp-face": 0
+    },
+    "beyondPose": 0
+   },
+   "models": [
+    {
+     "kind": "mp-hand",
+     "state": "ready",
+     "loadMs": 400.3999999994412,
+     "dispatches": 48,
+     "results": 47,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 1,
+     "inferMedMs": 144.29999999981374,
+     "intervalMs": 200,
+     "lastResultAgeMs": 416.5
+    },
+    {
+     "kind": "mp-face",
+     "state": "unloaded",
+     "loadMs": null,
+     "dispatches": 0,
+     "results": 0,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 0,
+     "inferMedMs": null,
+     "intervalMs": null,
+     "lastResultAgeMs": null
+    }
+   ],
+   "samples": 12
+  },
+  "aslHandObservedShare": 0.2631578947368421,
+  "phoneExtended": {
+   "fpsMean": 9.55,
+   "fpsMin": 8.5,
+   "latencyMean": 81.38999999994412,
+   "labMsMean": 3.7489369905237773,
+   "counts": {
+    "detected": 86,
+    "derived": 27,
+    "estimated": 17,
+    "byModel": {
+     "mp-pose": 27,
+     "mp-hand": 40,
+     "mp-face": 19
+    },
+    "beyondPose": 53
+   },
+   "models": [
+    {
+     "kind": "mp-hand",
+     "state": "ready",
+     "loadMs": 785.2999999998137,
+     "dispatches": 79,
+     "results": 78,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 1,
+     "inferMedMs": 159.6000000005588,
+     "intervalMs": 200,
+     "lastResultAgeMs": 71.40000000037253
+    },
+    {
+     "kind": "mp-face",
+     "state": "ready",
+     "loadMs": 630,
+     "dispatches": 66,
+     "results": 66,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 1,
+     "inferMedMs": 30.5,
+     "intervalMs": 300,
+     "lastResultAgeMs": 71.29999999981374
+    }
+   ],
+   "samples": 10
+  },
+  "phoneOverflowPx": 0,
+  "v1": {
+   "analyticsRows": 20,
+   "summary": "SESSION SUMMARY |  | 10.6 s | duration | 13.3 fps | frame rate (analysed) | 99% of frames | measurement available | core (Phase 5 recording) | tracking modes | 33 max (pose only) | unique detected points / frame | – | beyond the pose model | left shoulder elevation proxy: range 135.7°, 2 estimated cycles, peak rate 344/s raw · 317/s filtered | right shoulder elevation proxy: range 130.2°, 2 estima"
+  }
+ }
+}

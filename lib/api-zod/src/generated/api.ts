@@ -652,11 +652,11 @@ export const ListExercisesResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }))
@@ -684,11 +684,11 @@ export const GetExerciseResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }).and(zod.object({
@@ -739,11 +739,11 @@ export const SetExerciseVisibilityResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 })
@@ -832,14 +832,15 @@ export const GetPatientResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
+  "rangeLevel": zod.enum(['reduced', 'standard', 'advanced']).describe('Camera remediation FIX-10: the movement range the camera counts toward, set by the clinician from the patient\'s ability and tolerance (never from age). Optional when saving (default standard). Used by the experimental engine.'),
   "sets": zod.int(),
   "reps": zod.int().nullable(),
   "holdSeconds": zod.int().nullable(),
@@ -870,7 +871,14 @@ export const GetPatientResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "unit": zod.string(),
-  "goal": zod.number().nullable(),
+  "goal": zod.number().nullable().describe('R11: the target saved with the most recent session (what was counted against).'),
+  "goalSource": zod.object({
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullable(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullable(),
+  "rangeApplied": zod.boolean().nullable(),
+  "varies": zod.boolean().describe('The saved target differed between sessions in this window.')
+}).describe('R11: where goal came from and which engine used it; source null = unknown (saved before 12 Dec 2026).'),
   "points": zod.array(zod.object({
   "day": zod.iso.date().describe('A clinic day (India time), YYYY-MM-DD.'),
   "sessionId": zod.uuid(),
@@ -987,14 +995,15 @@ export const GetPlanResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
+  "rangeLevel": zod.enum(['reduced', 'standard', 'advanced']).describe('Camera remediation FIX-10: the movement range the camera counts toward, set by the clinician from the patient\'s ability and tolerance (never from age). Optional when saving (default standard). Used by the experimental engine.'),
   "sets": zod.int(),
   "reps": zod.int().nullable(),
   "holdSeconds": zod.int().nullable(),
@@ -1055,7 +1064,8 @@ export const SavePlanBody = zod.object({
   "weekdays": zod.array(zod.int().min(savePlanBodyItemsItemWeekdaysItemMin).max(savePlanBodyItemsItemWeekdaysItemMax)).min(1).max(savePlanBodyItemsItemWeekdaysMax),
   "timesPerDay": zod.int().min(1).max(savePlanBodyItemsItemTimesPerDayMax),
   "side": zod.enum(['both', 'left', 'right']),
-  "note": zod.string().max(savePlanBodyItemsItemNoteMax)
+  "note": zod.string().max(savePlanBodyItemsItemNoteMax),
+  "rangeLevel": zod.enum(['reduced', 'standard', 'advanced']).optional().describe('Camera remediation FIX-10: the movement range the camera counts toward, set by the clinician from the patient\'s ability and tolerance (never from age). Optional when saving (default standard). Used by the experimental engine.')
 })).min(1).max(savePlanBodyItemsMax)
 })
 
@@ -1080,14 +1090,15 @@ export const SavePlanResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
+  "rangeLevel": zod.enum(['reduced', 'standard', 'advanced']).describe('Camera remediation FIX-10: the movement range the camera counts toward, set by the clinician from the patient\'s ability and tolerance (never from age). Optional when saving (default standard). Used by the experimental engine.'),
   "sets": zod.int(),
   "reps": zod.int().nullable(),
   "holdSeconds": zod.int().nullable(),
@@ -1200,14 +1211,15 @@ export const GetTodayResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
+  "rangeLevel": zod.enum(['reduced', 'standard', 'advanced']).describe('Camera remediation FIX-10: the movement range the camera counts toward, set by the clinician from the patient\'s ability and tolerance (never from age). Optional when saving (default standard). Used by the experimental engine.'),
   "sets": zod.int(),
   "reps": zod.int().nullable(),
   "holdSeconds": zod.int().nullable(),
@@ -1353,6 +1365,17 @@ export const getSessionResponseExercisesItemRepsItemFaultsMax = 10;
 export const getSessionResponseExercisesItemRepsItemQualityMin = 0;
 export const getSessionResponseExercisesItemRepsItemQualityMax = 100;
 
+export const getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
+
+export const getSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const getSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax = 120;
+
+export const getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
+export const getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
+
 export const getSessionResponseExercisesItemHoldsItemSetMax = 20;
 
 export const getSessionResponseExercisesItemHoldsItemFaultsItemMax = 60;
@@ -1361,6 +1384,21 @@ export const getSessionResponseExercisesItemHoldsItemFaultsMax = 10;
 
 export const getSessionResponseExercisesItemHoldsItemQualityMin = 0;
 export const getSessionResponseExercisesItemHoldsItemQualityMax = 100;
+
+export const getSessionResponseExercisesItemCaptureOneEngineVersionMax = 120;
+
+export const getSessionResponseExercisesItemCaptureOneAppBuildMax = 160;
+
+export const getSessionResponseExercisesItemCaptureOneTrackingLossesMin = 0;
+export const getSessionResponseExercisesItemCaptureOneTrackingLossesMax = 10000;
+
+export const getSessionResponseExercisesItemCaptureOneLostSecondsMin = 0;
+export const getSessionResponseExercisesItemCaptureOneLostSecondsMax = 7200;
+
+export const getSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300;
+
+export const getSessionResponseExercisesItemCaptureOneUncertainAttemptsMin = 0;
+export const getSessionResponseExercisesItemCaptureOneUncertainAttemptsMax = 500;
 
 
 
@@ -1398,11 +1436,11 @@ export const GetSessionResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -1415,7 +1453,16 @@ export const GetSessionResponse = zod.object({
   "side": zod.enum(['both', 'left', 'right']),
   "rest": zod.number().nullable().describe('Camera value at the start position.'),
   "goal": zod.number().nullable().describe('Camera value for the full target range.'),
-  "unit": zod.string()
+  "unit": zod.string(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullish().describe('R2: engine that counted; absent on sessions saved before 12 Dec 2026.'),
+  "engineVersion": zod.string().nullish(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullish(),
+  "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
+  "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.'),
+  "holdMs": zod.int().nullish().describe('R3 (clarified): hold the counting engine requires at the target, ms.'),
+  "formBlocksCount": zod.boolean().nullish().describe('R3 (clarified): whether a form fault stops a rep counting in that engine.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -1425,7 +1472,7 @@ export const GetSessionResponse = zod.object({
   "previousBest": zod.number().nullable().describe('Best in the patient\'s previous session with this exercise.'),
   "quality": zod.int().nullable(),
   "feeling": zod.union([zod.enum(['easy', 'ok', 'hard', 'painful']),zod.null()]),
-  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')),
+  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard', 'held-support']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')),
   "feedbackNote": zod.string().nullable(),
   "reps": zod.array(zod.object({
   "set": zod.int().min(1).max(getSessionResponseExercisesItemRepsItemSetMax),
@@ -1435,9 +1482,98 @@ export const GetSessionResponse = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(getSessionResponseExercisesItemRepsItemFaultsItemMax)).max(getSessionResponseExercisesItemRepsItemFaultsMax),
-  "quality": zod.int().min(getSessionResponseExercisesItemRepsItemQualityMin).max(getSessionResponseExercisesItemRepsItemQualityMax)
+  "quality": zod.int().min(getSessionResponseExercisesItemRepsItemQualityMin).max(getSessionResponseExercisesItemRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax)).max(getSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
+  "trajectory": zod.array(zod.number()).max(getSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(getSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin).max(getSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.'),
+  "classification": zod.enum(['completed', 'completed-deviation', 'partial', 'uncertain']).optional().describe('Camera remediation FIX-09 (optional, experimental engine): counting is separate from form.'),
+  "observations": zod.object({
+  "support": zod.enum(['not-seen', 'possible', 'unknown']).optional(),
+  "source": zod.enum(['direct', 'proxy']).optional()
+}).optional().describe('Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements (support = possible use of a wall, door or chair from hand position).')
 })),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(getSessionResponseExercisesItemHoldsItemSetMax),
@@ -1462,7 +1598,16 @@ export const GetSessionResponse = zod.object({
   "visibleRatio": zod.number().nullable(),
   "videoOnPhone": zod.boolean(),
   "hasTrack": zod.boolean(),
-  "durationSeconds": zod.int()
+  "durationSeconds": zod.int(),
+  "capture": zod.union([zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(getSessionResponseExercisesItemCaptureOneEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(getSessionResponseExercisesItemCaptureOneAppBuildMax),
+  "trackingLosses": zod.int().min(getSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(getSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(getSessionResponseExercisesItemCaptureOneLostSecondsMin).max(getSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(getSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
+  "uncertainAttempts": zod.int().min(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -1510,6 +1655,17 @@ export const saveSessionExerciseBodyRepsItemFaultsMax = 10;
 export const saveSessionExerciseBodyRepsItemQualityMin = 0;
 export const saveSessionExerciseBodyRepsItemQualityMax = 100;
 
+export const saveSessionExerciseBodyRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const saveSessionExerciseBodyRepsItemAnalysisFormUnassessedMax = 10;
+
+export const saveSessionExerciseBodyRepsItemAnalysisTrajectoryMax = 50;
+
+export const saveSessionExerciseBodyRepsItemAnalysisReliabilityReasonMax = 120;
+
+export const saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMin = 0;
+export const saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMax = 1;
+
 export const saveSessionExerciseBodyRepsMax = 500;
 
 export const saveSessionExerciseBodyHoldsItemSetMax = 20;
@@ -1542,6 +1698,21 @@ export const saveSessionExerciseBodyTrackOneFramesMax = 20000;
 
 export const saveSessionExerciseBodyTrackOneDataMax = 3000000;
 
+export const saveSessionExerciseBodyCaptureEngineVersionMax = 120;
+
+export const saveSessionExerciseBodyCaptureAppBuildMax = 160;
+
+export const saveSessionExerciseBodyCaptureTrackingLossesMin = 0;
+export const saveSessionExerciseBodyCaptureTrackingLossesMax = 10000;
+
+export const saveSessionExerciseBodyCaptureLostSecondsMin = 0;
+export const saveSessionExerciseBodyCaptureLostSecondsMax = 7200;
+
+export const saveSessionExerciseBodyCaptureCameraFallbackMax = 300;
+
+export const saveSessionExerciseBodyCaptureUncertainAttemptsMin = 0;
+export const saveSessionExerciseBodyCaptureUncertainAttemptsMax = 500;
+
 
 
 export const SaveSessionExerciseBody = zod.object({
@@ -1556,7 +1727,7 @@ export const SaveSessionExerciseBody = zod.object({
   "best": zod.number().nullable(),
   "quality": zod.int().min(saveSessionExerciseBodyQualityMin).max(saveSessionExerciseBodyQualityMax).nullable(),
   "feeling": zod.union([zod.enum(['easy', 'ok', 'hard', 'painful']),zod.null()]),
-  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')).max(saveSessionExerciseBodyFeedbackTagsMax).optional(),
+  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard', 'held-support']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')).max(saveSessionExerciseBodyFeedbackTagsMax).optional(),
   "feedbackNote": zod.string().max(saveSessionExerciseBodyFeedbackNoteMax).nullish(),
   "reps": zod.array(zod.object({
   "set": zod.int().min(1).max(saveSessionExerciseBodyRepsItemSetMax),
@@ -1566,9 +1737,98 @@ export const SaveSessionExerciseBody = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(saveSessionExerciseBodyRepsItemFaultsItemMax)).max(saveSessionExerciseBodyRepsItemFaultsMax),
-  "quality": zod.int().min(saveSessionExerciseBodyRepsItemQualityMin).max(saveSessionExerciseBodyRepsItemQualityMax)
+  "quality": zod.int().min(saveSessionExerciseBodyRepsItemQualityMin).max(saveSessionExerciseBodyRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(saveSessionExerciseBodyRepsItemAnalysisFormUnassessedItemMax)).max(saveSessionExerciseBodyRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
+  "trajectory": zod.array(zod.number()).max(saveSessionExerciseBodyRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(saveSessionExerciseBodyRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMin).max(saveSessionExerciseBodyRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.'),
+  "classification": zod.enum(['completed', 'completed-deviation', 'partial', 'uncertain']).optional().describe('Camera remediation FIX-09 (optional, experimental engine): counting is separate from form.'),
+  "observations": zod.object({
+  "support": zod.enum(['not-seen', 'possible', 'unknown']).optional(),
+  "source": zod.enum(['direct', 'proxy']).optional()
+}).optional().describe('Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements (support = possible use of a wall, door or chair from hand position).')
 })).max(saveSessionExerciseBodyRepsMax),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(saveSessionExerciseBodyHoldsItemSetMax),
@@ -1590,7 +1850,16 @@ export const SaveSessionExerciseBody = zod.object({
   "joints": zod.array(zod.int().min(saveSessionExerciseBodyTrackOneJointsItemMin).max(saveSessionExerciseBodyTrackOneJointsItemMax)).min(1).max(saveSessionExerciseBodyTrackOneJointsMax),
   "frames": zod.int().min(1).max(saveSessionExerciseBodyTrackOneFramesMax),
   "data": zod.string().max(saveSessionExerciseBodyTrackOneDataMax)
-}).describe('Joint positions only (no picture). data is base64 of little-endian int16 millimetres, frame by frame, x y z per joint.'),zod.null()])
+}).describe('Joint positions only (no picture). data is base64 of little-endian int16 millimetres, frame by frame, x y z per joint.'),zod.null()]),
+  "capture": zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(saveSessionExerciseBodyCaptureEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(saveSessionExerciseBodyCaptureAppBuildMax),
+  "trackingLosses": zod.int().min(saveSessionExerciseBodyCaptureTrackingLossesMin).max(saveSessionExerciseBodyCaptureTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(saveSessionExerciseBodyCaptureLostSecondsMin).max(saveSessionExerciseBodyCaptureLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(saveSessionExerciseBodyCaptureCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
+  "uncertainAttempts": zod.int().min(saveSessionExerciseBodyCaptureUncertainAttemptsMin).max(saveSessionExerciseBodyCaptureUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+}).optional().describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.')
 })
 
 export const SaveSessionExerciseResponse = zod.object({
@@ -1627,6 +1896,17 @@ export const finishSessionResponseExercisesItemRepsItemFaultsMax = 10;
 export const finishSessionResponseExercisesItemRepsItemQualityMin = 0;
 export const finishSessionResponseExercisesItemRepsItemQualityMax = 100;
 
+export const finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax = 120;
+
+export const finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
+export const finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
+
 export const finishSessionResponseExercisesItemHoldsItemSetMax = 20;
 
 export const finishSessionResponseExercisesItemHoldsItemFaultsItemMax = 60;
@@ -1635,6 +1915,21 @@ export const finishSessionResponseExercisesItemHoldsItemFaultsMax = 10;
 
 export const finishSessionResponseExercisesItemHoldsItemQualityMin = 0;
 export const finishSessionResponseExercisesItemHoldsItemQualityMax = 100;
+
+export const finishSessionResponseExercisesItemCaptureOneEngineVersionMax = 120;
+
+export const finishSessionResponseExercisesItemCaptureOneAppBuildMax = 160;
+
+export const finishSessionResponseExercisesItemCaptureOneTrackingLossesMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneTrackingLossesMax = 10000;
+
+export const finishSessionResponseExercisesItemCaptureOneLostSecondsMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneLostSecondsMax = 7200;
+
+export const finishSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300;
+
+export const finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMax = 500;
 
 
 
@@ -1672,11 +1967,11 @@ export const FinishSessionResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -1689,7 +1984,16 @@ export const FinishSessionResponse = zod.object({
   "side": zod.enum(['both', 'left', 'right']),
   "rest": zod.number().nullable().describe('Camera value at the start position.'),
   "goal": zod.number().nullable().describe('Camera value for the full target range.'),
-  "unit": zod.string()
+  "unit": zod.string(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullish().describe('R2: engine that counted; absent on sessions saved before 12 Dec 2026.'),
+  "engineVersion": zod.string().nullish(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullish(),
+  "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
+  "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.'),
+  "holdMs": zod.int().nullish().describe('R3 (clarified): hold the counting engine requires at the target, ms.'),
+  "formBlocksCount": zod.boolean().nullish().describe('R3 (clarified): whether a form fault stops a rep counting in that engine.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -1699,7 +2003,7 @@ export const FinishSessionResponse = zod.object({
   "previousBest": zod.number().nullable().describe('Best in the patient\'s previous session with this exercise.'),
   "quality": zod.int().nullable(),
   "feeling": zod.union([zod.enum(['easy', 'ok', 'hard', 'painful']),zod.null()]),
-  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')),
+  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard', 'held-support']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')),
   "feedbackNote": zod.string().nullable(),
   "reps": zod.array(zod.object({
   "set": zod.int().min(1).max(finishSessionResponseExercisesItemRepsItemSetMax),
@@ -1709,9 +2013,98 @@ export const FinishSessionResponse = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(finishSessionResponseExercisesItemRepsItemFaultsItemMax)).max(finishSessionResponseExercisesItemRepsItemFaultsMax),
-  "quality": zod.int().min(finishSessionResponseExercisesItemRepsItemQualityMin).max(finishSessionResponseExercisesItemRepsItemQualityMax)
+  "quality": zod.int().min(finishSessionResponseExercisesItemRepsItemQualityMin).max(finishSessionResponseExercisesItemRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax)).max(finishSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
+  "trajectory": zod.array(zod.number()).max(finishSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(finishSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin).max(finishSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.'),
+  "classification": zod.enum(['completed', 'completed-deviation', 'partial', 'uncertain']).optional().describe('Camera remediation FIX-09 (optional, experimental engine): counting is separate from form.'),
+  "observations": zod.object({
+  "support": zod.enum(['not-seen', 'possible', 'unknown']).optional(),
+  "source": zod.enum(['direct', 'proxy']).optional()
+}).optional().describe('Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements (support = possible use of a wall, door or chair from hand position).')
 })),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(finishSessionResponseExercisesItemHoldsItemSetMax),
@@ -1736,7 +2129,16 @@ export const FinishSessionResponse = zod.object({
   "visibleRatio": zod.number().nullable(),
   "videoOnPhone": zod.boolean(),
   "hasTrack": zod.boolean(),
-  "durationSeconds": zod.int()
+  "durationSeconds": zod.int(),
+  "capture": zod.union([zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(finishSessionResponseExercisesItemCaptureOneEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(finishSessionResponseExercisesItemCaptureOneAppBuildMax),
+  "trackingLosses": zod.int().min(finishSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(finishSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(finishSessionResponseExercisesItemCaptureOneLostSecondsMin).max(finishSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(finishSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
+  "uncertainAttempts": zod.int().min(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -1772,6 +2174,17 @@ export const reviewSessionResponseExercisesItemRepsItemFaultsMax = 10;
 export const reviewSessionResponseExercisesItemRepsItemQualityMin = 0;
 export const reviewSessionResponseExercisesItemRepsItemQualityMax = 100;
 
+export const reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax = 60;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax = 10;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax = 50;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax = 120;
+
+export const reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin = 0;
+export const reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax = 1;
+
 export const reviewSessionResponseExercisesItemHoldsItemSetMax = 20;
 
 export const reviewSessionResponseExercisesItemHoldsItemFaultsItemMax = 60;
@@ -1780,6 +2193,21 @@ export const reviewSessionResponseExercisesItemHoldsItemFaultsMax = 10;
 
 export const reviewSessionResponseExercisesItemHoldsItemQualityMin = 0;
 export const reviewSessionResponseExercisesItemHoldsItemQualityMax = 100;
+
+export const reviewSessionResponseExercisesItemCaptureOneEngineVersionMax = 120;
+
+export const reviewSessionResponseExercisesItemCaptureOneAppBuildMax = 160;
+
+export const reviewSessionResponseExercisesItemCaptureOneTrackingLossesMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneTrackingLossesMax = 10000;
+
+export const reviewSessionResponseExercisesItemCaptureOneLostSecondsMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneLostSecondsMax = 7200;
+
+export const reviewSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300;
+
+export const reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMax = 500;
 
 
 
@@ -1817,11 +2245,11 @@ export const ReviewSessionResponse = zod.object({
   "hi": zod.string()
 }).describe('The same words in English and Hindi.'),
   "region": zod.enum(['neck', 'shoulder', 'elbow', 'spine', 'hip', 'knee', 'ankle', 'balance', 'core']),
-  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped']),
+  "position": zod.enum(['standing', 'seated', 'supine', 'prone', 'quadruped', 'side-lying']),
   "view": zod.enum(['front', 'side']).describe('How the person stands to the camera.'),
   "kind": zod.enum(['reps', 'hold', 'timed-balance']),
   "laterality": zod.enum(['bilateral', 'unilateral', 'alternating']),
-  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed']).describe('How far the camera\'s counting is proven for this exercise.'),
+  "calibration": zod.enum(['draft', 'lab-tested', 'clinician-reviewed', 'no-camera']).describe('How far the camera\'s counting is proven for this exercise. no-camera = shown by video, counted by tapping.'),
   "videoStatus": zod.enum(['none', 'draft', 'approved']),
   "hidden": zod.boolean().describe('Hidden in this clinic, so it can\'t be added to new plans.')
 }),
@@ -1834,7 +2262,16 @@ export const ReviewSessionResponse = zod.object({
   "side": zod.enum(['both', 'left', 'right']),
   "rest": zod.number().nullable().describe('Camera value at the start position.'),
   "goal": zod.number().nullable().describe('Camera value for the full target range.'),
-  "unit": zod.string()
+  "unit": zod.string(),
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullish().describe('R2: engine that counted; absent on sessions saved before 12 Dec 2026.'),
+  "engineVersion": zod.string().nullish(),
+  "rangeLevel": zod.union([zod.literal('reduced'),zod.literal('standard'),zod.literal('advanced'),zod.literal(null)]).nullish(),
+  "rangeApplied": zod.boolean().nullish().describe('R5: whether that engine applied the range level to goal.'),
+  "tolerance": zod.number().nullish().describe('R2: a rep is target reached at tolerance x the movement to goal (0.85).'),
+  "source": zod.union([zod.literal('engine-built-in'),zod.literal(null)]).nullish().describe('R2/R8: where goal came from; absent = unknown (recorded before the fix).'),
+  "goalReason": zod.string().nullish().describe('R6: why goal is null.'),
+  "holdMs": zod.int().nullish().describe('R3 (clarified): hold the counting engine requires at the target, ms.'),
+  "formBlocksCount": zod.boolean().nullish().describe('R3 (clarified): whether a form fault stops a rep counting in that engine.')
 }),
   "setsDone": zod.int(),
   "repsFull": zod.int(),
@@ -1844,7 +2281,7 @@ export const ReviewSessionResponse = zod.object({
   "previousBest": zod.number().nullable().describe('Best in the patient\'s previous session with this exercise.'),
   "quality": zod.int().nullable(),
   "feeling": zod.union([zod.enum(['easy', 'ok', 'hard', 'painful']),zod.null()]),
-  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')),
+  "feedbackTags": zod.array(zod.enum(['unclear', 'not-counted', 'not-seen', 'hurt', 'too-easy', 'too-hard', 'held-support']).describe('Quick feedback: didn\'t understand the exercise, the app didn\'t count properly, the camera couldn\'t see me, it hurt, too easy, too hard.')),
   "feedbackNote": zod.string().nullable(),
   "reps": zod.array(zod.object({
   "set": zod.int().min(1).max(reviewSessionResponseExercisesItemRepsItemSetMax),
@@ -1854,9 +2291,98 @@ export const ReviewSessionResponse = zod.object({
   "peak": zod.number(),
   "progress": zod.number(),
   "full": zod.boolean(),
+  "reached": zod.boolean().optional().describe('R3 (clarified): the movement reached the counting engine\'s completion tolerance x target (its own comparison, unrounded). Absent before 12 Dec 2026.'),
   "heldMs": zod.number(),
   "faults": zod.array(zod.string().max(reviewSessionResponseExercisesItemRepsItemFaultsItemMax)).max(reviewSessionResponseExercisesItemRepsItemFaultsMax),
-  "quality": zod.int().min(reviewSessionResponseExercisesItemRepsItemQualityMin).max(reviewSessionResponseExercisesItemRepsItemQualityMax)
+  "quality": zod.int().min(reviewSessionResponseExercisesItemRepsItemQualityMin).max(reviewSessionResponseExercisesItemRepsItemQualityMax),
+  "analysis": zod.object({
+  "v": zod.literal(1).describe('Format version.'),
+  "movementDepth": zod.enum(['full', 'partial']).describe('Range (and required hold) reached, ignoring form.'),
+  "depth": zod.number().describe('Fraction of the target range reached.'),
+  "counted": zod.boolean().describe('Whether the app counted the rep (same as `full`).'),
+  "formUnassessed": zod.array(zod.string().max(reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedItemMax)).max(reviewSessionResponseExercisesItemRepsItemAnalysisFormUnassessedMax),
+  "phases": zod.object({
+  "outMs": zod.number(),
+  "peakMs": zod.number(),
+  "returnMs": zod.number()
+}).nullable().describe('Null when timing was not assessed (Phase 4, low confidence).'),
+  "trajectory": zod.array(zod.number()).max(reviewSessionResponseExercisesItemRepsItemAnalysisTrajectoryMax),
+  "durationMs": zod.number().nullish().describe('Phase 4 (optional): rep duration; null when timing was not assessed.'),
+  "speed": zod.object({
+  "out": zod.number().nullable(),
+  "return": zod.number().nullable()
+}).optional().describe('Phase 4 (optional): mean speed going out and coming back, metric units per second.'),
+  "muscle": zod.object({
+  "concentricMs": zod.number(),
+  "eccentricMs": zod.number()
+}).nullish().describe('Phase 4 (optional): concentric and eccentric time, only for exercises whose direction under gravity is unambiguous.'),
+  "hold": zod.object({
+  "peakMs": zod.number().nullable(),
+  "heldMs": zod.number()
+}).optional(),
+  "assessed": zod.object({
+  "range": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "speed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "timing": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']),
+  "symmetry": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary']).optional()
+}).optional().describe('Phase 4 (optional): per measurement, ok or why it was not assessed.'),
+  "turnDeg": zod.number().nullish().describe('Phase 4 (optional): median body turn during the rep, degrees.'),
+  "reliability": zod.object({
+  "quantity": zod.enum(['relative-range']),
+  "angleSource": zod.enum(['estimated-3d', 'image-2d', 'other']),
+  "plane": zod.enum(['sagittal', 'frontal', 'transverse', 'unknown']),
+  "view": zod.union([zod.literal('front'),zod.literal('diagonal'),zod.literal('side'),zod.literal(null)]).nullable(),
+  "observability": zod.enum(['image-plane', 'partly-depth', 'depth', 'unknown']),
+  "supported": zod.boolean(),
+  "reason": zod.string().max(reviewSessionResponseExercisesItemRepsItemAnalysisReliabilityReasonMax).optional(),
+  "evidence": zod.enum(['measured-view-bias', 'geometric-rule-only']),
+  "clinicallyValidated": zod.literal(false)
+}).optional().describe('Final camera sprint (optional): what the rep\'s measurements are and how far the camera view supports them. Describes; never corrects. Never clinically validated.'),
+  "cycle": zod.object({
+  "start": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): within this movement cycle, from where it started to its peak (works for continuous reps).'),
+  "session": zod.object({
+  "reference": zod.number().nullable(),
+  "excursion": zod.number().nullable(),
+  "assessed": zod.enum(['ok', 'low-confidence', 'no-rest', 'side-view', 'side-not-seen', 'no-cycle-start', 'gap', 'no-reference', 'no-stationary'])
+}).optional().describe('Phase 4 step 2 (optional): from the session reference posture (first still moment at rest) to the rep\'s peak.'),
+  "symmetry": zod.object({
+  "left": zod.number(),
+  "right": zod.number(),
+  "diff": zod.number(),
+  "rel": zod.number(),
+  "within": zod.boolean()
+}).nullish().describe('Phase 4 (optional): each side\'s excursion; within = inside the measurement uncertainty. Engineering value.'),
+  "formChecks": zod.record(zod.string(), zod.enum(['fault', 'ok', 'not-assessed'])).optional().describe('Phase 4 (optional): every existing form rule of the exercise: fault, ok or not-assessed.'),
+  "rom": zod.object({
+  "rest": zod.number().nullable().describe('The person\'s own resting value before the rep (metric units).'),
+  "excursion": zod.number().nullable().describe('Distance from that resting value to the rep\'s peak (metric units).'),
+  "ofSessionBest": zod.number().nullable()
+}),
+  "confidence": zod.object({
+  "seen": zod.number().min(reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMin).max(reviewSessionResponseExercisesItemRepsItemAnalysisConfidenceSeenMax),
+  "fps": zod.number(),
+  "maxGapMs": zod.number(),
+  "level": zod.enum(['ok', 'low'])
+}),
+  "sides": zod.object({
+  "left": zod.number().nullable(),
+  "right": zod.number().nullable()
+}).optional(),
+  "sideCheck": zod.object({
+  "moved": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "mismatch": zod.boolean(),
+  "ambiguous": zod.boolean().optional().describe('Phase 4 (optional): both sides moved within the measurement uncertainty; no side named.'),
+  "sameAsPrevious": zod.boolean().optional()
+}).optional()
+}).optional().describe('Optional (experimental engine only; absent in older sessions). Engineering measurements of the movement, kept apart from the count. Not clinically validated: not to be shown or used as clinical findings.'),
+  "classification": zod.enum(['completed', 'completed-deviation', 'partial', 'uncertain']).optional().describe('Camera remediation FIX-09 (optional, experimental engine): counting is separate from form.'),
+  "observations": zod.object({
+  "support": zod.enum(['not-seen', 'possible', 'unknown']).optional(),
+  "source": zod.enum(['direct', 'proxy']).optional()
+}).optional().describe('Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements (support = possible use of a wall, door or chair from hand position).')
 })),
   "holds": zod.array(zod.object({
   "set": zod.int().min(1).max(reviewSessionResponseExercisesItemHoldsItemSetMax),
@@ -1881,7 +2407,16 @@ export const ReviewSessionResponse = zod.object({
   "visibleRatio": zod.number().nullable(),
   "videoOnPhone": zod.boolean(),
   "hasTrack": zod.boolean(),
-  "durationSeconds": zod.int()
+  "durationSeconds": zod.int(),
+  "capture": zod.union([zod.object({
+  "engine": zod.union([zod.literal('original'),zod.literal('experimental'),zod.literal(null)]).nullable().describe('Motion engine that counted; null in manual mode.'),
+  "engineVersion": zod.string().max(reviewSessionResponseExercisesItemCaptureOneEngineVersionMax).nullable(),
+  "appBuild": zod.string().max(reviewSessionResponseExercisesItemCaptureOneAppBuildMax),
+  "trackingLosses": zod.int().min(reviewSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(reviewSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
+  "lostSeconds": zod.number().min(reviewSessionResponseExercisesItemCaptureOneLostSecondsMin).max(reviewSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
+  "cameraFallback": zod.string().max(reviewSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
+  "uncertainAttempts": zod.int().min(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -2562,5 +3097,288 @@ export const ListActivityResponse = zod.object({
 }),zod.null()]),
   "sessionId": zod.uuid().nullable(),
   "appointmentId": zod.uuid().nullable()
+}))
+})
+
+
+/**
+ * @summary Whether the care assistant is on, which model provider is configured, and how much approved knowledge exists.
+ */
+export const GetAiStatusResponse = zod.object({
+  "enabled": zod.boolean().describe('Always true when reachable; the route 503s when the feature is off.'),
+  "provider": zod.enum(['mock', 'openai', 'anthropic', 'none']),
+  "providerConfigured": zod.boolean(),
+  "language": zod.string().describe('Emergency region'),
+  "knowledge": zod.object({
+  "total": zod.int(),
+  "approved": zod.int().describe('Only approved documents can be cited to patients.')
+})
+})
+
+
+/**
+ * @summary The patient's own conversations with the assistant, newest first.
+ */
+export const ListAiConversationsResponse = zod.object({
+  "conversations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.enum(['chat', 'flareup']),
+  "title": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary Start a conversation (a plain chat thread, or a flare-up workflow).
+ */
+export const createAiConversationBodyTitleMax = 80;
+
+
+
+export const CreateAiConversationBody = zod.object({
+  "kind": zod.enum(['chat', 'flareup']),
+  "title": zod.string().max(createAiConversationBodyTitleMax).optional()
+})
+
+export const CreateAiConversationResponse = zod.object({
+  "conversationId": zod.uuid()
+})
+
+
+/**
+ * @summary Every message in one conversation (the patient's own; staff for their patients).
+ */
+export const GetAiConversationParams = zod.object({
+  "conversationId": zod.uuid()
+})
+
+export const GetAiConversationResponse = zod.object({
+  "messages": zod.array(zod.object({
+  "id": zod.uuid(),
+  "role": zod.enum(['user', 'assistant']),
+  "content": zod.string(),
+  "sources": zod.array(zod.object({
+  "documentId": zod.uuid(),
+  "title": zod.string(),
+  "source": zod.string().describe('kynex, nice, apta...'),
+  "url": zod.string().nullable(),
+  "evidenceQuality": zod.enum(['high', 'moderate', 'low', 'expert-consensus', 'kynex-authored'])
+})),
+  "provider": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary Delete a conversation. The patient may only delete their own.
+ */
+export const DeleteAiConversationParams = zod.object({
+  "conversationId": zod.uuid()
+})
+
+export const DeleteAiConversationResponse = zod.object({
+  "deleted": zod.boolean(),
+  "count": zod.int().optional().describe('How many rows were erased')
+})
+
+
+/**
+ * @summary Send one patient message through the safety triage, context, model and audit. Returns the assistant reply and the safety decision.
+ */
+export const SendAiMessageParams = zod.object({
+  "conversationId": zod.uuid()
+})
+
+export const sendAiMessageBodyTextMax = 4000;
+
+
+
+export const SendAiMessageBody = zod.object({
+  "text": zod.string().min(1).max(sendAiMessageBodyTextMax)
+})
+
+export const SendAiMessageResponse = zod.object({
+  "messageId": zod.uuid(),
+  "conversationId": zod.uuid(),
+  "reply": zod.string(),
+  "provider": zod.string().describe('mock, openai, anthropic or rules (fixed safety reply).'),
+  "model": zod.string(),
+  "safety": zod.object({
+  "route": zod.enum(['standard', 'urgent', 'emergency', 'blocked']).describe('Chosen by the deterministic triage'),
+  "flags": zod.array(zod.string()).describe('Rule ids that matched'),
+  "escalationId": zod.uuid().nullish(),
+  "escalationDelivered": zod.boolean().optional().describe('True only when the clinician feed accepted the write.')
+}),
+  "sources": zod.array(zod.object({
+  "documentId": zod.uuid(),
+  "title": zod.string(),
+  "source": zod.string().describe('kynex, nice, apta...'),
+  "url": zod.string().nullable(),
+  "evidenceQuality": zod.enum(['high', 'moderate', 'low', 'expert-consensus', 'kynex-authored'])
+})),
+  "degraded": zod.union([zod.literal('fixed-safety-reply'),zod.literal('provider-unavailable'),zod.literal(null)]).nullish().describe('Set when the model was not used.')
+})
+
+
+/**
+ * @summary The flare-up workflow: the patient describes a pain flare-up, the assistant gathers details, shares an approved resource and raises a summary for the care team.
+ */
+export const createAiFlareupBodyTextMax = 4000;
+
+
+
+export const CreateAiFlareupBody = zod.object({
+  "text": zod.string().min(1).max(createAiFlareupBodyTextMax).describe('What happened')
+})
+
+export const CreateAiFlareupResponse = zod.object({
+  "conversationId": zod.uuid(),
+  "reply": zod.string(),
+  "safety": zod.object({
+  "route": zod.enum(['standard', 'urgent', 'emergency', 'blocked']).describe('Chosen by the deterministic triage'),
+  "flags": zod.array(zod.string()).describe('Rule ids that matched'),
+  "escalationId": zod.uuid().nullish(),
+  "escalationDelivered": zod.boolean().optional().describe('True only when the clinician feed accepted the write.')
+}),
+  "sources": zod.array(zod.object({
+  "documentId": zod.uuid(),
+  "title": zod.string(),
+  "source": zod.string().describe('kynex, nice, apta...'),
+  "url": zod.string().nullable(),
+  "evidenceQuality": zod.enum(['high', 'moderate', 'low', 'expert-consensus', 'kynex-authored'])
+})),
+  "degraded": zod.union([zod.literal('fixed-safety-reply'),zod.literal('provider-unavailable'),zod.literal(null)]).nullish()
+})
+
+
+/**
+ * @summary Everything the assistant remembers about the patient, each row with its source and verification status.
+ */
+export const ListAiMemoriesResponse = zod.object({
+  "memories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "layer": zod.enum(['working', 'episodic', 'knowledge', 'preference', 'clinical', 'timeline']),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "verification": zod.enum(['patient-stated', 'observed', 'clinician-confirmed', 'derived']),
+  "source": zod.enum(['patient-message', 'session', 'symptom-report', 'plan', 'clinician-note', 'activity', 'derived', 'system']),
+  "occurredAt": zod.iso.datetime({"offset":true}),
+  "recordedAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary Erase everything the assistant remembers about the patient (the patient's own request only).
+ */
+export const DeleteAiMemoriesResponse = zod.object({
+  "deleted": zod.boolean(),
+  "count": zod.int().optional().describe('How many rows were erased')
+})
+
+
+/**
+ * @summary The patient's recovery summary in plain language, plus the timeline of recorded events.
+ */
+export const GetAiRecoveryQueryParams = zod.object({
+  "lang": zod.string().optional().describe('hi for Hindi, anything else for English.')
+})
+
+export const GetAiRecoveryResponse = zod.object({
+  "summary": zod.string().describe('Plain-language summary from recorded numbers; empty when no model is configured.'),
+  "events": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "verification": zod.enum(['patient-stated', 'observed', 'clinician-confirmed', 'derived']),
+  "source": zod.string(),
+  "at": zod.iso.date()
+}))
+})
+
+
+/**
+ * @summary Safety escalations raised for this clinic, newest first, with honest delivery status.
+ */
+export const ListAiEscalationsResponse = zod.object({
+  "escalations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "patientId": zod.uuid(),
+  "trigger": zod.enum(['emergency', 'red-flag', 'severe-distress', 'flare-up', 'unsafe-request', 'sustained-disengagement']),
+  "severity": zod.enum(['emergency', 'urgent', 'soon', 'info']),
+  "summary": zod.string(),
+  "status": zod.enum(['created', 'delivered', 'failed', 'acknowledged']).describe('Honest: delivered only when the clinician feed accepted the write.'),
+  "error": zod.string().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "acknowledgedAt": zod.iso.datetime({"offset":true}).nullable()
+}))
+})
+
+
+/**
+ * @summary A clinician marks an escalation as read.
+ */
+export const AcknowledgeAiEscalationParams = zod.object({
+  "escalationId": zod.uuid()
+})
+
+export const AcknowledgeAiEscalationResponse = zod.object({
+  "acknowledged": zod.boolean()
+})
+
+
+/**
+ * @summary The assistant's briefing about one patient for their physiotherapist: recorded facts, patient-stated claims and open escalations kept separate.
+ */
+export const GetAiPatientSummaryParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const GetAiPatientSummaryResponse = zod.object({
+  "patientId": zod.uuid(),
+  "generatedAt": zod.iso.datetime({"offset":true}),
+  "adherencePercent": zod.int().nullable(),
+  "painTrend": zod.object({
+  "direction": zod.enum(['improving', 'worsening', 'mixed', 'steady', 'unknown']),
+  "points": zod.int(),
+  "first": zod.number().nullable(),
+  "last": zod.number().nullable()
+}),
+  "lastSession": zod.union([zod.object({
+  "day": zod.string(),
+  "status": zod.string(),
+  "painBefore": zod.int().nullable(),
+  "painAfter": zod.int().nullable()
+}),zod.null()]),
+  "openConcerns": zod.array(zod.string()),
+  "recentEscalations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "trigger": zod.string(),
+  "severity": zod.string(),
+  "summary": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "prose": zod.string().describe('The briefing prose; empty when no model is configured (the facts above still stand alone).')
+})
+
+
+/**
+ * @summary One patient's conversations, for the clinician's read-only view.
+ */
+export const ListAiPatientConversationsParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const ListAiPatientConversationsResponse = zod.object({
+  "conversations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.enum(['chat', 'flareup']),
+  "title": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true})
 }))
 })

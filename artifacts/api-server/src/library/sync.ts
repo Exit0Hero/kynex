@@ -1,11 +1,11 @@
 import { getDb, schema, type ExerciseContent } from "@kynex/db";
-import { EXERCISES, type ExerciseDefinition } from "@kynex/motion";
+import { EXERCISES, VIDEO_EXERCISES, type ExerciseDefinition, type VideoExercise } from "@kynex/motion";
 import { sql } from "drizzle-orm";
 
 const { exercises } = schema;
 
 /** The words and facts of an exercise as stored in the library. */
-export function contentOf(def: ExerciseDefinition): ExerciseContent {
+export function contentOf(def: ExerciseDefinition | VideoExercise): ExerciseContent {
   return {
     name: def.name,
     summary: def.summary,
@@ -18,14 +18,14 @@ export function contentOf(def: ExerciseDefinition): ExerciseContent {
 }
 
 /**
- * Copies every camera-engine exercise into the library. New exercises are added;
+ * Copies every camera-engine exercise, and the exercises shown by video, into the library. New exercises are added;
  * existing rows get the engine's latest wording and calibration status. Rows are
  * never deleted, so later plans keep working if an exercise leaves the engine.
  * Until M7 adds editing, the engine is the only source of exercise wording.
  */
 export async function syncExerciseLibrary(): Promise<number> {
   const { db } = await getDb();
-  const rows = EXERCISES.map((def) => ({
+  const rows = [...EXERCISES, ...VIDEO_EXERCISES].map((def) => ({
     slug: def.id,
     region: def.region,
     position: def.position,
@@ -34,6 +34,8 @@ export async function syncExerciseLibrary(): Promise<number> {
     laterality: def.laterality,
     content: contentOf(def),
     calibration: def.calibration,
+    // A video no physio has approved yet shows as a draft.
+    videoStatus: def.calibration === "no-camera" ? ("draft" as const) : ("none" as const),
   }));
   await db
     .insert(exercises)

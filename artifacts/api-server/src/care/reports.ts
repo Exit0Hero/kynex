@@ -120,6 +120,7 @@ export async function sessionReport(sessionId: string, clinicId: string) {
       videoOnPhone: r.videoOnPhone,
       hasTrack: track !== null,
       durationSeconds: r.durationSeconds,
+      capture: r.capture ?? null,
     });
   }
 

@@ -1,0 +1,1206 @@
+{
+ "family": "kalman",
+ "sequences": 192,
+ "best": {
+  "name": "kf q8 r0.04 g4",
+  "params": {
+   "q": 8,
+   "r": 0.04,
+   "gate": 4
+  },
+  "J": 13.061536104950083,
+  "agg": {
+   "sequences": 192,
+   "precision": 0.9991863303498779,
+   "precisionCI": [
+    0.9954054394236269,
+    0.9998563528861508
+   ],
+   "recall": 0.9475308641975309,
+   "recallCI": [
+    0.93401495493655,
+    0.9584015717669065
+   ],
+   "falsePositives": 1,
+   "missed": 68,
+   "labelled": 1296,
+   "fullAcc": 1,
+   "partialAcc": 1,
+   "partialAccCI": [
+    0.988101097998357,
+    0.9999999999999999
+   ],
+   "sideErrorRate": 0,
+   "peakAbsMedian": 2.8951554706384215,
+   "peakAbsP95": 7.619602872512315,
+   "peakBias": 0.37153829582725484,
+   "peakBiasCI": [
+    -0.33147804511890255,
+    0.6892717001078409
+   ],
+   "lagMedianMs": 5,
+   "lagP95Ms": 15,
+   "stillMetricSd": 1.9979868588687386,
+   "stillMetricSdCI": [
+    1.9544357367299556,
+    2.042485972941994
+   ],
+   "stillLandmarkPct": 0.7668869010847486,
+   "interruptions": 0
+  }
+ },
+ "all": [
+  {
+   "name": "kf q8 r0.04 g4",
+   "params": {
+    "q": 8,
+    "r": 0.04,
+    "gate": 4
+   },
+   "J": 13.061536104950083,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991863303498779,
+    "precisionCI": [
+     0.9954054394236269,
+     0.9998563528861508
+    ],
+    "recall": 0.9475308641975309,
+    "recallCI": [
+     0.93401495493655,
+     0.9584015717669065
+    ],
+    "falsePositives": 1,
+    "missed": 68,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.988101097998357,
+     0.9999999999999999
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.8951554706384215,
+    "peakAbsP95": 7.619602872512315,
+    "peakBias": 0.37153829582725484,
+    "peakBiasCI": [
+     -0.33147804511890255,
+     0.6892717001078409
+    ],
+    "lagMedianMs": 5,
+    "lagP95Ms": 15,
+    "stillMetricSd": 1.9979868588687386,
+    "stillMetricSdCI": [
+     1.9544357367299556,
+     2.042485972941994
+    ],
+    "stillLandmarkPct": 0.7668869010847486,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q8 r0.015 g4",
+   "params": {
+    "q": 8,
+    "r": 0.015,
+    "gate": 4
+   },
+   "J": 13.579171631628087,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991850040749797,
+    "precisionCI": [
+     0.9953979744551663,
+     0.9998561187189415
+    ],
+    "recall": 0.9459876543209876,
+    "recallCI": [
+     0.9323108201235961,
+     0.9570284082119174
+    ],
+    "falsePositives": 1,
+    "missed": 70,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 0.9968454258675079,
+    "partialAccCI": [
+     0.9823503935458405,
+     0.9994429229985241
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.6227308082387566,
+    "peakAbsP95": 7.950922776912634,
+    "peakBias": -0.20690059648067008,
+    "peakBiasCI": [
+     -0.857617966543726,
+     0.1033972825189297
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.309457632810615,
+    "stillMetricSdCI": [
+     2.258808293450984,
+     2.3613157360011017
+    ],
+    "stillLandmarkPct": 0.832908168196453,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q30 r0.015 g4",
+   "params": {
+    "q": 30,
+    "r": 0.015,
+    "gate": 4
+   },
+   "J": 13.605053362580557,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991869918699187,
+    "precisionCI": [
+     0.9954091628334982,
+     0.999856469684157
+    ],
+    "recall": 0.9483024691358025,
+    "recallCI": [
+     0.9348680876621555,
+     0.9590870882252726
+    ],
+    "falsePositives": 1,
+    "missed": 67,
+    "labelled": 1296,
+    "fullAcc": 0.998898678414097,
+    "partialAcc": 0.9937694704049844,
+    "partialAccCI": [
+     0.9775709607096942,
+     0.9982896978764949
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.722123527117418,
+    "peakAbsP95": 8.1389609777749,
+    "peakBias": -0.4356955413230755,
+    "peakBiasCI": [
+     -1.074092661232153,
+     -0.12587254486213156
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.356109062906921,
+    "stillMetricSdCI": [
+     2.3108348725966814,
+     2.407728873599166
+    ],
+    "stillLandmarkPct": 0.8733585010447488,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q2 r0.015 g0",
+   "params": {
+    "q": 2,
+    "r": 0.015,
+    "gate": 0
+   },
+   "J": 13.750923107958366,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991836734693877,
+    "precisionCI": [
+     0.9953904851899652,
+     0.9998558837870276
+    ],
+    "recall": 0.9444444444444444,
+    "recallCI": [
+     0.930609432500399,
+     0.9556524974671715
+    ],
+    "falsePositives": 1,
+    "missed": 72,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 1,
+    "partialAccCI": [
+     0.98798949049716,
+     1
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 3.1841312288796004,
+    "peakAbsP95": 8.492094675021528,
+    "peakBias": 0.47551391960244427,
+    "peakBiasCI": [
+     -0.33002838756353003,
+     0.7752701584771252
+    ],
+    "lagMedianMs": 5,
+    "lagP95Ms": 20,
+    "stillMetricSd": 2.0379243405995626,
+    "stillMetricSdCI": [
+     1.970483661190157,
+     2.1048926028638966
+    ],
+    "stillLandmarkPct": 0.7292448040829238,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q8 r0.04 g0",
+   "params": {
+    "q": 8,
+    "r": 0.04,
+    "gate": 0
+   },
+   "J": 13.817483313439526,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991843393148451,
+    "precisionCI": [
+     0.9953942328670659,
+     0.9998560013488064
+    ],
+    "recall": 0.9452160493827161,
+    "recallCI": [
+     0.9314597896941057,
+     0.9563407894574365
+    ],
+    "falsePositives": 1,
+    "missed": 71,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 0.9968454258675079,
+    "partialAccCI": [
+     0.9823503935458405,
+     0.9994429229985241
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.9453750696117993,
+    "peakAbsP95": 8.40759807551696,
+    "peakBias": 0.27336558754783025,
+    "peakBiasCI": [
+     -0.4756317049991351,
+     0.5858032858557751
+    ],
+    "lagMedianMs": 5,
+    "lagP95Ms": 15,
+    "stillMetricSd": 2.1576729094458593,
+    "stillMetricSdCI": [
+     2.0863512204011543,
+     2.230719658048947
+    ],
+    "stillLandmarkPct": 0.7668509334447559,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q2 r0.04 g0",
+   "params": {
+    "q": 2,
+    "r": 0.04,
+    "gate": 0
+   },
+   "J": 14.299852564653452,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968891076229524,
+     0.9999999999999999
+    ],
+    "recall": 0.9498456790123457,
+    "recallCI": [
+     0.936576558529288,
+     0.960455915726083
+    ],
+    "falsePositives": 0,
+    "missed": 65,
+    "labelled": 1296,
+    "fullAcc": 0.9977973568281938,
+    "partialAcc": 0.9969040247678018,
+    "partialAccCI": [
+     0.9826742710358436,
+     0.999453275141162
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 3.9978735667504566,
+    "peakAbsP95": 8.609992904794218,
+    "peakBias": 0.35749422197437075,
+    "peakBiasCI": [
+     -0.658642264523832,
+     0.669786444016802
+    ],
+    "lagMedianMs": 25,
+    "lagP95Ms": 50,
+    "stillMetricSd": 1.7294238170470997,
+    "stillMetricSdCI": [
+     1.6767282655087532,
+     1.782278136928742
+    ],
+    "stillLandmarkPct": 0.6554816261451556,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q2 r0.005 g0",
+   "params": {
+    "q": 2,
+    "r": 0.005,
+    "gate": 0
+   },
+   "J": 14.315692704394323,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983633387888707,
+    "precisionCI": [
+     0.9940521494030241,
+     0.9995510536666028
+    ],
+    "recall": 0.941358024691358,
+    "recallCI": [
+     0.9272144827278334,
+     0.9528928505038513
+    ],
+    "falsePositives": 2,
+    "missed": 76,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 0.9936102236421726,
+    "partialAccCI": [
+     0.9770052187030688,
+     0.9982459403182834
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.7021588567408514,
+    "peakAbsP95": 7.910550658292864,
+    "peakBias": -0.08023155615357638,
+    "peakBiasCI": [
+     -0.7896456503451842,
+     0.221951748142648
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.32849310354114,
+    "stillMetricSdCI": [
+     2.2482547864335802,
+     2.413100258810448
+    ],
+    "stillLandmarkPct": 0.8174653780509337,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q8 r0.015 g0",
+   "params": {
+    "q": 8,
+    "r": 0.015,
+    "gate": 0
+   },
+   "J": 14.50471427452385,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983619983619983,
+    "precisionCI": [
+     0.9940472946336328,
+     0.9995506858850393
+    ],
+    "recall": 0.9405864197530864,
+    "recallCI": [
+     0.9263673052865808,
+     0.9522013787611323
+    ],
+    "falsePositives": 2,
+    "missed": 77,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 0.9935897435897436,
+    "partialAccCI": [
+     0.9769324879057316,
+     0.9982403126852032
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.670932216696542,
+    "peakAbsP95": 8.116785139885373,
+    "peakBias": -0.20303776618389824,
+    "peakBiasCI": [
+     -0.9067573586635336,
+     0.10324277241720888
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.385126049644491,
+    "stillMetricSdCI": [
+     2.3012714370055387,
+     2.473668287723711
+    ],
+    "stillLandmarkPct": 0.8328758024910967,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q30 r0.04 g0",
+   "params": {
+    "q": 30,
+    "r": 0.04,
+    "gate": 0
+   },
+   "J": 14.53808304632515,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983633387888707,
+    "precisionCI": [
+     0.9940521494030241,
+     0.9995510536666028
+    ],
+    "recall": 0.941358024691358,
+    "recallCI": [
+     0.9272144827278334,
+     0.9528928505038513
+    ],
+    "falsePositives": 2,
+    "missed": 76,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 0.9936102236421726,
+    "partialAccCI": [
+     0.9770052187030688,
+     0.9982459403182834
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.675077332969096,
+    "peakAbsP95": 8.223160545301726,
+    "peakBias": -0.30426890569443754,
+    "peakBiasCI": [
+     -0.995261364934649,
+     -0.004121041112645656
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.443824389879961,
+    "stillMetricSdCI": [
+     2.3552836013637206,
+     2.5370242027242296
+    ],
+    "stillLandmarkPct": 0.8475257333229367,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q30 r0.04 g4",
+   "params": {
+    "q": 30,
+    "r": 0.04,
+    "gate": 4
+   },
+   "J": 14.899239479162468,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991863303498779,
+    "precisionCI": [
+     0.9954054394236269,
+     0.9998563528861508
+    ],
+    "recall": 0.9475308641975309,
+    "recallCI": [
+     0.93401495493655,
+     0.9584015717669065
+    ],
+    "falsePositives": 1,
+    "missed": 68,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 0.9686520376175548,
+    "partialAccCI": [
+     0.943266249724071,
+     0.9828849361740754
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.646257238043219,
+    "peakAbsP95": 8.492358111262273,
+    "peakBias": -0.5015908420514517,
+    "peakBiasCI": [
+     -1.288697057278632,
+     -0.16827144800658297
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.5147697194149043,
+    "stillMetricSdCI": [
+     2.372233859823829,
+     2.6763403677464774
+    ],
+    "stillLandmarkPct": 0.8475257333229367,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q30 r0.015 g0",
+   "params": {
+    "q": 30,
+    "r": 0.015,
+    "gate": 0
+   },
+   "J": 14.913980624703072,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983673469387755,
+    "precisionCI": [
+     0.9940666663151219,
+     0.9995521534076155
+    ],
+    "recall": 0.9436728395061729,
+    "recallCI": [
+     0.929759735555374,
+     0.9549635452282252
+    ],
+    "falsePositives": 2,
+    "missed": 73,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9842271293375394,
+    "partialAccCI": [
+     0.9636144408573095,
+     0.9932444422510078
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.7553970365972305,
+    "peakAbsP95": 8.51531946744079,
+    "peakBias": -0.5043792620676264,
+    "peakBiasCI": [
+     -1.203248263418354,
+     -0.19321022505726196
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.5564493851846737,
+    "stillMetricSdCI": [
+     2.458453891338374,
+     2.6626630378057916
+    ],
+    "stillLandmarkPct": 0.8733585010447488,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q8 r0.005 g0",
+   "params": {
+    "q": 8,
+    "r": 0.005,
+    "gate": 0
+   },
+   "J": 14.938652285095783,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983660130718954,
+    "precisionCI": [
+     0.994061835224473,
+     0.9995517874264184
+    ],
+    "recall": 0.9429012345679012,
+    "recallCI": [
+     0.9289106863056514,
+     0.954273945293976
+    ],
+    "falsePositives": 2,
+    "missed": 74,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9841772151898734,
+    "partialAccCI": [
+     0.9635009949328667,
+     0.9932230053586871
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.7450992635619116,
+    "peakAbsP95": 8.48997649427394,
+    "peakBias": -0.4743803796444759,
+    "peakBiasCI": [
+     -1.171031339968779,
+     -0.16634740248667956
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.537722828444931,
+    "stillMetricSdCI": [
+     2.4421282509159017,
+     2.6407428472387555
+    ],
+    "stillLandmarkPct": 0.8691631618634056,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q100 r0.04 g0",
+   "params": {
+    "q": 100,
+    "r": 0.04,
+    "gate": 0
+   },
+   "J": 15.036617691292086,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983660130718954,
+    "precisionCI": [
+     0.994061835224473,
+     0.9995517874264184
+    ],
+    "recall": 0.9429012345679012,
+    "recallCI": [
+     0.9289106863056514,
+     0.954273945293976
+    ],
+    "falsePositives": 2,
+    "missed": 74,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9841772151898734,
+    "partialAccCI": [
+     0.9635009949328667,
+     0.9932230053586871
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.7717213761651323,
+    "peakAbsP95": 8.671696846253443,
+    "peakBias": -0.5211802870528661,
+    "peakBiasCI": [
+     -1.225533769159753,
+     -0.21236053151869408
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.5717880300822036,
+    "stillMetricSdCI": [
+     2.472824000567169,
+     2.679555834208402
+    ],
+    "stillLandmarkPct": 0.8768017675624522,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q100 r0.015 g4",
+   "params": {
+    "q": 100,
+    "r": 0.015,
+    "gate": 4
+   },
+   "J": 15.071526580499185,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991843393148451,
+    "precisionCI": [
+     0.9953942328670659,
+     0.9998560013488064
+    ],
+    "recall": 0.9452160493827161,
+    "recallCI": [
+     0.9314597896941057,
+     0.9563407894574365
+    ],
+    "falsePositives": 1,
+    "missed": 71,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9780564263322884,
+    "partialAccCI": [
+     0.9554054103112992,
+     0.9893307492169103
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.782464584553992,
+    "peakAbsP95": 8.503844350434747,
+    "peakBias": -0.5937892764988799,
+    "peakBiasCI": [
+     -1.3143766992060983,
+     -0.27705429365718665
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.6214990852031987,
+    "stillMetricSdCI": [
+     2.4830622610488464,
+     2.781849746895179
+    ],
+    "stillLandmarkPct": 0.8855687732757739,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q30 r0.005 g0",
+   "params": {
+    "q": 30,
+    "r": 0.005,
+    "gate": 0
+   },
+   "J": 15.326239385261587,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9975510204081632,
+    "precisionCI": [
+     0.9928244864180105,
+     0.9991667840504719
+    ],
+    "recall": 0.9429012345679012,
+    "recallCI": [
+     0.9289106863056514,
+     0.954273945293976
+    ],
+    "falsePositives": 3,
+    "missed": 74,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9810126582278481,
+    "partialAccCI": [
+     0.9592013078039494,
+     0.9912695944464831
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.756827494671178,
+    "peakAbsP95": 8.910515697320633,
+    "peakBias": -0.5583345573830174,
+    "peakBiasCI": [
+     -1.2691592118386583,
+     -0.244448173210632
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.6089302167250668,
+    "stillMetricSdCI": [
+     2.503859453425489,
+     2.7203986133319487
+    ],
+    "stillLandmarkPct": 0.8849985188246321,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q100 r0.015 g0",
+   "params": {
+    "q": 100,
+    "r": 0.015,
+    "gate": 0
+   },
+   "J": 15.429558257984775,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9975510204081632,
+    "precisionCI": [
+     0.9928244864180105,
+     0.9991667840504719
+    ],
+    "recall": 0.9429012345679012,
+    "recallCI": [
+     0.9289106863056514,
+     0.954273945293976
+    ],
+    "falsePositives": 3,
+    "missed": 74,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9778481012658228,
+    "partialAccCI": [
+     0.9549887280175914,
+     0.9892290761917198
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.772397978487305,
+    "peakAbsP95": 8.931887585831523,
+    "peakBias": -0.560594289426797,
+    "peakBiasCI": [
+     -1.2727462162688128,
+     -0.24657934035650403
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.6115169245732477,
+    "stillMetricSdCI": [
+     2.5061283727962134,
+     2.7233552830059606
+    ],
+    "stillLandmarkPct": 0.8855687732757739,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q100 r0.005 g0",
+   "params": {
+    "q": 100,
+    "r": 0.005,
+    "gate": 0
+   },
+   "J": 15.548016982669191,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9975490196078431,
+    "precisionCI": [
+     0.99281864482097,
+     0.9991661030386904
+    ],
+    "recall": 0.9421296296296297,
+    "recallCI": [
+     0.928062272611482,
+     0.9535837098041742
+    ],
+    "falsePositives": 3,
+    "missed": 75,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9777777777777777,
+    "partialAccCI": [
+     0.9548480982591425,
+     0.989194753182149
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.7716936955094127,
+    "peakAbsP95": 8.920659913556918,
+    "peakBias": -0.5612673618659675,
+    "peakBiasCI": [
+     -1.2870501017459217,
+     -0.2513994867168826
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.625397620036337,
+    "stillMetricSdCI": [
+     2.517722423009124,
+     2.7385047083822474
+    ],
+    "stillLandmarkPct": 0.8886621782993994,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q2 r0.04 g4",
+   "params": {
+    "q": 2,
+    "r": 0.04,
+    "gate": 4
+   },
+   "J": 16.07508254821931,
+   "agg": {
+    "sequences": 192,
+    "precision": 1,
+    "precisionCI": [
+     0.9968764600887741,
+     1
+    ],
+    "recall": 0.9459876543209876,
+    "recallCI": [
+     0.9323108201235961,
+     0.9570284082119174
+    ],
+    "falsePositives": 0,
+    "missed": 70,
+    "labelled": 1296,
+    "fullAcc": 0.9966850828729282,
+    "partialAcc": 0.9657320872274143,
+    "partialAccCI": [
+     0.9396894923106791,
+     0.9807595200466412
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 4.180332831518783,
+    "peakAbsP95": 13.4784108496636,
+    "peakBias": 0.715729459858723,
+    "peakBiasCI": [
+     -0.28762686002032933,
+     1.2060690562022185
+    ],
+    "lagMedianMs": 25,
+    "lagP95Ms": 75,
+    "stillMetricSd": 1.6317349265500127,
+    "stillMetricSdCI": [
+     1.5877026937439003,
+     1.6772614961349919
+    ],
+    "stillLandmarkPct": 0.6891223692499443,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q100 r0.04 g4",
+   "params": {
+    "q": 100,
+    "r": 0.04,
+    "gate": 4
+   },
+   "J": 16.258558756260644,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9975510204081632,
+    "precisionCI": [
+     0.9928244864180105,
+     0.9991667840504719
+    ],
+    "recall": 0.9429012345679012,
+    "recallCI": [
+     0.9289106863056514,
+     0.954273945293976
+    ],
+    "falsePositives": 3,
+    "missed": 74,
+    "labelled": 1296,
+    "fullAcc": 0.9988962472406181,
+    "partialAcc": 0.9746835443037974,
+    "partialAccCI": [
+     0.95084759909868,
+     0.98711710706951
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.784786447757803,
+    "peakAbsP95": 9.632429730038536,
+    "peakBias": -0.7627511462980268,
+    "peakBiasCI": [
+     -1.5524160122269064,
+     -0.3742080822168054
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 2.8806192174282206,
+    "stillMetricSdCI": [
+     2.6190893347339173,
+     3.2018780779431237
+    ],
+    "stillLandmarkPct": 0.8768017675624522,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q2 r0.015 g4",
+   "params": {
+    "q": 2,
+    "r": 0.015,
+    "gate": 4
+   },
+   "J": 16.354783228208582,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9991836734693877,
+    "precisionCI": [
+     0.9953904851899652,
+     0.9998558837870276
+    ],
+    "recall": 0.9444444444444444,
+    "recallCI": [
+     0.930609432500399,
+     0.9556524974671715
+    ],
+    "falsePositives": 1,
+    "missed": 72,
+    "labelled": 1296,
+    "fullAcc": 1,
+    "partialAcc": 0.9779179810725552,
+    "partialAccCI": [
+     0.955128484557553,
+     0.9892631818327409
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 3.793197326182593,
+    "peakAbsP95": 16.905893017585864,
+    "peakBias": 1.4295277882230968,
+    "peakBiasCI": [
+     0.24929253183590158,
+     1.9720715178423347
+    ],
+    "lagMedianMs": 10,
+    "lagP95Ms": 60,
+    "stillMetricSd": 2.0890651631530215,
+    "stillMetricSdCI": [
+     2.033145755173632,
+     2.1478548654166563
+    ],
+    "stillLandmarkPct": 0.757751006764317,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q100 r0.005 g4",
+   "params": {
+    "q": 100,
+    "r": 0.005,
+    "gate": 4
+   },
+   "J": 17.986555917179533,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9983471074380166,
+    "precisionCI": [
+     0.9939933643725343,
+     0.999546600155846
+    ],
+    "recall": 0.9320987654320988,
+    "recallCI": [
+     0.917085854587412,
+     0.944557688436615
+    ],
+    "falsePositives": 2,
+    "missed": 88,
+    "labelled": 1296,
+    "fullAcc": 0.9988950276243094,
+    "partialAcc": 0.966996699669967,
+    "partialAccCI": [
+     0.9403241228529884,
+     0.981976276290534
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.878896415417337,
+    "peakAbsP95": 11.1373169766247,
+    "peakBias": -0.8766263644521811,
+    "peakBiasCI": [
+     -1.7393213815439625,
+     -0.5731304608929703
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 3.0567941640601384,
+    "stillMetricSdCI": [
+     2.9017581280265627,
+     3.23081721746448
+    ],
+    "stillLandmarkPct": 0.8892072798536469,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q30 r0.005 g4",
+   "params": {
+    "q": 30,
+    "r": 0.005,
+    "gate": 4
+   },
+   "J": 21.821638264668923,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9924749163879598,
+    "precisionCI": [
+     0.98576035276491,
+     0.9960360264820111
+    ],
+    "recall": 0.9158950617283951,
+    "recallCI": [
+     0.8995278074228799,
+     0.9298041027377462
+    ],
+    "falsePositives": 9,
+    "missed": 109,
+    "labelled": 1296,
+    "fullAcc": 0.9977949283351709,
+    "partialAcc": 0.9714285714285714,
+    "partialAccCI": [
+     0.9446439351056904,
+     0.9854527499962776
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.9606643416220777,
+    "peakAbsP95": 13.596656219862146,
+    "peakBias": -1.1722000689730956,
+    "peakBiasCI": [
+     -2.2225562198055453,
+     -0.9457876410550256
+    ],
+    "lagMedianMs": 0,
+    "lagP95Ms": 10,
+    "stillMetricSd": 3.723283037699067,
+    "stillMetricSdCI": [
+     3.569197856870869,
+     3.88309766253099
+    ],
+    "stillLandmarkPct": 0.9094885768672452,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q8 r0.005 g4",
+   "params": {
+    "q": 8,
+    "r": 0.005,
+    "gate": 4
+   },
+   "J": 24.022270176155462,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9941520467836257,
+    "precisionCI": [
+     0.9879781313902242,
+     0.9971644044963054
+    ],
+    "recall": 0.9182098765432098,
+    "recallCI": [
+     0.9020248742461382,
+     0.9319229834664021
+    ],
+    "falsePositives": 7,
+    "missed": 106,
+    "labelled": 1296,
+    "fullAcc": 0.9977949283351709,
+    "partialAcc": 0.9611307420494699,
+    "partialAccCI": [
+     0.9317505793067928,
+     0.9781597280034553
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 3.9619886670111413,
+    "peakAbsP95": 14.87624004906497,
+    "peakBias": -1.1661615644912067,
+    "peakBiasCI": [
+     -2.4311094100052464,
+     -0.9012605848767168
+    ],
+    "lagMedianMs": 5,
+    "lagP95Ms": 15,
+    "stillMetricSd": 4.257843567960962,
+    "stillMetricSdCI": [
+     4.158658916310681,
+     4.365453974896415
+    ],
+    "stillLandmarkPct": 1.023667431927984,
+    "interruptions": 0
+   }
+  },
+  {
+   "name": "kf q2 r0.005 g4",
+   "params": {
+    "q": 2,
+    "r": 0.005,
+    "gate": 4
+   },
+   "J": 28.050530104136826,
+   "agg": {
+    "sequences": 192,
+    "precision": 0.9933277731442869,
+    "precisionCI": [
+     0.9868892457155317,
+     0.9966152645964511
+    ],
+    "recall": 0.9189814814814815,
+    "recallCI": [
+     0.9028579993519937,
+     0.9326285075445181
+    ],
+    "falsePositives": 8,
+    "missed": 105,
+    "labelled": 1296,
+    "fullAcc": 0.9988901220865705,
+    "partialAcc": 0.9310344827586207,
+    "partialAccCI": [
+     0.895883768927007,
+     0.954915165136934
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 7.271501823571455,
+    "peakAbsP95": 19.283571232351505,
+    "peakBias": 0.5314254110442276,
+    "peakBiasCI": [
+     -1.4900631443232768,
+     1.0022089836339674
+    ],
+    "lagMedianMs": 10,
+    "lagP95Ms": 45,
+    "stillMetricSd": 4.257700535920314,
+    "stillMetricSdCI": [
+     4.145524225224654,
+     4.376976875243742
+    ],
+    "stillLandmarkPct": 1.0960239255280366,
+    "interruptions": 0
+   }
+  }
+ ]
+}

@@ -42,7 +42,7 @@ export const sessions = pgTable(
 
 export const FEELINGS = ["easy", "ok", "hard", "painful"] as const;
 /** Quick feedback reasons a patient can tap after an exercise. */
-export const FEEDBACK_TAGS = ["unclear", "not-counted", "not-seen", "hurt", "too-easy", "too-hard"] as const;
+export const FEEDBACK_TAGS = ["unclear", "not-counted", "not-seen", "hurt", "too-easy", "too-hard", "held-support"] as const;
 export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
 
 export type Feeling = (typeof FEELINGS)[number];
@@ -56,10 +56,62 @@ export interface SavedRep {
   peak: number;
   progress: number;
   full: boolean;
+  /** R3 clarified: reached the engine's tolerance x target (engine comparison, unrounded). Absent before 12 Dec 2026. */
+  reached?: boolean;
   heldMs: number;
   faults: string[];
   quality: number;
+  /**
+   * Phase 3 (optional; experimental engine only; absent in older sessions): engineering measurements of the movement
+   * (openapi.yaml RepAnalysis). Not clinically validated.
+   */
+  analysis?: SavedRepAnalysis;
+  /** Camera remediation FIX-09 (optional, experimental engine): counting is separate from form. */
+  classification?: "completed" | "completed-deviation" | "partial" | "uncertain";
+  /** Camera remediation FIX-11 / FIX-12 (optional): observations, not measurements. */
+  observations?: { support?: "not-seen" | "possible" | "unknown"; source?: "direct" | "proxy" };
 }
+
+export interface SavedRepAnalysis {
+  v: 1;
+  movementDepth: "full" | "partial";
+  depth: number;
+  counted: boolean;
+  formUnassessed: string[];
+  /** Null when timing was not assessed (Phase 4). */
+  phases: { outMs: number; peakMs: number; returnMs: number } | null;
+  trajectory: number[];
+  rom: { rest: number | null; excursion: number | null; ofSessionBest: number | null };
+  confidence: { seen: number; fps: number; maxGapMs: number; level: "ok" | "low" };
+  sides?: { left: number | null; right: number | null };
+  sideCheck?: { moved: "left" | "right" | null; mismatch: boolean; ambiguous?: boolean; sameAsPrevious?: boolean };
+  /** Phase 4 (optional; absent in sessions saved before 7 Dec 2026). Engineering values, not clinical findings. */
+  durationMs?: number | null;
+  speed?: { out: number | null; return: number | null };
+  muscle?: { concentricMs: number; eccentricMs: number } | null;
+  hold?: { peakMs: number | null; heldMs: number };
+  assessed?: { range: AssessedState; speed: AssessedState; timing: AssessedState; symmetry?: AssessedState };
+  turnDeg?: number | null;
+  /** Final camera sprint (optional): what the measurements are and how far the view supports them (never clinically validated). */
+  reliability?: {
+    quantity: "relative-range";
+    angleSource: "estimated-3d" | "image-2d" | "other";
+    plane: "sagittal" | "frontal" | "transverse" | "unknown";
+    view: "front" | "diagonal" | "side" | null;
+    observability: "image-plane" | "partly-depth" | "depth" | "unknown";
+    supported: boolean;
+    reason?: string;
+    evidence: "measured-view-bias" | "geometric-rule-only";
+    clinicallyValidated: false;
+  };
+  /** Phase 4 step 2 (optional): within-cycle excursion and range from the session reference posture. */
+  cycle?: { start: number | null; excursion: number | null; assessed: AssessedState };
+  session?: { reference: number | null; excursion: number | null; assessed: AssessedState };
+  symmetry?: { left: number; right: number; diff: number; rel: number; within: boolean } | null;
+  formChecks?: Record<string, "fault" | "ok" | "not-assessed">;
+}
+
+export type AssessedState = "ok" | "low-confidence" | "no-rest" | "side-view" | "side-not-seen" | "no-cycle-start" | "gap" | "no-reference" | "no-stationary";
 
 export interface SavedHold {
   set: number;
@@ -83,6 +135,40 @@ export interface ExerciseTarget {
   rest: number | null;
   goal: number | null;
   unit: string;
+  /** Prescription integrity R2/R5/R6 (12 Dec 2026). Absent on results saved before: target source unknown (R8). */
+  engine?: "original" | "experimental" | null;
+  engineVersion?: string | null;
+  rangeLevel?: "reduced" | "standard" | "advanced" | null;
+  /** Whether the counting engine applied the range level to goal (only the experimental engine does). */
+  rangeApplied?: boolean | null;
+  /** A rep is target reached at tolerance x the movement from rest to goal. */
+  tolerance?: number | null;
+  source?: "engine-built-in" | null;
+  goalReason?: string | null;
+  /** R3 clarified: hold needed at the target (ms) and whether form faults stop a rep counting in that engine. */
+  holdMs?: number | null;
+  formBlocksCount?: boolean | null;
+}
+
+/**
+ * How a camera or manual result was captured (Phase 1.8, 6 Dec 2026). Null for results saved before this existed:
+ * their engine and build are unknown and are never filled in afterwards.
+ */
+export interface CaptureInfo {
+  /** Motion engine that counted the reps; null in manual mode. */
+  engine: "original" | "experimental" | null;
+  /** Engine package version plus the commit that last changed it, e.g. "@kynex/motion@0.1.0+3512231". */
+  engineVersion: string | null;
+  /** Web app build: commit, branch and build time. */
+  appBuild: string;
+  /** Times the person was out of view for more than 1.5 s ("I can't see you"); camera mode only. */
+  trackingLosses: number | null;
+  /** Total seconds out of view in those episodes; camera mode only. */
+  lostSeconds: number | null;
+  /** The camera error that made the patient switch to counting by tapping, if that happened. */
+  cameraFallback: string | null;
+  /** Camera remediation (optional): movements the engine could not confirm (not counted, not partial). */
+  uncertainAttempts?: number;
 }
 
 /** The result of one exercise within a session. */
@@ -122,6 +208,7 @@ export const sessionExercises = pgTable(
     /** The patient's phone kept a video of this exercise (the video itself never leaves the phone). */
     videoOnPhone: boolean("video_on_phone").notNull().default(false),
     durationSeconds: integer("duration_seconds").notNull().default(0),
+    capture: jsonb("capture").$type<CaptureInfo>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("session_exercises_session_idx").on(t.sessionId)],

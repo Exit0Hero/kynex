@@ -9,6 +9,7 @@ export const POSITION_LABELS: Labels = {
   supine: { en: "Lying on back", hi: "पीठ के बल लेटकर" },
   prone: { en: "Lying on front", hi: "पेट के बल लेटकर" },
   quadruped: { en: "On hands and knees", hi: "हाथों और घुटनों पर" },
+  "side-lying": { en: "Lying on side", hi: "करवट लेकर" },
 };
 
 export const VIEW_LABELS: Labels = {
@@ -17,6 +18,7 @@ export const VIEW_LABELS: Labels = {
 };
 
 export const CALIBRATION_LABELS: Labels = {
+  "no-camera": { en: "Video · counted by tapping", hi: "वीडियो · टैप से गिनती" },
   draft: { en: "Camera counting: draft", hi: "कैमरा गिनती: प्रारंभिक" },
   "lab-tested": { en: "Camera counting: lab-tested", hi: "कैमरा गिनती: लैब में जाँची" },
   "clinician-reviewed": { en: "Camera counting: clinician-reviewed", hi: "कैमरा गिनती: क्लिनिशियन द्वारा जाँची" },

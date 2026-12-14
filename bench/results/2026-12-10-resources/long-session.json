@@ -1,0 +1,1232 @@
+{
+ "minutes": 30,
+ "switches": {
+  "jointJumpAdaptive": true,
+  "secondaryVerification": true,
+  "secondaryLightning": true,
+  "secondaryAudit": true,
+  "secondaryRelativeBudgets": true
+ },
+ "chrome": "158.0.8127.107",
+ "log": [
+  {
+   "s": 182,
+   "what": "restart"
+  },
+  {
+   "s": 331,
+   "what": "background (visibilitychange hidden) 5 s"
+  },
+  {
+   "s": 336,
+   "what": "foreground"
+  },
+  {
+   "s": 362,
+   "what": "restart"
+  },
+  {
+   "s": 500,
+   "what": "camera interrupted (track ended)"
+  },
+  {
+   "s": 503,
+   "what": "status after interruption: error / Camera tracking stopped: Camera disconnected. Use manual counting or finish the exercise."
+  },
+  {
+   "s": 503,
+   "what": "camera restarted by user action"
+  },
+  {
+   "s": 542,
+   "what": "restart"
+  },
+  {
+   "s": 723,
+   "what": "restart"
+  },
+  {
+   "s": 724,
+   "what": "restart with fault crash-after:5"
+  },
+  {
+   "s": 871,
+   "what": "background (visibilitychange hidden) 5 s"
+  },
+  {
+   "s": 876,
+   "what": "foreground"
+  },
+  {
+   "s": 903,
+   "what": "restart with fault crash-after:5"
+  },
+  {
+   "s": 1082,
+   "what": "restart with fault crash-after:5"
+  },
+  {
+   "s": 1083,
+   "what": "restart with fault delay:600"
+  },
+  {
+   "s": 1263,
+   "what": "restart with fault delay:600"
+  },
+  {
+   "s": 1410,
+   "what": "background (visibilitychange hidden) 5 s"
+  },
+  {
+   "s": 1415,
+   "what": "foreground"
+  },
+  {
+   "s": 1442,
+   "what": "restart with fault delay:600"
+  },
+  {
+   "s": 1443,
+   "what": "restart with fault fail-load"
+  },
+  {
+   "s": 1623,
+   "what": "restart with fault fail-load"
+  },
+  {
+   "s": 1624,
+   "what": "restart"
+  }
+ ],
+ "samples": [
+  {
+   "s": 30,
+   "rssMB": 1680,
+   "heapMB": 19,
+   "fps10s": 5.5,
+   "status": "running"
+  },
+  {
+   "s": 60,
+   "rssMB": 1683,
+   "heapMB": 23,
+   "fps10s": 17.6,
+   "status": "running"
+  },
+  {
+   "s": 90,
+   "rssMB": 1819,
+   "heapMB": 39,
+   "fps10s": 15.2,
+   "status": "running"
+  },
+  {
+   "s": 120,
+   "rssMB": 1684,
+   "heapMB": 27,
+   "fps10s": 17.7,
+   "status": "running"
+  },
+  {
+   "s": 150,
+   "rssMB": 1700,
+   "heapMB": 30,
+   "fps10s": 16.1,
+   "status": "running"
+  },
+  {
+   "s": 181,
+   "rssMB": 1645,
+   "heapMB": 32,
+   "fps10s": 0,
+   "status": "running"
+  },
+  {
+   "s": 211,
+   "rssMB": 1718,
+   "heapMB": 24,
+   "fps10s": 15.8,
+   "status": "running"
+  },
+  {
+   "s": 241,
+   "rssMB": 1724,
+   "heapMB": 33,
+   "fps10s": 15.8,
+   "status": "running"
+  },
+  {
+   "s": 272,
+   "rssMB": 1727,
+   "heapMB": 33,
+   "fps10s": 17.1,
+   "status": "running"
+  },
+  {
+   "s": 302,
+   "rssMB": 1725,
+   "heapMB": 33,
+   "fps10s": 17.1,
+   "status": "running"
+  },
+  {
+   "s": 337,
+   "rssMB": 1697,
+   "heapMB": 23,
+   "fps10s": 15.7,
+   "status": "running"
+  },
+  {
+   "s": 368,
+   "rssMB": 1690,
+   "heapMB": 25,
+   "fps10s": 9.5,
+   "status": "running"
+  },
+  {
+   "s": 398,
+   "rssMB": 1704,
+   "heapMB": 23,
+   "fps10s": 15,
+   "status": "running"
+  },
+  {
+   "s": 428,
+   "rssMB": 1691,
+   "heapMB": 23,
+   "fps10s": 13.3,
+   "status": "running"
+  },
+  {
+   "s": 458,
+   "rssMB": 1691,
+   "heapMB": 23,
+   "fps10s": 16.9,
+   "status": "running"
+  },
+  {
+   "s": 488,
+   "rssMB": 1698,
+   "heapMB": 29,
+   "fps10s": 17.5,
+   "status": "running"
+  },
+  {
+   "s": 518,
+   "rssMB": 1937,
+   "heapMB": 47,
+   "fps10s": 4,
+   "status": "running"
+  },
+  {
+   "s": 549,
+   "rssMB": 1938,
+   "heapMB": 53,
+   "fps10s": 10,
+   "status": "running"
+  },
+  {
+   "s": 579,
+   "rssMB": 1702,
+   "heapMB": 25,
+   "fps10s": 15.2,
+   "status": "running"
+  },
+  {
+   "s": 610,
+   "rssMB": 1718,
+   "heapMB": 31,
+   "fps10s": 17.9,
+   "status": "running"
+  },
+  {
+   "s": 640,
+   "rssMB": 1724,
+   "heapMB": 34,
+   "fps10s": 18.6,
+   "status": "running"
+  },
+  {
+   "s": 670,
+   "rssMB": 1739,
+   "heapMB": 34,
+   "fps10s": 17.2,
+   "status": "running"
+  },
+  {
+   "s": 700,
+   "rssMB": 1744,
+   "heapMB": 26,
+   "fps10s": 17.4,
+   "status": "running"
+  },
+  {
+   "s": 730,
+   "rssMB": 1699,
+   "heapMB": 27,
+   "fps10s": 10.2,
+   "status": "running"
+  },
+  {
+   "s": 760,
+   "rssMB": 1649,
+   "heapMB": 28,
+   "fps10s": 13.5,
+   "status": "running"
+  },
+  {
+   "s": 790,
+   "rssMB": 1694,
+   "heapMB": 24,
+   "fps10s": 17.2,
+   "status": "running"
+  },
+  {
+   "s": 821,
+   "rssMB": 1707,
+   "heapMB": 27,
+   "fps10s": 15.9,
+   "status": "running"
+  },
+  {
+   "s": 851,
+   "rssMB": 1713,
+   "heapMB": 32,
+   "fps10s": 14.7,
+   "status": "running"
+  },
+  {
+   "s": 881,
+   "rssMB": 1724,
+   "heapMB": 36,
+   "fps10s": 16,
+   "status": "running"
+  },
+  {
+   "s": 912,
+   "rssMB": 1733,
+   "heapMB": 33,
+   "fps10s": 15,
+   "status": "running"
+  },
+  {
+   "s": 942,
+   "rssMB": 1739,
+   "heapMB": 46,
+   "fps10s": 17.1,
+   "status": "running"
+  },
+  {
+   "s": 972,
+   "rssMB": 1740,
+   "heapMB": 50,
+   "fps10s": 17.6,
+   "status": "running"
+  },
+  {
+   "s": 1002,
+   "rssMB": 1745,
+   "heapMB": 51,
+   "fps10s": 16.5,
+   "status": "running"
+  },
+  {
+   "s": 1032,
+   "rssMB": 1650,
+   "heapMB": 34,
+   "fps10s": 18.1,
+   "status": "running"
+  },
+  {
+   "s": 1062,
+   "rssMB": 1711,
+   "heapMB": 40,
+   "fps10s": 17.4,
+   "status": "running"
+  },
+  {
+   "s": 1092,
+   "rssMB": 1717,
+   "heapMB": 42,
+   "fps10s": 15.4,
+   "status": "running"
+  },
+  {
+   "s": 1122,
+   "rssMB": 1727,
+   "heapMB": 25,
+   "fps10s": 17.2,
+   "status": "running"
+  },
+  {
+   "s": 1153,
+   "rssMB": 1737,
+   "heapMB": 36,
+   "fps10s": 17.7,
+   "status": "running"
+  },
+  {
+   "s": 1183,
+   "rssMB": 1738,
+   "heapMB": 35,
+   "fps10s": 16.5,
+   "status": "running"
+  },
+  {
+   "s": 1213,
+   "rssMB": 1739,
+   "heapMB": 47,
+   "fps10s": 15.8,
+   "status": "running"
+  },
+  {
+   "s": 1243,
+   "rssMB": 1744,
+   "heapMB": 46,
+   "fps10s": 17.6,
+   "status": "running"
+  },
+  {
+   "s": 1274,
+   "rssMB": 1766,
+   "heapMB": 49,
+   "fps10s": 17.5,
+   "status": "running"
+  },
+  {
+   "s": 1304,
+   "rssMB": 1768,
+   "heapMB": 49,
+   "fps10s": 17.4,
+   "status": "running"
+  },
+  {
+   "s": 1334,
+   "rssMB": 1771,
+   "heapMB": 54,
+   "fps10s": 17.8,
+   "status": "running"
+  },
+  {
+   "s": 1364,
+   "rssMB": 1772,
+   "heapMB": 40,
+   "fps10s": 16.5,
+   "status": "running"
+  },
+  {
+   "s": 1394,
+   "rssMB": 1769,
+   "heapMB": 44,
+   "fps10s": 16.9,
+   "status": "running"
+  },
+  {
+   "s": 1424,
+   "rssMB": 1769,
+   "heapMB": 45,
+   "fps10s": 16.9,
+   "status": "running"
+  },
+  {
+   "s": 1454,
+   "rssMB": 1723,
+   "heapMB": 43,
+   "fps10s": 16.3,
+   "status": "running"
+  },
+  {
+   "s": 1485,
+   "rssMB": 1714,
+   "heapMB": 29,
+   "fps10s": 16.5,
+   "status": "running"
+  },
+  {
+   "s": 1515,
+   "rssMB": 1714,
+   "heapMB": 31,
+   "fps10s": 17.9,
+   "status": "running"
+  },
+  {
+   "s": 1545,
+   "rssMB": 1718,
+   "heapMB": 59,
+   "fps10s": 18,
+   "status": "running"
+  },
+  {
+   "s": 1575,
+   "rssMB": 1719,
+   "heapMB": 57,
+   "fps10s": 17.2,
+   "status": "running"
+  },
+  {
+   "s": 1605,
+   "rssMB": 1719,
+   "heapMB": 51,
+   "fps10s": 17.1,
+   "status": "running"
+  },
+  {
+   "s": 1635,
+   "rssMB": 1768,
+   "heapMB": 49,
+   "fps10s": 17.7,
+   "status": "running"
+  },
+  {
+   "s": 1665,
+   "rssMB": 1771,
+   "heapMB": 55,
+   "fps10s": 18.3,
+   "status": "running"
+  },
+  {
+   "s": 1695,
+   "rssMB": 1778,
+   "heapMB": 61,
+   "fps10s": 18.1,
+   "status": "running"
+  },
+  {
+   "s": 1725,
+   "rssMB": 1784,
+   "heapMB": 48,
+   "fps10s": 17.8,
+   "status": "running"
+  },
+  {
+   "s": 1756,
+   "rssMB": 1785,
+   "heapMB": 46,
+   "fps10s": 18.1,
+   "status": "running"
+  },
+  {
+   "s": 1786,
+   "rssMB": 1784,
+   "heapMB": 50,
+   "fps10s": 17.1,
+   "status": "running"
+  }
+ ],
+ "runs": [
+  {
+   "frames": 1792,
+   "span": 111.57980000000005,
+   "inferP95": 82.80000000004657,
+   "c2rP95": 105.30000000004657,
+   "summary": {
+    "dispatches": 7,
+    "results": 7,
+    "vetoes": 0,
+    "confirms": 4,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {
+     "applied": 5,
+     "no-subject": 2
+    },
+    "inferMedMs": 133.30000000004657,
+    "inferP95Ms": 141.5,
+    "client": {
+     "requests": 7,
+     "results": 7,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 486.60000000009313
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 4,
+     "distal": 0,
+     "audit": 4
+    },
+    "suspended": "primary cost p95 119 > 95 ms (baseline +25%)",
+    "relativeBaseline": {
+     "cost": 75.70000000018626,
+     "gap": 76.60000000009313
+    }
+   },
+   "kinds": {
+    "secondary-load": 1,
+    "joint-jump": 474,
+    "secondary-dispatch": 7,
+    "secondary-result": 7,
+    "secondary-confirm": 4,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 749,
+   "span": 48.444299999999814,
+   "inferP95": 87.5,
+   "c2rP95": 106.60000000004584,
+   "summary": {
+    "dispatches": 13,
+    "results": 13,
+    "vetoes": 0,
+    "confirms": 9,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {
+     "applied": 12,
+     "no-subject": 1
+    },
+    "inferMedMs": 130.0999999998603,
+    "inferP95Ms": 172.5,
+    "client": {
+     "requests": 13,
+     "results": 13,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 441.30000000004657
+    },
+    "triggers": {
+     "low-confidence": 2,
+     "anatomy": 9,
+     "distal": 0,
+     "audit": 3
+    },
+    "suspended": "primary cost p95 114 > 110 ms (baseline +25%)",
+    "relativeBaseline": {
+     "cost": 88.30000000004657,
+     "gap": 89.19999999995343
+    }
+   },
+   "kinds": {
+    "joint-jump": 231,
+    "secondary-load": 1,
+    "secondary-dispatch": 13,
+    "secondary-result": 13,
+    "secondary-confirm": 9,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 3,
+   "span": 0.144,
+   "inferP95": 162.5,
+   "c2rP95": 176.29999999999995,
+   "summary": {
+    "dispatches": 0,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 0,
+     "results": 0,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": null,
+     "loadMs": null
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 0,
+     "distal": 0,
+     "audit": 0
+    },
+    "suspended": null,
+    "relativeBaseline": null
+   },
+   "kinds": {
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 241,
+   "span": 14.974300000000046,
+   "inferP95": 71.60000000009313,
+   "c2rP95": 95.19999999995343,
+   "summary": {
+    "dispatches": 7,
+    "results": 7,
+    "vetoes": 0,
+    "confirms": 3,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {
+     "applied": 6,
+     "no-subject": 1
+    },
+    "inferMedMs": 134.0999999998603,
+    "inferP95Ms": 191.29999999981374,
+    "client": {
+     "requests": 7,
+     "results": 7,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 421.5999999998603
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 6,
+     "distal": 0,
+     "audit": 2
+    },
+    "suspended": null,
+    "relativeBaseline": {
+     "cost": 88.69999999995343,
+     "gap": 90.39999999990687
+    }
+   },
+   "kinds": {
+    "secondary-load": 1,
+    "joint-jump": 50,
+    "secondary-dispatch": 7,
+    "secondary-result": 7,
+    "secondary-confirm": 3,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 751,
+   "span": 44.240699999999954,
+   "inferP95": 68.30000000004657,
+   "c2rP95": 91.69999999999982,
+   "summary": {
+    "dispatches": 28,
+    "results": 28,
+    "vetoes": 0,
+    "confirms": 36,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {
+     "no-subject": 4,
+     "applied": 24
+    },
+    "inferMedMs": 95.89999999990687,
+    "inferP95Ms": 155.10000000009313,
+    "client": {
+     "requests": 28,
+     "results": 28,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 358.69999999995343
+    },
+    "triggers": {
+     "low-confidence": 2,
+     "anatomy": 22,
+     "distal": 0,
+     "audit": 5
+    },
+    "suspended": null,
+    "relativeBaseline": {
+     "cost": 71.5,
+     "gap": 72.60000000009313
+    }
+   },
+   "kinds": {
+    "joint-jump": 196,
+    "secondary-load": 1,
+    "secondary-dispatch": 28,
+    "secondary-result": 28,
+    "secondary-confirm": 36,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 0,
+   "span": 0,
+   "inferP95": null,
+   "c2rP95": null,
+   "summary": {
+    "dispatches": 0,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 0,
+     "results": 0,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": null,
+     "loadMs": null
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 0,
+     "distal": 0,
+     "audit": 0
+    },
+    "suspended": null,
+    "relativeBaseline": null
+   },
+   "kinds": {
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 2192,
+   "span": 134.76140000000015,
+   "inferP95": 75.5,
+   "c2rP95": 99,
+   "summary": {
+    "dispatches": 72,
+    "results": 72,
+    "vetoes": 2,
+    "confirms": 80,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {
+     "applied": 64,
+     "no-subject": 8
+    },
+    "inferMedMs": 104.10000000009313,
+    "inferP95Ms": 174.10000000009313,
+    "client": {
+     "requests": 72,
+     "results": 72,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 418.10000000009313
+    },
+    "triggers": {
+     "low-confidence": 9,
+     "anatomy": 63,
+     "distal": 0,
+     "audit": 13
+    },
+    "suspended": null,
+    "relativeBaseline": {
+     "cost": 112.9000000001397,
+     "gap": 113.60000000009313
+    }
+   },
+   "kinds": {
+    "secondary-load": 13,
+    "joint-jump": 595,
+    "secondary-dispatch": 72,
+    "secondary-result": 72,
+    "secondary-confirm": 80,
+    "secondary-veto": 2,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 3045,
+   "span": 177.62630000000004,
+   "inferP95": 66.30000000004657,
+   "c2rP95": 91.79999999993015,
+   "summary": {
+    "dispatches": 54,
+    "results": 54,
+    "vetoes": 0,
+    "confirms": 68,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {
+     "applied": 50,
+     "no-subject": 4
+    },
+    "inferMedMs": 101.19999999995343,
+    "inferP95Ms": 167.89999999990687,
+    "client": {
+     "requests": 54,
+     "results": 54,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 433.79999999981374
+    },
+    "triggers": {
+     "low-confidence": 6,
+     "anatomy": 48,
+     "distal": 0,
+     "audit": 10
+    },
+    "suspended": "primary cost p95 93 > 83 ms (baseline +25%)",
+    "relativeBaseline": {
+     "cost": 66.79999999981374,
+     "gap": 67.5999999998603
+    }
+   },
+   "kinds": {
+    "joint-jump": 849,
+    "secondary-load": 10,
+    "secondary-dispatch": 54,
+    "secondary-result": 54,
+    "secondary-confirm": 68,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 0,
+   "span": 0,
+   "inferP95": null,
+   "c2rP95": null,
+   "summary": {
+    "dispatches": 0,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 0,
+     "results": 0,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": null,
+     "loadMs": null
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 0,
+     "distal": 0,
+     "audit": 0
+    },
+    "suspended": null,
+    "relativeBaseline": null
+   },
+   "kinds": {
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 3012,
+   "span": 177.563,
+   "inferP95": 67.89999999990687,
+   "c2rP95": 92.09999999974389,
+   "summary": {
+    "dispatches": 2,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 2,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 2,
+     "results": 0,
+     "timeouts": 2,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 2,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 342.8000000002794
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 1,
+     "distal": 0,
+     "audit": 2
+    },
+    "suspended": null,
+    "relativeBaseline": {
+     "cost": 59.6999999997206,
+     "gap": 63.200000000186265
+    }
+   },
+   "kinds": {
+    "secondary-load": 1,
+    "joint-jump": 858,
+    "secondary-dispatch": 2,
+    "secondary-timeout": 2,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 3035,
+   "span": 177.64609999999962,
+   "inferP95": 66.10000000009313,
+   "c2rP95": 90.99999999976717,
+   "summary": {
+    "dispatches": 2,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 2,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 2,
+     "results": 0,
+     "timeouts": 2,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 2,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 337.20000000018626
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 2,
+     "distal": 0,
+     "audit": 1
+    },
+    "suspended": null,
+    "relativeBaseline": {
+     "cost": 66.10000000009313,
+     "gap": 66.5
+    }
+   },
+   "kinds": {
+    "joint-jump": 842,
+    "secondary-load": 1,
+    "secondary-dispatch": 2,
+    "secondary-timeout": 2,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 0,
+   "span": 0,
+   "inferP95": null,
+   "c2rP95": null,
+   "summary": {
+    "dispatches": 0,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 0,
+     "results": 0,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": null,
+     "loadMs": null
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 0,
+     "distal": 0,
+     "audit": 0
+    },
+    "suspended": null,
+    "relativeBaseline": null
+   },
+   "kinds": {
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 3066,
+   "span": 177.57490000000038,
+   "inferP95": 65.39999999990687,
+   "c2rP95": 90.20000000006985,
+   "summary": {
+    "dispatches": 0,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 0,
+    "failures": 1,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 0,
+     "results": 0,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": null,
+     "loadMs": null
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 0,
+     "distal": 0,
+     "audit": 1
+    },
+    "suspended": null,
+    "relativeBaseline": {
+     "cost": 88.20000000018626,
+     "gap": 88.8000000002794
+    }
+   },
+   "kinds": {
+    "secondary-load": 1,
+    "secondary-load-failed": 1,
+    "joint-jump": 864,
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 0,
+   "span": 0,
+   "inferP95": null,
+   "c2rP95": null,
+   "summary": {
+    "dispatches": 0,
+    "results": 0,
+    "vetoes": 0,
+    "confirms": 0,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {},
+    "inferMedMs": null,
+    "inferP95Ms": null,
+    "client": {
+     "requests": 0,
+     "results": 0,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": null,
+     "loadMs": null
+    },
+    "triggers": {
+     "low-confidence": 0,
+     "anatomy": 0,
+     "distal": 0,
+     "audit": 0
+    },
+    "suspended": null,
+    "relativeBaseline": null
+   },
+   "kinds": {
+    "secondary-summary": 1
+   }
+  },
+  {
+   "frames": 3163,
+   "span": 176.4021999999997,
+   "inferP95": 62.39999999990687,
+   "c2rP95": 87.80000000004657,
+   "summary": {
+    "dispatches": 79,
+    "results": 79,
+    "vetoes": 0,
+    "confirms": 127,
+    "timeouts": 0,
+    "failures": 0,
+    "noImage": 0,
+    "statuses": {
+     "applied": 71,
+     "no-subject": 8
+    },
+    "inferMedMs": 86.10000000009313,
+    "inferP95Ms": 154.10000000009313,
+    "client": {
+     "requests": 79,
+     "results": 79,
+     "timeouts": 0,
+     "errors": 0,
+     "busyRejects": 0,
+     "lateDiscarded": 0,
+     "foreignDiscarded": 0,
+     "restarts": 0,
+     "backend": "wasm",
+     "loadMs": 360.89999999990687
+    },
+    "triggers": {
+     "low-confidence": 10,
+     "anatomy": 58,
+     "distal": 0,
+     "audit": 12
+    },
+    "suspended": null,
+    "relativeBaseline": {
+     "cost": 59.59999999962747,
+     "gap": 74.20000000018626
+    }
+   },
+   "kinds": {
+    "joint-jump": 869,
+    "secondary-load": 1,
+    "secondary-dispatch": 79,
+    "secondary-result": 79,
+    "secondary-confirm": 127,
+    "secondary-summary": 1
+   }
+  }
+ ],
+ "errors": []
+}

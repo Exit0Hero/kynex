@@ -18,7 +18,7 @@ import {
   StartSessionResponse,
 } from "@kynex/api-zod";
 import { getDb, schema, type ExerciseTarget } from "@kynex/db";
-import { getExercise } from "@kynex/motion";
+import { findExercise } from "@kynex/motion";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { Router, type Request } from "express";
 import { requireRole } from "../auth/sessions.ts";
@@ -37,6 +37,8 @@ const FEEDBACK_WORDS: Record<string, string> = {
 import { patientFor } from "../care/access.ts";
 import { plannedOn, RED_FLAG_WORDS } from "../care/insights.ts";
 import { loadPlan } from "../care/plans.ts";
+import { targetForResult } from "../care/counted-target.ts";
+import { isTestAccount } from "../auth/reset-journey.ts";
 import { sessionReport, sessionRows } from "../care/reports.ts";
 import { clock, describeDay, today } from "../care/time.ts";
 
@@ -139,7 +141,7 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
   const body = SaveSessionExerciseBody.safeParse(req.body);
   if (!body.success) return void res.status(400).json({ error: "The exercise results couldn't be read." });
   const input = body.data;
-  const def = getExercise(input.exerciseSlug);
+  const def = findExercise(input.exerciseSlug);
   const { db } = await getDb();
   const [exercise] = await db.select().from(exercises).where(eq(exercises.slug, input.exerciseSlug));
   if (!def || !exercise) return void res.status(400).json({ error: "Unknown exercise." });
@@ -155,14 +157,30 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
       .then((r) => r.map((x) => x.i));
     if (!item) return void res.status(400).json({ error: "That exercise isn't in your plan any more." });
   }
+  // Prescription integrity R1/R2/R5/R6/R10: record the target the counting engine actually used. The experimental engine
+  // is only ever offered to test accounts, so a claim of it from anyone else is refused rather than recorded.
+  // QA D1: only a camera result names the engine that counted. Tap-counted results and app builds that do not report an
+  // engine get no movement target (R6): never an engine, target or tolerance that did not count them.
+  const engine = input.mode === "camera" ? (input.capture?.engine ?? null) : null;
+  if (engine === "experimental" && !isTestAccount(req.user!.mobile)) return void res.status(400).json({ error: "The exercise results couldn't be read." });
+  const counted = targetForResult(input.mode, engine, input.exerciseSlug, item?.rangeLevel ?? "standard");
   const target: ExerciseTarget = {
     sets: item?.sets ?? def.dose.sets,
     reps: def.kind === "reps" ? (item?.reps ?? def.dose.reps ?? null) : null,
     holdSeconds: def.kind === "reps" ? null : (item?.holdSeconds ?? def.dose.holdSeconds ?? def.hold?.targetSeconds ?? null),
     side: item?.side ?? "both",
-    rest: def.reps?.rest ?? null,
-    goal: def.reps?.target ?? def.hold?.threshold ?? null,
-    unit: def.metric.unit,
+    rest: counted.rest,
+    goal: counted.goal,
+    unit: counted.unit ?? def.metric.unit,
+    engine,
+    engineVersion: engine ? (input.capture?.engineVersion ?? null) : null,
+    rangeLevel: counted.rangeLevel,
+    rangeApplied: counted.rangeApplied,
+    tolerance: counted.tolerance,
+    source: counted.source,
+    goalReason: counted.goalReason,
+    holdMs: counted.holdMs,
+    formBlocksCount: counted.formBlocksCount,
   };
 
   // The movement track must be exactly as long as it says (joints x 3 numbers x 2 bytes per frame).
@@ -201,6 +219,8 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
         visibleRatio: input.visibleRatio,
         videoOnPhone: input.videoOnPhone,
         durationSeconds: input.durationSeconds,
+        // Phase 1.8: how it was captured (engine, build, tracking losses). Older app builds don't send it: stored as null.
+        capture: input.capture ?? null,
       })
       .returning({ id: sessionExercises.id });
     if (input.track) await tx.insert(motionTracks).values({ sessionExerciseId: row!.id, ...input.track });

@@ -5,12 +5,15 @@
  *
  * Rules (from the 23 Nov 2026 phone tests: the coach talked too much):
  * - Nothing is spoken DURING a rep. A form problem only plays the short form sound.
- * - After each rep, ONE line: the count for a full rep ("4"), the count plus one correction
- *   if the rep had a problem ("4. Keep your elbow straight"), or "Not complete" with the
- *   reason for a rep that doesn't count. Then it stays quiet so the patient can adjust.
- * - Nothing is ever cut off: a new line waits until the current one has finished.
+ * - After each counted rep, its number, said AT ONCE (5 Dec 2026: the number replaced the rep
+ *   beep). Numbers don't wait in the line below: the app takes them with `takeCount()` and says
+ *   them straight away, cutting short whatever is playing, so the count keeps up with the reps.
+ * - Then at most one more line: the correction if the rep had a problem ("Keep your elbow
+ *   straight"), or "Not complete" with the reason for a rep that doesn't count. Then it stays
+ *   quiet so the patient can adjust.
+ * - Other lines are never cut off by each other: a new line waits until the current one has finished.
  * - Only one line waits at a time. A more important line replaces a less important one.
- *   Order: milestone (set done, begin) > count > setup (step back into the box).
+ *   Order: milestone (set done, begin) > count > setup (get back into position).
  * - Setup reminders: at most one every 10 s.
  * - A number is only announced once (alternating exercises count a rep when both sides are done).
  */
@@ -37,11 +40,10 @@ export interface CoachOptions {
 }
 
 const RANK: Record<CueKind, number> = { milestone: 3, count: 2, setup: 1, tip: 0 };
-/** A count line not spoken within this long is dropped. */
+/** A line after a rep (correction, "Not complete") not spoken within this long is dropped. */
 const COUNT_MAX_WAIT_MS = 2500;
 
 const t = (en: string, hi: string): LocalisedText => ({ en, hi });
-const number = (n: number): LocalisedText => ({ en: String(n), hi: String(n) });
 
 export class VoiceCoach {
   private pending: Cue | null = null;
@@ -49,6 +51,7 @@ export class VoiceCoach {
   private lastSetupAt = -Infinity;
   private lastSaid = new Map<string, number>();
   private lastCount = 0;
+  private count: number | null = null;
   private readonly o: Required<CoachOptions>;
 
   constructor(options: CoachOptions = {}) {
@@ -76,7 +79,7 @@ export class VoiceCoach {
     if (!cue || speaking) return null;
     this.pending = null;
     if (cue.kind === "tip" && now - cue.at > this.o.tipMaxWaitMs) return null;
-    // A rep number said late (after a longer line) is confusing: drop it.
+    // A line about a rep said late (after a longer line) is confusing: drop it.
     if (cue.kind === "count" && now - cue.at > COUNT_MAX_WAIT_MS) return null;
     if (cue.kind === "tip") this.lastTipAt = now;
     if (cue.kind === "setup") this.lastSetupAt = now;
@@ -84,9 +87,17 @@ export class VoiceCoach {
     return cue;
   }
 
+  /** The rep number to say now (once per counted rep), or null. The app says it at once. */
+  takeCount(): number | null {
+    const n = this.count;
+    this.count = null;
+    return n;
+  }
+
   /** Forget everything waiting (e.g. when the camera stops). */
   clear(): void {
     this.pending = null;
+    this.count = null;
     this.lastCount = 0;
   }
 
@@ -102,9 +113,10 @@ export class VoiceCoach {
           const n = count();
           if (n <= this.lastCount) break;
           this.lastCount = n;
-          // One correction after the rep, if it had a problem; otherwise just the number.
+          // The number is said at once (see takeCount); a correction, if the rep had a problem, follows it.
+          this.count = n;
           const fix = cueOf(e.rep.faults);
-          this.offer("count", fix ? t(`${n}. ${fix.en}`, `${n}। ${fix.hi}`) : number(n), now);
+          if (fix) this.offer("count", fix, now);
           break;
         }
         case "partial": {
@@ -128,7 +140,7 @@ export class VoiceCoach {
         case "placement":
           this.offer(
             e.ok ? "milestone" : "setup",
-            e.ok ? t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।") : t("Step back into the box.", "बॉक्स में वापस आइए।"),
+            e.ok ? t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।") : t("Get into position.", "अपनी स्थिति में आइए।"),
             now,
           );
           break;

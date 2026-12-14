@@ -9,7 +9,7 @@
     "build": "node build.mjs",
     "start": "node --enable-source-maps dist/index.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"test/**/*.test.ts\""
+    "test": "tsx --test --test-concurrency=1 \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.16",
@@ -23,6 +23,7 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@kynex/motion-experimental": "workspace:*",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "esbuild": "^0.25.0",

@@ -2,6 +2,9 @@ import type { Question } from "@kynex/api-client-react";
 import { useState } from "react";
 import { goalsForAge, WRITE_OWN } from "../../lib/goals.ts";
 import { Ico } from "../icons.tsx";
+import { BodyFigure } from "../next/BodyFigure.tsx";
+import { NIco, type NIcoName } from "../next/NIco.tsx";
+import { Ruler } from "../next/Ruler.tsx";
 
 /** The body areas for the body map. The 3D model comes later; for now the areas are tapped from this list. */
 export const BODY_AREAS = [
@@ -40,25 +43,29 @@ export function QuestionInput({
   age?: number;
 }) {
   const type = question.answerType;
+  const en = lang === "en";
 
-  if (type === "Single choice" || type === "Time of day" || type === "Single choice (5-point)" || type === "Yes / No toggle") {
-    const row = type === "Single choice (5-point)" || type === "Yes / No toggle";
+  if (type === "Single choice" || type === "Time of day" || type === "Single choice (5-point)" || type === "Yes / No toggle" || type === "Single choice (cards)") {
+    // A few plain choices on cards are big picture tiles; longer lists are rows with an icon.
+    if (type === "Single choice (cards)" && question.options.length <= 4) {
+      return (
+        <div className="nx-tiles">
+          {question.options.map((o) => (
+            <button key={o} type="button" aria-pressed={value === o} onClick={() => onSave(o)} className="nx-g">
+              <NIco name={iconFor(o)} />
+              {o}
+            </button>
+          ))}
+        </div>
+      );
+    }
     return (
-      <div className={row ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-col gap-2"}>
+      <div className="nx-opts">
         {question.options.map((o) => (
-          <button key={o} type="button" aria-pressed={value === o} onClick={() => onSave(o)} className={`${CHIP} ${on(value === o)}`}>
-            {o}
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  if (type === "Single choice (cards)") {
-    return (
-      <div className="grid grid-cols-2 gap-3">
-        {question.options.map((o) => (
-          <button key={o} type="button" aria-pressed={value === o} onClick={() => onSave(o)} className={`${CHIP} min-h-16 ${on(value === o)}`}>
+          <button key={o} type="button" aria-pressed={value === o} onClick={() => onSave(o)} className="nx-optb">
+            <span className="oi">
+              <NIco name={iconFor(o)} />
+            </span>
             {o}
           </button>
         ))}
@@ -70,11 +77,11 @@ export function QuestionInput({
     const picked = Array.isArray(value) ? (value as string[]) : [];
     const toggle = (o: string) => onSave(picked.includes(o) ? picked.filter((p) => p !== o) : [...picked, o]);
     return (
-      <div className="flex flex-col gap-2">
+      <div className="nx-opts">
         {question.options.map((o) => (
-          <button key={o} type="button" aria-pressed={picked.includes(o)} onClick={() => toggle(o)} className={`${CHIP} flex items-center gap-3 ${on(picked.includes(o))}`}>
-            <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-lg border-2 ${picked.includes(o) ? "border-accent-500 bg-accent-500 text-ink" : "border-[#C9C3B5] bg-white"}`}>
-              {picked.includes(o) ? "✓" : ""}
+          <button key={o} type="button" aria-pressed={picked.includes(o)} onClick={() => toggle(o)} className="nx-optb">
+            <span className="oi">
+              <NIco name={picked.includes(o) ? "check" : iconFor(o)} />
             </span>
             {o}
           </button>
@@ -84,11 +91,12 @@ export function QuestionInput({
   }
 
   if (type === "Slider 0-10") {
-    return <SliderInput min={question.minValue ?? 0} max={question.maxValue ?? 10} unit={question.unit} value={value} onSave={onSave} />;
+    return <SliderInput min={question.minValue ?? 0} max={question.maxValue ?? 10} unit={question.unit} value={value} onSave={onSave} en={en} label={question.prompt} />;
   }
 
   if (type === "Number: height" || type === "Number: weight") {
-    return <NumberInput min={question.minValue ?? 0} max={question.maxValue ?? 0} unit={question.unit} value={value} onSave={onSave} />;
+    const kind = type === "Number: height" ? "height" : "weight";
+    return <Ruler kind={kind} min={question.minValue ?? (kind === "height" ? 100 : 25)} max={question.maxValue ?? (kind === "height" ? 220 : 200)} value={value} onSave={onSave} label={question.prompt} />;
   }
 
   if (type === "Steps: link app or type") {
@@ -106,10 +114,11 @@ export function QuestionInput({
     const toggle = (a: string) => onSave(picked.includes(a) ? picked.filter((p) => p !== a) : [...picked, a]);
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-ink-faint">{lang === "en" ? "Tap every area that hurts." : "जहाँ दर्द है, वहाँ सब पर टैप करें।"}</p>
-        <div className="grid grid-cols-2 gap-2">
+        <BodyFigure picked={picked} onToggle={toggle} front={en ? "Front" : "सामने"} back={en ? "Back" : "पीछे"} />
+        <p className="text-center text-[13px] text-ink-soft">{en ? "Touch the body where it hurts, or pick the names." : "जहाँ दर्द है, शरीर पर या नाम पर टैप करें।"}</p>
+        <div className="flex flex-wrap justify-center gap-2">
           {BODY_AREAS.map((a) => (
-            <button key={a} type="button" aria-pressed={picked.includes(a)} onClick={() => toggle(a)} className={`${CHIP} ${on(picked.includes(a))}`}>
+            <button key={a} type="button" aria-pressed={picked.includes(a)} onClick={() => toggle(a)} className={`min-h-10 rounded-full border px-3.5 text-[14.5px] ${picked.includes(a) ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}>
               {a}
             </button>
           ))}
@@ -125,51 +134,55 @@ export function QuestionInput({
   return <p className="text-sm text-bad">This question type isn&rsquo;t shown in this version of the app.</p>;
 }
 
-function SliderInput({ min, max, unit, value, onSave }: { min: number; max: number; unit: string; value: unknown; onSave: (v: unknown) => void }) {
-  const [labelLeft, labelRight] = unit.includes(" to ") ? unit.split(" to ") : ["", ""];
+/** A line icon that suits an answer's words (never an emoji). */
+function iconFor(option: string): NIcoName {
+  const o = option.toLowerCase();
+  if (o === "male") return "male";
+  if (o === "female") return "female";
+  if (/^no\b|none|never|not at all|nowhere/.test(o)) return "no";
+  if (/^yes/.test(o)) return "check";
+  if (/morning/.test(o)) return "sun";
+  if (/night|evening|sleep/.test(o)) return "moon";
+  if (/minute|hour|day|week|month|year|since|long/.test(o)) return "clock";
+  if (/surgery|severe|fall|accident|worse|emergency/.test(o)) return "alert";
+  if (/above|better|improv/.test(o)) return "up";
+  if (/below/.test(o)) return "down";
+  if (/sit|stand|bend|walk|lift|climb/.test(o)) return "user";
+  return "dot";
+}
+
+function SliderInput({ min, max, unit, value, onSave, en, label }: { min: number; max: number; unit: string; value: unknown; onSave: (v: unknown) => void; en: boolean; label: string }) {
+  const [left, right] = unit.includes(" to ") ? unit.split(" to ") : ["", ""];
   const current = typeof value === "number" ? value : undefined;
-  const [draft, setDraft] = useState<number>(current ?? Math.round((min + max) / 2));
+  const [draft, setDraft] = useState<number>(current ?? min);
+  const [moved, setMoved] = useState(current !== undefined);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between">
-        <span className="text-[36px] font-bold tabular-nums tracking-tight">{current === undefined ? "–" : current}</span>
-        <span className="text-xs text-ink-faint">
-          {labelLeft} · {labelRight}
-        </span>
-      </div>
+    <div className="nx-g p-[18px]">
+      <p className="nx-num">
+        <span>{moved ? draft : "–"}</span>
+        <small>{moved ? `${en ? "of" : "/"} ${max}` : en ? "Slide to choose" : "चुनने के लिए सरकाएँ"}</small>
+      </p>
       <input
+        className="nx-heat mt-3"
         type="range"
         min={min}
         max={max}
         step={1}
         value={draft}
-        onChange={(e) => setDraft(Number(e.target.value))}
-        onPointerUp={() => onSave(draft)}
-        onKeyUp={() => onSave(draft)}
-        aria-label={`${labelLeft} to ${labelRight}`}
-        className="w-full accent-[#FF7800]"
+        aria-label={label}
+        onPointerDown={() => setMoved(true)}
+        onChange={(e) => {
+          setMoved(true);
+          setDraft(Number(e.target.value));
+        }}
+        onPointerUp={(e) => onSave(Number((e.target as HTMLInputElement).value))}
+        onKeyUp={(e) => onSave(Number((e.target as HTMLInputElement).value))}
       />
-      <p className="text-xs text-ink-faint">Move the slider, then let go to save.</p>
+      <div className="nx-ends3">
+        <span>{left}</span>
+        <span>{right}</span>
+      </div>
     </div>
-  );
-}
-
-function NumberInput({ min, max, unit, value, onSave }: { min: number; max: number; unit: string; value: unknown; onSave: (v: unknown) => void }) {
-  const [text, setText] = useState(typeof value === "number" ? String(value) : "");
-  return (
-    <label className="flex items-center gap-3">
-      <input
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => text !== "" && onSave(Math.round(Number(text)))}
-        className="w-32 rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-lg outline-none focus:border-accent-500"
-      />
-      <span className="text-sm text-ink-soft">{unit}</span>
-    </label>
   );
 }
 

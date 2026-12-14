@@ -7,7 +7,8 @@ import {
   type Me,
 } from "@kynex/api-client-react";
 import { ExerciseDemo } from "../components/demo/ExerciseDemo.tsx";
-import { explainExercise, getExercise } from "@kynex/motion";
+import { ExerciseVideo } from "../components/ExerciseVideo.tsx";
+import { explainExercise, getExercise, getVideoExercise } from "@kynex/motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
@@ -42,25 +43,38 @@ export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
   }
 
   const e = query.data.data;
+  // Exercises shown by video have no camera counting, camera view or 3D figure.
+  const video = !!getVideoExercise(e.slug);
   return (
     <Shell me={me} title={e.name[lang]} back={back} aside={<LangSwitch />}>
       <p className="-mt-2 text-ink-soft">{e.summary[lang]}</p>
       <div className="-mt-2 flex flex-wrap gap-1.5 text-xs">
         <Tag>{regionLabel(e.region, lang)}</Tag>
         <Tag>{label(POSITION_LABELS, e.position, lang)}</Tag>
-        <Tag>{label(VIEW_LABELS, e.view, lang)}</Tag>
+        {!video && <Tag>{label(VIEW_LABELS, e.view, lang)}</Tag>}
         <span className="rounded-full bg-accent-100 px-2.5 py-1 font-bold text-[#A33F00]">{label(CALIBRATION_LABELS, e.calibration, lang)}</span>
         {e.hidden && <span className="rounded-full bg-bad-soft px-2.5 py-1 font-bold text-bad">{t("hidden", lang)}</span>}
       </div>
 
-      {!patient && (
+      {!patient && !video && (
         <Link href={`/library/${e.slug}/try`} className="btn-primary">
           <span aria-hidden>●</span> {t("tryIt", lang)}
         </Link>
       )}
 
-      <ExerciseDemo exerciseId={e.slug} lang={lang} />
-      <VideoSlot status={e.videoStatus} lang={lang} />
+      {video ? (
+        <>
+          <ExerciseVideo exerciseId={e.slug} lang={lang} />
+          {!patient && e.videoStatus !== "approved" && (
+            <p className="-mt-2 text-sm text-ink-soft">{lang === "en" ? "Draft video: waiting for clinician approval." : "ड्राफ़्ट वीडियो: क्लिनिशियन की मंज़ूरी बाकी है।"}</p>
+          )}
+        </>
+      ) : (
+        <>
+          <ExerciseDemo exerciseId={e.slug} lang={lang} />
+          <VideoSlot status={e.videoStatus} lang={lang} />
+        </>
+      )}
 
       <Card title={t("setup", lang)}>
         <p>{e.setup[lang]}</p>

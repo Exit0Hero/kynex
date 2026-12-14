@@ -81,11 +81,13 @@ test("a number is never announced twice (alternating sides)", () => {
   const c = new VoiceCoach();
   const rep = { faults: [] as string[] } as RepRecord;
   c.hear([{ type: "rep", rep }], 0, () => 1);
-  assert.equal(c.take(0, false)?.text.en, "1");
+  assert.equal(c.takeCount(), 1);
+  assert.equal(c.takeCount(), null, "taken once");
   c.hear([{ type: "rep", rep }], 1000, () => 1); // other side done, pair not complete
-  assert.equal(c.take(1000, false), null);
+  assert.equal(c.takeCount(), null);
   c.hear([{ type: "rep", rep }], 2000, () => 2);
-  assert.equal(c.take(2000, false)?.text.en, "2");
+  assert.equal(c.takeCount(), 2);
+  assert.equal(c.take(2000, false), null, "a clean rep has no other line");
 });
 
 test("nothing is spoken during a rep; one correction after a rep that had a problem", () => {
@@ -94,7 +96,9 @@ test("nothing is spoken during a rep; one correction after a rep that had a prob
   c.hear([{ type: "fault", side: "left", fault: elbow }], 0, () => 0, [elbow]);
   assert.equal(c.take(0, false), null);
   c.hear([{ type: "rep", rep: { faults: ["elbow-bent"] } as RepRecord }], 1500, () => 3, [elbow]);
-  assert.equal(c.take(1500, false)?.text.en, "3. Keep your elbow straight");
+  assert.equal(c.takeCount(), 3);
+  assert.equal(c.take(1500, true), null, "the correction waits for the number to finish");
+  assert.equal(c.take(1900, false)?.text.en, "Keep your elbow straight");
   assert.equal(VoiceCoach.soundFor({ type: "fault", side: "left", fault: elbow }), "form");
 });
 
@@ -111,9 +115,18 @@ test("the same 'not complete' reason is said once, not after every rep", () => {
   assert.match(c.take(25000, false)!.text.en, /Hold the top/, "said again after 20 s");
 });
 
-test("a rep number that could not be said in time is dropped", () => {
+test("the number is handed over at once, even while a line is playing", () => {
   const c = new VoiceCoach();
-  c.hear([{ type: "rep", rep: { faults: [] as string[] } as RepRecord }], 0, () => 10);
+  c.offer("setup", tip("Step back into the box."), 0);
+  assert.equal(c.take(0, false)?.text.en, "Step back into the box.");
+  c.hear([{ type: "rep", rep: { faults: [] as string[] } as RepRecord }], 500, () => 10);
+  assert.equal(c.takeCount(), 10);
+});
+
+test("a correction that could not be said in time is dropped", () => {
+  const c = new VoiceCoach();
+  const elbow: FaultRule = { id: "elbow-bent", message: { en: "", hi: "" }, cue: { en: "Keep your elbow straight", hi: "" }, severity: "minor", phase: "active", test: () => true };
+  c.hear([{ type: "rep", rep: { faults: ["elbow-bent"] } as RepRecord }], 0, () => 10, [elbow]);
   assert.equal(c.take(4000, false), null);
 });
 
@@ -121,8 +134,8 @@ test("after clear() the next set is counted from 1 again", () => {
   const c = new VoiceCoach();
   const rep = { faults: [] as string[] } as RepRecord;
   c.hear([{ type: "rep", rep }], 0, () => 10);
-  assert.equal(c.take(0, false)?.text.en, "10");
+  assert.equal(c.takeCount(), 10);
   c.clear();
   c.hear([{ type: "rep", rep }], 60000, () => 1);
-  assert.equal(c.take(60000, false)?.text.en, "1");
+  assert.equal(c.takeCount(), 1);
 });

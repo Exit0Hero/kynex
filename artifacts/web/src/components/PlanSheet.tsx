@@ -37,8 +37,8 @@ export function PlanSheet() {
         </h2>
         <p className="text-sm text-ink-soft">
           {en
-            ? "A few questions so your physio can plan exactly what you need. About 9 minutes; you can stop and come back."
-            : "कुछ सवाल ताकि आपके फ़िज़ियो ठीक वही योजना बना सकें जो आपको चाहिए। लगभग 9 मिनट; बीच में रुककर बाद में लौट सकते हैं।"}
+            ? "A few questions so your physio can plan exactly what you need. About 2 minutes; you can stop and come back."
+            : "कुछ सवाल ताकि आपके फ़िज़ियो ठीक वही योजना बना सकें जो आपको चाहिए। लगभग 2 मिनट; बीच में रुककर बाद में लौट सकते हैं।"}
         </p>
         <Link href="/questionnaire" className="btn-primary mt-4">
           {en ? "Start" : "शुरू करें"}

@@ -1,5 +1,6 @@
 import { getDb } from "@kynex/db";
 import { ensureTestAccounts } from "./auth/test-accounts.ts";
+import { seedKnowledge } from "./ai/knowledge/seed.ts";
 import { config } from "./config.ts";
 import { syncExerciseLibrary } from "./library/sync.ts";
 import { ensureQuestions } from "./questions/publish.ts";
@@ -35,6 +36,12 @@ export async function prepareDatabase() {
   await step("test accounts", () => ensureTestAccounts(process.env.DEMO_PASSWORD));
   await step("questionnaire questions", async () => {
     console.log(await ensureQuestions());
+  });
+  await step("knowledge base", async () => {
+    const { documents, chunks, errors } = await seedKnowledge();
+    console.log(`Knowledge base ready (${documents} documents, ${chunks} chunks).`);
+    for (const e of errors) console.error(`Knowledge seed problem: ${e}`);
+    if (errors.length) throw new Error(errors.join("; "));
   });
 
   if (failed.length) throw new Error(`Start-up steps failed: ${failed.join(", ")}`);

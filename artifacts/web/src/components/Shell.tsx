@@ -2,6 +2,9 @@ import { useSignOut, type Me } from "@kynex/api-client-react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Avatar, Ico, type IconName } from "./icons.tsx";
+import { useLang } from "../lib/lang.ts";
+import { KynexAI, type KynexPrompt } from "./next/KynexAI.tsx";
+import { NIco, type NIcoName } from "./next/NIco.tsx";
 
 const ROLE_LABEL: Record<Me["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin" };
 
@@ -12,13 +15,8 @@ type NavItem = { href: string; label: string; icon: IconName };
  * Phone: patients get bottom tabs, staff get a pill row. PC: side menu. Tablet: icon rail.
  */
 const NAV: Record<Me["role"], NavItem[]> = {
-  patient: [
-    { href: "/", label: "Today", icon: "home" },
-    { href: "/progress", label: "Progress", icon: "chart" },
-    { href: "/care", label: "Care", icon: "care" },
-    { href: "/kin", label: "Kin", icon: "users" },
-    { href: "/learn", label: "Learn", icon: "book" },
-  ],
+  // Patients use the next look's own frame (PatientFrame below); this list is not drawn for them.
+  patient: [],
   clinician: [
     { href: "/clinic", label: "Attention", icon: "alert" },
     { href: "/", label: "Patients", icon: "users" },
@@ -76,6 +74,7 @@ export function Shell({
   back,
   aside,
   wide = false,
+  prompt,
 }: {
   me: Me;
   title: string;
@@ -85,14 +84,23 @@ export function Shell({
   aside?: ReactNode;
   /** Use the full width (dashboards on a laptop). */
   wide?: boolean;
+  /** Patients only: something Kynex AI says by itself on this page (the Home greeting). */
+  prompt?: KynexPrompt | null;
 }) {
   const [path] = useLocation();
   const patient = me.role === "patient";
-  const width = wide || patient ? "max-w-6xl" : "max-w-4xl";
+  if (patient) {
+    return (
+      <PatientFrame me={me} path={path} title={title} subtitle={subtitle} back={back} aside={aside} prompt={prompt}>
+        {children}
+      </PatientFrame>
+    );
+  }
+  const width = wide ? "max-w-6xl" : "max-w-4xl";
   return (
     <div className="min-h-dvh md:pl-[84px] lg:pl-[248px]">
       <SideMenu me={me} path={path} />
-      {!patient && <StaffPhoneHeader me={me} path={path} />}
+      <StaffPhoneHeader me={me} path={path} />
       <main className={`mx-auto flex ${width} flex-col gap-4 px-5 pb-32 pt-4 md:px-8 md:pb-12 md:pt-7`}>
         <TopBar
           title={title}
@@ -101,17 +109,119 @@ export function Shell({
           right={
             <div className="flex items-center gap-2.5">
               {aside}
-              {patient && !back && (
-                <Link href="/account" aria-label="Account" data-tour="account" className="rounded-full">
-                  <Avatar name={me.displayName} />
-                </Link>
-              )}
             </div>
           }
         />
         {children}
       </main>
-      {patient && <BottomTabs path={path} />}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ patients: the next look (version 3.2) */
+
+const PATIENT_TABS: { href: string; en: string; hi: string; icon: NIcoName }[] = [
+  { href: "/", en: "Home", hi: "होम", icon: "home" },
+  { href: "/progress", en: "Progress", hi: "प्रगति", icon: "chart" },
+  { href: "/care", en: "Care", hi: "देखभाल", icon: "heart" },
+  { href: "/kin", en: "Kin", hi: "परिवार", icon: "users" },
+];
+
+/**
+ * The patient app's frame, as approved on 11 Dec 2026: four tabs (Home, Progress, Care, Kin) in one pill at
+ * the bottom of a phone with the name shown on the selected tab, a glass side rail on a computer, and the
+ * one Kynex AI button fixed bottom right.
+ */
+function PatientFrame({
+  me,
+  path,
+  title,
+  subtitle,
+  back,
+  aside,
+  prompt,
+  children,
+}: {
+  me: Me;
+  path: string;
+  title: string;
+  subtitle?: string;
+  back?: Back;
+  aside?: ReactNode;
+  prompt?: KynexPrompt | null;
+  children: ReactNode;
+}) {
+  const [lang] = useLang();
+  const en = lang === "en";
+  const initial = (me.displayName.trim()[0] ?? "K").toUpperCase();
+  const backBtn = "nx-rb nx-g -ml-0.5";
+  return (
+    <div className="min-h-dvh lg:pl-[264px]">
+      <aside className="nx-side nx-g">
+        <Link href="/" className="nx-brand" aria-label="Kynex">
+          Kyn<span>ex</span>
+          <small>by QI Spine</small>
+        </Link>
+        <nav aria-label={en ? "Sections" : "अनुभाग"} className="flex flex-col gap-1">
+          {PATIENT_TABS.map((t) => {
+            const here = isHere(path, t.href);
+            return (
+              <Link key={t.href} href={t.href} data-tour={t.en} aria-current={here ? "page" : undefined} className={`nx-navi ${here ? "on" : ""}`}>
+                <NIco name={t.icon} />
+                {t[lang]}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="flex-1" />
+        <Link href="/account" data-tour="account" aria-current={isHere(path, "/account") ? "page" : undefined} className={`nx-navi ${isHere(path, "/account") ? "on" : ""}`}>
+          <NIco name="user" />
+          {en ? "Account" : "खाता"}
+        </Link>
+      </aside>
+      <main className="nx-page mx-auto flex max-w-[980px] flex-col gap-3 px-4 pb-32 pt-5 lg:px-9 lg:pb-12 lg:pt-8">
+        <div className="flex min-h-[46px] items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {back?.onClick && (
+              <button type="button" onClick={back.onClick} aria-label={back.label} className={backBtn}>
+                <NIco name="back" />
+              </button>
+            )}
+            {back?.href && (
+              <Link href={back.href} aria-label={back.label} className={backBtn}>
+                <NIco name="back" />
+              </Link>
+            )}
+            <div className="min-w-0 flex-1">
+              {subtitle && <p className="nx-date">{subtitle}</p>}
+              <h1 className={back ? "truncate text-[22px] font-medium tracking-tight" : "nx-h1 mt-1"}>{title}</h1>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            {aside}
+            {!back && (
+              <Link href="/account" aria-label={en ? "Account" : "खाता"} data-tour="account" className="nx-av lg:hidden">
+                {initial}
+              </Link>
+            )}
+          </div>
+        </div>
+        {children}
+      </main>
+      <nav aria-label={en ? "Sections" : "अनुभाग"} className="nx-tabs">
+        <div className="nx-tabpill nx-g">
+          {PATIENT_TABS.map((t) => {
+            const here = isHere(path, t.href);
+            return (
+              <Link key={t.href} href={t.href} data-tour={t.en} aria-current={here ? "page" : undefined} aria-label={t[lang]} className={`nx-tab ${here ? "on" : ""}`}>
+                <NIco name={t.icon} />
+                <span>{t[lang]}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+      <KynexAI lang={lang} prompt={prompt} />
     </div>
   );
 }
@@ -188,33 +298,6 @@ function SideMenu({ me, path }: { me: Me; path: string }) {
         </>
       )}
     </aside>
-  );
-}
-
-/** Patients on phones: five V2 bottom tabs. */
-function BottomTabs({ path }: { path: string }) {
-  return (
-    <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 pb-[max(env(safe-area-inset-bottom),14px)] pt-2 backdrop-blur md:hidden">
-      <div className="mx-auto flex max-w-md justify-around px-2">
-        {NAV.patient.map((n) => {
-          const here = isHere(path, n.href);
-          return (
-            <Link
-              key={n.href}
-              href={n.href}
-              data-tour={n.label}
-              aria-current={here ? "page" : undefined}
-              className={`flex w-[70px] flex-col items-center gap-1 text-[11.5px] font-semibold ${here ? "text-ink" : "text-ink-faint"}`}
-            >
-              <span className={`grid h-8 w-14 place-items-center rounded-2xl ${here ? "bg-accent-100 text-accent-600" : ""}`}>
-                <Ico name={n.icon} size={23} />
-              </span>
-              {n.label}
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
   );
 }
 

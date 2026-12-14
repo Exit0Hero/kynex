@@ -1,0 +1,1 @@
+ALTER TABLE "prescription_items" ADD COLUMN IF NOT EXISTS "range_level" text DEFAULT 'standard' NOT NULL;

@@ -1,0 +1,82 @@
+{
+ "steps": [
+  "signed in as a test patient (sign-in + onboarding screens)",
+  "opened http://localhost:8080/lab",
+  "pose1 core 13.1 fps vs extended 12.4 fps",
+  "recorded 10 s (extended, dance)"
+ ],
+ "errors": [],
+ "downloads": [
+  "bench/out/lab-demo6/downloads/pose1-extended-lab-2026-12-10T08-37-09-417Z.json",
+  "bench/out/lab-demo6/downloads/pose1-extended-lab-2026-12-10T08-37-09-417Z.csv",
+  "bench/out/lab-demo6/downloads/pose1-extended-lab-2026-12-10T08-37-09-417Z.webm",
+  "bench/out/lab-demo6/downloads/pose1-extended-lab-2026-12-10T08-37-09-417Z-5354ms.png"
+ ],
+ "stats": {
+  "pose1Core": {
+   "fpsMean": 13.1,
+   "fpsMin": 11,
+   "latencyMean": 66.89499999999535,
+   "labMsMean": 1.0209272617762748,
+   "counts": {
+    "detected": 33,
+    "derived": 21,
+    "estimated": 17,
+    "byModel": {
+     "mp-pose": 33,
+     "mp-hand": 0,
+     "mp-face": 0
+    },
+    "beyondPose": 0
+   },
+   "models": [],
+   "samples": 20
+  },
+  "pose1Extended": {
+   "fpsMean": 12.4,
+   "fpsMin": 9.5,
+   "latencyMean": 63.2350000000326,
+   "labMsMean": 2.6742203397035937,
+   "counts": {
+    "detected": 33,
+    "derived": 21,
+    "estimated": 17,
+    "byModel": {
+     "mp-pose": 33,
+     "mp-hand": 0,
+     "mp-face": 0
+    },
+    "beyondPose": 0
+   },
+   "models": [
+    {
+     "kind": "mp-hand",
+     "state": "ready",
+     "loadMs": 706.2000000001863,
+     "dispatches": 106,
+     "results": 105,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 0,
+     "inferMedMs": 143.10000000009313,
+     "intervalMs": 200,
+     "lastResultAgeMs": 80
+    },
+    {
+     "kind": "mp-face",
+     "state": "ready",
+     "loadMs": 748.1000000000931,
+     "dispatches": 83,
+     "results": 83,
+     "failures": 0,
+     "timeouts": 0,
+     "skippedStale": 0,
+     "inferMedMs": 29.399999999906868,
+     "intervalMs": 300,
+     "lastResultAgeMs": 73.60000000009313
+    }
+   ],
+   "samples": 20
+  }
+ }
+}

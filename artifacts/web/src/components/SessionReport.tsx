@@ -1,5 +1,8 @@
 import { getGetMotionTrackQueryKey, useGetMotionTrack, type ReportExercise, type SessionReport } from "@kynex/api-client-react";
-import { getExercise, SKELETON, type Side } from "@kynex/motion";
+import { targetSourceText } from "../lib/target-source.ts";
+import { outcomeSummary, outcomeText, repNote } from "../lib/rep-outcome.ts";
+import { findExercise, getExercise, SKELETON, type Side } from "@kynex/motion";
+import { consistencyOf } from "@kynex/motion-experimental";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ok } from "../lib/api.ts";
 import { dateText, timeText, valueText } from "../lib/format.ts";
@@ -43,6 +46,7 @@ const FEEDBACK_WORDS: Record<string, { en: string; hi: string }> = {
   hurt: W("It hurt", "दर्द हुआ"),
   "too-easy": W("Too easy", "बहुत आसान"),
   "too-hard": W("Too hard", "बहुत कठिन"),
+  "held-support": W("Held on to something", "सहारा लिया"),
 };
 
 const SESSION_STATUS: Record<SessionReport["status"], { en: string; hi: string; tone: "good" | "warn" | "bad" | "brand" }> = {
@@ -80,6 +84,9 @@ function shortReason(slug: string, r: { progress: number; heldMs: number }, lang
   return { key: "range", text: lang === "en" ? `not far enough (${Math.round(r.progress * 100)}% of the target)` : `पूरा नहीं पहुँचे (लक्ष्य का ${Math.round(r.progress * 100)}%)` };
 }
 
+/** Camera remediation FIX-11 / FIX-12: what the camera observed (observations, not measurements). */
+const observationText = (r: { observations?: { support?: string; source?: string } }, lang: Lang) =>
+  `${r.observations?.support === "possible" ? (lang === "en" ? " · possible support use seen" : " · शायद सहारा लिया") : ""}${r.observations?.source === "proxy" ? (lang === "en" ? " · measured from the ankle (feet not clearly seen)" : " · टखने से नापा गया") : ""}`;
 const faultText = (slug: string, ids: string[], lang: Lang) => ids.map((id) => getExercise(slug)?.faults.find((f) => f.id === id)?.message[lang] ?? id).join("; ");
 
 /** Reps and holds as marks on the replay timeline. */
@@ -89,7 +96,7 @@ export function marksOf(e: ReportExercise, lang: Lang): Mark[] {
     startMs: r.startMs,
     endMs: r.endMs,
     tone: r.faults.length ? ("problem" as const) : r.full ? ("good" as const) : ("partial" as const),
-    label: `${lang === "en" ? "Rep" : "रेप"} ${i + 1}${r.side ? ` (${r.side})` : ""}${r.faults.length ? `: ${faultText(slug, r.faults, lang)}` : ""}${r.full ? "" : `${r.faults.length ? ";" : ":"} ${lang === "en" ? "didn't count, " : "गिना नहीं गया, "}${shortReason(slug, r, lang).text}`}`,
+    label: `${lang === "en" ? "Rep" : "रेप"} ${i + 1}${r.side ? ` (${r.side})` : ""}${r.faults.length ? `: ${faultText(slug, r.faults, lang)}` : ""}${r.full ? "" : `${r.faults.length ? ";" : ":"} ${lang === "en" ? "didn't count, " : "गिना नहीं गया, "}${shortReason(slug, r, lang).text}`}${observationText(r, lang)}`,
     joints: faultJoints(slug, r.faults, r.side),
   }));
   const holds = e.holds.map((h, i) => ({
@@ -102,7 +109,8 @@ export function marksOf(e: ReportExercise, lang: Lang): Mark[] {
   return [...reps, ...holds];
 }
 
-export function SessionReportView({ report, lang, viewer }: { report: SessionReport; lang: Lang; viewer: "patient" | "doctor" }) {
+/** showCapture (test accounts only, Phase 1.8): one line per exercise with the engine, versions and tracking losses. */
+export function SessionReportView({ report, lang, viewer, showCapture = false }: { report: SessionReport; lang: Lang; viewer: "patient" | "doctor"; showCapture?: boolean }) {
   const st = SESSION_STATUS[report.status];
   const t = report.totals;
   return (
@@ -139,7 +147,7 @@ export function SessionReportView({ report, lang, viewer }: { report: SessionRep
         </p>
       )}
       {report.exercises.map((e) => (
-        <ExerciseResult key={e.id} e={e} lang={lang} viewer={viewer} />
+        <ExerciseResult key={e.id} e={e} lang={lang} viewer={viewer} showCapture={showCapture} />
       ))}
     </div>
   );
@@ -154,7 +162,7 @@ function Tile({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; viewer: "patient" | "doctor" }) {
+function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExercise; lang: Lang; viewer: "patient" | "doctor"; showCapture?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   const [showVideo, setShowVideo] = useState(false);
   const trackQ = useGetMotionTrack(e.id, { query: { queryKey: getGetMotionTrackQueryKey(e.id), enabled: e.hasTrack, staleTime: Infinity } });
@@ -162,7 +170,7 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
   const track = useMemo(() => (raw ? decodeTrack(raw) : null), [raw]);
   const marks = useMemo(() => marksOf(e, lang), [e, lang]);
   const problems = marks.map((m, i) => ({ m, i })).filter(({ m }) => m.tone === "problem");
-  const def = getExercise(e.exercise.slug);
+  const def = findExercise(e.exercise.slug);
   const lowerIsBetter = e.target.goal !== null && e.target.rest !== null && e.target.goal < e.target.rest;
   const improved = e.best !== null && e.previousBest !== null ? (lowerIsBetter ? e.best < e.previousBest : e.best > e.previousBest) : null;
   // Plan per side: one-side exercises prescribed "both" do every set on the left, then the right.
@@ -173,7 +181,9 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
       ? null
       : e.target.reps !== null
         ? `${e.repsFull} / ${e.target.sets * e.target.reps * sides} ${lang === "en" ? "complete reps" : "पूरे रेप"}${sideNote}` +
-          (e.repsPartial ? (lang === "en" ? ` · ${e.repsPartial} not complete` : ` · ${e.repsPartial} अधूरे`) : "")
+          (e.repsPartial ? (lang === "en" ? ` · ${e.repsPartial} not complete` : ` · ${e.repsPartial} अधूरे`) : "") +
+          // R3 (clarified 12 Dec 2026): why the others did not count, from the recorded facts only.
+          (lang === "en" && e.mode === "camera" && (e.repsPartial || (e.capture?.uncertainAttempts ?? 0)) ? ` (${outcomeText(outcomeSummary(e.reps, e.target, e.capture?.uncertainAttempts ?? 0))})` : "")
         : `${e.holdsDone} / ${e.target.sets * sides} ${lang === "en" ? "holds" : "होल्ड"}${sideNote}`;
   const longest = e.holds.length ? Math.max(...e.holds.map((h) => h.seconds)) : null;
   // Problem reps grouped by problem ("Heels lifting: reps 1, 2, 5") instead of a long list.
@@ -253,6 +263,8 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
           <Def label={T.seen[lang]}>{e.visibleRatio !== null ? `${Math.round(e.visibleRatio * 100)}%` : "–"}</Def>
         </dl>
       )}
+      {showCapture && <CaptureLine e={e} />}
+      {viewer === "doctor" && <ExperimentalMeasurements e={e} />}
       {e.faults.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {e.faults.map((f) => (
@@ -274,7 +286,7 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
                 label: `Rep ${i + 1}${r.side ? ` (${r.side})` : ""}, set ${r.set}`,
                 value: r.peak,
                 tone: r.faults.length ? "problem" : r.full ? "good" : "partial",
-                note: r.faults.length ? faultText(e.exercise.slug, r.faults, "en") : r.full ? "Full rep" : "Short of target",
+                note: r.faults.length ? `${faultText(e.exercise.slug, r.faults, "en")} · ${repNote(r, e.target)}` : repNote(r, e.target),
               }))}
               goal={e.target.goal}
               unit={e.target.unit}
@@ -282,6 +294,8 @@ function ExerciseResult({ e, lang, viewer }: { e: ReportExercise; lang: Lang; vi
               onPick={(i) => setOpen(i)}
             />
           )}
+          {/* Prescription integrity R11: the recorded target, its source and the engine that used it. */}
+          <p className="text-xs text-ink-soft" data-target-source={e.target.source ?? "unknown"}>{targetSourceText(e.target)}</p>
           {open !== null && marks[open] && (
             <div className="rounded-2xl border border-line p-3">
               <FigurePlayer track={track} marks={marks} startMs={Math.max(0, marks[open].startMs - 500)} endMs={marks[open].endMs + 500} compact title={marks[open].label} />
@@ -476,5 +490,137 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Test accounts only (Phase 1.8): how this result was captured. Results saved before 6 Dec 2026 have no record. */
+function CaptureLine({ e }: { e: ReportExercise }) {
+  const c = e.capture;
+  const text = !c
+    ? "Capture details: not recorded (saved before engine logging)"
+    : [
+        `Engine: ${c.engine === null ? "none (manual)" : c.engine === "experimental" ? "Experimental" : "Original"}${c.engineVersion ? ` (${c.engineVersion})` : ""}`,
+        `Mode: ${e.mode}`,
+        c.trackingLosses !== null ? `Out of view: ${c.trackingLosses}× (${c.lostSeconds ?? 0} s)` : null,
+        c.cameraFallback ? `Camera failed: ${c.cameraFallback}` : null,
+        `Build: ${c.appBuild}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+  return (
+    <p className="break-words rounded-xl border border-dashed border-field px-3 py-2 text-[11px] text-ink-soft" data-capture={c?.engine ?? "none"}>
+      {text}
+    </p>
+  );
+}
+
+/**
+ * Phase 3 (IN3): the experimental engine's per-rep measurements, for the clinician only, collapsed and labelled as not
+ * clinically validated. Shown only when the session saved them (experimental engine, from 7 Dec 2026). Plain values:
+ * no finding, score or judgement is derived from them.
+ */
+function ExperimentalMeasurements({ e }: { e: ReportExercise }) {
+  const reps = e.reps.filter((r) => r.analysis);
+  if (!reps.length) return null;
+  const unit = e.target.unit === "deg" ? "°" : e.target.unit ? ` ${e.target.unit}` : "";
+  const s = (ms: number) => (ms / 1000).toFixed(1);
+  const NA = "not assessed";
+  const why = (x?: string) => (x && x !== "ok" ? `${NA} (${x.replace(/-/g, " ")})` : NA);
+  const ruleName = (id: string) => getExercise(e.exercise.slug)?.faults.find((f) => f.id === id)?.message.en ?? id;
+  // Phase 4 BM6: rep-to-rep variation per side, over reps whose range / timing were assessed (needs 3 or more).
+  const cons = consistencyOf(reps.map((r) => ({ side: r.side, excursion: r.analysis!.rom.excursion, durationMs: r.analysis!.durationMs ?? null })));
+  const pct = (x: number | null) => (x === null ? NA : `${Math.round(x * 1000) / 10}%`);
+  const consRows = (["both", "left", "right"] as const).filter((k) => cons[k].n > 0);
+  return (
+    <details className="rounded-xl border border-dashed border-field px-3 py-2 text-xs text-ink-soft" data-experimental-measurements>
+      <summary className="cursor-pointer font-semibold">Experimental measurements, not clinically validated</summary>
+      <p className="mt-1">
+        Engineering values from the camera for development and review. They are not clinical findings and have not been checked
+        against a reference measurement. Ranges are changes in the person's own joint angle, not absolute angles, measured three
+        ways: from the rest position just before the rep, within the movement itself, and from the first still moment of the
+        session. Values from different camera angles are not comparable. "Not assessed" means the camera did not allow a
+        reliable value; "-" means the session was saved before that measurement existed.
+      </p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-left tabular-nums">
+          <thead>
+            <tr>
+              <th className="pr-2">Rep</th>
+              <th className="pr-2">Side</th>
+              <th className="pr-2">Counted</th>
+              <th className="pr-2">Range reached</th>
+              <th className="pr-2" title="From the rest position held just before this rep">From rest before rep</th>
+              <th className="pr-2" title="From where this movement started to its peak (also for continuous reps)">This movement</th>
+              <th className="pr-2" title="From the first still moment at rest in this session">From session start posture</th>
+              <th className="pr-2">Out / top / back (s)</th>
+              <th className="pr-2">Speed out / back</th>
+              <th className="pr-2">Camera view</th>
+              <th className="pr-2">Form checks</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reps.map((r, i) => {
+              const a = r.analysis!;
+              const as = a.assessed;
+              const checks = Object.entries(a.formChecks ?? {});
+              const seen = checks.filter(([, v]) => v === "fault").map(([id]) => ruleName(id));
+              const notJudged = checks.length
+                ? checks.filter(([, v]) => v === "not-assessed").map(([id]) => ruleName(id))
+                : a.formUnassessed.map(ruleName);
+              const notes = [
+                a.sideCheck?.ambiguous ? "both sides moved about equally (side not identified)" : "",
+                a.sideCheck?.sameAsPrevious ? "same side as the previous rep" : "",
+                a.sideCheck?.mismatch ? `the ${a.sideCheck.moved} side moved more` : "",
+                a.symmetry
+                  ? a.symmetry.within
+                    ? "left and right within measurement uncertainty"
+                    : `left ${a.symmetry.left}${unit}, right ${a.symmetry.right}${unit} (difference above measurement uncertainty; unverified)`
+                  : "",
+              ].filter(Boolean);
+              const speed = a.speed
+                ? a.speed.out === null || a.speed.return === null
+                  ? why(as?.speed)
+                  : `${a.speed.out} / ${a.speed.return}${unit}/s`
+                : "-";
+              return (
+                <tr key={i} className="border-t border-field/60 align-top">
+                  <td className="pr-2">{i + 1}</td>
+                  <td className="pr-2">{r.side ?? "both"}</td>
+                  <td className="pr-2">{a.counted ? "yes" : "no"}</td>
+                  <td className="pr-2">{Math.round(a.depth * 100)}% of target</td>
+                  <td className="pr-2">{a.rom.excursion === null ? (as ? why(as.range) : "-") : `${a.rom.excursion}${unit}`}</td>
+                  <td className="pr-2">{a.cycle ? (a.cycle.excursion === null ? why(a.cycle.assessed) : `${a.cycle.excursion}${unit}`) : "-"}</td>
+                  <td className="pr-2">{a.session ? (a.session.excursion === null ? why(a.session.assessed) : `${a.session.excursion}${unit}`) : "-"}</td>
+                  <td className="pr-2">
+                    {a.phases ? `${s(a.phases.outMs)} / ${s(a.phases.peakMs)} / ${s(a.phases.returnMs)}` : why(as?.timing)}
+                  </td>
+                  <td className="pr-2">{speed}</td>
+                  <td className="pr-2">
+                    {a.confidence.level === "ok" ? "clear" : "unclear"}
+                    {typeof a.turnDeg === "number" ? `, turned ${a.turnDeg}°` : ""}
+                  </td>
+                  <td className="pr-2">
+                    {[seen.length ? `seen: ${seen.join(", ")}` : checks.length ? "none seen" : "", notJudged.length ? `${NA}: ${notJudged.join(", ")}` : ""]
+                      .filter(Boolean)
+                      .join("; ")}
+                  </td>
+                  <td>{notes.join("; ")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {consRows.length > 0 && (
+        <p className="mt-2" data-experimental-consistency>
+          Rep-to-rep variation (coefficient of variation; range from rest before each rep):{" "}
+          {consRows
+            .map((k) => `${k === "both" ? "" : `${k}: `}range ${pct(cons[k].excursionCv)}, duration ${pct(cons[k].durationCv)}`)
+            .join("; ")}
+          . Needs three or more reps with an assessed value.
+        </p>
+      )}
+    </details>
   );
 }

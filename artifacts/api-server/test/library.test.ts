@@ -11,7 +11,8 @@ process.env.TEST_SIGN_IN_CODE = "482915";
 
 const { createApp } = await import("../src/app.ts");
 const { prepareDatabase } = await import("../src/setup.ts");
-const { EXERCISES } = await import("@kynex/motion");
+const { EXERCISES, VIDEO_EXERCISES } = await import("@kynex/motion");
+const ALL = [...EXERCISES, ...VIDEO_EXERCISES];
 const { GetExerciseResponse, GetHealthResponse, ListExercisesResponse } = await import("@kynex/api-zod");
 const { getDb } = await import("@kynex/db");
 const { sql } = await import("drizzle-orm");
@@ -57,8 +58,8 @@ describe("exercise library", () => {
     const res = await get("/exercises", "clinician1");
     assert.equal(res.status, 200);
     const { exercises } = ListExercisesResponse.parse(await res.json());
-    assert.equal(exercises.length, EXERCISES.length);
-    assert.deepEqual(new Set(exercises.map((e) => e.slug)), new Set(EXERCISES.map((e) => e.id)));
+    assert.equal(exercises.length, ALL.length);
+    assert.deepEqual(new Set(exercises.map((e) => e.slug)), new Set(ALL.map((e) => e.id)));
     assert.equal(exercises[0]!.region, "neck"); // head-to-toe order
   });
 
@@ -69,7 +70,7 @@ describe("exercise library", () => {
     assert.equal(e.name.en, "Glute bridge");
     assert.ok(e.name.hi.length > 0);
     assert.ok(e.steps.length > 0);
-    assert.deepEqual(e.dose, { sets: 2, reps: 10, restSeconds: 45 });
+    assert.deepEqual(e.dose, { sets: 1, reps: 10, restSeconds: 10 });
     assert.equal(e.videoStatus, "none");
     assert.equal(e.calibration, "draft");
   });
@@ -163,6 +164,6 @@ describe("start-up on a database the host already changed", () => {
     await prepareDatabase(); // must not throw
 
     const health = GetHealthResponse.parse(await (await get("/health")).json());
-    assert.equal(health.exercises, EXERCISES.length);
+    assert.equal(health.exercises, ALL.length);
   });
 });

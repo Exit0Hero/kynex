@@ -19,6 +19,7 @@ const fromPlan = (plan: Plan | null): Row[] =>
     timesPerDay: i.timesPerDay,
     side: i.side,
     note: i.note,
+    rangeLevel: i.rangeLevel,
   })) ?? [];
 
 /** Build or change a patient's plan: exercises from the library, each with its dose and days. */
@@ -43,14 +44,16 @@ export function PlanEditor({ patientId, plan, onSaved, onCancel }: { patientId: 
       {
         exercise: e,
         exerciseSlug: e.slug,
-        sets: 2,
+        // Project head, 11 Dec 2026: one set and a 10 second rest to start with; the physio changes them per patient.
+        sets: 1,
         reps: e.kind === "reps" ? 10 : null,
         holdSeconds: e.kind === "reps" ? null : 20,
-        restSeconds: 45,
+        restSeconds: 10,
         weekdays: [1, 2, 3, 4, 5, 6],
         timesPerDay: 1,
         side: "both",
         note: "",
+        rangeLevel: "standard",
       },
     ]);
   const update = (i: number, change: Partial<Row>) => setRows((r) => r.map((row, n) => (n === i ? { ...row, ...change } : row)));
@@ -157,6 +160,16 @@ export function PlanEditor({ patientId, plan, onSaved, onCancel }: { patientId: 
                   <option value="both">Both sides (left, then right)</option>
                   <option value="left">Left only</option>
                   <option value="right">Right only</option>
+                </select>
+              </Field>
+            )}
+            {r.exercise.kind === "reps" && (
+              // Camera remediation FIX-10: chosen from the patient's ability and tolerance, never from age.
+              <Field label="Camera counts toward (movement range)">
+                <select className={inputCls} value={r.rangeLevel ?? "standard"} onChange={(e) => update(i, { rangeLevel: e.target.value as Row["rangeLevel"] })} data-testid="range-level">
+                  <option value="standard">Standard range</option>
+                  <option value="reduced">Reduced range (about 60% of standard)</option>
+                  <option value="advanced">Advanced range (about 120% of standard)</option>
                 </select>
               </Field>
             )}

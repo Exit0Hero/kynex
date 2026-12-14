@@ -1,0 +1,1784 @@
+{
+ "format": "kynex-lab-stability/1",
+ "desktop": true,
+ "smartphone": false,
+ "minutes": 32.6,
+ "cycles": 21,
+ "modes": [
+  "core",
+  "full",
+  "upper",
+  "lower",
+  "hands",
+  "feet",
+  "head",
+  "extended"
+ ],
+ "heap": [
+  {
+   "cycle": 1,
+   "tMin": 1.78,
+   "heapMB": 18.74
+  },
+  {
+   "cycle": 2,
+   "tMin": 3.14,
+   "heapMB": 16.44
+  },
+  {
+   "cycle": 3,
+   "tMin": 4.82,
+   "heapMB": 19.37
+  },
+  {
+   "cycle": 4,
+   "tMin": 6.19,
+   "heapMB": 16.62
+  },
+  {
+   "cycle": 5,
+   "tMin": 7.89,
+   "heapMB": 19.03
+  },
+  {
+   "cycle": 6,
+   "tMin": 9.29,
+   "heapMB": 17.23
+  },
+  {
+   "cycle": 7,
+   "tMin": 10.97,
+   "heapMB": 17.49
+  },
+  {
+   "cycle": 8,
+   "tMin": 12.36,
+   "heapMB": 17.16
+  },
+  {
+   "cycle": 9,
+   "tMin": 14.03,
+   "heapMB": 18.07
+  },
+  {
+   "cycle": 10,
+   "tMin": 15.45,
+   "heapMB": 17.51
+  },
+  {
+   "cycle": 11,
+   "tMin": 17.11,
+   "heapMB": 18.1
+  },
+  {
+   "cycle": 12,
+   "tMin": 18.47,
+   "heapMB": 18
+  },
+  {
+   "cycle": 13,
+   "tMin": 20.14,
+   "heapMB": 20.25
+  },
+  {
+   "cycle": 14,
+   "tMin": 21.53,
+   "heapMB": 18.22
+  },
+  {
+   "cycle": 15,
+   "tMin": 23.23,
+   "heapMB": 18.71
+  },
+  {
+   "cycle": 16,
+   "tMin": 24.64,
+   "heapMB": 18.47
+  },
+  {
+   "cycle": 17,
+   "tMin": 26.36,
+   "heapMB": 18.92
+  },
+  {
+   "cycle": 18,
+   "tMin": 27.72,
+   "heapMB": 18.37
+  },
+  {
+   "cycle": 19,
+   "tMin": 29.44,
+   "heapMB": 19.01
+  },
+  {
+   "cycle": 20,
+   "tMin": 30.82,
+   "heapMB": 19.12
+  },
+  {
+   "cycle": 21,
+   "tMin": 32.47,
+   "heapMB": 20.15
+  }
+ ],
+ "heapSlopeMBper10minSecondHalf": 0.863,
+ "fpsSamples": [
+  {
+   "cycle": 1,
+   "mode": "core",
+   "fps": 13.5
+  },
+  {
+   "cycle": 1,
+   "mode": "full",
+   "fps": 13.5
+  },
+  {
+   "cycle": 1,
+   "mode": "upper",
+   "fps": 12.5
+  },
+  {
+   "cycle": 1,
+   "mode": "lower",
+   "fps": 10
+  },
+  {
+   "cycle": 1,
+   "mode": "hands",
+   "fps": 7.5
+  },
+  {
+   "cycle": 1,
+   "mode": "feet",
+   "fps": 11.5
+  },
+  {
+   "cycle": 1,
+   "mode": "head",
+   "fps": 14
+  },
+  {
+   "cycle": 1,
+   "mode": "extended",
+   "fps": 12.5
+  },
+  {
+   "cycle": 2,
+   "mode": "core",
+   "fps": 14
+  },
+  {
+   "cycle": 2,
+   "mode": "full",
+   "fps": 15.5
+  },
+  {
+   "cycle": 2,
+   "mode": "upper",
+   "fps": 13
+  },
+  {
+   "cycle": 2,
+   "mode": "lower",
+   "fps": 13
+  },
+  {
+   "cycle": 2,
+   "mode": "hands",
+   "fps": 13.5
+  },
+  {
+   "cycle": 2,
+   "mode": "feet",
+   "fps": 14
+  },
+  {
+   "cycle": 2,
+   "mode": "head",
+   "fps": 13.5
+  },
+  {
+   "cycle": 2,
+   "mode": "extended",
+   "fps": 13
+  },
+  {
+   "cycle": 3,
+   "mode": "core",
+   "fps": 14
+  },
+  {
+   "cycle": 3,
+   "mode": "full",
+   "fps": 14
+  },
+  {
+   "cycle": 3,
+   "mode": "upper",
+   "fps": 14
+  },
+  {
+   "cycle": 3,
+   "mode": "lower",
+   "fps": 14
+  },
+  {
+   "cycle": 3,
+   "mode": "hands",
+   "fps": 11.5
+  },
+  {
+   "cycle": 3,
+   "mode": "feet",
+   "fps": 14.5
+  },
+  {
+   "cycle": 3,
+   "mode": "head",
+   "fps": 13
+  },
+  {
+   "cycle": 3,
+   "mode": "extended",
+   "fps": 13
+  },
+  {
+   "cycle": 4,
+   "mode": "core",
+   "fps": 15.5
+  },
+  {
+   "cycle": 4,
+   "mode": "full",
+   "fps": 12.5
+  },
+  {
+   "cycle": 4,
+   "mode": "upper",
+   "fps": 12
+  },
+  {
+   "cycle": 4,
+   "mode": "lower",
+   "fps": 14
+  },
+  {
+   "cycle": 4,
+   "mode": "hands",
+   "fps": 12.5
+  },
+  {
+   "cycle": 4,
+   "mode": "feet",
+   "fps": 12
+  },
+  {
+   "cycle": 4,
+   "mode": "head",
+   "fps": 11.5
+  },
+  {
+   "cycle": 4,
+   "mode": "extended",
+   "fps": 13
+  },
+  {
+   "cycle": 5,
+   "mode": "core",
+   "fps": 12.5
+  },
+  {
+   "cycle": 5,
+   "mode": "full",
+   "fps": 13.5
+  },
+  {
+   "cycle": 5,
+   "mode": "upper",
+   "fps": 12
+  },
+  {
+   "cycle": 5,
+   "mode": "lower",
+   "fps": 12
+  },
+  {
+   "cycle": 5,
+   "mode": "hands",
+   "fps": 10
+  },
+  {
+   "cycle": 5,
+   "mode": "feet",
+   "fps": 15
+  },
+  {
+   "cycle": 5,
+   "mode": "head",
+   "fps": 12.5
+  },
+  {
+   "cycle": 5,
+   "mode": "extended",
+   "fps": 12
+  },
+  {
+   "cycle": 6,
+   "mode": "core",
+   "fps": 13.5
+  },
+  {
+   "cycle": 6,
+   "mode": "full",
+   "fps": 14
+  },
+  {
+   "cycle": 6,
+   "mode": "upper",
+   "fps": 10.5
+  },
+  {
+   "cycle": 6,
+   "mode": "lower",
+   "fps": 15.5
+  },
+  {
+   "cycle": 6,
+   "mode": "hands",
+   "fps": 14
+  },
+  {
+   "cycle": 6,
+   "mode": "feet",
+   "fps": 14.5
+  },
+  {
+   "cycle": 6,
+   "mode": "head",
+   "fps": 14
+  },
+  {
+   "cycle": 6,
+   "mode": "extended",
+   "fps": 14.5
+  },
+  {
+   "cycle": 7,
+   "mode": "core",
+   "fps": 15
+  },
+  {
+   "cycle": 7,
+   "mode": "full",
+   "fps": 15
+  },
+  {
+   "cycle": 7,
+   "mode": "upper",
+   "fps": 13.5
+  },
+  {
+   "cycle": 7,
+   "mode": "lower",
+   "fps": 15
+  },
+  {
+   "cycle": 7,
+   "mode": "hands",
+   "fps": 13.5
+  },
+  {
+   "cycle": 7,
+   "mode": "feet",
+   "fps": 15
+  },
+  {
+   "cycle": 7,
+   "mode": "head",
+   "fps": 13.5
+  },
+  {
+   "cycle": 7,
+   "mode": "extended",
+   "fps": 14
+  },
+  {
+   "cycle": 8,
+   "mode": "core",
+   "fps": 14
+  },
+  {
+   "cycle": 8,
+   "mode": "full",
+   "fps": 12.5
+  },
+  {
+   "cycle": 8,
+   "mode": "upper",
+   "fps": 11.5
+  },
+  {
+   "cycle": 8,
+   "mode": "lower",
+   "fps": 13.5
+  },
+  {
+   "cycle": 8,
+   "mode": "hands",
+   "fps": 12
+  },
+  {
+   "cycle": 8,
+   "mode": "feet",
+   "fps": 13.5
+  },
+  {
+   "cycle": 8,
+   "mode": "head",
+   "fps": 13.5
+  },
+  {
+   "cycle": 8,
+   "mode": "extended",
+   "fps": 11
+  },
+  {
+   "cycle": 9,
+   "mode": "core",
+   "fps": 13.5
+  },
+  {
+   "cycle": 9,
+   "mode": "full",
+   "fps": 13
+  },
+  {
+   "cycle": 9,
+   "mode": "upper",
+   "fps": 13
+  },
+  {
+   "cycle": 9,
+   "mode": "lower",
+   "fps": 12
+  },
+  {
+   "cycle": 9,
+   "mode": "hands",
+   "fps": 12
+  },
+  {
+   "cycle": 9,
+   "mode": "feet",
+   "fps": 13.5
+  },
+  {
+   "cycle": 9,
+   "mode": "head",
+   "fps": 11.5
+  },
+  {
+   "cycle": 9,
+   "mode": "extended",
+   "fps": 12.5
+  },
+  {
+   "cycle": 10,
+   "mode": "core",
+   "fps": 14.5
+  },
+  {
+   "cycle": 10,
+   "mode": "full",
+   "fps": 14.5
+  },
+  {
+   "cycle": 10,
+   "mode": "upper",
+   "fps": 14.5
+  },
+  {
+   "cycle": 10,
+   "mode": "lower",
+   "fps": 14.5
+  },
+  {
+   "cycle": 10,
+   "mode": "hands",
+   "fps": 11.5
+  },
+  {
+   "cycle": 10,
+   "mode": "feet",
+   "fps": 15
+  },
+  {
+   "cycle": 10,
+   "mode": "head",
+   "fps": 13
+  },
+  {
+   "cycle": 10,
+   "mode": "extended",
+   "fps": 14
+  },
+  {
+   "cycle": 11,
+   "mode": "core",
+   "fps": 12.5
+  },
+  {
+   "cycle": 11,
+   "mode": "full",
+   "fps": 12.5
+  },
+  {
+   "cycle": 11,
+   "mode": "upper",
+   "fps": 13.5
+  },
+  {
+   "cycle": 11,
+   "mode": "lower",
+   "fps": 14.5
+  },
+  {
+   "cycle": 11,
+   "mode": "hands",
+   "fps": 13
+  },
+  {
+   "cycle": 11,
+   "mode": "feet",
+   "fps": 13.5
+  },
+  {
+   "cycle": 11,
+   "mode": "head",
+   "fps": 13
+  },
+  {
+   "cycle": 11,
+   "mode": "extended",
+   "fps": 15
+  },
+  {
+   "cycle": 12,
+   "mode": "core",
+   "fps": 15
+  },
+  {
+   "cycle": 12,
+   "mode": "full",
+   "fps": 12.5
+  },
+  {
+   "cycle": 12,
+   "mode": "upper",
+   "fps": 13
+  },
+  {
+   "cycle": 12,
+   "mode": "lower",
+   "fps": 13.5
+  },
+  {
+   "cycle": 12,
+   "mode": "hands",
+   "fps": 11
+  },
+  {
+   "cycle": 12,
+   "mode": "feet",
+   "fps": 12.5
+  },
+  {
+   "cycle": 12,
+   "mode": "head",
+   "fps": 11.5
+  },
+  {
+   "cycle": 12,
+   "mode": "extended",
+   "fps": 12.5
+  },
+  {
+   "cycle": 13,
+   "mode": "core",
+   "fps": 13.5
+  },
+  {
+   "cycle": 13,
+   "mode": "full",
+   "fps": 13.5
+  },
+  {
+   "cycle": 13,
+   "mode": "upper",
+   "fps": 13
+  },
+  {
+   "cycle": 13,
+   "mode": "lower",
+   "fps": 14
+  },
+  {
+   "cycle": 13,
+   "mode": "hands",
+   "fps": 13
+  },
+  {
+   "cycle": 13,
+   "mode": "feet",
+   "fps": 13.5
+  },
+  {
+   "cycle": 13,
+   "mode": "head",
+   "fps": 11
+  },
+  {
+   "cycle": 13,
+   "mode": "extended",
+   "fps": 12.5
+  },
+  {
+   "cycle": 14,
+   "mode": "core",
+   "fps": 14.5
+  },
+  {
+   "cycle": 14,
+   "mode": "full",
+   "fps": 15
+  },
+  {
+   "cycle": 14,
+   "mode": "upper",
+   "fps": 14
+  },
+  {
+   "cycle": 14,
+   "mode": "lower",
+   "fps": 14
+  },
+  {
+   "cycle": 14,
+   "mode": "hands",
+   "fps": 13.5
+  },
+  {
+   "cycle": 14,
+   "mode": "feet",
+   "fps": 13
+  },
+  {
+   "cycle": 14,
+   "mode": "head",
+   "fps": 11.5
+  },
+  {
+   "cycle": 14,
+   "mode": "extended",
+   "fps": 15
+  },
+  {
+   "cycle": 15,
+   "mode": "core",
+   "fps": 13.5
+  },
+  {
+   "cycle": 15,
+   "mode": "full",
+   "fps": 14.5
+  },
+  {
+   "cycle": 15,
+   "mode": "upper",
+   "fps": 12.5
+  },
+  {
+   "cycle": 15,
+   "mode": "lower",
+   "fps": 14.5
+  },
+  {
+   "cycle": 15,
+   "mode": "hands",
+   "fps": 14.5
+  },
+  {
+   "cycle": 15,
+   "mode": "feet",
+   "fps": 15
+  },
+  {
+   "cycle": 15,
+   "mode": "head",
+   "fps": 11
+  },
+  {
+   "cycle": 15,
+   "mode": "extended",
+   "fps": 14.5
+  },
+  {
+   "cycle": 16,
+   "mode": "core",
+   "fps": 15
+  },
+  {
+   "cycle": 16,
+   "mode": "full",
+   "fps": 13
+  },
+  {
+   "cycle": 16,
+   "mode": "upper",
+   "fps": 13
+  },
+  {
+   "cycle": 16,
+   "mode": "lower",
+   "fps": 14
+  },
+  {
+   "cycle": 16,
+   "mode": "hands",
+   "fps": 14
+  },
+  {
+   "cycle": 16,
+   "mode": "feet",
+   "fps": 15
+  },
+  {
+   "cycle": 16,
+   "mode": "head",
+   "fps": 14
+  },
+  {
+   "cycle": 16,
+   "mode": "extended",
+   "fps": 14
+  },
+  {
+   "cycle": 17,
+   "mode": "core",
+   "fps": 14
+  },
+  {
+   "cycle": 17,
+   "mode": "full",
+   "fps": 14.5
+  },
+  {
+   "cycle": 17,
+   "mode": "upper",
+   "fps": 13.5
+  },
+  {
+   "cycle": 17,
+   "mode": "lower",
+   "fps": 13.5
+  },
+  {
+   "cycle": 17,
+   "mode": "hands",
+   "fps": 12
+  },
+  {
+   "cycle": 17,
+   "mode": "feet",
+   "fps": 13.5
+  },
+  {
+   "cycle": 17,
+   "mode": "head",
+   "fps": 12
+  },
+  {
+   "cycle": 17,
+   "mode": "extended",
+   "fps": 14
+  },
+  {
+   "cycle": 18,
+   "mode": "core",
+   "fps": 14.5
+  },
+  {
+   "cycle": 18,
+   "mode": "full",
+   "fps": 13
+  },
+  {
+   "cycle": 18,
+   "mode": "upper",
+   "fps": 12
+  },
+  {
+   "cycle": 18,
+   "mode": "lower",
+   "fps": 15
+  },
+  {
+   "cycle": 18,
+   "mode": "hands",
+   "fps": 11
+  },
+  {
+   "cycle": 18,
+   "mode": "feet",
+   "fps": 15
+  },
+  {
+   "cycle": 18,
+   "mode": "head",
+   "fps": 12
+  },
+  {
+   "cycle": 18,
+   "mode": "extended",
+   "fps": 14
+  },
+  {
+   "cycle": 19,
+   "mode": "core",
+   "fps": 13.5
+  },
+  {
+   "cycle": 19,
+   "mode": "full",
+   "fps": 12.5
+  },
+  {
+   "cycle": 19,
+   "mode": "upper",
+   "fps": 14.5
+  },
+  {
+   "cycle": 19,
+   "mode": "lower",
+   "fps": 14.5
+  },
+  {
+   "cycle": 19,
+   "mode": "hands",
+   "fps": 14
+  },
+  {
+   "cycle": 19,
+   "mode": "feet",
+   "fps": 15
+  },
+  {
+   "cycle": 19,
+   "mode": "head",
+   "fps": 14
+  },
+  {
+   "cycle": 19,
+   "mode": "extended",
+   "fps": 13.5
+  },
+  {
+   "cycle": 20,
+   "mode": "core",
+   "fps": 13.5
+  },
+  {
+   "cycle": 20,
+   "mode": "full",
+   "fps": 14
+  },
+  {
+   "cycle": 20,
+   "mode": "upper",
+   "fps": 13
+  },
+  {
+   "cycle": 20,
+   "mode": "lower",
+   "fps": 13.5
+  },
+  {
+   "cycle": 20,
+   "mode": "hands",
+   "fps": 11.5
+  },
+  {
+   "cycle": 20,
+   "mode": "feet",
+   "fps": 13
+  },
+  {
+   "cycle": 20,
+   "mode": "head",
+   "fps": 14.5
+  },
+  {
+   "cycle": 20,
+   "mode": "extended",
+   "fps": 14
+  },
+  {
+   "cycle": 21,
+   "mode": "core",
+   "fps": 14
+  },
+  {
+   "cycle": 21,
+   "mode": "full",
+   "fps": 14.5
+  },
+  {
+   "cycle": 21,
+   "mode": "upper",
+   "fps": 12.5
+  },
+  {
+   "cycle": 21,
+   "mode": "lower",
+   "fps": 13.5
+  },
+  {
+   "cycle": 21,
+   "mode": "hands",
+   "fps": 12
+  },
+  {
+   "cycle": 21,
+   "mode": "feet",
+   "fps": 14
+  },
+  {
+   "cycle": 21,
+   "mode": "head",
+   "fps": 14
+  },
+  {
+   "cycle": 21,
+   "mode": "extended",
+   "fps": 13.5
+  }
+ ],
+ "events": [
+  {
+   "tMin": 0.96,
+   "event": "saved",
+   "cycle": 1,
+   "saveMs": 441
+  },
+  {
+   "tMin": 1.1,
+   "event": "interrupted-recording",
+   "cycle": 1,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 1.27,
+   "event": "after-freeze",
+   "cycle": 1,
+   "fps": 14
+  },
+  {
+   "tMin": 1.61,
+   "event": "worker-failed",
+   "cycle": 1,
+   "found": true,
+   "fps": 13.5,
+   "models": [
+    "mp-hand:failed:2",
+    "mp-face:failed:2"
+   ]
+  },
+  {
+   "tMin": 1.76,
+   "event": "worker-restarted",
+   "cycle": 1,
+   "fps": 13,
+   "models": [
+    "mp-hand:ready:2",
+    "mp-face:unloaded:2"
+   ]
+  },
+  {
+   "tMin": 1.78,
+   "event": "cycle",
+   "cycle": 1,
+   "heapMB": 18.74,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 2.63,
+   "event": "saved",
+   "cycle": 2,
+   "saveMs": 481
+  },
+  {
+   "tMin": 2.76,
+   "event": "interrupted-recording",
+   "cycle": 2,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 2.92,
+   "event": "after-freeze",
+   "cycle": 2,
+   "fps": 11.5
+  },
+  {
+   "tMin": 3.14,
+   "event": "cycle",
+   "cycle": 2,
+   "heapMB": 16.44,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 3.99,
+   "event": "saved",
+   "cycle": 3,
+   "saveMs": 564
+  },
+  {
+   "tMin": 4.12,
+   "event": "interrupted-recording",
+   "cycle": 3,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 4.29,
+   "event": "after-freeze",
+   "cycle": 3,
+   "fps": 12
+  },
+  {
+   "tMin": 4.64,
+   "event": "worker-failed",
+   "cycle": 3,
+   "found": true,
+   "fps": 14,
+   "models": [
+    "mp-hand:failed:3",
+    "mp-face:failed:1"
+   ]
+  },
+  {
+   "tMin": 4.8,
+   "event": "worker-restarted",
+   "cycle": 3,
+   "fps": 13.5,
+   "models": [
+    "mp-hand:ready:3",
+    "mp-face:unloaded:1"
+   ]
+  },
+  {
+   "tMin": 4.82,
+   "event": "cycle",
+   "cycle": 3,
+   "heapMB": 19.37,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 5.67,
+   "event": "saved",
+   "cycle": 4,
+   "saveMs": 663
+  },
+  {
+   "tMin": 5.8,
+   "event": "interrupted-recording",
+   "cycle": 4,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 5.97,
+   "event": "after-freeze",
+   "cycle": 4,
+   "fps": 10
+  },
+  {
+   "tMin": 6.19,
+   "event": "cycle",
+   "cycle": 4,
+   "heapMB": 16.62,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 7.08,
+   "event": "saved",
+   "cycle": 5,
+   "saveMs": 1043
+  },
+  {
+   "tMin": 7.2,
+   "event": "interrupted-recording",
+   "cycle": 5,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 7.37,
+   "event": "after-freeze",
+   "cycle": 5,
+   "fps": 10.5
+  },
+  {
+   "tMin": 7.72,
+   "event": "worker-failed",
+   "cycle": 5,
+   "found": true,
+   "fps": 13,
+   "models": [
+    "mp-hand:failed:2",
+    "mp-face:failed:1"
+   ]
+  },
+  {
+   "tMin": 7.87,
+   "event": "worker-restarted",
+   "cycle": 5,
+   "fps": 12.5,
+   "models": [
+    "mp-hand:ready:2",
+    "mp-face:unloaded:1"
+   ]
+  },
+  {
+   "tMin": 7.89,
+   "event": "cycle",
+   "cycle": 5,
+   "heapMB": 19.03,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 8.78,
+   "event": "saved",
+   "cycle": 6,
+   "saveMs": 653
+  },
+  {
+   "tMin": 8.9,
+   "event": "interrupted-recording",
+   "cycle": 6,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 9.07,
+   "event": "after-freeze",
+   "cycle": 6,
+   "fps": 12
+  },
+  {
+   "tMin": 9.29,
+   "event": "cycle",
+   "cycle": 6,
+   "heapMB": 17.23,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 10.18,
+   "event": "saved",
+   "cycle": 7,
+   "saveMs": 996
+  },
+  {
+   "tMin": 10.29,
+   "event": "interrupted-recording",
+   "cycle": 7,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 10.46,
+   "event": "after-freeze",
+   "cycle": 7,
+   "fps": 13
+  },
+  {
+   "tMin": 10.81,
+   "event": "worker-failed",
+   "cycle": 7,
+   "found": true,
+   "fps": 13.5,
+   "models": [
+    "mp-hand:failed:3",
+    "mp-face:failed:1"
+   ]
+  },
+  {
+   "tMin": 10.96,
+   "event": "worker-restarted",
+   "cycle": 7,
+   "fps": 13,
+   "models": [
+    "mp-hand:ready:3",
+    "mp-face:unloaded:1"
+   ]
+  },
+  {
+   "tMin": 10.97,
+   "event": "cycle",
+   "cycle": 7,
+   "heapMB": 17.49,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 11.85,
+   "event": "saved",
+   "cycle": 8,
+   "saveMs": 1063
+  },
+  {
+   "tMin": 11.97,
+   "event": "interrupted-recording",
+   "cycle": 8,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 12.14,
+   "event": "after-freeze",
+   "cycle": 8,
+   "fps": 12.5
+  },
+  {
+   "tMin": 12.36,
+   "event": "cycle",
+   "cycle": 8,
+   "heapMB": 17.16,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 13.22,
+   "event": "saved",
+   "cycle": 9,
+   "saveMs": 716
+  },
+  {
+   "tMin": 13.35,
+   "event": "interrupted-recording",
+   "cycle": 9,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 13.52,
+   "event": "after-freeze",
+   "cycle": 9,
+   "fps": 13.5
+  },
+  {
+   "tMin": 13.87,
+   "event": "worker-failed",
+   "cycle": 9,
+   "found": true,
+   "fps": 15,
+   "models": [
+    "mp-hand:failed:3",
+    "mp-face:failed:2"
+   ]
+  },
+  {
+   "tMin": 14.01,
+   "event": "worker-restarted",
+   "cycle": 9,
+   "fps": 13,
+   "models": [
+    "mp-hand:ready:3",
+    "mp-face:unloaded:2"
+   ]
+  },
+  {
+   "tMin": 14.03,
+   "event": "cycle",
+   "cycle": 9,
+   "heapMB": 18.07,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 14.93,
+   "event": "saved",
+   "cycle": 10,
+   "saveMs": 1011
+  },
+  {
+   "tMin": 15.07,
+   "event": "interrupted-recording",
+   "cycle": 10,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 15.24,
+   "event": "after-freeze",
+   "cycle": 10,
+   "fps": 10
+  },
+  {
+   "tMin": 15.45,
+   "event": "cycle",
+   "cycle": 10,
+   "heapMB": 17.51,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 16.31,
+   "event": "saved",
+   "cycle": 11,
+   "saveMs": 291
+  },
+  {
+   "tMin": 16.43,
+   "event": "interrupted-recording",
+   "cycle": 11,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 16.6,
+   "event": "after-freeze",
+   "cycle": 11,
+   "fps": 12.5
+  },
+  {
+   "tMin": 16.94,
+   "event": "worker-failed",
+   "cycle": 11,
+   "found": true,
+   "fps": 15.5,
+   "models": [
+    "mp-hand:failed:2",
+    "mp-face:failed:2"
+   ]
+  },
+  {
+   "tMin": 17.09,
+   "event": "worker-restarted",
+   "cycle": 11,
+   "fps": 13,
+   "models": [
+    "mp-hand:ready:2",
+    "mp-face:unloaded:2"
+   ]
+  },
+  {
+   "tMin": 17.11,
+   "event": "cycle",
+   "cycle": 11,
+   "heapMB": 18.1,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 17.95,
+   "event": "saved",
+   "cycle": 12,
+   "saveMs": 393
+  },
+  {
+   "tMin": 18.09,
+   "event": "interrupted-recording",
+   "cycle": 12,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 18.26,
+   "event": "after-freeze",
+   "cycle": 12,
+   "fps": 13
+  },
+  {
+   "tMin": 18.47,
+   "event": "cycle",
+   "cycle": 12,
+   "heapMB": 18,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 19.32,
+   "event": "saved",
+   "cycle": 13,
+   "saveMs": 273
+  },
+  {
+   "tMin": 19.45,
+   "event": "interrupted-recording",
+   "cycle": 13,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 19.62,
+   "event": "after-freeze",
+   "cycle": 13,
+   "fps": 12
+  },
+  {
+   "tMin": 19.97,
+   "event": "worker-failed",
+   "cycle": 13,
+   "found": true,
+   "fps": 14,
+   "models": [
+    "mp-hand:failed:3",
+    "mp-face:failed:0"
+   ]
+  },
+  {
+   "tMin": 20.13,
+   "event": "worker-restarted",
+   "cycle": 13,
+   "fps": 12,
+   "models": [
+    "mp-hand:ready:3",
+    "mp-face:unloaded:0"
+   ]
+  },
+  {
+   "tMin": 20.14,
+   "event": "cycle",
+   "cycle": 13,
+   "heapMB": 20.25,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 21.01,
+   "event": "saved",
+   "cycle": 14,
+   "saveMs": 365
+  },
+  {
+   "tMin": 21.15,
+   "event": "interrupted-recording",
+   "cycle": 14,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 21.32,
+   "event": "after-freeze",
+   "cycle": 14,
+   "fps": 12
+  },
+  {
+   "tMin": 21.53,
+   "event": "cycle",
+   "cycle": 14,
+   "heapMB": 18.22,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 22.42,
+   "event": "saved",
+   "cycle": 15,
+   "saveMs": 1073
+  },
+  {
+   "tMin": 22.54,
+   "event": "interrupted-recording",
+   "cycle": 15,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 22.71,
+   "event": "after-freeze",
+   "cycle": 15,
+   "fps": 12.5
+  },
+  {
+   "tMin": 23.05,
+   "event": "worker-failed",
+   "cycle": 15,
+   "found": true,
+   "fps": 15,
+   "models": [
+    "mp-hand:failed:2",
+    "mp-face:failed:2"
+   ]
+  },
+  {
+   "tMin": 23.21,
+   "event": "worker-restarted",
+   "cycle": 15,
+   "fps": 14,
+   "models": [
+    "mp-hand:ready:2",
+    "mp-face:unloaded:2"
+   ]
+  },
+  {
+   "tMin": 23.23,
+   "event": "cycle",
+   "cycle": 15,
+   "heapMB": 18.71,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 24.12,
+   "event": "saved",
+   "cycle": 16,
+   "saveMs": 321
+  },
+  {
+   "tMin": 24.25,
+   "event": "interrupted-recording",
+   "cycle": 16,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 24.42,
+   "event": "after-freeze",
+   "cycle": 16,
+   "fps": 11
+  },
+  {
+   "tMin": 24.64,
+   "event": "cycle",
+   "cycle": 16,
+   "heapMB": 18.47,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 25.53,
+   "event": "saved",
+   "cycle": 17,
+   "saveMs": 941
+  },
+  {
+   "tMin": 25.66,
+   "event": "interrupted-recording",
+   "cycle": 17,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 25.83,
+   "event": "after-freeze",
+   "cycle": 17,
+   "fps": 13
+  },
+  {
+   "tMin": 26.18,
+   "event": "worker-failed",
+   "cycle": 17,
+   "found": true,
+   "fps": 13.5,
+   "models": [
+    "mp-hand:failed:2",
+    "mp-face:failed:1"
+   ]
+  },
+  {
+   "tMin": 26.33,
+   "event": "worker-restarted",
+   "cycle": 17,
+   "fps": 9.5,
+   "models": [
+    "mp-hand:ready:2",
+    "mp-face:unloaded:1"
+   ]
+  },
+  {
+   "tMin": 26.36,
+   "event": "cycle",
+   "cycle": 17,
+   "heapMB": 18.92,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 27.21,
+   "event": "saved",
+   "cycle": 18,
+   "saveMs": 229
+  },
+  {
+   "tMin": 27.34,
+   "event": "interrupted-recording",
+   "cycle": 18,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 27.51,
+   "event": "after-freeze",
+   "cycle": 18,
+   "fps": 13.5
+  },
+  {
+   "tMin": 27.72,
+   "event": "cycle",
+   "cycle": 18,
+   "heapMB": 18.37,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 28.6,
+   "event": "saved",
+   "cycle": 19,
+   "saveMs": 312
+  },
+  {
+   "tMin": 28.74,
+   "event": "interrupted-recording",
+   "cycle": 19,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 28.91,
+   "event": "after-freeze",
+   "cycle": 19,
+   "fps": 9.5
+  },
+  {
+   "tMin": 29.26,
+   "event": "worker-failed",
+   "cycle": 19,
+   "found": true,
+   "fps": 15,
+   "models": [
+    "mp-hand:failed:3",
+    "mp-face:failed:1"
+   ]
+  },
+  {
+   "tMin": 29.42,
+   "event": "worker-restarted",
+   "cycle": 19,
+   "fps": 11,
+   "models": [
+    "mp-hand:ready:3",
+    "mp-face:unloaded:1"
+   ]
+  },
+  {
+   "tMin": 29.44,
+   "event": "cycle",
+   "cycle": 19,
+   "heapMB": 19.01,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 30.29,
+   "event": "saved",
+   "cycle": 20,
+   "saveMs": 318
+  },
+  {
+   "tMin": 30.44,
+   "event": "interrupted-recording",
+   "cycle": 20,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 30.61,
+   "event": "after-freeze",
+   "cycle": 20,
+   "fps": 13
+  },
+  {
+   "tMin": 30.82,
+   "event": "cycle",
+   "cycle": 20,
+   "heapMB": 19.12,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  },
+  {
+   "tMin": 31.67,
+   "event": "saved",
+   "cycle": 21,
+   "saveMs": 1031
+  },
+  {
+   "tMin": 31.8,
+   "event": "interrupted-recording",
+   "cycle": 21,
+   "savedAndOpened": true,
+   "saveError": false
+  },
+  {
+   "tMin": 31.96,
+   "event": "after-freeze",
+   "cycle": 21,
+   "fps": 13.5
+  },
+  {
+   "tMin": 32.3,
+   "event": "worker-failed",
+   "cycle": 21,
+   "found": true,
+   "fps": 15.5,
+   "models": [
+    "mp-hand:failed:3",
+    "mp-face:failed:1"
+   ]
+  },
+  {
+   "tMin": 32.45,
+   "event": "worker-restarted",
+   "cycle": 21,
+   "fps": 13.5,
+   "models": [
+    "mp-hand:ready:3",
+    "mp-face:unloaded:1"
+   ]
+  },
+  {
+   "tMin": 32.47,
+   "event": "cycle",
+   "cycle": 21,
+   "heapMB": 20.15,
+   "pageErrors": 0,
+   "consoleErrors": 0
+  }
+ ],
+ "pageErrors": [],
+ "consoleErrors": [],
+ "consoleErrorCount": 0,
+ "benignConsole": {
+  "xnnpackInfo": 150,
+  "viteHmr": 3,
+  "mediapipeTelemetryBlockedByCsp": 1,
+  "blockedFetch": 1
+ },
+ "recordingsListed": 0,
+ "permissionDenial": {
+  "message": "Camera permission was refused. Allow the camera for this site in the browser settings, then try again.",
+  "startStillOffered": true,
+  "pageErrors": [
+   "Error: WebSocket closed without opened."
+  ]
+ }
+}

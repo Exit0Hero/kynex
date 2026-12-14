@@ -10,6 +10,7 @@ import {
   type PatientOverview,
 } from "@kynex/api-client-react";
 import { useState } from "react";
+import { chartTargetLabel } from "../../lib/target-source.ts";
 import { Link } from "wouter";
 import { AppointmentCard, BookingForm, WaitlistForm, WaitlistRow } from "../../components/Booking.tsx";
 import { AdherenceGrid, LineChart, Stat } from "../../components/Charts.tsx";
@@ -106,7 +107,7 @@ function Overview({ o }: { o: PatientOverview }) {
               <LineChart
                 title={`${r.name.en}: best range per session`}
                 unit={r.unit}
-                goal={r.goal !== null ? { value: r.goal, label: `Target ${Math.round(r.goal)}${unitText(r.unit)}` } : undefined}
+                goal={r.goal !== null ? { value: r.goal, label: chartTargetLabel(r.goal, r.unit, r.goalSource) } : undefined}
                 series={[{ name: r.name.en, points: r.points.map((p) => ({ x: p.day, y: p.best })) }]}
               />
             </Card>
