@@ -22,3 +22,4 @@ export * as extended from "./extended/index.ts";
 export * as models from "./models/registry.ts";
 export * as modelAnatomy from "./models/anatomy.ts";
 export * as orchestration from "./models/orchestrator.ts";
+export * as fusion from "./models/fusion.ts";
