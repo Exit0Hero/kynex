@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kynex blinded knee annotation</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 12px; background: #f6f6f4; color: #222; }
+  #wrap { position: relative; display: inline-block; }
+  video { max-height: 78vh; max-width: 70vw; display: block; background: #000; }
+  canvas { position: absolute; left: 0; top: 0; cursor: crosshair; }
+  #side { display: inline-block; vertical-align: top; margin-left: 16px; width: 360px; }
+  .k { display: inline-block; min-width: 1.4em; padding: 0 4px; border: 1px solid #999; border-radius: 3px; background: #fff; font-family: monospace; }
+  #prompt { font-size: 18px; font-weight: 600; margin: 8px 0; }
+  button { margin: 2px; }
+  #log { font-family: monospace; font-size: 12px; white-space: pre-wrap; max-height: 30vh; overflow: auto; background: #fff; padding: 6px; }
+</style>
+</head>
+<body>
+<!--
+  Blinded manual annotation for knee-angle and repetition references.
+  - Loads ONLY a local video file chosen by the annotator. It never loads or shows any algorithm output.
+  - Keypoint task: at sampled times, click the visible LEFT and RIGHT hip, knee and ankle (the person's own left/right).
+    Press N if the current point is not visible. Keys 1/2/3 set your uncertainty for the next click (about 3/8/15 px).
+  - About 20 % of sampled times are shown again at the end, in shuffled order, for repeatability (not marked).
+  - Repetition task: play or scrub the video and press S (start), B (bottom) and E (end) for each repetition.
+  - Export writes JSON with coordinates normalised to the video's intrinsic size.
+-->
+<h3>Kynex blinded knee annotation</h3>
+<div>
+  Annotator ID <input id="who" size="8">
+  Video <input type="file" id="file" accept="video/*">
+  Sample every <input id="step" size="3" value="0.4"> s
+  <button id="start">Start keypoints</button>
+  <button id="export">Export JSON</button>
+</div>
+<div id="wrap"><video id="v" preload="auto" muted playsinline></video><canvas id="c"></canvas></div>
+<div id="side">
+  <div id="prompt">Load a video.</div>
+  <div>Uncertainty: <b id="unc">2 (about 8 px)</b></div>
+  <p><span class="k">N</span> not visible · <span class="k">1</span><span class="k">2</span><span class="k">3</span> uncertainty ·
+     <span class="k">Z</span> undo point · <span class="k">Space</span> play/pause ·
+     <span class="k">←</span><span class="k">→</span> step 1 frame · <span class="k">S</span><span class="k">B</span><span class="k">E</span> rep start / bottom / end ·
+     <span class="k">X</span> delete last rep mark</p>
+  <div id="progress"></div>
+  <div id="log"></div>
+</div>
+<script>
+const POINTS = ["leftHip", "leftKnee", "leftAnkle", "rightHip", "rightKnee", "rightAnkle"];
+const LABEL = { leftHip: "person's LEFT hip", leftKnee: "person's LEFT knee", leftAnkle: "person's LEFT ankle", rightHip: "person's RIGHT hip", rightKnee: "person's RIGHT knee", rightAnkle: "person's RIGHT ankle" };
+const RADIUS = { 1: 3, 2: 8, 3: 15 };
+const v = document.getElementById("v"), c = document.getElementById("c"), g = c.getContext("2d");
+let fileName = "", queue = [], qi = -1, cur = null, unc = 2, frames = [], reps = [], mode = "idle";
+const log = (s) => { const el = document.getElementById("log"); el.textContent = s + "\n" + el.textContent; };
+function fit() { c.width = v.clientWidth; c.height = v.clientHeight; draw(); }
+function draw() {
+  g.clearRect(0, 0, c.width, c.height);
+  if (!cur) return;
+  for (const k of POINTS) { const p = cur.points[k]; if (!p) continue;
+    const x = p.x * c.width, y = p.y * c.height; g.strokeStyle = k.startsWith("left") ? "#0a7" : "#c50";
+    g.beginPath(); g.arc(x, y, Math.max(3, p.r * c.width), 0, 7); g.stroke(); }
+}
+function prompt() {
+  const P = document.getElementById("prompt");
+  if (mode !== "points" || !cur) { P.textContent = mode === "done" ? "Keypoints done. Mark repetitions (S/B/E), then Export." : "Load a video."; return; }
+  const next = POINTS.find((k) => !(k in cur.points));
+  P.textContent = next ? `Click the ${LABEL[next]}` : "Frame done";
+  document.getElementById("progress").textContent = `Frame ${qi + 1} of ${queue.length}`;
+}
+document.getElementById("file").onchange = (e) => { const f = e.target.files[0]; if (!f) return; fileName = f.name; v.src = URL.createObjectURL(f); frames = []; reps = []; mode = "idle"; log(`loaded ${f.name}`); };
+v.onloadedmetadata = () => { fit(); log(`video ${v.videoWidth}x${v.videoHeight}, ${v.duration.toFixed(1)} s`); };
+window.onresize = fit;
+document.getElementById("start").onclick = () => {
+  if (!v.duration) return;
+  const step = Math.max(0.1, +document.getElementById("step").value || 0.4), times = [];
+  for (let t = step / 2; t < v.duration - 0.05; t += step) times.push(+t.toFixed(3));
+  const rep = times.filter(() => Math.random() < 0.2).sort(() => Math.random() - 0.5);
+  queue = [...times.map((t) => ({ t, repeat: false })), ...rep.map((t) => ({ t, repeat: true }))];
+  qi = -1; mode = "points"; nextFrame();
+};
+function nextFrame() {
+  if (cur && Object.keys(cur.points).length === POINTS.length) frames.push(cur);
+  qi++; if (qi >= queue.length) { cur = null; mode = "done"; v.currentTime = 0; draw(); prompt(); log(`keypoints done: ${frames.length} frames`); return; }
+  cur = { t: queue[qi].t, repeat: queue[qi].repeat, points: {}, at: new Date().toISOString() };
+  v.pause(); v.currentTime = cur.t; v.onseeked = () => { fit(); prompt(); };
+}
+c.onclick = (e) => {
+  if (mode !== "points" || !cur) return;
+  const next = POINTS.find((k) => !(k in cur.points)); if (!next) return;
+  const r = c.getBoundingClientRect();
+  cur.points[next] = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, r: RADIUS[unc] / r.width };
+  draw(); prompt(); if (!POINTS.find((k) => !(k in cur.points))) setTimeout(nextFrame, 150);
+};
+document.onkeydown = (e) => {
+  if (e.target.tagName === "INPUT") return;
+  const k = e.key.toLowerCase();
+  if (["1", "2", "3"].includes(k)) { unc = +k; document.getElementById("unc").textContent = `${k} (about ${RADIUS[k]} px)`; }
+  else if (k === "n" && mode === "points" && cur) { const next = POINTS.find((p) => !(p in cur.points)); if (next) { cur.points[next] = null; prompt(); if (!POINTS.find((p) => !(p in cur.points))) setTimeout(nextFrame, 150); } }
+  else if (k === "z" && cur) { const done = POINTS.filter((p) => p in cur.points); if (done.length) delete cur.points[done.at(-1)]; draw(); prompt(); }
+  else if (k === " ") { e.preventDefault(); if (mode !== "points") v.paused ? v.play() : v.pause(); }
+  else if (k === "arrowright" && mode !== "points") v.currentTime = Math.min(v.duration, v.currentTime + 1 / 30);
+  else if (k === "arrowleft" && mode !== "points") v.currentTime = Math.max(0, v.currentTime - 1 / 30);
+  else if (["s", "b", "e"].includes(k) && mode !== "points" && v.duration) {
+    const t = +v.currentTime.toFixed(3), kind = { s: "start", b: "bottom", e: "end" }[k];
+    if (kind === "start") reps.push({ start: t }); else if (reps.length) reps.at(-1)[kind] = t;
+    log(`rep ${reps.length} ${kind} ${t}s`);
+  } else if (k === "x" && reps.length) { const r = reps.at(-1); const ks = ["end", "bottom", "start"].filter((x) => x in r); if (ks.length > 1) delete r[ks[0]]; else reps.pop(); log("removed last rep mark"); }
+};
+document.getElementById("export").onclick = () => {
+  const out = { format: "kynex-annotation/1", annotator: document.getElementById("who").value || "anon", video: fileName,
+    videoWidth: v.videoWidth, videoHeight: v.videoHeight, duration: v.duration, exportedAt: new Date().toISOString(),
+    note: "coordinates normalised to the video's intrinsic size; null = annotator marked not visible; r = uncertainty radius (normalised to width)",
+    frames, reps };
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+  a.download = `${fileName.replace(/\.[^.]+$/, "")}.annotation.${out.annotator}.json`; a.click();
+};
+</script>
+</body>
+</html>
