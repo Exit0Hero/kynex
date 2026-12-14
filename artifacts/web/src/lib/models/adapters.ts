@@ -216,20 +216,21 @@ const heap = () => (performance as unknown as { memory?: { usedJSHeapSize: numbe
 /** A registry holding the five supported configurations plus RTMW3D (unavailable). One model active at a time. */
 export function createModelRegistry(): models.ModelRegistry {
   const reg = new models.ModelRegistry(heap);
-  reg.register(new MediaPipePoseAdapter());
-  reg.register(new MoveNetAdapter("movenet-lightning"));
-  reg.register(new MoveNetAdapter("movenet-thunder"));
-  reg.register(new RegionalAdapter("mp-hand"));
-  reg.register(new RegionalAdapter("mp-face"));
-  reg.register(new UnavailableAdapter(models.RTMW3D_DESCRIPTOR));
+  for (const a of createAdapters()) reg.register(a);
   return reg;
+}
+
+/** Fresh adapter instances for the five supported configurations plus RTMW3D (unavailable). */
+export function createAdapters(): models.ModelAdapter[] {
+  return [new MediaPipePoseAdapter(), new MoveNetAdapter("movenet-lightning"), new MoveNetAdapter("movenet-thunder"),
+    new RegionalAdapter("mp-hand"), new RegionalAdapter("mp-face"), new UnavailableAdapter(models.RTMW3D_DESCRIPTOR)];
 }
 
 /**
  * Sequential frames from a recorded video file: seeks to evenly spaced times and yields one ImageBitmap per frame.
  * The SAME frame times are produced for every model, so comparisons use identical RGB input.
  */
-export async function* videoFrames(src: string, count: number, maxSeconds = Infinity): AsyncGenerator<models.ModelInput> {
+export async function* videoFrames(src: string, count: number, maxSeconds = Infinity, maxSide = Infinity): AsyncGenerator<models.ModelInput> {
   const v = document.createElement("video");
   v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = src;
   await new Promise<void>((res, rej) => { v.onloadedmetadata = () => res(); v.onerror = () => rej(new Error("video could not be loaded")); });
@@ -238,7 +239,8 @@ export async function* videoFrames(src: string, count: number, maxSeconds = Infi
     for (let i = 0; i < count; i++) {
       const t = (dur * (i + 0.5)) / count;
       await new Promise<void>((res) => { v.onseeked = () => res(); v.currentTime = t; });
-      const image = await createImageBitmap(v);
+      const k = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
+      const image = k < 1 ? await createImageBitmap(v, { resizeWidth: Math.round(v.videoWidth * k), resizeHeight: Math.round(v.videoHeight * k), resizeQuality: "high" }) : await createImageBitmap(v);
       yield { frameId: i, t: Math.round(t * 1000), width: image.width, height: image.height, image };
     }
   } finally { v.removeAttribute("src"); v.load(); }

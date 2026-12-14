@@ -89,6 +89,9 @@ for (const [i, id] of WB_FOOT) WB_MAP.set(i, { id, correspondence: "approximate"
 // has no agreed correspondence with the 478-point mesh: left unmapped.
 for (const [side, base] of [["left", 91], ["right", 112]] as const) for (const [j, e] of HAND_MAP[side]) WB_MAP.set(base + j, { id: e.id, correspondence: "approximate" });
 
+/** Schema identifier of a MediaPipe pose landmark index (the exercise definitions use these indices). */
+export function poseIdOf(index: number): string { const e = POSE_MAP.get(index); if (!e) throw new Error(`no pose landmark ${index}`); return e.id; }
+
 export const LAYOUT_OF: Record<string, Layout> = {
   "mp-pose-full": "mediapipe-pose-33", "movenet-lightning": "coco-17", "movenet-thunder": "coco-17",
   "mp-hand": "mediapipe-hand-21", "mp-face": "mediapipe-face-478", "rtmw3d-x": "coco-wholebody-133",

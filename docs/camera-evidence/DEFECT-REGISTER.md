@@ -43,7 +43,9 @@ Sources:
 | D-24 | Lifecycle | Incomplete sets could not finish | End Set (feat/set-completion-framing) | fixed |
 | D-25 | Framing | Lower-body exercises started with feet out of frame | start-only ankle margin (approved 90 %) | fixed; physical confirmation pending |
 | D-26 | Model lab (day 1) | MoveNet start-up 6–7 s (TF.js backend start in the worker) | CE movement-intelligence-v1-day1 | open |
-| D-27 | Model lab (day 1) | MediaPipe first inference 1.6–5 s on desktop (GPU warm-up); later frames 60–75 ms | CE movement-intelligence-v1-day1 | open |
+| D-27 | Model lab (day 1) | MediaPipe first inference 1.6–5 s on desktop (GPU warm-up); later frames 60–75 ms. Day 3: the orchestrator keeps the first call out of its cost estimates, but frames offered during warm-up are still superseded (17–25 of 40 per demo) | CE movement-intelligence-v1-day1 (day 3 section) | open (mitigated in estimates only) |
 | D-28 | Model lab (day 1) | First cold-browser run of the 5-model demo stalled with no output for 15 min; not reproduced in 7 later runs; cause unknown | CE movement-intelligence-v1-day1 | open (unexplained) |
 | D-29 | Phase 9 | RTMW3D blocked at the A5 RAM gate; official checkpoint equivalence (A1) and commercial clearance (A3) unresolved | CE rtmw3d criteria + amendment 1 | open (paused) |
 | D-30 | Model lab (day 2) | MediaPipe Hand handedness is the model's label (unmirrored input assumed); two hands with the same label are marked uncertain | anatomy.ts | limitation |
+| D-31 | Model lab (day 3) | One orchestration demo run (neck rotation, after three earlier runs, low free RAM) hit the 280 s timeout; it completed normally on retry. Possibly the same as D-28; cause unknown | CE movement-intelligence-v1-day1 (day 3 section) | open (unexplained) |
+| D-32 | Dev machine | The full experimental test suite stalled for 2 h with 0.5 GB free RAM, at default test concurrency. Every file passes alone, and the full suite passes with `--test-concurrency=2` | day 3 regression run | open (workaround: limit concurrency) |

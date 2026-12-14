@@ -95,3 +95,59 @@ The registry reported exactly one active model while each frame ran, and none af
 - Web: 313 passed, 3 todo.
 - Type-check: clean in both packages.
 - 288 replays: identical to 4ee1422.
+
+# Day 3: exercise-aware orchestration (experimental, Movement Lab only)
+
+## What changed
+- `lib/motion-experimental/src/models/orchestrator.ts` (exported as `orchestration`):
+  - `POLICIES`: an explicit policy for each of the 25 exercises (regional needs, foot detail, rationale). Required
+    anatomy comes from each exercise definition's own `required` landmarks.
+  - `planFor()`: deterministic selection with a reason for every decision. Roles:
+    - primary: MediaPipe Pose; MoveNet Thunder only as fallback, with its gaps stated;
+    - regional: Hand or Face by policy, if the remaining compute budget allows;
+    - verification: MoveNet Lightning, run only when triggered, and not at all when the viewpoint mismatches the
+      exercise;
+    - unavailable: RTMW3D, with its reason, and a note when the exercise reads heel or toe.
+  - `Orchestrator`: at most one frame in flight and one pending (older pending frames superseded and closed). Models run
+    one after another. A generation counter cancels work on exercise change or stop; results from an older generation
+    or an older frame are stale and never delivered.
+  - Regional crops are placed from the same frame's primary pose using the existing `handRoi`/`faceRoi` rules. With no
+    primary pose, the crop is skipped with a reason.
+  - Verification runs only when the primary leaves required points uncertain or missing. It records what the secondary
+    saw (`observed`, `missing`, or `not-run` with the reason) and the distance between the two. There is no verified
+    state, and no measurement is replaced or averaged.
+  - Each model's first call is kept out of its cost estimate as warm-up (D-27).
+- Movement Lab has an "Orchestration" tab showing:
+  - the plan with reasons, model start-up time and execution order;
+  - latency per model;
+  - skipped frames and skipped calls, with reasons;
+  - the verification table.
+- Dev page `dev/orchestration.html`; driver `bench/models/orchestration-demo.mjs`.
+
+## Evidence (real inference, desktop Chrome; 40 frames over 10 s, offered at the recording's pace; budget 250 ms)
+| Recording | Exercise | Models run | Delivered / superseded / stale | p50 latency (ms) | Verification |
+|---|---|---|---|---|---|
+| Multi-View s001 squat front | squat | pose | 23 / 17 / 0 | pose 32 | not triggered: every required point observed |
+| Multi-View s001 squat side | squat | pose, then MoveNet when triggered | 23 / 17 / 0 | pose 33, Lightning 19 | triggered on 15 frames (37 uncertain or missing required point-frames); 120 secondary observations recorded |
+| Multi-View s001 bicep curl front | elbow-flexion | pose, hand left + right crops | 16 / 24 / 0 | pose 32, hand 25 | not triggered |
+| Commons neck rotation (dev split) | neck-rotation | pose, face crop | 15 / 25 / 0 | pose 33, face 20 | not triggered |
+
+- Most models running at once was always 1, and there were 0 errors.
+- The superseded frames fall in the first-call warm-up (pose about 4.6 s; hand 1.7 s; face 2.0 s).
+- These are desktop figures, not phone figures, and not accuracy.
+- Before the warm-up fix, regional models were excluded after their first (warm-up) call; this was caught by the demo.
+
+## Tests and regression
+- Orchestrator tests: 10, covering:
+  - policies for all 25 exercises and determinism;
+  - budget and viewpoint rules, and the fallback primary;
+  - the bounded queue and superseding, stale rejection on exercise change, stop and frame order;
+  - cleanup;
+  - every verification outcome, with no "verified" state;
+  - crop placement;
+  - warm-up exclusion.
+- Experimental engine: 924/924 (run with `--test-concurrency=2`, D-32).
+- Original engine: 41/41, with no changes in `lib/motion`, `ExerciseRun.tsx` or `pose.ts`.
+- Web: 313 passed, 3 todo.
+- Type-check: clean in both packages.
+- 288 replays: identical to 4ee1422.

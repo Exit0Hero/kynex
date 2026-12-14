@@ -21,3 +21,4 @@ export { anatomicalProxies, type Proxy as AnatomicalProxy, type ProxySource } fr
 export * as extended from "./extended/index.ts";
 export * as models from "./models/registry.ts";
 export * as modelAnatomy from "./models/anatomy.ts";
+export * as orchestration from "./models/orchestrator.ts";

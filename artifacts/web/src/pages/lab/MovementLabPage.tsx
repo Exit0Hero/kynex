@@ -26,6 +26,7 @@ import { containGeom, decodeExtended, drawExtended, encodeExtended, REGION_CLASS
 import { createRegionalEngine, type ModelInfo, type RegionalEngine } from "../../lib/regional/engine.ts";
 import { TimeChart } from "./TimeChart.tsx";
 import { ModelComparePanel } from "./ModelComparePanel.tsx";
+import { OrchestrationPanel } from "./OrchestrationPanel.tsx";
 
 const COLORS = ["#2a76b8", "#d96a1c", "#2f9e73", "#8a5cc2"];
 const FREE = { id: "free", label: "Free movement (all limbs)", required: [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28], view: undefined as "front" | "side" | undefined };
@@ -48,18 +49,18 @@ const fmt = (v: number | null | undefined, d = 0) => (v === null || v === undefi
 const regionSet = (m: extended.TrackingMode) => new Set<RegionClass>(m === "core" ? ["body", "face", "hand", "foot"] : (extended.MODE_REGIONS[m] as RegionClass[]).filter((r) => REGION_CLASSES.includes(r) && r !== "estimated"));
 
 export function MovementLabPage({ me }: { me: Me }) {
-  const [tab, setTab] = useState<"live" | "recordings" | "models">("live");
+  const [tab, setTab] = useState<"live" | "recordings" | "models" | "orchestration">("live");
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <Shell me={me} title="Movement Lab" subtitle="Experimental · test accounts only · on-device" back={{ label: "Account", href: "/account" }} wide>
       <div className="flex flex-wrap gap-2" role="tablist">
-        {(["live", "recordings", "models"] as const).map((t) => (
+        {(["live", "recordings", "models", "orchestration"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={`${tab === t ? "btn-primary" : "btn-secondary"} btn-compact`} onClick={() => { setTab(t); setOpenId(null); }}>
-            {t === "live" ? "Live analysis" : t === "recordings" ? "Recordings" : "Model comparison"}
+            {t === "live" ? "Live analysis" : t === "recordings" ? "Recordings" : t === "models" ? "Model comparison" : "Orchestration"}
           </button>
         ))}
       </div>
-      {tab === "models" ? <ModelComparePanel /> : tab === "live" ? <LivePanel onSaved={(id) => { setTab("recordings"); setOpenId(id); }} /> : openId ? <PlaybackPanel id={openId} onBack={() => setOpenId(null)} /> : <RecordingsList onOpen={setOpenId} />}
+      {tab === "orchestration" ? <OrchestrationPanel /> : tab === "models" ? <ModelComparePanel /> : tab === "live" ? <LivePanel onSaved={(id) => { setTab("recordings"); setOpenId(id); }} /> : openId ? <PlaybackPanel id={openId} onBack={() => setOpenId(null)} /> : <RecordingsList onOpen={setOpenId} />}
       <details className="card p-4 text-sm text-ink-soft">
         <summary className="cursor-pointer font-semibold text-ink">Measurement limitations</summary>
         <ul className="mt-2 list-disc pl-5">{LIMITATIONS.map((l) => <li key={l}>{l}</li>)}</ul>

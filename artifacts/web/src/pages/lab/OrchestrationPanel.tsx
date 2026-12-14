@@ -1,0 +1,103 @@
+/**
+ * Movement Lab "Orchestration" tab (Movement Intelligence V1, day 3). Picks models for the chosen exercise with the
+ * deterministic policy, runs them one at a time on a recorded video at its own pace, and shows the plan with reasons,
+ * the execution order, latency, skipped requests and verification records. Experimental; nothing here reaches exercise
+ * sessions, counting or saved results. The live camera is off while this tab is open.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { EXERCISES, orchestration } from "@kynex/motion-experimental";
+import { runOrchestration, type RunResult } from "../../lib/models/orchestration-run.ts";
+import { createAdapters } from "../../lib/models/adapters.ts";
+
+const fmt = (v: number | undefined, d = 0) => (v === undefined || !Number.isFinite(v) ? "–" : v.toFixed(d));
+const EX = (Array.isArray(EXERCISES) ? EXERCISES : Object.values(EXERCISES)) as { id: string }[];
+
+export function OrchestrationPanel() {
+  const [exerciseId, setExerciseId] = useState("squat");
+  const [src, setSrc] = useState<{ url: string; name: string } | null>(null);
+  const [frames, setFrames] = useState(30);
+  const [seconds, setSeconds] = useState(6);
+  const [budgetMs, setBudgetMs] = useState(150);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<RunResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
+
+  // Plan preview before running: no measured costs yet, all models as registered.
+  const preview = useMemo(() => {
+    try { return orchestration.planFor(exerciseId, { models: createAdapters().map((a) => a.descriptor), budgetMs, estimatesMs: new Map() }); } catch { return null; }
+  }, [exerciseId, budgetMs]);
+  const policy = orchestration.POLICY_BY_ID.get(exerciseId);
+
+  async function run() {
+    if (!src) return;
+    setBusy(true); setError(null); setRes(null);
+    try {
+      const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs });
+      setRes(r);
+      (window as unknown as { __orchestration?: unknown }).__orchestration = r;
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    setBusy(false);
+  }
+
+  const last = res?.frames.at(-1);
+  const order = last ? last.executions.map((e) => `${e.modelId}${e.target ? ` (${e.target})` : ""}: ${e.outcome}`).join(" → ") : "";
+  const verif = res ? summariseVerification(res.frames) : [];
+
+  return (
+    <section className="card flex flex-col gap-3 p-4 text-sm" data-testid="orchestration">
+      <p className="text-ink-soft">Exercise-aware model selection on a recorded video, one model at a time. Experimental: nothing here affects exercise sessions. Verification records what a second model saw; it never marks a measurement as verified.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label>Exercise <select value={exerciseId} disabled={busy} onChange={(e) => setExerciseId(e.target.value)} data-testid="orch-exercise">{EX.map((x) => <option key={x.id} value={x.id}>{x.id}</option>)}</select></label>
+        <input type="file" accept="video/*" disabled={busy} data-testid="orch-video" onChange={(e) => { const f = e.target.files?.[0]; if (f) { if (src) URL.revokeObjectURL(src.url); setSrc({ url: URL.createObjectURL(f), name: f.name }); } }} />
+        <label>Frames <input type="number" min={2} max={120} value={frames} className="w-16 rounded border px-1" onChange={(e) => setFrames(Math.max(2, Math.min(120, Number(e.target.value) || 2)))} /></label>
+        <label>Over seconds <input type="number" min={1} max={60} value={seconds} className="w-16 rounded border px-1" onChange={(e) => setSeconds(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label>
+        <label>Budget ms <input type="number" min={20} max={2000} value={budgetMs} className="w-20 rounded border px-1" onChange={(e) => setBudgetMs(Math.max(20, Math.min(2000, Number(e.target.value) || 20)))} /></label>
+        <button className="btn-primary btn-compact" disabled={!src || busy} onClick={() => void run()} data-testid="orch-run">{busy ? "Running…" : "Run orchestration"}</button>
+      </div>
+      {policy && <p><b>Policy:</b> {policy.rationale} Required: {orchestration.requiredIds(exerciseId).join(", ")}.</p>}
+      {error && <p className="text-red-600">{error}</p>}
+      <PlanTable title={res ? "Plan (with measured costs)" : "Plan preview (costs not measured yet)"} plan={res?.plan ?? preview ?? []} />
+      {res && (
+        <>
+          <p data-testid="orch-stats">Frames offered {res.stats.submitted}, delivered {res.stats.delivered}, superseded {res.stats.superseded}, stale {res.stats.stale}, errors {res.stats.errors}, most models running at once {res.stats.maxConcurrent}. Model start-up {fmt(res.setupMs)} ms.</p>
+          <p><b>Execution order (last frame):</b> {order}</p>
+          <table className="w-full text-left text-xs" data-testid="orch-latency"><thead><tr><th>Model</th><th>Calls</th><th>Latency p50 (ms)</th><th>Skipped calls</th></tr></thead>
+            <tbody>{Object.entries(perModel(res.frames)).map(([id, m]) => <tr key={id}><td>{id}</td><td>{m.ok}</td><td>{fmt(res.latencyP50[id], 1)}</td><td>{m.skipped}{m.reasons.size ? ` (${[...m.reasons].join("; ")})` : ""}</td></tr>)}</tbody></table>
+          <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
+          <table className="w-full text-left text-xs" data-testid="orch-verification"><thead><tr><th>Required point</th><th>Primary uncertain/missing</th><th>Secondary observed</th><th>Secondary missing</th><th>Not run</th><th>Median distance (px)</th></tr></thead>
+            <tbody>{verif.map((v) => <tr key={v.id}><td>{v.id}</td><td>{v.doubt}</td><td>{v.observed}</td><td>{v.missing}</td><td>{v.notRun}</td><td>{fmt(v.medianPx, 1)}</td></tr>)}</tbody></table>
+        </>
+      )}
+    </section>
+  );
+}
+
+function PlanTable({ title, plan }: { title: string; plan: orchestration.PlanEntry[] }) {
+  return (
+    <div className="overflow-x-auto"><p className="font-semibold">{title}</p>
+      <table className="w-full text-left text-xs" data-testid="orch-plan"><thead><tr><th>Model</th><th>Role</th><th>Runs</th><th>Reason</th></tr></thead>
+        <tbody>{plan.map((e) => <tr key={`${e.modelId}-${e.role}`}><td>{e.modelId}</td><td>{e.role}</td><td>{e.run ? (e.role === "verification" ? "when triggered" : "yes") : "no"}</td><td>{e.reason}</td></tr>)}</tbody></table>
+    </div>
+  );
+}
+
+function perModel(frames: orchestration.OrchestratedFrame[]) {
+  const out: Record<string, { ok: number; skipped: number; reasons: Set<string> }> = {};
+  for (const f of frames) for (const e of f.executions) {
+    const m = out[e.modelId] ??= { ok: 0, skipped: 0, reasons: new Set() };
+    if (e.outcome === "ok") m.ok++; else { m.skipped++; if (e.detail) m.reasons.add(e.detail.slice(0, 90)); }
+  }
+  return out;
+}
+
+function summariseVerification(frames: orchestration.OrchestratedFrame[]) {
+  const m = new Map<string, { id: string; doubt: number; observed: number; missing: number; notRun: number; d: number[] }>();
+  for (const f of frames) for (const v of f.verification) {
+    const s = m.get(v.id) ?? { id: v.id, doubt: 0, observed: 0, missing: 0, notRun: 0, d: [] };
+    if (v.primary !== "observed") s.doubt++;
+    if (v.secondary === "observed") { s.observed++; if (v.distancePx !== undefined) s.d.push(v.distancePx); } else if (v.secondary === "missing") s.missing++; else s.notRun++;
+    m.set(v.id, s);
+  }
+  return [...m.values()].map((s) => ({ ...s, medianPx: s.d.length ? [...s.d].sort((a, b) => a - b)[Math.floor(s.d.length / 2)]! : undefined }));
+}
