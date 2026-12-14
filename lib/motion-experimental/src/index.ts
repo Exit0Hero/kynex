@@ -19,3 +19,4 @@ export { ConfidentErrorDetector, SEGMENTS as SUSPECT_SEGMENTS, SEG_ABRUPT, SEG_R
 export { ViewTracker, viewOf as cameraViewOf, viewSupports, frameReliability, VIEW_HOLD_MS, type View as CameraView, type ViewEstimate, type FrameReliability } from "./view.ts";
 export { anatomicalProxies, type Proxy as AnatomicalProxy, type ProxySource } from "./anatomy.ts";
 export * as extended from "./extended/index.ts";
+export * as models from "./models/registry.ts";
