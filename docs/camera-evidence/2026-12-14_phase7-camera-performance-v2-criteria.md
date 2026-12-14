@@ -26,3 +26,20 @@ W4 (capture to drawn median ≤ 48 ms, p95 ≤ 77 ms), W5 (one in flight, none a
 | P8 | **Default off.** Worker inference stays behind the existing test switch until a physical phone run passes W1–W8 and P6. |
 
 Desktop or offline measurements are engineering evidence only. **The P6 and W verdicts come from the phone.**
+
+---
+## Results so far (added after freezing; the criteria above are unchanged)
+
+### Same-device baseline: main-thread path
+- **Source:** the owner's phone, 12 Dec 2026, 11 exercise runs of 35–196 s, measured with `bench/camera/phase7-metrics.mjs`. The worker was off.
+- **Pose results:** 13.3–14.5 per second.
+- **Model run on the main thread:** median 55–57 ms.
+- **Main-thread busy time:** 800–854 ms per second (80–85 %).
+- **Capture to drawn:** median 86–90 ms; p95 119–133 ms.
+- **Long tasks:** 720–840 per minute.
+- **Start-up main-thread blocks:** 109–580 ms.
+
+### Worker-v2 (`a53ad77`): not yet measured
+- **Phone runs required:** same phone, test account, `localStorage["kynex-pose-worker"]="on"` and `"kynex-camera-diag"="1"`. Do the same exercises as the baseline, for example squat, elbow flexion and neck rotation, about 60 s each.
+- **Forced-failure run (W7):** `kynex-pose-worker = "fail-after:300"`.
+- **CPU-worker run:** a separate run with GPU unavailable is needed. If the phone always gets GPU, the CPU path stays untested on the phone.
