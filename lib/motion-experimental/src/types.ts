@@ -33,6 +33,13 @@ export interface PoseFrame {
    */
   suspect?: number[];
   /**
+   * Phase 8 (anatomical reliability v2): the model's estimated-3D (world) skeleton turned over relative to the accepted
+   * orientation (torso up-vector reversal). "held": a single flipped frame; its world landmarks are withheld (NaN,
+   * visibility 0) and the world filters are neither fed nor reset. "reset": the flip persisted, so the new orientation is
+   * accepted and every world filter restarts from this frame's own coordinates. Image landmarks are never affected.
+   */
+  worldFlip?: "held" | "reset";
+  /**
    * 13 Dec (person re-acquisition): set by the web person-tracking layer on the first frame delivered after the person
    * was RE-ACQUIRED by body-size continuity rather than followed continuously. Identity is not established, so the
    * tracker pauses and needs a fresh placement (start position) and rest before counting again. Never set otherwise.

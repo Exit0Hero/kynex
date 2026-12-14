@@ -61,3 +61,54 @@ Parameter: FLIP_ANGLE = 90° (dot product < 0). Rationale: a 90° torso rotation
 - **AR11:** Resets in front and diagonal groups ≤ 1/min (false-trigger bound).
 
 Not claimed: anatomical or clinical accuracy. The raw flips themselves remain a pose-model limitation; this only stops our layer from amplifying them.
+
+## Stage 2/3 results: candidate NOT accepted (fails AR1, AR2, AR3 and AR5 as frozen)
+
+### Implementation history (both preserved in this branch's history)
+
+- **v1, reset-only.** Every world filter restarts on the frame of a flip. Rejected during development: jumps rose in squat side (+13 %), phone squat (+200 %) and phone lunge (+59 %). In squats and lunges the flip usually lasts one frame, and that frame is itself anatomically corrupt (thigh 0.08 m against about 0.37 m). The old smoothing damped it; the reset snapped to it, then reset again on the flip back.
+- **v2, evaluated (this commit).**
+  - A single flipped frame: its world landmarks are withheld (NaN, visibility 0; `worldFlip: "held"`). World filters are neither fed nor reset. Image landmarks are untouched.
+  - A flip confirmed by the next frame: every world filter restarts from that frame (`worldFlip: "reset"`).
+  - Option `worldFlipDeg` (default 90, 0 = off).
+
+### Measurement correction (applied identically to baseline and candidate)
+
+The world bone-length jump metric now compares each bone with its **last available** world length within 250 ms, so a withheld frame cannot hide a jump. Withheld coordinates are excluded from CV and angle metrics. The Stage 1 table above used the adjacent-frame version: same direction, different absolute values. The baseline below (flip-0 = `worldFlipDeg: 0`) was verified identical to 4ee1422 on all 45 sequences.
+
+### Results, FLIP 90°, 45 sequences
+
+| Affected group | Live jumps/min (base → v2) | Mean world leg+foot CV (base → v2) | Held / reset per min | World withheld |
+|---|---|---|---|---|
+| shoulder side (dataset) | 475.4 → 149.2 (−69 %) | .233 → .137 (−42 %) | 43.9 / 30.2 | 4.7 % |
+| squat side (dataset) | 56.45 → 28.28 (**−49.9 %**) | .144 → .117 (**−19 %**) | 20.0 / 10.8 | 2.4 % |
+| phone shoulder flexion | 248.0 → 33.9 (−86 %) | .253 → .081 (−68 %) | 23.8 / 18.5 | 3.2 % |
+| phone squat | 20.1 → 1.0 (−95 %) | .064 → .053 (**−17 %**) | 7.7 / 0 | 1.0 % |
+| phone lunge | 23.0 → 7.7 (−67 %) | .110 → .103 (**−6 %**) | 3.8 / 0 | 0.6 % |
+
+| Criterion | Result |
+|---|---|
+| AR1 ≥ 50 % jumps, each affected group | **FAIL (marginal):** squat side −49.90 %; the other four pass. |
+| AR2 ≥ 30 % CV, each affected group | **FAIL:** squat side −19 %, phone squat −17 %, lunge −6 %. Shoulder side −42 % and phone shoulder flexion −68 % pass. |
+| AR3 no regression elsewhere | **FAIL (marginal):** shoulder front 0.990 → 1.491 jumps/min (+0.501, limit +0.5; one event). CV not worse anywhere. |
+| AR4 image identical | PASS, 45/45 checksums. |
+| AR5 peaks/lag | Affected groups: primary-angle range moves toward the model's in 7/9 (e.g. shoulder good side 120.3 → 129.4°, model 135.2°); lag equal or one frame less; phone squat range −0.85°. **FAIL (minor):** glute bridge (not in the affected list) changed through 1 withheld frame: low point 64.3 → 66.5°. |
+| AR6 engine on 36 Multi-View videos | PASS: 0 changes in reps or tracking. |
+| AR7 288 replays | PASS: 72 differ, all in run2 (the only replay with flips: 2 withheld frames). Rep changes: glute-bridge 7F → 6F, straight-leg-raise 9F → 8F, shoulder-abduction 2P → 3P. The removed reps had completed exactly on the upside-down frame at 79.1 s. These are cross-exercise replays; no accuracy claim. |
+| AR8 tests | PASS: experimental 903 (6 new), original 41, web 313 + 3 existing todo; tsc clean. |
+| AR9 original engine | PASS: `lib/motion` diff empty. |
+| AR10 overhead | PASS: smoother +0.004 ms/frame median, +0.019 max. |
+| AR11 false triggers | PASS: front/diagonal 0.08 resets/min. |
+
+**Sensitivity:**
+- 60°: same affected-group results; AR11 0.23/min.
+- 120°: phone squat jumps only −71 % and squat side −48 %; no AR3 flag; AR11 0.
+- 90° is the best balance, but no setting passes AR1 and AR2 as frozen.
+
+### Interpretation
+
+- **The flip mechanism is confirmed.** Handling it removes most of our layer's amplification in side-view shoulder movements (the largest measured problem).
+- **Squat and lunge segment-length variation is mostly not caused by torso flips.** Remaining jumps there are single-leg depth errors without a torso reversal: a separate mechanism, not addressed.
+- **Withheld world frames** make the 3D measurement unavailable for that frame. They are not fabricated. A rep whose completion fell on such a frame is not counted.
+
+**Not integrated. Not enabled.** Evidence: `D:/dev/kynex-datasets/derived/anatomy/flip-{0,60,90,120}.json` (not committed).

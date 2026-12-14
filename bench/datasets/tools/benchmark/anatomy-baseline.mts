@@ -31,16 +31,25 @@ const torsoOf = (f: F) => { const im = f.image, a = f.aspect; if (![11, 12, 23, 
 class Acc {
   n = 0; vis: Record<string, number> = {}; jit: Record<string, number[]> = {}; len: Record<string, { im: number[]; w: number[] }> = {};
   disc: Record<string, number> = {}; swaps: Record<string, number> = {}; angDiff: Record<string, number[]> = {}; neck: number[] = []; neckD2: number[] = [];
-  prev: F | null = null; prevNeck: number[] = [];
+  prev: F | null = null; prevNeck: number[] = []; lastLen: Record<string, { t: number; v: number }> = {}; worldWithheld = 0;
   add(f: F) {
     this.n++;
     const im = f.image, w = f.world, a = f.aspect, torso = torsoOf(f);
     for (const [g, ks] of Object.entries(GROUPS)) this.vis[g] = (this.vis[g] ?? 0) + ks.filter((k) => ok(im[k])).length / ks.length;
     const pv = this.prev, pt = pv && Math.abs(f.t - pv.t) < 250 ? pv : null;
+    // estimated-3D availability: a joint is usable in world only when image-visible AND its world coordinates are finite
+    const wok = (k: number) => ok(im[k]) && Number.isFinite(w[k]!.x) && Number.isFinite(w[k]!.y) && Number.isFinite(w[k]!.z);
+    if (!Number.isFinite(w[23]!.x)) this.worldWithheld++;
     if (torso) {
-      for (const [b, [i, j]] of Object.entries(BONES)) if (ok(im[i]) && ok(im[j])) {
-        const L = (this.len[b] ??= { im: [], w: [] }); L.im.push(d2(im[i]!, im[j]!, a) / torso); L.w.push(d3(w[i]!, w[j]!));
-        if (pt && ok(pt.image[i]) && ok(pt.image[j])) { const r = d3(w[i]!, w[j]!) / Math.max(1e-6, d3(pt.world[i]!, pt.world[j]!)); if (r > 1.43 || r < 0.7) this.disc[b] = (this.disc[b] ?? 0) + 1; }
+      for (const [b, [i, j]] of Object.entries(BONES)) {
+        const L = (this.len[b] ??= { im: [], w: [] });
+        if (ok(im[i]) && ok(im[j])) L.im.push(d2(im[i]!, im[j]!, a) / torso);
+        if (!wok(i) || !wok(j)) continue;
+        const v = d3(w[i]!, w[j]!); L.w.push(v);
+        // compare with this bone's last AVAILABLE world length within 250 ms (a withheld frame cannot hide a jump)
+        const last = this.lastLen[b];
+        if (last && f.t - last.t < 250) { const r = v / Math.max(1e-6, last.v); if (r > 1.43 || r < 0.7) this.disc[b] = (this.disc[b] ?? 0) + 1; }
+        this.lastLen[b] = { t: f.t, v };
       }
       if (pt) {
         for (const [g, ks] of Object.entries(JITTER)) for (const k of ks) if (ok(im[k]) && ok(pt.image[k])) (this.jit[g] ??= []).push(d2(im[k]!, pt.image[k]!, a) / torso);
@@ -50,7 +59,7 @@ class Acc {
           if (cross < 0.5 * same) this.swaps[g] = (this.swaps[g] ?? 0) + 1;
         }
       }
-      for (const [g, tri] of Object.entries(ANG)) for (const [i, j, k] of tri) if ([i, j, k].every((x) => ok(im[x]))) {
+      for (const [g, tri] of Object.entries(ANG)) for (const [i, j, k] of tri) if ([i, j, k].every((x) => wok(x))) {
         const ai = angle([(im[i]!.x - im[j]!.x) * a, im[i]!.y - im[j]!.y], [(im[k]!.x - im[j]!.x) * a, im[k]!.y - im[j]!.y]);
         const aw = angle([w[i]!.x - w[j]!.x, w[i]!.y - w[j]!.y, w[i]!.z - w[j]!.z], [w[k]!.x - w[j]!.x, w[k]!.y - w[j]!.y, w[k]!.z - w[j]!.z]);
         if (Number.isFinite(ai) && Number.isFinite(aw)) (this.angDiff[g] ??= []).push(Math.abs(ai - aw));
@@ -63,7 +72,7 @@ class Acc {
   out(fps: number) {
     const min = this.n / fps / 60 || 1e-9, cv = (v: number[]) => { if (v.length < 15) return null; const m = v.reduce((x, y) => x + y) / v.length; return r3(Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / v.length) / m); };
     return {
-      frames: this.n,
+      frames: this.n, worldWithheldShare: r3(this.worldWithheld / Math.max(1, this.n)),
       availability: Object.fromEntries(Object.entries(this.vis).map(([g, s]) => [g, r3(s / Math.max(1, this.n))])),
       jitterTorso: Object.fromEntries(Object.entries(this.jit).map(([g, v]) => [g, { p50: q(v, 0.5), p90: q(v, 0.9) }])),
       lengthCV: Object.fromEntries(Object.entries(this.len).map(([b, L]) => [b, { image: cv(L.im), world: cv(L.w) }])),
@@ -75,17 +84,33 @@ class Acc {
   }
 }
 
+const PRIMARY: Record<string, [number, number, number]> = { squat: [23, 25, 27], "forward-lunge": [23, 25, 27], "glute-bridge": [11, 23, 25], bicep_curl: [11, 13, 15], "elbow-flexion": [11, 13, 15], shoulder: [23, 11, 13], "shoulder-flexion": [23, 11, 13] };
+const wAng = (f: F, [i, j, k]: [number, number, number]) => { const w = f.world; if (![i, j, k].every((x) => ok(w[x]) && ok(f.image[x]) && Number.isFinite(w[x]!.x))) return NaN; return angle([w[i]!.x - w[j]!.x, w[i]!.y - w[j]!.y, w[i]!.z - w[j]!.z], [w[k]!.x - w[j]!.x, w[k]!.y - w[j]!.y, w[k]!.z - w[j]!.z]); };
+function peakLag(a: number[], b: number[]) {
+  const fin = (v: number[]) => v.filter(Number.isFinite), ra = fin(a), rb = fin(b);
+  if (ra.length < 30 || rb.length < 30) return null;
+  const rng = (v: number[]) => q(v, 0.95)! - q(v, 0.05)!;
+  let best = 0, bestC = -Infinity;
+  for (let L = -5; L <= 5; L++) { let c = 0, n = 0; for (let i = 0; i < a.length; i++) { const j = i + L; if (j < 0 || j >= b.length || !Number.isFinite(a[i]!) || !Number.isFinite(b[j]!)) continue; c += -Math.abs(a[i]! - b[j]!); n++; } if (n && c / n > bestC) { bestC = c / n; best = L; } }
+  return { rangeModel: r3(rng(ra)), rangeLive: r3(rng(rb)), lagFrames: best, maxModel: q(ra, 0.98), maxLive: q(rb, 0.98), minModel: q(ra, 0.02), minLive: q(rb, 0.02) };
+}
 function runSeq(id: string, meta: Record<string, unknown>, fps: number, frames: F[][]) {
-  const sc = new SubjectContinuity({ multiple: "continuity" }), integ = new PoseIntegrity(), sm = new PoseSmoother();
-  const model = new Acc(), live = new Acc(); let tracked = 0;
+  const FD = process.env.FLIP_DEG;
+  const sc = new SubjectContinuity({ multiple: "continuity" }), integ = new PoseIntegrity(), sm = new PoseSmoother(FD !== undefined ? ({ worldFlipDeg: +FD } as never) : {});
+  const model = new Acc(), live = new Acc(); let tracked = 0, csum = 0, t0 = performance.now(), smMs = 0;
+  const prim = PRIMARY[meta.exercise as string], aModel: number[] = [], aLive: number[] = [];
   for (const cands of frames) {
     const sel = sc.select(cands) as F | null; if (!sel) continue; tracked++;
     model.add(sel);
+    if (prim) aModel.push(wAng(sel, prim));
     const CH = process.env.CHAIN ?? "both";
     const f = CH === "smooth" ? sel : integ.apply(sel); if (!f) continue;
-    const s = (CH === "integ" ? f : sm.apply(f)) as F | null; if (s) live.add(s);
+    const ts = performance.now(); const s = (CH === "integ" ? f : sm.apply(f)) as F | null; smMs += performance.now() - ts;
+    if (s) { live.add(s); for (const p of s.image) csum = (csum * 31 + Math.round(p.x * 1e6) + 7 * Math.round(p.y * 1e6) + 13 * Math.round(p.visibility * 1e3)) % 1e12; }
+    if (prim) aLive.push(s ? wAng(s, prim) : NaN);
   }
-  return { id, ...meta, fps, frames: frames.length, tracked, model: model.out(fps), live: live.out(fps) };
+  void t0;
+  return { id, ...meta, fps, frames: frames.length, tracked, worldResets: (sm as unknown as { worldResets?: number }).worldResets ?? 0, worldHeld: (sm as unknown as { worldHeld?: number }).worldHeld ?? 0, imageChecksum: csum, smoothMsPerFrame: r3(smMs / Math.max(1, tracked)), primaryAngle: prim ? peakLag(aModel, aLive) : null, model: model.out(fps), live: live.out(fps) };
 }
 
 const results: unknown[] = [];

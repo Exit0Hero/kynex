@@ -65,6 +65,24 @@ export interface SmootherOptions {
   passThrough?: boolean;
   /** Attach the gated, unsmoothed landmarks to each output frame (PoseFrame.unsmoothed) for rep peak refinement. */
   keepUnsmoothed?: boolean;
+  /**
+   * Phase 8 (docs/camera-evidence/2026-12-14_anatomical-reliability-v2-criteria.md): angle (degrees) between the raw
+   * world torso up-vector and the accepted orientation above which the world skeleton is treated as flipped. A single
+   * flipped frame is withheld; a flip confirmed by the next frame restarts every world filter. Default 90 (a > 1,300
+   * deg/s torso rotation at 15 fps). 0 disables.
+   */
+  worldFlipDeg?: number;
+}
+
+/** Consecutive raw frames further apart than this are not compared for a world flip (the filters see a gap anyway). */
+const FLIP_MAX_GAP_MS = 250;
+
+/** Raw world torso up-vector (hip midpoint to shoulder midpoint), or null when any torso joint is not usable. */
+function torsoUp(world: Point3[], image: Point3[]): [number, number, number] | null {
+  for (const k of [11, 12, 23, 24]) if (!usable(world[k]) || !usable(image[k])) return null;
+  const [a, b, c, d] = [world[11]!, world[12]!, world[23]!, world[24]!];
+  const v: [number, number, number] = [(a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2, (a.z + b.z - c.z - d.z) / 2];
+  return Math.hypot(...v) > 1e-6 ? v : null;
 }
 
 /** Smooths every coordinate of every landmark of a pose stream. */
@@ -74,12 +92,45 @@ export class PoseSmoother {
   private readonly beta: number;
   private readonly passThrough: boolean;
   private readonly keepUnsmoothed: boolean;
+  private readonly flipCos: number | null;
+  private refUp: { t: number; v: [number, number, number] } | null = null;
+  private pendingUp: [number, number, number] | null = null;
+  /** Diagnostics: single flipped frames withheld, and confirmed flips that restarted the world filters. */
+  worldHeld = 0;
+  worldResets = 0;
 
   constructor(opts: SmootherOptions = {}) {
     this.minCutoff = opts.minCutoff ?? 1.2;
     this.beta = opts.beta ?? 0.05;
     this.passThrough = opts.passThrough ?? false;
     this.keepUnsmoothed = opts.keepUnsmoothed ?? false;
+    const deg = opts.worldFlipDeg ?? 90;
+    this.flipCos = deg > 0 ? Math.cos((deg * Math.PI) / 180) : null;
+  }
+
+  private cosTo(a: [number, number, number], b: [number, number, number]): number {
+    return (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b));
+  }
+
+  /** Classify this raw frame against the accepted world orientation and update the orientation state. */
+  private worldFlip(frame: PoseFrame): "held" | "reset" | null {
+    if (this.flipCos === null) return null;
+    const v = torsoUp(frame.world, frame.image), ref = this.refUp;
+    if (!v) { this.pendingUp = null; return null; }
+    if (!ref || !(frame.t > ref.t) || frame.t - ref.t > FLIP_MAX_GAP_MS || this.cosTo(v, ref.v) >= this.flipCos) {
+      this.refUp = { t: frame.t, v };
+      this.pendingUp = null;
+      return null;
+    }
+    // Flipped against the accepted orientation. Confirmed only when the previous frame flipped the same way.
+    if (this.pendingUp && this.cosTo(v, this.pendingUp) >= this.flipCos) {
+      this.refUp = { t: frame.t, v };
+      this.pendingUp = null;
+      return "reset";
+    }
+    this.pendingUp = v;
+    this.refUp = { t: frame.t, v: ref.v };
+    return "held";
   }
 
   private f(key: string): OneEuro {
@@ -110,24 +161,36 @@ export class PoseSmoother {
   }
 
   apply(frame: PoseFrame): PoseFrame {
+    // Never interpolate between two incompatible 3D configurations: withhold a single flipped frame's world landmarks,
+    // and restart every world filter from the new orientation once the flip is confirmed.
+    const flip = this.worldFlip(frame);
+    if (flip === "reset") {
+      for (const k of [...this.filters.keys()]) if (k.startsWith("w")) this.filters.delete(k);
+      this.worldResets++;
+    }
+    if (flip === "held") this.worldHeld++;
+    const withheld = (pts: Point3[]) => pts.map(() => ({ x: NaN, y: NaN, z: NaN, visibility: 0 }));
     const out: PoseFrame = {
       t: frame.t,
       aspect: frame.aspect,
       image: this.smoothSet("i", frame.image, frame.t, frame.image),
-      world: this.smoothSet("w", frame.world, frame.t, frame.image),
+      world: flip === "held" ? withheld(frame.world) : this.smoothSet("w", frame.world, frame.t, frame.image),
       // P3.1: which hidden joints a guard marked suspect (metadata only; nothing smoothed or invented).
       ...(frame.suspect ? { suspect: frame.suspect } : {}),
+      ...(flip ? { worldFlip: flip } : {}),
     };
     if (this.keepUnsmoothed) {
       // The same hidden-joint gate as the smoothed landmarks, with the model's own coordinates.
       const gate = (pts: Point3[]) => pts.map((p, i) => (usable(p) && usable(frame.image[i]) ? { ...p } : { ...p, visibility: 0 }));
-      out.unsmoothed = { image: gate(frame.image), world: gate(frame.world) };
+      out.unsmoothed = { image: gate(frame.image), world: flip === "held" ? withheld(frame.world) : gate(frame.world) };
     }
     return out;
   }
 
   reset(): void {
     this.filters.clear();
+    this.refUp = null;
+    this.pendingUp = null;
   }
 }
 
