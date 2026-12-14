@@ -7,7 +7,7 @@
 // switch: ONE instance, setOptions({numPoses}) toggled; dual: TWO instances (1 and 2 persons) used alternately, never at once.
 // Schedule (switch/dual): two-person frame when >= V ms since the last one (V=0: every frame), else one-person.
 const P = new URLSearchParams(location.search);
-const cfg = { mode: P.get("mode") ?? "cam", w: +(P.get("w") ?? 1280), h: +(P.get("h") ?? 960), fps: +(P.get("fps") ?? 30), poses: +(P.get("poses") ?? 2), exp: P.get("exp") ?? "auto", dur: +(P.get("dur") ?? 60), V: +(P.get("V") ?? 200) };
+const cfg = { mode: P.get("mode") ?? "cam", w: +(P.get("w") ?? 1280), h: +(P.get("h") ?? 960), fps: +(P.get("fps") ?? 30), poses: +(P.get("poses") ?? 2), exp: P.get("exp") ?? "auto", dur: +(P.get("dur") ?? 60), V: +(P.get("V") ?? 200), thr: +(P.get("thr") ?? 0.5) };
 const B = window.__bench = { cfg, state: "starting", requested: null, settings: null, settingsEnd: null, capabilities: null, applyError: null, vf: [], model: [], render: [], posesFound: [], longTasks: [], error: null, startedAt: null, endedAt: null, frames: [], switches: [] };
 const s = document.getElementById("s"), v = document.getElementById("v"), c = document.getElementById("c"), g = c.getContext("2d");
 try { new PerformanceObserver((l) => { for (const e of l.getEntries()) B.longTasks.push([e.startTime, e.duration]); }).observe({ type: "longtask" }); } catch {}
@@ -29,6 +29,14 @@ try {
     m2 = await PoseLandmarker.createFromOptions(fs, opts(2));
     B.modelLoadMs = performance.now() - t;
     if (cfg.mode === "dual") { const t2 = performance.now(); m1 = await PoseLandmarker.createFromOptions(fs, opts(1)); B.model1LoadMs = performance.now() - t2; }
+  }
+  let det = null;
+  if (cfg.mode === "det") {
+    const { FilesetResolver, ObjectDetector } = await import("/vision_bundle.mjs");
+    const fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    const t = performance.now();
+    det = await ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: "/detmodels/ssd_mobilenet_v2.tflite", delegate: P.get("dlg") ?? "GPU" }, runningMode: "VIDEO", scoreThreshold: cfg.thr, categoryAllowlist: ["person"], maxResults: 5 });
+    B.modelLoadMs = performance.now() - t;
   }
   if (cfg.mode === "pose") {
     const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs");
@@ -58,6 +66,11 @@ try {
         next();
       })().catch((e) => { B.error = String(e); B.state = "error"; s.textContent = "error " + e; });
     }
+    if (det) {
+      const ts = Math.max(now, lastTs + 1); lastTs = ts;
+      const t0 = performance.now(); const r = det.detectForVideo(v, ts); const ms = performance.now() - t0;
+      B.model.push(ms); B.posesFound.push(r.detections.length);
+    }
     if (model) {
       const ts = Math.max(now, lastTs + 1); lastTs = ts;
       const t0 = performance.now(); let lm = [];
@@ -75,7 +88,7 @@ try {
     const el = performance.now() - B.startedAt;
     if (B.vf.length % 15 === 0) s.textContent = `${cfg.mode} ${B.settings.width}x${B.settings.height}@${B.settings.frameRate} ${Math.round(el / 1000)}s/${cfg.dur}s`;
     if (el < cfg.dur * 1000) v.requestVideoFrameCallback(onFrame);
-    else { B.settingsEnd = track.getSettings(); B.endedAt = performance.now(); B.state = "done"; s.textContent = "done"; track.stop(); model?.close(); m1?.close(); m2?.close(); }
+    else { B.settingsEnd = track.getSettings(); B.endedAt = performance.now(); B.state = "done"; s.textContent = "done"; track.stop(); model?.close(); m1?.close(); m2?.close(); det?.close(); }
   };
   v.requestVideoFrameCallback(onFrame);
 } catch (e) { B.error = String(e); B.state = "error"; s.textContent = "error " + e; }

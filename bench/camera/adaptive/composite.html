@@ -8,6 +8,7 @@
 // URL: ?sc=<scenario>&ke=<entry frame>&Vs=0,200,300,500
 import { SubjectContinuity } from "/adaptive/sc.mjs";
 const P = new URLSearchParams(location.search);
+const DETS = (P.get("D") ?? "").split(",").filter(Boolean).map(Number); // detector score thresholds (Stage 1 detector feasibility)
 const SC = P.get("sc") ?? "alone", KE = +(P.get("ke") ?? 60), VS = (P.get("Vs") ?? "0,200,300,500").split(",").map(Number);
 const FPS = 15, K = 180, DT = 1000 / FPS, P0 = 2.0, W = 810, H = 720;
 const B = window.__bench = { state: "starting", cfg: { sc: SC, ke: KE, Vs: VS, K, FPS }, truth: [], runs: [], error: null };
@@ -88,6 +89,20 @@ try {
     m2.close(); m1?.close();
     B.runs.push({ V, frames: out });
     s.textContent = `${SC} ke=${KE} V=${V} done`;
+  }
+  if (DETS.length) {
+    const { ObjectDetector } = await import("/vision_bundle.mjs");
+    for (const thr of DETS) {
+      const det = await ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: "/detmodels/ssd_mobilenet_v2.tflite", delegate: "GPU" }, runningMode: "VIDEO", scoreThreshold: thr, categoryAllowlist: ["person"], maxResults: 5 });
+      const out = [];
+      for (let k = 0; k < K; k++) {
+        const bmp = await createImageBitmap(frames[k]);
+        const t0 = performance.now(); const r = det.detectForVideo(bmp, k * DT + 1); const ms = performance.now() - t0; bmp.close();
+        out.push({ k, ms: Math.round(ms * 10) / 10, boxes: r.detections.map((d) => { const b = d.boundingBox; return [b.originX / W, b.originY / H, b.width / W, b.height / H, Math.round(d.categories[0].score * 100) / 100]; }) });
+      }
+      det.close();
+      B.dets = B.dets ?? []; B.dets.push({ thr, frames: out });
+    }
   }
   B.state = "done";
 } catch (e) { B.error = String(e?.stack ?? e); B.state = "error"; s.textContent = "error " + e; }
