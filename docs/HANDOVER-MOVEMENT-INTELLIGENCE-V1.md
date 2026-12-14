@@ -1,4 +1,17 @@
-# Handover: Movement Intelligence V1 (days 1–3 and 4A–4D done)
+# Handover: Movement Intelligence V1 (days 1–4 done, experimentally; day 4D accepted at 7a60e1a)
+
+## Status and outstanding validation (read first)
+Day 4 (4A–4D) is implemented experimentally. These are still outstanding:
+- **Multi-person video validation:** the composited multi-person scenario was never run. Association and arbitration
+  are covered only by unit tests (D-36).
+- **Smartphone testing:** every Movement Intelligence V1 result so far is from desktop Chrome on recorded video.
+  Nothing has run on the phone.
+- **Independent anatomical accuracy validation:** none. Every figure is model output or disagreement between models,
+  not accuracy (D-37). The physical reference protocol (feat/independent-movement-validation) still needs the owner's
+  review.
+
+**Next milestone:** day 5, advanced 3D intelligence. It waits for the owner's brief, under the task-briefing workflow.
+The roadmap is unchanged.
 
 This handover is for the next coding agent. Days 1–3 are done and accepted; day 4 (fusion) has not been started.
 
