@@ -24,3 +24,4 @@ export * as modelAnatomy from "./models/anatomy.ts";
 export * as orchestration from "./models/orchestrator.ts";
 export * as fusion from "./models/fusion.ts";
 export * as association from "./models/association.ts";
+export * as measureCompare from "./models/measure-compare.ts";

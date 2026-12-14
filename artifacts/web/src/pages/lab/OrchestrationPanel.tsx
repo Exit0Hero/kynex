@@ -19,6 +19,7 @@ export function OrchestrationPanel() {
   const [seconds, setSeconds] = useState(6);
   const [budgetMs, setBudgetMs] = useState(150);
   const [tol, setTol] = useState(0.01);
+  const [view, setView] = useState<"front" | "side" | "unknown">("unknown");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<RunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function OrchestrationPanel() {
     if (!src) return;
     setBusy(true); setError(null); setRes(null);
     try {
-      const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}) });
+      const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -54,6 +55,7 @@ export function OrchestrationPanel() {
         <label>Frames <input type="number" min={2} max={120} value={frames} className="w-16 rounded border px-1" onChange={(e) => setFrames(Math.max(2, Math.min(120, Number(e.target.value) || 2)))} /></label>
         <label>Over seconds <input type="number" min={1} max={60} value={seconds} className="w-16 rounded border px-1" onChange={(e) => setSeconds(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label>
         <label>Budget ms <input type="number" min={20} max={2000} value={budgetMs} className="w-20 rounded border px-1" onChange={(e) => setBudgetMs(Math.max(20, Math.min(2000, Number(e.target.value) || 20)))} /></label>
+        <label title="Known camera viewpoint (used to suppress verification on a mismatch and to choose comparable measurements)">Viewpoint <select value={view} disabled={busy} onChange={(e) => setView(e.target.value as typeof view)} data-testid="orch-view">{["unknown", "front", "side"].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
         <label title="Experimental sensitivity values; none is an accuracy threshold">Arbitration tolerance <select value={tol} disabled={busy} onChange={(e) => setTol(Number(e.target.value))} data-testid="orch-tolerance">{[0, 0.005, 0.01, 0.02].map((v) => <option key={v} value={v}>{v ? `${v * 100}% of diagonal` : "off"}</option>)}</select></label>
         <button className="btn-primary btn-compact" disabled={!src || busy} onClick={() => void run()} data-testid="orch-run">{busy ? "Running…" : "Run orchestration"}</button>
       </div>

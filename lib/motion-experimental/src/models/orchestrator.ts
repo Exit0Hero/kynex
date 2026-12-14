@@ -21,6 +21,7 @@ import { coverageOf, disagreements, LAYOUT_OF, poseIdOf, toAnatomical, type Anat
 import { arbitrate, type Arbitrated, type Rejection } from "./fusion.ts";
 import { associate, normRoi, type AssociationResult } from "./association.ts";
 import { roiAround } from "../secondary/adapters.ts";
+import { compareMeasurements, type MeasureRecord } from "./measure-compare.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
@@ -160,6 +161,8 @@ export interface OrchestratedFrame {
   disagreements: Disagreement[];
   /** Day 4C: person association of the verification model (crop-based), when it ran. */
   association?: AssociationResult & { roi: Roi | null };
+  /** Day 4D: 2D angle comparison primary vs associated verifier (disagreement only, no accuracy claim). */
+  measurements?: MeasureRecord[];
   /** Present when OrchestratorOptions.toleranceDiag is set (experimental day 4B). */
   arbitration?: FrameArbitration;
 }
@@ -359,6 +362,7 @@ export class Orchestrator {
     if (gen !== this.generation || input.frameId <= this.lastDelivered) { this.stats.stale++; this.opts.onSkip?.({ frameId: input.frameId, reason: "stale" }); return; }
     this.lastDelivered = input.frameId;
     this.stats.delivered++;
+    const measurements = primaryAnat && secAnat && association ? compareMeasurements(primaryAnat, secAnat, association, this.view ?? "unknown") : undefined;
     let arbitration: FrameArbitration | undefined;
     const tol = this.opts.toleranceDiag;
     const pi = observations.findIndex((o) => o.role === "primary");
@@ -374,6 +378,6 @@ export class Orchestrator {
       const r = arbitrate({ obs: anatomy[pi]!, subjectId: subject }, anatomy.map((a, i) => ({ obs: observations[i]!.role === "verification" ? { ...a, points: a.points.filter((p) => !strip.has(p.id) && !(p.from ?? []).some((f) => strip.has(f))) } : a, subjectId: associations[i]!.subjectId })).filter((_, i) => i !== pi), tolerancePx);
       arbitration = { toleranceDiag: tol, tolerancePx, associations, ...r };
     }
-    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis, ...(association ? { association: { ...association, roi: verRoi } } : {}), ...(arbitration ? { arbitration } : {}) });
+    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis, ...(association ? { association: { ...association, roi: verRoi } } : {}), ...(measurements ? { measurements } : {}), ...(arbitration ? { arbitration } : {}) });
   }
 }

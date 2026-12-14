@@ -1,4 +1,4 @@
-# Handover: Movement Intelligence V1 (days 1–3 and 4A–4C done)
+# Handover: Movement Intelligence V1 (days 1–3 and 4A–4D done)
 
 This handover is for the next coding agent. Days 1–3 are done and accepted; day 4 (fusion) has not been started.
 
@@ -114,6 +114,19 @@ Development only (not in the production build):
 - **Finding:** COCO points stay "approximate" (D-35). MoveNet provides distances as support but never confirms.
 - **Not done:** the composited multi-person run (D-36).
 
+## Day 4D (done)
+- **Module:** `src/models/measure-compare.ts` (exported as `measureCompare`).
+  - `compareMeasurements(primaryAnat, secondaryAnat, association, view)` compares knee flexion, elbow flexion,
+    shoulder inclination and torso inclination.
+  - It uses 2D image-plane points only, aspect-corrected, and observed points only. The association must be "same".
+  - The viewpoint must suit each measurement: flexion needs a side view; shoulder inclination needs a front view;
+    torso inclination works in either, with its plane named.
+  - Each record lists its approximate landmark definitions and whether it uses the association anchors.
+  - It records disagreement only, and promotes neither model.
+- **Orchestrator:** `OrchestratedFrame.measurements` is filled when the verifier is associated. The viewpoint comes from
+  `setView()`, which the tab sets through its new Viewpoint selector.
+- **Evidence:** D-37. The composited multi-person scenario is still not run (D-36).
+
 ## Day 4 integration points (original notes)
 - **Input:** `OrchestratedFrame.anatomy`, which is per model and kept separate.
 - **Where fusion goes:** a new module after `Orchestrator.process()`. Leave `toAnatomical` unchanged.
@@ -142,7 +155,7 @@ Always limit tests to two processes at a time (D-32).
 
 | Check | Command |
 |---|---|
-| Experimental engine | `cd lib/motion-experimental && TEMP=D:/dev/tmp node --test --test-concurrency=2 --test-reporter=tap "test/**/*.test.ts"` (939 pass) |
+| Experimental engine | `cd lib/motion-experimental && TEMP=D:/dev/tmp node --test --test-concurrency=2 --test-reporter=tap "test/**/*.test.ts"` (943 pass) |
 | Original engine | `cd lib/motion && node --test --test-concurrency=2 --test-reporter=tap "test/**/*.test.ts"` (41 pass) |
 | Web | `cd artifacts/web && node --test --test-concurrency=2 --test-reporter=tap "src/**/*.test.ts"` (313 pass, 3 todo) |
 | Type-check | `node ../../node_modules/.pnpm/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit`, in both packages |
@@ -150,7 +163,7 @@ Always limit tests to two processes at a time (D-32).
 
 The replay script needs the local, private phone fixture `D:/dev/kynex-fixtures/phone-2026-12-11/diag.json.gz`.
 
-## Defects and limitations (D-01 to D-36; D-33 and D-34 added on day 4B, D-35 and D-36 on day 4C)
+## Defects and limitations (D-01 to D-37; D-33 and D-34 added on day 4B, D-35 and D-36 on day 4C, D-37 on day 4D)
 Full evidence and status are in `docs/camera-evidence/DEFECT-REGISTER.md`.
 
 ### Person tracking

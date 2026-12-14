@@ -6,7 +6,7 @@
 import { orchestration } from "@kynex/motion-experimental";
 import { createAdapters, videoFrames } from "./adapters.ts";
 
-export interface RunOptions { frames: number; seconds: number; budgetMs: number; maxSide?: number; toleranceDiag?: number }
+export interface RunOptions { frames: number; seconds: number; budgetMs: number; maxSide?: number; toleranceDiag?: number; view?: "front" | "side" | "unknown" }
 export interface RunResult {
   exerciseId: string;
   plan: orchestration.PlanEntry[];
@@ -24,6 +24,7 @@ export async function runOrchestration(exerciseId: string, url: string, opts: Ru
   const frames: orchestration.OrchestratedFrame[] = [], skips: orchestration.SkipRecord[] = [];
   const orch = new orchestration.Orchestrator(createAdapters(), { budgetMs: opts.budgetMs, ...(opts.toleranceDiag ? { toleranceDiag: opts.toleranceDiag } : {}), onFrame: (f) => { frames.push(f); onFrame?.(f); }, onSkip: (s) => skips.push(s) });
   const t0 = performance.now();
+  orch.setView(opts.view);
   await orch.setExercise(exerciseId);
   const setupMs = performance.now() - t0;
   // Offer frames at their capture times (relative), like a live camera.
