@@ -112,5 +112,6 @@ function summariseArbitration(frames: orchestration.OrchestratedFrame[]) {
     for (const p of f.arbitration?.points ?? []) if (p.space === "image-normalized") outcomes[p.agreement] = (outcomes[p.agreement] ?? 0) + 1;
     for (const r of f.arbitration?.rejected ?? []) { const k = `${r.modelId} ${r.reason}`; rejected[k] = (rejected[k] ?? 0) + 1; }
   }
+  for (const f of frames) if (f.association) { const k = `association ${f.association.decision}`; rejected[k] = (rejected[k] ?? 0) + 1; }
   return { outcomes, rejected };
 }

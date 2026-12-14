@@ -19,6 +19,8 @@ import type { ExerciseDefinition, PoseFrame, Point3 } from "../types.ts";
 import { faceRoi, handRoi, type Roi } from "../extended/crop.ts";
 import { coverageOf, disagreements, LAYOUT_OF, poseIdOf, toAnatomical, type AnatomicalObservation, type Disagreement } from "./anatomy.ts";
 import { arbitrate, type Arbitrated, type Rejection } from "./fusion.ts";
+import { associate, normRoi, type AssociationResult } from "./association.ts";
+import { roiAround } from "../secondary/adapters.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
@@ -125,7 +127,7 @@ export function planFor(exerciseId: string, ctx: PlanContext): PlanEntry[] {
     const f = fits(verifier);
     const run = f.ok && !viewMismatch;
     out.push({ modelId: verifier, role: "verification", run, reason: viewMismatch ? `Viewpoint ${ctx.view} differs from the required ${def.view}: a second model cannot correct the view, so verification is not triggered.`
-      : `Conditional: runs only when the primary leaves required points uncertain or missing. ${f.why}.` });
+      : `Conditional: runs only when the primary leaves required points uncertain or missing, on a crop around the primary pose; its person must be associated before it can confirm anything. ${f.why}.` });
   }
 
   for (const d of ctx.models) if (d.availability.state === "unavailable")
@@ -156,6 +158,8 @@ export interface OrchestratedFrame {
   anatomy: AnatomicalObservation[];
   verification: VerificationRecord[];
   disagreements: Disagreement[];
+  /** Day 4C: person association of the verification model (crop-based), when it ran. */
+  association?: AssociationResult & { roi: Roi | null };
   /** Present when OrchestratorOptions.toleranceDiag is set (experimental day 4B). */
   arbitration?: FrameArbitration;
 }
@@ -178,6 +182,7 @@ export interface OrchestratorOptions {
   toleranceDiag?: number;
 }
 
+const clampRoi = (r: Roi, W: number, H: number): Roi | null => { const x = Math.max(0, r.x), y = Math.max(0, r.y), w = Math.min(W, r.x + r.width) - x, h = Math.min(H, r.y + r.height) - y; return w > 0 && h > 0 ? { x: Math.round(x), y: Math.round(y), width: Math.round(w), height: Math.round(h) } : null; };
 const close = (i: ModelInput | null) => (i?.image as { close?: () => void } | null)?.close?.();
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]!; };
 
@@ -319,13 +324,21 @@ export class Orchestrator {
     const primStatus = (id: string): VerificationRecord["primary"] => { const p = primaryAnat?.points.find((q) => q.id === id && q.space === "image-normalized" && q.status !== "derived"); return p ? (p.status === "observed" ? "observed" : "uncertain") : "missing"; };
     const doubtful = req.filter((id) => primStatus(id) !== "observed");
     let secAnat: AnatomicalObservation | null = null;
+    let verRoi: Roi | null = null;
+    let association: AssociationResult | undefined;
+    const primObs = observations.find((o) => o.role === "primary")?.observation;
     let notRun = "";
     if (!ver) notRun = "no verification model available";
     else if (!doubtful.length) notRun = "not triggered: primary observed every required point";
     else if (!ver.run) notRun = ver.reason;
     else {
-      const r = await this.call(ver.modelId, "verification", input, gen);
+      // Day 4C: run the verifier on a patient-specific crop around this frame's primary pose (Phase 4 roiAround).
+      const nr = pose ? roiAround(pose.image, input.width / input.height) : null;
+      const px = nr ? clampRoi({ x: nr.x * input.width, y: nr.y * input.height, width: nr.width * input.width, height: nr.height * input.height }, input.width, input.height) : null;
+      verRoi = px;
+      const r = await this.call(ver.modelId, "verification", px ? { ...input, roi: px } : input, gen);
       keep(r, "verification");
+      if (r.obs && primObs) association = associate(primObs, r.obs, px ? normRoi(px, input.width, input.height) : null);
       if (r.obs) secAnat = toAnatomical(r.obs); else notRun = `verification call failed: ${r.exec.detail ?? r.exec.outcome}`;
     }
     if (ver && notRun && doubtful.length && !executions.some((x) => x.role === "verification")) executions.push({ modelId: ver.modelId, role: "verification", latencyMs: 0, outcome: "skipped", detail: notRun });
@@ -353,11 +366,14 @@ export class Orchestrator {
       const subject = `f${input.frameId}:primary`;
       const associations: Association[] = observations.map((o) => o.role === "primary" ? { modelId: o.observation.modelId, role: o.role, subjectId: subject, basis: "primary model defines the subject" }
         : o.role === "regional" && o.observation.notes?.some((n) => n.startsWith("crop ")) ? { modelId: o.observation.modelId, role: o.role, ...(o.target ? { target: o.target } : {}), subjectId: subject, basis: "crop placed from this frame's primary pose" }
+        : o.role === "verification" && association ? { modelId: o.observation.modelId, role: o.role, subjectId: association.decision === "same" ? subject : association.decision === "different" ? `f${input.frameId}:other` : null, basis: `${association.decision}: ${association.reason}` }
         : { modelId: o.observation.modelId, role: o.role, ...(o.target ? { target: o.target } : {}), subjectId: null, basis: "full-frame model chooses its own person: association unknown" });
+      // The torso anchors used to associate the verifier are not also allowed to confirm the primary (no circular support).
+      const strip = new Set(association?.anchorIds ?? []);
       const tolerancePx = tol * Math.hypot(input.width, input.height);
-      const r = arbitrate({ obs: anatomy[pi]!, subjectId: subject }, anatomy.map((a, i) => ({ obs: a, subjectId: associations[i]!.subjectId })).filter((_, i) => i !== pi), tolerancePx);
+      const r = arbitrate({ obs: anatomy[pi]!, subjectId: subject }, anatomy.map((a, i) => ({ obs: observations[i]!.role === "verification" ? { ...a, points: a.points.filter((p) => !strip.has(p.id) && !(p.from ?? []).some((f) => strip.has(f))) } : a, subjectId: associations[i]!.subjectId })).filter((_, i) => i !== pi), tolerancePx);
       arbitration = { toleranceDiag: tol, tolerancePx, associations, ...r };
     }
-    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis, ...(arbitration ? { arbitration } : {}) });
+    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis, ...(association ? { association: { ...association, roi: verRoi } } : {}), ...(arbitration ? { arbitration } : {}) });
   }
 }

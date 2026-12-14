@@ -207,3 +207,24 @@ test("day 4B arbitration: crop-associated regional points confirm or conflict; f
   const c = rig(); await c.o.setExercise("squat"); c.o.submit(frame(0)); await c.o.flush(); await c.o.stop();
   assert.equal(c.frames[0]!.arbitration, undefined);
 });
+
+test("day 4C: verifier runs on a patient crop; associated as the same person it may support, but not via its torso anchors", async () => {
+  const MAP = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+  const r = rig({ poseVis: (i) => (i === 25 ? 0.2 : 0.9), toleranceDiag: 0.01 });
+  r.light.sets = () => [{ label: "pose", space: "image-normalized", confidenceKind: "movenet-score",
+    landmarks: MAP.map((m, c) => ({ name: COCO[c]!, index: c, x: 0.3 + (m % 2) * 0.4 + 0.001, y: 0.1 + m * 0.025, confidence: 0.8 })) }];
+  await r.o.setExercise("squat"); r.o.submit(frame(0)); await r.o.flush(); await r.o.stop();
+  const f = r.frames[0]!;
+  assert.ok(r.light.calls[0]!.roi, "verification ran on a crop");
+  assert.equal(f.association!.decision, "same");
+  const a = f.arbitration!;
+  assert.equal(a.rejected.length, 0);
+  const pt = (id: string) => a.points.find((p) => p.id === id && p.space === "image-normalized")!;
+  // COCO joints are defined differently from MediaPipe's (day 2): they support with a recorded distance, never confirm.
+  assert.equal(pt("body.right_knee").agreement, "approximate");
+  assert.equal(pt("body.right_knee").support[0]!.modelId, "movenet-lightning");
+  assert.ok(pt("body.right_knee").support[0]!.distancePx < 2);
+  assert.equal(pt("body.left_knee").selected!.status, "uncertain", "support never upgrades an uncertain primary point");
+  assert.equal(pt("body.left_shoulder").agreement, "primary-only", "association anchors cannot also confirm");
+  assert.equal(pt("body.right_knee").selected!.modelId, "mp-pose-full");
+});

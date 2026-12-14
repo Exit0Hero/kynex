@@ -24,6 +24,7 @@ const r = await page.evaluate(() => {
     frames: r.frames.map((f) => ({ frameId: f.frameId, t: f.t, executions: f.executions.map(({ modelId, role, target, latencyMs, outcome, detail }) => ({ modelId, role, target, latencyMs, outcome, detail })),
       observations: f.observations.map((o) => ({ role: o.role, target: o.target, modelId: o.observation.modelId, sets: o.observation.sets.map((s) => `${s.label}:${s.landmarks.length}`) })),
       verification: f.verification,
+      association: f.association && { decision: f.association.decision, reason: f.association.reason },
       arbitration: f.arbitration && { toleranceDiag: f.arbitration.toleranceDiag, rejected: f.arbitration.rejected, associations: f.arbitration.associations, outcomes: f.arbitration.points.filter((p) => p.space === "image-normalized").map((p) => p.agreement) } })) };
 });
 writeFileSync(`${out}.json`, JSON.stringify(r, null, 1));
@@ -36,7 +37,7 @@ console.log(" p50", JSON.stringify(Object.fromEntries(Object.entries(r.latencyP5
 console.log(" calls", JSON.stringify(per));
 console.log(" plan", r.plan.map((e) => `${e.modelId}:${e.role}:${e.run}`).join(" "));
 const v = {}; for (const f of r.frames) for (const x of f.verification) { v[x.secondary] = (v[x.secondary] ?? 0) + 1; if (x.primary !== "observed") v.primaryDoubt = (v.primaryDoubt ?? 0) + 1; }
-const ar = {}; for (const f of r.frames) { for (const o of f.arbitration?.outcomes ?? []) ar[o] = (ar[o] ?? 0) + 1; for (const x of f.arbitration?.rejected ?? []) ar[`rejected ${x.modelId} ${x.reason}`] = (ar[`rejected ${x.modelId} ${x.reason}`] ?? 0) + 1; }
+const ar = {}; for (const f of r.frames) { if (f.association) ar[`association ${f.association.decision}`] = (ar[`association ${f.association.decision}`] ?? 0) + 1; for (const o of f.arbitration?.outcomes ?? []) ar[o] = (ar[o] ?? 0) + 1; for (const x of f.arbitration?.rejected ?? []) ar[`rejected ${x.modelId} ${x.reason}`] = (ar[`rejected ${x.modelId} ${x.reason}`] ?? 0) + 1; }
 console.log(" arbitration", JSON.stringify(ar));
 console.log(" verification", JSON.stringify(v));
 await browser.close();

@@ -92,7 +92,9 @@ export class MoveNetAdapter implements Adapter {
     const t0 = performance.now();
     // The client transfers (and so releases) its image: hand it a copy, the caller owns the original.
     const copy = await createImageBitmap(bitmap(input));
-    const res = await this.client.infer(this.kind, input.frameId, copy);
+    // Day 4C: optional crop (source pixels) -> the client's normalised analysis region; decoded back to the full frame.
+    const roi = input.roi ? { x: input.roi.x / input.width, y: input.roi.y / input.height, width: input.roi.width / input.width, height: input.roi.height / input.height } : undefined;
+    const res = await this.client.infer(this.kind, input.frameId, copy, roi);
     const latencyMs = performance.now() - t0;
     const base = { modelId: this.descriptor.id, frameId: input.frameId, t: input.t, imageWidth: input.width, imageHeight: input.height, latencyMs };
     if (!res) { copy.close(); throw new Error("secondary client busy"); }
@@ -106,7 +108,7 @@ export class MoveNetAdapter implements Adapter {
       if (p && p.visibility && Number.isFinite(p.x)) landmarks.push({ name: COCO_NAMES[coco]!, index: coco, x: p.x, y: p.y, confidence: p.visibility });
     });
     const sets: models.LandmarkSet[] = landmarks.length ? [{ label: "pose", space: "image-normalized", confidenceKind: "movenet-score", landmarks }] : [];
-    return { ...base, sets, ...(sets.length ? {} : { notes: ["no keypoint above the decoder's score floor"] }) };
+    return { ...base, sets, notes: [...(input.roi ? [`crop ${input.roi.x},${input.roi.y} ${input.roi.width}x${input.roi.height} px mapped to the full frame`] : []), ...(sets.length ? [] : ["no keypoint above the decoder's score floor"])] };
   }
   async dispose() { this.client?.end(); this.client = null; }
 }
