@@ -64,7 +64,7 @@ Not claimed: anatomical or clinical accuracy. The raw flips themselves remain a 
 
 ## Stage 2/3 results: candidate NOT accepted (fails AR1, AR2, AR3 and AR5 as frozen)
 
-### Implementation history (both preserved in this branch's history)
+### Implementation history (v1 described only, never committed; v2 is the code in this commit)
 
 - **v1, reset-only.** Every world filter restarts on the frame of a flip. Rejected during development: jumps rose in squat side (+13 %), phone squat (+200 %) and phone lunge (+59 %). In squats and lunges the flip usually lasts one frame, and that frame is itself anatomically corrupt (thigh 0.08 m against about 0.37 m). The old smoothing damped it; the reset snapped to it, then reset again on the flip back.
 - **v2, evaluated (this commit).**
