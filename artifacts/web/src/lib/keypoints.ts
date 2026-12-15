@@ -30,7 +30,7 @@ export function keyPoints(def: ExerciseDefinition, lang: Lang, holdSeconds?: num
       out.push(
         lang === "en"
           ? `Hold the end position for ${s} seconds every rep, or it won't count.`
-          : `हर रेप में आख़िरी स्थिति ${s} सेकंड रोकिए, वरना वह नहीं गिना जाएगा।`,
+          : `हर रेप में आख़िरी पोज़िशन ${s} सेकंड रोकिए, वरना वह नहीं गिना जाएगा।`,
       );
     }
     out.push(lang === "en" ? "Only complete reps count. If one isn't complete, you'll hear why: do it again." : "सिर्फ़ पूरे रेप गिने जाते हैं। अधूरा हो तो वजह सुनाई देगी: उसे फिर से कीजिए।");
@@ -40,7 +40,7 @@ export function keyPoints(def: ExerciseDefinition, lang: Lang, holdSeconds?: num
     out.push(
       lang === "en"
         ? `Hold for ${s} seconds. If ${foot ? "your foot touches down" : "you drop out of position"}, the timer starts again from ${s}.`
-        : `${s} सेकंड रोकिए। ${foot ? "पैर नीचे लगा" : "स्थिति टूटी"} तो टाइमर फिर ${s} से शुरू होगा।`,
+        : `${s} सेकंड रोकिए। ${foot ? "पैर नीचे लगा" : "पोज़िशन टूटी"} तो टाइमर फिर ${s} से शुरू होगा।`,
     );
   }
   return out;

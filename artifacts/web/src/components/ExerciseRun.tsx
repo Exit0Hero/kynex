@@ -68,8 +68,8 @@ function countOf(def: ExerciseDefinition, s: TrackerSnapshot): number {
 
 /** Which way to move the phone, said in the top bar beside the level. */
 const LEVEL_WORDS: Record<NonNullable<LevelHint>, { en: string; hi: string }> = {
-  "tilt-right": W("Turn the phone to the right", "फ़ोन को दाईं ओर घुमाइए"),
-  "tilt-left": W("Turn the phone to the left", "फ़ोन को बाईं ओर घुमाइए"),
+  "tilt-right": W("Turn the phone to the right", "फ़ोन को राइट की तरफ़ घुमाइए"),
+  "tilt-left": W("Turn the phone to the left", "फ़ोन को लेफ़्ट की तरफ़ घुमाइए"),
   "tilt-back": W("Lean the phone back a little", "फ़ोन को थोड़ा पीछे झुकाइए"),
   "tilt-forward": W("Tip the phone forward a little", "फ़ोन को थोड़ा आगे झुकाइए"),
   "stand-up": W("Stand the phone up", "फ़ोन को खड़ा कीजिए"),
@@ -78,8 +78,8 @@ const LEVEL_WORDS: Record<NonNullable<LevelHint>, { en: string; hi: string }> = 
 /** A wrong part of the body stays reddish, with its card, this long after the mistake. */
 const WRONG_MS = 5000;
 
-const SIDE_WORD = { left: W("left side", "बायाँ"), right: W("right side", "दायाँ") };
-const SIDE_LABEL = { left: W("Left side", "बायाँ हिस्सा"), right: W("Right side", "दायाँ हिस्सा") };
+const SIDE_WORD = { left: W("left side", "लेफ़्ट"), right: W("right side", "राइट") };
+const SIDE_LABEL = { left: W("Left side", "लेफ़्ट साइड"), right: W("Right side", "राइट साइड") };
 
 /**
  * Phase 3 / 4: the experimental engine's RepAnalysis in the saved format (motion-experimental saved.ts); {} when absent.
@@ -349,7 +349,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         allPerfect: perfectSoFar,
         restSeconds: item.restSeconds,
         nextSide: lastSet && !final ? rounds[r + 1] : null,
-        done: def.kind === "reps" ? W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") : W("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"),
+        done: def.kind === "reps" ? W("Well done. Exercise complete.", "बहुत बढ़िया। एक्सरसाइज़ पूरी हो गई।") : W("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"),
       },
       clipFor,
     );
@@ -532,7 +532,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             } else if (e.type === "rep" && e.rep.faults.length) {
               text = def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] ?? null;
             } else if (e.type === "hold-broken") {
-              text = L === "en" ? "Out of position: the timer starts again." : "स्थिति टूटी: टाइमर फिर से शुरू।";
+              text = L === "en" ? "Out of position: the timer starts again." : "पोज़िशन टूटी: टाइमर फिर से शुरू।";
             }
             // The card already says it: no second copy under the count.
             if (text && text !== wrongRef.current?.rule.cue[L] && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
@@ -586,8 +586,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     });
     say(
       rounds[0]
-        ? W(`Start with the ${SIDE_WORD[rounds[0]].en}. Get into position.`, rounds[0] === "left" ? "बाएँ हिस्से से शुरू कीजिए। स्थिति में आइए।" : "दाएँ हिस्से से शुरू कीजिए। स्थिति में आइए।")
-        : W("Get into position.", "अपनी स्थिति में आइए।"),
+        ? W(`Start with the ${SIDE_WORD[rounds[0]].en}. Get into position.`, rounds[0] === "left" ? "लेफ़्ट साइड से शुरू कीजिए। पोज़िशन में आइए।" : "राइट साइड से शुरू कीजिए। पोज़िशन में आइए।")
+        : W("Get into position.", "अपनी पोज़िशन में आइए।"),
     );
     return () => {
       active = false;
@@ -664,7 +664,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       say(W("Your phone has moved. Stand it upright again.", "आपका फ़ोन हिल गया है। उसे फिर से सीधा खड़ा कीजिए।"));
     } else if (change === "settled") {
       setLevel({ everOk: true, moved: false });
-      say(W("Good. Carrying on.", "बहुत बढ़िया, अब आगे जारी रखते हैं।"));
+      say(W("Good. Carrying on.", "बहुत बढ़िया, चलिए आगे बढ़ते हैं।"));
     }
   }, [phone.reading, level.everOk, say]);
 
@@ -781,12 +781,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 {rounds.length > 1 && (
                   <span className="mt-0.5 block font-medium tabular-nums">
                     {rounds
-                      .map((sd) => `${sd === "left" ? (lang === "en" ? "L" : "बायाँ") : lang === "en" ? "R" : "दायाँ"} ${Math.min(perSet * item.sets, sideDone.current[sd!])}/${perSet * item.sets}`)
+                      .map((sd) => `${sd === "left" ? (lang === "en" ? "L" : "लेफ़्ट") : lang === "en" ? "R" : "राइट"} ${Math.min(perSet * item.sets, sideDone.current[sd!])}/${perSet * item.sets}`)
                       .join("   ")}
                   </span>
                 )}
                 {!seen && <span className="mt-0.5 block text-[#ffb983]">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</span>}
-                {placed && s?.status === "calibrating" && <span className="mt-0.5 block">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</span>}
+                {placed && s?.status === "calibrating" && <span className="mt-0.5 block">{lang === "en" ? "Hold still…" : "हिलिए मत…"}</span>}
               </p>
               {/* One short correction at a time, just below the count. */}
               {showTip && (
@@ -837,7 +837,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </button>
         )}
         {phase === "live" && guide === "pip" && picture.photo && !wrong && (
-          <button type="button" className="nx-guide" onClick={() => setGuide("big")} aria-label={lang === "en" ? "Watch the exercise" : "व्यायाम देखें"}>
+          <button type="button" className="nx-guide" onClick={() => setGuide("big")} aria-label={lang === "en" ? "Watch the exercise" : "एक्सरसाइज़ देखें"}>
             <img src={picture.src} alt="" />
           </button>
         )}
@@ -912,7 +912,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const small = mode === "pip";
-  const sideWord = side ? (side === "left" ? (lang === "en" ? " · left side" : " · बायाँ") : lang === "en" ? " · right side" : " · दायाँ") : "";
+  const sideWord = side ? (side === "left" ? (lang === "en" ? " · left side" : " · लेफ़्ट") : lang === "en" ? " · right side" : " · राइट") : "";
   return (
     <div
       ref={box}
@@ -923,7 +923,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
       }
       style={small && drag ? { left: drag.x, top: drag.y } : undefined}
       role={small ? "button" : undefined}
-      aria-label={small ? (lang === "en" ? "Watch the exercise again" : "व्यायाम फिर से देखें") : undefined}
+      aria-label={small ? (lang === "en" ? "Watch the exercise again" : "एक्सरसाइज़ फिर से देखें") : undefined}
       onPointerDown={(e) => {
         if (!small) return;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -1068,7 +1068,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
     // Tap counting sees no form, so no praise about form: "Set done." and the rest line only.
     const final = setNo >= totalSets;
     const { lines } = setEndLines(
-      { verdict: "unchecked", good: 0, perSet, final, totalSets, allPerfect: false, restSeconds: item.restSeconds, done: W("Well done. Exercise complete.", "बहुत बढ़िया। व्यायाम पूरा।") },
+      { verdict: "unchecked", good: 0, perSet, final, totalSets, allPerfect: false, restSeconds: item.restSeconds, done: W("Well done. Exercise complete.", "बहुत बढ़िया। एक्सरसाइज़ पूरी हो गई।") },
       clipFor,
     );
     for (const line of lines) say(line);

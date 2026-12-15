@@ -285,7 +285,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       setError("");
       if (isOffline()) return setState("offline");
       if (usedMs() > DAILY_MINUTES * 60_000) {
-        setError(lang === "en" ? "Voice has reached today's testing limit. Everything still works by touch." : "आज की आवाज़ की सीमा पूरी हो गई। सब कुछ टच से चलता है।");
+        setError(lang === "en" ? "Voice has reached today's testing limit. Everything still works by touch." : "आज की आवाज़ की लिमिट पूरी हो गई। सब कुछ टच से चलता है।");
         return setState("error");
       }
       setState("connecting");

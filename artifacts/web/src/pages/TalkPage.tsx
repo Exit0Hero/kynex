@@ -469,7 +469,7 @@ export function TalkPage({ me }: { me: Me }) {
     } else if (question.kind === "text") {
       tapped(question, { text: clean.slice(0, 600) }, "typed");
     } else {
-      setNotice(en ? "Voice is off, so please tap an answer." : "आवाज़ बंद है, कृपया जवाब पर टैप करें।");
+      setNotice(en ? "Voice is off, so please tap an answer." : "आवाज़ बंद है, जवाब पर टैप करें।");
     }
   }
 
@@ -542,7 +542,7 @@ export function TalkPage({ me }: { me: Me }) {
           <div>
             <p className="eyebrow">{en ? "Case picture for the physio" : "फ़िज़ियो के लिए सार"}</p>
             <p className="text-xs text-ink-faint">
-              {en ? "A summary of the answers by fixed rules. Not a diagnosis. Draft: to be confirmed by QI Spine's doctor." : "जवाबों का सार, तय नियमों से। यह निदान नहीं है। ड्राफ़्ट: QI Spine के डॉक्टर की पुष्टि बाक़ी।"}
+              {en ? "A summary of the answers by fixed rules. Not a diagnosis. Draft: to be confirmed by QI Spine's doctor." : "जवाबों का सार, तय नियमों से। यह निदान नहीं है। ड्राफ़्ट: QI Spine के डॉक्टर की कन्फ़र्मेशन बाक़ी।"}
             </p>
           </div>
           {casePicture(answers, lang, age).map((l) => (

@@ -137,7 +137,7 @@ export function ProgressPage({ me }: { me: Me }) {
         ? en ? `Pain down from ${first} to ${latest}.` : `दर्द ${first} से घटकर ${latest}।`
         : latest > first
           ? en ? `Pain is ${latest}. It was ${first}. Tell your physio.` : `दर्द ${latest} है। पहले ${first} था। फ़िज़ियो को बताएँ।`
-          : en ? `Pain steady at ${latest}.` : `दर्द ${latest} पर स्थिर।`;
+          : en ? `Pain steady at ${latest}.` : `दर्द ${latest} पर टिका हुआ।`;
 
   const pts = pain.slice(-8);
   const xy = pts.map((v, i) => [4 + (i * 292) / Math.max(1, pts.length - 1), 98 - v * 8.8] as const);
@@ -201,7 +201,7 @@ export function ProgressPage({ me }: { me: Me }) {
               <NRow icon="target" href="/progress/goal" title={en ? "Life goal" : "जीवन लक्ष्य"} note={goal ? `${goal} · ${en ? `stage ${Math.max(1, reached)} of 5` : `चरण ${Math.max(1, reached)} / 5`}` : en ? "Pick your goal" : "अपना लक्ष्य चुनें"} />
               <NRow icon="user" href="/progress/body" title={en ? "Recovery body" : "रिकवरी बॉडी"} note={en ? "The areas you are working on" : "जिन हिस्सों पर आप काम कर रहे हैं"} />
               <NRow icon="file" href="/reports" title={en ? "Session reports" : "सेशन रिपोर्ट"} note={en ? "What happened, session by session" : "हर सेशन में क्या हुआ"} />
-              <NRow icon="check" href="/progress/achievements" title={en ? "Achievements" : "उपलब्धियाँ"} note={en ? "Badges for sessions and streaks" : "सेशन और लगातार दिनों के बैज"} />
+              <NRow icon="check" href="/progress/achievements" title={en ? "Achievements" : "अचीवमेंट्स"} note={en ? "Badges for sessions and streaks" : "सेशन और लगातार दिनों के बैज"} />
             </section>
           </div>
         </div>
@@ -264,7 +264,7 @@ export function AchievementsPage({ me }: { me: Me }) {
   ];
   const next = badges.find((b) => !b.got);
   return (
-    <Shell me={me} title={en ? "Achievements" : "उपलब्धियाँ"} back={{ href: "/progress", label: en ? "Progress" : "प्रगति" }}>
+    <Shell me={me} title={en ? "Achievements" : "अचीवमेंट्स"} back={{ href: "/progress", label: en ? "Progress" : "प्रगति" }}>
       <section className="card-navy flex items-center gap-4 p-4">
         <Medal icon="star" locked={done === 0} size={60} />
         <div>
@@ -395,8 +395,8 @@ export function CarePage({ me }: { me: Me }) {
           <div className="nx-learn">
             {(
               [
-                ["play", "/learn?show=mine", en ? "Your exercises" : "आपके व्यायाम"],
-                ["list", "/learn?show=all", en ? "All exercises" : "सभी व्यायाम"],
+                ["play", "/learn?show=mine", en ? "Your exercises" : "आपकी एक्सरसाइज़"],
+                ["list", "/learn?show=all", en ? "All exercises" : "सभी एक्सरसाइज़"],
                 ["book", "/learn?show=how", en ? "How Kynex works" : "Kynex कैसे काम करता है"],
               ] as const
             ).map(([icon, href, label]) => (
@@ -411,7 +411,7 @@ export function CarePage({ me }: { me: Me }) {
           <div className="nx-urgent">
             <NIco name="alert" />
             <span>
-              <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "Severe pain or a new symptom. In an emergency, call 112." : "तेज़ दर्द या नया लक्षण। आपात स्थिति में 112 पर कॉल करें।"}
+              <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "Severe pain or a new symptom. In an emergency, call 112." : "तेज़ दर्द या नया लक्षण। इमरजेंसी में 112 पर कॉल करें।"}
             </span>
           </div>
         </div>
@@ -437,7 +437,7 @@ export function ChatPage({ me }: { me: Me }) {
         <div className="mt-3 max-w-[84%] rounded-[22px_22px_22px_6px] border border-[#ECE8DE] bg-white px-4 py-3 text-[15.5px]">
           {en
             ? "Chat with your physio opens in the next update. Until then, use Urgent help on the Care page for anything that can't wait."
-            : "फ़िज़ियो से चैट अगले अपडेट में खुलेगी। तब तक जो इंतज़ार नहीं कर सकता, उसके लिए देखभाल पेज पर तुरंत मदद का उपयोग करें।"}
+            : "फ़िज़ियो से चैट अगले अपडेट में खुलेगी। तब तक जो इंतज़ार नहीं कर सकता, उसके लिए देखभाल पेज पर तुरंत मदद का इस्तेमाल करें।"}
         </div>
         <div className="flex-1" />
         <div className="mt-6 flex items-center gap-3">
@@ -480,7 +480,7 @@ export function KinPage({ me }: { me: Me }) {
             <NIco name="plus" />
             {en ? "Add a family member" : "परिवार के सदस्य को जोड़ें"}
           </button>
-          <p className="nx-sub mx-1 mt-3 !text-[13px]">{en ? "Your family sees only what you allow. You can remove someone at any time." : "परिवार वही देखता है जो आप अनुमति दें। आप कभी भी हटा सकते हैं।"}</p>
+          <p className="nx-sub mx-1 mt-3 !text-[13px]">{en ? "Your family sees only what you allow. You can remove someone at any time." : "परिवार वही देखता है जो आप इजाज़त दें। आप कभी भी हटा सकते हैं।"}</p>
         </div>
       </div>
       {adding && (
@@ -537,7 +537,7 @@ export function LearnPage({ me }: { me: Me }) {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={en ? "Search exercises" : "व्यायाम खोजें"}
+          placeholder={en ? "Search exercises" : "एक्सरसाइज़ खोजें"}
           className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:font-normal placeholder:text-[#a0a9b0]"
         />
       </label>
@@ -545,7 +545,7 @@ export function LearnPage({ me }: { me: Me }) {
         <div className="flex-1 p-5">
           <p className="text-xs font-bold text-[#FFB15C]">{en ? "HOW KYNEX WORKS" : "काइनेक्स कैसे काम करता है"}</p>
           <p className="mt-1 text-[16.5px] font-semibold">{en ? "Your camera counts each rep and checks your form" : "आपका कैमरा हर रेप गिनता है और तरीका जाँचता है"}</p>
-          <p className="mt-1 text-sm text-[#B7C8D6]">{en ? "The video stays on your phone. Only the counts and scores reach your physio." : "वीडियो आपके फ़ोन पर रहता है। केवल गिनती और स्कोर फ़िज़ियो तक जाते हैं।"}</p>
+          <p className="mt-1 text-sm text-[#B7C8D6]">{en ? "The video stays on your phone. Only the counts and scores reach your physio." : "वीडियो आपके फ़ोन पर रहता है। सिर्फ़ गिनती और स्कोर फ़िज़ियो तक जाते हैं।"}</p>
         </div>
         <img src="/art/lowback34.webp" alt="" className="-mb-6 h-[130px] max-w-none self-end" />
       </section>
@@ -555,12 +555,12 @@ export function LearnPage({ me }: { me: Me }) {
         <div className="grid gap-4 lg:grid-cols-2">
           {yours.length > 0 && (
             <div id="learn-mine" className="flex scroll-mt-4 flex-col gap-2">
-              <SectionTitle>{en ? "Your exercises" : "आपके व्यायाम"}</SectionTitle>
+              <SectionTitle>{en ? "Your exercises" : "आपकी एक्सरसाइज़"}</SectionTitle>
               <section className="card px-4 py-1">{yours.map(item)}</section>
             </div>
           )}
           <div id="learn-all" className="flex scroll-mt-4 flex-col gap-2">
-            <SectionTitle>{en ? "All exercises" : "सभी व्यायाम"}</SectionTitle>
+            <SectionTitle>{en ? "All exercises" : "सभी एक्सरसाइज़"}</SectionTitle>
             <section className="card px-4 py-1">{others.length ? others.map(item) : <p className="py-4 text-sm text-ink-soft">{en ? "Nothing matches." : "कुछ नहीं मिला।"}</p>}</section>
           </div>
         </div>
@@ -645,7 +645,7 @@ export function AccountPage({ me }: { me: Me }) {
           <p className="nx-lbl !mt-1">{en ? "Privacy and security" : "गोपनीयता और सुरक्षा"}</p>
           <section className="card nx-list">
             <NRow icon="lock" href="/account/security" title={en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट"} note={hasPin() ? (biometricOn() ? (en ? "PIN on · fingerprint on" : "पिन चालू · फ़िंगरप्रिंट चालू") : en ? "PIN on" : "पिन चालू") : en ? "Set a PIN" : "पिन बनाएँ"} />
-            <NRow icon="cam" href="/permissions" title={en ? "App permissions" : "ऐप अनुमतियाँ"} note={en ? "Camera, microphone, notifications" : "कैमरा, माइक, सूचनाएँ"} />
+            <NRow icon="cam" href="/permissions" title={en ? "App permissions" : "ऐप परमिशन"} note={en ? "Camera, microphone, notifications" : "कैमरा, माइक, सूचनाएँ"} />
             <NRow icon="shield" href="/privacy" title={en ? "Privacy and consent" : "गोपनीयता और सहमति"} />
             <NRow icon="list" href="/questionnaire" title={en ? "My answers" : "मेरे जवाब"} note={en ? "What I told Kynex for my physio" : "फ़िज़ियो के लिए मैंने क्या बताया"} />
           </section>
@@ -664,7 +664,7 @@ export function AccountPage({ me }: { me: Me }) {
           <p className="text-xs text-ink-soft">
             {en
               ? "Development build: which engine counts reps and checks form. Applies from the next exercise."
-              : "डेवलपमेंट बिल्ड: कौन-सा इंजन गिनती और फ़ॉर्म जाँच करता है। अगले व्यायाम से लागू।"}
+              : "डेवलपमेंट बिल्ड: कौन-सा इंजन गिनती और फ़ॉर्म जाँच करता है। अगली एक्सरसाइज़ से लागू।"}
           </p>
         </section>
       )}

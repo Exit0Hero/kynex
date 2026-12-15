@@ -71,7 +71,7 @@ export function WelcomeBack({ me, onHome }: { me: Me; onHome: () => void }) {
         {hello}, {name}
         {en ? "." : "।"}
         <br />
-        {en ? "Your answers are saved." : "आपके जवाब सुरक्षित हैं।"}
+        {en ? "Your answers are saved." : "आपके जवाब सेफ़ हैं।"}
       </h1>
       <p className="nx-sub mt-2">{en ? `You finished your assessment on ${day}.` : `आपने ${day} को अपना आकलन पूरा किया था।`}</p>
       <div className="nx-g mt-5 overflow-hidden rounded-[28px] p-2">
@@ -98,7 +98,7 @@ export function WelcomeBack({ me, onHome }: { me: Me; onHome: () => void }) {
           <p className="nx-sub mt-2">
             {en
               ? "Your answers, pain scores, exercise results and reports will be deleted. This cannot be undone."
-              : "आपके जवाब, दर्द के स्कोर, व्यायाम के नतीजे और रिपोर्ट मिटा दिए जाएँगे। इसे वापस नहीं लाया जा सकता।"}
+              : "आपके जवाब, दर्द के स्कोर, एक्सरसाइज़ के नतीजे और रिपोर्ट मिटा दिए जाएँगे। इसे वापस नहीं लाया जा सकता।"}
           </p>
           {error && (
             <p role="alert" className="mt-2 font-medium text-bad">

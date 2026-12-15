@@ -118,7 +118,7 @@ export function SessionPlayer({ me }: { me: Me }) {
   if (!today.plan?.items.length) {
     return (
       <Flow lang={lang}>
-        <p className="mt-6">{lang === "en" ? "Your physio hasn't set your exercises yet." : "आपके फ़िज़ियो ने अभी व्यायाम तय नहीं किए हैं।"}</p>
+        <p className="mt-6">{lang === "en" ? "Your physio hasn't set your exercises yet." : "आपके फ़िज़ियो ने अभी एक्सरसाइज़ तय नहीं की हैं।"}</p>
       </Flow>
     );
   }
@@ -144,7 +144,7 @@ export function SessionPlayer({ me }: { me: Me }) {
 
 /** Quick feedback a patient can tap after an exercise (all optional). */
 const FEEDBACK: { key: FeedbackTag; en: string; hi: string }[] = [
-  { key: "unclear", en: "I didn't understand the exercise", hi: "व्यायाम समझ नहीं आया" },
+  { key: "unclear", en: "I didn't understand the exercise", hi: "एक्सरसाइज़ समझ नहीं आई" },
   { key: "not-counted", en: "The app didn't count properly", hi: "ऐप ने ठीक से नहीं गिना" },
   { key: "not-seen", en: "The camera couldn't see me", hi: "कैमरा मुझे नहीं देख पाया" },
   { key: "hurt", en: "It hurt", hi: "दर्द हुआ" },
@@ -245,7 +245,7 @@ function Player({
     const def = getExercise(items[index]!.exercise.slug);
     // The care note is not on screen, so it is said once here. The camera screen then says "Get into position".
     const care = def?.precautions.length ? def.precautions : null;
-    if (care) say(W(`Take care. ${care.map((p) => p.en).join(" ")}`, `सावधानी। ${care.map((p) => p.hi).join(" ")}`));
+    if (care) say(W(`Take care. ${care.map((p) => p.en).join(" ")}`, `ध्यान रखिए। ${care.map((p) => p.hi).join(" ")}`));
     setStep({ kind: "run", index, mode: "camera" });
   };
 
@@ -364,7 +364,7 @@ function Player({
         <p className="nx-sub mt-2">
           {en
             ? "One of your answers can be a warning sign, so please don't exercise today. Your physio will call you. Please speak to them before exercising again."
-            : "आपका एक जवाब चेतावनी का संकेत हो सकता है, इसलिए आज व्यायाम न करें। आपके फ़िज़ियो आपको कॉल करेंगे। दोबारा व्यायाम से पहले उनसे बात कीजिए।"}
+            : "आपका एक जवाब चेतावनी का संकेत हो सकता है, इसलिए आज एक्सरसाइज़ न करें। आपके फ़िज़ियो आपको कॉल करेंगे। दोबारा एक्सरसाइज़ से पहले उनसे बात कीजिए।"}
         </p>
         <div className="mt-4 rounded-[24px] border border-[rgba(214,69,69,.3)] bg-[rgba(214,69,69,.08)] p-4">
           <p className="font-semibold">{en ? "Severe pain, or can't move your legs?" : "बहुत तेज़ दर्द, या पैर नहीं हिला पा रहे?"}</p>
@@ -423,7 +423,7 @@ function Player({
         {alarm && <ExtremePainSheet en={en} name={name} onClose={() => setAlarm(false)} />}
         <div className="flex flex-1 flex-col items-center pt-2 text-center">
           <DoneRing done={!stopped || t.counted > 0} />
-          <h1 className="nx-h2 mt-4">{stopped ? (en ? "Exercise stopped" : "व्यायाम रोका गया") : en ? "Exercise complete" : "व्यायाम पूरा"}</h1>
+          <h1 className="nx-h2 mt-4">{stopped ? (en ? "Exercise stopped" : "एक्सरसाइज़ रोकी गई") : en ? "Exercise complete" : "एक्सरसाइज़ पूरी"}</h1>
           <p className="nx-sub mt-1.5">
             {stopped
               ? t.counted === 0
@@ -484,7 +484,7 @@ function Player({
           )}
           {step.out.video && (
             <p className="mt-3 text-xs text-[#6f7b89]">
-              {en ? "Your video is kept on this phone only. Kynex saves the counts and your movement (no picture)." : "आपका वीडियो सिर्फ़ इसी फ़ोन पर रहता है। Kynex केवल गिनती और आपकी गति (बिना तस्वीर) सेव करता है।"}
+              {en ? "Your video is kept on this phone only. Kynex saves the counts and your movement (no picture)." : "आपका वीडियो सिर्फ़ इसी फ़ोन पर रहता है। Kynex सिर्फ़ गिनती और आपकी गति (बिना तस्वीर) सेव करता है।"}
             </p>
           )}
         </div>
@@ -494,7 +494,7 @@ function Player({
             {busy ? (en ? "Saving…" : "सेव हो रहा है…") : last ? (solo ? (en ? "Finish" : "पूरा करें") : en ? "Finish session" : "सेशन पूरा करें") : (
               <>
                 <NIco name="play" />
-                {en ? "Next exercise" : "अगला व्यायाम"}
+                {en ? "Next exercise" : "अगली एक्सरसाइज़"}
               </>
             )}
           </button>
@@ -547,7 +547,7 @@ function StartScreen({
     <Flow lang={lang}>
       <TopBar
         left={<RoundLink label={solo ? (en ? "Back to the list" : "सूची पर वापस") : en ? "Back to Home" : "होम पर वापस"} icon="back" onClick={() => (solo ? solo.onBack() : navigate("/"))} />}
-        caption={solo ? (en ? "One exercise" : "एक व्यायाम") : en ? "Today's session" : "आज का सेशन"}
+        caption={solo ? (en ? "One exercise" : "एक एक्सरसाइज़") : en ? "Today's session" : "आज का सेशन"}
       />
       <div className="grid lg:mt-[18px] lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
         <div>
@@ -592,7 +592,7 @@ function StartScreen({
         </div>
       </div>
       <p className="nx-lbl">
-        {items.length} {en ? (items.length === 1 ? "exercise" : "exercises") : "व्यायाम"} · {en ? `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : `लगभग ${minutes} मिनट`}
+        {items.length} {en ? (items.length === 1 ? "exercise" : "exercises") : "एक्सरसाइज़"} · {en ? `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : `लगभग ${minutes} मिनट`}
       </p>
       <div className={`nx-car ${items.length > 4 ? "many" : ""}`}>
         {items.map((i, n) => (
@@ -614,7 +614,7 @@ function StartScreen({
       </div>
       {more.length > 0 && (
         <>
-          <p className="nx-lbl">{en ? `${more.length} more to try, one at a time` : `${more.length} और व्यायाम, एक-एक करके आज़माएँ`}</p>
+          <p className="nx-lbl">{en ? `${more.length} more to try, one at a time` : `${more.length} और एक्सरसाइज़, एक-एक करके आज़माएँ`}</p>
           <div className="nx-g nx-list nx-more">
             {more.map((i, n) => (
               <button key={i.id} type="button" className="nx-row" disabled={busy} onClick={() => onTry?.(i, pain)}>
@@ -662,7 +662,7 @@ function doseLine(i: PlanItem, lang: Lang): string {
   const en = lang === "en";
   const sets = en ? `${i.sets} ${i.sets === 1 ? "set" : "sets"}` : `${i.sets} सेट`;
   const each = i.reps ? `${i.reps}` : en ? `${i.holdSeconds ?? 20} s hold` : `${i.holdSeconds ?? 20} सेकंड रुकें`;
-  const side = i.exercise.laterality === "unilateral" ? (i.side === "both" ? (en ? " each side" : " हर तरफ़") : i.side === "left" ? (en ? " · left" : " · बायाँ") : en ? " · right" : " · दायाँ") : "";
+  const side = i.exercise.laterality === "unilateral" ? (i.side === "both" ? (en ? " each side" : " हर तरफ़") : i.side === "left" ? (en ? " · left" : " · लेफ़्ट") : en ? " · right" : " · राइट") : "";
   return `${sets} × ${each}${side} · ${en ? `rest ${i.restSeconds} s` : `आराम ${i.restSeconds} सेकंड`}`;
 }
 
@@ -782,7 +782,7 @@ function After({
     <Flow lang={lang} slim>
       <div className="flex flex-1 flex-col items-center pt-2.5 text-center">
         <DoneRing done={did} />
-        <h1 className="nx-h2 mt-[18px]">{did ? (en ? "Session complete" : "सेशन पूरा") : en ? "Session ended" : "सेशन समाप्त"}</h1>
+        <h1 className="nx-h2 mt-[18px]">{did ? (en ? "Session complete" : "सेशन पूरा") : en ? "Session ended" : "सेशन ख़त्म"}</h1>
         <p className="nx-sub mt-1.5">
           {did
             ? en ? `Well done, ${name}. Your physio can see today's session.` : `बहुत बढ़िया, ${name}। आपके फ़िज़ियो आज का सेशन देख सकते हैं।`
@@ -791,14 +791,14 @@ function After({
         {tallies.length > 0 && <Stats3 lang={lang} tallies={tallies} streak={streak} />}
         {recap.length > 0 && (
           <section className="nx-g mt-3 flex w-full flex-col gap-3 p-4 text-left" aria-labelledby="lr">
-            <h2 id="lr" className="nx-date">{en ? "Left and right" : "बायाँ और दायाँ"}</h2>
+            <h2 id="lr" className="nx-date">{en ? "Left and right" : "लेफ़्ट और राइट"}</h2>
             {recap.map((r) => (
               <div key={r.name.en}>
                 <p className="font-semibold">{r.name[lang]}</p>
                 {r.sides.map((x) => (
                   <div key={x.side} className="mt-1.5">
                     <div className="flex justify-between text-sm">
-                      <span>{x.side === "left" ? (en ? "Left" : "बायाँ") : en ? "Right" : "दायाँ"}</span>
+                      <span>{x.side === "left" ? (en ? "Left" : "लेफ़्ट") : en ? "Right" : "राइट"}</span>
                       <span className="text-ink-soft">{en ? `${x.good} of ${x.total} good` : `${x.total} में से ${x.good} सही`}</span>
                     </div>
                     <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[rgba(31,51,80,.08)]">

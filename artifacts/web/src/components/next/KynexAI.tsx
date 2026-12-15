@@ -61,7 +61,7 @@ function markSeen(key: string): void {
 const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
   { en: ["Move around", ["Open my progress", "Show my family"]], hi: ["कहीं भी जाएँ", ["मेरी प्रगति दिखाओ", "मेरा परिवार दिखाओ"]] },
   { en: ["Today", ["Start today's session", "My pain is four"]], hi: ["आज", ["आज का सेशन शुरू करो", "मेरा दर्द चार है"]] },
-  { en: ["During exercise", ["Pause", "Skip the rest", "Stop"]], hi: ["व्यायाम के समय", ["रुको", "आराम छोड़ो", "बंद करो"]] },
+  { en: ["During exercise", ["Pause", "Skip the rest", "Stop"]], hi: ["एक्सरसाइज़ के समय", ["रुको", "आराम छोड़ो", "बंद करो"]] },
   { en: ["Your physio", ["Book a visit", "I have extreme pain"]], hi: ["आपके फ़िज़ियो", ["विज़िट बुक करो", "बहुत तेज़ दर्द है"]] },
   { en: ["Reading", ["Read this page to me"]], hi: ["पढ़कर सुनाएँ", ["यह पेज पढ़कर सुनाओ"]] },
   { en: ["Microphone", ["Stop listening"]], hi: ["माइक", ["सुनना बंद करो"]] },

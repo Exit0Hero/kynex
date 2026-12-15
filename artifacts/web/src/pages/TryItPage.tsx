@@ -166,7 +166,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
     setPhase("live");
     // Speaking inside the tap unlocks the voice on iPhones.
     stopSpeaking();
-    say(W("Get into position.", "अपनी स्थिति में आइए।"));
+    say(W("Get into position.", "अपनी पोज़िशन में आइए।"));
     void camera.start(facing);
   }
 
@@ -204,7 +204,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
                   : `${target} बार कीजिए। फ़ोन गिनती बोलेगा और फ़ॉर्म बिगड़ने पर सुझाव देगा।`
                 : lang === "en"
                   ? `Hold the position for ${def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 0} seconds. The timer runs only while you're in position.`
-                  : `${def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 0} सेकंड तक स्थिति में रहिए। टाइमर तभी चलता है जब आप सही स्थिति में हों।`}
+                  : `${def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 0} सेकंड तक पोज़िशन में रहिए। टाइमर तभी चलता है जब आप सही पोज़िशन में हों।`}
             </li>
           </ol>
 
@@ -217,7 +217,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
                 <Toggle
                   value={side}
                   onChange={setSide}
-                  options={[["auto", lang === "en" ? "Nearest" : "पास वाली"], ["left", lang === "en" ? "Left" : "बायाँ"], ["right", lang === "en" ? "Right" : "दायाँ"]]}
+                  options={[["auto", lang === "en" ? "Nearest" : "पास वाली"], ["left", lang === "en" ? "Left" : "लेफ़्ट"], ["right", lang === "en" ? "Right" : "राइट"]]}
                 />
               </Option>
             )}
@@ -233,7 +233,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           <p className="text-center text-xs text-[#A9B7C3]">
             {lang === "en"
               ? "Practice only: nothing is saved. Video stays on this device."
-              : "सिर्फ़ अभ्यास: कुछ भी सेव नहीं होता। वीडियो इसी डिवाइस पर रहता है।"}
+              : "सिर्फ़ प्रैक्टिस: कुछ भी सेव नहीं होता। वीडियो इसी डिवाइस पर रहता है।"}
           </p>
         </div>
       </main>
@@ -281,13 +281,13 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           <p className="text-xs text-[#A9B7C3]">
             {lang === "en"
               ? "Practice only: nothing was saved. The camera counts and gives tips; it doesn't confirm technique is correct."
-              : "सिर्फ़ अभ्यास: कुछ सेव नहीं हुआ। कैमरा गिनती करता है और सुझाव देता है; यह तकनीक सही होने की पुष्टि नहीं करता।"}
+              : "सिर्फ़ प्रैक्टिस: कुछ सेव नहीं हुआ। कैमरा गिनती करता है और सुझाव देता है; यह तकनीक सही होने की पुष्टि नहीं करता।"}
           </p>
           <button type="button" onClick={begin} className="btn-primary">
             {lang === "en" ? "Try again" : "फिर से कीजिए"}
           </button>
           <Link href={`/library/${def.id}`} className="text-center font-medium text-[#A9B7C3] underline">
-            {lang === "en" ? "Back to the exercise" : "व्यायाम पर वापस"}
+            {lang === "en" ? "Back to the exercise" : "एक्सरसाइज़ पर वापस"}
           </Link>
         </div>
       </main>
@@ -404,11 +404,11 @@ function statusLine(
     }
     case "wrong-view":
       return {
-        text: def.view === "side" ? (lang === "en" ? "Turn side-on" : "बगल से होइए") : lang === "en" ? "Face the camera" : "कैमरे की ओर मुँह कीजिए",
+        text: def.view === "side" ? (lang === "en" ? "Turn side-on" : "साइड से खड़े होइए") : lang === "en" ? "Face the camera" : "कैमरे की तरफ़ मुँह कीजिए",
         tone: warn,
       };
     case "calibrating":
-      return { text: `${lang === "en" ? "Hold still" : "स्थिर रहिए"} ${Math.round(s.calibrationProgress * 100)}%`, tone: neutral };
+      return { text: `${lang === "en" ? "Hold still" : "हिलिए मत"} ${Math.round(s.calibrationProgress * 100)}%`, tone: neutral };
     case "holding":
       return { text: lang === "en" ? "Holding" : "रोके रखिए", tone: ok };
     case "active":

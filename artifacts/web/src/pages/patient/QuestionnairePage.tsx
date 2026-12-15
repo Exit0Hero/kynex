@@ -124,7 +124,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
       }
       setMessage(res.data.error);
     } catch {
-      setMessage(en ? "Can't reach Kynex right now. Your answer wasn't saved." : "Kynex से अभी संपर्क नहीं हो पा रहा। आपका जवाब सहेजा नहीं गया।");
+      setMessage(en ? "Can't reach Kynex right now. Your answer wasn't saved." : "Kynex से अभी कनेक्ट नहीं हो पा रहा। आपका जवाब सेव नहीं हुआ।");
     } finally {
       setSaving(false);
     }
@@ -154,7 +154,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
       queryClient.setQueryData(getGetQuestionnaireQueryKey(), res);
       return;
     }
-    setMessage(res && "error" in res.data ? res.data.error : en ? "The questionnaire didn't finish. Please try again." : "प्रश्नावली पूरी नहीं हुई। कृपया फिर कोशिश करें।");
+    setMessage(res && "error" in res.data ? res.data.error : en ? "The questionnaire didn't finish. Please try again." : "प्रश्नावली पूरी नहीं हुई। फिर कोशिश करें।");
     setStage("summary");
   }
 
@@ -335,7 +335,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
           </button>
         )}
         <Link href="/" className="nx-txtb">
-          {en ? "Save and finish later" : "सहेजें, बाद में पूरा करें"}
+          {en ? "Save and finish later" : "सेव करें, बाद में पूरा करें"}
         </Link>
       </FlowFoot>
       <KynexAI lang={lang} />
@@ -463,7 +463,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
         <p className="nx-sub mt-1.5">{en ? "Why this is different from what you may have tried before." : "यह पहले आज़माए तरीकों से अलग क्यों है।"}</p>
         <div className="nx-g nx-cmp no">
           <h4>{en ? "What often happens" : "अक्सर क्या होता है"}</h4>
-          {list(en ? ["Painkillers and rest, then the pain returns", "A sheet of exercises, and nobody checks", "You stop as soon as it eases a little", "Surgery starts to feel like the only answer"] : ["दर्द की दवा और आराम, फिर दर्द लौट आता है", "व्यायाम का एक कागज़, कोई जाँचता नहीं", "थोड़ा आराम होते ही आप रुक जाते हैं", "सर्जरी ही एकमात्र रास्ता लगने लगती है"], "close")}
+          {list(en ? ["Painkillers and rest, then the pain returns", "A sheet of exercises, and nobody checks", "You stop as soon as it eases a little", "Surgery starts to feel like the only answer"] : ["दर्द की दवा और आराम, फिर दर्द लौट आता है", "एक्सरसाइज़ का एक कागज़, कोई जाँचता नहीं", "थोड़ा आराम होते ही आप रुक जाते हैं", "सर्जरी ही एकमात्र रास्ता लगने लगती है"], "close")}
         </div>
         <div className="nx-g nx-cmp yes">
           <h4>{en ? "With QI Spine and Kynex" : "QI Spine और Kynex के साथ"}</h4>
@@ -544,7 +544,7 @@ function Reminders({ en, name, onBack, onChoose }: { en: boolean; name: string; 
 }
 
 function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady: () => void }) {
-  const steps = en ? ["Saving your answers", "Sending them to your physio", "Setting up your home page", "Getting Kynex AI ready"] : ["आपके जवाब सहेज रहे हैं", "फ़िज़ियो को भेज रहे हैं", "आपका होम पेज बना रहे हैं", "Kynex AI तैयार हो रहा है"];
+  const steps = en ? ["Saving your answers", "Sending them to your physio", "Setting up your home page", "Getting Kynex AI ready"] : ["आपके जवाब सेव कर रहे हैं", "फ़िज़ियो को भेज रहे हैं", "आपका होम पेज बना रहे हैं", "Kynex AI तैयार हो रहा है"];
   const [n, setN] = useState(0);
   useEffect(() => {
     if (n >= steps.length) {
@@ -619,7 +619,7 @@ function Ready({ en, name, onGo, onGift }: { en: boolean; name: string; onGo: ()
           </span>
           <span className="min-w-0 flex-1">
             <b>{en ? "You read to the end. A small gift." : "आपने आख़िर तक पढ़ा। एक छोटा तोहफ़ा।"}</b>
-            <small>{en ? "A short breathing exercise for tonight." : "आज रात के लिए साँस का एक छोटा व्यायाम।"}</small>
+            <small>{en ? "A short breathing exercise for tonight." : "आज रात के लिए साँस की एक छोटी एक्सरसाइज़।"}</small>
           </span>
           <NIco name="chev" />
         </button>
@@ -663,11 +663,11 @@ function StopScreen({ kind, me }: { kind: string; me: Me }) {
   const en = lang === "en";
   const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => (replayIntro(true), window.location.assign("/"))) } });
   const call = kind === "call_112";
-  const title = call ? (en ? "Call 112 now" : "अभी 112 पर कॉल करें") : en ? "Please call your clinic" : "कृपया अपने क्लिनिक को कॉल करें";
+  const title = call ? (en ? "Call 112 now" : "अभी 112 पर कॉल करें") : en ? "Please call your clinic" : "अपने क्लिनिक को कॉल करें";
   const explain = call
     ? en
       ? "Your answer may mean you need urgent help. Please call 112 now."
-      : "आपके जवाब का मतलब हो सकता है कि आपको तुरंत मदद चाहिए। कृपया अभी 112 पर कॉल करें।"
+      : "आपके जवाब का मतलब हो सकता है कि आपको तुरंत मदद चाहिए। अभी 112 पर कॉल करें।"
     : en
       ? "Your answers need your physio to look at them before you go on."
       : "आगे बढ़ने से पहले आपके फ़िज़ियो को आपके जवाब देखने होंगे।";

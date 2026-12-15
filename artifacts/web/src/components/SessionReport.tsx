@@ -27,7 +27,7 @@ const T = {
   see: W("See it", "देखिए"),
   video: W("Watch my video", "मेरा वीडियो देखिए"),
   hide: W("Hide video", "वीडियो छिपाइए"),
-  noVideo: W("The video is only on the phone used for this session.", "वीडियो केवल उसी फ़ोन पर है जिससे यह सेशन किया गया।"),
+  noVideo: W("The video is only on the phone used for this session.", "वीडियो सिर्फ़ उसी फ़ोन पर है जिससे यह सेशन किया गया।"),
   manual: W("Counted by tapping (no camera)", "टैप करके गिना (कैमरा नहीं)"),
   skipped: W("Skipped", "छोड़ा गया"),
   stopped: W("Stopped part-way", "बीच में रोका"),
@@ -38,7 +38,7 @@ const T = {
 };
 
 const FEEDBACK_WORDS: Record<string, { en: string; hi: string }> = {
-  unclear: W("Didn't understand the exercise", "व्यायाम समझ नहीं आया"),
+  unclear: W("Didn't understand the exercise", "एक्सरसाइज़ समझ नहीं आई"),
   "not-counted": W("The app didn't count properly", "ऐप ने ठीक से नहीं गिना"),
   "not-seen": W("The camera couldn't see me", "कैमरा मुझे नहीं देख पाया"),
   hurt: W("It hurt", "दर्द हुआ"),
@@ -169,7 +169,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
   const improved = e.best !== null && e.previousBest !== null ? (lowerIsBetter ? e.best < e.previousBest : e.best > e.previousBest) : null;
   // Plan per side: one-side exercises prescribed "both" do every set on the left, then the right.
   const sides = def?.laterality === "unilateral" && e.target.side === "both" ? 2 : 1;
-  const sideNote = sides === 2 ? (lang === "en" ? " (left and right)" : " (बायाँ और दायाँ)") : "";
+  const sideNote = sides === 2 ? (lang === "en" ? " (left and right)" : " (लेफ़्ट और राइट)") : "";
   const doseDone =
     e.status === "skipped"
       ? null
@@ -303,7 +303,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
               const holdS = (def?.reps?.holdMs ?? 0) / 1000;
               const cue =
                 id === "short-hold"
-                  ? lang === "en" ? `Hold the end position for ${holdS} seconds before coming back.` : `वापस आने से पहले आख़िरी स्थिति ${holdS} सेकंड रोकिए।`
+                  ? lang === "en" ? `Hold the end position for ${holdS} seconds before coming back.` : `वापस आने से पहले आख़िरी पोज़िशन ${holdS} सेकंड रोकिए।`
                   : id === "short-range"
                     ? lang === "en" ? "Go a little further each time." : "हर बार थोड़ा और आगे जाइए।"
                     : def?.faults.find((f) => f.id === id)?.cue[lang];

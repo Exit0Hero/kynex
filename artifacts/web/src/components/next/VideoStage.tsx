@@ -167,7 +167,7 @@ export function VideoStage(p: Props) {
               setVideoBig((v) => !v);
               void video.current?.play().catch(() => {});
             }}
-            aria-label={big ? (en ? "Show my camera large" : "मेरा कैमरा बड़ा करें") : en ? "Watch the exercise large" : "व्यायाम बड़ा देखें"}
+            aria-label={big ? (en ? "Show my camera large" : "मेरा कैमरा बड़ा करें") : en ? "Watch the exercise large" : "एक्सरसाइज़ बड़ी करके देखें"}
           >
             <span aria-hidden>⤢</span>
           </button>

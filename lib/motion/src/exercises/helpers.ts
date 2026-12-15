@@ -124,7 +124,7 @@ export const trunkSideLean = (maxDeg = 10): FaultRule => ({
 export const leaningBack = (maxDeg = 12): FaultRule => ({
   id: "leaning-back",
   uses: req("Shoulder", "Hip"),
-  message: t("Leaning backwards", "पीछे की ओर झुक रहे हैं"),
+  message: t("Leaning backwards", "पीछे की तरफ़ झुक रहे हैं"),
   cue: t("Don't lean back, keep your ribs down", "पीछे मत झुकिए, पसलियाँ नीचे रखिए"),
   severity: "minor",
   phase: "active",

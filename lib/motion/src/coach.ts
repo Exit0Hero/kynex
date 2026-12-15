@@ -135,17 +135,17 @@ export class VoiceCoach {
           this.offer("milestone", t("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"), now);
           break;
         case "hold-broken":
-          this.offer("count", t("Foot down. Lift again, the timer starts again.", "पैर नीचे आ गया। फिर उठाइए, टाइमर फिर से शुरू।"), now);
+          this.offer("count", t("Foot down. Lift again, the timer starts again.", "पैर नीचे आ गया। फिर से उठाइए, टाइमर दोबारा शुरू।"), now);
           break;
         case "placement":
           this.offer(
             e.ok ? "milestone" : "setup",
-            e.ok ? t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।") : t("Get into position.", "अपनी स्थिति में आइए।"),
+            e.ok ? t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।") : t("Get into position.", "अपनी पोज़िशन में आइए।"),
             now,
           );
           break;
         case "baseline-retry":
-          this.offer("setup", t("Hold still in the starting position.", "शुरुआती स्थिति में स्थिर रहिए।"), now);
+          this.offer("setup", t("Hold still in the starting position.", "शुरू वाली पोज़िशन में हिलिए मत।"), now);
           break;
         case "visibility":
           if (!e.ok) {
@@ -165,8 +165,8 @@ export class VoiceCoach {
             this.offer(
               "setup",
               e.want === "side"
-                ? t("Please turn side-on to the camera.", "कृपया कैमरे की ओर बगल से होइए।")
-                : t("Please face the camera.", "कृपया कैमरे की ओर मुँह कीजिए।"),
+                ? t("Please turn side-on to the camera.", "कैमरे की तरफ़ साइड से खड़े होइए।")
+                : t("Please face the camera.", "कैमरे की तरफ़ मुँह कीजिए।"),
               now,
             );
           }

@@ -76,7 +76,7 @@ const SEATED: DemoPose = { lHipFlex: 90, rHipFlex: 90, lKnee: 90, rKnee: 90 };
 const ARMS_RELAXED: DemoPose = { lShAbd: 6, rShAbd: 6, lElbow: 8, rElbow: 8 };
 const ARMS_CROSSED: DemoPose = { lShFlex: 25, rShFlex: 25, lShAbd: 12, rShAbd: 12, lShRot: 80, rShRot: 80, lElbow: 105, rElbow: 105 };
 
-const START = t("Start position", "शुरुआती स्थिति");
+const START = t("Start position", "शुरू वाली पोज़िशन");
 const RETURN = t("Slowly come back", "धीरे-धीरे वापस आइए");
 const HOLD = t("Hold", "रोकिए");
 
@@ -129,7 +129,7 @@ export const DEMOS: Record<string, DemoClip> = {
     seconds: 7,
     base: { ...SEATED, ...ARMS_RELAXED, lElbow: 70, rElbow: 70, lShFlex: 20, rShFlex: 20 },
     prop: "chair",
-    keys: both({ neckRot: 65 }, { neckRot: -65 }, t("Turn to look over your left shoulder", "बाएँ कंधे के ऊपर देखिए"), t("Now to the right", "अब दाईं ओर")),
+    keys: both({ neckRot: 65 }, { neckRot: -65 }, t("Turn to look over your left shoulder", "लेफ़्ट कंधे के ऊपर देखिए"), t("Now to the right", "अब राइट की तरफ़")),
     highlight: ["head"],
   },
   "neck-side-bend": {
@@ -137,7 +137,7 @@ export const DEMOS: Record<string, DemoClip> = {
     seconds: 7,
     base: { ...SEATED, ...ARMS_RELAXED, lElbow: 70, rElbow: 70, lShFlex: 20, rShFlex: 20 },
     prop: "chair",
-    keys: both({ neckSide: 35 }, { neckSide: -35 }, t("Left ear toward left shoulder", "बायाँ कान बाएँ कंधे की ओर"), t("Right ear toward right shoulder", "दायाँ कान दाएँ कंधे की ओर")),
+    keys: both({ neckSide: 35 }, { neckSide: -35 }, t("Left ear toward left shoulder", "लेफ़्ट कान लेफ़्ट कंधे की तरफ़"), t("Right ear toward right shoulder", "राइट कान राइट कंधे की तरफ़")),
     highlight: ["head"],
   },
   "chin-tuck": {
@@ -159,21 +159,21 @@ export const DEMOS: Record<string, DemoClip> = {
     view: "front",
     seconds: 8,
     base: ARMS_RELAXED,
-    keys: both({ lShAbd: 160, lElbow: 0 }, { rShAbd: 160, rElbow: 0 }, t("Raise your left arm out to the side", "बाईं बाँह बगल से ऊपर उठाइए"), t("Now the right arm", "अब दाईं बाँह")),
+    keys: both({ lShAbd: 160, lElbow: 0 }, { rShAbd: 160, rElbow: 0 }, t("Raise your left arm out to the side", "लेफ़्ट बाँह बगल से ऊपर उठाइए"), t("Now the right arm", "अब राइट बाँह")),
     highlight: ["lArm", "rArm"],
   },
   "elbow-flexion": {
     view: "front",
     seconds: 6,
     base: ARMS_RELAXED,
-    keys: both({ lElbow: 135 }, { rElbow: 135 }, t("Bend your left elbow", "बाईं कोहनी मोड़िए"), t("Now the right elbow", "अब दाईं कोहनी")),
+    keys: both({ lElbow: 135 }, { rElbow: 135 }, t("Bend your left elbow", "लेफ़्ट कोहनी मोड़िए"), t("Now the right elbow", "अब राइट कोहनी")),
     highlight: ["lArm", "rArm"],
   },
   "shoulder-shrug": {
     view: "front",
     seconds: 4,
     base: ARMS_RELAXED,
-    keys: out({ lShElev: 5, rShElev: 5 }, t("Lift your shoulders to your ears", "कंधे कानों की ओर उठाइए"), 0.18),
+    keys: out({ lShElev: 5, rShElev: 5 }, t("Lift your shoulders to your ears", "कंधे कानों की तरफ़ उठाइए"), 0.18),
     highlight: ["lArm", "rArm"],
   },
 
@@ -189,14 +189,14 @@ export const DEMOS: Record<string, DemoClip> = {
     view: "front",
     seconds: 7,
     base: ARMS_RELAXED,
-    keys: both({ spineSide: 28, lShAbd: 0, rShAbd: 0 }, { spineSide: -28, rShAbd: 0, lShAbd: 0 }, t("Slide your left hand down your leg", "बायाँ हाथ पैर के साथ नीचे सरकाइए"), t("Now to the right", "अब दाईं ओर")),
+    keys: both({ spineSide: 28, lShAbd: 0, rShAbd: 0 }, { spineSide: -28, rShAbd: 0, lShAbd: 0 }, t("Slide your left hand down your leg", "लेफ़्ट हाथ पैर के साथ नीचे सरकाइए"), t("Now to the right", "अब राइट की तरफ़")),
     highlight: ["trunk"],
   },
   "trunk-rotation": {
     view: "front",
     seconds: 7,
     base: ARMS_CROSSED,
-    keys: both({ spineRot: 45, neckRot: 5 }, { spineRot: -45, neckRot: -5 }, t("Turn your chest to the left", "छाती बाईं ओर घुमाइए"), t("Now to the right", "अब दाईं ओर")),
+    keys: both({ spineRot: 45, neckRot: 5 }, { spineRot: -45, neckRot: -5 }, t("Turn your chest to the left", "छाती लेफ़्ट की तरफ़ घुमाइए"), t("Now to the right", "अब राइट की तरफ़")),
     highlight: ["trunk"],
   },
   "back-extension": {
@@ -215,7 +215,7 @@ export const DEMOS: Record<string, DemoClip> = {
       { rShFlex: 175, lHipFlex: 0, lKnee: 0, lAnkle: 10 },
       { lShFlex: 175, rHipFlex: 0, rKnee: 0, rAnkle: 10 },
       t("Reach one arm forward and the opposite leg back", "एक बाँह आगे और उल्टा पैर पीछे फैलाइए"),
-      t("Switch sides", "दूसरी ओर"),
+      t("Switch sides", "दूसरी तरफ़"),
     ),
     highlight: ["lArm", "rArm", "lLeg", "rLeg"],
   },
@@ -224,7 +224,7 @@ export const DEMOS: Record<string, DemoClip> = {
     seconds: 6,
     base: { ...SUPINE, lHipFlex: 50, rHipFlex: 50, lKnee: 100, rKnee: 100, lAnkle: 0, rAnkle: 0 },
     prop: "mat",
-    keys: out({ bodyPitch: -62, lHipFlex: 4, rHipFlex: 4, lKnee: 92, rKnee: 92, lAnkle: -6, rAnkle: -6, neckFlex: 20 }, t("Squeeze your buttocks and lift your hips", "नितंब कसकर कूल्हे उठाइए"), 0.22),
+    keys: out({ bodyPitch: -62, lHipFlex: 4, rHipFlex: 4, lKnee: 92, rKnee: 92, lAnkle: -6, rAnkle: -6, neckFlex: 20 }, t("Squeeze your buttocks and lift your hips", "ग्लूट्स कसकर हिप्स उठाइए"), 0.22),
     highlight: ["trunk", "lLeg", "rLeg"],
   },
   "straight-leg-raise": {
@@ -269,7 +269,7 @@ export const DEMOS: Record<string, DemoClip> = {
     view: "front",
     seconds: 7,
     base: { lShAbd: 20, rShAbd: 20 },
-    keys: both({ lHipAbd: 30, spineSide: -4 }, { rHipAbd: 30, spineSide: 4 }, t("Lift your left leg out to the side", "बायाँ पैर बगल में उठाइए"), t("Now the right leg", "अब दायाँ पैर")),
+    keys: both({ lHipAbd: 30, spineSide: -4 }, { rHipAbd: 30, spineSide: 4 }, t("Lift your left leg out to the side", "लेफ़्ट पैर बगल में उठाइए"), t("Now the right leg", "अब राइट पैर")),
     highlight: ["lLeg", "rLeg"],
   },
   marching: {
@@ -279,8 +279,8 @@ export const DEMOS: Record<string, DemoClip> = {
     keys: both(
       { lHipFlex: 85, lKnee: 90, rShFlex: 25, lShFlex: -15 },
       { rHipFlex: 85, rKnee: 90, lShFlex: 25, rShFlex: -15 },
-      t("Lift your left knee", "बायाँ घुटना उठाइए"),
-      t("Lift your right knee", "दायाँ घुटना उठाइए"),
+      t("Lift your left knee", "लेफ़्ट घुटना उठाइए"),
+      t("Lift your right knee", "राइट घुटना उठाइए"),
     ),
     highlight: ["lLeg", "rLeg"],
   },
@@ -321,7 +321,7 @@ export const DEMOS: Record<string, DemoClip> = {
     view: "side",
     seconds: 5,
     base: ARMS_RELAXED,
-    keys: out({ lKnee: 95, lAnkle: 20 }, t("Bend your knee, heel toward buttock", "घुटना मोड़कर एड़ी नितंब की ओर"), 0.1),
+    keys: out({ lKnee: 95, lAnkle: 20 }, t("Bend your knee, heel toward buttock", "घुटना मोड़कर एड़ी ग्लूट्स की तरफ़"), 0.1),
     highlight: ["lLeg"],
   },
   "single-leg-stance": {
@@ -330,7 +330,7 @@ export const DEMOS: Record<string, DemoClip> = {
     base: { lShAbd: 18, rShAbd: 18 },
     keys: [
       { at: 0, pose: {}, cue: START },
-      { at: 0.12, pose: { rHipFlex: 40, rKnee: 70 }, cue: t("Lift one foot and balance", "एक पैर उठाकर संतुलन बनाइए") },
+      { at: 0.12, pose: { rHipFlex: 40, rKnee: 70 }, cue: t("Lift one foot and balance", "एक पैर उठाकर बैलेंस बनाइए") },
       { at: 0.3, pose: { rHipFlex: 40, rKnee: 70, spineSide: 2 } },
       { at: 0.5, pose: { rHipFlex: 40, rKnee: 70, spineSide: -2 }, cue: HOLD },
       { at: 0.7, pose: { rHipFlex: 40, rKnee: 70, spineSide: 1.5 } },

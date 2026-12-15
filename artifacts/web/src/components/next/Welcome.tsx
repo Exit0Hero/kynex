@@ -83,7 +83,7 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
       art: (
         <div className="flex flex-col items-center gap-4">
           <VoiceMark mood="listening" className="size-[96px]" />
-          <p className="nx-sub max-w-[260px]">{en ? "One button, bottom right, once you are in the app." : "ऐप के अंदर, नीचे दाईं ओर एक बटन।"}</p>
+          <p className="nx-sub max-w-[260px]">{en ? "One button, bottom right, once you are in the app." : "ऐप के अंदर, नीचे राइट की तरफ़ एक बटन।"}</p>
         </div>
       ),
     },

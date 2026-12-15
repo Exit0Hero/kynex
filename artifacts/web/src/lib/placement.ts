@@ -65,7 +65,7 @@ export function placementLines(p: Placement, lang: "en" | "hi") {
     mount: MOUNT[p.mount][lang],
     distance: lang === "en" ? `${d0}–${d1} m away` : `${d0}–${d1} मीटर दूर`,
     orientation: p.orientation === "portrait" ? (lang === "en" ? "Upright (portrait)" : "सीधा (पोर्ट्रेट)") : lang === "en" ? "Sideways (landscape)" : "आड़ा (लैंडस्केप)",
-    facing: p.facing === "side" ? (lang === "en" ? "Stand side-on to the phone" : "फ़ोन की ओर बगल से") : lang === "en" ? "Face the phone" : "फ़ोन की ओर मुँह",
+    facing: p.facing === "side" ? (lang === "en" ? "Stand side-on to the phone" : "फ़ोन की तरफ़ बगल से") : lang === "en" ? "Face the phone" : "फ़ोन की तरफ़ मुँह",
     regions: REGIONS[p.regions][lang],
     alternatives: p.alternatives.map((m) => MOUNT[m][lang]),
   };

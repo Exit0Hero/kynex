@@ -246,7 +246,7 @@ export const PARTIAL_CUE: LocalisedText = {
 };
 export const HOLD_CUE: LocalisedText = {
   en: "Hold the end position a little longer.",
-  hi: "आख़िरी स्थिति में थोड़ा और रुकिए।",
+  hi: "आख़िरी पोज़िशन में थोड़ा और रुकिए।",
 };
 
 /**

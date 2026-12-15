@@ -17,9 +17,9 @@ export const REGION_LABELS: Record<Region, { en: string; hi: string }> = {
   shoulder: { en: "Shoulder", hi: "कंधा" },
   elbow: { en: "Elbow", hi: "कोहनी" },
   spine: { en: "Spine", hi: "रीढ़" },
-  hip: { en: "Hip", hi: "कूल्हा" },
+  hip: { en: "Hip", hi: "हिप्स" },
   knee: { en: "Knee", hi: "घुटना" },
   ankle: { en: "Ankle", hi: "टखना" },
-  balance: { en: "Balance", hi: "संतुलन" },
+  balance: { en: "Balance", hi: "बैलेंस" },
   core: { en: "Core", hi: "कोर" },
 };

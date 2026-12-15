@@ -111,7 +111,7 @@ export function PatientHome({ me }: { me: Me }) {
                     <>
                       <p>
                         <NIco name="list" />
-                        {todayItems.length} {en ? (todayItems.length === 1 ? "exercise" : "exercises") : "व्यायाम"}
+                        {todayItems.length} {en ? (todayItems.length === 1 ? "exercise" : "exercises") : "एक्सरसाइज़"}
                       </p>
                       <p>
                         <NIco name="clock" />
@@ -252,7 +252,7 @@ function PainCard({ sessions, en }: { sessions: SessionRow[]; en: boolean }) {
             : `अभी ${last}। पहले ${first} था।`
           : en
             ? `Steady at ${last}`
-            : `${last} पर स्थिर`;
+            : `${last} पर टिका हुआ`;
   // 0 (no pain) sits at the bottom of the chart, 10 (extreme) at the top.
   const xy = pts.map((v, i) => [4 + (i * 292) / Math.max(1, pts.length - 1), 98 - v * 8.8] as const);
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
@@ -408,7 +408,7 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
           {en ? "No" : "नहीं"}
         </button>
       </div>
-      <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "In an emergency, call 112." : "आपात स्थिति में 112 पर कॉल करें।"}</p>
+      <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
     </Sheet>
   );
 }
@@ -432,7 +432,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
     },
     {
       t: en ? "Plan being prepared" : "योजना बन रही है",
-      d: answered ? (en ? `${who} is building your exercises` : `${who} आपके व्यायाम चुन रहे हैं`) : en ? "Starts once your answers are in" : "जवाब मिलने के बाद",
+      d: answered ? (en ? `${who} is building your exercises` : `${who} आपकी एक्सरसाइज़ चुन रहे हैं`) : en ? "Starts once your answers are in" : "जवाब मिलने के बाद",
       state: answered ? "now" : "next",
     },
     {

@@ -8,7 +8,7 @@ const THINGS = [
   { icon: "bulb", en: "Good light", hi: "अच्छी रोशनी", lineEn: "Turn on a light. No bright window behind you.", lineHi: "लाइट जला लीजिए। पीछे तेज़ रोशनी वाली खिड़की न हो।" },
   { icon: "lens", en: "Wipe the lens", hi: "लेंस पोंछें", lineEn: "A quick wipe, so the camera sees you clearly.", lineHi: "एक बार पोंछ लीजिए, ताकि कैमरा आपको साफ़ देख सके।" },
   { icon: "place", en: "Phone on the floor", hi: "फ़ोन ज़मीन पर", lineEn: "Stand it on the floor, leaning back a little.", lineHi: "फ़ोन को ज़मीन पर, थोड़ा पीछे झुकाकर खड़ा कीजिए।" },
-  { icon: "user", en: "Face the phone", hi: "फ़ोन की ओर मुँह", lineEn: "Step back until your whole body is in the picture.", lineHi: "इतना पीछे जाइए कि आपका पूरा शरीर तस्वीर में आ जाए।" },
+  { icon: "user", en: "Face the phone", hi: "फ़ोन की तरफ़ मुँह", lineEn: "Step back until your whole body is in the picture.", lineHi: "इतना पीछे जाइए कि आपका पूरा शरीर तस्वीर में आ जाए।" },
 ] as const;
 
 /**

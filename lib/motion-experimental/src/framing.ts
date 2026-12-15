@@ -118,8 +118,8 @@ export function framingText(issue: FramingIssue): LocalisedText {
     return t(`Your ${en} are cut off at the top. Step back, or put the phone a little higher.`, `आपके ${hi} ऊपर से कट रहे हैं। थोड़ा पीछे जाइए, या फ़ोन थोड़ा ऊँचा रखिए।`);
   if (issue.view === "front")
     return has("left")
-      ? t("Move a little to your left.", "थोड़ा अपनी बाईं ओर जाइए।")
-      : t("Move a little to your right.", "थोड़ा अपनी दाईं ओर जाइए।");
+      ? t("Move a little to your left.", "थोड़ा अपनी लेफ़्ट तरफ़ जाइए।")
+      : t("Move a little to your right.", "थोड़ा अपनी राइट तरफ़ जाइए।");
   return t("Move into the middle of the picture.", "तस्वीर के बीच में आइए।");
 }
 
@@ -129,7 +129,7 @@ export function framingText(issue: FramingIssue): LocalisedText {
  */
 export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
   if (def.position !== "standing" && def.position !== "seated") return t("Whole body in view", "पूरा शरीर कैमरे में");
-  if (framing === "upper") return t("Shoulders and hips in view", "कंधे और कूल्हे कैमरे में");
+  if (framing === "upper") return t("Shoulders and hips in view", "कंधे और हिप्स कैमरे में");
   return def.position === "seated"
     ? t("Shoulders to knees in view", "कंधों से घुटनों तक कैमरे में")
     : t("Shoulders to feet in view", "कंधों से पैरों तक कैमरे में");
@@ -143,7 +143,7 @@ export function framingInstruction(def: ExerciseDefinition, framing: "full" | "u
   const verb = def.position === "seated" ? t("Sit", "बैठिए") : t("Stand", "खड़े होइए");
   const parts =
     framing === "upper"
-      ? t("so it sees your shoulders and hips", "ताकि आपके कंधे और कूल्हे कैमरे में दिखें")
+      ? t("so it sees your shoulders and hips", "ताकि आपके कंधे और हिप्स कैमरे में दिखें")
       : def.position === "seated"
         ? t("so it sees you from your shoulders to your knees", "ताकि कंधों से घुटनों तक आप कैमरे में दिखें")
         : t("so it sees you from your shoulders to your feet", "ताकि कंधों से पैरों तक आप कैमरे में दिखें");

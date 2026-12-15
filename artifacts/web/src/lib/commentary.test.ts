@@ -18,7 +18,7 @@ const tallyOf = (good: number, flawed: number) => {
   for (let i = 0; i < flawed; i++) t.rep(bad);
   return t.result(10, false);
 };
-const done = { en: "Well done. Exercise complete.", hi: "बहुत बढ़िया। व्यायाम पूरा।" };
+const done = { en: "Well done. Exercise complete.", hi: "बहुत बढ़िया। एक्सरसाइज़ पूरी हो गई।" };
 const end = (o: Partial<SetEnd>): SetEnd => ({ verdict: "perfect", good: 10, perSet: 10, final: false, totalSets: 2, allPerfect: false, restSeconds: 30, done, ...o });
 
 test("the set's verdict follows the reps: perfect, good from 7 in 10, otherwise tough", () => {
