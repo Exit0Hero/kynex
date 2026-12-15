@@ -23,6 +23,7 @@ export function OrchestrationPanel() {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<RunResult | null>(null);
   const [bio, setBio] = useState<ReturnType<typeof orchestration.summariseBiomechanics> | null>(null);
+  const [temporal, setTemporal] = useState<ReturnType<typeof orchestration.summariseTemporalMovement> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -34,11 +35,12 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
       setBio(orchestration.summariseBiomechanics(r.frames, view));
+      setTemporal(orchestration.summariseTemporalMovement(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -85,6 +87,15 @@ export function OrchestrationPanel() {
             <p>Delivered frames: {bio.delivered}; angle ranges include only observed samples. Velocity excludes missing frames and gaps over 250 ms. Segment ratios reflect projection, not bone length.</p>
             <table className="w-full text-left text-xs"><thead><tr><th>Measurement</th><th>Observed</th><th>Min–max (°)</th><th>Peak sampled speed (°/s)</th><th>Intervals</th><th>Projected segment ratio</th></tr></thead><tbody>{bio.rows.map(x => <tr key={x.id}><td>{x.id}</td><td>{x.observed}/{bio.delivered}</td><td>{fmt(x.min ?? undefined,1)} – {fmt(x.max ?? undefined,1)}</td><td>{fmt(x.peakSpeed ?? undefined,1)}</td><td>{x.intervals}</td><td>{fmt(x.segmentRatioMin ?? undefined,2)} – {fmt(x.segmentRatioMax ?? undefined,2)}</td></tr>)}</tbody></table>
             <p>Front-view shoulder difference: {fmt(bio.bilateralMax ?? undefined,1)}° maximum across {bio.bilateralCount} paired frames; not a compensation diagnosis.</p>
+          </div>}
+          {temporal && <div data-testid="orch-temporal" className="overflow-x-auto">
+            <b>Day 7B — temporal movement evidence (research only)</b>
+            <p>Delivered frames: {temporal.delivered}; operator-supplied view: {temporal.view}. Dynamics use consecutive observed samples, 10–250 ms apart, with unchanged image dimensions, exercise and generation. Peak sampled acceleration is noise-sensitive. A 5°/s deadband is not proof of a pause.</p>
+            <p>Excursion gates are exploratory, not prescribed repetitions: start at or below 20°, reach at least 60°, return at or below 20°, at least 300 ms and four intervals. Enabled only for squat knee flexion, elbow flexion and shoulder abduction channels. No counting across missing frames. Partial means a returned excursion reaching 30–&lt;60°, not an incomplete clinical repetition.</p>
+            <table className="w-full text-left text-xs"><thead><tr><th>Channel</th><th>Observed / delivered</th><th>Segments / intervals</th><th>Increasing / decreasing / deadband (s)</th><th>Peak speed (°/s)</th><th>Peak sampled acceleration (°/s²)</th><th>Full / partial</th><th>Interrupted / unfinished / undersampled</th><th>Amplitude / duration spread (° / s)</th></tr></thead>
+              <tbody>{temporal.rows.map(x => <tr key={x.id}><td>{x.id}</td><td>{x.observed}/{temporal.delivered}</td><td>{x.segments} / {x.intervals}</td><td>{fmt(x.increasingMs/1000,2)} / {fmt(x.decreasingMs/1000,2)} / {fmt(x.deadbandMs/1000,2)}</td><td>{fmt(x.peakSpeed ?? undefined,1)}</td><td>{fmt(x.peakSampledAcceleration ?? undefined,1)} ({x.accelerationIntervals} intervals)</td><td>{x.cycleEnabled ? `${x.cycles.length} / ${x.partial}` : "not enabled"}</td><td>{x.cycleEnabled ? `${x.interrupted} / ${x.unfinished} / ${x.undersampled}` : "–"}</td><td>{x.cycleEnabled ? `${fmt(x.cycleAmplitudeSpread?.spread,1)} / ${fmt(x.cycleDurationSpread === null ? undefined : x.cycleDurationSpread.spread/1000,2)}` : "–"}</td></tr>)}</tbody>
+            </table>
+            {temporal.rows.filter(x => x.cycles.length > 0).map(x => <p key={x.id}>{x.id}: last full candidate to peak / from peak {fmt(x.cycles.at(-1)!.timeToPeakMs/1000,2)} / {fmt(x.cycles.at(-1)!.timeFromPeakMs/1000,2)} s; amplitude {fmt(x.cycles.at(-1)!.amplitudeDeg,1)}°. Not a patient repetition or muscle contraction phase.</p>)}
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}

@@ -26,6 +26,7 @@ import { regionalAssociation, footPitch } from "./regional-reliability.ts";
 import { regionalFusionBasis, relativeHeadTilt, type RegionalQuality } from "./regional-evidence.ts";
 export { summariseRegionalEvidence } from "./regional-evidence.ts";
 export { summariseBiomechanics } from "./biomechanics.ts";
+export { summariseTemporalMovement } from "./temporal-movement.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
