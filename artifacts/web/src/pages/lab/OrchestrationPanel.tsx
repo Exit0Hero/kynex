@@ -66,6 +66,11 @@ export function OrchestrationPanel() {
         <>
           <p data-testid="orch-stats">Frames offered {res.stats.submitted}, delivered {res.stats.delivered}, superseded {res.stats.superseded}, stale {res.stats.stale}, errors {res.stats.errors}, most models running at once {res.stats.maxConcurrent}. Model start-up {fmt(res.setupMs)} ms.</p>
           <p><b>Execution order (last frame):</b> {order}</p>
+          {last?.regionalQuality && <div data-testid="orch-regional-quality">
+            <b>Day 6A regional shadow diagnostics (not identity proof or clinical measurements)</b>
+            {last.regionalQuality.candidates.map((c, i) => <p key={i}>{c.target}: {c.decision.eligible ? "geometric candidate" : "withheld"} — {c.decision.reason}</p>)}
+            {last.regionalQuality.feet.map(f => <p key={f.side}>{f.side} foot pitch: {f.value === null ? "unavailable" : fmt(f.value, 1) + "°"} — {f.reason}</p>)}
+          </div>}
           <table className="w-full text-left text-xs" data-testid="orch-latency"><thead><tr><th>Model</th><th>Calls</th><th>Latency p50 (ms)</th><th>Skipped calls</th></tr></thead>
             <tbody>{Object.entries(perModel(res.frames)).map(([id, m]) => <tr key={id}><td>{id}</td><td>{m.ok}</td><td>{fmt(res.latencyP50[id], 1)}</td><td>{m.skipped}{m.reasons.size ? ` (${[...m.reasons].join("; ")})` : ""}</td></tr>)}</tbody></table>
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>

@@ -22,6 +22,7 @@ import { arbitrate, type Arbitrated, type Rejection } from "./fusion.ts";
 import { associate, normRoi, type AssociationResult } from "./association.ts";
 import { roiAround } from "../secondary/adapters.ts";
 import { compareMeasurements, type MeasureRecord } from "./measure-compare.ts";
+import { regionalAssociation, footPitch, type Decision, type FootMeasurement } from "./regional-reliability.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
@@ -163,6 +164,8 @@ export interface OrchestratedFrame {
   association?: AssociationResult & { roi: Roi | null };
   /** Day 4D: 2D angle comparison primary vs associated verifier (disagreement only, no accuracy claim). */
   measurements?: MeasureRecord[];
+  /** Day 6A shadow diagnostics only; no effect on arbitration or counting. */
+  regionalQuality?: { candidates: { target: string; decision: Decision }[]; feet: FootMeasurement[] };
   /** Present when OrchestratorOptions.toleranceDiag is set (experimental day 4B). */
   arbitration?: FrameArbitration;
 }
@@ -363,6 +366,14 @@ export class Orchestrator {
     this.lastDelivered = input.frameId;
     this.stats.delivered++;
     const measurements = primaryAnat && secAnat && association ? compareMeasurements(primaryAnat, secAnat, association, this.view ?? "unknown") : undefined;
+    const regionalQuality = primaryAnat ? {
+      candidates: observations.flatMap((o, i) => {
+        if (o.role !== "regional") return [];
+        const e = executions.find(e => e.role === "regional" && e.target === o.target && e.modelId === o.observation.modelId && e.outcome === "ok");
+        return [{ target: o.target ?? "unknown", decision: regionalAssociation(primaryAnat!, anatomy[i]!, o.target, e?.roi) }];
+      }),
+      feet: (["left", "right"] as const).map(s => footPitch(primaryAnat!, s, this.view ?? "unknown")),
+    } : undefined;
     let arbitration: FrameArbitration | undefined;
     const tol = this.opts.toleranceDiag;
     const pi = observations.findIndex((o) => o.role === "primary");
@@ -378,6 +389,6 @@ export class Orchestrator {
       const r = arbitrate({ obs: anatomy[pi]!, subjectId: subject }, anatomy.map((a, i) => ({ obs: observations[i]!.role === "verification" ? { ...a, points: a.points.filter((p) => !strip.has(p.id) && !(p.from ?? []).some((f) => strip.has(f))) } : a, subjectId: associations[i]!.subjectId })).filter((_, i) => i !== pi), tolerancePx);
       arbitration = { toleranceDiag: tol, tolerancePx, associations, ...r };
     }
-    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis, ...(association ? { association: { ...association, roi: verRoi } } : {}), ...(measurements ? { measurements } : {}), ...(arbitration ? { arbitration } : {}) });
+    this.opts.onFrame({ frameId: input.frameId, t: input.t, exerciseId, generation: gen, plan, executions, observations, anatomy, verification, disagreements: dis, ...(association ? { association: { ...association, roi: verRoi } } : {}), ...(measurements ? { measurements } : {}), ...(arbitration ? { arbitration } : {}), ...(regionalQuality ? { regionalQuality } : {}) });
   }
 }
