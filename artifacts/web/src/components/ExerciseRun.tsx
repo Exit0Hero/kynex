@@ -10,6 +10,8 @@ import { placementFor } from "../lib/placement.ts";
 import { buzz, useLevel } from "../lib/use-level.ts";
 import { SideBlur } from "./next/SideBlur.tsx";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
+import { hasVideo, videoSrc } from "../lib/exercise-videos.ts";
+import { markTalking } from "../lib/media.ts";
 import { NIco } from "./next/NIco.tsx";
 import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
@@ -407,12 +409,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
 
-  // The intro (and a re-watch) shows one rep, then the guide shrinks back into its corner.
+  // The intro (and a re-watch) shows one rep, then the guide shrinks back into its corner. An exercise with its own
+  // video (the ten starters, 15 Dec 2026) plays the whole video instead and shrinks back when it ends.
   useEffect(() => {
-    if (guide === "pip") return;
+    if (guide === "pip" || hasVideo(def.id)) return;
     const id = setTimeout(() => setGuide("pip"), oneRepMs);
     return () => clearTimeout(id);
-  }, [guide, introKey, oneRepMs]);
+  }, [guide, introKey, oneRepMs, def.id]);
 
   // Rest countdown. It must depend only on the phase and the seconds left: the camera redraws this screen several
   // times a second, and anything else in the list restarted the one-second timer before it could fire, so the
@@ -856,6 +859,44 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   );
 }
 
+/** The exercise's own video, full screen with its voice, in the app's language; counting waits until it ends. */
+function GuideVideo({ exerciseId, lang, onEnded }: { exerciseId: string; lang: Lang; onEnded: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    // Opened by a tap, so phones allow sound; if one still refuses, play without it.
+    v.play().catch(() => {
+      v.muted = true;
+      v.play().catch(() => {});
+    });
+    return () => markTalking(v, false);
+  }, [exerciseId, lang]);
+  const mark = () => {
+    const v = ref.current;
+    if (v) markTalking(v, !v.paused && !v.muted && !v.ended);
+  };
+  return (
+    <video
+      ref={ref}
+      key={`${exerciseId}-${lang}`}
+      src={videoSrc(exerciseId, lang)}
+      poster={`/art/ex/${exerciseId}.jpg`}
+      className="min-h-0 w-full flex-1 bg-black object-contain"
+      controls
+      playsInline
+      aria-label={lang === "en" ? "How to do it" : "कैसे करें"}
+      onPlay={mark}
+      onPause={mark}
+      onVolumeChange={mark}
+      onEnded={() => {
+        mark();
+        onEnded();
+      }}
+    />
+  );
+}
+
 type Corner = "tl" | "tr" | "bl" | "br";
 const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 top-24", bl: "left-3 bottom-4", br: "right-3 bottom-4" };
 
@@ -910,11 +951,25 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
     >
       {!small && (
         <p className="px-4 pb-1 pt-4 text-sm font-semibold text-[#FFB15C]">
-          {mode === "intro" ? (lang === "en" ? "Watch first · one rep" : "पहले देखिए · एक बार") : lang === "en" ? "How to do it · one rep" : "कैसे करें · एक बार"}
+          {hasVideo(exerciseId)
+            ? lang === "en"
+              ? "How to do it"
+              : "कैसे करें"
+            : mode === "intro"
+              ? lang === "en"
+                ? "Watch first · one rep"
+                : "पहले देखिए · एक बार"
+              : lang === "en"
+                ? "How to do it · one rep"
+                : "कैसे करें · एक बार"}
           {sideWord}
         </p>
       )}
-      <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
+      {!small && hasVideo(exerciseId) ? (
+        <GuideVideo exerciseId={exerciseId} lang={lang} onEnded={onClose} />
+      ) : (
+        <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
+      )}
       {small && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
       {!small && (
         <button type="button" onClick={onClose} className="absolute right-3 top-3 flex min-h-11 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-semibold text-white">
