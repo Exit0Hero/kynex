@@ -27,6 +27,7 @@ import { regionalFusionBasis, relativeHeadTilt, type RegionalQuality } from "./r
 export { summariseRegionalEvidence } from "./regional-evidence.ts";
 export { summariseBiomechanics } from "./biomechanics.ts";
 export { summariseTemporalMovement } from "./temporal-movement.ts";
+export { summariseCompensation } from "./compensation.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";

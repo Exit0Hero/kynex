@@ -24,6 +24,7 @@ export function OrchestrationPanel() {
   const [res, setRes] = useState<RunResult | null>(null);
   const [bio, setBio] = useState<ReturnType<typeof orchestration.summariseBiomechanics> | null>(null);
   const [temporal, setTemporal] = useState<ReturnType<typeof orchestration.summariseTemporalMovement> | null>(null);
+  const [comp, setComp] = useState<ReturnType<typeof orchestration.summariseCompensation> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -35,12 +36,13 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
       setBio(orchestration.summariseBiomechanics(r.frames, view));
       setTemporal(orchestration.summariseTemporalMovement(r.frames, view));
+      setComp(orchestration.summariseCompensation(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -96,6 +98,11 @@ export function OrchestrationPanel() {
               <tbody>{temporal.rows.map(x => <tr key={x.id}><td>{x.id}</td><td>{x.observed}/{temporal.delivered}</td><td>{x.segments} / {x.intervals}</td><td>{fmt(x.increasingMs/1000,2)} / {fmt(x.decreasingMs/1000,2)} / {fmt(x.deadbandMs/1000,2)}</td><td>{fmt(x.peakSpeed ?? undefined,1)}</td><td>{fmt(x.peakSampledAcceleration ?? undefined,1)} ({x.accelerationIntervals} intervals)</td><td>{x.cycleEnabled ? `${x.cycles.length} / ${x.partial}` : "not enabled"}</td><td>{x.cycleEnabled ? `${x.interrupted} / ${x.unfinished} / ${x.undersampled}` : "–"}</td><td>{x.cycleEnabled ? `${fmt(x.cycleAmplitudeSpread?.spread,1)} / ${fmt(x.cycleDurationSpread === null ? undefined : x.cycleDurationSpread.spread/1000,2)}` : "–"}</td></tr>)}</tbody>
             </table>
             {temporal.rows.filter(x => x.cycles.length > 0).map(x => <p key={x.id}>{x.id}: last full candidate to peak / from peak {fmt(x.cycles.at(-1)!.timeToPeakMs/1000,2)} / {fmt(x.cycles.at(-1)!.timeFromPeakMs/1000,2)} s; amplitude {fmt(x.cycles.at(-1)!.amplitudeDeg,1)}°. Not a patient repetition or muscle contraction phase.</p>)}
+          </div>}
+          {comp && <div data-testid="orch-compensation" className="overflow-x-auto">
+            <b>Day 7C — projected movement indicators (research only)</b>
+            <p>Exercise: {comp.exercise ?? "unsupported or mixed"}; view: {comp.view}. These are descriptive image-plane angles, not incorrect-form decisions. Normal movement may exceed the exploratory thresholds. Camera roll and out-of-plane motion can distort them. Sustained intervals require at least 400 ms and three observed samples, with consecutive frame IDs and 10–250 ms capture gaps. No patient feedback.</p>
+            <table className="w-full text-left text-xs"><thead><tr><th>Indicator</th><th>Observed / delivered</th><th>Peak (°)</th><th>Research threshold (°)</th><th>Samples at or above</th><th>Sustained runs</th><th>Longest (ms)</th></tr></thead><tbody>{comp.rows.map(x => <tr key={x.id}><td>{x.id}</td><td>{x.observed}/{comp.delivered}</td><td>{fmt(x.peak ?? undefined,1)}</td><td>{x.threshold}</td><td>{x.above}</td><td>{x.events}</td><td>{x.events ? x.longestMs : "–"}</td></tr>)}</tbody></table>
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}
