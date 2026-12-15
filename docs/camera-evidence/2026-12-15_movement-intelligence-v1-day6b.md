@@ -1,0 +1,8 @@
+# Day 6B conservative regional fusion and measurement diagnostics
+Base: 5fff87a12d9b638cca460bd069f75313e8c593f0. Day 6A passed 944 experimental tests, 17 focused checks, build and 288/288 exact-parent replay comparison, according to local execution output; 68 differences against older integrated reference predate Day 6A and remain unexplained.
+
+Day 6B changes only the experimental Movement Lab. All regional hand/face observations remain unknown-subject for arbitration, even geometric candidates; no votes, substitution or patient decisions. This deliberately removes the earlier crop-only association assumption rather than treating agreement as identity. Existing MoveNet verification logic unchanged. Head inclination is a primary-pose front-view 2D eye-line vs shoulder-line proxy with an experimental 15px floor, not cervical ROM. Foot pitch remains Day 6A's proxy. Summary separates successful calls, candidates, withheld, missing diagnostics, skipped/cancelled, errors and delivered-frame coverage. No new models or dependencies.
+
+Standalone synthetic checks: 17 passed and strict TS check in isolated environment. Full integration tests, repository check, replay comparison, and real-video evaluation pending. Thresholds and identity remain unvalidated. RTMW3D licensing unresolved; existing defects remain open.
+
+Real-video acceptance: development subjects only, known front neck-side-bend (or appropriate consented local development clip), elbow-flexion, side calf-raise if available. Record offered/delivered, per-target counts and reasons, foot/head availability, latency, regional fusion votes zero. Do not infer accuracy from availability; no heldout data or production deployment.
