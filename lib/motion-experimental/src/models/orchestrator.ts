@@ -25,6 +25,7 @@ import { compareMeasurements, type MeasureRecord } from "./measure-compare.ts";
 import { regionalAssociation, footPitch } from "./regional-reliability.ts";
 import { regionalFusionBasis, relativeHeadTilt, type RegionalQuality } from "./regional-evidence.ts";
 export { summariseRegionalEvidence } from "./regional-evidence.ts";
+export { summariseBiomechanics } from "./biomechanics.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";

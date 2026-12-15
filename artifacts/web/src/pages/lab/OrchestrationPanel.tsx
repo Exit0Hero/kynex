@@ -22,6 +22,7 @@ export function OrchestrationPanel() {
   const [view, setView] = useState<"front" | "side" | "unknown">("unknown");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<RunResult | null>(null);
+  const [bio, setBio] = useState<ReturnType<typeof orchestration.summariseBiomechanics> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -37,6 +38,7 @@ export function OrchestrationPanel() {
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
+      setBio(orchestration.summariseBiomechanics(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -78,6 +80,11 @@ export function OrchestrationPanel() {
           {quality && <div data-testid="orch-regional-summary">
             <p><b>Regional evidence across delivered frames:</b> {quality.delivered} frames; foot proxy available left {quality.feet.left}, right {quality.feet.right}; relative head tilt {quality.head}.</p>
             {quality.targets.map(x => <p key={x.target}>{x.target}: {x.candidates}/{x.calls} successful calls geometric candidates; {x.withheld} withheld, {x.noDiagnostic} missing diagnostic, {x.skipped} skipped/cancelled, {x.errors} errors.</p>)}
+          </div>}
+          {bio && <div data-testid="orch-biomechanics"><b>Day 7A — image-plane biomechanics (research only; no clinical ROM)</b>
+            <p>Delivered frames: {bio.delivered}; angle ranges include only observed samples. Velocity excludes missing frames and gaps over 250 ms. Segment ratios reflect projection, not bone length.</p>
+            <table className="w-full text-left text-xs"><thead><tr><th>Measurement</th><th>Observed</th><th>Min–max (°)</th><th>Peak sampled speed (°/s)</th><th>Intervals</th><th>Projected segment ratio</th></tr></thead><tbody>{bio.rows.map(x => <tr key={x.id}><td>{x.id}</td><td>{x.observed}/{bio.delivered}</td><td>{fmt(x.min ?? undefined,1)} – {fmt(x.max ?? undefined,1)}</td><td>{fmt(x.peakSpeed ?? undefined,1)}</td><td>{x.intervals}</td><td>{fmt(x.segmentRatioMin ?? undefined,2)} – {fmt(x.segmentRatioMax ?? undefined,2)}</td></tr>)}</tbody></table>
+            <p>Front-view shoulder difference: {fmt(bio.bilateralMax ?? undefined,1)}° maximum across {bio.bilateralCount} paired frames; not a compensation diagnosis.</p>
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}
