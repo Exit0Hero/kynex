@@ -45,6 +45,7 @@ export function OrchestrationPanel() {
   const last = res?.frames.at(-1);
   const order = last ? last.executions.map((e) => `${e.modelId}${e.target ? ` (${e.target})` : ""}: ${e.outcome}`).join(" → ") : "";
   const verif = res ? summariseVerification(res.frames) : [];
+  const quality = res ? orchestration.summariseRegionalEvidence(res.frames) : null;
 
   return (
     <section className="card flex flex-col gap-3 p-4 text-sm" data-testid="orchestration">
@@ -67,12 +68,17 @@ export function OrchestrationPanel() {
           <p data-testid="orch-stats">Frames offered {res.stats.submitted}, delivered {res.stats.delivered}, superseded {res.stats.superseded}, stale {res.stats.stale}, errors {res.stats.errors}, most models running at once {res.stats.maxConcurrent}. Model start-up {fmt(res.setupMs)} ms.</p>
           <p><b>Execution order (last frame):</b> {order}</p>
           {last?.regionalQuality && <div data-testid="orch-regional-quality">
-            <b>Day 6A regional shadow diagnostics (not identity proof or clinical measurements)</b>
+            <b>Day 6B regional diagnostics (geometric candidates only; no regional fusion votes)</b>
             {last.regionalQuality.candidates.map((c, i) => <p key={i}>{c.target}: {c.decision.eligible ? "geometric candidate" : "withheld"} — {c.decision.reason}</p>)}
             {last.regionalQuality.feet.map(f => <p key={f.side}>{f.side} foot pitch: {f.value === null ? "unavailable" : fmt(f.value, 1) + "°"} — {f.reason}</p>)}
+            <p>Head inclination relative to shoulders: {last.regionalQuality.head.value === null ? "unavailable" : fmt(last.regionalQuality.head.value, 1) + "°"} — {last.regionalQuality.head.reason}</p>
           </div>}
           <table className="w-full text-left text-xs" data-testid="orch-latency"><thead><tr><th>Model</th><th>Calls</th><th>Latency p50 (ms)</th><th>Skipped calls</th></tr></thead>
             <tbody>{Object.entries(perModel(res.frames)).map(([id, m]) => <tr key={id}><td>{id}</td><td>{m.ok}</td><td>{fmt(res.latencyP50[id], 1)}</td><td>{m.skipped}{m.reasons.size ? ` (${[...m.reasons].join("; ")})` : ""}</td></tr>)}</tbody></table>
+          {quality && <div data-testid="orch-regional-summary">
+            <p><b>Regional evidence across delivered frames:</b> {quality.delivered} frames; foot proxy available left {quality.feet.left}, right {quality.feet.right}; relative head tilt {quality.head}.</p>
+            {quality.targets.map(x => <p key={x.target}>{x.target}: {x.candidates}/{x.calls} successful calls geometric candidates; {x.withheld} withheld, {x.noDiagnostic} missing diagnostic, {x.skipped} skipped/cancelled, {x.errors} errors.</p>)}
+          </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}
           <table className="w-full text-left text-xs" data-testid="orch-verification"><thead><tr><th>Required point</th><th>Primary uncertain/missing</th><th>Secondary observed</th><th>Secondary missing</th><th>Not run</th><th>Median distance (px)</th></tr></thead>

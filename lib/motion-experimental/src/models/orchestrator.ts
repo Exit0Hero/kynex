@@ -22,7 +22,9 @@ import { arbitrate, type Arbitrated, type Rejection } from "./fusion.ts";
 import { associate, normRoi, type AssociationResult } from "./association.ts";
 import { roiAround } from "../secondary/adapters.ts";
 import { compareMeasurements, type MeasureRecord } from "./measure-compare.ts";
-import { regionalAssociation, footPitch, type Decision, type FootMeasurement } from "./regional-reliability.ts";
+import { regionalAssociation, footPitch } from "./regional-reliability.ts";
+import { regionalFusionBasis, relativeHeadTilt, type RegionalQuality } from "./regional-evidence.ts";
+export { summariseRegionalEvidence } from "./regional-evidence.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
@@ -164,15 +166,15 @@ export interface OrchestratedFrame {
   association?: AssociationResult & { roi: Roi | null };
   /** Day 4D: 2D angle comparison primary vs associated verifier (disagreement only, no accuracy claim). */
   measurements?: MeasureRecord[];
-  /** Day 6A shadow diagnostics only; no effect on arbitration or counting. */
-  regionalQuality?: { candidates: { target: string; decision: Decision }[]; feet: FootMeasurement[] };
+  /** Day 6B: regional diagnostics; no regional identity inferred from a crop. */
+  regionalQuality?: RegionalQuality;
   /** Present when OrchestratorOptions.toleranceDiag is set (experimental day 4B). */
   arbitration?: FrameArbitration;
 }
 /**
  * Subject association per observation. Conservative: the primary defines the subject; a regional crop placed from
- * THIS frame's primary pose is associated through its crop provenance; anything else (a full-frame single-person model
- * picks its own person) is unknown and can never confirm or contradict the primary.
+ * THIS frame's primary pose supplies a geometric candidate, not identity evidence. Regional observations remain
+ * unknown-subject and cannot confirm or contradict the primary. Verification-model association is separate.
  */
 export interface Association { modelId: string; role: Role; target?: string; subjectId: string | null; basis: string }
 export interface FrameArbitration { toleranceDiag: number; tolerancePx: number; associations: Association[]; points: Arbitrated[]; rejected: Rejection[] }
@@ -373,6 +375,7 @@ export class Orchestrator {
         return [{ target: o.target ?? "unknown", decision: regionalAssociation(primaryAnat!, anatomy[i]!, o.target, e?.roi) }];
       }),
       feet: (["left", "right"] as const).map(s => footPitch(primaryAnat!, s, this.view ?? "unknown")),
+      head: relativeHeadTilt(primaryAnat!, this.view ?? "unknown"),
     } : undefined;
     let arbitration: FrameArbitration | undefined;
     const tol = this.opts.toleranceDiag;
@@ -380,7 +383,7 @@ export class Orchestrator {
     if (tol !== undefined && pi >= 0) {
       const subject = `f${input.frameId}:primary`;
       const associations: Association[] = observations.map((o) => o.role === "primary" ? { modelId: o.observation.modelId, role: o.role, subjectId: subject, basis: "primary model defines the subject" }
-        : o.role === "regional" && o.observation.notes?.some((n) => n.startsWith("crop ")) ? { modelId: o.observation.modelId, role: o.role, ...(o.target ? { target: o.target } : {}), subjectId: subject, basis: "crop placed from this frame's primary pose" }
+        : o.role === "regional" ? { modelId: o.observation.modelId, role: o.role, ...(o.target ? { target: o.target } : {}), subjectId: null, basis: regionalFusionBasis(regionalQuality?.candidates ?? [], o.target) }
         : o.role === "verification" && association ? { modelId: o.observation.modelId, role: o.role, subjectId: association.decision === "same" ? subject : association.decision === "different" ? `f${input.frameId}:other` : null, basis: `${association.decision}: ${association.reason}` }
         : { modelId: o.observation.modelId, role: o.role, ...(o.target ? { target: o.target } : {}), subjectId: null, basis: "full-frame model chooses its own person: association unknown" });
       // The torso anchors used to associate the verifier are not also allowed to confirm the primary (no circular support).

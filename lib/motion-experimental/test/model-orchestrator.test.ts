@@ -184,7 +184,7 @@ test("frames are delivered in order only; an older frame arriving later is stale
   assert.ok(skips.some((s) => s.frameId === 4 && s.reason === "stale"));
 });
 
-test("day 4B arbitration: crop-associated regional points confirm or conflict; full-frame verification is unknown-subject; no substitution", async () => {
+test("day 6B arbitration: crop alone cannot confer regional identity; full-frame verification is unknown-subject; no substitution", async () => {
   // Left wrist (pose 15) at x=0.7,y=0.475 (poseSet). Hand crop reports its wrist 1 px away in the full frame (crop note present).
   const r = rig({ poseVis: (i) => (i === 25 ? 0.2 : 0.9), toleranceDiag: 0.01 });
   r.hand.sets = (i) => i.roi ? [{ label: "hand-0", space: "image-normalized", confidenceKind: "none", handedness: "Left", landmarks: [{ name: "wrist", index: 0, x: 0.701, y: 0.475 }] }] : [];
@@ -194,8 +194,13 @@ test("day 4B arbitration: crop-associated regional points confirm or conflict; f
   const a = r.frames[0]!.arbitration!;
   assert.ok(Math.abs(a.tolerancePx - 0.01 * Math.hypot(1000, 1000)) < 1e-9);
   const wrist = a.points.find((p) => p.id === "body.left_wrist" && p.space === "image-normalized")!;
-  assert.equal(wrist.agreement, "compatible"); assert.equal(wrist.selected!.modelId, "mp-pose-full"); assert.equal(wrist.selected!.x, 0.7);
-  assert.ok(a.associations.filter((x) => x.role === "regional").every((x) => x.subjectId === a.associations[0]!.subjectId));
+  assert.equal(wrist.agreement, "primary-only"); assert.equal(wrist.selected!.modelId, "mp-pose-full"); assert.equal(wrist.selected!.x, 0.7);
+  const regional = a.associations.filter((x) => x.role === "regional");
+  assert.equal(regional.length, 2);
+  assert.ok(regional.every((x) => x.subjectId === null));
+  assert.equal(a.rejected.filter(x => x.modelId === "mp-hand" && x.reason === "unknown-subject").length, 2);
+  assert.equal(wrist.support.length, 0);
+  assert.ok(r.frames[0]!.regionalQuality);
   // Squat with an uncertain knee: MoveNet runs full frame, so it is unknown-subject and never confirms.
   const s = rig({ poseVis: (i) => (i === 25 ? 0.2 : 0.9), toleranceDiag: 0.02 });
   await s.o.setExercise("squat"); s.o.submit(frame(0)); await s.o.flush(); await s.o.stop();
