@@ -25,6 +25,9 @@ export function OrchestrationPanel() {
   const [bio, setBio] = useState<ReturnType<typeof orchestration.summariseBiomechanics> | null>(null);
   const [temporal, setTemporal] = useState<ReturnType<typeof orchestration.summariseTemporalMovement> | null>(null);
   const [comp, setComp] = useState<ReturnType<typeof orchestration.summariseCompensation> | null>(null);
+  const [limbs, setLimbs] = useState<ReturnType<typeof orchestration.summariseLimbReliability> | null>(null);
+  const [continuity, setContinuity] = useState<ReturnType<typeof orchestration.summariseAnatomicalContinuity> | null>(null);
+  const [exerciseEvidence, setExerciseEvidence] = useState<ReturnType<typeof orchestration.summariseExerciseIntelligence> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -36,13 +39,16 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
       setBio(orchestration.summariseBiomechanics(r.frames, view));
       setTemporal(orchestration.summariseTemporalMovement(r.frames, view));
       setComp(orchestration.summariseCompensation(r.frames, view));
+      setLimbs(orchestration.summariseLimbReliability(r.frames, view));
+      setContinuity(orchestration.summariseAnatomicalContinuity(r.frames, view));
+      setExerciseEvidence(orchestration.summariseExerciseIntelligence(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -103,6 +109,32 @@ export function OrchestrationPanel() {
             <b>Day 7C — projected movement indicators (research only)</b>
             <p>Exercise: {comp.exercise ?? "unsupported or mixed"}; view: {comp.view}. These are descriptive image-plane angles, not incorrect-form decisions. Normal movement may exceed the exploratory thresholds. Camera roll and out-of-plane motion can distort them. Sustained intervals require at least 400 ms and three observed samples, with consecutive frame IDs and 10–250 ms capture gaps. No patient feedback.</p>
             <table className="w-full text-left text-xs"><thead><tr><th>Indicator</th><th>Observed / delivered</th><th>Peak (°)</th><th>Research threshold (°)</th><th>Samples at or above</th><th>Sustained runs</th><th>Longest (ms)</th></tr></thead><tbody>{comp.rows.map(x => <tr key={x.id}><td>{x.id}</td><td>{x.observed}/{comp.delivered}</td><td>{fmt(x.peak ?? undefined,1)}</td><td>{x.threshold}</td><td>{x.above}</td><td>{x.events}</td><td>{x.events ? x.longestMs : "–"}</td></tr>)}</tbody></table>
+          </div>}
+          {limbs && <div data-testid="orch-limb-reliability" className="overflow-x-auto">
+            <b>Day 8A — stable observed limb selection (research only)</b>
+            <p>View: {limbs.view}; {limbs.delivered} delivered frames, {limbs.invalidPrimary} invalid primary frames, {limbs.invalidOrder} out-of-order frames. A channel locks after three consecutive preferences: only one observed side, or at least 25% greater shortest projected segment. This is not physical near/far identification. No fallback, backfill or patient feedback. Context changes start independent runs.</p>
+            {limbs.rows.length === 0 ? <p>Unsupported viewpoint; no limb selected.</p> :
+              <table className="w-full text-left text-xs"><thead><tr><th>Channel / context run</th><th>Left / right / both observed</th><th>Locked side / frame</th><th>Selected / missing / unlocked</th><th>Alternate only (withheld)</th><th>Selected consecutive intervals</th><th>Selected range (°)</th></tr></thead><tbody>
+                {limbs.rows.flatMap(row => row.runs.map((x,i) => <tr key={row.id + i}><td>{row.id} / {i+1} ({x.context.exerciseId}, generation {x.context.generation})</td><td>{x.leftObserved} / {x.rightObserved} / {x.bothObserved} of {x.frames}</td><td>{x.side ?? "unlocked"} / {x.lockFrame ?? "–"}</td><td>{x.selectedObserved} / {x.selectedMissing} / {x.unlocked}</td><td>{x.alternateOnly}</td><td>{x.selectedIntervals}</td><td>{fmt(x.selectedMin ?? undefined,1)} – {fmt(x.selectedMax ?? undefined,1)}</td></tr>))}
+              </tbody></table>}
+          </div>}
+          {continuity && <div data-testid="orch-anatomical-continuity" className="overflow-x-auto">
+            <b>Day 8B — selected-limb temporal continuity (research only)</b>
+            <p>Uses only the Day 8A locked side. No interpolation or backfill. Adjacent samples with both a change of at least 35° and speed above 600°/s are withheld as possible jumps, not proven tracking errors. A plausible subsequent observation can start a fresh segment. Missing frames, gaps and context changes never share dynamics.</p>
+            {continuity.rows.length === 0 ? <p>Unsupported viewpoint; no trajectory.</p> :
+              <table className="w-full text-left text-xs"><thead><tr><th>Channel / run / side</th><th>Accepted / selected</th><th>Jump / recovery starts</th><th>Segments / intervals</th><th>Longest segment (samples)</th><th>Peak sampled speed (°/s)</th><th>Peak sampled acceleration (°/s²)</th><th>Full / partial / interrupted excursions</th></tr></thead><tbody>
+                {continuity.rows.flatMap(row => row.runs.map((x,i) => <tr key={row.id+i}><td>{row.id} / {i+1} / {x.side ?? "unlocked"}</td><td>{x.accepted} / {x.selectedObserved}</td><td>{x.jumpWithheld} / {x.recoveryStarts}</td><td>{x.segments} / {x.intervals}</td><td>{x.longestSegment}</td><td>{fmt(x.peakSpeed ?? undefined,1)}</td><td>{fmt(x.peakSampledAcceleration ?? undefined,1)}</td><td>{x.cycleEnabled ? [x.cycles.length,x.partial,x.interrupted].join(" / ") : "not enabled"}</td></tr>))}
+              </tbody></table>}
+          </div>}
+          {exerciseEvidence && <div data-testid="orch-exercise-evidence" className="overflow-x-auto">
+            <b>Day 8C — exercise-specific measurement evidence (research only)</b>
+            <p>{exerciseEvidence.exerciseId ?? "No single exercise"}: {exerciseEvidence.status}. {exerciseEvidence.limitation}</p>
+            <p>Each independent context needs at least 50% accepted observations and a consecutive segment of three or more samples. These are research coverage thresholds, not clinical accuracy or form criteria.</p>
+            {exerciseEvidence.targets.map(t => <div key={t.channel}>
+              <p><b>{t.channel}</b> — {t.purpose}, required research view {t.view}, {t.status}. Unassigned delivered frames: {t.unassignedFrames}.</p>
+              <p>Required observed landmarks on locked side: {t.requiredLandmarks.left.map(s=>s.replace("body.left_","")).join(", ")} (same triplet on right).</p>
+              {t.runs.map((r,i) => <p key={i}>Run {i+1}, {r.side ?? "unlocked"}: {r.status}; accepted {r.accepted}/{r.offered} ({fmt(100*r.coverage,1)}%); longest segment {r.longestSegment}; excursion candidates {r.excursionCandidates ?? "withheld or disabled"}.</p>)}
+            </div>)}
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}

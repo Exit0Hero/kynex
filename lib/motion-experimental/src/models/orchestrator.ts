@@ -28,6 +28,9 @@ export { summariseRegionalEvidence } from "./regional-evidence.ts";
 export { summariseBiomechanics } from "./biomechanics.ts";
 export { summariseTemporalMovement } from "./temporal-movement.ts";
 export { summariseCompensation } from "./compensation.ts";
+export { summariseLimbReliability } from "./limb-reliability.ts";
+export { summariseAnatomicalContinuity } from "./anatomical-continuity.ts";
+export { exerciseMeasurementProfile, summariseExerciseIntelligence } from "./exercise-profiles.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
