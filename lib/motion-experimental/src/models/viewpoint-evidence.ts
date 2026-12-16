@@ -50,6 +50,18 @@ export function estimateViewpoint(f:BioFrame):FrameEvidence {
   if(hv==='unknown'||sv==='unknown')return fail('boundary',w,h,hip,shoulder);
   return {view:hv,reason:'observed',hipTurn:hip,shoulderTurn:shoulder,width:w,height:h};
 }
+// Day 8E: descriptive pair-angle distribution. No threshold relaxation and no
+// substitution for missing landmarks. Each delivered frame is accounted for once.
+export const TURN_BANDS=['front-or-back','front-diagonal-gap','diagonal','diagonal-side-gap','side'] as const;
+type TurnBand=typeof TURN_BANDS[number];
+function turnBand(angle:number):TurnBand {
+  if(angle<=VIEW_RESEARCH_POLICY.frontMax)return 'front-or-back';
+  if(angle<VIEW_RESEARCH_POLICY.diagonalMin)return 'front-diagonal-gap';
+  if(angle<=VIEW_RESEARCH_POLICY.diagonalMax)return 'diagonal';
+  if(angle<VIEW_RESEARCH_POLICY.sideMin)return 'diagonal-side-gap';
+  return 'side';
+}
+const pairCounts=()=>Object.fromEntries(TURN_BANDS.map(a=>[a,Object.fromEntries(TURN_BANDS.map(b=>[b,0]))])) as Record<TurnBand,Record<TurnBand,number>>;
 const counts=():Record<ViewClass,number>=>({'front-or-back':0,diagonal:0,side:0,unknown:0});
 /** Strict forward-only stability: gaps, invalid frames, disagreement or a new class
  * immediately withhold the old class. No persistence through invalid evidence. */
@@ -58,6 +70,9 @@ export function summariseViewpointEvidence(frames:readonly BioFrame[],operatorVi
   let prev:BioFrame|undefined,prevWidth=0,prevHeight=0,lastAccepted:BioFrame|undefined,lastWidth=0,lastHeight=0;
   let pending:Known|undefined,streak=0,acquisitions=0,stableIntervals=0,previousStable:Known|undefined;
   let matchedOperator=0,conflictedOperator=0,uncompared=0;
+  const pairBands=pairCounts(),boundaryPairs=pairCounts();
+  let paired=0,unavailable=0,pairDifferenceSum=0,maxPairDifference:number|null=null;
+  let boundaryOne=0,boundaryBoth=0,stablePending=0;
   for(const f of frames){
     const e=estimateViewpoint(f);
     const same=(a:BioFrame|undefined,w:number,h:number)=>!!a&&a.generation===f.generation&&a.exerciseId===f.exerciseId&&w===e.width&&h===e.height;
@@ -66,12 +81,26 @@ export function summariseViewpointEvidence(frames:readonly BioFrame[],operatorVi
     const v:ViewClass=badOrder?'unknown':e.view;
     const reason=badOrder?'out-of-order':e.reason;
     raw[v]++;reasons[reason]=(reasons[reason]??0)+1;
+    // Only valid ordered geometry is included; degenerate geometry cannot
+    // contribute even when individual angle calculations happened to succeed.
+    if(!badOrder&&(reason==='observed'||reason==='boundary'||reason==='disagreement')&&e.hipTurn!==null&&e.shoulderTurn!==null){
+      const hb=turnBand(e.hipTurn),sb=turnBand(e.shoulderTurn);
+      pairBands[hb][sb]++;paired++;
+      const diff=Math.abs(e.hipTurn-e.shoulderTurn);pairDifferenceSum+=diff;
+      maxPairDifference=Math.max(maxPairDifference??0,diff);
+      if(reason==='boundary'){
+        boundaryPairs[hb][sb]++;
+        if(classifyTorsoTurn(e.hipTurn)==='unknown'&&classifyTorsoTurn(e.shoulderTurn)==='unknown')boundaryBoth++;
+        else boundaryOne++;
+      }
+    }else unavailable++;
     const dt=prev?f.t-prev.t:0;
     const adjacent=!!prev&&same(prev,prevWidth,prevHeight)&&f.frameId===prev.frameId+1&&dt>=VIEW_RESEARCH_POLICY.minDtMs&&dt<=VIEW_RESEARCH_POLICY.maxDtMs;
     if(v==='unknown'||!adjacent||pending!==v){streak=0;pending=undefined;}
     if(v!=='unknown'){pending=v;streak++;}
     const selected:ViewClass=pending&&streak>=VIEW_RESEARCH_POLICY.consecutive?pending:'unknown';
     stable[selected]++;
+    if(v!=='unknown'&&selected==='unknown')stablePending++;
     if(selected!=='unknown'){
       if(adjacent&&previousStable===selected)stableIntervals++;else acquisitions++;
       if(operatorView==='front'||operatorView==='side'){
@@ -82,5 +111,7 @@ export function summariseViewpointEvidence(frames:readonly BioFrame[],operatorVi
     if(e.reason==='invalid-primary'||badOrder){prev=undefined;prevWidth=0;prevHeight=0;}
     else {prev=f;prevWidth=e.width;prevHeight=e.height;lastAccepted=f;lastWidth=e.width;lastHeight=e.height;}
   }
-  return {delivered:frames.length,operatorView,policy:VIEW_RESEARCH_POLICY,raw,stable,reasons,acquisitions,stableIntervals,matchedOperator,conflictedOperator,uncompared};
+  return {delivered:frames.length,operatorView,policy:VIEW_RESEARCH_POLICY,raw,stable,reasons,acquisitions,stableIntervals,matchedOperator,conflictedOperator,uncompared,
+    geometry:{paired,unavailable,pairBands,boundaryPairs,boundaryOne,boundaryBoth,stablePending,
+      meanPairDifference:paired?pairDifferenceSum/paired:null,maxPairDifference}};
 }
