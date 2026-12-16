@@ -30,6 +30,7 @@ export function OrchestrationPanel() {
   const [exerciseEvidence, setExerciseEvidence] = useState<ReturnType<typeof orchestration.summariseExerciseIntelligence> | null>(null);
   const [viewEvidence, setViewEvidence] = useState<ReturnType<typeof orchestration.summariseViewpointEvidence> | null>(null);
   const [adaptive, setAdaptive] = useState<ReturnType<typeof orchestration.summariseAdaptiveAnatomy> | null>(null);
+  const [confidence, setConfidence] = useState<ReturnType<typeof orchestration.summariseMeasurementConfidence> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -41,7 +42,7 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null); setViewEvidence(null); setAdaptive(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null); setViewEvidence(null); setAdaptive(null); setConfidence(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
@@ -53,6 +54,7 @@ export function OrchestrationPanel() {
       setExerciseEvidence(orchestration.summariseExerciseIntelligence(r.frames, view));
       setViewEvidence(orchestration.summariseViewpointEvidence(r.frames, view));
       setAdaptive(orchestration.summariseAdaptiveAnatomy(r.frames, view));
+      setConfidence(orchestration.summariseMeasurementConfidence(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -74,14 +76,14 @@ export function OrchestrationPanel() {
         <label>Budget ms <input type="number" min={20} max={2000} value={budgetMs} className="w-20 rounded border px-1" onChange={(e) => setBudgetMs(Math.max(20, Math.min(2000, Number(e.target.value) || 20)))} /></label>
         <label title="Known camera viewpoint (used to suppress verification on a mismatch and to choose comparable measurements)">Viewpoint <select value={view} disabled={busy} onChange={(e) => setView(e.target.value as typeof view)} data-testid="orch-view">{["unknown", "front", "side"].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
         <label title="Experimental sensitivity values; none is an accuracy threshold">Arbitration tolerance <select value={tol} disabled={busy} onChange={(e) => setTol(Number(e.target.value))} data-testid="orch-tolerance">{[0, 0.005, 0.01, 0.02].map((v) => <option key={v} value={v}>{v ? `${v * 100}% of diagonal` : "off"}</option>)}</select></label>
-        <button className="btn-primary btn-compact" disabled={!src || busy} onClick={() => void run()} data-testid="orch-run">{busy ? "Running…" : "Run orchestration"}</button>
+        <button className="btn-primary btn-compact" disabled={!src || busy} onClick={() => void run()} data-testid="orch-run">{busy ? "Preparing models / analysing…" : "Run orchestration"}</button>
       </div>
       {policy && <p><b>Policy:</b> {policy.rationale} Required: {orchestration.requiredIds(exerciseId).join(", ")}.</p>}
       {error && <p className="text-red-600">{error}</p>}
       <PlanTable title={res ? "Plan (with measured costs)" : "Plan preview (costs not measured yet)"} plan={res?.plan ?? preview ?? []} />
       {res && (
         <>
-          <p data-testid="orch-stats">Frames offered {res.stats.submitted}, delivered {res.stats.delivered}, superseded {res.stats.superseded}, stale {res.stats.stale}, errors {res.stats.errors}, most models running at once {res.stats.maxConcurrent}. Model start-up {fmt(res.setupMs)} ms.</p>
+          <p data-testid="orch-stats">Frames offered {res.stats.submitted}, delivered {res.stats.delivered}, superseded {res.stats.superseded}, stale {res.stats.stale}, errors {res.stats.errors}, most models running at once {res.stats.maxConcurrent}. Model start-up {fmt(res.setupMs)} ms; preflight {fmt(res.readinessMs)} ms. Warmed on preflight: {res.preflightModels.join(", ") || "none"}.</p>
           <p><b>Execution order (last frame):</b> {order}</p>
           {last?.regionalQuality && <div data-testid="orch-regional-quality">
             <b>Day 6B regional diagnostics (geometric candidates only; no regional fusion votes)</b>
@@ -165,6 +167,18 @@ export function OrchestrationPanel() {
               <p>Selected {r.selected}/{r.delivered}; accepted {r.accepted}; unassigned {r.unassigned}; missing {r.missing}; invalid {r.invalid}; orientation conflicts {r.conflict}; unknown estimates {r.unknownOrientation}. Occlusion releases {r.releases}; new opposite-side epochs {r.handoffs}.</p>
               <table className="w-full text-left text-xs"><thead><tr><th>Side</th><th>Frames</th><th>Accepted / offered</th><th>Intervals</th><th>End reason</th></tr></thead><tbody>
                 {r.epochs.map((e,i)=><tr key={i}><td>{e.side}</td><td>{e.startFrame}–{e.endFrame}</td><td>{e.accepted}/{e.offered}</td><td>{e.intervals}</td><td>{e.endReason}</td></tr>)}
+              </tbody></table>
+            </div>)}
+          </div>}
+          {confidence && <div className="overflow-x-auto" data-testid="orch-measurement-confidence">
+            <b>Day 9C — joint measurement evidence (research only)</b>
+            <p>{confidence.status}. Grades describe evidence, not a probability of accuracy. Each side and epoch is independent; no clinical ROM or repetition claim.</p>
+            {confidence.rows.map(r=><div key={r.channel}>
+              <b>{r.channel}: {r.grade} ({r.purpose})</b>
+              <p>Accepted {r.accepted}/{r.delivered}; unassigned {r.unassigned}; missing {r.missing}; invalid {r.invalid}; orientation conflicts {r.conflict}. {r.reason ?? ""}</p>
+              <p>Left geometry: {Object.entries(r.availability.left).filter(([,n])=>n>0).map(([k,n])=>k+" "+n).join("; ") || "none"}. Right geometry: {Object.entries(r.availability.right).filter(([,n])=>n>0).map(([k,n])=>k+" "+n).join("; ") || "none"}.</p>
+              <table className="w-full text-left text-xs"><thead><tr><th>Side / frames</th><th>Grade</th><th>Accepted</th><th>Orientation compatible / unknown (selected)</th><th>Reasons</th></tr></thead><tbody>
+                {r.epochs.map((e,i)=><tr key={i}><td>{e.side} {e.startFrame}–{e.endFrame}</td><td>{e.grade}</td><td>{e.accepted}/{e.offered}</td><td>{e.orientationCompatible}/{e.orientationUnknown}</td><td>{e.reasons.join("; ") || "none"}</td></tr>)}
               </tbody></table>
             </div>)}
           </div>}
