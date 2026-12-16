@@ -146,6 +146,14 @@ export function OrchestrationPanel() {
             </tbody></table>
             <p>Operator view: {viewEvidence.operatorView}; compatible stable orientation {viewEvidence.matchedOperator}, conflicting {viewEvidence.conflictedOperator}, uncompared {viewEvidence.uncompared}. Reacquisitions (including initial) {viewEvidence.acquisitions}; consecutive stable intervals {viewEvidence.stableIntervals}.</p>
             <p>Frame evidence: {Object.entries(viewEvidence.reasons).map(([reason,count])=>reason+" "+count).join("; ")}.</p>
+            <div data-testid="orch-viewpoint-geometry">
+              <b>Day 8E — orientation evidence gaps</b>
+              <p>Valid ordered torso pairs {viewEvidence.geometry.paired}/{viewEvidence.delivered}; unavailable {viewEvidence.geometry.unavailable}. Boundary abstentions: one pair {viewEvidence.geometry.boundaryOne}, both pairs {viewEvidence.geometry.boundaryBoth}. Known raw orientation awaiting stability {viewEvidence.geometry.stablePending}.</p>
+              <p>Hip/shoulder turn difference: mean {fmt(viewEvidence.geometry.meanPairDifference ?? undefined,1)}°, maximum {fmt(viewEvidence.geometry.maxPairDifference ?? undefined,1)}°. Model geometry only, not calibrated angle accuracy.</p>
+              <table className="w-full text-left text-xs"><thead><tr><th>Hip / shoulder turn bands</th>{Object.keys(viewEvidence.geometry.pairBands).map(b=><th key={b}>{b}</th>)}</tr></thead><tbody>
+                {Object.entries(viewEvidence.geometry.pairBands).map(([band,counts])=><tr key={band}><td>{band}</td>{Object.entries(counts).map(([b,n])=><td key={b}>{n}</td>)}</tr>)}
+              </tbody></table>
+            </div>
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}
