@@ -26,6 +26,7 @@ export function OrchestrationPanel() {
   const [temporal, setTemporal] = useState<ReturnType<typeof orchestration.summariseTemporalMovement> | null>(null);
   const [comp, setComp] = useState<ReturnType<typeof orchestration.summariseCompensation> | null>(null);
   const [limbs, setLimbs] = useState<ReturnType<typeof orchestration.summariseLimbReliability> | null>(null);
+  const [continuity, setContinuity] = useState<ReturnType<typeof orchestration.summariseAnatomicalContinuity> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -37,7 +38,7 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
@@ -45,6 +46,7 @@ export function OrchestrationPanel() {
       setTemporal(orchestration.summariseTemporalMovement(r.frames, view));
       setComp(orchestration.summariseCompensation(r.frames, view));
       setLimbs(orchestration.summariseLimbReliability(r.frames, view));
+      setContinuity(orchestration.summariseAnatomicalContinuity(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -112,6 +114,14 @@ export function OrchestrationPanel() {
             {limbs.rows.length === 0 ? <p>Unsupported viewpoint; no limb selected.</p> :
               <table className="w-full text-left text-xs"><thead><tr><th>Channel / context run</th><th>Left / right / both observed</th><th>Locked side / frame</th><th>Selected / missing / unlocked</th><th>Alternate only (withheld)</th><th>Selected consecutive intervals</th><th>Selected range (°)</th></tr></thead><tbody>
                 {limbs.rows.flatMap(row => row.runs.map((x,i) => <tr key={row.id + i}><td>{row.id} / {i+1} ({x.context.exerciseId}, generation {x.context.generation})</td><td>{x.leftObserved} / {x.rightObserved} / {x.bothObserved} of {x.frames}</td><td>{x.side ?? "unlocked"} / {x.lockFrame ?? "–"}</td><td>{x.selectedObserved} / {x.selectedMissing} / {x.unlocked}</td><td>{x.alternateOnly}</td><td>{x.selectedIntervals}</td><td>{fmt(x.selectedMin ?? undefined,1)} – {fmt(x.selectedMax ?? undefined,1)}</td></tr>))}
+              </tbody></table>}
+          </div>}
+          {continuity && <div data-testid="orch-anatomical-continuity" className="overflow-x-auto">
+            <b>Day 8B — selected-limb temporal continuity (research only)</b>
+            <p>Uses only the Day 8A locked side. No interpolation or backfill. Adjacent samples with both a change of at least 35° and speed above 600°/s are withheld as possible jumps, not proven tracking errors. A plausible subsequent observation can start a fresh segment. Missing frames, gaps and context changes never share dynamics.</p>
+            {continuity.rows.length === 0 ? <p>Unsupported viewpoint; no trajectory.</p> :
+              <table className="w-full text-left text-xs"><thead><tr><th>Channel / run / side</th><th>Accepted / selected</th><th>Jump / recovery starts</th><th>Segments / intervals</th><th>Longest segment (samples)</th><th>Peak sampled speed (°/s)</th><th>Peak sampled acceleration (°/s²)</th><th>Full / partial / interrupted excursions</th></tr></thead><tbody>
+                {continuity.rows.flatMap(row => row.runs.map((x,i) => <tr key={row.id+i}><td>{row.id} / {i+1} / {x.side ?? "unlocked"}</td><td>{x.accepted} / {x.selectedObserved}</td><td>{x.jumpWithheld} / {x.recoveryStarts}</td><td>{x.segments} / {x.intervals}</td><td>{x.longestSegment}</td><td>{fmt(x.peakSpeed ?? undefined,1)}</td><td>{fmt(x.peakSampledAcceleration ?? undefined,1)}</td><td>{x.cycleEnabled ? [x.cycles.length,x.partial,x.interrupted].join(" / ") : "not enabled"}</td></tr>))}
               </tbody></table>}
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>

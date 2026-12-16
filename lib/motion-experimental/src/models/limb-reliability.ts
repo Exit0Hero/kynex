@@ -8,6 +8,11 @@ type Side = 'left' | 'right';
 type Sample = ReturnType<typeof measureFrame>[number];
 export const LIMB_RESEARCH_POLICY = Object.freeze({ consecutive: 3, projectedRatio: 1.25, minDtMs: 10, maxDtMs: 250 });
 type Context = { generation: number; exerciseId: string; width: number; height: number };
+export interface SelectedLimbSample {
+  channel: Channel; runIndex: number; side: Side | null;
+  frameId: number; t: number; generation: number; exerciseId: string;
+  imageWidth: number; imageHeight: number; value: number | null;
+}
 type State = { side: Side | null; pending: Side | null; streak: number; row: LimbRun };
 export interface LimbRun {
   context: Context; side: Side | null; lockFrame: number | null; lockMs: number | null;
@@ -49,7 +54,7 @@ function newState(context: Context): State {
 /** Per-channel, forward-only selection. Side is immutable within a generation/exercise/image context.
  *  Missing/invalid frames and skipped IDs break calibration and intervals, not the existing lock.
  *  A context boundary starts an independent run. No union of sides or across-context trajectory. */
-export function summariseLimbReliability(frames: readonly BioFrame[], view: string) {
+export function summariseLimbReliability(frames: readonly BioFrame[], view: string, onSample?: (sample: SelectedLimbSample) => void) {
   const channels: readonly Channel[] = view === 'side' ? CHANNELS.slice(0,3) : view === 'front' ? CHANNELS.slice(3) : [];
   const rows = channels.map(id => ({ id, runs: [] as LimbRun[], invalidPrimary: 0 }));
   let context: Context | undefined;
@@ -58,6 +63,13 @@ export function summariseLimbReliability(frames: readonly BioFrame[], view: stri
   let lastAccepted: BioFrame | undefined;
   let previousSelected: boolean[] = [];
   let invalidPrimary = 0, invalidOrder = 0;
+  const emit = (i: number, s: State, f: BioFrame, value: number | null) => {
+    if (!onSample) return;
+    const c = s.row.context;
+    onSample({ channel: rows[i]!.id, runIndex: rows[i]!.runs.length - 1, side: s.side,
+      frameId: f.frameId, t: f.t, generation: c.generation, exerciseId: c.exerciseId,
+      imageWidth: c.width, imageHeight: c.height, value });
+  };
   for (const f of frames) {
     const p = primary(f);
     const same = !!p && !!context && sameContext(context, { generation: f.generation, exerciseId: f.exerciseId, width: p.imageWidth, height: p.imageHeight });
@@ -68,6 +80,7 @@ export function summariseLimbReliability(frames: readonly BioFrame[], view: stri
         s.pending = null; s.streak = 0; s.row.frames++;
         if (s.side) s.row.selectedMissing++; else s.row.unlocked++;
         if (!p) rows[i]!.invalidPrimary++;
+        emit(i,s,f,null);
       }
       if (!context && !p) for (const row of rows) row.invalidPrimary++;
       prev = undefined; previousSelected = [];
@@ -109,6 +122,7 @@ export function summariseLimbReliability(frames: readonly BioFrame[], view: stri
         if (s.side === 'left' ? ro : lo) r.alternateOnly++;
       }
       previousSelected[i] = selected;
+      emit(i,s,f,selected ? chosen.value : null);
     }
     prev = f; lastAccepted = f;
   }
