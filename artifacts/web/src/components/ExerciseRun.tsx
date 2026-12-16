@@ -8,6 +8,7 @@ import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
+import { AnalysisBudget, unifiedCameraIntelligence } from "../lib/models/unified-camera-intelligence.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
@@ -148,13 +149,25 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
   const researchOn = researchIntelligence === true && routed;
-  const [researchView, setResearchView] = useState<ResearchView>("unknown");
+  const [researchView, setResearchView] = useState<ResearchView>(def.view);
   const researchWindow = useRef<SessionEvidenceWindow | null>(null);
-  const [evidence, setEvidence] = useState<ReturnType<typeof orchestration.summariseMeasurementConfidence> | null>(null);
+  const [evidence, setEvidence] = useState<ReturnType<typeof unifiedCameraIntelligence> | null>(null);
+  const [analysisSnapshot,setAnalysisSnapshot]=useState<{frames:NonNullable<ReturnType<SessionEvidenceWindow["add"]>>;view:ResearchView;context:string}|null>(null);
+  const analysisBudget=useRef(new AnalysisBudget());
+  const latestAnalysisContext=useRef("");
+  const analysisAccepted=useRef(false);
+  const latestAnalysisT=useRef(-Infinity);
   const [trackingEvidence, setTrackingEvidence] = useState<FrameTiming["researchSubject"]>();
   const lastResearchTracking = useRef(-Infinity);
   const researchRef = useRef({ enabled: researchOn, view: researchView });
   researchRef.current = { enabled: researchOn, view: researchView };
+  useEffect(()=>{
+    if(!analysisSnapshot||!researchRef.current.enabled||!analysisAccepted.current||analysisSnapshot.view!==researchRef.current.view||analysisSnapshot.context!==latestAnalysisContext.current)return;
+    const start=performance.now();
+    try {setEvidence(unifiedCameraIntelligence(analysisSnapshot.frames,analysisSnapshot.view,orchestration));}
+    catch {analysisBudget.current.disable();setEvidence(null);}
+    finally {const end=performance.now();analysisBudget.current.complete(end,end-start);}
+  },[analysisSnapshot]);
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   // Kept stable across renders (a new array every render re-created the set callbacks on each camera frame).
   const rounds = useMemo(() => roundsOf(def, item), [def, item.side]);
@@ -581,9 +594,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           const v = researchRef.current.view;
           const t = timing.capture ?? timing.t0;
           const ctx = [live.current.phase, live.current.round, live.current.set, pausedRef.current, v, timing.captureSource ?? "inference"].join("|");
-          const frames = (researchWindow.current ??= new SessionEvidenceWindow()).add(ctx, def.id, t, video.videoWidth, video.videoHeight, timing.primaryObservation, raw);
-          if (frames) setEvidence(orchestration.summariseMeasurementConfidence(frames, v));
-        } catch { researchWindow.current?.reset(); setEvidence(null); }
+          const accepted=!!raw&&timing.researchSubject?.accepted===true;
+          analysisAccepted.current=accepted;
+          if(ctx!==latestAnalysisContext.current||!Number.isFinite(t)||t<=latestAnalysisT.current||t-latestAnalysisT.current>250){latestAnalysisContext.current=ctx;setEvidence(null);setAnalysisSnapshot(null);}
+          latestAnalysisT.current=t;
+          const frames = (researchWindow.current ??= new SessionEvidenceWindow(2000)).add(ctx, def.id, t, video.videoWidth, video.videoHeight, accepted?timing.primaryObservation:null, accepted?raw:null);
+          if (!raw || !timing.researchSubject?.accepted) {setEvidence(null);setAnalysisSnapshot(null);}
+          else if (frames && analysisBudget.current.allowed(now)) {
+            analysisBudget.current.complete(now,0);
+            setAnalysisSnapshot({frames,view:v,context:ctx});
+          }
+        } catch { researchWindow.current?.reset(); analysisBudget.current.disable(); setEvidence(null);setAnalysisSnapshot(null); }
       }
       faceShadow.current?.tick(now, !!frame && [11, 12].every((i) => ((frame.image[i] as { presence?: number; visibility?: number } | undefined)?.presence ?? frame.image[i]?.visibility ?? 0) >= 0.5));
       let state: "good" | "fault" | "idle" = "idle";
@@ -1041,15 +1062,16 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             )}
           </div>
           <div className="w-[34%] text-right">
-            {researchIntelligence && !researchOn && <span className="text-xs">Research requires experimental engine</span>}
+            {researchIntelligence && !researchOn && <span className="text-xs">Original fallback</span>}
             {researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
-              <p>Research only</p>
+              <p>Camera intelligence</p>
               {trackingEvidence && <p>{trackingEvidence.candidates} pose(s) · {trackingEvidence.accepted ? "selected" : "withheld"} · {trackingEvidence.reason}</p>}
-              <select aria-label="Research camera view" className="max-w-full bg-black text-white" value={researchView} onChange={e => { researchWindow.current?.reset(); setEvidence(null); setResearchView(e.target.value as ResearchView); }}>
+              <select aria-label="Requested analysis view" className="max-w-full bg-black text-white" value={researchView} onChange={e => { researchWindow.current?.reset(); setEvidence(null); setAnalysisSnapshot(null); setResearchView(e.target.value as ResearchView); }}>
                 <option value="unknown">View unknown</option><option value="front">Front</option><option value="side">Side</option>
               </select>
-              <p>{evidence ? `${evidence.delivered} recent frames` : "Awaiting evidence"}</p>
-              {evidence?.rows.map(row => <p key={row.channel}>{row.channel}: {row.grade}</p>)}
+              <p>{evidence ? `${evidence.observed}/33 native points · ${evidence.view==="unknown"?"view withheld":evidence.view}` : "Awaiting evidence"}</p>
+              {evidence?.confidence.rows.map(row => <p key={row.channel}>{row.channel}: {row.grade}</p>)}
+              <p className="text-white/75">Diagnostic estimates only</p>
             </div>}
           </div>
         </div>

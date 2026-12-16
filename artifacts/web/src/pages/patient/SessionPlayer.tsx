@@ -16,7 +16,7 @@ import {
 } from "@kynex/api-client-react";
 import { findExercise, getExercise, getVideoExercise } from "@kynex/motion";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
 import { summaryLines } from "../../lib/exercise-summary.ts";
@@ -145,7 +145,12 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
   const [sessionId, setSessionId] = useState<string | null>(resumeId);
   const [step, setStep] = useState<Step>(resumeId && !items.length ? { kind: "after" } : { kind: "start" });
   const [voiceOn, setVoiceOn] = useState(true);
-  const [research, setResearch] = useState(false);
+  // The normal test-patient session now uses the unified camera without a per-session checkbox.
+  useEffect(() => {
+    if (!allowResearch || step.kind !== "start") return;
+    const e=motionEngine(allowResearch);
+    if(e.choice==="experimental") void prewarmResearchPose(e.switches);
+  }, [allowResearch, step.kind]);
   // The camera the patient chose last time (front or back) is remembered on this phone.
   const [facing] = useState<"user" | "environment">(savedFacing);
   const [feeling, setFeeling] = useState<string>("");
@@ -253,7 +258,6 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
       <StartScreen
         lang={lang}
         items={items}
-        research={allowResearch ? { enabled: research, set: enabled => { setResearch(enabled); if (enabled) { const e=motionEngine(allowResearch); if(e.choice==="experimental") void prewarmResearchPose(e.switches); } } } : undefined}
         resuming={!!sessionId}
         busy={busy}
         error={error}
@@ -321,7 +325,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
           def={def}
           item={item}
           mode={step.mode}
-          researchIntelligence={allowResearch && research && step.mode === "camera"}
+          researchIntelligence={allowResearch && step.mode === "camera"}
           encourage={hard.has(item.exercise.slug)}
           facing={facing}
           lang={lang}
@@ -458,10 +462,8 @@ function StartScreen({
   resuming,
   busy,
   error,
-  research,
   onStart,
 }: {
-  research?: { enabled: boolean; set(value: boolean): void };
   lang: Lang;
   items: PlanItem[];
   /** A session left unfinished earlier: the pain score was already given, so it is not asked again. */
@@ -553,7 +555,6 @@ function StartScreen({
       </div>
       <Foot>
         <ErrorText>{error}</ErrorText>
-        {research && <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={research.enabled} onChange={e => research.set(e.target.checked)} /> Experimental camera diagnostics (test account only)</label>}
         <button type="button" disabled={!ready || busy} onClick={() => (flags?.length ? setConfirm(true) : onStart(pain ?? 0, []))} className="nx-pb">
           <NIco name="play" />
           {resuming ? (en ? "Continue" : "जारी रखें") : en ? "Start" : "शुरू करें"}
