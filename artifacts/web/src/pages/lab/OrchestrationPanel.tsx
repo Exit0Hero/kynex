@@ -29,6 +29,7 @@ export function OrchestrationPanel() {
   const [continuity, setContinuity] = useState<ReturnType<typeof orchestration.summariseAnatomicalContinuity> | null>(null);
   const [exerciseEvidence, setExerciseEvidence] = useState<ReturnType<typeof orchestration.summariseExerciseIntelligence> | null>(null);
   const [viewEvidence, setViewEvidence] = useState<ReturnType<typeof orchestration.summariseViewpointEvidence> | null>(null);
+  const [adaptive, setAdaptive] = useState<ReturnType<typeof orchestration.summariseAdaptiveAnatomy> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -40,7 +41,7 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null); setViewEvidence(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null); setViewEvidence(null); setAdaptive(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
@@ -51,6 +52,7 @@ export function OrchestrationPanel() {
       setContinuity(orchestration.summariseAnatomicalContinuity(r.frames, view));
       setExerciseEvidence(orchestration.summariseExerciseIntelligence(r.frames, view));
       setViewEvidence(orchestration.summariseViewpointEvidence(r.frames, view));
+      setAdaptive(orchestration.summariseAdaptiveAnatomy(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -154,6 +156,17 @@ export function OrchestrationPanel() {
                 {Object.entries(viewEvidence.geometry.pairBands).map(([band,counts])=><tr key={band}><td>{band}</td>{Object.entries(counts).map(([b,n])=><td key={b}>{n}</td>)}</tr>)}
               </tbody></table>
             </div>
+          </div>}
+          {adaptive && <div className="overflow-x-auto" data-testid="orch-adaptive-anatomy">
+            <b>Day 9B — visibility-aware anatomical epochs (research only)</b>
+            <p>{adaptive.status}. A locked side is released only after three consecutive alternate-only observations; a new epoch needs three fresh observations. No trajectories or repetitions are joined across epochs. Conflicting raw orientation is withheld; unknown orientation is not confirmation. Operator viewpoint still required.</p>
+            {adaptive.rows.map(r=><div key={r.channel}>
+              <b>{r.channel}</b>
+              <p>Selected {r.selected}/{r.delivered}; accepted {r.accepted}; unassigned {r.unassigned}; missing {r.missing}; invalid {r.invalid}; orientation conflicts {r.conflict}; unknown estimates {r.unknownOrientation}. Occlusion releases {r.releases}; new opposite-side epochs {r.handoffs}.</p>
+              <table className="w-full text-left text-xs"><thead><tr><th>Side</th><th>Frames</th><th>Accepted / offered</th><th>Intervals</th><th>End reason</th></tr></thead><tbody>
+                {r.epochs.map((e,i)=><tr key={i}><td>{e.side}</td><td>{e.startFrame}–{e.endFrame}</td><td>{e.accepted}/{e.offered}</td><td>{e.intervals}</td><td>{e.endReason}</td></tr>)}
+              </tbody></table>
+            </div>)}
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}

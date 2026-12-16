@@ -32,6 +32,7 @@ export { summariseLimbReliability } from "./limb-reliability.ts";
 export { summariseAnatomicalContinuity } from "./anatomical-continuity.ts";
 export { exerciseMeasurementProfile, summariseExerciseIntelligence } from "./exercise-profiles.ts";
 export { summariseViewpointEvidence } from "./viewpoint-evidence.ts";
+export { summariseAdaptiveAnatomy } from "./adaptive-anatomy.ts";
 import type { ModelAdapter, ModelDescriptor, ModelInput, ModelObservation } from "./registry.ts";
 
 export type Role = "primary" | "regional" | "verification" | "unavailable";
