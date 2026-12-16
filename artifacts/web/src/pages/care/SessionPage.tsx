@@ -6,12 +6,15 @@ import { Card, Shell } from "../../components/Shell.tsx";
 import { Button, ErrorText, inputCls, Loading } from "../../components/ui.tsx";
 import { failed, must, ok, useAction } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
+import { readSessionTimeline } from "../../lib/session-timeline.ts";
+import { downloadSessionPdf } from "../../lib/session-pdf.ts";
 
 /** One session: the patient's report, or the doctor's detailed analysis with the review. */
 export function SessionPage({ me, sessionId }: { me: Me; sessionId: string }) {
   const q = useGetSession(sessionId, { query: { queryKey: getGetSessionQueryKey(sessionId) } });
   const report = ok(q);
   const [lang] = useLang();
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const staff = me.role !== "patient";
   const back = staff ? { href: report ? `/patients/${report.patient.id}` : "/", label: report?.patient.displayName ?? "Back" } : { href: "/reports", label: lang === "en" ? "My reports" : "मेरी रिपोर्ट" };
   return (
@@ -27,6 +30,19 @@ export function SessionPage({ me, sessionId }: { me: Me; sessionId: string }) {
       ) : (
         <>
           {staff && <ReviewBox sessionId={sessionId} reviewed={!!report.review} note={report.review?.note ?? ""} status={report.status} />}
+          {!staff && report.status !== "in-progress" && report.endedAt && (
+            <div className="rounded-2xl bg-white p-4 shadow-soft">
+              <Button onClick={() => {
+                setPdfError(null);
+                try { downloadSessionPdf(report, me.testAccount ? readSessionTimeline(sessionId) : null); }
+                catch { setPdfError(lang === "en" ? "Could not create the PDF. Please try again." : "PDF नहीं बना सकी। फिर से कोशिश करें।"); }
+              }}>
+                {lang === "en" ? "Download session PDF" : "सेशन PDF डाउनलोड करें"}
+              </Button>
+              <p className="mt-2 text-xs text-ink-soft">{lang === "en" ? "English PDF: exercise totals, recorded reps and holds, camera observations, and the full-session timeline when available on this device. Keep this private." : "अंग्रेज़ी PDF: व्यायाम, रिकॉर्ड किए गए रेप और होल्ड, कैमरा अवलोकन और इस डिवाइस पर उपलब्ध सेशन टाइमलाइन। इसे निजी रखें।"}</p>
+              <ErrorText>{pdfError}</ErrorText>
+            </div>
+          )}
           <SessionReportView report={report} lang={staff ? "en" : lang} viewer={staff ? "doctor" : "patient"} showCapture={me.testAccount} />
         </>
       )}

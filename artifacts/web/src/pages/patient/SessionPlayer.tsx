@@ -16,9 +16,10 @@ import {
 } from "@kynex/api-client-react";
 import { findExercise, getExercise, getVideoExercise } from "@kynex/motion";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
+import { nowMs, SessionTimelineRecorder, type Phase } from "../../lib/session-timeline.ts";
 import { summaryLines } from "../../lib/exercise-summary.ts";
 import { APP_BUILD, motionEngine } from "../../lib/engine.ts";
 import { prewarmResearchPose } from "../../lib/pose.ts";
@@ -143,9 +144,45 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
   const qc = useQueryClient();
   const en = lang === "en";
   const [sessionId, setSessionId] = useState<string | null>(resumeId);
+  const timeline = useRef<SessionTimelineRecorder | null>(null);
+  const currentPhase = useRef<{phase: Phase; exercise: string | null}>({phase:"starting",exercise:null});
+  function markPhase(phase: Phase, exercise: string | null = null, at = nowMs()) {
+    if (!allowResearch) return;
+    currentPhase.current = {phase,exercise};
+    if (!document.hidden) timeline.current?.mark(phase,exercise,at);
+  }
+  function beginTimeline(id: string, at = nowMs(), fresh = false) {
+    if (!allowResearch || timeline.current) return;
+    timeline.current = new SessionTimelineRecorder(id,at,undefined,fresh);
+    if (fresh) markPhase("starting",null,at);
+  }
+  useEffect(() => {
+    if (!allowResearch) return;
+    const visibility = () => {
+      if (document.hidden) timeline.current?.mark("unobserved");
+      else { const p=currentPhase.current; timeline.current?.mark(p.phase,p.exercise); }
+    };
+    const hide = () => timeline.current?.close();
+    document.addEventListener("visibilitychange",visibility);
+    window.addEventListener("pagehide",hide);
+    return () => { document.removeEventListener("visibilitychange",visibility); window.removeEventListener("pagehide",hide); hide(); };
+  }, [allowResearch]);
   const [step, setStep] = useState<Step>(resumeId && !items.length ? { kind: "after" } : { kind: "start" });
   const [voiceOn, setVoiceOn] = useState(true);
-  const [research, setResearch] = useState(false);
+  useEffect(() => {
+    if (resumeId && step.kind === "after") {
+      beginTimeline(resumeId);
+      markPhase("feedback");
+    }
+    // Only the resume-to-finish screen needs this initial mark.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeId, step.kind]);
+  // The normal test-patient session now uses the unified camera without a per-session checkbox.
+  useEffect(() => {
+    if (!allowResearch || step.kind !== "start") return;
+    const e=motionEngine(allowResearch);
+    if(e.choice==="experimental") void prewarmResearchPose(e.switches);
+  }, [allowResearch, step.kind]);
   // The camera the patient chose last time (front or back) is remembered on this phone.
   const [facing] = useState<"user" | "environment">(savedFacing);
   const [feeling, setFeeling] = useState<string>("");
@@ -169,6 +206,8 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
 
   /** Called inside a tap, so the phone allows sound and the level sensor during the exercise that follows. */
   const openCamera = (index: number) => {
+    if(sessionId) beginTimeline(sessionId);
+    markPhase("setup",items[index]!.exercise.name.en);
     unlockSounds();
     // An exercise shown by video: no camera; watch and count by tapping.
     if (getVideoExercise(items[index]!.exercise.slug)) return setStep({ kind: "run", index, mode: "manual" });
@@ -183,10 +222,13 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
 
   async function end(status: "completed" | "stopped", painAfter: number | null, comment: string, then: "home" | "report") {
     if (!sessionId) return;
+    beginTimeline(sessionId);
+    markPhase("finishing");
     setBusy(true);
     setError(null);
     try {
       await must(finishSession(sessionId, { painAfter, status, comment: comment.trim() || null }));
+      timeline.current?.finish();
       stopSpeaking();
       await qc.invalidateQueries();
       if (then === "report") navigate(`/reports/${sessionId}`);
@@ -199,6 +241,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
         navigate("/");
       }
     } catch (e) {
+      markPhase("feedback");
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -208,6 +251,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
   /** Saves the exercise just done (with how it felt), then goes on: the next exercise, the end, or Home. */
   async function saveResult(index: number, out: RunOutput, then: "next" | "home") {
     const item = items[index]!;
+    markPhase("transition",item.exercise.name.en);
     // Sound and the level sensor must be asked for inside this tap, before anything is awaited.
     if (then === "next" && index + 1 < items.length) {
       unlockSounds();
@@ -226,6 +270,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
           feedbackNote: note.trim() || null,
         }),
       );
+      timeline.current?.bind(saved.id,item.exercise.name.en,out.timelineOriginMs ?? null);
       // The video stays on this phone, filed under the saved result.
       if (out.video) await saveVideo({ id: saved.id, ...out.video, savedAt: Date.now() });
       const row = recapRow(item, out);
@@ -236,11 +281,13 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
       setFeeling("");
       setMore(false);
       if (then === "home") {
+        timeline.current?.close();
         await qc.invalidateQueries();
         navigate("/");
       } else if (index + 1 < items.length) openCamera(index + 1);
-      else setStep({ kind: "after" });
+      else { markPhase("feedback"); setStep({ kind: "after" }); }
     } catch (e) {
+      markPhase("feedback",item.exercise.name.en);
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -253,12 +300,12 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
       <StartScreen
         lang={lang}
         items={items}
-        research={allowResearch ? { enabled: research, set: enabled => { setResearch(enabled); if (enabled) { const e=motionEngine(allowResearch); if(e.choice==="experimental") void prewarmResearchPose(e.switches); } } } : undefined}
         resuming={!!sessionId}
         busy={busy}
         error={error}
         onStart={async (pain, flags) => {
           if (sessionId) return openCamera(0);
+          const tappedAt=nowMs();
           setBusy(true);
           setError(null);
           // Speaking inside the tap unlocks the voice on iPhones.
@@ -269,7 +316,9 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
             setPainBefore(pain);
             const s = await must(startSession({ pain, redFlags: flags }));
             setSessionId(s.id);
+            beginTimeline(s.id,tappedAt,true);
             if (s.stopped) {
+              timeline.current?.finish();
               setStep({ kind: "red-flag" });
               await qc.invalidateQueries();
             } else openCamera(0);
@@ -321,14 +370,16 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
           def={def}
           item={item}
           mode={step.mode}
-          researchIntelligence={allowResearch && research && step.mode === "camera"}
+          researchIntelligence={allowResearch && step.mode === "camera"}
           encourage={hard.has(item.exercise.slug)}
           facing={facing}
           lang={lang}
           voiceOn={voiceOn}
           setVoiceOn={setVoiceOn}
-          onFinish={(out) => setStep({ kind: "feeling", index: step.index, out })}
-          onManual={(cameraError) => setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" })}
+          onFinish={(out) => { markPhase("feedback",item.exercise.name.en); setStep({ kind: "feeling", index: step.index, out }); }}
+          onTimelinePhase={allowResearch ? (phase) => markPhase(phase,item.exercise.name.en) : undefined}
+          onTimelineEvent={allowResearch ? (label) => timeline.current?.event(item.exercise.name.en,label) : undefined}
+          onManual={(cameraError) => { markPhase("setup",item.exercise.name.en); setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" }); }}
           cameraFallback={step.cameraFallback ?? null}
           rangeLevel={item.rangeLevel}
         />
@@ -458,10 +509,8 @@ function StartScreen({
   resuming,
   busy,
   error,
-  research,
   onStart,
 }: {
-  research?: { enabled: boolean; set(value: boolean): void };
   lang: Lang;
   items: PlanItem[];
   /** A session left unfinished earlier: the pain score was already given, so it is not asked again. */
@@ -553,7 +602,6 @@ function StartScreen({
       </div>
       <Foot>
         <ErrorText>{error}</ErrorText>
-        {research && <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={research.enabled} onChange={e => research.set(e.target.checked)} /> Experimental camera diagnostics (test account only)</label>}
         <button type="button" disabled={!ready || busy} onClick={() => (flags?.length ? setConfirm(true) : onStart(pain ?? 0, []))} className="nx-pb">
           <NIco name="play" />
           {resuming ? (en ? "Continue" : "जारी रखें") : en ? "Start" : "शुरू करें"}
@@ -758,11 +806,11 @@ function After({
       </div>
       <Foot>
         <ErrorText>{error}</ErrorText>
-        <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment, "home")} className="nx-pb">
-          {busy ? (en ? "Saving…" : "सेव हो रहा है…") : en ? "Done" : "हो गया"}
+        <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment, "report")} className="nx-pb">
+          {busy ? (en ? "Saving…" : "सेव हो रहा है…") : en ? "View session report / PDF" : "सेशन रिपोर्ट / PDF देखें"}
         </button>
-        <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment, "report")} className="nx-txtb disabled:opacity-50">
-          {en ? "See my report" : "मेरी रिपोर्ट देखें"}
+        <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment, "home")} className="nx-txtb disabled:opacity-50">
+          {en ? "Save and go Home" : "सेव करके होम जाएँ"}
         </button>
       </Foot>
     </Flow>

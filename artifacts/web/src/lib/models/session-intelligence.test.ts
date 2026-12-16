@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sessionEvidence, SessionEvidenceWindow, SESSION_WINDOW } from "./session-intelligence.ts";
+import { sessionEvidence, SessionEvidenceWindow, SESSION_WINDOW, POSE_IDS } from "./session-intelligence.ts";
 const frame = (t=10) => ({t,aspect:2,image:Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:1})),world:[]});
 test("selected native and checked points agree; no mutation",()=>{
  const a=frame(),b=frame();const original=JSON.stringify(a);
  const f=sessionEvidence(0,0,"squat",10,640,320,a,b);
- assert.equal(f.anatomy[0]?.points.length,12);assert.ok(f.anatomy[0]?.points.every(p=>p.status==="observed"));assert.equal(JSON.stringify(a),original);
+ assert.equal(f.anatomy[0]?.points.length,33);assert.ok(f.anatomy[0]?.points.every(p=>p.status==="observed"));assert.equal(JSON.stringify(a),original);
 });
 test("missing, stale or unconfirmed primary withheld",()=>{
  const a=frame();
@@ -31,4 +31,17 @@ test("missing callback remains in a continuous context; no bridge",()=>{
  const w=new SessionEvidenceWindow();let report:ReturnType<typeof w.add>=null;
  for(let t=0;t<=1000;t+=100){const a=t===500?null:frame(t);const r=w.add("side","squat",t,640,320,a,a);if(r)report=r;}
  assert.equal(report?.length,11);assert.equal(report?.[5]?.anatomy.length,0);
+});
+
+test("all 33 image IDs unique, with separate guard-checked world coordinates",()=>{
+ const a=frame(),b=frame();const world=a.image.map(p=>({...p,z:1}));
+ const f=sessionEvidence(0,0,"squat",10,640,320,{...a,world},{...b,world:world.map(p=>({...p}))});
+ assert.equal(new Set(POSE_IDS).size,33);
+ assert.equal(f.anatomy[0]?.points.length,66);
+ assert.equal(f.anatomy[0]?.points.filter(p=>p.space==="world-metric-hip-centred"&&p.status==="observed").length,33);
+});
+test("world output never survives an uncertain image anchor",()=>{
+ const a=frame(),b=frame();a.image[11]!.visibility=.1;
+ const w=frame().image;const f=sessionEvidence(0,0,"squat",10,640,320,{...a,world:w},{...b,world:w});
+ assert.equal(f.anatomy[0]?.points.find(p=>p.id==="body.left_shoulder"&&p.space==="world-metric-hip-centred")?.status,"uncertain");
 });

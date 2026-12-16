@@ -1,6 +1,6 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
@@ -8,6 +8,7 @@ import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
+import { AnalysisBudget, unifiedCameraIntelligence } from "../lib/models/unified-camera-intelligence.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
@@ -16,6 +17,7 @@ import { playSound, soundSettings } from "../lib/sounds.ts";
 import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
+import type { Phase } from "../lib/session-timeline.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
 import { countLines, encouragement, setEndLines, SetTally, type Line } from "../lib/commentary.ts";
@@ -48,6 +50,8 @@ const W = (en: string, hi: string) => ({ en, hi });
 
 /** What one exercise produced, ready to save (the patient adds how it felt). */
 export interface RunOutput {
+  /** UTC epoch mapped from the movement track monotonic first-frame clock. */
+  timelineOriginMs?: number | null;
   result: Omit<SessionExerciseInput, "itemId" | "exerciseSlug" | "feeling">;
   video: { blob: Blob; outline: number[][]; mirrored: boolean } | null;
   /** Camera remediation section 19: the end-of-exercise summary shown to the patient (not sent to the server as such). */
@@ -64,6 +68,8 @@ interface Props {
   voiceOn: boolean;
   setVoiceOn: (v: boolean) => void;
   onFinish: (out: RunOutput) => void;
+  onTimelinePhase?: (phase: Phase) => void;
+  onTimelineEvent?: (label: string) => void;
   /** Only offered when the camera can't start: count by tapping instead (with the camera's error message). */
   onManual?: (cameraError: string | null) => void;
   /** Manual mode after a camera failure: the error, recorded with the result (Phase 1.8). */
@@ -142,19 +148,31 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
   const researchOn = researchIntelligence === true && routed;
-  const [researchView, setResearchView] = useState<ResearchView>("unknown");
+  const [researchView, setResearchView] = useState<ResearchView>(def.view);
   const researchWindow = useRef<SessionEvidenceWindow | null>(null);
-  const [evidence, setEvidence] = useState<ReturnType<typeof orchestration.summariseMeasurementConfidence> | null>(null);
+  const [evidence, setEvidence] = useState<ReturnType<typeof unifiedCameraIntelligence> | null>(null);
+  const [analysisSnapshot,setAnalysisSnapshot]=useState<{frames:NonNullable<ReturnType<SessionEvidenceWindow["add"]>>;view:ResearchView;context:string}|null>(null);
+  const analysisBudget=useRef(new AnalysisBudget());
+  const latestAnalysisContext=useRef("");
+  const analysisAccepted=useRef(false);
+  const latestAnalysisT=useRef(-Infinity);
   const [trackingEvidence, setTrackingEvidence] = useState<FrameTiming["researchSubject"]>();
   const lastResearchTracking = useRef(-Infinity);
   const researchRef = useRef({ enabled: researchOn, view: researchView });
   researchRef.current = { enabled: researchOn, view: researchView };
+  useEffect(()=>{
+    if(!analysisSnapshot||!researchRef.current.enabled||!analysisAccepted.current||analysisSnapshot.view!==researchRef.current.view||analysisSnapshot.context!==latestAnalysisContext.current)return;
+    const start=performance.now();
+    try {setEvidence(unifiedCameraIntelligence(analysisSnapshot.frames,analysisSnapshot.view,orchestration));}
+    catch {analysisBudget.current.disable();setEvidence(null);}
+    finally {const end=performance.now();analysisBudget.current.complete(end,end-start);}
+  },[analysisSnapshot]);
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   // Kept stable across renders (a new array every render re-created the set callbacks on each camera frame).
   const rounds = useMemo(() => roundsOf(def, item), [def, item.side]);
@@ -341,6 +359,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     async (requested: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
+      onTimelinePhase?.("transition");
       faceShadow.current?.stop();
       const status = savedStatusOf(requested, windows.current);
       endedWell.current = status === "done";
@@ -425,6 +444,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         faultText: (id) => def.faults.find((f) => f.id === id)?.message[live.current.lang] ?? id,
       });
       onFinish({
+        timelineOriginMs: track.current.t0 === null ? null : Math.round(performance.timeOrigin + track.current.t0),
         summary: { kind: def.kind, data: summary },
         result: {
           mode: "camera",
@@ -455,7 +475,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         video: blob ? { blob, outline: recorder.current.outline, mirrored: facing === "user" } : null,
       });
     },
-    [def, facing, onFinish, rounds, engine, perSet, item.sets],
+    [def, facing, onFinish, rounds, engine, perSet, item.sets, onTimelinePhase],
   );
 
   // A set is done: rest, move to the next side, or finish.
@@ -581,9 +601,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           const v = researchRef.current.view;
           const t = timing.capture ?? timing.t0;
           const ctx = [live.current.phase, live.current.round, live.current.set, pausedRef.current, v, timing.captureSource ?? "inference"].join("|");
-          const frames = (researchWindow.current ??= new SessionEvidenceWindow()).add(ctx, def.id, t, video.videoWidth, video.videoHeight, timing.primaryObservation, raw);
-          if (frames) setEvidence(orchestration.summariseMeasurementConfidence(frames, v));
-        } catch { researchWindow.current?.reset(); setEvidence(null); }
+          const accepted=!!raw&&timing.researchSubject?.accepted===true;
+          analysisAccepted.current=accepted;
+          if(ctx!==latestAnalysisContext.current||!Number.isFinite(t)||t<=latestAnalysisT.current||t-latestAnalysisT.current>250){latestAnalysisContext.current=ctx;setEvidence(null);setAnalysisSnapshot(null);}
+          latestAnalysisT.current=t;
+          const frames = (researchWindow.current ??= new SessionEvidenceWindow(2000)).add(ctx, def.id, t, video.videoWidth, video.videoHeight, accepted?timing.primaryObservation:null, accepted?raw:null);
+          if (!raw || !timing.researchSubject?.accepted) {setEvidence(null);setAnalysisSnapshot(null);}
+          else if (frames && analysisBudget.current.allowed(now)) {
+            analysisBudget.current.complete(now,0);
+            setAnalysisSnapshot({frames,view:v,context:ctx});
+          }
+        } catch { researchWindow.current?.reset(); analysisBudget.current.disable(); setEvidence(null);setAnalysisSnapshot(null); }
       }
       faceShadow.current?.tick(now, !!frame && [11, 12].every((i) => ((frame.image[i] as { presence?: number; visibility?: number } | undefined)?.presence ?? frame.image[i]?.visibility ?? 0) >= 0.5));
       let state: "good" | "fault" | "idle" = "idle";
@@ -1004,6 +1032,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       : null;
   const qualityLine = quality ? qualityAdvice(quality)?.[lang] ?? null : null;
   const aiShown = running && ((placed && levelOk && phase === "live") || phase === "rest");
+  const timelinePhase: Phase = paused ? "paused" : phase === "rest" ? "rest" : !running || prep || guide !== "pip" || startStage !== "counting" ? "setup" : !placed || !seen || !levelOk || moved ? "tracking-unavailable" : "exercise";
+  useLayoutEffect(() => { if (!finished.current) onTimelinePhase?.(timelinePhase); }, [timelinePhase,onTimelinePhase]);
 
   return (
     <main data-engine={engine.choice} data-fit={fit} className="fixed inset-0 z-20 overflow-hidden bg-black text-white">
@@ -1041,15 +1071,16 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             )}
           </div>
           <div className="w-[34%] text-right">
-            {researchIntelligence && !researchOn && <span className="text-xs">Research requires experimental engine</span>}
+            {researchIntelligence && !researchOn && <span className="text-xs">Original fallback</span>}
             {researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
-              <p>Research only</p>
+              <p>Camera intelligence</p>
               {trackingEvidence && <p>{trackingEvidence.candidates} pose(s) · {trackingEvidence.accepted ? "selected" : "withheld"} · {trackingEvidence.reason}</p>}
-              <select aria-label="Research camera view" className="max-w-full bg-black text-white" value={researchView} onChange={e => { researchWindow.current?.reset(); setEvidence(null); setResearchView(e.target.value as ResearchView); }}>
+              <select aria-label="Requested analysis view" className="max-w-full bg-black text-white" value={researchView} onChange={e => { researchWindow.current?.reset(); setEvidence(null); setAnalysisSnapshot(null); setResearchView(e.target.value as ResearchView); }}>
                 <option value="unknown">View unknown</option><option value="front">Front</option><option value="side">Side</option>
               </select>
-              <p>{evidence ? `${evidence.delivered} recent frames` : "Awaiting evidence"}</p>
-              {evidence?.rows.map(row => <p key={row.channel}>{row.channel}: {row.grade}</p>)}
+              <p>{evidence ? `${evidence.observed}/33 native points · ${evidence.view==="unknown"?"view withheld":evidence.view}` : "Awaiting evidence"}</p>
+              {evidence?.confidence.rows.map(row => <p key={row.channel}>{row.channel}: {row.grade}</p>)}
+              <p className="text-white/75">Diagnostic estimates only</p>
             </div>}
           </div>
         </div>
@@ -1273,7 +1304,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
-function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false }: Props) {
+function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -1293,7 +1324,13 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   // "Pause" by voice (Kynex AI) holds the rest and hold timers until "carry on".
   const [paused, setPaused] = useState(false);
 
-  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) =>
+  const manualFinished=useRef(false);
+  const manualPhase: Phase = paused ? "paused" : restLeft !== null ? "rest" : !counting ? "setup" : "exercise";
+  useLayoutEffect(() => { if(!manualFinished.current) onTimelinePhase?.(manualPhase); },[manualPhase,onTimelinePhase]);
+  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) => {
+    if(manualFinished.current) return;
+    manualFinished.current=true;
+    onTimelinePhase?.("transition");
     onFinish({
       result: {
         mode: "manual",
@@ -1315,6 +1352,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
       },
       video: null,
     });
+  };
 
   const clipFor = (l: Line) => hasClips(l, lang);
   const setComplete = (r: number, h: number) => {
@@ -1346,6 +1384,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   useEffect(() => {
     if (holdLeft === null || paused) return;
     if (holdLeft <= 0) {
+      onTimelineEvent?.(`Manual hold completed, set ${setNo}`);
       setHoldLeft(null);
       setHolds((h) => h + 1);
       setComplete(reps, holds + 1);
@@ -1360,6 +1399,8 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   const tap = () => {
     if (restLeft !== null || paused || count >= perSet) return;
     const c = count + 1;
+    onTimelinePhase?.("exercise");
+    onTimelineEvent?.(`Manual rep ${c}, set ${setNo}`);
     setCounting(true);
     setCount(c);
     setReps((r) => r + 1);
@@ -1372,6 +1413,8 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
     if (c >= perSet) setComplete(reps + 1, holds);
   };
   const startHold = () => {
+    onTimelinePhase?.("exercise");
+    onTimelineEvent?.(`Manual hold started, set ${setNo}`);
     setCounting(true);
     setHoldLeft(holdSeconds);
     say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
