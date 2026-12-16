@@ -763,7 +763,7 @@ function After({
           {busy ? (en ? "Saving…" : "सेव हो रहा है…") : en ? "Done" : "हो गया"}
         </button>
         <button type="button" disabled={pain === null || busy} onClick={() => onDone(pain, comment, "report")} className="nx-txtb disabled:opacity-50">
-          {en ? "See my report" : "मेरी रिपोर्ट देखें"}
+          {en ? "Save and view report / PDF" : "सेव करके रिपोर्ट / PDF देखें"}
         </button>
       </Foot>
     </Flow>
