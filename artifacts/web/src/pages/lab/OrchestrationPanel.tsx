@@ -27,6 +27,7 @@ export function OrchestrationPanel() {
   const [comp, setComp] = useState<ReturnType<typeof orchestration.summariseCompensation> | null>(null);
   const [limbs, setLimbs] = useState<ReturnType<typeof orchestration.summariseLimbReliability> | null>(null);
   const [continuity, setContinuity] = useState<ReturnType<typeof orchestration.summariseAnatomicalContinuity> | null>(null);
+  const [exerciseEvidence, setExerciseEvidence] = useState<ReturnType<typeof orchestration.summariseExerciseIntelligence> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -38,7 +39,7 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
@@ -47,6 +48,7 @@ export function OrchestrationPanel() {
       setComp(orchestration.summariseCompensation(r.frames, view));
       setLimbs(orchestration.summariseLimbReliability(r.frames, view));
       setContinuity(orchestration.summariseAnatomicalContinuity(r.frames, view));
+      setExerciseEvidence(orchestration.summariseExerciseIntelligence(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -123,6 +125,16 @@ export function OrchestrationPanel() {
               <table className="w-full text-left text-xs"><thead><tr><th>Channel / run / side</th><th>Accepted / selected</th><th>Jump / recovery starts</th><th>Segments / intervals</th><th>Longest segment (samples)</th><th>Peak sampled speed (°/s)</th><th>Peak sampled acceleration (°/s²)</th><th>Full / partial / interrupted excursions</th></tr></thead><tbody>
                 {continuity.rows.flatMap(row => row.runs.map((x,i) => <tr key={row.id+i}><td>{row.id} / {i+1} / {x.side ?? "unlocked"}</td><td>{x.accepted} / {x.selectedObserved}</td><td>{x.jumpWithheld} / {x.recoveryStarts}</td><td>{x.segments} / {x.intervals}</td><td>{x.longestSegment}</td><td>{fmt(x.peakSpeed ?? undefined,1)}</td><td>{fmt(x.peakSampledAcceleration ?? undefined,1)}</td><td>{x.cycleEnabled ? [x.cycles.length,x.partial,x.interrupted].join(" / ") : "not enabled"}</td></tr>))}
               </tbody></table>}
+          </div>}
+          {exerciseEvidence && <div data-testid="orch-exercise-evidence" className="overflow-x-auto">
+            <b>Day 8C — exercise-specific measurement evidence (research only)</b>
+            <p>{exerciseEvidence.exerciseId ?? "No single exercise"}: {exerciseEvidence.status}. {exerciseEvidence.limitation}</p>
+            <p>Each independent context needs at least 50% accepted observations and a consecutive segment of three or more samples. These are research coverage thresholds, not clinical accuracy or form criteria.</p>
+            {exerciseEvidence.targets.map(t => <div key={t.channel}>
+              <p><b>{t.channel}</b> — {t.purpose}, required research view {t.view}, {t.status}. Unassigned delivered frames: {t.unassignedFrames}.</p>
+              <p>Required observed landmarks on locked side: {t.requiredLandmarks.left.map(s=>s.replace("body.left_","")).join(", ")} (same triplet on right).</p>
+              {t.runs.map((r,i) => <p key={i}>Run {i+1}, {r.side ?? "unlocked"}: {r.status}; accepted {r.accepted}/{r.offered} ({fmt(100*r.coverage,1)}%); longest segment {r.longestSegment}; excursion candidates {r.excursionCandidates ?? "withheld or disabled"}.</p>)}
+            </div>)}
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}

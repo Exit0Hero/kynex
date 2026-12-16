@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {EXERCISE_MEASUREMENT_PROFILES as profiles,exerciseMeasurementProfile as profile,summariseExerciseIntelligence as summary} from '../src/models/exercise-profiles.ts';
+import type {BioFrame,BioPoint} from '../src/models/biomechanics.ts';
+const ids=['neck-rotation','neck-side-bend','chin-tuck','shoulder-flexion','shoulder-abduction','elbow-flexion','shoulder-shrug','forward-bend','side-bend','trunk-rotation','back-extension','bird-dog','glute-bridge','straight-leg-raise','sit-to-stand','squat','hip-abduction','marching','hip-extension','forward-lunge','calf-raise','seated-knee-extension','hamstring-curl','single-leg-stance','plank'];
+function f(i:number,exerciseId='squat',side='left',angle=0,generation=1):BioFrame{
+ const x=.4,y=.5,a=angle*Math.PI/180;
+ const pts=[['hip',x,y-.2],['knee',x,y],['ankle',x+.1*Math.sin(a),y+.2*Math.cos(a)],['shoulder',x,y-.4],['elbow',x+.1,y-.4],['wrist',x+.2,y-.4]].map(([id,px,py]):BioPoint=>({id:'body.'+side+'_'+id,x:Number(px),y:Number(py),status:'observed',space:'image-normalized',modelId:'mp-pose-full'}));
+ return {frameId:i,t:i*100,generation,exerciseId,observations:[{role:'primary'}],anatomy:[{frameId:i,t:i*100,imageWidth:1000,imageHeight:500,modelId:'mp-pose-full',points:pts}]};
+}
+const run=(exerciseId='squat',count=8)=>Array.from({length:count},(_,i)=>f(i+1,exerciseId));
+const knee=(fs:BioFrame[],view='side')=>summary(fs,view).targets.find(t=>t.channel==='knee flexion')!;
+test('exact 25 registered exercise IDs, unique, explicit limitation',()=>{assert.deepEqual(profiles.map(p=>p.id).sort(),ids.sort());assert.ok(profiles.every(p=>p.limitation.length>0));});
+test('all profiles deeply freeze registry and targets',()=>{assert.ok(Object.isFrozen(profiles));assert.ok(profiles.every(p=>Object.isFrozen(p)&&Object.isFrozen(p.targets)&&p.targets.every(Object.isFrozen)));});
+test('only existing three exercise-specific excursion gates',()=>assert.deepEqual(profiles.filter(p=>p.targets.some(t=>t.excursions)).map(p=>p.id).sort(),['elbow-flexion','shoulder-abduction','squat']));
+test('unknown exercise has no profile or claims',()=>{assert.equal(profile('fake'),undefined);assert.equal(summary(run('fake'),'side').status,'unknown-exercise');});
+test('empty and mixed exercise withheld',()=>{assert.equal(summary([],'side').status,'no-frames');assert.equal(summary([f(1),f(2,'hip-extension')],'side').status,'mixed-exercise');});
+test('squat front, unknown and diagonal withhold all channels',()=>{for(const v of ['front','unknown','diagonal']){const x=summary(run(),v);assert.equal(x.status,'view-withheld');assert.ok(x.targets.every(t=>t.runs.length===0));}});
+test('squat side primary evidence, no generic elbow channel',()=>{const x=summary(run(),'side');assert.equal(x.status,'observed-primary-proxy');assert.deepEqual(x.targets.map(t=>t.channel),['knee flexion','hip flexion proxy']);});
+test('required visibility exact triplets for both sides',()=>{const t=knee(run());assert.deepEqual(t.requiredLandmarks.left,['body.left_hip','body.left_knee','body.left_ankle']);assert.deepEqual(t.requiredLandmarks.right,['body.right_hip','body.right_knee','body.right_ankle']);});
+test('two accepted observations insufficient without 3-sample segment',()=>{const t=knee(run('squat',4));assert.equal(t.status,'insufficient');assert.equal(t.runs[0]!.accepted,2);assert.equal(t.runs[0]!.excursionCandidates,null);});
+test('low coverage withheld even with observed intervals',()=>{const fs=[...run('squat',5),...Array.from({length:9},(_,i)=>f(i+6,'squat','right'))];assert.equal(knee(fs).status,'insufficient');});
+test('context runs not pooled to manufacture coverage',()=>{const a=run('squat',4),b=[1,2,3,4].map(i=>f(i,'squat','right',0,2));const t=knee([...a,...b]);assert.equal(t.status,'insufficient');assert.equal(t.runs.length,2);});
+test('selected-side missing samples do not substitute alternate limb',()=>{const t=knee([...run('squat',5),f(6,'squat','right'),f(7),f(8)]);assert.equal(t.runs[0]!.side,'left');assert.equal(t.runs[0]!.accepted,5);});
+test('other knee exercises report proxy but no excursion claims',()=>{for(const id of ['sit-to-stand','forward-lunge','seated-knee-extension','hamstring-curl']){const x=summary(run(id),'side');assert.equal(x.status,'observed-primary-proxy');assert.equal(x.targets[0]!.runs[0]!.excursionCandidates,null);}});
+test('supporting-only explicitly distinct from primary proxy',()=>{for(const id of ['forward-bend','back-extension','glute-bridge','straight-leg-raise','hip-extension']){const x=summary(run(id),'side');assert.equal(x.status,'observed-supporting-only');assert.ok(x.targets.every(t=>t.purpose==='supporting-proxy'));}});
+test('unsupported movement types never reuse unrelated angles',()=>{for(const p of profiles.filter(x=>x.targets.length===0)){const x=summary(run(p.id),'side');assert.equal(x.status,'unsupported');assert.equal(x.targets.length,0);}});
+test('front shoulder profile not interchangeable with sagittal flexion',()=>{assert.equal(summary(run('shoulder-abduction'),'side').status,'view-withheld');assert.equal(summary(run('shoulder-flexion'),'front').status,'unsupported');assert.equal(summary(run('elbow-flexion'),'front').status,'view-withheld');});
+test('selected excursion analysis remains descriptive and only existing gate',()=>{const fs=[0,0,0,20,45,70,45,20,0].map((a,i)=>f(i+1,'squat','left',a));const t=knee(fs);assert.equal(t.runs[0]!.excursionCandidates,1);assert.equal(t.runs[0]!.status,'observed');});
+test('no mutation and deterministic results',()=>{const fs=run();const before=JSON.stringify(fs);assert.deepEqual(summary(fs,'side'),summary(fs,'side'));assert.equal(JSON.stringify(fs),before);});
