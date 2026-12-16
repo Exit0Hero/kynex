@@ -1,3 +1,4 @@
+import { sessionMinutes, type SessionTimeline, type TimelineEvent } from "./session-timeline.ts";
 /** Dependency-free, on-device PDF export from the authorised saved session report.
  * Rep/hold times are relative to the first movement-track frame, NOT session wall-clock.
  * No analysis inference, raw landmarks, videos, or extra network requests. */
@@ -5,6 +6,7 @@ export interface PdfEvent {
   set: number; side: string | null; startMs: number; endMs: number; faults: readonly string[];
 }
 export interface PdfExercise {
+  id?: string;
   exercise: { name: { en: string } }; mode: 'camera' | 'manual'; status: string;
   target: { sets: number; reps: number | null; holdSeconds: number | null; side: string; unit: string };
   setsDone: number; repsFull: number; repsPartial: number; holdsDone: number; durationSeconds: number;
@@ -38,7 +40,46 @@ export function minuteRows(e: PdfExercise): MinuteRow[] {
   return rows;
 }
 type Line = { text: string; style: 'title'|'heading'|'body'|'note' };
-export function reportLines(r: PdfSession): Line[] {
+const phaseLabel = {starting:'Session starting',setup:'Setup / positioning / instruction',exercise:'Exercise active (app state)',rest:'Scheduled rest',transition:'Exercise transition / saving',feedback:'Exercise or session feedback',paused:'Paused', 'tracking-unavailable':'Tracking unavailable','finishing':'Final session save',unobserved:'Unobserved / disconnected'} as const;
+const utc=(ms:number)=>new Date(ms).toISOString().slice(11,23);
+const duration=(ms:number)=> (ms/1000).toFixed(3)+' s';
+function timelineLines(r:PdfSession,t:SessionTimeline):Line[]{
+  const lines:Line[]=[];
+  const add=(text:string,style:Line['style']='body')=>lines.push({text,style});
+  const events:TimelineEvent[]=[];
+  let unaligned=0;
+  for(const e of r.exercises){
+    if(e.mode!=='camera')continue;
+    const c=t.clocks.find(v=>v.resultId===e.id);
+    for(const [kind,moves] of [['Rep',e.reps],['Hold',e.holds]] as const){
+      moves.forEach((x,i)=>{
+        if(c?.origin==null||!validTime(x)||t.end===null||c.origin+x.startMs<t.start||c.origin+x.endMs>t.end){unaligned++;return;}
+        const status='full' in x?(x.full?'complete':'partial'):(x.completed?'complete':'incomplete');
+        const metric='progress' in x?number(x.progress*100,'% of target'):number(x.seconds,' s');
+        events.push({at:c.origin+x.endMs,exercise:e.exercise.name.en,label:`${utc(c.origin+x.startMs)}-${utc(c.origin+x.endMs)} UTC | ${kind} ${i+1} | Set ${x.set}${x.side?' | '+x.side:''} | ${status} | ${metric} | ${labelFaults(e,x.faults)}`});
+      });
+    }
+  }
+  const rows=sessionMinutes(t,events);
+  if(!rows.length){add('Full session timeline unavailable: recording incomplete or invalid.','note');return lines;}
+  add('Full session minute-by-minute timeline','heading');
+  add(`App clock (UTC): ${new Date(t.start).toISOString()} to ${new Date(t.end!).toISOString()}`);
+  if(t.priorUnobserved)add('This recording began on resume without earlier device history; earlier session time is unavailable.','note');
+  add('Intervals use the device monotonic clock. The app phase is not proof of physical activity; network/server timestamps are listed separately. Times are UTC.','note');
+  const totals=new Map<string,number>();
+  for(const row of rows) for(const span of row.spans) totals.set(span.phase,(totals.get(span.phase)??0)+span.to-span.from);
+  for(const [phase,ms] of totals) add(`${phaseLabel[phase as keyof typeof phaseLabel]}: ${duration(ms)}`);
+  if(unaligned)add(`${unaligned} camera events could not be aligned to the full session clock; see exercise-relative detail below.`,'note');
+  for(const [i,row] of rows.entries()){
+    add(`Minute ${i+1} | elapsed ${timestamp((row.from-t.start)/1000)}-${timestamp((row.to-t.start)/1000)} | ${utc(row.from)}-${utc(row.to)} UTC`,'heading');
+    // Chronological, within-minute interval segments. An exercise event is listed once, by completion.
+    const entries=[...row.spans.map(s=>({at:s.from,text:`${utc(s.from)}-${utc(s.to)} UTC | ${phaseLabel[s.phase]}${s.exercise?' | '+s.exercise:''} | ${duration(s.to-s.from)}`})),...row.events.map(e=>({at:e.at,text:`${utc(e.at)} UTC | ${e.exercise} | ${e.label}`}))].sort((a,b)=>a.at-b.at);
+    for(const entry of entries)add(entry.text);
+    if(!row.events.length)add('No timestamped rep/hold or manual count recorded in this minute.','note');
+  }
+  return lines;
+}
+export function reportLines(r: PdfSession, timeline?:SessionTimeline|null): Line[] {
   if(r.status==='in-progress'||!r.endedAt)throw new Error('Finish the session before exporting.');
   const lines: Line[]=[]; const add=(text:string,style:Line['style']='body')=>lines.push({text,style});
   add('Exercise session report','title');
@@ -50,7 +91,9 @@ export function reportLines(r: PdfSession): Line[] {
   add(`Complete reps: ${r.totals.repsFull} | Partial reps: ${r.totals.repsPartial} | Completed holds: ${r.totals.holds}`);
   add(`Pain before: ${number(r.checkIn?.pain,'/10')} | Pain after: ${number(r.painAfter,'/10')}`);
   add('Camera observations are estimates, not a diagnosis or a validated clinical assessment. No flag does not establish correct form.','note');
-  add('Times within each camera exercise are relative to its first recorded movement frame, not the session start. Setup, pauses and time between exercises cannot be located precisely.','note');
+  add('The exercise-relative sections below use each camera exercise first recorded movement frame, not the session start. Setup, pauses and transitions are shown on the full-session clock only when recorded.','note');
+  if(timeline) lines.push(...timelineLines(r,timeline));
+  else add('Full-session phase timestamps unavailable on this device for this session. Exercise-relative detail follows.','note');
   r.exercises.forEach((e,i)=>{
     add(`${i+1}. ${e.exercise.name.en}`,'heading');
     add(`Mode: ${e.mode} | Status: ${e.status} | Exercise elapsed (includes setup/rest): ${timestamp(e.durationSeconds)}`);
@@ -71,7 +114,7 @@ export function reportLines(r: PdfSession): Line[] {
         if(missing)add(`${missing} saved event(s) lack valid timestamps and are excluded from minute rows.`, 'note');
         add('Timeline ends at the last timestamped movement; any later elapsed time is not allocated.','note');
       }
-    } else add('Manual counting: totals only; timestamps, range, visibility and form observations were not captured.','note');
+    } else add('Manual counting: totals only in saved exercise data; when available, tap/hold timestamps are in the full-session timeline. Range, visibility and form were not captured.','note');
   });
   if(!r.exercises.length)add('No exercises saved for this session.','note');
   return lines;
@@ -81,12 +124,12 @@ export function reportLines(r: PdfSession): Line[] {
 const ascii=(v:string)=>v.normalize('NFKD').replace(/\p{M}/gu,'').replace(/[–—−]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/°/g,' deg').replace(/[^\x20-\x7e]/g,'?');
 const literal=(s:string)=>`(${ascii(s).replace(/[\\()]/g,'\\$&')})`;
 function wrap(s:string,max:number):string[]{const out:string[]=[];let rest=ascii(s);while(rest.length>max){let split=rest.lastIndexOf(' ',max);if(split<=0)split=max;out.push(rest.slice(0,split));rest=rest.slice(split).trimStart();}out.push(rest);return out;}
-export function buildSessionPdf(r: PdfSession): Uint8Array {
+export function buildSessionPdf(r: PdfSession,timeline?:SessionTimeline|null): Uint8Array {
   const pages:string[][]=[];let commands:string[]=[];let y=760;
   const text=(s:string,x:number,y:number,size:number,bold=false,color='0.12 0.19 0.27')=>`BT /${bold?'F2':'F1'} ${size} Tf ${color} rg 1 0 0 1 ${x} ${y} Tm ${literal(s)} Tj ET`;
   function page(){commands=[`0.06 0.15 0.22 rg 0 790 595 52 re f`,text('KYNEX  |  QI Spine',40,810,15,true,'1 1 1')];pages.push(commands);y=760;}
   page();
-  for(const l of reportLines(r)){
+  for(const l of reportLines(r,timeline)){
     const size=l.style==='title'?22:l.style==='heading'?12:10;const spacing=l.style==='title'?29:l.style==='heading'?17:14;
     const segments=wrap(l.text,l.style==='title'?23:l.style==='heading'?43:52);const height=segments.length*spacing+4;
     if(y-height<45)page();
@@ -100,8 +143,8 @@ export function buildSessionPdf(r: PdfSession): Uint8Array {
   const xref=file.length;file+=`xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1).map(o=>`${String(o).padStart(10,'0')} 00000 n \n`).join('')}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(file);
 }
-export function downloadSessionPdf(r: PdfSession): void {
-  const bytes=buildSessionPdf(r);const blob=new Blob([new Uint8Array(bytes)],{type:'application/pdf'});
+export function downloadSessionPdf(r: PdfSession,timeline?:SessionTimeline|null): void {
+  const bytes=buildSessionPdf(r,timeline);const blob=new Blob([new Uint8Array(bytes)],{type:'application/pdf'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`Kynex-session-${r.day.replace(/[^0-9-]/g,'')}.pdf`;
   try {document.body.appendChild(a);a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
