@@ -11,7 +11,7 @@ type Context={generation:number;exerciseId:string;width:number;height:number};
 type Channel=SelectedLimbSample['channel'];
 type Sample=ReturnType<typeof measureFrame>[number];
 type End='occlusion-release'|'context-change'|'end-of-input';
-type Epoch={side:Side;context:Context;startFrame:number;endFrame:number;endReason:End;samples:SelectedLimbSample[]};
+type Epoch={side:Side;context:Context;startFrame:number;endFrame:number;endReason:End;samples:SelectedLimbSample[];orientationCompatible:number;orientationUnknown:number};
 export const ADAPTIVE_RESEARCH_POLICY=Object.freeze({acquireFrames:3,releaseAlternateOnlyFrames:3,projectedRatio:1.25,minDtMs:10,maxDtMs:250});
 function primary(f:BioFrame):BioPose|undefined {
  const ix=f.observations.flatMap((o,i)=>o.role==='primary'?[i]:[]);
@@ -65,13 +65,13 @@ function row(frames:readonly BioFrame[],view:string,channel:Channel){
      if(candidate!==pending)streak=0;
      pending=candidate;streak=candidate?streak+1:0;
      if(!candidate||streak<ADAPTIVE_RESEARCH_POLICY.acquireFrames){unassigned++;continue;}
-     active={side:candidate,context:next,startFrame:f.frameId,endFrame:f.frameId,endReason:'end-of-input',samples:[]};
+     active={side:candidate,context:next,startFrame:f.frameId,endFrame:f.frameId,endReason:'end-of-input',samples:[],orientationCompatible:0,orientationUnknown:0};
      epochs.push(active);
      if(releaseSide&&candidate!==releaseSide)handoffs++;
      releaseSide=undefined;reset();
    }
    const chosen=active.side==='left'?l:r,other=active.side==='left'?r:l;
-   if(usable(chosen)){selected++;alternateStreak=0;append(f,chosen.value);continue;}
+   if(usable(chosen)){selected++;if(v==='unknown')active.orientationUnknown++;else active.orientationCompatible++;alternateStreak=0;append(f,chosen.value);continue;}
    missing++;append(f,null);
    if(usable(other)){alternateOnly++;alternateStreak++;}else alternateStreak=0;
    if(alternateStreak>=ADAPTIVE_RESEARCH_POLICY.releaseAlternateOnlyFrames){
@@ -82,7 +82,7 @@ function row(frames:readonly BioFrame[],view:string,channel:Channel){
  const summaries=epochs.map(e=>{
    const q=analyseSelectedContinuity(e.samples,false);
    return {side:e.side,context:e.context,startFrame:e.startFrame,endFrame:e.endFrame,endReason:e.endReason,
-     offered:q.offered,selected:q.selectedObserved,accepted:q.accepted,intervals:q.intervals,segments:q.segments,longestSegment:q.longestSegment,
+     orientationCompatible:e.orientationCompatible,orientationUnknown:e.orientationUnknown,offered:q.offered,selected:q.selectedObserved,accepted:q.accepted,intervals:q.intervals,segments:q.segments,longestSegment:q.longestSegment,
      jumpWithheld:q.jumpWithheld,identityWithheld:q.identityWithheld,invalidWithheld:q.invalidWithheld};
  });
  return {channel,delivered:frames.length,selected,unassigned,missing,invalid,conflict,unknownOrientation,alternateOnly,releases,handoffs,epochs:summaries,
