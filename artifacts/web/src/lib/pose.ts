@@ -109,6 +109,8 @@ export interface FrameTiming {
   smoothMs: number;
   /** When onFrame was called. */
   deliveredAt: number;
+  /** Selected native primary, before smoothing/guard substitution; read-only research evidence. */
+  primaryObservation?: PoseFrame | null;
 }
 /** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
 export function useCamera(
@@ -334,7 +336,7 @@ export function useCamera(
           const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
-          const timing: FrameTiming = { t0, inferMs, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1 };
+          const timing: FrameTiming = { t0, inferMs, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw };
           if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
           onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {

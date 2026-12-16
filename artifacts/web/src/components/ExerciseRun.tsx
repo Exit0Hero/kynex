@@ -5,7 +5,9 @@ import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedA
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
-import { drawPose, useCamera } from "../lib/pose.ts";
+import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
+import { orchestration } from "@kynex/motion-experimental";
+import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
@@ -70,6 +72,8 @@ interface Props {
   rangeLevel?: RangeLevel | null;
   /** The patient found this exercise hard last time: a little extra encouragement during the set. */
   encourage?: boolean;
+  /** Explicit opt-in on a test-account session, never enabled for real patients. */
+  researchIntelligence?: boolean;
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
@@ -138,11 +142,17 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
+  const researchOn = researchIntelligence === true && routed;
+  const [researchView, setResearchView] = useState<ResearchView>("unknown");
+  const researchWindow = useRef<SessionEvidenceWindow | null>(null);
+  const [evidence, setEvidence] = useState<ReturnType<typeof orchestration.summariseMeasurementConfidence> | null>(null);
+  const researchRef = useRef({ enabled: researchOn, view: researchView });
+  researchRef.current = { enabled: researchOn, view: researchView };
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   // Kept stable across renders (a new array every render re-created the set callbacks on each camera frame).
   const rounds = useMemo(() => roundsOf(def, item), [def, item.side]);
@@ -558,10 +568,20 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [phase, paused]);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null, timing?: FrameTiming) => {
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
+      // Read-only observer. Any diagnostic failure is isolated from the existing camera and tracker.
+      if (researchRef.current.enabled && timing) {
+        try {
+          const v = researchRef.current.view;
+          const t = timing.capture ?? timing.t0;
+          const ctx = [live.current.phase, live.current.round, live.current.set, pausedRef.current, v, timing.captureSource ?? "inference"].join("|");
+          const frames = (researchWindow.current ??= new SessionEvidenceWindow()).add(ctx, def.id, t, video.videoWidth, video.videoHeight, timing.primaryObservation, raw);
+          if (frames) setEvidence(orchestration.summariseMeasurementConfidence(frames, v));
+        } catch { researchWindow.current?.reset(); setEvidence(null); }
+      }
       faceShadow.current?.tick(now, !!frame && [11, 12].every((i) => ((frame.image[i] as { presence?: number; visibility?: number } | undefined)?.presence ?? frame.image[i]?.visibility ?? 0) >= 0.5));
       let state: "good" | "fault" | "idle" = "idle";
       let snapshotForFrame: TrackerSnapshot | null = null;
@@ -1017,7 +1037,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               </div>
             )}
           </div>
-          <div className="w-[34%]" />
+          <div className="w-[34%] text-right">
+            {researchIntelligence && !researchOn && <span className="text-xs">Research requires experimental engine</span>}
+            {researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
+              <p>Research only</p>
+              <select aria-label="Research camera view" className="max-w-full bg-black text-white" value={researchView} onChange={e => { researchWindow.current?.reset(); setEvidence(null); setResearchView(e.target.value as ResearchView); }}>
+                <option value="unknown">View unknown</option><option value="front">Front</option><option value="side">Side</option>
+              </select>
+              <p>{evidence ? `${evidence.delivered} recent frames` : "Awaiting evidence"}</p>
+              {evidence?.rows.map(row => <p key={row.channel}>{row.channel}: {row.grade}</p>)}
+            </div>}
+          </div>
         </div>
         {/* One concise directional hint at a time (amber), under the counter. */}
         {hint && glow === "attention" && (

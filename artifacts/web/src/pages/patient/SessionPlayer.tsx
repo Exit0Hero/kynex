@@ -93,7 +93,7 @@ export function SessionPlayer({ me }: { me: Me }) {
   const all = due.length ? due : today.plan.items;
   const items = all.filter((i) => !done.has(i.id));
   // After a resume, keep numbering the whole session ("3 of 5"), not just what's left.
-  return <Player items={items} offset={all.length - items.length} total={all.length} resumeId={today.inProgress?.id ?? null} lang={lang} name={me.displayName.split(/\s+/)[0] ?? me.displayName} />;
+  return <Player items={items} offset={all.length - items.length} total={all.length} resumeId={today.inProgress?.id ?? null} lang={lang} allowResearch={me.role === "patient" && me.testAccount === true} name={me.displayName.split(/\s+/)[0] ?? me.displayName} />;
 }
 
 /** Quick feedback a patient can tap after an exercise (all optional). */
@@ -137,13 +137,14 @@ function tallyOf(item: PlanItem, out: RunOutput): Tally {
   return { counted, target, good };
 }
 
-function Player({ items, offset, total, resumeId, lang, name }: { items: PlanItem[]; offset: number; total: number; resumeId: string | null; lang: Lang; name: string }) {
+function Player({ items, offset, total, resumeId, lang, name, allowResearch }: { allowResearch: boolean; items: PlanItem[]; offset: number; total: number; resumeId: string | null; lang: Lang; name: string }) {
   const [, navigate] = useLocation();
   const qc = useQueryClient();
   const en = lang === "en";
   const [sessionId, setSessionId] = useState<string | null>(resumeId);
   const [step, setStep] = useState<Step>(resumeId && !items.length ? { kind: "after" } : { kind: "start" });
   const [voiceOn, setVoiceOn] = useState(true);
+  const [research, setResearch] = useState(false);
   // The camera the patient chose last time (front or back) is remembered on this phone.
   const [facing] = useState<"user" | "environment">(savedFacing);
   const [feeling, setFeeling] = useState<string>("");
@@ -251,6 +252,7 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
       <StartScreen
         lang={lang}
         items={items}
+        research={allowResearch ? { enabled: research, set: setResearch } : undefined}
         resuming={!!sessionId}
         busy={busy}
         error={error}
@@ -318,6 +320,7 @@ function Player({ items, offset, total, resumeId, lang, name }: { items: PlanIte
           def={def}
           item={item}
           mode={step.mode}
+          researchIntelligence={allowResearch && research && step.mode === "camera"}
           encourage={hard.has(item.exercise.slug)}
           facing={facing}
           lang={lang}
@@ -454,8 +457,10 @@ function StartScreen({
   resuming,
   busy,
   error,
+  research,
   onStart,
 }: {
+  research?: { enabled: boolean; set(value: boolean): void };
   lang: Lang;
   items: PlanItem[];
   /** A session left unfinished earlier: the pain score was already given, so it is not asked again. */
@@ -547,6 +552,7 @@ function StartScreen({
       </div>
       <Foot>
         <ErrorText>{error}</ErrorText>
+        {research && <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={research.enabled} onChange={e => research.set(e.target.checked)} /> Experimental camera diagnostics (test account only)</label>}
         <button type="button" disabled={!ready || busy} onClick={() => (flags?.length ? setConfirm(true) : onStart(pain ?? 0, []))} className="nx-pb">
           <NIco name="play" />
           {resuming ? (en ? "Continue" : "जारी रखें") : en ? "Start" : "शुरू करें"}
