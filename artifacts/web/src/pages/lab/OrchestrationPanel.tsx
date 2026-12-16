@@ -28,6 +28,7 @@ export function OrchestrationPanel() {
   const [limbs, setLimbs] = useState<ReturnType<typeof orchestration.summariseLimbReliability> | null>(null);
   const [continuity, setContinuity] = useState<ReturnType<typeof orchestration.summariseAnatomicalContinuity> | null>(null);
   const [exerciseEvidence, setExerciseEvidence] = useState<ReturnType<typeof orchestration.summariseExerciseIntelligence> | null>(null);
+  const [viewEvidence, setViewEvidence] = useState<ReturnType<typeof orchestration.summariseViewpointEvidence> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.url); }, [src]);
 
@@ -39,7 +40,7 @@ export function OrchestrationPanel() {
 
   async function run() {
     if (!src) return;
-    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null);
+    setBusy(true); setError(null); setRes(null); setBio(null); setTemporal(null); setComp(null); setLimbs(null); setContinuity(null); setExerciseEvidence(null); setViewEvidence(null);
     try {
       const r = await runOrchestration(exerciseId, src.url, { frames, seconds, budgetMs, ...(tol ? { toleranceDiag: tol } : {}), view });
       setRes(r);
@@ -49,6 +50,7 @@ export function OrchestrationPanel() {
       setLimbs(orchestration.summariseLimbReliability(r.frames, view));
       setContinuity(orchestration.summariseAnatomicalContinuity(r.frames, view));
       setExerciseEvidence(orchestration.summariseExerciseIntelligence(r.frames, view));
+      setViewEvidence(orchestration.summariseViewpointEvidence(r.frames, view));
       (window as unknown as { __orchestration?: unknown }).__orchestration = r;
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
@@ -135,6 +137,15 @@ export function OrchestrationPanel() {
               <p>Required observed landmarks on locked side: {t.requiredLandmarks.left.map(s=>s.replace("body.left_","")).join(", ")} (same triplet on right).</p>
               {t.runs.map((r,i) => <p key={i}>Run {i+1}, {r.side ?? "unlocked"}: {r.status}; accepted {r.accepted}/{r.offered} ({fmt(100*r.coverage,1)}%); longest segment {r.longestSegment}; excursion candidates {r.excursionCandidates ?? "withheld or disabled"}.</p>)}
             </div>)}
+          </div>}
+          {viewEvidence && <div data-testid="orch-viewpoint-evidence">
+            <b>Day 8D — estimated torso viewpoint (research only)</b>
+            <p>Model-estimated hip and shoulder turns must agree, with observed image landmarks and three consecutive frames. Frontal orientation cannot distinguish front from back. This is not calibrated camera yaw, pitch or roll. It does not change the operator-supplied view or enable measurements.</p>
+            <table className="w-full text-left text-xs"><thead><tr><th>Estimated orientation</th><th>Raw frames</th><th>Stable frames</th></tr></thead><tbody>
+              {(["front-or-back","diagonal","side","unknown"] as const).map(v=><tr key={v}><td>{v}</td><td>{viewEvidence.raw[v]}</td><td>{viewEvidence.stable[v]}</td></tr>)}
+            </tbody></table>
+            <p>Operator view: {viewEvidence.operatorView}; compatible stable orientation {viewEvidence.matchedOperator}, conflicting {viewEvidence.conflictedOperator}, uncompared {viewEvidence.uncompared}. Reacquisitions (including initial) {viewEvidence.acquisitions}; consecutive stable intervals {viewEvidence.stableIntervals}.</p>
+            <p>Frame evidence: {Object.entries(viewEvidence.reasons).map(([reason,count])=>reason+" "+count).join("; ")}.</p>
           </div>}
           <p><b>Skipped frames:</b> {res.skips.length ? res.skips.map((s) => `#${s.frameId} ${s.reason}`).join(", ") : "none"}</p>
           {(() => { const a = summariseArbitration(res.frames); return a && <p data-testid="orch-arbitration"><b>Arbitration</b> (primary kept; others only support or flag it; unknown-subject observations never confirm): {Object.entries(a.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")}. Rejected: {Object.entries(a.rejected).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>; })()}
