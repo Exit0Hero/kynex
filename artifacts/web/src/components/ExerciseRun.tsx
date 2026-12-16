@@ -151,6 +151,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [researchView, setResearchView] = useState<ResearchView>("unknown");
   const researchWindow = useRef<SessionEvidenceWindow | null>(null);
   const [evidence, setEvidence] = useState<ReturnType<typeof orchestration.summariseMeasurementConfidence> | null>(null);
+  const [trackingEvidence, setTrackingEvidence] = useState<FrameTiming["researchSubject"]>();
+  const lastResearchTracking = useRef(-Infinity);
   const researchRef = useRef({ enabled: researchOn, view: researchView });
   researchRef.current = { enabled: researchOn, view: researchView };
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
@@ -575,6 +577,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Read-only observer. Any diagnostic failure is isolated from the existing camera and tracker.
       if (researchRef.current.enabled && timing) {
         try {
+          if (now-lastResearchTracking.current>=500) { lastResearchTracking.current=now;setTrackingEvidence(timing.researchSubject); }
           const v = researchRef.current.view;
           const t = timing.capture ?? timing.t0;
           const ctx = [live.current.phase, live.current.round, live.current.set, pausedRef.current, v, timing.captureSource ?? "inference"].join("|");
@@ -836,7 +839,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (canvas.current) {
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         // FIX-05: no framing box; the edge glow shows the state.
-        drawPose(canvas.current, video, display ?? frame, { mirror: facing === "user", focus, state, raw, observedOnly: routed, fit: fitRef.current });
+        drawPose(canvas.current, video, display ?? frame, { mirror: facing === "user", focus, state, raw, observedOnly: routed, fit: fitRef.current, ...(researchRef.current.enabled ? {researchNative:timing?.primaryObservation ?? null} : {}) });
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
@@ -845,7 +848,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   );
   // Switch limbSwapGuard: only where left and right matter (one-sided or alternating exercises).
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
-  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus);
+  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus, researchOn);
 
   // Start: camera on, recording, first set.
   useEffect(() => {
@@ -1041,6 +1044,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             {researchIntelligence && !researchOn && <span className="text-xs">Research requires experimental engine</span>}
             {researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
               <p>Research only</p>
+              {trackingEvidence && <p>{trackingEvidence.candidates} pose(s) · {trackingEvidence.accepted ? "selected" : "withheld"} · {trackingEvidence.reason}</p>}
               <select aria-label="Research camera view" className="max-w-full bg-black text-white" value={researchView} onChange={e => { researchWindow.current?.reset(); setEvidence(null); setResearchView(e.target.value as ResearchView); }}>
                 <option value="unknown">View unknown</option><option value="front">Front</option><option value="side">Side</option>
               </select>
