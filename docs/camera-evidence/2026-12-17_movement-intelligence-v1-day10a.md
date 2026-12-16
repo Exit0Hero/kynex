@@ -1,0 +1,6 @@
+# Day 10A — experimental live movement intelligence
+Parent e94b83f: Day 9C accepted 36/36 videos, 2158/2160 delivered, 288 exact replay cases. No patient exercise engine or dependency changes.
+
+New test-account Movement Lab tab: user-initiated camera permission, 30 s capture at approximately 7.5 offered frames/s (960 px max side), sequential existing model orchestration, actual preflight clone excluded from evidence. No stored video or saved patient result. Stops camera tracks on stop, completion, failure and unmount; asynchronous model calls time out rather than silently fabricating evidence. Synchronous GPU blockage cannot be interrupted by JavaScript timers. A 90-frame rolling research summary is not a session-wide rep count or clinical measurement; independent primary landmark diagram clears when old, not a synchronized overlay. Original live and recorded tabs remain unchanged.
+
+Validation required: six synthetic pump tests, full repository check, exact 288 replay, full 36-video comparison against Day 9C and prior gates, and actual camera permission/start/stop/return/denial/30 s desktop and mobile smoke. Do not accept without local camera checks. No production merge or clinical/accuracy claim. 
