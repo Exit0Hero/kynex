@@ -20,7 +20,8 @@ import { useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
 import { summaryLines } from "../../lib/exercise-summary.ts";
-import { APP_BUILD } from "../../lib/engine.ts";
+import { APP_BUILD, motionEngine } from "../../lib/engine.ts";
+import { prewarmResearchPose } from "../../lib/pose.ts";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { PainSlider } from "../../components/next/PainSlider.tsx";
@@ -252,7 +253,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
       <StartScreen
         lang={lang}
         items={items}
-        research={allowResearch ? { enabled: research, set: setResearch } : undefined}
+        research={allowResearch ? { enabled: research, set: enabled => { setResearch(enabled); if (enabled) { const e=motionEngine(allowResearch); if(e.choice==="experimental") void prewarmResearchPose(e.switches); } } } : undefined}
         resuming={!!sessionId}
         busy={busy}
         error={error}
