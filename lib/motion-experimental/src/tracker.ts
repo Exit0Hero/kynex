@@ -47,6 +47,10 @@ export interface RepRecord {
   faults: string[];
   quality: number;
   secondary: Record<string, number>;
+  /** FIX-10: the corroborating observation for this rep, when the exercise has one. */
+  corroboration?: { label: string; value: number | null; required: number; ok: boolean };
+  /** Why an "uncertain" attempt was not counted. */
+  uncertainReason?: string;
   /**
    * Fix 2.2 / FA1: form checks that could not be assessed in this rep (their landmarks were out of view for more than
    * half of the rep's active time). The rep is not evidence that these checks passed.
@@ -72,6 +76,8 @@ export interface HoldRecord {
 export type TrackerEvent =
   | { type: "rep"; rep: RepRecord }
   | { type: "partial"; rep: RepRecord; cue: LocalisedText }
+  /** FIX-10 / FIX-15: a movement the camera could not confirm (an independent observation disagrees, or no step was seen). Not counted, no "do it again". */
+  | { type: "uncertain"; rep: RepRecord; reason: string }
   | { type: "fault"; side: Side | null; fault: FaultRule }
   | { type: "hold-complete"; hold: HoldRecord }
   | { type: "visibility"; ok: boolean; missing: number[] }
@@ -125,6 +131,8 @@ export interface SessionResult {
   endedAt: number;
   sides: Side[];
   reps: RepRecord[];
+  /** Attempts that could not be confirmed (not counted, not in `reps`). */
+  uncertain?: RepRecord[];
   holds: HoldRecord[];
   /** Best range of motion per side (metric units). */
   best: Partial<Record<Side, number>>;
@@ -321,6 +329,14 @@ function feetOf(f: PoseFrame): { x: number; y: number; h: number } | null {
   return h > 0.05 ? { x, y, h } : null;
 }
 
+/** FIX-15: the side that led at the top of the rep (frames within PEAK_WINDOW of the peak); null if not told apart. */
+function votedSide(votes: { p: number; s: Side | null }[], peakP: number): Side | null {
+  const top = votes.filter((v) => v.p >= peakP - PEAK_WINDOW && v.s !== null);
+  if (!top.length) return null;
+  const left = top.filter((v) => v.s === "left").length;
+  return left * 2 === top.length ? null : left * 2 > top.length ? "left" : "right";
+}
+
 class SideMachine {
   phase: "rest" | "active" = "rest";
   startT = 0;
@@ -379,6 +395,11 @@ class SideMachine {
   shadow: { startT: number; peakP: number } | null = null;
   /** Defect A: after a tracking gap, no rep may start until a rest-zone frame is seen. */
   rearm = false;
+  /** FIX-10: corroboration reference values on recent resting frames, and this rep's measures with the progress they were taken at. */
+  corrRef: number[] = [];
+  corrS: { p: number; c: number }[] = [];
+  /** FIX-15: side votes with their progress (RepRule.attributeSide). */
+  sideVotes: { p: number; s: Side | null }[] = [];
   readonly side: Side;
 
   constructor(side: Side) {
@@ -386,6 +407,8 @@ class SideMachine {
   }
 
   resetRep(): void {
+    this.corrS = [];
+    this.sideVotes = [];
     this.feetS = [];
     this.samples = [];
     this.topP = -Infinity;
@@ -441,7 +464,7 @@ function qualityOf(faultIds: Iterable<string>, rules: FaultRule[], full: boolean
  */
 export class ExerciseTracker {
   readonly def: ExerciseDefinition;
-  readonly repRule: Required<RepRule> | null;
+  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide">> & Pick<RepRule, "corroborate" | "attributeSide">) | null;
   readonly holdRule: HoldRule | null;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
   private machines: SideMachine[] = [];
@@ -451,6 +474,9 @@ export class ExerciseTracker {
   private baselineStart: number | null = null;
   private baselineDone: boolean;
   private reps: RepRecord[] = [];
+  private uncertain: RepRecord[] = [];
+  /** FIX-10: corroboration reference values over the last 3 s (all frames). */
+  private corrRecent: { t: number; v: number }[] = [];
   private holds: HoldRecord[] = [];
   private faultCounts: Record<string, number> = {};
   private firstT: number | null = null;
@@ -512,7 +538,7 @@ export class ExerciseTracker {
     // The trunk check (upright or lying) looks at shoulders and hips: skipped when the exercise does not track the hips.
     this.checkStart = this.countPts.includes(23) || this.countPts.includes(24);
     this.baselineDone = !def.metric.baselineOf;
-    if (def.laterality === "alternating") {
+    if (def.laterality === "alternating" && !this.repRule?.attributeSide) {
       this.machines = [new SideMachine("left"), new SideMachine("right")];
     }
   }
@@ -525,8 +551,13 @@ export class ExerciseTracker {
   }
 
   /** For bilateral exercises viewed from the side, follow the near side each frame. */
+  /** FIX-15: one cycle detector with per-rep side attribution (RepRule.attributeSide). */
+  private get attributed(): boolean {
+    return this.def.laterality === "alternating" && !!this.repRule?.attributeSide;
+  }
+
   private sideFor(m: SideMachine, f: PoseFrame): Side {
-    if (this.def.laterality === "bilateral" && !this.opts.side) return nearSide(f);
+    if ((this.def.laterality === "bilateral" || this.attributed) && !this.opts.side) return nearSide(f);
     return m.side;
   }
 
@@ -538,6 +569,14 @@ export class ExerciseTracker {
     this.lastT = f.t;
     this.frames++;
     this.ensureMachines(f);
+
+    // FIX-10: corroboration reference from every frame (including while being placed, standing in the start position),
+    // so the first rep after placement has one too.
+    const cref = this.repRule?.corroborate?.reference(f);
+    if (cref !== null && cref !== undefined && Number.isFinite(cref)) {
+      this.corrRecent.push({ t: f.t, v: cref });
+      while (this.corrRecent.length && this.corrRecent[0]!.t < f.t - 3000) this.corrRecent.shift();
+    }
 
     // Person re-acquisition (13 Dec, from the external developer's work): identity is not established by re-acquisition, so
     // counting pauses and needs a fresh readiness confirmation: the existing re-placement (start position for
@@ -745,6 +784,17 @@ export class ExerciseTracker {
     events.push({ type: "placement", ok: false, issue });
   }
 
+  /**
+   * FIX-10: the resting reference for corroboration: the median over recent rest-zone frames, or, before three of those
+   * exist (first rep right after placement), the most upright 20% of the last 3 s (the largest reference values).
+   */
+  private corrReference(m: SideMachine): number | null {
+    if (m.corrRef.length >= 3) return medianOf(m.corrRef);
+    if (this.corrRecent.length < 5) return null;
+    const v = this.corrRecent.map((x) => x.v).sort((a, b) => a - b);
+    return v[Math.floor(v.length * 0.8)]!;
+  }
+
   private updateSecondary(m: SideMachine, f: PoseFrame, side: Side): void {
     const active = m.phase === "active" || m.holdStart !== null;
     if (!active || !this.def.secondary) return;
@@ -897,6 +947,11 @@ export class ExerciseTracker {
       if (p <= exitP) {
         m.restBuf.push({ t, v });
         while (m.restBuf.length && m.restBuf[0]!.t < t - REST_WINDOW_MS) m.restBuf.shift();
+        const c = r.corroborate?.reference(f);
+        if (c !== null && c !== undefined && Number.isFinite(c)) {
+          m.corrRef.push(c);
+          if (m.corrRef.length > 45) m.corrRef.shift();
+        }
       }
       this.stepShadow(m, f, t, enterP, exitP, events);
       if (m.rearm && p <= exitP) m.rearm = false;
@@ -912,6 +967,12 @@ export class ExerciseTracker {
     }
     if (m.phase === "active") {
       m.samples.push(this.sampleOf(m, f, t, v, p));
+      if (r.attributeSide) m.sideVotes.push({ p, s: r.attributeSide(f) });
+      const ref = this.corrReference(m);
+      if (r.corroborate && ref !== null) {
+        const c = r.corroborate.measure(f, ref);
+        if (c !== null && Number.isFinite(c)) m.corrS.push({ p, c });
+      }
       if (r.plantedFeet) {
         const ft = feetOf(f);
         if (ft) m.feetS.push({ t, ...ft });
@@ -1052,10 +1113,28 @@ export class ExerciseTracker {
       for (const id of m.faultsInRep) {
         if (m.peakFaults.has(id) || (m.faultMs.get(id) ?? 0) >= FAULT_REP_SHARE * dur) repFaults.add(id);
       }
-      const full = reachedFull && heldEnough;
+      const completed = reachedFull && heldEnough;
+      // FIX-10 / FIX-15: unless an independent observation disagrees with the metric (the movement is then not confirmed:
+      // never counted, never "do it again"), or an alternating exercise with side attribution saw no step. Judged at the
+      // top of the movement (the frames within PEAK_WINDOW of the peak), where the metric made its claim.
+      const atTop = m.corrS.filter((x) => x.p >= m.peakP - PEAK_WINDOW).map((x) => x.c);
+      const corrTop = atTop.length ? Math.max(...atTop) : null;
+      const corr = r.corroborate
+        ? { label: r.corroborate.label, value: corrTop === null ? null : Math.round(corrTop * 1000) / 1000, required: Math.round(r.corroborate.required(m.peakV) * 1000) / 1000, ok: false }
+        : undefined;
+      if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
+      const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
+      const uncertainReason: string | null = noStep
+        ? "no forward step seen (feet together at the bottom)"
+        : corr && !corr.ok
+          ? corr.value === null
+            ? `${corr.label} not measurable`
+            : `${corr.label} too small for the measured angle`
+          : null;
+      const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
-      const side = this.def.laterality === "bilateral" ? null : m.side;
+      const side = this.attributed ? votedSide(m.sideVotes, m.peakP) : this.def.laterality === "bilateral" ? null : m.side;
       const unassessed = [...m.checkSeenMs].filter(([, [seen, unseen]]) => unseen > seen).map(([id]) => id);
       const rep: RepRecord = {
         index: this.reps.length + 1,
@@ -1070,7 +1149,16 @@ export class ExerciseTracker {
         quality: qualityOf(repFaults, this.def.faults, full),
         secondary,
         unassessed,
+        ...(corr ? { corroboration: corr } : {}),
+        ...(uncertainReason !== null ? { uncertainReason } : {}),
       };
+      if (uncertainReason !== null) {
+        rep.index = this.uncertain.length + 1;
+        this.uncertain.push(rep);
+        events.push({ type: "uncertain", rep, reason: uncertainReason });
+        m.resetRep();
+        return;
+      }
       rep.analysis = this.analyse(m, rep, { reachedFull, heldEnough, feetTravel });
       this.reps.push(rep);
       if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
@@ -1374,6 +1462,7 @@ export class ExerciseTracker {
       endedAt: this.lastT,
       sides: this.machines.map((m) => m.side),
       reps: this.reps,
+      uncertain: this.uncertain,
       holds: this.holds,
       best,
       mean,

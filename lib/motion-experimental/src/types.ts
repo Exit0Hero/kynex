@@ -134,6 +134,33 @@ export interface RepRule {
    * leave the picture at the top. Default false.
    */
   trackedCycle?: boolean;
+  /**
+   * FIX-10 (the external developer's camera remediation, taken as function only): an independent observation that must
+   * agree with the metric before a rep counts. The metric alone (e.g. the pose model's 3D knee angle in a front view)
+   * can swing by tens of degrees without the body moving; the corroboration is measured in the picture. `reference` is
+   * read on resting frames (median), `measure` on every frame of the rep, judged at the top of the movement, and the
+   * rep counts only if that value reaches `required(peak)`, where `peak` is the metric's extreme value in the rep.
+   * Engineering rule, not a clinical threshold.
+   */
+  corroborate?: RepCorroboration;
+  /**
+   * FIX-15: for an alternating exercise whose cycle can be measured without knowing which leg leads (forward lunge: both
+   * knees bend), one cycle detector runs and each rep's side is attributed by this function, voted over the frames at
+   * the top of the rep. Pose-model left/right label swaps then cost at most the side label of a rep, never the rep
+   * itself. Return null when the side cannot be told on a frame.
+   */
+  attributeSide?: (f: PoseFrame) => Side | null;
+}
+
+export interface RepCorroboration {
+  /** Short name for reports and diagnostics (e.g. "hip-to-ankle shortening"). */
+  label: string;
+  /** Value on a resting frame (null = not measurable on this frame). */
+  reference: (f: PoseFrame) => number | null;
+  /** Value on a frame of the rep, given the resting reference (null = not measurable). */
+  measure: (f: PoseFrame, reference: number) => number | null;
+  /** Minimum of the rep's largest measure for the given metric peak. */
+  required: (peak: number) => number;
 }
 
 export interface HoldRule {

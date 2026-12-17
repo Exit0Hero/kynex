@@ -1,4 +1,4 @@
-import { dist2, facing, fromVertical, img, imgToCm, mid2, torso2 } from "../geometry.ts";
+import { dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2 } from "../geometry.ts";
 import { LM, otherSide } from "../landmarks.ts";
 import type { ExerciseDefinition, PoseFrame } from "../types.ts";
 import {
@@ -48,6 +48,30 @@ export const sitToStand: ExerciseDefinition = {
   calibration: "draft",
 };
 
+/**
+ * FIX-10 (the external developer's camera remediation; function only): the 3D knee angle alone counted dancing as squats
+ * (it read 103 deg while the hips barely dropped). A real squat brings the hips toward the ankles in the picture.
+ * Measured: hip-to-ankle distance (vertical, in the picture) as a fraction of the standing value. Required: 60% of what
+ * the knee angle implies even with upright shins (1 - cos(flexion / 2)), and never below 3% of leg length, far above
+ * standing-still noise (<= 0.7% measured). Development data: real squats 0.39-0.40 at the deepest point; dance 0.06;
+ * standing and whole-body bobbing <= 0.007. Engineering rule, not a clinical threshold.
+ */
+const legShortening = {
+  label: "hip-to-ankle shortening",
+  reference: (f: PoseFrame): number | null => {
+    const d = mid2(img(f, LM.leftAnkle), img(f, LM.rightAnkle)).y - mid2(img(f, LM.leftHip), img(f, LM.rightHip)).y;
+    return d > 0.02 ? d : null;
+  },
+  measure: (f: PoseFrame, standing: number): number | null => {
+    const d = mid2(img(f, LM.leftAnkle), img(f, LM.rightAnkle)).y - mid2(img(f, LM.leftHip), img(f, LM.rightHip)).y;
+    return Number.isFinite(d) && standing > 0 ? 1 - d / standing : null;
+  },
+  required: (kneeAngle: number): number => {
+    const flex = Math.max(0, Math.min(150, 180 - kneeAngle)) * (Math.PI / 180);
+    return Math.max(0.03, 0.6 * (1 - Math.cos(flex / 2)));
+  },
+};
+
 export const squat: ExerciseDefinition = {
   id: "squat",
   name: t("Squat", "स्क्वाट"),
@@ -76,7 +100,7 @@ export const squat: ExerciseDefinition = {
   // (Mendeley CC BY 4.0, CDC public domain), so without it reps stopped being counted (see RepRule).
   // No stepping rule by default (owner's decision, 7 Dec 2026): D-MR-1 attempt 2 failed SR1 and is available only through
   // the test switch (STEPPING_TEST_LIMIT, tracker.ts; CAMERA_ROADMAP.md).
-  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20, trackedCycle: true },
+  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20, trackedCycle: true, corroborate: legShortening },
   faults: [
     {
       id: "knee-valgus",
@@ -202,6 +226,21 @@ function isLeadLeg(f: PoseFrame, s: "left" | "right"): boolean {
   return a > b;
 }
 
+/** FIX-15: the smaller knee angle among legs whose hip, knee and ankle are reliably seen (null if neither is). */
+function mostBentKnee(f: PoseFrame): number | null {
+  const seen = (s: "left" | "right") => [LM[`${s}Hip`], LM[`${s}Knee`], LM[`${s}Ankle`]].every((i) => (f.image[i]?.visibility ?? 0) >= 0.5);
+  const v = (["left", "right"] as const).filter(seen).map((s) => joint(f, s, "Hip", "Knee", "Ankle")).filter((x): x is number => x !== null);
+  return v.length ? Math.min(...v) : null;
+}
+
+/** FIX-15: the leg whose ankle is ahead in the facing direction, when the feet are clearly apart (else null). */
+function leadSide(f: PoseFrame): "left" | "right" | null {
+  const dir = facing(f);
+  const l = img(f, LM.leftAnkle).x * dir, r = img(f, LM.rightAnkle).x * dir;
+  if (Math.abs(l - r) < 0.15 * torso2(f)) return null;
+  return l > r ? "left" : "right";
+}
+
 export const forwardLunge: ExerciseDefinition = {
   id: "forward-lunge",
   name: t("Forward lunge", "आगे लंज"),
@@ -219,13 +258,18 @@ export const forwardLunge: ExerciseDefinition = {
     t("Push back to standing and switch legs.", "वापस खड़े होइए और पैर बदलिए।"),
   ],
   precautions: [t("Use a support if balance is a concern.", "बैलेंस की दिक़्क़त हो तो सहारा ले लीजिए।")],
-  required: reqBoth("Hip", "Knee", "Ankle", "FootIndex"),
+  // FIX-15 (the external developer's camera remediation; function only): a side view hides the far leg (visibility often
+  // < 0.2) and the pose model swaps the leg labels. Requiring both legs paused counting for the whole session ("not
+  // visible" while inside the box), and picking the lead knee by label broke reps on every swap. Now: the near leg must be
+  // seen; the cycle is the most-bent reliably seen knee (both knees bend in a lunge, so labels do not matter), confirmed by
+  // the hips dropping toward the ankles; the leading side is attributed per rep.
+  required: req("Hip", "Knee", "Ankle"),
   metric: {
-    label: "Front knee flexion",
+    label: "Knee flexion (most bent knee)",
     unit: "deg",
-    compute: (f, s) => (isLeadLeg(f, s) ? joint(f, s, "Hip", "Knee", "Ankle") : 175),
+    compute: (f) => mostBentKnee(f),
   },
-  reps: { rest: 165, target: 100, minRepMs: 900 },
+  reps: { rest: 165, target: 100, minRepMs: 700, corroborate: legShortening, attributeSide: leadSide },
   faults: [
     {
       id: "knee-past-toes",
@@ -244,12 +288,15 @@ export const forwardLunge: ExerciseDefinition = {
   calibration: "draft",
 };
 
-function heelLiftCm(f: PoseFrame): number | null {
-  const l = img(f, LM.leftFootIndex).y - img(f, LM.leftHeel).y;
-  const r = img(f, LM.rightFootIndex).y - img(f, LM.rightHeel).y;
-  const v = imgToCm(f, (l + r) / 2);
-  return Number.isFinite(v) ? v : null;
-}
+/**
+ * FIX-12 (the external developer's camera remediation; function only): the calf raise used to count only on the heel and
+ * toe landmarks of BOTH feet. In a side view the far foot is hidden, and slippers, socks and shoes make the heel / toe
+ * points unreliable or move them with the footwear, so tracking stopped. The ankle point (above the footwear) rises with
+ * the heel: counting now uses the near ankle's rise from the standing baseline, confirmed by the knee rising with it (a
+ * shin that tips or a jittering ankle point does not count). Development calibration only; not a clinical measure.
+ */
+const ankleY = (f: PoseFrame, s: "left" | "right") => img(f, LM[`${s}Ankle`]).y;
+const kneeY = (f: PoseFrame, s: "left" | "right") => img(f, LM[`${s}Knee`]).y;
 
 export const calfRaise: ExerciseDefinition = {
   id: "calf-raise",
@@ -268,17 +315,38 @@ export const calfRaise: ExerciseDefinition = {
     t("Lower slowly.", "धीरे से नीचे आइए।"),
   ],
   precautions: [t("Keep a support nearby.", "पास में सहारा रखिए।")],
-  required: reqBoth("Knee", "Ankle", "Heel", "FootIndex"),
+  required: req("Knee", "Ankle"),
   metric: {
-    label: "Heel lift",
+    label: "Ankle rise (heel-lift proxy)",
     unit: "cm",
-    baselineOf: (f) => heelLiftCm(f),
-    compute: (f, _s, { baseline }) => {
-      const v = heelLiftCm(f);
-      return v === null ? null : v - (baseline ?? 0);
+    baselineOf: (f, s) => ankleY(f, s),
+    compute: (f, s, { baseline }) => {
+      if (baseline === null) return null;
+      const v = imgToCm(f, baseline - ankleY(f, s));
+      return Number.isFinite(v) ? v : null;
     },
   },
-  reps: { rest: 0, target: 5, holdMs: 500, minRepMs: 700 },
+  // Ankle rise of a 5-6 cm heel raise is ~3.5-4.5 cm (the foot pivots about the toe joints).
+  reps: {
+    rest: 0,
+    target: 3.5,
+    holdMs: 400,
+    minRepMs: 700,
+    corroborate: {
+      label: "knee rising with the ankle",
+      // Reference: the standing knee height in the picture; measure: how much the knee rose from it.
+      reference: (f) => {
+        const s = nearSide(f);
+        const d = ankleY(f, s) - kneeY(f, s);
+        return d > 0.02 ? kneeY(f, s) : null;
+      },
+      measure: (f, standingKneeY) => {
+        const s = nearSide(f);
+        return imgToCm(f, standingKneeY - kneeY(f, s));
+      },
+      required: (peakRise) => Math.max(1.2, 0.5 * peakRise),
+    },
+  },
   faults: [kneeBent(160)],
   dose: { sets: 1, reps: 10, restSeconds: 10 },
   calibration: "draft",
