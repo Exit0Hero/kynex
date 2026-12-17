@@ -15,8 +15,8 @@ import { failed, must, ok, useAction } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { Sheet } from "../PatientHome.tsx";
 
-/** The first video cheers made for the family (15 s each, English and Hinglish). Rajesh and Arjun come later. */
-const CHEER_VIDEOS = new Set(["sunita", "ananya", "meera"]);
+/** The video cheers made so far, speaking to the camera, in seconds. English only for now (also shown in Hindi). Arjun comes later. */
+const CHEER_SECONDS: Record<string, number> = { sunita: 15, meera: 15, ananya: 8, rajesh: 8 };
 
 /** A family person's video cheer, played in a sheet. A placeholder: the same sample clip, not a message they recorded. */
 function CheerVideo({ member, en, onClose }: { member: FamilyMember; en: boolean; onClose: () => void }) {
@@ -24,7 +24,7 @@ function CheerVideo({ member, en, onClose }: { member: FamilyMember; en: boolean
   return (
     <Sheet onClose={onClose} label={en ? `Video from ${member.name}` : `${nameLabel(member.name, en)} का वीडियो`}>
       <h3 className="pr-10">{en ? `Video from ${member.name}` : `${nameLabel(member.name, en)} का वीडियो`}</h3>
-      <video className="mt-3 w-full rounded-2xl bg-black" controls playsInline preload="metadata" poster={`/family-cheer/${key}.jpg`} src={`/family-cheer/${key}-cheer-${en ? "en" : "hi"}.mp4`} />
+      <video className="mt-3 w-full rounded-2xl bg-black" controls playsInline preload="metadata" poster={`/family-cheer/${key}.jpg`} src={`/family-cheer/${key}-cheer.mp4`} />
       <p className="nx-sub mt-2 !text-[13px]">{en ? "A sample clip for now. Video messages from your family are coming." : "अभी सिर्फ़ एक सैंपल क्लिप है। परिवार के वीडियो संदेश जल्द आ रहे हैं।"}</p>
       <button type="button" className="nx-sb mt-3" onClick={onClose}>
         {en ? "Close" : "बंद करें"}
@@ -83,7 +83,7 @@ export function KinPage({ me }: { me: Me }) {
             ))}
             <p className="nx-lbl !mt-1">{en ? "From your family" : "आपके परिवार से"}</p>
             <section className="card nx-list">
-              {kin.cheers.length === 0 && !kin.members.some((m) => m.access && CHEER_VIDEOS.has(m.name.toLowerCase())) ? (
+              {kin.cheers.length === 0 && !kin.members.some((m) => m.access && m.name.toLowerCase() in CHEER_SECONDS) ? (
                 <div className="nx-row">
                   <span className="chip">
                     <NIco name="heart" />
@@ -114,7 +114,7 @@ export function KinPage({ me }: { me: Me }) {
                 ))
               )}
               {kin.members
-                .filter((m) => m.access && CHEER_VIDEOS.has(m.name.toLowerCase()))
+                .filter((m) => m.access && m.name.toLowerCase() in CHEER_SECONDS)
                 .map((m) => (
                   <button key={`video-${m.id}`} type="button" className="nx-row" onClick={() => setVideoOf(m)}>
                     <span className="chip">
@@ -122,7 +122,7 @@ export function KinPage({ me }: { me: Me }) {
                     </span>
                     <span className="rl">
                       {en ? `Video message from ${m.name}` : `${nameLabel(m.name, en)} का वीडियो संदेश`}
-                      <small>{en ? "15 seconds · sample" : "15 सेकंड · सैंपल"}</small>
+                      <small>{en ? `${CHEER_SECONDS[m.name.toLowerCase()]} seconds · sample` : `${CHEER_SECONDS[m.name.toLowerCase()]} सेकंड · सैंपल`}</small>
                     </span>
                     <NIco name="chev" className="text-[#8a94a0]" />
                   </button>
