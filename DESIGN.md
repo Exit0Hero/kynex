@@ -65,7 +65,7 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 - **Computer:** the same four in a glass side rail, with Account at the foot. Content up to 980 px wide, two columns.
 - **Home holds only:** the recovery plan week, today's session as one picture card, Talk to your physio, Report extreme pain, and the pain level.
 
-## Kynex AI
+## Kynex
 
 - One fixed button, bottom right. **Completely still when it is not in use** (D-097). In use, each state has its own movement and colour: listening (green ring spreading), hearing you (grows with the patient's voice), understanding (a light running round it), speaking (orange glow, dots rippling), and a small word above it says the same. This runs **only there**; no second animated mark anywhere.
 - What is said appears in a dark bubble that drops from the top. While they talk it is at most two lines, so the question under it stays in view; it pulls down to show the conversation.
