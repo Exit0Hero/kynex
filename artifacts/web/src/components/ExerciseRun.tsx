@@ -193,7 +193,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const levelOkRef = useRef(levelOk);
   levelOkRef.current = levelOk;
   // Light check (advice only): too dark, or a bright window behind the person.
-  // "Pause" by voice (Kynex AI): counting and the rest timer hold until "carry on".
+  // "Pause" by voice (Kynex): counting and the rest timer hold until "carry on".
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
@@ -601,7 +601,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const finishRef = useRef(finish);
   finishRef.current = finish;
 
-  // What Kynex AI can do while the camera is up.
+  // What Kynex can do while the camera is up.
   useEffect(
     () =>
       onExerciseVoice((action) => {
@@ -823,7 +823,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </button>
         )}
         {/* The small reminder, bottom right: the exercise's picture where there is one, otherwise the moving guide. Tap for one rep full screen. */}
-        {/* Kynex AI is on the camera screen once the patient is in place and during rest, never while lining up. */}
+        {/* Kynex is on the camera screen once the patient is in place and during rest, never while lining up. */}
         {running && (ready || phase === "rest") && (
           <KynexAI
             compact
@@ -906,7 +906,7 @@ const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 t
  * tap it to watch one rep full screen again.
  */
 function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; onClose: () => void; side?: Side }) {
-  // The Kynex AI button has the bottom right corner now, so the guide starts bottom left.
+  // The Kynex button has the bottom right corner now, so the guide starts bottom left.
   const [corner, setCorner] = useState<Corner>("bl");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -1037,7 +1037,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   const video = !!getVideoExercise(def.id);
   // Once counting starts, the video carries on without its voice so the count can be heard.
   const [counting, setCounting] = useState(false);
-  // "Pause" by voice (Kynex AI) holds the rest and hold timers until "carry on".
+  // "Pause" by voice (Kynex) holds the rest and hold timers until "carry on".
   const [paused, setPaused] = useState(false);
 
   const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) =>
@@ -1124,7 +1124,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
     say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
   };
 
-  // What Kynex AI can do here (video exercises have its button on screen).
+  // What Kynex can do here (video exercises have its button on screen).
   const doneRef = useRef(done);
   doneRef.current = done;
   const restingRef = useRef(false);

@@ -6,7 +6,7 @@ import { NIco } from "./NIco.tsx";
 
 /**
  * The first screens a person sees (next look, version 3.3): the welcome, then three short pages on what they
- * get: the service, the camera, Kynex AI. Then sign-in by mobile number.
+ * get: the service, the camera, Kynex. Then sign-in by mobile number.
  */
 export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** Not given to someone already signed in: the sign-in and clinic choices are left out. */ onClinic?: () => void }) {
   const [lang] = useLang();
@@ -25,7 +25,7 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
             <span className="nx-em">{en ? "recovery" : "आराम"}</span>
             {en ? ", with your QI Spine physio." : " तक, आपके QI Spine फ़िज़ियो के साथ।"}
           </p>
-          <p className="nx-sub mt-10 max-w-[280px]">{en ? "“Hello. I am Kynex AI. I will help you through your recovery.”" : "“नमस्ते। मैं Kynex AI हूँ। ठीक होने के सफ़र में मैं आपके साथ हूँ।”"}</p>
+          <p className="nx-sub mt-10 max-w-[280px]">{en ? "“Hello. I am Kynex. I will help you through your recovery.”" : "“नमस्ते। मैं Kynex हूँ। ठीक होने के सफ़र में मैं आपके साथ हूँ।”"}</p>
         </div>
         <FlowFoot>
           <button type="button" className="nx-pb" onClick={() => setSlide(0)}>
@@ -78,7 +78,7 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
       art: <img src="/art/next/squats-on-foam-pad.jpg" alt="" className="h-[230px] w-[270px] rounded-[30px] object-cover" />,
     },
     {
-      h: en ? "Just talk to Kynex AI" : "बस Kynex AI से बात करें",
+      h: en ? "Just talk to Kynex" : "बस Kynex से बात करें",
       p: en ? "Ask for anything in your own words. It listens, waits for you to finish, and does it." : "अपने शब्दों में कुछ भी कहें। वह सुनता है, आपके पूरा करने का इंतज़ार करता है, और कर देता है।",
       art: (
         <div className="flex flex-col items-center gap-4">

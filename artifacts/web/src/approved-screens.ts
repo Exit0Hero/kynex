@@ -19,7 +19,7 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Welcome", in: { "components/next/Welcome.tsx": ["Let us begin", "Coming from a QI Spine clinic?"], "pages/SignIn.tsx": ["<WelcomeIntro"] } },
   { screen: "What you get: your physio", in: { "components/next/Welcome.tsx": ["Your own physio, with you every day"] } },
   { screen: "What you get: the camera", in: { "components/next/Welcome.tsx": ["The camera counts and corrects"] } },
-  { screen: "What you get: Kynex AI", in: { "components/next/Welcome.tsx": ["Just talk to Kynex AI"] } },
+  { screen: "What you get: Kynex", in: { "components/next/Welcome.tsx": ["Just talk to Kynex"] } },
   { screen: "Start-up again after a restart (test app)", in: { "App.tsx": ["introDue()", "<WelcomeIntro"], "pages/onboarding/WelcomeBack.tsx": ["replayIntro(true)"] } },
 
   // Sign-up questions
@@ -56,7 +56,7 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Progress", in: { "App.tsx": ["<ProgressPage"], "pages/patient/V2Screens.tsx": ["Pain before each session", "Recovery body", "Session reports"] } },
   { screen: "Care, with Learn inside", in: { "App.tsx": ["<CarePage"], "pages/patient/V2Screens.tsx": ["Report a symptom", "Urgent help", "How Kynex works"] } },
   { screen: "Kin", in: { "App.tsx": ["<KinPage"], "pages/patient/V2Screens.tsx": ["Your family, with you in your recovery", "Add a family member"] } },
-  { screen: "Account", in: { "App.tsx": ["<AccountPage"], "pages/patient/V2Screens.tsx": ["Larger text", "Kynex AI greets me", "Privacy and consent", "My answers"] } },
+  { screen: "Account", in: { "App.tsx": ["<AccountPage"], "pages/patient/V2Screens.tsx": ["Larger text", "Kynex greets me", "Privacy and consent", "My answers"] } },
 ];
 
 /** Drawn in the approved design and not in the app yet, so that nobody takes them as done. */

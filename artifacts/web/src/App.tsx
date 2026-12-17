@@ -89,7 +89,7 @@ function Screens() {
   const user = me.data.data;
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
-  // Kynex AI sits above every patient page, so its microphone stays on while the patient moves around.
+  // Kynex sits above every patient page, so its microphone stays on while the patient moves around.
   const withVoice = (page: ReactNode) => (patient ? <AssistantProvider me={user}>{page}</AssistantProvider> : <>{page}</>);
   // Signup steps for patients: consent, then the profile, then their home page.
   if (patient && !user.onboarding.consented && introDue()) {

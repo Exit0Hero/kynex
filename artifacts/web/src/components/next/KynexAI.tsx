@@ -68,7 +68,7 @@ const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
 ];
 
 /**
- * Kynex AI: one fixed button, bottom right. Tapping it gives a short sound, turns the microphone on and
+ * Kynex: one fixed button, bottom right. Tapping it gives a short sound, turns the microphone on and
  * drops a dark bubble from the top that shows what is said. After an answer the bubble goes and the button
  * keeps listening until it is tapped again, "X" is pressed, or the patient says "stop listening".
  *
@@ -233,7 +233,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
 
   return (
     <div data-kynex-ai>
-      <button ref={orb} type="button" className="nx-orb" aria-label={on ? (en ? "Kynex AI, listening. Tap to close." : "Kynex AI सुन रहा है। बंद करने के लिए टैप करें।") : "Kynex AI"} aria-expanded={bubble} onClick={press}>
+      <button ref={orb} type="button" className="nx-orb" aria-label={on ? (en ? "Kynex, listening. Tap to close." : "Kynex सुन रहा है। बंद करने के लिए टैप करें।") : "Kynex"} aria-expanded={bubble} onClick={press}>
         <VoiceMark mood={mood} className="size-full" />
         {problem && (
           <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-[#d64545] text-white">
@@ -258,7 +258,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
         <div
           className={`nx-vb is-${mood} ${brief ? "brief" : ""}`}
           role="dialog"
-          aria-label="Kynex AI"
+          aria-label="Kynex"
           onClick={(e) => {
             // A tap on it while it talks: "let me answer now".
             if (ai.state === "speaking" && !(e.target as HTMLElement).closest("button")) ai.hush();
@@ -266,7 +266,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
         >
           <div className="nx-vbl">
             <span>
-              <b>Kynex AI</b>
+              <b>Kynex</b>
               {label && ` · ${label}`}
             </span>
             <button type="button" aria-label={en ? "Close" : "बंद करें"} onClick={close}>
@@ -314,7 +314,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
               {!ai.available && !showing && <p className="nx-vbs">{en ? "Voice is on for test accounts only for now." : "आवाज़ अभी सिर्फ़ टेस्ट खातों पर है।"}</p>}
               {expanded && (
                 <div className="nx-vlog">
-                  {ai.log.length === 0 && <p>{en ? "What you and Kynex AI say is kept here." : "आप और Kynex AI जो कहते हैं, वह यहाँ रहेगा।"}</p>}
+                  {ai.log.length === 0 && <p>{en ? "What you and Kynex say is kept here." : "आप और Kynex जो कहते हैं, वह यहाँ रहेगा।"}</p>}
                   {ai.log.map((x, i) => (
                     <p key={i} className={x.who === "you" ? "u" : ""}>{x.text}</p>
                   ))}

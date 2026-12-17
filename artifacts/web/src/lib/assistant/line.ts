@@ -1,7 +1,7 @@
 import type { LiveServerMessage, Session } from "@google/genai";
 
 /**
- * Kynex AI's live line to the voice service (the same service and voice, Fola, as "Talk to Kynex").
+ * Kynex's live line to the voice service (the same service and voice, Fola, as "Talk to Kynex").
  * The service listens and speaks; everything it does in the app goes through the tools below, and the app
  * decides what each one is allowed to do (see screen.ts).
  */
@@ -23,7 +23,7 @@ function instructions(lang: Lang, name: string): string {
       ? "Speak natural, everyday spoken Hindi with an Indian accent. If the patient uses English or mixes the two, understand them and reply in the language they are using."
       : "Speak warm, natural Indian English. If the patient uses Hindi or mixes the two, understand them and reply in the language they are using.";
   return [
-    "You are Kynex AI, the voice helper inside QI Spine's rehabilitation app. You are an AI assistant and you say so if asked.",
+    "You are Kynex, the voice helper inside QI Spine's rehabilitation app. You are an AI assistant and you say so if asked.",
     speak,
     `The patient's first name is ${name}.`,
     "Tone: calm, kind, unhurried. One or two short sentences, then listen. Do not open replies with 'Got it', 'Noted', 'Sure' or 'Okay'.",

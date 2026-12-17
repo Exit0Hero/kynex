@@ -15,7 +15,7 @@ import { HOME_PICTURE } from "../lib/pictures.ts";
 import { greetOn } from "../lib/prefs.ts";
 import { doneSessions, painSeries } from "../lib/progress.ts";
 
-/** Set when a session has just been finished, so Home's Kynex AI offers a booking once (see SessionPlayer). */
+/** Set when a session has just been finished, so Home's Kynex offers a booking once (see SessionPlayer). */
 export const JUST_FINISHED_KEY = "kynex-just-finished";
 
 /**
@@ -40,7 +40,7 @@ export function PatientHome({ me }: { me: Me }) {
   const minutes = sessionMinutes(todayItems);
   const doneToday = !!t && t.timesPerDay > 0 && t.sessionsDoneToday >= t.timesPerDay && !t.inProgress;
 
-  // Kynex AI speaks first on Home: a greeting once a day, and after a session an offer to book the physio.
+  // Kynex speaks first on Home: a greeting once a day, and after a session an offer to book the physio.
   const [justFinished] = useState(() => {
     try {
       return !!sessionStorage.getItem(JUST_FINISHED_KEY);
@@ -75,7 +75,7 @@ export function PatientHome({ me }: { me: Me }) {
         ],
       };
 
-  // One thing at a time: while the "build your plan" prompt is up, Kynex AI does not also speak.
+  // One thing at a time: while the "build your plan" prompt is up, Kynex does not also speak.
   const planPrompt = me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden;
 
   return (

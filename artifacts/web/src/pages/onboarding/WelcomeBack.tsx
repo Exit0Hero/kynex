@@ -37,7 +37,7 @@ function answered(): void {
 
 /**
  * Test app (D-094): someone who has already done the assessment signs in again. Go to Home with everything
- * saved, or wipe it all and start the assessment again. Touch only: Kynex AI is not on this page.
+ * saved, or wipe it all and start the assessment again. Touch only: Kynex is not on this page.
  */
 export function WelcomeBack({ me, onHome }: { me: Me; onHome: () => void }) {
   const [lang] = useLang();

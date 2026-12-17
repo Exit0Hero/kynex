@@ -307,7 +307,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
           <span className="text-[#f48020]">
             <NIco name="wave" />
           </span>
-          {ai.state === "off" ? (en ? "Or tap the button below and say it." : "या नीचे का बटन दबाकर बोलिए।") : en ? "Or just say it. Kynex AI is listening." : "या बस बोलिए। Kynex AI सुन रहा है।"}
+          {ai.state === "off" ? (en ? "Or tap the button below and say it." : "या नीचे का बटन दबाकर बोलिए।") : en ? "Or just say it. Kynex is listening." : "या बस बोलिए। Kynex सुन रहा है।"}
         </p>
       )}
       {message && (
@@ -372,7 +372,7 @@ function show(value: unknown, en: boolean, scale?: RulerKind): string {
   return String(value);
 }
 
-/** "Your age, height and weight": touch only, so Kynex AI is not on this screen (D-083). */
+/** "Your age, height and weight": touch only, so Kynex is not on this screen (D-083). */
 function BodyPage({
   bar,
   questions,
@@ -500,7 +500,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
       <h1 className="nx-q mt-4">{en ? "You have already tried. That takes effort." : "आप पहले कोशिश कर चुके हैं। इसमें हिम्मत लगती है।"}</h1>
       <p className="nx-sub mt-1.5 max-w-[310px]">{en ? "Many people come to QI Spine after seeing someone else. Please do not lose heart. This time you are not doing it alone." : "बहुत लोग कहीं और दिखाने के बाद QI Spine आते हैं। हिम्मत मत हारिए। इस बार आप अकेले नहीं हैं।"}</p>
       <div className="nx-g nx-cmp yes w-full">
-        {list(en ? ["Your physio looks at every session", "Kynex AI is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex AI यहाँ है", "छोटे कदम, हर दिन"], "check")}
+        {list(en ? ["Your physio looks at every session", "Kynex is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex यहाँ है", "छोटे कदम, हर दिन"], "check")}
       </div>
     </div>
   );
@@ -543,7 +543,7 @@ function Reminders({ en, name, onBack, onChoose }: { en: boolean; name: string; 
 }
 
 function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady: () => void }) {
-  const steps = en ? ["Saving your answers", "Sending them to your physio", "Setting up your home page", "Getting Kynex AI ready"] : ["आपके जवाब सेव कर रहे हैं", "फ़िज़ियो को भेज रहे हैं", "आपका होम पेज बना रहे हैं", "Kynex AI तैयार हो रहा है"];
+  const steps = en ? ["Saving your answers", "Sending them to your physio", "Setting up your home page", "Getting Kynex ready"] : ["आपके जवाब सेव कर रहे हैं", "फ़िज़ियो को भेज रहे हैं", "आपका होम पेज बना रहे हैं", "Kynex तैयार हो रहा है"];
   const [n, setN] = useState(0);
   useEffect(() => {
     if (n >= steps.length) {
@@ -582,7 +582,7 @@ function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void
   const rows = [
     { icon: "user", t: en ? "Your own physio" : "आपके अपने फ़िज़ियो", d: en ? "Sets your plan and changes it as you improve" : "योजना बनाते और सुधार के साथ बदलते हैं" },
     { icon: "cam", t: en ? "Camera-guided sessions" : "कैमरे के साथ सेशन", d: en ? "Counts and corrects, on your phone" : "आपके फ़ोन पर गिनती और सुधार" },
-    { icon: "wave", t: "Kynex AI", d: en ? "Talk to it. It runs the app for you" : "बोलिए, वह ऐप चलाता है" },
+    { icon: "wave", t: "Kynex", d: en ? "Talk to it. It runs the app for you" : "बोलिए, वह ऐप चलाता है" },
     { icon: "users", t: en ? "Family with you" : "परिवार साथ", d: en ? "They see only what you allow" : "वे वही देखते हैं जो आप चाहें" },
   ] as const;
   return (

@@ -17,7 +17,7 @@ function write(key: string, value: string): void {
   }
 }
 
-/** Kynex AI greets the patient on Home once a day, unless switched off. */
+/** Kynex greets the patient on Home once a day, unless switched off. */
 export const greetOn = () => read(GREET) !== "off";
 export const setGreet = (on: boolean) => write(GREET, on ? "on" : "off");
 

@@ -11,7 +11,7 @@ import { videoTalking } from "../../lib/media.ts";
 import { isSpeaking, stopSpeaking } from "../../lib/voice.ts";
 
 /**
- * Kynex AI's voice, kept above every page so the microphone stays on while the patient moves around
+ * Kynex's voice, kept above every page so the microphone stays on while the patient moves around
  * (project head, 11 Dec 2026, D-084: voice does everything, including exercises; the microphone stays on
  * until the patient closes it). Voice is for test accounts only until Legal clears patient speech going
  * to an AI service.
@@ -243,7 +243,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           if (!text) return { done: false, error: "There is nothing to note yet." };
           // Anything sent by voice needs a yes: a misheard word must not reach the physio as the patient's own.
           askYes(en ? "Shall I tell your physio this?" : "क्या मैं यह आपके फ़िज़ियो को बता दूँ?", `“${text}”${pain === null ? "" : en ? ` Pain ${pain} of 10.` : ` दर्द ${pain} / 10।`}`, async () => {
-            await must(reportSymptom({ pain, text: `Told Kynex AI: ${text}`, sessionId: null }));
+            await must(reportSymptom({ pain, text: `Told Kynex: ${text}`, sessionId: null }));
             return en ? "Your physio will see this" : "आपके फ़िज़ियो यह देखेंगे";
           });
           return { needs_yes: true, question: "Shall I tell your physio this?" };
@@ -253,7 +253,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             en ? "Shall I send this alert to your physio now?" : "क्या मैं यह अलर्ट अभी आपके फ़िज़ियो को भेज दूँ?",
             en ? `"${name} is reporting extreme pain." Your physio and the care team see it at once.` : `"${name} बहुत तेज़ दर्द बता रहे हैं।"`,
             async () => {
-              await must(reportSymptom({ pain: 10, text: "Extreme pain reported by voice (Kynex AI).", sessionId: null }));
+              await must(reportSymptom({ pain: 10, text: "Extreme pain reported by voice (Kynex).", sessionId: null }));
               return en ? "Sent to your physio" : "आपके फ़िज़ियो को भेज दिया";
             },
           );

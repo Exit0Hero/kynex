@@ -1,7 +1,7 @@
 /**
- * What Kynex AI can see and touch: the page the patient is looking at.
+ * What Kynex can see and touch: the page the patient is looking at.
  *
- * Voice does what a finger does. Kynex AI reads the visible words, the buttons and the sliders, and presses
+ * Voice does what a finger does. Kynex reads the visible words, the buttons and the sliders, and presses
  * them for the patient. So every screen works by voice without being wired one by one, and nothing can be
  * done by voice that the screen itself does not offer.
  *

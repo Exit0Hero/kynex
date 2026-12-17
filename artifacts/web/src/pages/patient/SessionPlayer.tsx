@@ -604,7 +604,7 @@ function StartScreen({
           </div>
         ))}
       </div>
-      {/* Kept clear of the Kynex AI button on a phone. */}
+      {/* Kept clear of the Kynex button on a phone. */}
       <div className="mt-3.5 w-full pr-[76px] lg:mx-auto lg:max-w-[420px] lg:pr-0">
         <ErrorText>{error}</ErrorText>
         <button type="button" disabled={!ready || busy} onClick={() => (flags?.length ? setConfirm(true) : onStart(pain ?? 0, []))} className="nx-pb">
@@ -629,7 +629,7 @@ function StartScreen({
               </button>
             ))}
           </div>
-          {/* Keeps the last row clear of the Kynex AI button. */}
+          {/* Keeps the last row clear of the Kynex button. */}
           <div className="h-20 shrink-0 lg:h-4" />
         </>
       )}
@@ -852,7 +852,7 @@ function After({
 
 /* ------------------------------------------------------------------ the frame of the session's light screens */
 
-/** A light, full-height screen of the session flow, with the Kynex AI button. `slim` keeps it narrow on a computer. */
+/** A light, full-height screen of the session flow, with the Kynex button. `slim` keeps it narrow on a computer. */
 function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNode; slim?: boolean }) {
   return (
     <main className="min-h-dvh">
@@ -880,7 +880,7 @@ function RoundLink({ label, icon, onClick, disabled }: { label: string; icon: "b
   );
 }
 
-/** The bottom of a flow screen: the main button, kept clear of the Kynex AI button on a phone. */
+/** The bottom of a flow screen: the main button, kept clear of the Kynex button on a phone. */
 function Foot({ children }: { children: ReactNode }) {
   return <div className="mt-auto flex w-full flex-col pr-[76px] pt-[18px] lg:max-w-[420px] lg:self-center lg:pr-0">{children}</div>;
 }

@@ -658,7 +658,7 @@ html[data-look="next"] .screen-dark {
 .nx-num { font-size: 46px; font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
 .nx-num small { font-size: 16px; font-weight: 400; color: var(--color-ink-soft); letter-spacing: 0; margin-left: 6px; }
 
-/* Phone: the bottom bar. The selected tab shows its name. Room is left on the right for the Kynex AI button. */
+/* Phone: the bottom bar. The selected tab shows its name. Room is left on the right for the Kynex button. */
 .nx-tabs { position: fixed; z-index: 20; left: 12px; right: 84px; bottom: max(12px, env(safe-area-inset-bottom)); }
 .nx-tabpill { background: rgb(255 255 255 / 0.8); display: flex; align-items: center; justify-content: space-between; border-radius: 999px; padding: 6px; }
 .nx-tab { position: relative; height: 50px; min-width: 48px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--color-ink-soft); }
@@ -680,7 +680,7 @@ html[data-look="next"] .screen-dark {
   .nx-side { display: flex; }
 }
 
-/* Kynex AI: one fixed button, bottom right. Its bubble drops from the top of the screen. */
+/* Kynex: one fixed button, bottom right. Its bubble drops from the top of the screen. */
 .nx-orb { position: fixed; z-index: 40; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: 62px; height: 62px; }
 @media (min-width: 1024px) { .nx-orb { right: 28px; bottom: 28px; width: 68px; height: 68px; } }
 .nx-vb { position: fixed; z-index: 45; left: 10px; right: 10px; top: max(10px, env(safe-area-inset-top)); padding: 14px 18px 24px; border-radius: 30px; color: #fff; background: linear-gradient(160deg, #335583, #1c2e49 72%); border: 1px solid rgb(255 255 255 / 0.22); box-shadow: 0 26px 54px -18px rgb(16 28 48 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.2); overflow: hidden; animation: nx-drop 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.12); }
@@ -707,7 +707,7 @@ html[data-look="next"] .screen-dark {
 .nx-vb.is-listening::after, .nx-vb.is-hearing::after { background: linear-gradient(90deg, #35b58a, #a8e6cf 45%, #35b58a); }
 .nx-vb.is-thinking::after { background: linear-gradient(90deg, #9fc2ff, #fff 45%, #9fc2ff); animation-duration: 0.9s; }
 
-/* Kynex AI's other notes: what it is doing while the bubble is away, and the camera screen's line. */
+/* Kynex's other notes: what it is doing while the bubble is away, and the camera screen's line. */
 .nx-note.is-listening, .nx-note.is-hearing { background: #1f7d5d; }
 .nx-note.is-speaking { background: #b3540d; }
 .nx-note { position: fixed; z-index: 40; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px); padding: 8px 14px; border-radius: 999px; background: #1c2e46; color: #fff; font-size: 13.5px; box-shadow: 0 10px 22px -8px rgb(16 28 48 / 0.6); animation: nx-in 0.3s ease; }
@@ -889,7 +889,7 @@ input.nx-heat::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%;
 .nx-bub b { position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%; background: #ffb347; transition: transform 0.12s linear; }
 .nx-bub.ok { border-color: #c9ffe0; }
 .nx-bub.ok b { background: #fff; }
-/* Going wrong: a small card at the bottom left, clear of the Kynex AI button. */
+/* Going wrong: a small card at the bottom left, clear of the Kynex button. */
 .nx-wrong { position: absolute; z-index: 4; left: 14px; right: 88px; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 22px; background: rgb(14 22 34 / 0.92); color: #fff; box-shadow: 0 12px 30px rgb(0 0 0 / 0.45); }
 .nx-wrong img { width: 68px; height: 80px; flex: none; border-radius: 14px; object-fit: cover; }
 .nx-wrong p { flex: 1; min-width: 0; line-height: 1.25; }
@@ -984,5 +984,5 @@ button.nx-cnt { cursor: pointer; }
 .nx-cols > * { min-width: 0; }
 @media (min-width: 1024px) { .nx-cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; } .nx-cols > div > .nx-lbl:first-child { margin-top: 0; } }
 html[data-text="large"] .nx-page, html[data-text="large"] .nx-sheet, html[data-text="large"] .nx-vb { zoom: 1.12; }
-/* The block Kynex AI is reading aloud. */
+/* The block Kynex is reading aloud. */
 .nx-reading { outline: 3px solid rgb(244 128 32 / 0.65); outline-offset: 2px; }
