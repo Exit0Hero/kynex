@@ -18,7 +18,7 @@ export function keyPoints(def: ExerciseDefinition, lang: Lang, holdSeconds?: num
       : def.position === "seated"
         ? lang === "en"
           ? "Sit where the camera sees you from head to knees. Counting starts when the edge of the screen turns green."
-          : "ऐसे बैठिए कि आप कैमरे में सिर से घुटनों तक दिखें। स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।"
+          : "ऐसे बैठिए कि आप कैमरे में सिर से घुटने तक दिखें। स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।"
         : lang === "en"
           ? "Stand where the camera sees all of you, head to feet. Counting starts when the edge of the screen turns green."
           : "ऐसे खड़े होइए कि आप कैमरे में पूरे दिखें, सिर से पैर तक। स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।",

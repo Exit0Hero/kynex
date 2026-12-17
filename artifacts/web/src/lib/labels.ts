@@ -8,7 +8,7 @@ export const POSITION_LABELS: Labels = {
   seated: { en: "Sitting", hi: "बैठकर" },
   supine: { en: "Lying on back", hi: "पीठ के बल लेटकर" },
   prone: { en: "Lying on front", hi: "पेट के बल लेटकर" },
-  quadruped: { en: "On hands and knees", hi: "हाथों और घुटनों पर" },
+  quadruped: { en: "On hands and knees", hi: "हाथ और घुटने पर" },
   "side-lying": { en: "Lying on side", hi: "करवट लेकर" },
 };
 

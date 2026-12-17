@@ -55,7 +55,7 @@ const MOUNT: Record<Mount, L> = {
 const REGIONS: Record<Placement["regions"], L> = {
   "head-to-feet": { en: "Head to feet in view", hi: "सिर से पैर तक दिखें" },
   "head-to-hips": { en: "Head to hips in view", hi: "सिर से कमर तक दिखें" },
-  "head-to-knees": { en: "Head to knees in view", hi: "सिर से घुटनों तक दिखें" },
+  "head-to-knees": { en: "Head to knees in view", hi: "सिर से घुटने तक दिखें" },
 };
 
 /** Short lines for the setup cards (one line each; details are behind "More"). */
