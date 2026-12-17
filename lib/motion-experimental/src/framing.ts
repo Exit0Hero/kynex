@@ -117,16 +117,16 @@ export function framingText(issue: FramingIssue): LocalisedText {
   const hi = bodyPartNames(issue.missing, "hi") || "शरीर";
   const has = (e: Edge) => issue.edges.includes(e);
   if ((has("top") && has("bottom")) || (has("left") && has("right")))
-    return t("You're too close for me to see all of you. Step back a little.", "आप फ़ोन के बहुत पास हैं, पूरे नहीं दिख रहे। थोड़ा पीछे जाइए।");
+    return t("You're a little close to the phone, so I can't see all of you. Could you step back?", "आप फ़ोन के थोड़ा पास हैं, इसलिए आप पूरे नहीं दिख रहे। क्या आप थोड़ा पीछे आ सकते हैं?");
   if (has("bottom"))
-    return t(`I can't see your ${en}. Step back, or put the phone a little lower.`, hi === "सिर" ? "मुझे आपका सिर नहीं दिख रहा। थोड़ा पीछे जाइए, या फ़ोन थोड़ा नीचे रखिए।" : `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए, या फ़ोन थोड़ा नीचे रखिए।`);
+    return t(`I can't quite see your ${en}. Could you step back, or put the phone a little lower?`, hi === "सिर" ? "मुझे आपका सिर ठीक से नहीं दिख रहा। क्या आप थोड़ा पीछे आ सकते हैं, या फ़ोन थोड़ा नीचे रख सकते हैं?" : `मुझे आपके ${hi} ठीक से नहीं दिख रहे। क्या आप थोड़ा पीछे आ सकते हैं, या फ़ोन थोड़ा नीचे रख सकते हैं?`);
   if (has("top"))
-    return t(`Your ${en} are cut off at the top. Step back, or put the phone a little higher.`, hi === "सिर" ? "आपका सिर ऊपर से कट रहा है। थोड़ा पीछे जाइए, या फ़ोन थोड़ा ऊँचा रखिए।" : `आपके ${hi} ऊपर से कट रहे हैं। थोड़ा पीछे जाइए, या फ़ोन थोड़ा ऊँचा रखिए।`);
+    return t(`Your ${en} are cut off at the top. Could you step back, or put the phone a little higher?`, hi === "सिर" ? "आपका सिर ऊपर से कट रहा है। क्या आप थोड़ा पीछे आ सकते हैं, या फ़ोन थोड़ा ऊँचा रख सकते हैं?" : `आपके ${hi} ऊपर से कट रहे हैं। क्या आप थोड़ा पीछे आ सकते हैं, या फ़ोन थोड़ा ऊँचा रख सकते हैं?`);
   if (issue.view === "front")
     return has("left")
-      ? t("Move a little to your left.", "थोड़ा अपनी लेफ़्ट तरफ़ जाइए।")
-      : t("Move a little to your right.", "थोड़ा अपनी राइट तरफ़ जाइए।");
-  return t("Move into the middle of the picture.", "तस्वीर के बीच में आइए।");
+      ? t("A little to your left, please.", "थोड़ा अपनी लेफ़्ट तरफ़ आ जाइए।")
+      : t("A little to your right, please.", "थोड़ा अपनी राइट तरफ़ आ जाइए।");
+  return t("Could you move to the middle of the picture?", "क्या आप तस्वीर के बीच में आ सकते हैं?");
 }
 
 /**

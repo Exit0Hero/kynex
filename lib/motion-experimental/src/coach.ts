@@ -193,16 +193,17 @@ export class VoiceCoach {
           // The number is said at once (see takeCount); a correction, if the rep had a problem, follows it.
           this.count = n;
           const fix = cueOf(e.rep.faults);
-          if (fix) this.offer("count", fix, now, true);
+          // A rep that counts, with one small tip after it (gentle wording; the lead-in and each tip are Fola clips).
+          if (fix) this.offer("count", t(`That one counts. One small tip: ${fix.en}`, `यह गिना गया। एक छोटी सी बात: ${fix.hi}`), now, true);
           break;
         }
         case "partial": {
-          // Doesn't count: say why, and ask for it again.
-          const why =
+          // Not counted: said kindly (17-18 Dec 2026 gentle wording; Fola clips gentle.stay_up and gentle.nearly_there).
+          // Form is a note on a rep that counts, never a reason a rep did not, so no fault tip is said here.
+          const line =
             e.cue === HOLD_CUE
-              ? t("Hold the top a little longer", "ऊपर थोड़ा और रुकिए")
-              : (cueOf(e.rep.faults) ?? t("Go a little further", "थोड़ा और आगे जाइए"));
-          const line = t(`Not complete. ${why.en}, and do that one again.`, `पूरा नहीं हुआ। ${why.hi}, और वह फिर से कीजिए।`);
+              ? t("Stay up there for a moment, you're doing well.", "ऊपर एक पल रुकिए, आप अच्छा कर रहे हैं।")
+              : t("Nearly there. A little further, if it feels comfortable.", "बस थोड़ा सा और। आराम से जितना हो सके, थोड़ा और आगे जाइए।");
           // The same reason again soon after: the "redo" sound is enough, don't repeat the sentence.
           if (now - (this.lastSaid.get(line.en) ?? -Infinity) < this.o.sameTipGapMs) break;
           this.offer("count", line, now, true);
@@ -214,15 +215,15 @@ export class VoiceCoach {
         case "placement":
           if (e.ok) {
             this.framingRestored("placement");
-            this.offer("milestone", t("Good, you're in place. Begin.", "ठीक है, आप सही जगह पर हैं। शुरू कीजिए।"), now);
-          } else this.framing(e.issue ? framingText(e.issue) : t("Get into position.", "अपनी पोज़िशन में आइए।"), now, "placement");
+            this.offer("milestone", t("That's perfect. Begin whenever you're ready.", "बहुत बढ़िया। जब आप तैयार हों, शुरू कीजिए।"), now);
+          } else this.framing(e.issue ? framingText(e.issue) : t("Let's get you back into place, take your time.", "चलिए, आराम से अपनी पोज़िशन में आ जाइए।"), now, "placement");
           break;
         case "framing":
           // The reason changed while waiting to be placed (fix 2.2): say the new one.
           this.framing(framingText(e.issue), now, "placement");
           break;
         case "baseline-retry":
-          this.offer("setup", t("Hold still in the starting position.", "शुरू वाली पोज़िशन में हिलिए मत।"), now);
+          this.offer("setup", t("Stay just as you are for a moment, please.", "एक पल ऐसे ही रुकिए, हिलिए मत।"), now);
           break;
         case "visibility":
           if (!e.ok) {
@@ -230,8 +231,8 @@ export class VoiceCoach {
             const hi = bodyPartNames(e.missing, "hi");
             this.framing(
               en
-                ? t(`I can't see your ${en}. Step back a little.`, hi === "सिर" ? "मुझे आपका सिर नहीं दिख रहा। थोड़ा पीछे जाइए।" : `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए।`)
-                : t("I can't see you fully. Step back a little.", "आप पूरे नहीं दिख रहे। थोड़ा पीछे जाइए।"),
+                ? t(`I can't quite see your ${en}. Could you step back a little?`, hi === "सिर" ? "मुझे आपका सिर ठीक से नहीं दिख रहा। क्या आप थोड़ा पीछे आ सकते हैं?" : `मुझे आपके ${hi} ठीक से नहीं दिख रहे। क्या आप थोड़ा पीछे आ सकते हैं?`)
+                : t("I can't see all of you yet. Could you move back a little?", "आप अभी पूरे नहीं दिख रहे। क्या थोड़ा पीछे आ सकते हैं?"),
               now,
               "visibility",
             );
@@ -242,8 +243,8 @@ export class VoiceCoach {
             this.offer(
               "setup",
               e.want === "side"
-                ? t("Please turn side-on to the camera.", "कैमरे की तरफ़ साइड से खड़े होइए।")
-                : t("Please face the camera.", "कैमरे की तरफ़ मुँह कीजिए।"),
+                ? t("Could you turn a little sideways to the camera?", "क्या आप थोड़ा साइड में घूम सकते हैं?")
+                : t("Could you face the camera, please?", "क्या आप कैमरे की तरफ़ मुँह कर सकते हैं?"),
               now,
             );
           }

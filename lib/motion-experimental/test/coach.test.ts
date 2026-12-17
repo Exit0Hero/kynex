@@ -53,28 +53,28 @@ test("a tip that waited too long is dropped", () => {
 test("setup reminders repeat at most every 10 seconds", () => {
   const c = new VoiceCoach();
   c.hear([{ type: "view", ok: false, want: "side" }], 0, () => 0);
-  assert.match(c.take(0, false)!.text.en, /side-on/);
+  assert.match(c.take(0, false)!.text.en, /sideways/);
   c.hear([{ type: "view", ok: false, want: "side" }], 2000, () => 0);
   assert.equal(c.take(2000, false), null);
   c.hear([{ type: "view", ok: false, want: "side" }], 6500, () => 0);
   assert.equal(c.take(6500, false), null);
   c.hear([{ type: "view", ok: false, want: "side" }], 10500, () => 0);
-  assert.match(c.take(10500, false)!.text.en, /side-on/);
+  assert.match(c.take(10500, false)!.text.en, /sideways/);
 });
 
 test("a start reading that had to be taken again asks the person to hold still", () => {
   const c = new VoiceCoach();
   c.hear([{ type: "baseline-retry" }], 0, () => 0);
-  assert.equal(c.take(0, false)?.text.en, "Hold still in the starting position.");
+  assert.equal(c.take(0, false)?.text.en, "Stay just as you are for a moment, please.");
 });
 
 test("a rep that isn't complete doesn't count: the coach says why and asks for it again", () => {
   const c = new VoiceCoach();
   const rep = { faults: [] as string[] } as RepRecord;
   c.hear([{ type: "partial", rep, cue: PARTIAL_CUE }], 0, () => 0);
-  assert.equal(c.take(0, false)?.text.en, "Not complete. Go a little further, and do that one again.");
+  assert.equal(c.take(0, false)?.text.en, "Nearly there. A little further, if it feels comfortable.");
   c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 3000, () => 0);
-  assert.equal(c.take(3000, false)?.text.en, "Not complete. Hold the top a little longer, and do that one again.");
+  assert.equal(c.take(3000, false)?.text.en, "Stay up there for a moment, you're doing well.");
 });
 
 test("a number is never announced twice (alternating sides)", () => {
@@ -98,7 +98,7 @@ test("nothing is spoken during a rep; one correction after a rep that had a prob
   c.hear([{ type: "rep", rep: { faults: ["elbow-bent"] } as RepRecord }], 1500, () => 3, [elbow]);
   assert.equal(c.takeCount(), 3);
   assert.equal(c.take(1500, true), null, "the correction waits for the number to finish");
-  assert.equal(c.take(1900, false)?.text.en, "Keep your elbow straight");
+  assert.equal(c.take(1900, false)?.text.en, "That one counts. One small tip: Keep your elbow straight");
   assert.equal(VoiceCoach.soundFor({ type: "fault", side: "left", fault: elbow }), "form");
 });
 
@@ -106,13 +106,13 @@ test("the same 'not complete' reason is said once, not after every rep", () => {
   const c = new VoiceCoach();
   const rep = { faults: [] as string[] } as RepRecord;
   c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 0, () => 0);
-  assert.match(c.take(0, false)!.text.en, /Hold the top/);
+  assert.match(c.take(0, false)!.text.en, /Stay up there/);
   c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 6000, () => 0);
   assert.equal(c.take(6000, false), null, "repeat within 20 s is not spoken");
   c.hear([{ type: "partial", rep, cue: PARTIAL_CUE }], 9000, () => 0);
   assert.match(c.take(9000, false)!.text.en, /further/, "a different reason is still said");
   c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 25000, () => 0);
-  assert.match(c.take(25000, false)!.text.en, /Hold the top/, "said again after 20 s");
+  assert.match(c.take(25000, false)!.text.en, /Stay up there/, "said again after 20 s");
 });
 
 test("a rep number that could not be said in time is dropped", () => {
@@ -141,8 +141,8 @@ test("D-FB-1: losing placement clears a waiting technique line and says the spec
   c.hear([{ type: "partial", rep: { faults: ["trunk-side-lean"] } as RepRecord, cue: PARTIAL_CUE }], 0, () => 0, [lean]);
   c.hear([{ type: "placement", ok: false, issue: feetOut }], 300, () => 0);
   const said = c.take(400, false)!.text.en;
-  assert.match(said, /can't see your feet/);
-  assert.doesNotMatch(said, /Not complete|Step back into the box|Get into position/);
+  assert.match(said, /can't quite see your feet/);
+  assert.doesNotMatch(said, /Nearly there|Step back into the box|back into place/);
   assert.equal(c.take(500, false), null, "the technique line is gone, not just delayed");
 });
 
@@ -154,10 +154,10 @@ test("D-FB-1: while out of place, form corrections and \"Not complete\" are held
   assert.equal(c.take(1000, false), null);
   assert.equal(c.offer("tip", tip("Slow down"), 1100), false);
   c.hear([{ type: "placement", ok: true }], 2000, () => 0);
-  assert.equal(c.take(2000, false)?.text.en, "Good, you're in place. Begin.");
+  assert.equal(c.take(2000, false)?.text.en, "That's perfect. Begin whenever you're ready.");
   c.hear([{ type: "rep", rep: { faults: ["trunk-side-lean"] } as RepRecord }], 3000, () => 1, [lean]);
   assert.equal(c.takeCount(), 1);
-  assert.equal(c.take(3000, false)?.text.en, "Keep your body upright", "technique allowed again once in place");
+  assert.equal(c.take(3000, false)?.text.en, "That one counts. One small tip: Keep your body upright", "technique allowed again once in place");
 });
 
 test("D-FB-1: a changed framing line is not held back by the 10 s setup gap; the same line is", () => {

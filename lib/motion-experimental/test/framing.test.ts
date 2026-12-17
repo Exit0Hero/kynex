@@ -117,14 +117,14 @@ test("G7: guidance names the part and the way to move, in English and Hindi", ()
   const text = (g: PoseFrame, view: "front" | "side" = "front") => framingText(framingIssue(g, pts, "standing", view)!);
   const feet = text(move(f, 0, 0.2));
   assert.match(feet.en, /feet/);
-  assert.match(feet.en, /Step back, or put the phone a little lower/);
+  assert.match(feet.en, /step back, or put the phone a little lower/);
   assert.match(text(move(f, 0, -0.42)).en, /cut off at the top.*higher/);
   // Image left is the person's right when facing the camera.
   assert.match(text(move(f, -0.55, 0)).en, /to your left/);
   assert.match(text(move(f, 0.55, 0)).en, /to your right/);
   assert.match(text(move(f, -0.55, 0), "side").en, /middle of the picture/);
   const close: PoseFrame = { ...f, image: f.image.map((p) => ({ ...p, y: 0.5 + (p.y - 0.5) * 3.5 })) };
-  assert.match(text(close).en, /too close/);
+  assert.match(text(close).en, /a little close/);
   for (const g of [move(f, 0, 0.2), move(f, 0, -0.42), move(f, -0.55, 0), close]) {
     const t = text(g);
     assert.ok(t.hi.length > 10 && /[ऀ-ॿ]/.test(t.hi), "Hindi text");
