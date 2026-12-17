@@ -155,6 +155,16 @@ export const QUESTIONS_HI: Record<string, HiQuestion> = {
       "None of these": "इनमें से कोई नहीं",
     },
   },
+  "6.4": {
+    en: "Do you have any of these health conditions? Tap all that apply.",
+    hi: "क्या आपको इनमें से कोई बीमारी है? जो लागू हो, सब चुनें।",
+    options: { Diabetes: "डायबिटीज़", "High BP": "हाई BP", "Heart condition": "दिल की बीमारी", Osteoporosis: "ऑस्टियोपोरोसिस", Arthritis: "आर्थराइटिस", Thyroid: "थायरॉइड", "None of these": "इनमें से कोई नहीं" },
+  },
+  "6.5": {
+    en: "What have you already tried for this? Tap all that apply.",
+    hi: "इसके लिए आप पहले क्या-क्या कर चुके हैं? जो लागू हो, सब चुनें।",
+    options: { Painkillers: "दर्द की दवा", Physiotherapy: "फ़िज़ियोथेरेपी", Yoga: "योग", Massage: "मसाज", Injections: "इंजेक्शन", Ayurveda: "आयुर्वेद", Rest: "आराम", "Nothing yet": "अभी तक कुछ नहीं" },
+  },
   "7.1": {
     en: "Now the best part. What is your ultimate goal: one thing you want to do again without pain?",
     hi: "अब सबसे अच्छा सवाल। आपका सबसे बड़ा लक्ष्य क्या है: ऐसा एक काम जो आप फिर से बिना दर्द के करना चाहते हैं?",

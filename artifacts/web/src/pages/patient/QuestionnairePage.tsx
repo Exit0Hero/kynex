@@ -360,9 +360,12 @@ function buildPages(questions: Question[], answers: Record<string, unknown>): Pa
   const body = pages.findIndex((p) => p.kind === "body");
   if (pages.length >= 3) pages.splice(body >= 0 ? body + 1 : Math.ceil(pages.length / 3), 0, { kind: "info", info: "way" });
   if (pages.length >= 7) pages.splice(Math.ceil((pages.length * 2) / 3) + 1, 0, { kind: "info", info: "stats" });
-  // "You have already tried": only for someone who says they have seen another specialist.
-  const seen = questions.some((x) => /specialist|another doctor|physiotherapist before|seen any/i.test(x.prompt) && String(answers[x.questionId] ?? "").startsWith("Yes"));
-  if (seen) pages.push({ kind: "info", info: "tried" });
+  // "You have already tried": for someone who has tried anything for this before (6.5, "What have you already tried?").
+  const tried = answers["6.5"];
+  if (Array.isArray(tried) && tried.some((t) => t !== "Nothing yet")) {
+    const at = pages.findIndex((p) => holds(p, "6.5"));
+    if (at >= 0) pages.splice(at + 1, 0, { kind: "info", info: "tried" });
+  }
   return pages;
 }
 

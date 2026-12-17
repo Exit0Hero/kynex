@@ -32,6 +32,7 @@ import { ok } from "../../lib/api.ts";
 import { getVideoExercise } from "@kynex/motion";
 import { dateTimeText } from "../../lib/format.ts";
 import { goalLabel } from "../../lib/goals.ts";
+import { CallSheet } from "../../components/next/CallSheet.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { clearVideos } from "../../lib/videos.ts";
 import { biometricOn, hasPin } from "../../lib/pin.ts";
@@ -355,7 +356,7 @@ export function CarePage({ me }: { me: Me }) {
   const [, navigate] = useLocation();
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const today = ok(todayQ);
-  const [sheet, setSheet] = useState<null | "physio" | "sos">(null);
+  const [sheet, setSheet] = useState<null | "physio" | "sos" | "call">(null);
   const [symptom, setSymptom] = useState(false);
   const physio = today?.plan?.updatedByName;
   const next = today?.nextAppointment;
@@ -374,14 +375,18 @@ export function CarePage({ me }: { me: Me }) {
                 <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang, true)}` : me.clinic.name}</p>
               </div>
             </div>
-            <div className="nx-two">
-              <button type="button" className="nx-pb !min-h-[50px] !text-[15.5px]" onClick={() => navigate("/care/chat")}>
+            <div className="nx-two" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+              <button type="button" className="nx-pb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => navigate("/care/chat")}>
                 <NIco name="chat" />
                 {en ? "Message" : "संदेश"}
               </button>
-              <button type="button" className="nx-sb !min-h-[50px]" onClick={() => setSheet("physio")}>
+              <button type="button" className="nx-sb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => setSheet("physio")}>
                 <NIco name="cal" />
                 {en ? "Book" : "बुक करें"}
+              </button>
+              <button type="button" className="nx-sb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => setSheet("call")}>
+                <NIco name="phone" />
+                {en ? "Call" : "कॉल"}
               </button>
             </div>
           </section>
@@ -419,6 +424,7 @@ export function CarePage({ me }: { me: Me }) {
         </div>
       </div>
       {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
+      {sheet === "call" && <CallSheet en={en} clinic={me.clinic.name} onClose={() => setSheet(null)} onMessage={() => navigate("/care/chat")} />}
       {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
     </Shell>
   );
