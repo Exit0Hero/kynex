@@ -121,12 +121,12 @@ export const trunkSideLean = (maxDeg = 10): FaultRule => ({
   test: (f) => Math.abs(trunkLean(f)) > maxDeg,
   // D-FORM-1: measured in the picture, so not judged where the camera angle alone could show half the limit as a lean
   // (a forward lean seen from the side of the front). Engineering limit; the clinical limit maxDeg is unchanged.
-  assessable: (f) => (leanProjectionError(f) ?? 0) < maxDeg / 2,
+  assessable: (f) => (leanProjectionError(f) ?? Infinity) < maxDeg / 2,
 });
 
 export const leaningBack = (maxDeg = 12): FaultRule => ({
   id: "leaning-back",
-  uses: req("Shoulder", "Hip"),
+  uses: () => [LM.nose, LM.leftEar, LM.rightEar, ...reqBoth("Shoulder", "Hip")()],
   message: t("Leaning backwards", "पीछे की ओर झुक रहे हैं"),
   cue: t("Don't lean back, keep your ribs down", "पीछे मत झुकिए, पसलियाँ नीचे रखिए"),
   severity: "minor",
@@ -136,7 +136,7 @@ export const leaningBack = (maxDeg = 12): FaultRule => ({
 
 export const leaningForward = (maxDeg = 20): FaultRule => ({
   id: "leaning-forward",
-  uses: req("Shoulder", "Hip"),
+  uses: () => [LM.nose, LM.leftEar, LM.rightEar, ...reqBoth("Shoulder", "Hip")()],
   message: t("Leaning too far forward", "बहुत आगे झुक रहे हैं"),
   cue: t("Keep your chest up", "छाती ऊपर रखिए"),
   severity: "minor",
@@ -145,3 +145,4 @@ export const leaningForward = (maxDeg = 20): FaultRule => ({
 });
 
 export { trunkFromVertical as trunkInclination };
+
