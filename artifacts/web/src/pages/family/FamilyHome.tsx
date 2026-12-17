@@ -7,7 +7,7 @@
 import { askToFollow, getGetFollowingQueryKey, sendCheer, useGetFollowing, useSignOut, type Following, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
-import { LockedRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
+import { LockedRow, SoonRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { failed, must, ok, useAction } from "../../lib/api.ts";
@@ -202,6 +202,10 @@ function Follow({ f, en, lang, onBack }: { f: Following; en: boolean; lang: "en"
                 </div>
               ))
             )}
+          </section>
+          <p className="nx-lbl">{en ? "Watch live" : "लाइव देखें"}</p>
+          <section className="card nx-list">
+            <SoonRow en={en} title={en ? `Watch ${who} do a session` : `${who} का सेशन लाइव देखें`} note={en ? `Only when ${who} says yes, each time` : `सिर्फ़ तब, जब ${who} हर बार हाँ कहें`} />
           </section>
           <p className="nx-lbl">{en ? `Cheer ${who} on` : `${who} का हौसला बढ़ाएँ`}</p>
           {f.permissions.messages ? (

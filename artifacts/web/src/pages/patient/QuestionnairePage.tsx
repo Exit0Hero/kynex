@@ -478,10 +478,10 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
     );
   }
   if (info === "stats") {
-    // Example figures, as drawn, until QI Spine shares its own numbers.
+    // QI Spine's own figures (its website): patients treated, and surgery avoided. QI Spine confirms them before launch.
     const tiles = en
-      ? [["8 in 10", "people have back pain at some time in their life"], ["9 in 10", "get better without surgery, with the right therapy"], ["3 a week", "sessions is where steady recovery begins"], ["12 min", "a day is all your plan will ask of you"]]
-      : [["10 में 8", "लोगों को कभी न कभी कमर दर्द होता है"], ["10 में 9", "सही इलाज से बिना सर्जरी ठीक होते हैं"], ["हफ़्ते में 3", "सेशन से लगातार सुधार शुरू होता है"], ["12 मिनट", "रोज़, बस इतना समय"]];
+      ? [["8 in 10", "people have back pain at some time in their life"], ["1.2 lakh+", "patients have been treated at QI Spine"], ["9 in 10", "who were advised surgery avoided it with QI Spine"], ["3 a week", "sessions is where steady recovery begins"]]
+      : [["10 में 8", "लोगों को कभी न कभी कमर दर्द होता है"], ["1.2 लाख+", "मरीज़ों का इलाज QI Spine में हो चुका है"], ["10 में 9", "जिन्हें सर्जरी की सलाह मिली थी, उन्होंने QI Spine के साथ सर्जरी टाल दी"], ["हफ़्ते में 3", "सेशन से लगातार सुधार शुरू होता है"]];
     return (
       <>
         <h1 className="nx-q mt-4">{en ? `You are not alone, ${name}` : `आप अकेले नहीं हैं, ${name}`}</h1>
@@ -494,7 +494,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[13px] text-[#6f7b89]">{en ? "Example figures. QI Spine's own numbers will go here." : "उदाहरण के आँकड़े। यहाँ QI Spine के अपने आँकड़े आएँगे।"}</p>
+        <p className="mt-3 text-[13px] text-[#6f7b89]">{en ? "Patient and surgery figures are QI Spine's own." : "मरीज़ों और सर्जरी के आँकड़े QI Spine के अपने हैं।"}</p>
       </>
     );
   }

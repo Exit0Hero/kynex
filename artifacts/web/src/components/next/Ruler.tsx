@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLang } from "../../lib/lang.ts";
 import { soundSettings } from "../../lib/sounds.ts";
 import { NIco } from "./NIco.tsx";
 
@@ -29,10 +30,14 @@ function click() {
 export type RulerKind = "age" | "height" | "weight";
 
 const UNITS: Record<RulerKind, [string, string?]> = { age: ["years"], height: ["cm", "ft"], weight: ["kg", "lb"] };
+/** The small unit labels in Hindi; cm, kg and lb stay as they are written everywhere. */
+const UNIT_HI: Record<string, string> = { years: "साल", ft: "फ़ुट", in: "इंच" };
 
 /** Age, height or weight on a sliding scale. Height can be read in cm or ft, weight in kg or lb; the answer is always kept in cm or kg. */
 export function Ruler({ kind, caption, min, max, value, onChange, label }: { kind: RulerKind; caption: string; min: number; max: number; value: number; onChange: (v: number) => void; label: string }) {
+  const [lang] = useLang();
   const [other, setOther] = useState(false);
+  const unit = (u: string) => (lang === "hi" ? (UNIT_HI[u] ?? u) : u);
   const set = (v: number) => {
     const next = Math.max(min, Math.min(max, Math.round(v)));
     if (next !== value) click();
@@ -48,7 +53,7 @@ export function Ruler({ kind, caption, min, max, value, onChange, label }: { kin
           <div className="nx-un">
             {[main, alt].map((u, i) => (
               <button key={u} type="button" aria-pressed={other === (i === 1)} onClick={() => setOther(i === 1)}>
-                {u}
+                {unit(u)}
               </button>
             ))}
           </div>
@@ -58,13 +63,13 @@ export function Ruler({ kind, caption, min, max, value, onChange, label }: { kin
         {kind === "height" && other ? (
           <>
             {Math.floor(inches / 12)}
-            <small>ft</small> {inches % 12}
-            <small>in</small>
+            <small>{unit("ft")}</small> {inches % 12}
+            <small>{unit("in")}</small>
           </>
         ) : (
           <>
             {kind === "weight" && other ? Math.round(value * 2.2046) : value}
-            <small>{other && alt ? alt : main}</small>
+            <small>{unit(other && alt ? alt : main)}</small>
           </>
         )}
       </p>
@@ -72,7 +77,7 @@ export function Ruler({ kind, caption, min, max, value, onChange, label }: { kin
         <button type="button" aria-label={`${caption} -1`} className="nx-rb !size-9 bg-white/70" onClick={() => set(value - 1)}>
           <NIco name="minus" />
         </button>
-        <input className="nx-tick" type="range" min={min} max={max} value={value} aria-label={label} aria-valuetext={`${value} ${main}`} onChange={(e) => set(Number(e.target.value))} />
+        <input className="nx-tick" type="range" min={min} max={max} value={value} aria-label={label} aria-valuetext={`${value} ${unit(main)}`} onChange={(e) => set(Number(e.target.value))} />
         <button type="button" aria-label={`${caption} +1`} className="nx-rb !size-9 bg-white/70" onClick={() => set(value + 1)}>
           <NIco name="plus" />
         </button>

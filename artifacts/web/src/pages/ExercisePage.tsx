@@ -59,10 +59,15 @@ export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
         {e.hidden && <span className="rounded-full bg-bad-soft px-2.5 py-1 font-bold text-bad">{t("hidden", lang)}</span>}
       </div>
 
-      {!patient && !video && (
-        <Link href={`/library/${e.slug}/try`} className="btn-primary">
-          <span aria-hidden>●</span> {t("tryIt", lang)}
+      {!video && (
+        <Link href={patient ? `/learn/${e.slug}/try` : `/library/${e.slug}/try`} className="btn-primary">
+          <span aria-hidden>●</span> {patient ? (lang === "en" ? "Try it with the camera" : "कैमरे के साथ आज़माइए") : t("tryIt", lang)}
         </Link>
+      )}
+      {patient && !video && (
+        <p className="-mt-2 text-sm text-ink-soft">
+          {lang === "en" ? "Practice only. Nothing is counted or saved, and your physio will not see it." : "सिर्फ़ प्रैक्टिस। कुछ भी गिना या सेव नहीं होता, और आपके फ़िज़ियो इसे नहीं देखते।"}
+        </p>
       )}
 
       {withVideo ? (

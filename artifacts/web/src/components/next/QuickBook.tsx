@@ -61,7 +61,7 @@ export function QuickBook({ mode, en, onDone }: { mode: "video" | "clinic"; en: 
         </span>
         <h3 className="mt-3.5 text-center">{en ? "Booked" : "बुक हो गया"}</h3>
         <p className="nx-sub mt-1.5 text-center">
-          {name}, {dateText(booked, lang)}, {timeText(booked, lang)}. {en ? "The clinic will confirm it." : "क्लिनिक इसे पक्का करेगा।"}
+          {name}, {dateText(booked, lang)}, {timeText(booked, lang, true)}. {en ? "The clinic will confirm it." : "क्लिनिक इसे पक्का करेगा।"}
         </p>
         <button type="button" className="nx-pb mt-4" onClick={onDone}>
           {en ? "Done" : "हो गया"}
@@ -85,7 +85,7 @@ export function QuickBook({ mode, en, onDone }: { mode: "video" | "clinic"; en: 
         <div className="nx-chips mt-3 max-h-[210px] overflow-y-auto border-t border-[rgba(31,51,80,.09)] pt-3">
           {slots?.slots.map((s) => (
             <button key={s.startsAt} type="button" disabled={busy} onClick={() => void book(s.startsAt)}>
-              {timeText(s.startsAt, lang)}
+              {timeText(s.startsAt, lang, true)}
             </button>
           ))}
           {slots && slots.slots.length === 0 && <p className="nx-sub">{en ? "No free times that day. Pick another day." : "उस दिन कोई समय खाली नहीं। दूसरा दिन चुनिए।"}</p>}

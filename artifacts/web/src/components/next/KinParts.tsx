@@ -47,6 +47,20 @@ export function SwitchRow({ title, note, on, onChange, disabled }: { title: stri
   );
 }
 
+/** "Watch me live": drawn and agreed, not built yet (D-138). Shows as a switch that cannot be turned on, with "Coming soon". */
+export function SoonRow({ title, note, en }: { title: string; note?: string; en: boolean }) {
+  return (
+    <div className="nx-row" aria-disabled="true" style={{ opacity: 0.72 }}>
+      <span className="rl">
+        {title}
+        {note && <small>{note}</small>}
+      </span>
+      <span className="whitespace-nowrap rounded-full bg-[rgba(244,128,32,.13)] px-2.5 py-1 text-[12px] font-semibold text-[#b85a0b]">{en ? "Coming soon" : "जल्द आ रहा है"}</span>
+      <span className="nx-tog" aria-hidden />
+    </div>
+  );
+}
+
 /** A locked line: something the patient has not shared. */
 export function LockedRow({ icon, title, note }: { icon: ReactNode; title: string; note: string }) {
   return (

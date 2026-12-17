@@ -35,7 +35,11 @@ const metricName = (def: ExerciseDefinition, lang: "en" | "hi") => (lang === "en
 const TIP_SHOW_MS = 3000;
 const TIP_REPEAT_MS = 10000;
 
-export function TryItPage({ slug }: { slug: string }) {
+/**
+ * "Try it with the camera": practice only, nothing counted or saved. Staff open it from the library; a patient opens it from
+ * an exercise in Care > Learn (`patient`), with the practice wording of the 17 Dec 2026 drawing (D-135).
+ */
+export function TryItPage({ slug, patient = false }: { slug: string; patient?: boolean }) {
   const def = getExercise(slug);
   if (!def) {
     return (
@@ -49,11 +53,12 @@ export function TryItPage({ slug }: { slug: string }) {
       </main>
     );
   }
-  return <TryIt def={def} />;
+  return <TryIt def={def} patient={patient} />;
 }
 
-function TryIt({ def }: { def: ExerciseDefinition }) {
+function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) {
   const [lang] = useLang();
+  const home = patient ? `/learn/${def.id}` : `/library/${def.id}`;
   const [phase, setPhase] = useState<Phase>("setup");
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [voiceOn, setVoiceOn] = useState(canSpeak());
@@ -186,7 +191,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
       <main className="min-h-dvh screen-dark">
         <div className="mx-auto flex max-w-xl flex-col gap-5 px-5 py-6">
           <div className="flex items-center justify-between gap-3">
-            <Link href={`/library/${def.id}`} className="text-sm font-medium text-[#A9B7C3]">
+            <Link href={home} className="text-sm font-medium text-[#A9B7C3]">
               ← {def.name[lang]}
             </Link>
             <LangSwitch dark />
@@ -241,6 +246,24 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
   }
 
   /* -------------------------------- Done -------------------------------- */
+  if (phase === "done" && patient) {
+    return (
+      <main className="min-h-dvh screen-dark">
+        <div className="mx-auto flex max-w-xl flex-col gap-5 px-5 py-10 text-center">
+          <h1 className="text-2xl font-semibold">{lang === "en" ? "Nice practice" : "बढ़िया प्रैक्टिस"}</h1>
+          <p className="text-[#DCE3E9]">
+            {lang === "en" ? "Nothing was counted or saved, and your physio will not see this." : "कुछ भी गिना या सेव नहीं हुआ, और आपके फ़िज़ियो यह नहीं देखेंगे।"}
+          </p>
+          <button type="button" onClick={begin} className="btn-primary">
+            {lang === "en" ? "Try again" : "फिर से कीजिए"}
+          </button>
+          <Link href={home} className="text-center font-medium text-[#A9B7C3] underline">
+            {lang === "en" ? "Back to the exercise" : "एक्सरसाइज़ पर वापस"}
+          </Link>
+        </div>
+      </main>
+    );
+  }
   if (phase === "done") {
     const s = snap;
     const best = result ? Object.values(result.best)[0] : undefined;
@@ -286,7 +309,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           <button type="button" onClick={begin} className="btn-primary">
             {lang === "en" ? "Try again" : "फिर से कीजिए"}
           </button>
-          <Link href={`/library/${def.id}`} className="text-center font-medium text-[#A9B7C3] underline">
+          <Link href={home} className="text-center font-medium text-[#A9B7C3] underline">
             {lang === "en" ? "Back to the exercise" : "एक्सरसाइज़ पर वापस"}
           </Link>
         </div>
@@ -316,6 +339,11 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
           <div className="min-w-0">
             <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
+            {patient && (
+              <p className="mt-1 inline-block rounded-full border-2 border-dashed border-white/70 bg-white/20 px-3 py-0.5 text-sm font-semibold">
+                {lang === "en" ? "Practice · not counted" : "प्रैक्टिस · गिनती नहीं होगी"}
+              </p>
+            )}
             <p aria-live="polite" className={`mt-1 inline-block rounded-full px-3 py-1 text-sm font-semibold ${status.tone}`}>
               {status.text}
             </p>

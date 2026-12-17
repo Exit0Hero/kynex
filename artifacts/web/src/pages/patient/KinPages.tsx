@@ -7,7 +7,7 @@
 import { getGetMyFamilyQueryKey, thankFamilyCheer, updateFamilyMember, useGetMyFamily, type FamilyMember, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
 import { Link } from "wouter";
-import { KinAvatar, PERMISSIONS, SwitchRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
+import { KinAvatar, PERMISSIONS, SoonRow, SwitchRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { Shell } from "../../components/Shell.tsx";
 import { Loading } from "../../components/ui.tsx";
@@ -187,6 +187,7 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
                 {PERMISSIONS.map((p) => (
                   <SwitchRow key={p.key} title={p[lang]} on={member.permissions[p.key]} disabled={act.busy} onChange={(on) => void change({ [p.key]: on })} />
                 ))}
+                <SoonRow en={en} title={en ? "Watch me live" : "मुझे लाइव देखें"} note={en ? "You will choose each time you start a session" : "हर बार सेशन शुरू करते समय आप चुनेंगे"} />
               </section>
             </>
           ) : (

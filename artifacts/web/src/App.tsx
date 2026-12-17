@@ -156,6 +156,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/kin/:memberId">{(p) => <KinMemberPage me={user} memberId={p.memberId} />}</Route>}
       {patient && <Route path="/learn">{<LearnPage me={user} />}</Route>}
       {patient && <Route path="/learn/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
+      {patient && <Route path="/learn/:slug/try">{(p) => <TryItPage slug={p.slug} patient />}</Route>}
       {patient && <Route path="/account">{<AccountPage me={user} />}</Route>}
       {patient && <Route path="/privacy">{<PrivacyPage me={user} />}</Route>}
       {patient && <Route path="/account/band">{<BandPage me={user} />}</Route>}
