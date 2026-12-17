@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
+import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
@@ -207,6 +208,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const popupOn = useRef(false);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
+  const pattern = useRef<MovementPattern | null>(null);
   const diagCounting = useRef(false);
   const framing = framingFor(def);
   // FIX-01: where the phone goes for this exercise.
@@ -301,6 +303,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   const newTracker = useCallback(
     (side: Side | undefined) => {
+      pattern.current = engine.choice === "experimental" ? new MovementPattern() : null;
       tracker.current = new ExerciseTracker(def, {
         placement: true,
         framing: framingFor(def),
@@ -591,6 +594,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Counting needs: the live set, the level (FIX-03), the guide in its corner and the preparation done (FIX-02/04).
       // A correction pop-up no longer pauses the set (FIX-14).
       const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !prepRef.current && !pausedRef.current;
+      // Independent diagnostic only. Never feed a guessed exercise into dosing or feedback.
+      if (pattern.current) {
+        const observed = pattern.current.update(counting && startGate.current.counting ? frame : null);
+        if (observed) diagEvent("movement-pattern", { ...observed, prescribed: def.id });
+      }
       if (frame) {
         if (lostSince.current !== null) {
           lostMs.current += now - lostSince.current;

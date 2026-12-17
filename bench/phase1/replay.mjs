@@ -1,3 +1,4 @@
+import {MovementPattern} from '../../artifacts/web/src/lib/movement-pattern.ts';
 import {anatomy} from '../phase2/anatomy.mjs';
 import {PoseSmoother} from '../../lib/motion-experimental/src/filters.ts';
 import {readFileSync} from 'node:fs';
@@ -35,6 +36,7 @@ export function replay(row,log) {
       requireThat(points.length===33 && points.every(pt=>pt.length>=3 && pt.every(Number.isFinite)),'Invalid pose');
   }
   const frames=framesFromReplayLog(log);
+  const pattern=new MovementPattern();
   const labels=row.labels;
   const verified=labels?.source==='human-annotator' && row.verified===true && !!row.reviewer?.trim();
   if(verified) {
@@ -61,6 +63,7 @@ export function replay(row,log) {
       peakMAE:score?.peakErr.length?score.peakErr.reduce((s,x)=>s+Math.abs(x),0)/score.peakErr.length:null};
   }
   return {sha256:row.sha256,split:row.split,backend:log.backend,verified,
+    movementPatterns:frames.map(f=>pattern.update(f)).filter(Boolean),
     rawWorldAngles:anatomy(frames,row.exercise),
     poseFraction:frames.filter(Boolean).length/frames.length,
     inferenceP95Ms:infer?.[Math.ceil(.95*infer.length)-1]??null,results};
