@@ -41,6 +41,13 @@ describe("voice: what was approved stays", () => {
     assert.ok(note.indexOf("askYes(") < note.indexOf("reportSymptom("), "the note is sent only from inside the yes");
   });
 
+  test("the voice speaks everyday Hinglish, not formal Hindi (D-100)", () => {
+    const line = read("lib/assistant/line.ts");
+    const hindi = line.slice(line.indexOf("export const HINDI_SPEECH"), line.indexOf("function instructions"));
+    for (const rule of ["की तरफ़", "हाथ", "हिलिए मत", "घुटने", "आप", "Hinglish"]) assert.ok(hindi.includes(rule), rule);
+    assert.match(line, /lang === "hi"\s+\? HINDI_SPEECH/);
+  });
+
   test("the microphone goes through the echo guard", () => {
     assert.match(read("lib/talk/audio.ts"), /this\.guard\.allow\(this\.speakingNow, peak\)/);
   });
