@@ -82,6 +82,33 @@ describe("voice: what was approved stays", () => {
     }
   });
 
+  test("Hey Kynex is on for everyone by default, has an Account switch, and has no dot or hint (17 Dec)", () => {
+    const prefs = read("lib/prefs.ts");
+    assert.match(prefs, /export const wakeOn = \(\) => read\(WAKE\) !== "off"/);
+    assert.match(prefs, /export function setWake/);
+    const kynexAI = read("components/next/KynexAI.tsx");
+    assert.doesNotMatch(kynexAI, /Say Hey Kynex|Say “Hey Kynex”|wake/i);
+  });
+
+  test("Hey Kynex: the quiet microphone closes before the assistant opens its own, and never asks the phone by itself", () => {
+    const assistant = read("components/next/Assistant.tsx");
+    // The assistant takes the microphone first.
+    assert.ok(assistant.indexOf("wake.current?.mic.stop()") < assistant.indexOf("await a.startMic()"));
+    // It runs only while the assistant is off, and only once the microphone has been allowed for Kynex.
+    assert.match(assistant, /if \(assistantBusy \|\| document\.visibilityState !== "visible"\) return w\.mic\.stop\(\)/);
+    assert.match(assistant, /void micAllowed\(\)\.then\(/);
+    // Deaf while a recorded exercise line plays; off on the voice trial page.
+    assert.match(assistant, /isSpeaking\(\) \|\| videoTalking\(\) \? w\.listener\.pause\(\) : w\.listener\.resume\(\)/);
+    assert.match(assistant, /path !== "\/talk"/);
+    // Hearing its name starts the same conversation the button does, and it is told how it was called.
+    assert.match(assistant, /startRef\.current\(undefined, "voice"\)/);
+    assert.match(assistant, /called you by saying "Hey Kynex"/);
+    // The quiet microphone sends sound only to the on-phone listener.
+    const mic = read("lib/assistant/wake-mic.ts");
+    assert.match(mic, /this\.listener\.feed\(e\.data, ctx\.sampleRate\)/);
+    assert.doesNotMatch(mic, /fetch\(|WebSocket|XMLHttpRequest|sendBeacon/);
+  });
+
   test("the microphone goes through the echo guard", () => {
     assert.match(read("lib/talk/audio.ts"), /this\.guard\.allow\(this\.speakingNow, peak\)/);
   });

@@ -2,6 +2,9 @@ import { reportSymptom, type Me } from "@kynex/api-client-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { AssistantLine } from "../../lib/assistant/line.ts";
+import { WakeListener } from "../../lib/assistant/wake.ts";
+import { WakeMic } from "../../lib/assistant/wake-mic.ts";
+import { WAKE_EVENT, wakeOn } from "../../lib/prefs.ts";
 import { exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
@@ -35,7 +38,7 @@ interface AssistantApi {
   showSay: boolean;
   reading: boolean;
   /** Turns the microphone on (must be called from a tap), optionally with a first request. */
-  start(first?: string): Promise<void>;
+  start(first?: string, how?: "tap" | "voice"): Promise<void>;
   /** Starts the conversation itself (the Home greeting), where the phone allows it. False: the patient has to tap. */
   greet(words: string): Promise<boolean>;
   /** Stops it talking so the patient can answer now (a tap on the bubble). */
@@ -142,6 +145,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   /** What it said last, to recognise its own echo. */
   const lastSaid = useRef("");
   const openedAt = useRef(0);
+  /** The "Hey Kynex" listener and its quiet microphone (only while the assistant is off). */
+  const wake = useRef<{ listener: WakeListener; mic: WakeMic } | null>(null);
+  const [wakeEnabled, setWakeEnabled] = useState(wakeOn);
   const name = me.displayName.split(/\s+/)[0] ?? me.displayName;
 
   const stop = useCallback(() => {
@@ -284,7 +290,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   toolRef.current = onTool;
 
   const start = useCallback(
-    async (first?: string) => {
+    async (first?: string, how: "tap" | "voice" = "tap") => {
       if (!available) return;
       if (line.current) {
         if (first) line.current.say(first);
@@ -292,6 +298,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       }
       setError("");
       if (isOffline()) return setState("offline");
+      // The quiet "Hey Kynex" microphone gives way first, so the two never share the phone's microphone.
+      wake.current?.mic.stop();
       if (usedMs() > DAILY_MINUTES * 60_000) {
         setError(lang === "en" ? "Voice has reached today's testing limit. Everything still works by touch." : "आज की आवाज़ की लिमिट पूरी हो गई। सब कुछ टच से चलता है।");
         return setState("error");
@@ -371,7 +379,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           first ??
             (seen.page === "/questionnaire"
               ? `[screen] ${here}. Ask the question on the screen aloud in a short, natural way and wait. What the patient says next is their answer to it.`
-              : `[screen] ${here}. The patient has just tapped your button. Say only a few words to show you are listening.`),
+              : `[screen] ${here}. The patient has just ${how === "voice" ? 'called you by saying "Hey Kynex"' : "tapped your button"}. Say only a few words to show you are listening.`),
         );
       } catch (e) {
         a.stop();
@@ -393,6 +401,61 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     },
     [available, start, stop],
   );
+
+  // "Hey Kynex" (17 Dec 2026): on for every signed-in person, off when the Account switch says so, and never on the
+  // voice trial page (it has its own microphone). It starts the same conversation the voice button does.
+  useEffect(() => {
+    const changed = () => setWakeEnabled(wakeOn());
+    window.addEventListener(WAKE_EVENT, changed);
+    return () => window.removeEventListener(WAKE_EVENT, changed);
+  }, []);
+  const startRef = useRef(start);
+  startRef.current = start;
+  const wakeAllowed = available && wakeEnabled && path !== "/talk";
+  const assistantBusy = state === "connecting" || state === "listening" || state === "waiting" || state === "speaking";
+  useEffect(() => {
+    if (!wakeAllowed) return;
+    const listener = new WakeListener();
+    listener.onWake = () => {
+      // A phone lets a page speak only after one touch; without it the voice could not answer anyway.
+      if (line.current || audio.current || !soundAllowed()) return;
+      void startRef.current(undefined, "voice");
+    };
+    listener.start();
+    const mic = new WakeMic(listener);
+    wake.current = { listener, mic };
+    return () => {
+      mic.stop();
+      listener.stop();
+      if (wake.current?.listener === listener) wake.current = null;
+    };
+  }, [wakeAllowed]);
+  useEffect(() => {
+    const w = wake.current;
+    if (!wakeAllowed || !w) return;
+    let alive = true;
+    const sync = () => {
+      if (assistantBusy || document.visibilityState !== "visible") return w.mic.stop();
+      if (w.mic.running) return;
+      // Never asks the phone for the microphone by itself: only once the patient has allowed it for Kynex.
+      void micAllowed().then((ok) => {
+        if (alive && ok && document.visibilityState === "visible") void w.mic.start();
+      });
+    };
+    sync();
+    // While a recorded exercise line plays, it stays deaf so it can't wake from the speaker.
+    const tick = setInterval(() => (isSpeaking() || videoTalking() ? w.listener.pause() : w.listener.resume()), 200);
+    document.addEventListener("visibilitychange", sync);
+    const touches = ["pointerup", "touchend", "keydown"];
+    for (const e of touches) window.addEventListener(e, sync);
+    return () => {
+      alive = false;
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", sync);
+      for (const e of touches) window.removeEventListener(e, sync);
+      w.mic.stop();
+    };
+  }, [wakeAllowed, assistantBusy]);
 
   // Phones let a page speak only after it has been touched once. The first touch anywhere is enough.
   useEffect(() => {

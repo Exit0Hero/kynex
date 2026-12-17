@@ -1,13 +1,13 @@
 import { WAKE_ENTRIES, type WakeWord } from "./wake-keywords.ts";
 
 /**
- * Listens for "Hey Kynex" / "Hi Kynex" (17 Dec 2026). NOT wired to any screen yet: the screen parts wait for the
- * project head's approval of the drawings (docs/voice-navigation/Kynex-hey-kynex-drawings-17-Dec-2026.html).
+ * Listens for "Hey Kynex" / "Hi Kynex" (17 Dec 2026). The project head approved the drawings on 17 Dec: on for
+ * every signed-in person, with an Account switch to turn it off; no dot and no hint on the button.
  *
  * How it works: a small speech model that only looks for those words runs on the phone itself, in a worker (see
  * public/wake/). Nothing is recorded, stored or sent: sound goes in, and the only thing that comes out is "heard it".
- * It is given the same microphone sound the assistant already takes (lib/talk/audio.ts); it never opens a
- * microphone of its own. The listener files (about 17.5 MB, about 7 MB on the wire, 5 MB of it the model) are fetched once, only when the
+ * It is given microphone sound by lib/assistant/wake-mic.ts, which is open only while the assistant is off and only
+ * once the patient has allowed the microphone for Kynex. The listener files (about 17.5 MB, about 7 MB on the wire, 5 MB of it the model) are fetched once, only when the
  * wake word is switched on, and kept by the browser.
  *
  * The caller must keep it quiet while Kynex or an exercise voice is playing (call pause(), then resume()): otherwise
