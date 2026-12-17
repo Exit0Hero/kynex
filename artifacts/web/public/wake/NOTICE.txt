@@ -1,0 +1,20 @@
+"Hey Kynex" / "Hi Kynex" listener files (added 17 Dec 2026)
+
+These files let the app listen for its name on the phone itself. Nothing here is sent anywhere.
+
+- kws-module.js, kws.wasm
+  A browser build of the sherpa-onnx keyword spotter (Next-gen Kaldi, https://github.com/k2-fsa/sherpa-onnx,
+  Apache License 2.0, see LICENSE-sherpa-onnx.txt). We took the ready-made build from the npm package
+  @sherpaw/kws version 0.3.0 (https://github.com/sumimakito/sherpaw, Apache License 2.0, see LICENSE-sherpaw.txt):
+  dist/wasm-CP0rq9dg.js (two small edits, noted at the top of kws-module.js) and dist/prebuilt/kws.wasm (unchanged).
+  PROVENANCE NOTE: this is a third party's build of the official code, not a build made by Kynex. Its wasm has only
+  the standard Emscripten system calls as imports and no network code; the plan before launch is to rebuild the
+  same runtime from the official source and swap it in (same file names).
+- encoder / decoder / joiner (.int8.onnx) and tokens.txt
+  The model "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01" (the int8 files), from
+  https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models. The model page states Apache License 2.0.
+  It was trained on GigaSpeech (10,000 hours); the data's own terms have not been reviewed: LEGAL TO CHECK BEFORE LAUNCH.
+- wake-worker.js: written for Kynex.
+
+Download when the wake word is switched on: about 17.5 MB (the listener 12.5 MB, the model 5.2 MB), about 7 MB
+once compressed on the wire. It is fetched once and kept by the browser.
