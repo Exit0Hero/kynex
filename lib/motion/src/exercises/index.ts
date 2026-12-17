@@ -2,9 +2,10 @@ import type { ExerciseDefinition, Region } from "../types.ts";
 import { lowerExercises } from "./lower.ts";
 import { neckUpperExercises } from "./neck-upper.ts";
 import { spineExercises } from "./spine.ts";
+import { videoMovedExercises } from "./video-moved.ts";
 
 /** The full exercise catalogue, in display order. */
-export const EXERCISES: readonly ExerciseDefinition[] = [...neckUpperExercises, ...spineExercises, ...lowerExercises];
+export const EXERCISES: readonly ExerciseDefinition[] = [...neckUpperExercises, ...spineExercises, ...lowerExercises, ...videoMovedExercises];
 
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 

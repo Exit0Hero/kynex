@@ -21,7 +21,26 @@ export const STARTER_VIDEOS = [
   "forward-lunge",
 ] as const;
 
-const STARTERS = new Set<string>(STARTER_VIDEOS);
+/**
+ * The eleven exercises that were tap-counted video exercises until 18 Dec 2026 and are now counted by the camera (the project
+ * head: "All exercises will be tracked via the camera"). They keep their videos and pictures. Four more (breathing, pelvic tilts,
+ * gluteus medius and minimus) are still tap-counted: on hold while their videos are redone.
+ */
+export const CAMERA_VIDEOS = [
+  "squats-foam-pad",
+  "ball-squats",
+  "wall-push-ups",
+  "glutes-all-fours-foam-pads",
+  "lower-traps-wall-band",
+  "lower-traps-ball",
+  "lats-light-band",
+  "rows-medium-band",
+  "side-walking",
+  "corner-stretch",
+  "hamstring-stretch-belt",
+] as const;
+
+const STARTERS = new Set<string>([...STARTER_VIDEOS, ...CAMERA_VIDEOS]);
 
 /** Whether this exercise has its own video (and picture). */
 export function hasVideo(slug: string): boolean {

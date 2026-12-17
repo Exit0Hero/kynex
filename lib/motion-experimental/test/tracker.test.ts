@@ -15,9 +15,9 @@ function feed(id: string, frames: ReturnType<typeof run>, opts = {}) {
   return { tr, events, result: tr.finish() };
 }
 
-test("catalogue has 25 uniquely-identified exercises with complete content", () => {
-  assert.equal(EXERCISES.length, 25);
-  assert.equal(new Set(EXERCISES.map((e) => e.id)).size, 25);
+test("catalogue has 36 uniquely-identified exercises with complete content", () => {
+  assert.equal(EXERCISES.length, 36);
+  assert.equal(new Set(EXERCISES.map((e) => e.id)).size, 36);
   for (const e of EXERCISES) {
     assert.ok(e.name.en && e.name.hi, `${e.id} name`);
     assert.ok(e.steps.length > 0, `${e.id} steps`);
