@@ -39,13 +39,15 @@ test("shoulder abduction counts full reps on the moving arm only", () => {
   assert.ok(Math.abs((result.best.left ?? 0) - 160) < 3, `best ${result.best.left}`);
 });
 
-test("a shallow rep is recorded as partial with a cue", () => {
+test("a rep of about half the range counts and is marked as short of the range (near-misses count, 18 Dec 2026)", () => {
   const frames = run(4000, (t) => ({ abdL: wave(t, 20, 95, 2000) }));
   const { result, events } = feed("shoulder-abduction", frames);
   const left = result.reps.filter((r) => r.side === "left");
   assert.equal(left.length, 2);
-  assert.ok(left.every((r) => !r.full));
-  assert.ok(events.some((e) => e.type === "partial"));
+  assert.ok(left.every((r) => r.full && r.shortOfRange), "counted, and told it fell short");
+  assert.ok(!events.some((e) => e.type === "partial"));
+  const all = feed("shoulder-abduction", run(4000, (t) => ({ abdL: wave(t, 20, 150, 2000) })));
+  assert.ok(all.result.reps.every((r) => r.full && !r.shortOfRange), "a full-range rep is not marked");
 });
 
 test("squat depth is measured from both knees and counted bilaterally", () => {
@@ -279,11 +281,11 @@ test("balance: a foot touching down before the target pauses the timer; it carri
   assert.ok(done!.endMs < 33000, `the 3 s already held were kept (done at ${done!.endMs} ms, a restart would finish after 34500)`);
 });
 
-test("only complete reps count toward the snapshot's full totals", () => {
-  const frames = run(8000, (t) => ({ kneeFlex: wave(t % 2000, 0, t < 4000 ? 90 : 52, 2000) }));
+test("movements under half of the range are ignored and do not enter the snapshot's totals", () => {
+  const frames = run(8000, (t) => ({ kneeFlex: wave(t % 2000, 0, t < 4000 ? 90 : 40, 2000) }));
   const { tr } = feed("squat", frames);
   const s = tr.snapshot();
-  assert.ok(s.reps.full >= 1 && s.reps.full < s.reps.total, `full ${s.reps.full} of ${s.reps.total}`);
+  assert.ok(s.reps.full >= 1 && s.reps.full === s.reps.total, `full ${s.reps.full} of ${s.reps.total}: under half the range is ignored, not recorded`);
 });
 
 // Shrug: shoulders lift and hold for 1.1 s per cycle, after 2 s at rest.
@@ -375,14 +377,14 @@ test("framing: with head-to-hips framing, feet out of the picture still count; f
   assert.ok(!full.events.some((e) => e.type === "placement" && e.ok), "full framing never places without the feet");
 });
 
-test("the rep rule: from 60% of the range it counts, 50-60% is a gentle 'a little further', under half is ignored (17 Dec 2026)", () => {
+test("the rep rule: from half of the range it counts, a rep short of the whole range is marked, under half is ignored (18 Dec 2026)", () => {
   const at = (flex: number) => feed("squat", run(8000, (t) => ({ kneeFlex: wave(t % 2000, 0, flex, 2000) })));
   const ignored = at(40);
   assert.equal(ignored.result.reps.length, 0, "under half of the range: nothing recorded");
   assert.ok(!ignored.events.some((e) => e.type === "partial" || e.type === "rep"), "and no message");
-  const between = at(52);
-  assert.ok(between.result.reps.length >= 2 && between.result.reps.every((r) => !r.full), "50-60%: recorded as not complete");
-  assert.ok(between.events.some((e) => e.type === "partial"), "with the gentle cue");
-  const counted = at(60);
-  assert.ok(counted.result.reps.length >= 2 && counted.result.reps.every((r) => r.full), "60% or more: counted");
+  const near = at(52);
+  assert.ok(near.result.reps.length >= 2 && near.result.reps.every((r) => r.full && r.shortOfRange), "about half: counted, marked short of the range");
+  assert.ok(!near.events.some((e) => e.type === "partial"));
+  const all = at(90);
+  assert.ok(all.result.reps.length >= 2 && all.result.reps.every((r) => r.full && !r.shortOfRange), "the whole range: counted, not marked");
 });

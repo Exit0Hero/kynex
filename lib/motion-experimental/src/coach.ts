@@ -195,6 +195,8 @@ export class VoiceCoach {
           const fix = cueOf(e.rep.faults);
           // A rep that counts, with one small tip after it (gentle wording; the lead-in and each tip are Fola clips).
           if (fix) this.offer("count", t(`That one counts. One small tip: ${fix.en}`, `यह गिना गया। एक छोटी सी बात: ${fix.hi}`), now, true);
+          // A counted rep that fell short of the whole range (18 Dec 2026, "near-misses: yes"): said kindly when there is no tip.
+          else if (e.rep.shortOfRange) this.offer("count", t("That one didn't go all the way, but I've counted it.", "यह पूरा तो नहीं गया, पर मैंने इसे गिन लिया है।"), now, true);
           break;
         }
         case "partial": {

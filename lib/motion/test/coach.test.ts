@@ -139,3 +139,19 @@ test("after clear() the next set is counted from 1 again", () => {
   c.hear([{ type: "rep", rep }], 60000, () => 1);
   assert.equal(c.takeCount(), 1);
 });
+
+test("a counted rep that fell short of the whole range says so kindly; a tip, when there is one, comes first (18 Dec 2026)", () => {
+  const c = new VoiceCoach();
+  c.hear([{ type: "rep", rep: { faults: [] as string[], shortOfRange: true } as RepRecord }], 0, () => 1);
+  assert.equal(c.takeCount(), 1);
+  assert.equal(c.take(100, false)?.text.en, "That one didn't go all the way, but I've counted it.");
+  const c2 = new VoiceCoach();
+  const elbow: FaultRule = { id: "elbow-bent", message: { en: "", hi: "" }, cue: { en: "Try keeping your elbow straight", hi: "" }, severity: "minor", phase: "active", test: () => true };
+  c2.hear([{ type: "rep", rep: { faults: ["elbow-bent"], shortOfRange: true } as RepRecord }], 0, () => 1, [elbow]);
+  assert.equal(c2.takeCount(), 1);
+  assert.equal(c2.take(100, false)?.text.en, "That one counts. One small tip: Try keeping your elbow straight");
+  const c3 = new VoiceCoach();
+  c3.hear([{ type: "rep", rep: { faults: [] as string[] } as RepRecord }], 0, () => 1);
+  assert.equal(c3.takeCount(), 1);
+  assert.equal(c3.take(100, false), null, "a full-range clean rep has no other line");
+});

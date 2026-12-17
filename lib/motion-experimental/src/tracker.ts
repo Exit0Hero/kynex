@@ -42,6 +42,8 @@ export interface RepRecord {
   /** Fraction of target range reached (can exceed 1). */
   progress: number;
   full: boolean;
+  /** A counted rep that peaked short of the whole range (below ALL_THE_WAY_RANGE): counted, and told so kindly. */
+  shortOfRange?: boolean;
   /** How long the end position was held, ms. */
   heldMs: number;
   faults: string[];
@@ -288,13 +290,18 @@ const HIDDEN_GRACE_MS = 350;
  */
 export const TRACKING_GAP_MS = 1000;
 /**
- * The rep rule for every exercise (the project head, 17 Dec 2026: "If it's more than 60% of the range of motion, it's
- * counted as a rep. Simple as that."). The share of the range, from the person's own rest position to the exercise's
- * target, at which a rep counts. The ONE place to change it (the head also said 70 once; being confirmed).
+ * The rep rule for every exercise (the project head, 18 Dec 2026: a rep counts from half of the range of motion, "near-misses:
+ * yes"; he first said 60%). The share of the range, from the person's own rest position to the exercise's target, at which a
+ * rep counts. The ONE place to change it.
  */
-export const COUNT_FROM_RANGE = 0.6;
-/** Below this share of the range a movement is ignored, with no message (the head: "very small movements under half"). */
+export const COUNT_FROM_RANGE = 0.5;
+/** Below this share of the range a movement is ignored, with no message (the head: very small movements, under half). */
 export const IGNORE_BELOW_RANGE = 0.5;
+/**
+ * A counted rep that peaked below this share of the range did not go "all the way": it still counts, and the coach says so
+ * kindly ("That one didn't go all the way, but I've counted it."). The old "full" line of the engine (85%).
+ */
+export const ALL_THE_WAY_RANGE = 0.85;
 const HIDDEN_GRACE_FRAMES = 3;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
@@ -1145,6 +1152,7 @@ export class ExerciseTracker {
         peak: m.peakV,
         progress: m.peakP,
         full,
+        ...(full && m.peakP < ALL_THE_WAY_RANGE ? { shortOfRange: true } : {}),
         heldMs: m.heldMs,
         faults: [...repFaults],
         quality: qualityOf(repFaults, this.def.faults, full),

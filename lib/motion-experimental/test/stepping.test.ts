@@ -38,11 +38,11 @@ function feetTravelInReps(frames: PoseFrame[]): number {
 const H = (() => { const f = makeFrame(0); return (f.image[27]!.y + f.image[28]!.y) / 2 - (f.image[11]!.y + f.image[12]!.y) / 2; })();
 
 for (const fps of [30, 15]) {
-  test(`MR1: two steps away from the phone and two back, knees bending to partial depth, give no rep or partial (${fps} fps)`, () => {
-    // 2 s standing still, then four 2.5 s steps: knees bend to 52 deg (partial depth) while the feet travel 0.2
-    // body heights per step. (Without the feet moving, the same bends record partials: checked below.)
+  test(`MR1: two steps away from the phone and two back, knees bending to about half of the range, give no rep (${fps} fps)`, () => {
+    // 2 s standing still, then four 2.5 s steps: knees bend to 52 deg (about half of the range) while the feet travel 0.2
+    // body heights per step. (Without the feet moving, the same bends count: checked below.)
     const bends = run(12500, (t) => ({ kneeFlex: t < 2000 ? 0 : wave((t - 2000) % 2500, 0, 52, 2500) }), fps);
-    assert.ok(outcome(bends).partial >= 2, "control: the bends alone are partials");
+    assert.ok(outcome(bends).full >= 2, "control: the bends alone are counted (half of the range counts)");
     // Away, back, away, back: during each bend the feet travel 0.7 body heights (>= 0.3 within the rep, as MR1 asks;
     // the phone steps moved them 0.37-0.67). Away = up the picture and smaller.
     const frames = bends.map((f) => {
