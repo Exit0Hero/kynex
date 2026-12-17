@@ -612,7 +612,6 @@ export function AccountPage({ me }: { me: Me }) {
           <p className="nx-lbl">{en ? "More" : "और"}</p>
           <section className="card nx-list">
             <NRow icon="heart" href="/account/band" title={en ? "Your band" : "आपका बैंड"} note={en ? "Sleep, steps and heart rate" : "नींद, कदम और धड़कन"} />
-            <NRow icon="mic" href="/talk" title={en ? "Talk to Kynex (trial)" : "काइनेक्स से बात करें (ट्रायल)"} note={en ? "Answer questions by speaking" : "बोलकर सवालों के जवाब दें"} />
           </section>
         </div>
       </div>
