@@ -83,6 +83,12 @@ export class TrackingGuide {
     this.o = { ...DEFAULTS, ...options };
   }
 
+  /** A pause or background interval is not evidence of continued loss. Keep speech cooldown. */
+  suspend(): void {
+    this.state = "normal";
+    this.lostSince = this.goodSince = this.said = null;
+  }
+
   get current(): GuideState {
     return this.state;
   }

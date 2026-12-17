@@ -4,7 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
+import { TrackingLoss } from "../lib/tracking-loss.ts";
 import { squatView } from "../lib/squat-view.ts";
+import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
@@ -216,11 +218,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const recorder = useRef(new CameraRecorder());
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const lastUi = useRef(0);
-  const lastSeen = useRef(performance.now());
-  // Phase 1.8: out-of-view episodes (the same 1.5 s rule as "I can't see you"), recorded with the result.
-  const lostCount = useRef(0);
-  const lostMs = useRef(0);
-  const lostSince = useRef<number | null>(null);
+  const loss = useRef(new TrackingLoss());
+  const noPoseSince = useRef<number | null>(null);
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
   // R3 clarified: the completion tolerance the tracker compares each rep's progress with (same for every set).
@@ -237,6 +236,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const popupOn = useRef(false);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
+  const headPattern = useRef<HeadPattern | null>(null);
   const pattern = useRef<MovementPattern | null>(null);
   const diagCounting = useRef(false);
   const framing = framingFor(def);
@@ -299,6 +299,21 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
+  useLayoutEffect(() => {
+    const suspend = () => {
+      loss.current.breakSequence();
+      noPoseSince.current = null;
+      guideCtl.current.suspend();
+      lossLineRef.current = null;
+      setLossLine(null);
+      coach.current.clear();
+      pattern.current?.reset();
+      headPattern.current?.reset();
+    };
+    if (paused || phase === "rest") suspend();
+    document.addEventListener("visibilitychange", suspend);
+    return () => document.removeEventListener("visibilitychange", suspend);
+  }, [paused, phase]);
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   // FIX-07: the same line is never spoken twice in a row within 1.5 s (e.g. a re-mount or two events for one moment).
@@ -332,6 +347,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   const newTracker = useCallback(
     (side: Side | undefined) => {
+      headPattern.current = engine.choice === "experimental" ? new HeadPattern() : null;
       pattern.current = engine.choice === "experimental" ? new MovementPattern() : null;
       tracker.current = new ExerciseTracker(def, {
         placement: true,
@@ -369,6 +385,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     async (requested: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
+      const { episodes, seconds:lostSeconds } = loss.current.snapshot();
       onTimelinePhase?.("transition");
       faceShadow.current?.stop();
       const status = savedStatusOf(requested, windows.current);
@@ -441,14 +458,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Stopped early: silence. Finished: let the last number and "Well done" play out (upstream).
       if (!endedWell.current) stopSpeaking();
       // Section 19: the patient's summary (completed reps include form deviations; partial and unconfirmed apart).
-      const lostSeconds = (lostMs.current + (lostSince.current !== null ? performance.now() - lostSince.current : 0)) / 1000;
       const summary = summarise({
         kind: def.kind,
         target: setTargetOf(def, perSet) * item.sets * rounds.length,
         reps: counted.flatMap(({ r }) => r.reps as unknown as Parameters<typeof summarise>[0]["reps"]),
         uncertain: counted.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
         holds: holds.map((h) => ({ completed: h.completed, seconds: h.seconds })),
-        trackingLosses: lostCount.current,
+        trackingLosses: episodes,
         lostSeconds,
         visibleRatio: vis.length ? vis.reduce((a, b) => a + b, 0) / vis.length : null,
         faultText: (id) => def.faults.find((f) => f.id === id)?.message[live.current.lang] ?? id,
@@ -476,8 +492,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             engine: engine.choice,
             engineVersion: engine.version,
             appBuild: APP_BUILD,
-            trackingLosses: lostCount.current,
-            lostSeconds: Math.round((lostMs.current + (lostSince.current !== null ? performance.now() - lostSince.current : 0)) / 100) / 10,
+            trackingLosses: episodes,
+            lostSeconds: Math.round(lostSeconds * 10) / 10,
             cameraFallback: null,
             uncertainAttempts: results.current.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
           },
@@ -641,20 +657,22 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const tr = tracker.current;
       // Counting needs: the live set, the level (FIX-03), the guide in its corner and the preparation done (FIX-02/04).
       // A correction pop-up no longer pauses the set (FIX-14).
-      const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !prepRef.current && !pausedRef.current;
+      const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !prepRef.current && !pausedRef.current && !document.hidden;
+      const wasLost = loss.current.missing;
+      loss.current.sample(now, counting && startGate.current.counting, !!frame);
+      if (loss.current.missing !== wasLost) diagEvent("lost", loss.current.missing);
       // Independent diagnostic only. Never feed a guessed exercise into dosing or feedback.
       if (pattern.current) {
-        const observed = pattern.current.update(counting && startGate.current.counting ? frame : null);
+        const candidate = counting && startGate.current.counting ? frame : null;
+        const observed = pattern.current.update(candidate);
+        const head = headPattern.current?.update(candidate);
+        if (head) diagEvent("head-pattern", { ...head, prescribed: def.id });
         if (observed) diagEvent("movement-pattern", { ...observed, prescribed: def.id });
       }
       if (frame) {
-        if (lostSince.current !== null) {
-          lostMs.current += now - lostSince.current;
-          lostSince.current = null;
-          diagEvent("lost", false);
-          if (coach.current instanceof RoutedCoach) coach.current.framingRestored("tracking");
-        }
-        lastSeen.current = now;
+        if (noPoseSince.current !== null && coach.current instanceof RoutedCoach)
+          coach.current.framingRestored("tracking");
+        noPoseSince.current = null;
         track.current.add(frame);
         recorder.current.mark(frame.image);
         // Keep a small picture of the camera every ~100 ms for the correction pop-up (the last 2 s only).
@@ -841,17 +859,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             setSeen(true);
           }
         }
-      } else if (now - lastSeen.current > 1500) {
-        // Phase 1.8 metric (unchanged): an out-of-view episode, recorded with the result.
-        if (lostSince.current === null) {
-          lostSince.current = lastSeen.current;
-          lostCount.current++;
-          diagEvent("lost", true);
-        }
-        setSeen(false);
+      } else if (counting) {
+        noPoseSince.current ??= now;
+        if (now - noPoseSince.current > 1500) setSeen(false);
       }
-      // FIX-08: one guidance controller for every "can't see you" situation, only while counting could happen.
-      if (counting || (!frame && tr && live.current.phase === "live" && guideRef.current === "pip" && !prepRef.current && levelOkRef.current)) {
+      // Setup guidance remains available before the start signal, but never during pauses.
+      if (counting) {
         const sn = snapshotForFrame as (TrackerSnapshot & { framing?: FramingIssue | null }) | null;
         const ok = !!frame && !!sn && sn.placed && sn.status !== "not-visible";
         const cause = ok ? null : lossCause({ framesArriving: true, person: !!frame, dark: !!qualityRef.current?.dark, outOfFrame: !!frame && !!sn && !sn.placed, lowConfidence: !!frame && sn?.status === "not-visible" });
@@ -867,7 +880,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           setLossLine(showLine);
         }
       }
-      const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
+      const cue = counting ? coach.current.take(now, live.current.voiceOn && isSpeaking()) : null;
       // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));

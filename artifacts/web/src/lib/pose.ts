@@ -3,7 +3,7 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
-import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { CameraContinuity, InferenceWatch, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
@@ -343,7 +343,7 @@ export function useCamera(
             if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
           } else image?.close();
           if (experimental && checked) {
-            if (resetDisplay(previousMeasurement, checked)) smoother.current.reset();
+            if (resetDisplay(previousMeasurement, checked, pendingReacquired)) smoother.current.reset();
             previousMeasurement = { t: checked.t, aspect: checked.aspect };
             if (diagOn && checked !== raw) diagEvent("anatomical-outlier", checked.image.flatMap((p,i) => p.visibility === 0 && raw?.image[i]?.visibility !== 0 ? [i] : []));
           }
@@ -351,8 +351,8 @@ export function useCamera(
           const smoothed = checked ? smoother.current.apply(checked) : null;
           // Display only: do not blend coordinates from before a dropout or geometry change.
           if (experimental) {
-            if (!(research ? checked : raw) || (research && pendingReacquired) || (raw && resetDisplay(previousDisplay, raw))) displaySmoother.current?.reset();
             const displaySource = research ? checked : raw;
+            if (!displaySource || pendingReacquired || resetDisplay(previousDisplay, displaySource)) displaySmoother.current?.reset();
             previousDisplay = displaySource ? { t: displaySource.t, aspect: displaySource.aspect } : null;
           }
           const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
@@ -375,18 +375,25 @@ export function useCamera(
           setStatus("error");
         };
         const watch = experimental ? new CameraContinuity(performance.now(), document.visibilityState === "visible") : null;
+        const inference = new InferenceWatch();
         if (watch) {
           const track = media.getVideoTracks()[0];
-          const onVisibility = () => watch.visibility(performance.now(), document.visibilityState === "visible");
+          const onVisibility = () => {
+            const now = performance.now(), visible = document.visibilityState === "visible";
+            watch.visibility(now, visible);
+            inference.visibility(now, visible);
+          };
           const onEnded = () => fail(new Error("Camera disconnected. Use manual counting or finish the exercise."));
           const timer = window.setInterval(() => {
             if (id !== run.current) return;
             onVisibility();
             if (watch.stalled(performance.now())) fail(new Error("Camera stopped supplying frames. Use manual counting or finish the exercise."));
+            else inference.poll(performance.now());
           }, 500);
           track?.addEventListener("ended", onEnded);
           document.addEventListener("visibilitychange", onVisibility);
           monitorCleanup.current = () => {
+            inference.cancel();
             clearInterval(timer);
             track?.removeEventListener("ended", onEnded);
             document.removeEventListener("visibilitychange", onVisibility);
@@ -419,8 +426,32 @@ export function useCamera(
             // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
             let image: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
             const epoch = watch?.visibleEpoch();
+            const release = () => { image?.close(); image = null; };
+            const fallback = (err: unknown) => {
+              release();
+              if (id !== run.current || worker !== w) return;
+              // W7: carry on with the model on this thread; the session is not interrupted.
+              worker = null;
+              discardPoseWorker(w);
+              diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
+              pendingReacquired = true;
+              selectSubject([]);
+              try { deliver(null, t0, 0, capture, source, stamp); } catch (e) { fail(e); return; }
+              void loadLandmarker(numPoses).then(
+                (mdl) => {
+                  if (id !== run.current) return;
+                  model = mdl;
+                  diagEvent("delegate", delegate);
+                },
+                (e2: unknown) => {
+                  if (id === run.current) fail(e2);
+                },
+              );
+            };
+            const complete = inference.begin(t0, () => fallback(new Error("Pose worker timed out")), release);
             w.infer(video, stamp.t).then(
               ({ frames, inferMs }) => {
+                if (!complete()) return;
                 if (id !== run.current || worker !== w || epoch !== watch?.visibleEpoch()) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
                 try {
                   const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
@@ -436,26 +467,7 @@ export function useCamera(
                 }
 
               },
-              (err: unknown) => {
-                image?.close(); image = null;
-                if (id !== run.current || worker !== w) return;
-                // W7: carry on with the model on this thread; the session is not interrupted.
-                worker = null;
-                discardPoseWorker(w);
-                diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-                selectSubject([]);
-                try { deliver(null, t0, 0, capture, source, stamp); } catch (e) { fail(e); return; }
-                void loadLandmarker(numPoses).then(
-                  (mdl) => {
-                    if (id !== run.current) return;
-                    model = mdl;
-                    diagEvent("delegate", delegate);
-                  },
-                  (e2: unknown) => {
-                    if (id === run.current) fail(e2);
-                  },
-                );
-              },
+              (err: unknown) => { if (complete()) fallback(err); },
             );
           };
           const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
