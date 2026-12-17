@@ -5,6 +5,7 @@ import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedA
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
+import { phase2Motion } from "../lib/phase2-motion.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
 import { PICTURE_EVERY_MS, PICTURE_WIDTH, type ReplayFrame } from "../lib/replay.ts";
 import { ReplayBuffer } from "../lib/replay-buffer.ts";
@@ -143,6 +144,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
+  const phase2 = useMemo(() => phase2Motion(routed, def.id, engine.switches.measurementSmoothing),
+    [routed, def.id, engine.switches.measurementSmoothing]);
   const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach({ trace: (e) => diagEvent("speech", e) }) : new VoiceCoach());
   // Kept stable across renders (a new array every render re-created the set callbacks on each camera frame).
   const rounds = useMemo(() => roundsOf(def, item), [def, item.side]);
@@ -306,6 +309,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
         // (The options are typed by the Original engine, which has no plantedFeet.)
         ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
+        ...(phase2.squatOnset ? ({ squatOnset: true } as object) : {}),
         // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
         ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
         // Camera switch measurementSideContinuity (test accounts, experimental engine only; off by default).
@@ -321,7 +325,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       switchAsked.current = null;
       roomHint.current = new RoomHint();
     },
-    [def, holdSeconds],
+    [def, holdSeconds, phase2],
   );
 
   // Put the finished rounds together into one result.
@@ -825,7 +829,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   );
   // Switch limbSwapGuard: only where left and right matter (one-sided or alternating exercises).
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
-  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus);
+  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus, phase2.adaptiveMeasurement);
 
   // Start: camera on, recording, first set.
   useEffect(() => {
