@@ -1,0 +1,26 @@
+import { regionalAssociation, footPitch, type Frame, type Point } from '../src/models/regional-reliability.ts';
+const p=(id:string,x:number,y:number,modelId='mp-pose-full',status='observed'):Point=>({id,x,y,modelId,status,space:'image-normalized'});
+const f=(points:Point[],modelId='mp-pose-full'):Frame=>({frameId:1,t:10,imageWidth:1000,imageHeight:500,modelId,points});
+const primary=f([p('body.left_wrist',.2,.3),p('body.right_wrist',.8,.3),p('body.left_heel',.2,.7),p('body.left_foot_index',.3,.8)]);
+const hand=f([p('body.left_wrist',.201,.3,'mp-hand')],'mp-hand');
+const roi={x:100,y:100,width:200,height:150};
+let n=0;function test(name:string,fn:()=>boolean){if(!fn())throw Error(name);console.log('PASS',name);n++;}
+test('same-frame wrist candidate',()=>regionalAssociation(primary,hand,'left hand',roi).eligible);
+test('stale timestamp',()=>!regionalAssociation(primary,{...hand,t:11},'left hand',roi).eligible);
+test('wrong frame',()=>!regionalAssociation(primary,{...hand,frameId:2},'left hand',roi).eligible);
+test('wrong dimensions',()=>!regionalAssociation(primary,{...hand,imageWidth:200},'left hand',roi).eligible);
+test('missing crop',()=>!regionalAssociation(primary,hand,'left hand',undefined).eligible);
+test('wrong side',()=>!regionalAssociation(primary,hand,'right hand',roi).eligible);
+test('competing wrist',()=>!regionalAssociation({...primary,points:[...primary.points.filter(p=>p.id!=='body.right_wrist'),p('body.right_wrist',.22,.3)]},hand,'left hand',roi).eligible);
+test('distance disagreement',()=>!regionalAssociation(primary,f([p('body.left_wrist',.29,.3,'mp-hand')],'mp-hand'),'left hand',roi).eligible);
+test('duplicate wrist',()=>!regionalAssociation(primary,{...hand,points:[...hand.points,...hand.points]},'left hand',roi).eligible);
+test('uncertain wrist',()=>!regionalAssociation(primary,{...hand,points:hand.points.map(p=>({...p,status:'uncertain'}))},'left hand',roi).eligible);
+const ids=['face.nose','face.left_eye','face.right_eye'];const face=f(ids.map((id,i)=>p(id,.18+i*.02,.3,'mp-face')),'mp-face');const body=f(ids.map((id,i)=>p(id,.18+i*.02,.3)));
+test('face anchors',()=>regionalAssociation(body,face,'face',roi).eligible);
+test('face incomplete',()=>!regionalAssociation(body,{...face,points:face.points.slice(1)},'face',roi).eligible);
+test('aspect-correct foot',()=>Math.abs(footPitch(primary,'left','side').value!-26.565051177)<.0001);
+test('front foot withheld',()=>footPitch(primary,'left','front').value===null);
+test('missing foot withheld',()=>footPitch(primary,'right','side').value===null);
+test('tiny foot withheld',()=>footPitch(primary,'left','side',200).value===null);
+test('nan foot withheld',()=>footPitch({...primary,points:primary.points.map(p=>p.id==='body.left_heel'?{...p,x:NaN}:p)},'left','side').value===null);
+console.log(`${n} checks passed`);

@@ -41,6 +41,8 @@ export interface SubjectOptions {
    *   otherwise withhold. Never used to acquire a subject: locking still needs exactly one person.
    */
   multiple?: "withhold" | "continuity";
+  /** Test opt-in: reacquisition must be consecutive, multi-person age uses last accepted frame. */
+  strictRecovery?: boolean;
 }
 
 /** Spatial continuity only, not identity recognition: it does not recognise who anyone is.
@@ -51,6 +53,7 @@ export class SubjectContinuity {
   private recovery = 0;
   private interrupted = false;
   private readonly multiple: "withhold" | "continuity";
+  private readonly strictRecovery: boolean;
   /** Diagnostics: why the last multi-person frame was decided as it was. */
   lastDecision: "single" | "kept-continuous" | "ambiguous" | "overlap" | "none-continuous" | "acquire-multiple" | null = null;
   /** Diagnostics: why the last select() delivered or withheld its frame (every call). */
@@ -82,6 +85,7 @@ export class SubjectContinuity {
 
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
+    this.strictRecovery = opts.strictRecovery === true;
   }
 
   /**
@@ -159,7 +163,7 @@ export class SubjectContinuity {
     if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple" || this.lastReason === "lock-ambiguous")) {
       const re = this.tryReacquire(frames);
       if (re) { this.needsReadiness = true; this.accepted(re); return re; }
-    } else if (this.lastReason !== "missing") this.reacq = null;
+    } else if (this.strictRecovery || this.lastReason !== "missing") this.reacq = null;
     return null;
   }
 
@@ -257,7 +261,7 @@ export class SubjectContinuity {
     const ignoreLock = this.lockAmbiguous();
     const matched = this.matchDistractors(desc.map((d) => d.a!), ignoreLock);
     const rest = desc.filter((_, i) => !matched[i]);
-    if (rest.length !== 1) { if (rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
+    if (rest.length !== 1) { if (this.strictRecovery || rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
     const { f } = rest[0]!; const a = rest[0]!.a!;
     // Never decide around an overlapping person (the existing OVERLAP protection): a swap could have happened.
     if (desc.some((o) => o.a !== a && Math.hypot(o.a!.x - a.x, o.a!.y - a.y) / Math.max(o.a!.scale, a.scale) < OVERLAP)) {
