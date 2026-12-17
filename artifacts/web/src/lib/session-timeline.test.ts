@@ -71,7 +71,6 @@ test('download path: saved phase recording -> report -> actual Blob URL and name
     if(original)Object.defineProperty(globalThis,'document',original);else Reflect.deleteProperty(globalThis,'document');
   }
 });
-
 test('one storage write per transition and immutable end timestamp',()=>{
   let writes=0;
   const rec=new SessionTimelineRecorder('test',base,{getItem:()=>null,setItem:()=>{writes++}});

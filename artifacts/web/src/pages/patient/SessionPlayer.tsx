@@ -21,6 +21,8 @@ import { useLocation } from "wouter";
 import { ExerciseRun, type RunOutput } from "../../components/ExerciseRun.tsx";
 import { nowMs, SessionTimelineRecorder, type Phase } from "../../lib/session-timeline.ts";
 import { summaryLines } from "../../lib/exercise-summary.ts";
+import { APP_BUILD, motionEngine } from "../../lib/engine.ts";
+import { prewarmResearchPose } from "../../lib/pose.ts";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { PainSlider } from "../../components/next/PainSlider.tsx";
@@ -175,6 +177,12 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
     // Only the resume-to-finish screen needs this initial mark.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeId, step.kind]);
+  // The normal test-patient session now uses the unified camera without a per-session checkbox.
+  useEffect(() => {
+    if (!allowResearch || step.kind !== "start") return;
+    const e=motionEngine(allowResearch);
+    if(e.choice==="experimental") void prewarmResearchPose(e.switches);
+  }, [allowResearch, step.kind]);
   // The camera the patient chose last time (front or back) is remembered on this phone.
   const [facing] = useState<"user" | "environment">(savedFacing);
   const [feeling, setFeeling] = useState<string>("");
@@ -363,6 +371,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
           def={def}
           item={item}
           mode={step.mode}
+          researchIntelligence={allowResearch && step.mode === "camera"}
           encourage={hard.has(item.exercise.slug)}
           facing={facing}
           lang={lang}
