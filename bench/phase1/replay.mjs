@@ -1,3 +1,5 @@
+import {anatomy} from '../phase2/anatomy.mjs';
+import {PoseSmoother} from '../../lib/motion-experimental/src/filters.ts';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {framesFromReplayLog} from '../../lib/motion-experimental/src/replay.ts';
@@ -48,13 +50,18 @@ export function replay(row,log) {
   }
   const infer=log.inferenceMs?.slice().sort((a,b)=>a-b);
   const results={};
-  for(const engine of ['original','experimental']) {
-    const out=runPipeline(row.exercise,frames,{engine,placement:true});
+  const modes=['original','experimental'];
+  if(['squat','shoulder-abduction'].includes(row.exercise)) modes.push('phase2');
+  for(const engine of modes) {
+    const out=runPipeline(row.exercise,frames,engine==='phase2'?
+      {engine:'experimental',placement:true,filter:new PoseSmoother({adaptiveMeasurement:true}),
+        trackerOptions:{squatOnset:row.exercise==='squat'}}:{engine,placement:true});
     const score=verified?scoreSequence(out,labels):null;
     results[engine]={predictions:out.reps,hostMsPerPose:out.hostMsPerFrame,score,
       peakMAE:score?.peakErr.length?score.peakErr.reduce((s,x)=>s+Math.abs(x),0)/score.peakErr.length:null};
   }
   return {sha256:row.sha256,split:row.split,backend:log.backend,verified,
+    rawWorldAngles:anatomy(frames,row.exercise),
     poseFraction:frames.filter(Boolean).length/frames.length,
     inferenceP95Ms:infer?.[Math.ceil(.95*infer.length)-1]??null,results};
 }

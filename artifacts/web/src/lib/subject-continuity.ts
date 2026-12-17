@@ -137,7 +137,15 @@ export class SubjectContinuity {
     this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
     this.needsReadiness = false;
-    if (frames.length) this.expireDistractors(frames[0]!.t);
+    // Candidates must describe the same camera exposure. Do not expire
+    // tracked distractors or move the anchor using an inconsistent batch.
+    const first = frames[0];
+    if (first && frames.length > 1 && frames.some(f => f.t !== first.t || f.aspect !== first.aspect)) {
+      this.reacq = null;
+      this.lastDecision = "ambiguous";
+      return this.reject("inconsistent-batch");
+    }
+    if (first && Number.isFinite(first.t)) this.expireDistractors(first.t);
     const gapBefore = this.lastAcceptedT;
     const r = this.selectContinuous(frames);
     if (r) {
@@ -173,7 +181,13 @@ export class SubjectContinuity {
     if (!prev) { this.anchor = next; this.lastReason = "acquired"; return frame; }
     if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
     if (this.continuity(prev, next) === null) return this.reject("outside-gate");
-    if (next.t-prev.t >= MAX_GAP_MS) this.interrupted = true;
+    if (next.t-prev.t >= MAX_GAP_MS) {
+      // A new gap invalidates observations accumulated before it.
+      this.interrupted = true;
+      this.recovery = 0;
+      this.recDims = [];
+      this.softMiss = false;
+    }
     if (this.softMiss && !this.interrupted) {
       // BG-M: resume after one isolated miss only when brief (capture time) and plausibly the patient by body size.
       this.softMiss = false;
@@ -190,9 +204,11 @@ export class SubjectContinuity {
       this.anchor = next;
       const d = this.dims(frame); if (d) this.recDims.push(d);
       if (this.recovery < 3) { this.lastReason = "recovering"; return null; }
-      // After a gap of MAX_GAP_MS or more, the person resuming must also be plausibly the patient by body size.
-      if (this.lastAcceptedT !== null && next.t - this.lastAcceptedT >= MAX_GAP_MS && !this.plausible(this.recDims)) {
-        this.recovery = 2; this.recDims = this.recDims.slice(-PROFILE_N); this.lastReason = "size-mismatch"; return null;
+      // Check the recent observations even after brief interruptions. A
+      // measured mismatch requires readiness again on the eventual return.
+      if (!this.plausible(this.recDims)) {
+        this.sizeDoubt = true;
+        this.recovery = 2; this.recDims = this.recDims.slice(-2); this.lastReason = "size-mismatch"; return null;
       }
       this.interrupted = false;
       this.recovery = 0;
@@ -209,12 +225,9 @@ export class SubjectContinuity {
    */
   private canPickAmongMany(t: number): boolean {
     if (!this.anchor) return true; // pick() refuses acquisition itself
-    if (this.strictRecovery) {
-      // Unaccepted recovery candidates move the provisional anchor; they cannot extend the accepted lock.
-      const accepted = this.lastAcceptedT;
-      return accepted !== null && Number.isFinite(t) && t > accepted && t - accepted < MULTI_RECOVERY_MS;
-    }
-    return !this.interrupted || (Number.isFinite(t) && t - this.anchor.t < MULTI_RECOVERY_MS);
+    // Tentative observations move anchor.t but cannot renew the lock.
+    return this.lastAcceptedT !== null && Number.isFinite(t) && t > this.lastAcceptedT &&
+      t - this.lastAcceptedT < MULTI_RECOVERY_MS;
   }
 
   private reject(reason = "rejected"): null {
@@ -256,6 +269,7 @@ export class SubjectContinuity {
     if (this.reacq.n < 3 || a.t - this.reacq.since < MAX_GAP_MS) { this.lastReason = "reacq-observing"; return null; }
     if (!this.plausible(this.reacq.dims)) { this.lastReason = "reacq-size-mismatch"; return null; }
     this.anchor = a; this.interrupted = false; this.recovery = 0; this.recDims = []; this.reacq = null;
+    this.sizeDoubt = false;
     this.lastReason = "reacquired";
     return f;
   }
@@ -399,3 +413,4 @@ export class SubjectContinuity {
     return {x:(sx+hx)/2,y:(sy+hy)/2,scale,aspect:f.aspect,t:f.t};
   }
 }
+

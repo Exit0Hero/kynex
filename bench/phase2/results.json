@@ -1,0 +1,172 @@
+{
+  "evidence": "SYNTHETIC",
+  "base": "4f829a6",
+  "baseline": {
+    "sequences": 432,
+    "precision": 1,
+    "precisionCI": [
+      0.9986333420303167,
+      0.9999999999999999
+    ],
+    "recall": 0.9470310391363023,
+    "recallCI": [
+      0.9383737954772058,
+      0.9545310435160792
+    ],
+    "falsePositives": 0,
+    "missed": 157,
+    "labelled": 2964,
+    "fullAcc": 0.9193391642371235,
+    "partialAcc": 1,
+    "partialAccCI": [
+      0.9948973866463142,
+      1
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 3.0548810676745575,
+    "peakAbsP95": 11.785900116701159,
+    "peakBias": -1.744196547667336,
+    "peakBiasCI": [
+      -2.0854266680666864,
+      -1.1914427534856245
+    ],
+    "lagMedianMs": 115,
+    "lagP95Ms": 130,
+    "stillMetricSd": 1.1467643407306989,
+    "stillMetricSdCI": [
+      1.0876054813285347,
+      1.2032742324201582
+    ],
+    "stillLandmarkPct": 0.3679821769752865,
+    "interruptions": 0
+  },
+  "candidate": {
+    "mode": "both",
+    "seed": "101",
+    "count": "2",
+    "speed": "all",
+    "sequences": 432,
+    "precision": 1,
+    "precisionCI": [
+      0.9986784766435888,
+      1
+    ],
+    "recall": 0.9794197031039136,
+    "recallCI": [
+      0.9736537564833403,
+      0.9839445651841752
+    ],
+    "falsePositives": 0,
+    "missed": 61,
+    "labelled": 2964,
+    "fullAcc": 0.9772837119381343,
+    "partialAcc": 1,
+    "partialAccCI": [
+      0.9954150527637708,
+      1
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.5340915812402898,
+    "peakAbsP95": 7.814763239634258,
+    "peakBias": -0.8240039075949329,
+    "peakBiasCI": [
+      -1.033821316672372,
+      -0.615514362967524
+    ],
+    "lagMedianMs": 50,
+    "lagP95Ms": 85,
+    "stillMetricSd": 1.1790167537082616,
+    "stillMetricSdCI": [
+      1.1152684151094694,
+      1.2412536151310152
+    ],
+    "stillLandmarkPct": 0.3543018999832423,
+    "interruptions": 0
+  },
+  "additionalBaseline": {
+    "mode": "baseline",
+    "seed": "831",
+    "count": "1",
+    "speed": "all",
+    "sequences": 216,
+    "precision": 1,
+    "precisionCI": [
+      0.9971997792773892,
+      1
+    ],
+    "recall": 0.9344262295081968,
+    "recallCI": [
+      0.9205750890360189,
+      0.9460035133761551
+    ],
+    "falsePositives": 0,
+    "missed": 96,
+    "labelled": 1464,
+    "fullAcc": 0.9043010752688172,
+    "partialAcc": 1,
+    "partialAccCI": [
+      0.9913057980321217,
+      1
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 2.819865344135117,
+    "peakAbsP95": 11.215973255485588,
+    "peakBias": -1.8606641826819368,
+    "peakBiasCI": [
+      -2.2115360474275834,
+      -0.9786556506031855
+    ],
+    "lagMedianMs": 115,
+    "lagP95Ms": 130,
+    "stillMetricSd": 1.1510840252608612,
+    "stillMetricSdCI": [
+      1.0675013862376928,
+      1.242802749585938
+    ],
+    "stillLandmarkPct": 0.36398944311749115,
+    "interruptions": 0
+  },
+  "additionalCandidate": {
+    "mode": "both",
+    "seed": "831",
+    "count": "1",
+    "speed": "all",
+    "sequences": 216,
+    "precision": 1,
+    "precisionCI": [
+      0.9973301722315656,
+      1
+    ],
+    "recall": 0.980191256830601,
+    "recallCI": [
+      0.9716962253449983,
+      0.98617289021437
+    ],
+    "falsePositives": 0,
+    "missed": 29,
+    "labelled": 1464,
+    "fullAcc": 0.9709677419354839,
+    "partialAcc": 1,
+    "partialAccCI": [
+      0.9924505780449935,
+      1
+    ],
+    "sideErrorRate": 0,
+    "peakAbsMedian": 1.483707264679424,
+    "peakAbsP95": 6.5782854027896,
+    "peakBias": -0.6924273151959085,
+    "peakBiasCI": [
+      -0.9805513743656811,
+      -0.431269838910456
+    ],
+    "lagMedianMs": 50,
+    "lagP95Ms": 90,
+    "stillMetricSd": 1.18661403135909,
+    "stillMetricSdCI": [
+      1.0962698205483004,
+      1.2800253932457366
+    ],
+    "stillLandmarkPct": 0.3508606478842565,
+    "interruptions": 0
+  }
+}

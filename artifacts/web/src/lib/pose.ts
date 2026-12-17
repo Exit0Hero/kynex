@@ -141,6 +141,7 @@ export function useCamera(
   swapGroups?: readonly LimbGroup[],
   /** P3.4: MediaPipe indices the exercise measures (secondary verification's need); absent = all limb joints. */
   measuredJoints?: readonly number[],
+  adaptiveMeasurement = false,
   researchTracking = false,
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -188,6 +189,8 @@ export function useCamera(
 
   // The engine is read when the camera STARTS (not captured at mount), so a caller that changes switches
   // between sessions (Movement Lab's verification toggle) gets them. Existing callers pass a stable engine.
+  const adaptiveRef = useRef(adaptiveMeasurement);
+  adaptiveRef.current = adaptiveMeasurement;
   const engineRef = useRef(engine);
   engineRef.current = engine;
 
@@ -236,7 +239,7 @@ export function useCamera(
         }
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
-        else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)((sw.repPeakRefinement ? { keepUnsmoothed: true } : {}) as never);
+        else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ keepUnsmoothed: sw.repPeakRefinement, adaptiveMeasurement: adaptiveRef.current } as never);
         let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
         // Where inference actually runs: the workerInference switch alone does not start the worker (pose-worker.ts also
         // needs its test switch, off by the owner's 7 Dec decision). Recorded so diagnostics never imply off-main-thread work.

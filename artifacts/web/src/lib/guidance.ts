@@ -139,3 +139,10 @@ export function lossCause(x: { framesArriving: boolean; person: boolean; dark: b
   if (x.dark) return "low-light";
   return "low-confidence";
 }
+
+/** Visual advice follows current evidence even while speech is cooling down. */
+export function currentLossLine(state: GuideState, cause: LossCause | null, edges: GuideInput["edges"], previous: L | null): L | null {
+  if (state !== "persistent" || !cause) return null;
+  const next = lossLine(cause, edges);
+  return previous && previous.en === next.en && previous.hi === next.hi ? previous : next;
+}
