@@ -1,0 +1,92 @@
+{
+  "summary": {
+    "old": {
+      "still": 1.71,
+      "slow": 5.08,
+      "medium": 8.32,
+      "fast": 14.08
+    },
+    "current": {
+      "still": 1.49,
+      "slow": 3.42,
+      "medium": 3.93,
+      "fast": 4.7
+    }
+  },
+  "seed413": {
+    "old": [
+      {
+        "fps": 10,
+        "still": 1.86,
+        "slow": 5.57,
+        "medium": 9.01,
+        "fast": 15.85
+      },
+      {
+        "fps": 15,
+        "still": 1.82,
+        "slow": 5.38,
+        "medium": 9.11,
+        "fast": 15.55
+      },
+      {
+        "fps": 20,
+        "still": 1.64,
+        "slow": 5.01,
+        "medium": 8.58,
+        "fast": 14.49
+      },
+      {
+        "fps": 30,
+        "still": 1.44,
+        "slow": 4.54,
+        "medium": 7.72,
+        "fast": 13.19
+      },
+      {
+        "fps": 60,
+        "still": 1.16,
+        "slow": 4.08,
+        "medium": 6.75,
+        "fast": 11.46
+      }
+    ],
+    "current": [
+      {
+        "fps": 10,
+        "still": 1.69,
+        "slow": 3.05,
+        "medium": 3.12,
+        "fast": 4.54
+      },
+      {
+        "fps": 15,
+        "still": 1.54,
+        "slow": 3.65,
+        "medium": 3.75,
+        "fast": 4.84
+      },
+      {
+        "fps": 20,
+        "still": 1.42,
+        "slow": 3.33,
+        "medium": 3.69,
+        "fast": 4.55
+      },
+      {
+        "fps": 30,
+        "still": 1.2,
+        "slow": 3.25,
+        "medium": 3.8,
+        "fast": 4.26
+      },
+      {
+        "fps": 60,
+        "still": 1,
+        "slow": 3.07,
+        "medium": 4.59,
+        "fast": 5.06
+      }
+    ]
+  }
+}
