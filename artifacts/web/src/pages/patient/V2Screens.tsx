@@ -29,11 +29,13 @@ import { EngineSwitch } from "../../components/EngineSwitch.tsx";
 import { SectionTitle, Shell, SignOutButton } from "../../components/Shell.tsx";
 import { Badge, Loading } from "../../components/ui.tsx";
 import { ok } from "../../lib/api.ts";
+import { getVideoExercise } from "@kynex/motion";
 import { dateTimeText } from "../../lib/format.ts";
+import { goalLabel } from "../../lib/goals.ts";
 import { useLang } from "../../lib/lang.ts";
 import { clearVideos } from "../../lib/videos.ts";
 import { biometricOn, hasPin } from "../../lib/pin.ts";
-import { bodyArt, doneSessions, goalStages, painSeries, streakDays } from "../../lib/progress.ts";
+import { bodyArt, doneSessions, goalStages, painSeries, STAGE_HI, streakDays } from "../../lib/progress.ts";
 import { SymptomForm } from "./SessionPlayer.tsx";
 
 function useSessions(): SessionRow[] | undefined {
@@ -49,9 +51,9 @@ function useGoal(): { choice?: string; text?: string } | undefined {
   return typeof v === "object" && v !== null ? (v as { choice?: string; text?: string }) : {};
 }
 
-function goalText(goal?: { choice?: string; text?: string }) {
+function goalText(goal: { choice?: string; text?: string } | undefined, lang: "en" | "hi") {
   if (!goal) return undefined;
-  return goal.text?.trim() || (goal.choice && goal.choice !== "Write my own" ? goal.choice : undefined);
+  return goal.text?.trim() || (goal.choice && goal.choice !== "Write my own" ? goalLabel(goal.choice, lang) : undefined);
 }
 
 function Tile({ icon, tone = "orange", size = 52 }: { icon: IconName; tone?: "orange" | "blue" | "green" | "red"; size?: number }) {
@@ -115,7 +117,7 @@ export function ProgressPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const sessions = useSessions();
-  const goal = goalText(useGoal());
+  const goal = goalText(useGoal(), lang);
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const plan = ok(todayQ)?.plan;
   const done = sessions ? doneSessions(sessions) : [];
@@ -251,7 +253,7 @@ export function AchievementsPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const sessions = useSessions();
-  const goal = goalText(useGoal());
+  const goal = goalText(useGoal(), lang);
   const done = sessions ? doneSessions(sessions).length : 0;
   const streak = sessions ? streakDays(sessions) : 0;
   const badges: { icon: IconName; label: string; got: boolean }[] = [
@@ -293,7 +295,7 @@ export function LifeGoalPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const sessions = useSessions();
-  const goal = goalText(useGoal());
+  const goal = goalText(useGoal(), lang);
   const stages = sessions ? goalStages(sessions) : goalStages([]);
   const reached = stages.filter((s) => s.done).length;
   return (
@@ -336,7 +338,7 @@ export function LifeGoalPage({ me }: { me: Me }) {
             <span className={`grid size-[26px] place-items-center rounded-full border-2 ${s.done ? "border-accent-500 bg-accent-500 text-ink" : "border-[#C9C3B5]"}`}>
               {s.done && <Ico name="check" size={14} stroke={3} />}
             </span>
-            <span className="flex-1 text-sm font-semibold">{s.label === "Your goal" && goal ? goal : s.label}</span>
+            <span className="flex-1 text-sm font-semibold">{s.label === "Your goal" && goal ? goal : en ? s.label : (STAGE_HI[s.label] ?? s.label)}</span>
             <span className="text-xs text-ink-faint">{s.done ? (en ? "Done" : "पूरा") : ""}</span>
           </Row>
         ))}
@@ -369,7 +371,7 @@ export function CarePage({ me }: { me: Me }) {
               </span>
               <div className="min-w-0">
                 <b className="block truncate text-[18px] font-semibold">{physio ?? (en ? "Your physio" : "आपके फ़िज़ियो")}</b>
-                <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang)}` : me.clinic.name}</p>
+                <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang, true)}` : me.clinic.name}</p>
               </div>
             </div>
             <div className="nx-two">
@@ -487,6 +489,7 @@ export function LearnPage({ me }: { me: Me }) {
         <span className="block text-[15px] font-semibold">{e.name[lang]}</span>
         <span className="line-clamp-1 block text-xs text-ink-soft">{e.summary[lang]}</span>
       </span>
+      {!getVideoExercise(e.slug) && <span className="shrink-0 rounded-full bg-accent-50 px-2.5 py-1 text-[11.5px] font-bold text-accent-600">{en ? "Try it" : "आज़माइए"}</span>}
       <Ico name="chev" size={18} className="text-ink-faint" />
     </Row>
   );

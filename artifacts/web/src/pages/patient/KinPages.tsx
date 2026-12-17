@@ -15,6 +15,24 @@ import { failed, must, ok, useAction } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { Sheet } from "../PatientHome.tsx";
 
+/** The first video cheers made for the family (15 s each, English and Hinglish). Rajesh and Arjun come later. */
+const CHEER_VIDEOS = new Set(["sunita", "ananya", "meera"]);
+
+/** A family person's video cheer, played in a sheet. A placeholder: the same sample clip, not a message they recorded. */
+function CheerVideo({ member, en, onClose }: { member: FamilyMember; en: boolean; onClose: () => void }) {
+  const key = member.name.toLowerCase();
+  return (
+    <Sheet onClose={onClose} label={en ? `Video from ${member.name}` : `${nameLabel(member.name, en)} का वीडियो`}>
+      <h3 className="pr-10">{en ? `Video from ${member.name}` : `${nameLabel(member.name, en)} का वीडियो`}</h3>
+      <video className="mt-3 w-full rounded-2xl bg-black" controls playsInline preload="metadata" poster={`/family-cheer/${key}.jpg`} src={`/family-cheer/${key}-cheer-${en ? "en" : "hi"}.mp4`} />
+      <p className="nx-sub mt-2 !text-[13px]">{en ? "A sample clip for now. Video messages from your family are coming." : "अभी सिर्फ़ एक सैंपल क्लिप है। परिवार के वीडियो संदेश जल्द आ रहे हैं।"}</p>
+      <button type="button" className="nx-sb mt-3" onClick={onClose}>
+        {en ? "Close" : "बंद करें"}
+      </button>
+    </Sheet>
+  );
+}
+
 /** The line under a person in the list: who they are and what they can do now. */
 function kinText(m: FamilyMember, en: boolean): string {
   const who = relationLabel(m.relation as Relation, en);
@@ -34,6 +52,7 @@ export function KinPage({ me }: { me: Me }) {
   const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey() } });
   const kin = ok(q);
   const act = useAction();
+  const [videoOf, setVideoOf] = useState<FamilyMember | null>(null);
   const requests = kin?.members.filter((m) => m.requested) ?? [];
   return (
     <Shell me={me} title={en ? "Kin" : "परिवार"}>
@@ -64,7 +83,7 @@ export function KinPage({ me }: { me: Me }) {
             ))}
             <p className="nx-lbl !mt-1">{en ? "From your family" : "आपके परिवार से"}</p>
             <section className="card nx-list">
-              {kin.cheers.length === 0 ? (
+              {kin.cheers.length === 0 && !kin.members.some((m) => m.access && CHEER_VIDEOS.has(m.name.toLowerCase())) ? (
                 <div className="nx-row">
                   <span className="chip">
                     <NIco name="heart" />
@@ -94,7 +113,22 @@ export function KinPage({ me }: { me: Me }) {
                   </div>
                 ))
               )}
+              {kin.members
+                .filter((m) => m.access && CHEER_VIDEOS.has(m.name.toLowerCase()))
+                .map((m) => (
+                  <button key={`video-${m.id}`} type="button" className="nx-row" onClick={() => setVideoOf(m)}>
+                    <span className="chip">
+                      <NIco name="play" />
+                    </span>
+                    <span className="rl">
+                      {en ? `Video message from ${m.name}` : `${nameLabel(m.name, en)} का वीडियो संदेश`}
+                      <small>{en ? "15 seconds · sample" : "15 सेकंड · सैंपल"}</small>
+                    </span>
+                    <NIco name="chev" className="text-[#8a94a0]" />
+                  </button>
+                ))}
             </section>
+            {videoOf && <CheerVideo member={videoOf} en={en} onClose={() => setVideoOf(null)} />}
           </div>
           <div>
             <p className="nx-lbl !mt-1">{en ? "Your family" : "आपका परिवार"}</p>
