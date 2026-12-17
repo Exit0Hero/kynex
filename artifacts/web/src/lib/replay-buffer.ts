@@ -14,6 +14,24 @@ export class ReplayBuffer {
  get length(){return this.entries.length;}
  private dispose(entry:ReplayFrame){entry.pic?.close();entry.pic=null;}
  private evict(entry:ReplayFrame){if(!this.review.has(entry))this.dispose(entry);}
+ /** Separate sets and tracking locks without invalidating an already open review. */
+ interrupt(){
+  if(!this.entries.length)return;
+  for(const e of this.entries)this.evict(e);
+  this.entries=[];
+ }
+ stage(pose:(ReplayFrame["pose"] & {reacquired?:boolean})|null,active:boolean){
+  if(!pose||!active||!Number.isFinite(pose.t)||!Number.isFinite(pose.aspect)||pose.aspect<=0){
+   this.interrupt();
+   return null;
+  }
+  const prev=this.entries.at(-1)?.pose;
+  if(pose.reacquired || (prev && (pose.t<=prev.t || pose.t-prev.t>=500 || Math.abs(pose.aspect-prev.aspect)>.01)))
+   this.interrupt();
+  const entry:ReplayFrame={pose,pic:null};
+  this.record(entry);
+  return entry;
+ }
  record(entry:ReplayFrame){
   const previous=this.entries.at(-1);
   if(previous&&entry.pose.t<previous.pose.t){for(const e of this.entries)this.evict(e);this.entries=[];}

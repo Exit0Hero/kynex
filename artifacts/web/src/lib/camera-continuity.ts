@@ -47,10 +47,10 @@ export class CameraContinuity {
 /** One in-flight pose request. Video callbacks can continue while inference is hung.
  * A foreground timeout uses the existing single-model fallback exactly once. */
 export class InferenceWatch {
-  private active: {start:number;timeout:()=>void;release:()=>void}|null=null;
+  private active: {start:number;limit:number;timeout:()=>void;release:()=>void}|null=null;
   private visible=true;
-  begin(now:number,timeout:()=>void,release:()=>void){
-    const request={start:now,timeout,release};
+  begin(now:number,timeout:()=>void,release:()=>void,limit=CAMERA_STALL_MS){
+    const request={start:now,limit,timeout,release};
     this.active=request;
     return ()=>{
       if(this.active!==request)return false;
@@ -64,7 +64,7 @@ export class InferenceWatch {
   }
   poll(now:number){
     const pending=this.active;
-    if(!pending || !this.visible || now-pending.start<CAMERA_STALL_MS)return;
+    if(!pending || !this.visible || now-pending.start<pending.limit)return;
     this.active=null;
     pending.release();
     pending.timeout();

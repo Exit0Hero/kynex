@@ -6,6 +6,7 @@ import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts"
 import { keyPoints } from "../lib/keypoints.ts";
 import { TrackingLoss } from "../lib/tracking-loss.ts";
 import { squatView } from "../lib/squat-view.ts";
+import { FloorPattern } from "../lib/floor-pattern.ts";
 import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
@@ -218,6 +219,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const recorder = useRef(new CameraRecorder());
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const lastUi = useRef(0);
+  const interruptEvidence = useCallback(() => {
+    // The original engine has no missing-frame hook.
+    (tracker.current as {miss?: () => void} | null)?.miss?.();
+  }, []);
   const loss = useRef(new TrackingLoss());
   const noPoseSince = useRef<number | null>(null);
   const startedAt = useRef(Date.now());
@@ -236,6 +241,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const popupOn = useRef(false);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
+  const floorPattern = useRef<FloorPattern | null>(null);
   const headPattern = useRef<HeadPattern | null>(null);
   const pattern = useRef<MovementPattern | null>(null);
   const diagCounting = useRef(false);
@@ -301,7 +307,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   pausedRef.current = paused;
   useLayoutEffect(() => {
     const suspend = () => {
+      interruptEvidence();
       loss.current.breakSequence();
+      recent.current.interrupt();
       noPoseSince.current = null;
       guideCtl.current.suspend();
       lossLineRef.current = null;
@@ -309,11 +317,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       coach.current.clear();
       pattern.current?.reset();
       headPattern.current?.reset();
+      floorPattern.current?.reset();
     };
     if (paused || phase === "rest") suspend();
     document.addEventListener("visibilitychange", suspend);
     return () => document.removeEventListener("visibilitychange", suspend);
-  }, [paused, phase]);
+  }, [paused, phase, interruptEvidence]);
   const globalSet = (r: number, s: number) => r * item.sets + s;
 
   // FIX-07: the same line is never spoken twice in a row within 1.5 s (e.g. a re-mount or two events for one moment).
@@ -347,6 +356,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   const newTracker = useCallback(
     (side: Side | undefined) => {
+      floorPattern.current = engine.choice === "experimental" ? new FloorPattern() : null;
       headPattern.current = engine.choice === "experimental" ? new HeadPattern() : null;
       pattern.current = engine.choice === "experimental" ? new MovementPattern() : null;
       tracker.current = new ExerciseTracker(def, {
@@ -658,6 +668,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Counting needs: the live set, the level (FIX-03), the guide in its corner and the preparation done (FIX-02/04).
       // A correction pop-up no longer pauses the set (FIX-14).
       const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !prepRef.current && !pausedRef.current && !document.hidden;
+      if (!frame || !counting) interruptEvidence();
+      // Correction pictures only belong to the current, actively observed set.
+      const entry = recent.current.stage(frame, counting && startGate.current.counting && def.faults.length > 0);
       const wasLost = loss.current.missing;
       loss.current.sample(now, counting && startGate.current.counting, !!frame);
       if (loss.current.missing !== wasLost) diagEvent("lost", loss.current.missing);
@@ -665,6 +678,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (pattern.current) {
         const candidate = counting && startGate.current.counting ? frame : null;
         const observed = pattern.current.update(candidate);
+        const floor = floorPattern.current?.update(candidate);
+        if (floor) diagEvent("floor-pattern", { ...floor, prescribed: def.id });
         const head = headPattern.current?.update(candidate);
         if (head) diagEvent("head-pattern", { ...head, prescribed: def.id });
         if (observed) diagEvent("movement-pattern", { ...observed, prescribed: def.id });
@@ -676,9 +691,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         track.current.add(frame);
         recorder.current.mark(frame.image);
         // Keep a small picture of the camera every ~100 ms for the correction pop-up (the last 2 s only).
-        const entry: ReplayFrame = { pose: frame, pic: null };
-        recent.current.record(entry);
-        if (video.videoWidth && now - lastPicture.current >= PICTURE_EVERY_MS) {
+        if (entry && video.videoWidth && now - lastPicture.current >= PICTURE_EVERY_MS) {
           lastPicture.current = now;
           const height = Math.round(PICTURE_WIDTH / (frame.aspect || 16 / 9));
           if (typeof createImageBitmap === "function" && Number.isFinite(height) && height > 0 && height <= 960)

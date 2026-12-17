@@ -456,6 +456,7 @@ class SideMachine {
   // hold
   holdStart: number | null = null;
   lastInZone = 0;
+  lastInZoneFrame = -1;
   holdAccMs = 0;
   holdBest = NaN;
   holdDoneThisSegment = false;
@@ -609,6 +610,7 @@ export class ExerciseTracker {
   private baseline = new Map<Side, number>();
   private baselineSamples = new Map<Side, number[]>();
   private baselineStart: number | null = null;
+  private lastBaselineSample: number | null = null;
   private baselineDone: boolean;
   private reps: RepRecord[] = [];
   private uncertain: RepRecord[] = [];
@@ -727,11 +729,24 @@ export class ExerciseTracker {
     return this.measured;
   }
 
+  /** Explicitly missing camera samples break timing evidence without fabricating a pose. */
+  miss(): void {
+    for (const m of this.machines) {
+      m.lastInZoneFrame = -1;
+      m.lastFormFrame = -1;
+    }
+  }
+
   update(f: PoseFrame): TrackerEvent[] {
     const events: TrackerEvent[] = [];
+    // Never let a duplicated or delayed camera result rewind a live movement.
+    if (!Number.isFinite(f.t) || (this.frames > 0 && f.t <= this.lastT)) return events;
     if (this.firstT === null) this.firstT = f.t;
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
-    if (this.frames > 0 && f.t - this.lastT >= TRACKING_GAP_MS) this.abandonAfterGap(events);
+    if (this.frames > 0 && (f.reacquired || f.t - this.lastT >= TRACKING_GAP_MS)) {
+      if (this.repRule && f.t - this.lastT >= TRACKING_GAP_MS) this.abandonAfterGap(events);
+      if (this.holdRule) for (const m of this.machines) this.breakHold(m, events);
+    }
     this.lastT = f.t;
     this.frames++;
     this.ensureMachines(f);
@@ -747,6 +762,11 @@ export class ExerciseTracker {
     // fresh readiness confirmation: the existing re-placement (start position for REPLACE_IN_MS, then the rest zone).
     // Reps and holds already recorded are kept; the rep under way was already dropped by the gap rule above.
     if (f.reacquired) {
+      this.placeSince = null;
+      this.baseline.clear();
+      this.baselineSamples.clear();
+      this.lastBaselineSample = this.baselineStart = null;
+      this.baselineDone = !this.def.metric.baselineOf;
       for (const m of this.machines) m.restMeasures.clear();
       if (this.opts.placement && this.placed) this.pausePlacement(events, null);
       else for (const m of this.machines) { m.rearm = true; m.rearmHold = null; }
@@ -831,6 +851,11 @@ export class ExerciseTracker {
     // Neutral baseline capture.
     if (!this.baselineDone) {
       this.status = "calibrating";
+      if (this.lastBaselineSample === null || f.t - this.lastBaselineSample > 500) {
+        this.baselineStart = null;
+        this.baselineSamples.clear();
+      }
+      this.lastBaselineSample = f.t;
       if (this.baselineStart === null) this.baselineStart = f.t;
       for (const m of this.machines) {
         const s = this.sideFor(m, f);
@@ -846,7 +871,7 @@ export class ExerciseTracker {
         let usable = true;
         for (const m of this.machines) {
           const arr = this.baselineSamples.get(m.side);
-          if (!arr || !arr.length) continue;
+          if (!arr || arr.length < (this.opts.baselineMs > 0 ? 3 : 1)) { usable = false; continue; }
           const mid = median(arr);
           if (!steadyStart(arr, mid, this.def.metric.unit) || Math.abs(mid) > (this.def.metric.baselineLimit ?? Infinity)) usable = false;
           taken.set(m.side, mid);
@@ -880,6 +905,8 @@ export class ExerciseTracker {
         m.rawValue = rv !== null && Number.isFinite(rv) ? rv : null;
       }
 
+      if (this.holdRule && m.holdStart !== null && f.t - m.lastInZone >= TRACKING_GAP_MS)
+        this.breakHold(m, events);
       this.updateSecondary(m, f, side);
       this.evaluateFaults(m, f, side, dt, events);
 
@@ -910,7 +937,8 @@ export class ExerciseTracker {
     const gapBefore = this.placeLastT === null ? 0 : f.t - this.placeLastT;
     this.placeLastT = f.t;
     if (!this.placed) {
-      if (this.everPlaced && gapBefore > REPLACE_MAX_GAP_MS) this.placeSince = null;
+      // Initial placement also needs continuous evidence, not two snapshots around a stall.
+      if (gapBefore > (this.everPlaced ? REPLACE_MAX_GAP_MS : 500)) this.placeSince = null;
       if (issue === null && inStartPosition(f, pos)) {
         this.issueSince = null;
         this.placeSince ??= f.t;
@@ -962,14 +990,7 @@ export class ExerciseTracker {
       m.cycleBuf = [];
       m.statBuf = [];
       m.shadow = null;
-      if (m.holdStart !== null) {
-        if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
-          this.closeHold(m, false);
-          events.push({ type: "hold-broken", seconds: Math.round(m.holdAccMs / 100) / 10 });
-        }
-        m.holdStart = null;
-        m.holdAccMs = 0;
-      }
+      this.breakHold(m, events);
     }
     events.push({ type: "placement", ok: false, issue });
   }
@@ -1606,6 +1627,18 @@ export class ExerciseTracker {
     return this.progressOf(v) > this.progressOf(current);
   }
 
+  private breakHold(m: SideMachine, events: TrackerEvent[]): void {
+    if (m.holdStart === null) return;
+    if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
+      const record = this.closeHold(m, false);
+      events.push({ type: "hold-broken", seconds: record.seconds });
+    }
+    m.holdStart = null;
+    m.holdAccMs = 0;
+    m.lastInZoneFrame = -1;
+    m.progress = 0;
+  }
+
   /** Returns true while the side is in the hold zone. */
   private stepHold(m: SideMachine, t: number, events: TrackerEvent[]): boolean {
     const h = this.holdRule!;
@@ -1615,20 +1648,6 @@ export class ExerciseTracker {
     const inZone = h.comparator === "gte" ? v >= edge : v <= edge;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
-    // Do not resume a continuous hold across an unobserved long gap. Keep the
-    // existing 200 ms credit cap for short delivery jitter; preserve the
-    // shorter observed-out-of-zone dropout rule below.
-    if (m.holdStart !== null && t - m.lastInZone >= TRACKING_GAP_MS) {
-      if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
-        const seconds = Math.round(m.holdAccMs / 100) / 10;
-        this.closeHold(m, false);
-        events.push({ type: "hold-broken", seconds });
-      }
-      m.holdStart = null;
-      m.holdAccMs = 0;
-      m.progress = 0;
-    }
-
     if (inZone) {
       if (m.holdStart === null) {
         m.holdStart = t;
@@ -1637,10 +1656,13 @@ export class ExerciseTracker {
         m.holdDoneThisSegment = false;
         m.faultsInRep.clear();
         m.secondary.clear();
-      } else {
-        m.holdAccMs += Math.min(t - m.lastInZone, 200);
+      } else if (m.lastInZoneFrame === this.frames - 1) {
+        // Hysteresis keeps the hold alive. Only consecutive observed samples earn time.
+        m.holdAccMs += Math.min(200, t - m.lastInZone);
       }
       m.lastInZone = t;
+      m.lastInZoneFrame = this.frames;
+      m.progress = Math.min(1, m.holdAccMs / (h.targetSeconds * 1000));
       if (h.comparator === "gte" ? v > m.holdBest : v < m.holdBest) m.holdBest = v;
       if (!m.holdDoneThisSegment && m.holdAccMs >= h.targetSeconds * 1000) {
         m.holdDoneThisSegment = true;
@@ -1650,12 +1672,7 @@ export class ExerciseTracker {
     }
 
     if (m.holdStart !== null && t - m.lastInZone > (h.releaseMs ?? HOLD_DROPOUT_MS)) {
-      if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
-        this.closeHold(m, false);
-        events.push({ type: "hold-broken", seconds: Math.round(m.holdAccMs / 100) / 10 });
-      }
-      m.holdStart = null;
-      m.holdAccMs = 0;
+      this.breakHold(m, events);
     }
     return m.holdStart !== null;
   }
@@ -1666,7 +1683,7 @@ export class ExerciseTracker {
     const rec: HoldRecord = {
       side: this.def.laterality === "bilateral" ? null : m.side,
       startMs: m.holdStart ?? this.lastT,
-      endMs: this.lastT,
+      endMs: m.lastInZone,
       seconds: Math.round(m.holdAccMs / 100) / 10,
       completed,
       best: m.holdBest,
