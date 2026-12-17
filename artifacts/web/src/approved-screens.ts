@@ -23,7 +23,8 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Start-up again after a restart (test app)", in: { "App.tsx": ["introDue()", "<WelcomeIntro"], "pages/onboarding/WelcomeBack.tsx": ["replayIntro(true)"] } },
 
   // Sign-up questions
-  { screen: "About you: gender", in: { "components/questionnaire/QuestionInput.tsx": ['options.includes("Male")', "nx-tiles"] } },
+  { screen: "About you: gender", in: { "components/questionnaire/QuestionInput.tsx": ['options.includes("Male")', "nx-tiles"], "pages/patient/QuestionnairePage.tsx": ["Hey Kynex"] } },
+  { screen: "Sign-up questions in Hindi (D-100)", in: { "pages/patient/QuestionnairePage.tsx": ["questionText(", "optionText("], "lib/questions-hi.ts": ["QUESTIONS_HI"] } },
   { screen: "Age, height and weight", in: { "pages/patient/QuestionnairePage.tsx": ["<BodyPage", "Your age, height and weight", "<Ruler"] } },
   { screen: "The QI Spine way", in: { "pages/patient/QuestionnairePage.tsx": ['info: "way"', "With QI Spine and Kynex"] } },
   { screen: "Where it hurts (body picture)", in: { "components/questionnaire/QuestionInput.tsx": ['type === "Body map"', "<BodyFigure"] } },
@@ -47,9 +48,13 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Lined up", in: { "components/ExerciseRun.tsx": ["Perfect. Stay there."] } },
   { screen: "Counting on the camera", in: { "components/ExerciseRun.tsx": ["nx-cnt", "object-contain", "drawHighlight("] } },
   { screen: "Going wrong: card and red part", in: { "components/ExerciseRun.tsx": ["nx-wrong", "snapHighlight("] } },
+  { screen: "Camera and tutorial side by side, tap to swap", in: { "components/ExerciseRun.tsx": ["nx-lay", "Watch the exercise large", "Show my camera large"] } },
+  { screen: "A rep with a slip still counts (\"need a correction\")", in: { "components/ExerciseRun.tsx": ["need a correction", "Counted. "] } },
+  { screen: "A turn each way is one rep (two halves)", in: { "components/ExerciseRun.tsx": ["nx-ring2", "nx-halves", "One rep = look left, then look right", "Now turn slowly to your"] } },
   { screen: "Rest", in: { "components/ExerciseRun.tsx": ["nx-restbar", "set by your physio"] } },
   { screen: "Video exercise", in: { "components/ExerciseRun.tsx": ["<VideoStage"], "components/next/VideoStage.tsx": ["nx-swap", "nx-restbar"] } },
   { screen: "Exercise complete", in: { "pages/patient/SessionPlayer.tsx": ["Exercise complete", "How did it feel?", "Up next", "<ExtremePainSheet"] } },
+  { screen: "Exercise complete: reps done and what needs a correction", in: { "pages/patient/SessionPlayer.tsx": ["nx-sum", "need a correction", "What to work on"] } },
   { screen: "Session complete", in: { "pages/patient/SessionPlayer.tsx": ["Session complete", "How is your pain now?"] } },
 
   // The rest of the app
@@ -63,8 +68,7 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
 
 /** Drawn in the approved design and not in the app yet, so that nobody takes them as done. */
 export const NOT_BUILT: { screen: string; why: string }[] = [
-  { screen: "\"Tell me, in your own words\", Listening, What Kynex understood", why: "Waiting for the project head to decide on the sign-up questions." },
-  { screen: "The design's other tap questions (how far it travels, time to settle, morning stiffness and more)", why: "The published question list is shorter; the project head decides which questions are asked." },
+  { screen: "\"Tell me, in your own words\", Listening, What Kynex understood", why: "The project head chose the tap questions on 17 Dec 2026; these screens are not asked for." },
   { screen: "A family member's page, and cheers and video messages from family", why: "Family cannot be added yet: the server has no family accounts." },
   { screen: "Dark look", why: "Not approved." },
 ];

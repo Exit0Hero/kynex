@@ -17,6 +17,31 @@ describe("about you", async () => {
     );
   });
 
+  test("the sheet asks the questions in the project head's order (17 Dec 2026)", () => {
+    assert.deepEqual(
+      active.map((q) => q.questionId),
+      ["1.2", "1.3", "5.1", "5.2", "2.1", "2.3", "2.5", "2.6", "2.8", "2.9", "2.11", "5.15", "5.21", "5.20", "4.12", "4.7", "5.10", "5.3", "5.22", "5.11", "5.12", "5.17", "6.1", "6.7", "7.1", "7.3", "7.4"],
+    );
+    for (const gone of ["1.1", "3.1", "3.10"]) assert.ok(!active.some((q) => q.questionId === gone), `${gone} is switched off`);
+  });
+
+  test("women's questions, and the walking aid, follow the answers before them", () => {
+    const by = (id: string) => active.find((q) => q.questionId === id)!;
+    const woman = { dateOfBirth: null, gender: "female" };
+    const man = { dateOfBirth: null, gender: "male" };
+    const now = new Date("2026-12-17");
+    assert.equal(isVisible(by("5.21"), woman, {}, now), true, "children: women only");
+    assert.equal(isVisible(by("5.21"), man, {}, now), false);
+    assert.equal(isVisible(by("5.20"), woman, { "5.21": "2 children" }, now), true, "caesarean: women with children");
+    assert.equal(isVisible(by("5.20"), woman, { "5.21": "No children" }, now), false);
+    assert.equal(isVisible(by("5.20"), woman, {}, now), false);
+    assert.equal(isVisible(by("5.20"), man, { "5.21": "2 children" }, now), false);
+    assert.equal(isVisible(by("5.15"), { dateOfBirth: "1970-01-01", gender: "female" }, {}, now), true, "menopause: women over 45");
+    assert.equal(isVisible(by("5.17"), man, { "2.6": 7 }, now), true, "walking aid: worst pain 7 or more");
+    assert.equal(isVisible(by("5.17"), man, { "2.6": 6 }, now), false);
+    assert.equal(isVisible(by("5.17"), man, {}, now), false);
+  });
+
   test("an age under 18 is turned away", () => {
     const age = active.find((q) => q.answerType === "Number: age")!;
     assert.deepEqual(checkAnswer(age, 52), { ok: true, value: 52 });

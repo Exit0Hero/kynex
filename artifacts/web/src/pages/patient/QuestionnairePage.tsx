@@ -21,7 +21,8 @@ import { SignOutButton } from "../../components/Shell.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { failed, ok } from "../../lib/api.ts";
-import { ageFromBirth } from "../../lib/goals.ts";
+import { ageFromBirth, goalLabel } from "../../lib/goals.ts";
+import { chapterText, optionText, questionText } from "../../lib/questions-hi.ts";
 import { useLang } from "../../lib/lang.ts";
 import { replayIntro } from "../../lib/prefs.ts";
 import { clearVideos } from "../../lib/videos.ts";
@@ -69,7 +70,8 @@ export function QuestionnairePage({ me }: { me: Me }) {
 
   const state = ok(q);
   const firstName = me.displayName.split(/\s+/)[0] ?? "";
-  const ask = (text: string) => text.replace("{first_name}", firstName);
+  /** The question in the patient's language, with their first name put in. */
+  const ask = (q: Question) => questionText(q, lang).replace("{first_name}", firstName);
   const answers = (state?.answers ?? {}) as Record<string, unknown>;
   const questions = [...(state?.questions ?? [])].sort((a, b) => a.screen - b.screen);
   const pages = buildPages(questions, answers);
@@ -205,14 +207,14 @@ export function QuestionnairePage({ me }: { me: Me }) {
         <p className="nx-sub mt-1.5">{en ? "Tap any line to change it." : "बदलने के लिए किसी भी लाइन पर टैप करें।"}</p>
         {chapters.map(([no, title]) => (
           <div key={no}>
-            <p className="nx-lbl">{title}</p>
+            <p className="nx-lbl">{chapterText(title, lang)}</p>
             <div className="nx-g px-4 py-1">
               {questions
                 .filter((x) => x.chapterNo === no)
                 .map((x) => (
                   <button key={x.questionId} type="button" className="flex w-full items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 text-left first:border-t-0" onClick={() => go(pages.findIndex((p) => holds(p, x.questionId)))}>
-                    <span className="min-w-0 flex-1 text-[14.5px]">{ask(x.prompt)}</span>
-                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en, SCALES[x.answerType])}</span>
+                    <span className="min-w-0 flex-1 text-[14.5px]">{ask(x)}</span>
+                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en, SCALES[x.answerType], x)}</span>
                   </button>
                 ))}
             </div>
@@ -291,11 +293,11 @@ export function QuestionnairePage({ me }: { me: Me }) {
   return (
     <Flow>
       {bar}
-      <p className="nx-topic">{question.chapter}</p>
+      <p className="nx-topic">{chapterText(question.chapter, lang)}</p>
       <div className="flex items-start gap-2.5" aria-busy={saving}>
         <VoiceMark className="mt-1 size-[30px] shrink-0" />
         <h1 className="nx-q">
-          {ask(question.prompt)}
+          {ask(question)}
           {question.required ? null : <span className="ml-2 text-xs text-ink-faint">{en ? "Optional" : "वैकल्पिक"}</span>}
         </h1>
       </div>
@@ -310,6 +312,9 @@ export function QuestionnairePage({ me }: { me: Me }) {
           {ai.state === "off" ? (en ? "Or tap the button below and say it." : "या नीचे का बटन दबाकर बोलिए।") : en ? "Or just say it. Kynex is listening." : "या बस बोलिए। Kynex सुन रहा है।"}
         </p>
       )}
+      {at === 0 && (
+        <p className="mt-2 text-[13px] text-ink-soft">{en ? "You can also activate Kynex by just saying \u201cHey Kynex.\u201d" : "आप सिर्फ़ \u201cHey Kynex\u201d बोलकर भी Kynex को चालू कर सकते हैं।"}</p>
+      )}
       {message && (
         <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
           {message}
@@ -317,7 +322,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
       )}
       {confirming && (
         <ConfirmStop
-          prompt={ask(confirming.question.prompt)}
+          prompt={ask(confirming.question)}
           en={en}
           onYes={() => {
             const c = confirming;
@@ -361,15 +366,16 @@ function buildPages(questions: Question[], answers: Record<string, unknown>): Pa
   return pages;
 }
 
-function show(value: unknown, en: boolean, scale?: RulerKind): string {
+function show(value: unknown, en: boolean, scale?: RulerKind, question?: Question): string {
+  const word = (v: string) => (question ? optionText(question, v, en ? "en" : "hi") : v);
   if (value === undefined || value === null || value === "") return en ? "Not answered" : "जवाब नहीं";
-  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" && v ? (v as { text?: string }).text : String(v))).join(", ");
+  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" && v ? (v as { text?: string }).text : word(String(v)))).join(", ");
   if (typeof value === "object") {
     const o = value as { choice?: string; text?: string; steps?: number };
-    return o.text || o.choice || (o.steps !== undefined ? String(o.steps) : "");
+    return o.text || (o.choice ? goalLabel(o.choice, en ? "en" : "hi") : "") || (o.steps !== undefined ? String(o.steps) : "");
   }
   if (scale) return `${value} ${scale === "age" ? (en ? "years" : "साल") : scale === "height" ? "cm" : "kg"}`;
-  return String(value);
+  return word(String(value));
 }
 
 /** "Your age, height and weight": touch only, so Kynex is not on this screen (D-083). */

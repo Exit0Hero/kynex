@@ -69,6 +69,17 @@ export function isVisible(q: Question, profile: Profile, answers: Answers, today
   }
   if (cond === "Gender = Female and age 16-50") return female && age !== undefined && age >= 16 && age <= 50;
   if (cond === "Gender = Female and age over 45") return female && age !== undefined && age > 45;
+  if (cond === "Gender = Female") return female;
+  if (cond === "Gender = Female and has children") {
+    // "Do you have any children?" is 5.21; anything but "No children" means yes.
+    const kids = answers["5.21"];
+    return female && kids !== undefined && kids !== null && kids !== "No children";
+  }
+  if (cond === "Worst pain is 7 or more") {
+    // 2.6 is "At its worst, how much does it hurt?" (0 to 10).
+    const worst = answers["2.6"];
+    return typeof worst === "number" && worst >= 7;
+  }
   return false; // unknown conditions are refused on import, so this is only a guard
 }
 
