@@ -14,8 +14,13 @@ export function observedPoint(p: Point | undefined): boolean {
     (p.visibility === undefined || (Number.isFinite(p.visibility) && p.visibility >= .3)) &&
     (p.presence === undefined || (Number.isFinite(p.presence) && p.presence >= .5));
 }
-export function workerFrameFresh(start: number, now: number, originalAspect: number, currentAspect: number): boolean {
-  const age = now - start;
+export function workerFrameFresh(start: number, now: number, originalAspect: number, currentAspect: number,
+  capture?: number | null): boolean {
+  // A queued frame may already be stale before the worker starts. Use only
+  // same-clock capture times. Missing or future estimates retain the start guard.
+  const validCapture = typeof capture === "number" && Number.isFinite(capture) && capture >= 0 && capture <= start;
+  const age = now - (validCapture ? capture : start);
+  if (!Number.isFinite(start) || now < start) return false;
   return Number.isFinite(age) && age >= 0 && age <= MAX_WORKER_AGE_MS &&
     Number.isFinite(originalAspect) && originalAspect > 0 && Number.isFinite(currentAspect) && currentAspect > 0 &&
     Math.abs(originalAspect - currentAspect) <= .01;
@@ -33,3 +38,4 @@ export class CameraContinuity {
     return this.visible && Number.isFinite(now) && now - this.last >= CAMERA_STALL_MS;
   }
 }
+
