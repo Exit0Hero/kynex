@@ -169,7 +169,9 @@ export class DisplaySmoother {
     return {
       ...frame,
       image: frame.image.map((p, i) => {
-        if (!usable(p)) {
+        // A point the overlay cannot draw must not pull its next visible position.
+        if (!usable(p) || (p.visibility ?? 1) < .3 || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 ||
+            frame.suspect?.includes(i)) {
           clearJoint(this.filters, `${i}`);
           return { ...p, visibility: 0 };
         }

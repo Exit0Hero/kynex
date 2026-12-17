@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
+import { squatView } from "../lib/squat-view.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
@@ -57,6 +58,7 @@ export interface RunOutput {
 }
 
 interface Props {
+  allowResearch?: boolean;
   onTimelinePhase?: (phase: Phase) => void;
   onTimelineEvent?: (label: string) => void;
   /** An exercise shown by video is only ever run in manual mode. */
@@ -138,9 +140,10 @@ type CameraProps = Omit<Props, "def"> & { def: ExerciseDefinition };
 
 function CameraRun(props: CameraProps) {
   const engine = useMotionEngine();
+  const def = useMemo(() => squatView(engine?.getExercise(props.def.id) ?? props.def,
+    !!props.allowResearch && engine?.choice === "experimental"), [engine, props.def, props.allowResearch]);
   if (!engine) return <div className="fixed inset-0 grid place-items-center bg-black text-white/80" role="status">{props.lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</div>;
   // The chosen engine's own definition of this exercise (the experimental engine may measure it differently).
-  const def = engine.getExercise(props.def.id) ?? props.def;
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
@@ -406,7 +409,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const qs = [...reps.map((r) => r.quality), ...holds.map((h) => h.quality)];
       // Fix 2.2 / FA2 (experimental engine; Original reps never carry `unassessed`): if a form check could not be assessed
       // in a counted rep, no form score is claimed (the report shows "–").
-      const unassessed = counted.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
+      const unassessed = (def.id === "squat" && def.view === "side") || counted.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
       const vis = counted.map(({ r }) => r.visibleRatio);
       const blob = await recorder.current.stop();
       // Stopped early: silence. Finished: let the last number and "Well done" play out (upstream).
