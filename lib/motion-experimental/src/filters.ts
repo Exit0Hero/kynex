@@ -11,11 +11,13 @@ class OneEuro {
   private readonly minCutoff: number;
   private readonly beta: number;
   private readonly dCutoff: number;
+  private readonly adaptive: boolean;
 
-  constructor(minCutoff: number, beta: number, dCutoff = 1) {
+  constructor(minCutoff: number, beta: number, dCutoff = 1, adaptive = false) {
     this.minCutoff = minCutoff;
     this.beta = beta;
     this.dCutoff = dCutoff;
+    this.adaptive = adaptive;
   }
 
   private static alpha(cutoff: number, dt: number): number {
@@ -34,7 +36,12 @@ class OneEuro {
     const dx = (x - this.xPrev) / dt;
     const aD = OneEuro.alpha(this.dCutoff, dt);
     const dxHat = aD * dx + (1 - aD) * this.dxPrev;
-    const cutoff = this.minCutoff + this.beta * Math.abs(dxHat);
+    // Accelerate only sustained motion. Bound the added gain and avoid
+    // following isolated jumps or increasing the cutoff on stationary noise.
+    const speed = Math.abs(dxHat);
+    const boost = this.adaptive && dx * this.dxPrev > 0 && dt <= .15
+      ? Math.min(4, 5 * Math.max(0, Math.min(speed, Math.abs(this.dxPrev)) - .22)) : 0;
+    const cutoff = this.minCutoff + this.beta * speed + boost;
     const a = OneEuro.alpha(cutoff, dt);
     const xHat = a * x + (1 - a) * this.xPrev;
     this.xPrev = xHat;
@@ -58,6 +65,7 @@ function clearJoint(filters: Map<string, OneEuro>, key: string): void {
 export interface SmootherOptions {
   minCutoff?: number;
   beta?: number;
+  adaptiveMeasurement?: boolean;
   /**
    * Camera switch "measurementSmoothing" off: return each usable landmark's raw coordinates. Hidden or unusable joints
    * are still marked visibility 0 exactly as when smoothing, so switching smoothing off never exposes a hidden joint.
@@ -72,12 +80,14 @@ export class PoseSmoother {
   private filters = new Map<string, OneEuro>();
   private readonly minCutoff: number;
   private readonly beta: number;
+  private readonly adaptiveMeasurement: boolean;
   private readonly passThrough: boolean;
   private readonly keepUnsmoothed: boolean;
 
   constructor(opts: SmootherOptions = {}) {
     this.minCutoff = opts.minCutoff ?? 1.2;
     this.beta = opts.beta ?? 0.05;
+    this.adaptiveMeasurement = opts.adaptiveMeasurement ?? false;
     this.passThrough = opts.passThrough ?? false;
     this.keepUnsmoothed = opts.keepUnsmoothed ?? false;
   }
@@ -85,7 +95,7 @@ export class PoseSmoother {
   private f(key: string): OneEuro {
     let v = this.filters.get(key);
     if (!v) {
-      v = new OneEuro(this.minCutoff, this.beta);
+      v = new OneEuro(this.minCutoff, this.beta, 1, this.adaptiveMeasurement);
       this.filters.set(key, v);
     }
     return v;
@@ -172,3 +182,4 @@ export class DisplaySmoother {
     this.filters.clear();
   }
 }
+
