@@ -219,7 +219,7 @@ export const birdDog: ExerciseDefinition = {
   faults: [
     {
       id: "back-not-flat",
-      uses: req("Shoulder", "Hip"),
+      uses: reqBoth("Shoulder", "Hip"),
       message: t("Back is not level", "पीठ सीधी नहीं है"),
       cue: t("Keep your back flat like a table", "पीठ मेज़ की तरह सीधी रखिए"),
       severity: "minor",
@@ -273,7 +273,7 @@ export const gluteBridge: ExerciseDefinition = {
       // limit gave false alarms with the phone on the floor (23 Nov 2026 phone test).
       measure: (f, s) => imgToCm(f, img(f, LM[`${s}FootIndex`]).y - img(f, LM[`${s}Heel`]).y),
       rise: 6,
-      uses: (s) => [LM[`${s}Heel`], LM[`${s}FootIndex`]],
+      uses: (s) => [...reqBoth("Shoulder", "Hip")(), LM[`${s}Heel`], LM[`${s}FootIndex`]],
     },
   ],
   dose: { sets: 1, reps: 10, restSeconds: 10 },
@@ -324,4 +324,5 @@ export const straightLegRaise: ExerciseDefinition = {
 };
 
 export const spineExercises = [forwardBend, sideBend, trunkRotation, backExtension, birdDog, gluteBridge, straightLegRaise];
+
 

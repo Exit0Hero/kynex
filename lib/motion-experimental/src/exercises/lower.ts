@@ -36,7 +36,7 @@ export const sitToStand: ExerciseDefinition = {
   faults: [
     {
       id: "pushing-on-legs",
-      uses: req("Wrist", "Knee", "Hip"),
+      uses: (s) => [...req("Wrist", "Knee")(s), ...reqBoth("Shoulder", "Hip")()],
       message: t("Pushing up with the hands", "हाथों से धक्का देकर उठ रहे हैं"),
       cue: t("Try to stand without pushing on your legs", "पैरों पर हाथ से धक्का दिए बिना खड़े होने की कोशिश कीजिए"),
       severity: "minor",
@@ -273,7 +273,7 @@ export const forwardLunge: ExerciseDefinition = {
   faults: [
     {
       id: "knee-past-toes",
-      uses: req("Hip", "Knee", "FootIndex"),
+      uses: (s) => [LM.nose, LM.leftEar, LM.rightEar, ...reqBoth("Shoulder", "Hip", "Ankle")(), ...req("Knee", "FootIndex")(s)],
       message: t("Front knee is far past the toes", "आगे का घुटना उँगलियों से बहुत आगे है"),
       cue: t("Keep your front knee above your ankle", "आगे का घुटना टखने के ऊपर रखिए"),
       severity: "minor",
@@ -424,7 +424,7 @@ export const hamstringCurl: ExerciseDefinition = {
   faults: [
     {
       id: "thigh-swinging",
-      uses: req("Shoulder", "Hip", "Knee"),
+      uses: (s) => [LM.nose, LM.leftEar, LM.rightEar, ...req("Shoulder", "Hip", "Knee")(s)],
       message: t("Thigh is moving forward", "जाँघ आगे जा रही है"),
       cue: t("Keep your thigh pointing down", "जाँघ नीचे की ओर सीधी रखिए"),
       severity: "minor",
@@ -519,7 +519,7 @@ export const plank: ExerciseDefinition = {
   faults: [
     {
       id: "hips-sagging",
-      uses: req("Shoulder", "Hip", "Ankle"),
+      uses: (s) => [...reqBoth("Shoulder", "Hip")(), LM[`${s}Ankle`]],
       message: t("Hips are sagging", "कूल्हे नीचे झुक रहे हैं"),
       cue: t("Lift your hips a little", "कूल्हे थोड़ा ऊपर उठाइए"),
       severity: "major",
@@ -528,7 +528,7 @@ export const plank: ExerciseDefinition = {
     },
     {
       id: "hips-piking",
-      uses: req("Shoulder", "Hip", "Ankle"),
+      uses: (s) => [...reqBoth("Shoulder", "Hip")(), LM[`${s}Ankle`]],
       message: t("Hips are too high", "कूल्हे बहुत ऊपर हैं"),
       cue: t("Lower your hips into a straight line", "कूल्हे नीचे लाकर सीधी रेखा बनाइए"),
       severity: "minor",
@@ -553,3 +553,4 @@ export const lowerExercises = [
   singleLegStance,
   plank,
 ];
+

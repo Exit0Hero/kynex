@@ -440,6 +440,9 @@ class SideMachine {
   heldMs = 0;
   faultsInRep = new Set<string>();
   faults = new Map<string, FaultState>();
+  lastFormFrame = -1;
+  lastFormTime: number | null = null;
+  lastFormSide: Side | null = null;
   /** Per rep: how long each fault was active, and which were active at the top of the movement. */
   faultMs = new Map<string, number>();
   /** FA1: active time per fault rule with its landmarks seen / not seen, this rep. */
@@ -744,6 +747,7 @@ export class ExerciseTracker {
     // fresh readiness confirmation: the existing re-placement (start position for REPLACE_IN_MS, then the rest zone).
     // Reps and holds already recorded are kept; the rep under way was already dropped by the gap rule above.
     if (f.reacquired) {
+      for (const m of this.machines) m.restMeasures.clear();
       if (this.opts.placement && this.placed) this.pausePlacement(events, null);
       else for (const m of this.machines) { m.rearm = true; m.rearmHold = null; }
     }
@@ -992,41 +996,54 @@ export class ExerciseTracker {
 
   private evaluateFaults(m: SideMachine, f: PoseFrame, side: Side, dt: number, events: TrackerEvent[]): void {
     const moving = m.phase === "active" || m.holdStart !== null;
+    // Debounce only consecutive observations of the same limb. Keep the
+    // speech cooldown across gaps, but discard the old correction evidence.
+    const elapsed = m.lastFormTime === null ? 0 : f.t - m.lastFormTime;
+    const consecutive = m.lastFormFrame === this.frames - 1 && elapsed > 0 &&
+      elapsed <= FAULT_DEBOUNCE_MS / 2 && m.lastFormSide === side && !f.reacquired;
+    if (f.reacquired || m.lastFormSide !== side || elapsed >= TRACKING_GAP_MS) m.restMeasures.clear();
+    m.lastFormFrame = this.frames;
+    m.lastFormTime = f.t;
+    m.lastFormSide = side;
+    const viewOK = this.turn !== null && Number.isFinite(this.turn) &&
+      (this.def.view === "side" ? this.turn >= SIDE_MIN_TURN : this.turn <= FRONT_MAX_TURN);
     for (const rule of this.def.faults) {
       const st = m.faults.get(rule.id) ?? { since: null, frames: 0, active: false, lastCue: -Infinity };
-      const applies = rule.phase === "any" || moving;
-      let hit = false;
-      // CF2: a form check is judged only on frames where its landmarks are reliable (visibility and presence).
-      // D-FORM-1: or where the camera view does not allow the check (rule.assessable).
-      const seen = (!rule.uses || reliable(f, rule.uses(side))) && (rule.assessable?.(f, side) ?? true);
-      if (m.phase === "active") {
-        const c = m.checkSeenMs.get(rule.id) ?? [0, 0];
-        c[seen ? 0 : 1] += dt;
-        m.checkSeenMs.set(rule.id, c);
+      if (!consecutive) {
+        st.active = false;
+        st.frames = 0;
+        st.since = null;
       }
-      if (rule.measure && seen) {
-        let v: number | null = null;
-        try {
-          v = rule.measure(f, side);
-        } catch {
-          v = null;
-        }
-        if (v !== null && Number.isFinite(v)) {
+      const applies = rule.phase === "any" || moving;
+      const ids = rule.uses?.(side) ?? this.def.required(side);
+      let hit = false;
+      let seen = viewOK && !f.reacquired && reliable(f, ids) && ids.every(i => {
+        const p = f.image[i], w = f.world[i];
+        return p && w && !f.suspect?.includes(i) && Number.isFinite(p.visibility ?? 1) &&
+          Number.isFinite(p.presence ?? 1) && Number.isFinite(p.x + p.y + p.z) &&
+          Number.isFinite(w.x + w.y + w.z);
+      });
+      try {
+        if (seen && rule.assessable) seen = rule.assessable(f, side);
+        if (seen && rule.measure) {
+          const v = rule.measure(f, side);
           const rest = m.restMeasures.get(rule.id) ?? [];
-          if (!moving) {
+          if (v === null || !Number.isFinite(v)) seen = false;
+          else if (!moving) {
             rest.push(v);
             if (rest.length > 15) rest.shift();
             m.restMeasures.set(rule.id, rest);
-          } else if (applies && rest.length >= 5) {
-            hit = v - median(rest) > (rule.rise ?? 0);
-          }
-        }
-      } else if (applies && seen) {
-        try {
-          hit = rule.test(f, side);
-        } catch {
-          hit = false;
-        }
+          } else if (rest.length < 5) seen = false;
+          else if (applies) hit = v - median(rest) > (rule.rise ?? 0);
+        } else if (seen && applies) hit = rule.test(f, side);
+      } catch {
+        seen = false;
+      }
+      if (m.phase === "active") {
+        const c = m.checkSeenMs.get(rule.id) ?? [0, 0];
+        if (consecutive) c[seen ? 0 : 1] += dt;
+        else c[1] += Math.max(0, elapsed);
+        m.checkSeenMs.set(rule.id, c);
       }
       if (hit) {
         if (st.since === null) st.since = f.t;
@@ -1682,7 +1699,7 @@ export class ExerciseTracker {
       }
       holdSeconds = Math.max(holdSeconds, m.holdAccMs / 1000);
       for (const [id, st] of m.faults) {
-        if (st.active) {
+        if (m.lastFormFrame === this.frames && st.active) {
           const r = this.def.faults.find((x) => x.id === id);
           if (r) active.set(id, r);
         }
