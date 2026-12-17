@@ -366,6 +366,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
     if (step.kind === "run") {
       return (
         <ExerciseRun
+          allowResearch={allowResearch}
           key={`${step.index}-${step.mode}`}
           def={def}
           item={item}
