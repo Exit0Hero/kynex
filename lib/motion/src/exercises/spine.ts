@@ -91,7 +91,7 @@ export const sideBend: ExerciseDefinition = {
     {
       id: "twisting",
       uses: () => [LM.leftShoulder, LM.rightShoulder],
-      message: t("Twisting instead of bending sideways", "बगल में झुकने की बजाय मुड़ रहे हैं"),
+      message: t("You're twisting a little as you bend", "झुकते समय आप थोड़ा घूम रहे हैं"),
       cue: t("Try bending straight to the side, without twisting", "कोशिश कीजिए कि साइड में सीधे झुकें, घूमें नहीं"),
       severity: "minor",
       phase: "active",
@@ -135,7 +135,7 @@ export const trunkRotation: ExerciseDefinition = {
     {
       id: "hips-turning",
       uses: () => [LM.leftHip, LM.rightHip],
-      message: t("Hips are turning", "हिप्स घूम रहे हैं"),
+      message: t("Your hips are turning a little", "हिप्स थोड़े घूम रहे हैं"),
       cue: t("Try keeping your hips facing forward", "कोशिश कीजिए कि हिप्स सामने की तरफ़ रहें"),
       severity: "minor",
       phase: "active",
@@ -220,7 +220,7 @@ export const birdDog: ExerciseDefinition = {
     {
       id: "back-not-flat",
       uses: req("Shoulder", "Hip"),
-      message: t("Back is not level", "पीठ सीधी नहीं है"),
+      message: t("Your back is a little uneven", "पीठ थोड़ी ऊपर-नीचे है"),
       cue: t("Try keeping your back flat, like a table", "कोशिश कीजिए कि पीठ मेज़ की तरह सीधी रहे"),
       severity: "minor",
       phase: "active",
@@ -258,7 +258,7 @@ export const gluteBridge: ExerciseDefinition = {
   faults: [
     {
       id: "heel-lift",
-      message: t("Heels are lifting", "एड़ियाँ उठ रही हैं"),
+      message: t("Your heels are lifting a little", "एड़ियाँ थोड़ी ऊपर उठ रही हैं"),
       cue: t("Try keeping your feet flat on the floor", "कोशिश कीजिए कि पूरा पैर ज़मीन पर टिका रहे"),
       severity: "minor",
       phase: "active",
@@ -304,7 +304,7 @@ export const straightLegRaise: ExerciseDefinition = {
   faults: [
     {
       id: "knee-bent",
-      message: t("Knee is bending", "घुटना मुड़ रहा है"),
+      message: t("Your knee is bending a little", "घुटना थोड़ा मुड़ रहा है"),
       cue: t("Try keeping your knee straight", "कोशिश कीजिए कि घुटना सीधा रहे"),
       severity: "major",
       phase: "active",

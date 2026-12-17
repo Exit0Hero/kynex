@@ -212,7 +212,7 @@ describe("M4 sessions and reports", () => {
       assert.equal(report.totals.problems, 1);
       const b = report.exercises.find((e) => e.exercise.slug === "glute-bridge")!;
       assert.equal(b.target.reps, 10);
-      assert.equal(b.faults[0]!.message.en, "Heels are lifting");
+      assert.equal(b.faults[0]!.message.en, "Your heels are lifting a little");
       assert.equal(b.hasTrack, true);
       assert.equal(b.previousBest, n === 1 ? null : 150);
       // IN1: the analysis comes back exactly as sent; sessions without it read as before.

@@ -37,7 +37,7 @@ export const sitToStand: ExerciseDefinition = {
     {
       id: "pushing-on-legs",
       uses: req("Wrist", "Knee", "Hip"),
-      message: t("Pushing up with the hands", "हाथों से धक्का देकर उठ रहे हैं"),
+      message: t("Your hands are helping you up", "हाथ आपको उठने में मदद कर रहे हैं"),
       cue: t("If you can, try standing up without pushing on your legs", "हो सके तो हाथों से पैरों को धक्का दिए बिना उठने की कोशिश कीजिए"),
       severity: "minor",
       phase: "active",
@@ -105,7 +105,7 @@ export const squat: ExerciseDefinition = {
     {
       id: "knee-valgus",
       uses: () => [LM.leftHip, LM.leftKnee, LM.leftAnkle, LM.rightAnkle, LM.rightKnee, LM.rightHip],
-      message: t("Knees are falling inward", "घुटने अंदर की तरफ़ जा रहे हैं"),
+      message: t("Your knees are drifting in a little", "घुटने थोड़े अंदर की तरफ़ जा रहे हैं"),
       cue: t("Try letting your knees follow your toes", "कोशिश कीजिए कि घुटने पैर की उँगलियों की सीध में रहें"),
       severity: "major",
       phase: "active",
@@ -274,7 +274,7 @@ export const forwardLunge: ExerciseDefinition = {
     {
       id: "knee-past-toes",
       uses: req("Hip", "Knee", "FootIndex"),
-      message: t("Front knee is far past the toes", "आगे का घुटना उँगलियों से बहुत आगे है"),
+      message: t("Your front knee is a little ahead of your toes", "आगे का घुटना पैर की उँगलियों से थोड़ा आगे है"),
       cue: t("Try keeping your front knee over your ankle", "कोशिश कीजिए कि आगे का घुटना एंकल के ऊपर रहे"),
       severity: "minor",
       phase: "active",
@@ -402,7 +402,7 @@ export const hamstringCurl: ExerciseDefinition = {
     {
       id: "thigh-swinging",
       uses: req("Shoulder", "Hip", "Knee"),
-      message: t("Thigh is moving forward", "जाँघ आगे जा रही है"),
+      message: t("Your thigh is moving forward a little", "थाई थोड़ी आगे आ रही है"),
       cue: t("Try keeping your thigh pointing down", "कोशिश कीजिए कि थाई सीधी नीचे रहे"),
       severity: "minor",
       phase: "active",
@@ -497,7 +497,7 @@ export const plank: ExerciseDefinition = {
     {
       id: "hips-sagging",
       uses: req("Shoulder", "Hip", "Ankle"),
-      message: t("Hips are sagging", "हिप्स नीचे झुक रहे हैं"),
+      message: t("Your hips are dipping a little", "हिप्स थोड़े नीचे जा रहे हैं"),
       cue: t("Try lifting your hips a little higher", "कोशिश कीजिए कि हिप्स थोड़े और ऊपर उठें"),
       severity: "major",
       phase: "active",
@@ -506,7 +506,7 @@ export const plank: ExerciseDefinition = {
     {
       id: "hips-piking",
       uses: req("Shoulder", "Hip", "Ankle"),
-      message: t("Hips are too high", "हिप्स बहुत ऊपर हैं"),
+      message: t("Your hips are a little high", "हिप्स थोड़े ऊपर हैं"),
       cue: t("Try bringing your hips down into a straight line", "कोशिश कीजिए कि हिप्स नीचे आकर बॉडी सीधी लाइन में रहे"),
       severity: "minor",
       phase: "active",

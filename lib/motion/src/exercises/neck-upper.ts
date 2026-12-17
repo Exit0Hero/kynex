@@ -44,7 +44,7 @@ export const neckRotation: ExerciseDefinition = {
     {
       id: "shoulders-turning",
       uses: () => [LM.leftShoulder, LM.rightShoulder],
-      message: t("Shoulders are turning with the head", "सिर के साथ कंधे भी घूम रहे हैं"),
+      message: t("Your shoulders are turning along with your head", "कंधे सिर के साथ थोड़े घूम रहे हैं"),
       cue: t("Try keeping your shoulders still, and turn only your head", "कोशिश कीजिए कि कंधे ना हिलें, सिर्फ़ गर्दन घूमे"),
       severity: "minor",
       phase: "active",
@@ -93,7 +93,7 @@ export const neckSideBend: ExerciseDefinition = {
     {
       id: "shoulder-hike",
       uses: () => [LM.leftShoulder, LM.rightShoulder],
-      message: t("Shoulder is lifting", "कंधा ऊपर उठ रहा है"),
+      message: t("Your shoulder is lifting a little", "कंधा थोड़ा ऊपर उठ रहा है"),
       cue: t("Try keeping your shoulders level", "कोशिश कीजिए कि कंधे बराबर रहें"),
       severity: "minor",
       phase: "active",
@@ -102,7 +102,7 @@ export const neckSideBend: ExerciseDefinition = {
     {
       id: "head-turning",
       uses: () => [LM.leftEar, LM.nose, LM.rightEar],
-      message: t("Head is turning instead of tilting", "सिर झुकने की बजाय घूम रहा है"),
+      message: t("Your head is turning rather than tilting", "सिर झुकने की जगह घूम रहा है"),
       cue: t("Try to keep looking straight ahead", "कोशिश कीजिए कि नज़र सीधे सामने रहे"),
       severity: "minor",
       phase: "active",
@@ -152,7 +152,7 @@ export const chinTuck: ExerciseDefinition = {
     {
       id: "looking-down",
       uses: () => [LM.leftEar, LM.nose, LM.rightEar],
-      message: t("Chin is dropping down", "ठुड्डी नीचे झुक रही है"),
+      message: t("Your chin is dropping a little", "ठुड्डी थोड़ी नीचे आ रही है"),
       cue: t("Try keeping your eyes level and sliding your head straight back", "कोशिश कीजिए कि नज़र सामने रहे और सिर सीधा पीछे जाए"),
       severity: "minor",
       phase: "active",
@@ -243,7 +243,7 @@ export const elbowFlexion: ExerciseDefinition = {
     {
       id: "elbow-drifting",
       uses: req("Hip", "Shoulder", "Elbow"),
-      message: t("Upper arm is swinging", "ऊपरी बाँह हिल रही है"),
+      message: t("Your upper arm is moving a little", "ऊपर का हाथ थोड़ा हिल रहा है"),
       cue: t("Try keeping your elbow close to your side", "कोशिश कीजिए कि कोहनी बगल में रहे"),
       severity: "minor",
       phase: "active",
