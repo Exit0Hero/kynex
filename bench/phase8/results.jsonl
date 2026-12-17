@@ -1,0 +1,12 @@
+{"exercise":"squat","scenario":"clean","full":75,"matched":75,"other":34,"unmatched":0,"wrong":0}
+{"exercise":"squat","scenario":"noise","full":75,"matched":75,"other":33,"unmatched":0,"wrong":0}
+{"exercise":"squat","scenario":"spikes","full":75,"matched":75,"other":28,"unmatched":0,"wrong":0}
+{"exercise":"squat","scenario":"irregular","full":75,"matched":69,"other":22,"unmatched":0,"wrong":0}
+{"exercise":"squat","scenario":"occlusion","full":75,"matched":72,"other":13,"unmatched":0,"wrong":0}
+{"exercise":"squat","scenario":"combined","full":75,"matched":58,"other":14,"unmatched":0,"wrong":0}
+{"exercise":"shoulder-abduction","scenario":"clean","full":80,"matched":80,"other":48,"unmatched":0,"wrong":0}
+{"exercise":"shoulder-abduction","scenario":"noise","full":80,"matched":80,"other":50,"unmatched":0,"wrong":0}
+{"exercise":"shoulder-abduction","scenario":"spikes","full":80,"matched":80,"other":52,"unmatched":0,"wrong":0}
+{"exercise":"shoulder-abduction","scenario":"irregular","full":80,"matched":70,"other":43,"unmatched":0,"wrong":0}
+{"exercise":"shoulder-abduction","scenario":"occlusion","full":80,"matched":75,"other":41,"unmatched":0,"wrong":0}
+{"exercise":"shoulder-abduction","scenario":"combined","full":80,"matched":59,"other":35,"unmatched":0,"wrong":0}
