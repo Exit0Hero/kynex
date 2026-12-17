@@ -137,7 +137,7 @@ export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper")
   if (def.position !== "standing" && def.position !== "seated") return t("Whole body in view", "पूरा शरीर कैमरे में");
   if (framing === "upper") return t("Shoulders and hips in view", "कंधे और हिप्स कैमरे में");
   return def.position === "seated"
-    ? t("Shoulders to knees in view", "कंधों से घुटनों तक कैमरे में")
+    ? t("Shoulders to knees in view", "कंधे से घुटने तक कैमरे में")
     : t("Shoulders to feet in view", "कंधों से पैरों तक कैमरे में");
 }
 
@@ -151,7 +151,7 @@ export function framingInstruction(def: ExerciseDefinition, framing: "full" | "u
     framing === "upper"
       ? t("so it sees your shoulders and hips", "ताकि आपके कंधे और हिप्स कैमरे में दिखें")
       : def.position === "seated"
-        ? t("so it sees you from your shoulders to your knees", "ताकि कंधों से घुटनों तक आप कैमरे में दिखें")
+        ? t("so it sees you from your shoulders to your knees", "ताकि कंधे से घुटने तक आप कैमरे में दिखें")
         : t("so it sees you from your shoulders to your feet", "ताकि कंधों से पैरों तक आप कैमरे में दिखें");
   return t(`${verb.en} in front of the phone ${parts.en}.${end.en}`, `फ़ोन के सामने ${verb.hi}, ${parts.hi}।${end.hi}`);
 }
