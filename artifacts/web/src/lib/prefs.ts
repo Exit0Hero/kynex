@@ -1,6 +1,7 @@
 /** Two choices on the Account page, kept on this phone. */
 const GREET = "kynex-greet";
 const TEXT = "kynex-text";
+const WAKE = "kynex-wake";
 
 function read(key: string): string | null {
   try {
@@ -20,6 +21,21 @@ function write(key: string, value: string): void {
 /** Kynex greets the patient on Home once a day, unless switched off. */
 export const greetOn = () => read(GREET) !== "off";
 export const setGreet = (on: boolean) => write(GREET, on ? "on" : "off");
+
+/**
+ * "Hey Kynex" wake word (project head, 17 Dec 2026): on for every signed-in person, with this switch to turn it off.
+ * Kept on this phone, like the other Account choices.
+ */
+export const WAKE_EVENT = "kynex-wake-pref";
+export const wakeOn = () => read(WAKE) !== "off";
+export function setWake(on: boolean): void {
+  write(WAKE, on ? "on" : "off");
+  try {
+    window.dispatchEvent(new Event(WAKE_EVENT));
+  } catch {
+    /* no window: nothing is listening */
+  }
+}
 
 export const largeText = () => read(TEXT) === "large";
 export function applyTextSize(large: boolean = largeText()): void {

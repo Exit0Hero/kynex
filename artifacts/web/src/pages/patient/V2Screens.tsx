@@ -21,7 +21,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { NIco, type NIcoName } from "../../components/next/NIco.tsx";
 import { ExtremePainSheet, PhysioSheet, Sheet } from "../PatientHome.tsx";
-import { greetOn, largeText, setGreet, setLargeText, replayIntro } from "../../lib/prefs.ts";
+import { greetOn, largeText, setGreet, setLargeText, setWake, wakeOn, replayIntro } from "../../lib/prefs.ts";
 import { saveSoundSettings, soundSettings } from "../../lib/sounds.ts";
 import { Avatar, Ico, Ring, type IconName } from "../../components/icons.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
@@ -547,6 +547,7 @@ export function AccountPage({ me }: { me: Me }) {
   const line = [me.mobile, age !== undefined ? `${age} ${en ? "years" : "वर्ष"}` : undefined, me.city].filter(Boolean).join(" · ");
   const [large, setLarge] = useState(largeText);
   const [greet, setGreetState] = useState(greetOn);
+  const [wake, setWakeState] = useState(wakeOn);
   const [sounds, setSounds] = useState(() => soundSettings().on);
   const toggle = (title: string, note: string, on: boolean, change: (v: boolean) => void) => (
     <button type="button" role="switch" aria-checked={on} className="nx-row" onClick={() => change(!on)}>
@@ -594,6 +595,15 @@ export function AccountPage({ me }: { me: Me }) {
               setGreet(v);
               setGreetState(v);
             })}
+            {toggle(
+              en ? "Wake me by saying “Hey Kynex”" : "“Hey Kynex” कहकर बुलाएँ",
+              en ? "Kynex listens for its name while the app is open. Nothing is recorded or sent until it hears it." : "ऐप खुला होने पर Kynex अपना नाम सुनता रहता है। नाम सुनने से पहले कुछ रिकॉर्ड या भेजा नहीं जाता।",
+              wake,
+              (v) => {
+                setWake(v);
+                setWakeState(v);
+              },
+            )}
             {toggle(en ? "Session sounds" : "सेशन की आवाज़ें", en ? "Counting and cues" : "गिनती और संकेत", sounds, (v) => {
               saveSoundSettings({ ...soundSettings(), on: v });
               setSounds(v);
