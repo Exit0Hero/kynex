@@ -37,6 +37,9 @@ export class PoseWorker {
   private seq = 0;
   private lastTs = 0;
   private frames = 0;
+  get nextFrameTimeoutMs(): number {
+    return this.frames === 0 ? FIRST_FRAME_TIMEOUT_MS : FRAME_TIMEOUT_MS;
+  }
   private waiting: { id: number; resolve: (m: FromWorker) => void; reject: (e: Error) => void; timer: number } | null = null;
   private dead: Error | null = null;
 
@@ -78,7 +81,8 @@ export class PoseWorker {
       const id = ++this.seq;
       const ts = Math.max(t, this.lastTs + 1); // MediaPipe needs strictly increasing times
       this.lastTs = ts;
-      const timeout = this.frames++ === 0 ? FIRST_FRAME_TIMEOUT_MS : FRAME_TIMEOUT_MS;
+      const timeout = this.nextFrameTimeoutMs;
+      this.frames++;
       const reply = await new Promise<FromWorker>((resolve, reject) => {
         const timer = window.setTimeout(() => this.fail(new Error("pose worker did not answer in time")), timeout);
         this.waiting = { id, resolve, reject, timer };

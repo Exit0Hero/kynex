@@ -3,7 +3,7 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
-import { CameraContinuity, InferenceWatch, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
 import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
@@ -427,7 +427,8 @@ export function useCamera(
                 },
               );
             };
-            const complete = inference.begin(t0, () => fallback(new Error("Pose worker timed out")), release);
+            const complete = inference.begin(t0, () => fallback(new Error("Pose worker timed out")), release,
+              Math.max(CAMERA_STALL_MS, w.nextFrameTimeoutMs));
             w.infer(video, stamp.t).then(
               ({ frames, inferMs }) => {
                 if (!complete()) return;

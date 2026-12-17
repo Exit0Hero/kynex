@@ -71,7 +71,7 @@ export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>
   let n = 0;
   const t0 = performance.now();
   for (const raw of frames) {
-    if (!raw) continue;
+    if (!raw) { tracker.miss(); continue; }
     const f = filter ? filter.apply(raw) : raw;
     n++;
     out.push(f);
