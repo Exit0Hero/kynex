@@ -29,10 +29,13 @@ export function workerFrameFresh(start: number, now: number, originalAspect: num
 export class CameraContinuity {
   private last: number;
   private visible: boolean;
+  private epoch = 0;
+  /** A worker result may arrive after hiding and reopening the page. */
+  visibleEpoch(): number | null { return this.visible ? this.epoch : null; }
   constructor(now: number, visible: boolean) { this.last = now; this.visible = visible; }
   frame(now: number) { if (Number.isFinite(now) && now >= this.last) this.last = now; }
   visibility(now: number, visible: boolean) {
-    if (visible !== this.visible) { this.visible = visible; this.last = now; }
+    if (visible !== this.visible) { this.epoch++; this.visible = visible; this.last = now; }
   }
   stalled(now: number): boolean {
     return this.visible && Number.isFinite(now) && now - this.last >= CAMERA_STALL_MS;

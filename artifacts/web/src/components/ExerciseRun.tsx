@@ -1031,6 +1031,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : placed && seen && levelOk && !notCounting
           ? "ready"
           : "none";
+  const timelinePhase: Phase = paused ? "paused" : phase === "rest" ? "rest" : !running || prep || guide !== "pip" || startStage !== "counting" ? "setup" : !placed || !seen || !levelOk || moved ? "tracking-unavailable" : "exercise";
+  useLayoutEffect(() => { if (!finished.current) onTimelinePhase?.(timelinePhase); }, [timelinePhase,onTimelinePhase]);
   const roomLine = phase === "live" ? roomHint.current.shown(performance.now()) : null;
   const hint = moved ? null : lossLine ? lossLine[lang] : roomLine ? roomLine[lang] : startStage === "announcing" && placed ? START_TEXT.getReady[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
   const sideCount =
@@ -1039,8 +1041,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       : null;
   const qualityLine = quality ? qualityAdvice(quality)?.[lang] ?? null : null;
   const aiShown = running && ((placed && levelOk && phase === "live") || phase === "rest");
-  const timelinePhase: Phase = paused ? "paused" : phase === "rest" ? "rest" : !running || prep || guide !== "pip" || startStage !== "counting" ? "setup" : !placed || !seen || !levelOk || moved ? "tracking-unavailable" : "exercise";
-  useLayoutEffect(() => { if (!finished.current) onTimelinePhase?.(timelinePhase); }, [timelinePhase,onTimelinePhase]);
 
   return (
     <main data-engine={engine.choice} data-fit={fit} className="fixed inset-0 z-20 overflow-hidden bg-black text-white">
@@ -1270,8 +1270,8 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
 
 /** FIX-02: picture-quality indicators from a 160 x 120 grey copy of the camera picture (advice only). */
 function qualityOf(video: HTMLVideoElement, c: HTMLCanvasElement): QualityReport | null {
-  c.width = QUALITY_W;
-  c.height = QUALITY_H;
+  if (c.width !== QUALITY_W) c.width = QUALITY_W;
+  if (c.height !== QUALITY_H) c.height = QUALITY_H;
   const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, QUALITY_W, QUALITY_H);

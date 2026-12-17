@@ -233,8 +233,10 @@ export function createAdapters(): models.ModelAdapter[] {
  * The SAME frame times are produced for every model, so comparisons use identical RGB input.
  */
 export async function* videoFrames(src: string, count: number, maxSeconds = Infinity, maxSide = Infinity): AsyncGenerator<models.ModelInput> {
+  const source = new URL(src, window.location.href);
+  if (source.protocol !== "blob:" || source.origin !== window.location.origin) throw new Error("video source must be a local file");
   const v = document.createElement("video");
-  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = src;
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = source.href;
   await new Promise<void>((res, rej) => { v.onloadedmetadata = () => res(); v.onerror = () => rej(new Error("video could not be loaded")); });
   const dur = Math.min(v.duration, maxSeconds);
   try {

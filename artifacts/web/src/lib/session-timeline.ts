@@ -33,28 +33,34 @@ export class SessionTimelineRecorder {
   mark(phase:Phase,exercise:string|null=null,at=nowMs()){
     if(this.data.end!==null || !phaseSet.has(phase) || !Number.isFinite(at))return;
     if(this.current?.phase===phase && this.current.exercise===exercise)return;
-    if(this.current){at=Math.max(at,this.current.at);this.close(at);}
+    if(this.current){at=Math.max(at,this.current.at);this.seal(at);}
     const last=this.data.spans.at(-1)?.to ?? this.data.start;
     at=Math.max(at,last);
     if(at>last)this.data.spans.push({phase:'unobserved',exercise:null,from:last,to:at});
     this.current={phase,exercise,at};this.persist();
   }
-  close(at=nowMs()){
+  private seal(at:number){
     if(!this.current)return;
     const {phase,exercise,at:from}=this.current;
     if(Number.isFinite(at) && at>from)this.data.spans.push({phase,exercise,from,to:at});
-    this.current=null;this.persist();
+    this.current=null;
+  }
+  close(at=nowMs()){
+    if(!this.current || !Number.isFinite(at))return;
+    this.seal(at);this.persist();
   }
   event(exercise:string,label:string,at=nowMs()){
     if(this.data.end!==null || !Number.isFinite(at))return;
     this.data.events.push({exercise,label,at});this.persist();
   }
   bind(resultId:string,exercise:string,origin:number|null){
+    if(this.data.end!==null)return;
     this.data.clocks=this.data.clocks.filter(c=>c.resultId!==resultId);
     this.data.clocks.push({resultId,exercise,origin:Number.isFinite(origin)?origin:null});this.persist();
   }
   finish(at=nowMs()){
-    this.close(at);const last=this.data.spans.at(-1)?.to ?? this.data.start;
+    if(this.data.end!==null || !Number.isFinite(at))return;
+    this.seal(at);const last=this.data.spans.at(-1)?.to ?? this.data.start;
     this.data.end=Math.max(last,at);this.persist();
   }
 }

@@ -71,3 +71,15 @@ test('download path: saved phase recording -> report -> actual Blob URL and name
     if(original)Object.defineProperty(globalThis,'document',original);else Reflect.deleteProperty(globalThis,'document');
   }
 });
+test('one storage write per transition and immutable end timestamp',()=>{
+  let writes=0;
+  const rec=new SessionTimelineRecorder('test',base,{getItem:()=>null,setItem:()=>{writes++}});
+  for(let i=0;i<100;i++)rec.mark(i%2?'rest':'exercise','A',base+i*1000);
+  rec.finish(base+100000);
+  rec.finish(base+110000);
+  rec.bind('invalid','A',null);
+  assert.equal(writes,102);
+  assert.equal(rec.data.end,base+100000);
+  assert.equal(rec.data.clocks.length,0);
+  assert.equal(rec.data.spans.length,100);
+});
