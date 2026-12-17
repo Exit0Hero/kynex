@@ -85,4 +85,3 @@ export function sessionMinutes(t:SessionTimeline,extra:readonly TimelineEvent[]=
   }
   return rows;
 }
-
