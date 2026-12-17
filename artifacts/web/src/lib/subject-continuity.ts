@@ -73,7 +73,7 @@ export class SubjectContinuity {
   private distractors: Anchor[] = [];
   /** Where each distractor was first seen: a distractor still within its own continuity gate of that spot is stationary. */
   private distractorOrigins: Anchor[] = [];
-  private reacq: { anchor: Anchor; since: number; n: number; dims: Dims[] } | null = null;
+  private reacq: { anchor: Anchor; since: number; n: number; dims: (Dims & { t: number })[] } | null = null;
   private recDims: Dims[] = [];
   private lastAcceptedT: number | null = null;
   /** BG-M: one isolated missing frame seen while the lock was live (the lock is not interrupted by it). */
@@ -145,6 +145,11 @@ export class SubjectContinuity {
       this.lastDecision = "ambiguous";
       return this.reject("inconsistent-batch");
     }
+    // A delayed batch must never start an alternative lock in the past.
+    if (first && this.anchor && first.t <= this.anchor.t) {
+      this.reacq = null;
+      return this.reject("stale-batch");
+    }
     if (first && Number.isFinite(first.t)) this.expireDistractors(first.t);
     const gapBefore = this.lastAcceptedT;
     const r = this.selectContinuous(frames);
@@ -206,7 +211,7 @@ export class SubjectContinuity {
       if (this.recovery < 3) { this.lastReason = "recovering"; return null; }
       // Check the recent observations even after brief interruptions. A
       // measured mismatch requires readiness again on the eventual return.
-      if (!this.plausible(this.recDims)) {
+      if (!this.plausible(this.recDims) || (d && !this.plausible([d]))) {
         this.sizeDoubt = true;
         this.recovery = 2; this.recDims = this.recDims.slice(-2); this.lastReason = "size-mismatch"; return null;
       }
@@ -264,10 +269,23 @@ export class SubjectContinuity {
     }
     const d = this.dims(f);
     if (this.reacq && a.t - this.reacq.anchor.t < MAX_GAP_MS && this.continuity(this.reacq.anchor, a) !== null) {
-      this.reacq.anchor = a; this.reacq.n++; if (d) this.reacq.dims.push(d);
-    } else this.reacq = { anchor: a, since: a.t, n: 1, dims: d ? [d] : [] };
+      this.reacq.anchor = a;
+      this.reacq.n++;
+      if (d) {
+        this.reacq.dims.push({ ...d, t: a.t });
+        if (this.reacq.dims.length > PROFILE_N) this.reacq.dims.shift();
+      }
+    } else this.reacq = { anchor: a, since: a.t, n: 1, dims: d ? [{ ...d, t: a.t }] : [] };
     if (this.reacq.n < 3 || a.t - this.reacq.since < MAX_GAP_MS) { this.lastReason = "reacq-observing"; return null; }
-    if (!this.plausible(this.reacq.dims)) { this.lastReason = "reacq-size-mismatch"; return null; }
+    // Reject a contradictory delivery frame even when the preceding median fits.
+    // Slide the evidence window instead of discarding valid recent observations
+    // when someone else occupied the same position earlier.
+    this.reacq.dims = this.reacq.dims.filter(sample => a.t - sample.t <= MAX_GAP_MS);
+    if (!this.plausible(this.reacq.dims) || (d && !this.plausible([d]))) {
+      this.sizeDoubt = true;
+      this.lastReason = "reacq-size-mismatch";
+      return null;
+    }
     this.anchor = a; this.interrupted = false; this.recovery = 0; this.recDims = []; this.reacq = null;
     this.sizeDoubt = false;
     this.lastReason = "reacquired";
