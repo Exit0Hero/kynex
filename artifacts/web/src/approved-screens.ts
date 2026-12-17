@@ -49,7 +49,7 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Counting on the camera", in: { "components/ExerciseRun.tsx": ["nx-cnt", "object-contain", "drawHighlight("] } },
   { screen: "Going wrong: card and red part", in: { "components/ExerciseRun.tsx": ["nx-wrong", "snapHighlight("] } },
   { screen: "Camera and tutorial side by side, tap to swap", in: { "components/ExerciseRun.tsx": ["nx-lay", "Watch the exercise large", "Show my camera large"] } },
-  { screen: "A rep with a slip still counts (\"need a correction\")", in: { "components/ExerciseRun.tsx": ["need a correction", "Counted. "] } },
+  { screen: "A rep with a slip still counts (\"need a correction\")", in: { "components/ExerciseRun.tsx": ["need a correction", "That one counts. One small tip: "] } },
   { screen: "A turn each way is one rep (two halves)", in: { "components/ExerciseRun.tsx": ["nx-ring2", "nx-halves", "One rep = look left, then look right", "Now turn slowly to your"] } },
   { screen: "Rest", in: { "components/ExerciseRun.tsx": ["nx-restbar", "set by your physio"] } },
   { screen: "Video exercise", in: { "components/ExerciseRun.tsx": ["<VideoStage"], "components/next/VideoStage.tsx": ["nx-swap", "nx-restbar"] } },

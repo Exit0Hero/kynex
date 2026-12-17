@@ -527,8 +527,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               text =
                 why ??
                 (e.cue === HOLD_CUE
-                  ? L === "en" ? "Hold the top a little longer" : "ऊपर थोड़ा और रुकिए"
-                  : L === "en" ? "Nearly there: a little further, if it feels comfortable." : "लगभग हो गया: ठीक लगे तो थोड़ा और आगे जाइए।");
+                  ? L === "en" ? "Stay up there for a moment, you're doing well." : "ऊपर एक पल रुकिए, आप अच्छा कर रहे हैं।"
+                  : L === "en" ? "Nearly there. A little further, if it feels comfortable." : "बस थोड़ा सा और। आराम से जितना हो सके, थोड़ा और आगे जाइए।");
             } else if (e.type === "rep" && e.rep.faults.length) {
               text = def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] ?? null;
             }
@@ -901,7 +901,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             {wrong.picture && <img src={wrong.picture} alt="" />}
             <p>
               <b>{wrong.rule.message[lang]}</b>
-              <small>{wrong.counted ? (lang === "en" ? "Counted. " : "गिना गया। ") : ""}{wrong.rule.cue[lang]}</small>
+              <small>{wrong.counted ? (lang === "en" ? "That one counts. One small tip: " : "यह गिना गया। एक छोटी सी बात: ") : ""}{wrong.rule.cue[lang]}</small>
             </p>
             <button type="button" onClick={() => setWrong(null)} aria-label={lang === "en" ? "Close" : "बंद करें"}>
               <NIco name="close" />
