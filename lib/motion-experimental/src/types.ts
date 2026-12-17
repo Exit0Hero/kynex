@@ -169,6 +169,14 @@ export interface HoldRule {
   comparator: "gte" | "lte";
   /** Seconds to accumulate for one completed hold. */
   targetSeconds: number;
+  /**
+   * FIX-13 (the external developer's camera remediation; function only): contact-state hysteresis. Once in position, the
+   * hold continues until the metric passes `release` (default: `threshold`) and stays past it for `releaseMs` (default
+   * 400 ms). Near-floor landmark jitter of a raised foot crosses a single threshold many times a second; it no longer
+   * resets a valid hold.
+   */
+  release?: number;
+  releaseMs?: number;
 }
 
 export interface FaultRule {

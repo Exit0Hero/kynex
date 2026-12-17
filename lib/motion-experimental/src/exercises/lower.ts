@@ -436,7 +436,10 @@ export const singleLegStance: ExerciseDefinition = {
     unit: "cm",
     compute: (f, s) => imgToCm(f, img(f, LM[`${otherSide(s)}Ankle`]).y - img(f, LM[`${s}Ankle`]).y),
   },
-  hold: { threshold: 4, comparator: "gte", targetSeconds: 30 },
+  // FIX-13 (the external developer's camera remediation; function only): a raised foot held low reads 3-6 cm with jitter,
+  // crossing a single 4 cm threshold; 400 ms below it reset the hold. Now: start at 4 cm, lowered only below 1.5 cm for
+  // 800 ms (sustained evidence); brief tracking gaps keep the existing rules.
+  hold: { threshold: 4, comparator: "gte", targetSeconds: 30, release: 1.5, releaseMs: 800 },
   secondary: [
     {
       id: "sway",

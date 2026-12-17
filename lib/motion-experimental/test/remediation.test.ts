@@ -61,3 +61,31 @@ test("FIX-15: a side-on lunge counts with the far leg out of sight, and a rep na
   assert.ok(res.reps.filter((r) => r.full).length >= 2, `reps ${res.reps.length}`);
   assert.ok(res.reps.every((r) => r.side === "right"), JSON.stringify(res.reps.map((r) => r.side)));
 });
+
+/* FIX-13: the single-leg balance hold keeps going while the raised foot jitters low (3-6 cm), instead of restarting. */
+const jitterFoot = (t: number) => ({ liftR: t < 500 ? 0 : 0.04 + 0.014 * Math.sin((t / 1400) * 2 * Math.PI) });
+
+test("FIX-13: a raised foot that dips below the start height for a moment does not reset the balance hold", () => {
+  const run32 = run(32000, jitterFoot);
+  const tr = new ExerciseTracker(getExercise("single-leg-stance")!, { side: "right" });
+  const events: string[] = [];
+  for (const f of run32) for (const e of tr.update(f)) events.push(e.type);
+  assert.ok(events.includes("hold-complete"), `events ${[...new Set(events)].join(",")}`);
+  assert.ok(!events.includes("hold-broken"), "no restart from the jitter");
+});
+
+test("FIX-13: a foot really put down (below 1.5 cm for 800 ms) still ends the hold", () => {
+  const down = (t: number) => ({ liftR: t < 500 ? 0 : t < 10000 ? 0.06 : 0 });
+  const tr = new ExerciseTracker(getExercise("single-leg-stance")!, { side: "right" });
+  const events: { type: string; seconds?: number }[] = [];
+  for (const f of run(14000, down)) for (const e of tr.update(f)) events.push(e as { type: string; seconds?: number });
+  const broken = events.find((e) => e.type === "hold-broken");
+  assert.ok(broken && (broken.seconds ?? 0) >= 8 && (broken.seconds ?? 99) <= 10.5, JSON.stringify(broken));
+});
+
+test("FIX-13: without the hysteresis (release = threshold, 400 ms) the same jitter never completes a hold (control)", () => {
+  const tr = new ExerciseTracker(getExercise("single-leg-stance")!, { side: "right", overrides: { hold: { release: 4, releaseMs: 400 } } });
+  const events: string[] = [];
+  for (const f of run(32000, jitterFoot)) for (const e of tr.update(f)) events.push(e.type);
+  assert.ok(!events.includes("hold-complete"), "the old rule never gets a hold going: it restarts on every dip");
+});

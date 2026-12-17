@@ -1300,7 +1300,9 @@ export class ExerciseTracker {
   private stepHold(m: SideMachine, t: number, events: TrackerEvent[]): boolean {
     const h = this.holdRule!;
     const v = m.value!;
-    const inZone = h.comparator === "gte" ? v >= h.threshold : v <= h.threshold;
+    // FIX-13: entering needs the threshold; once holding, only passing `release` (hysteresis) leaves the zone.
+    const edge = m.holdStart !== null ? (h.release ?? h.threshold) : h.threshold;
+    const inZone = h.comparator === "gte" ? v >= edge : v <= edge;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
     // Do not resume a continuous hold across an unobserved long gap. Keep the
@@ -1337,7 +1339,7 @@ export class ExerciseTracker {
       return true;
     }
 
-    if (m.holdStart !== null && t - m.lastInZone > HOLD_DROPOUT_MS) {
+    if (m.holdStart !== null && t - m.lastInZone > (h.releaseMs ?? HOLD_DROPOUT_MS)) {
       if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
         this.closeHold(m, false);
         events.push({ type: "hold-broken", seconds: Math.round(m.holdAccMs / 100) / 10 });
