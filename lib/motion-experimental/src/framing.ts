@@ -113,9 +113,9 @@ export function framingText(issue: FramingIssue): LocalisedText {
   if ((has("top") && has("bottom")) || (has("left") && has("right")))
     return t("You're too close for me to see all of you. Step back a little.", "आप फ़ोन के बहुत पास हैं, पूरे नहीं दिख रहे। थोड़ा पीछे जाइए।");
   if (has("bottom"))
-    return t(`I can't see your ${en}. Step back, or put the phone a little lower.`, `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए, या फ़ोन थोड़ा नीचे रखिए।`);
+    return t(`I can't see your ${en}. Step back, or put the phone a little lower.`, hi === "सिर" ? "मुझे आपका सिर नहीं दिख रहा। थोड़ा पीछे जाइए, या फ़ोन थोड़ा नीचे रखिए।" : `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए, या फ़ोन थोड़ा नीचे रखिए।`);
   if (has("top"))
-    return t(`Your ${en} are cut off at the top. Step back, or put the phone a little higher.`, `आपके ${hi} ऊपर से कट रहे हैं। थोड़ा पीछे जाइए, या फ़ोन थोड़ा ऊँचा रखिए।`);
+    return t(`Your ${en} are cut off at the top. Step back, or put the phone a little higher.`, hi === "सिर" ? "आपका सिर ऊपर से कट रहा है। थोड़ा पीछे जाइए, या फ़ोन थोड़ा ऊँचा रखिए।" : `आपके ${hi} ऊपर से कट रहे हैं। थोड़ा पीछे जाइए, या फ़ोन थोड़ा ऊँचा रखिए।`);
   if (issue.view === "front")
     return has("left")
       ? t("Move a little to your left.", "थोड़ा अपनी लेफ़्ट तरफ़ जाइए।")

@@ -154,7 +154,7 @@ export class VoiceCoach {
             this.offer(
               "setup",
               en
-                ? t(`I can't see your ${en}. Step back a little.`, `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए।`)
+                ? t(`I can't see your ${en}. Step back a little.`, hi === "सिर" ? "मुझे आपका सिर नहीं दिख रहा। थोड़ा पीछे जाइए।" : `मुझे आपके ${hi} नहीं दिख रहे। थोड़ा पीछे जाइए।`)
                 : t("I can't see you fully. Step back a little.", "आप पूरे नहीं दिख रहे। थोड़ा पीछे जाइए।"),
               now,
             );

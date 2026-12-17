@@ -398,7 +398,7 @@ function statusLine(
     case "not-visible": {
       const parts = bodyPartNames(s.missing, lang);
       return {
-        text: parts ? (lang === "en" ? `Can't see your ${parts}: step back` : `${parts} नहीं दिख रहे: पीछे जाइए`) : lang === "en" ? "Step back a little" : "थोड़ा पीछे जाइए",
+        text: parts ? (lang === "en" ? `Can't see your ${parts}: step back` : parts === "सिर" ? "सिर नहीं दिख रहा: पीछे जाइए" : `${parts} नहीं दिख रहे: पीछे जाइए`) : lang === "en" ? "Step back a little" : "थोड़ा पीछे जाइए",
         tone: warn,
       };
     }
