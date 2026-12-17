@@ -3,7 +3,8 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
-import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
@@ -534,12 +535,6 @@ export function useCamera(
 
 /* ------------------------------- Drawing -------------------------------- */
 
-const COLOURS = {
-  good: "rgba(47,158,115,0.95)",
-  fault: "rgba(242,129,46,0.95)",
-  idle: "rgba(255,255,255,0.85)",
-};
-
 /**
  * Whether the camera picture should fill its space (sides trimmed from view) or be shown whole.
  * It fills only when both are upright, as on a phone. A wide webcam, or a wide screen, shows the
@@ -560,7 +555,7 @@ export function drawPose(
   o: {
     mirror: boolean;
     focus: number[];
-    state: keyof typeof COLOURS;
+    state: OverlayState;
     raw?: PoseFrame | null;
     observedOnly?: boolean;
     /** Test-only display fallback: current native + guard-checked coordinates, no inferred joint. */
@@ -586,48 +581,36 @@ export function drawPose(
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh || !w || !h) return;
-  const scale = o.fit === "cover" || o.fill ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh);
-  const dw = vw * scale;
-  const dh = vh * scale;
-  const ox = (w - dw) / 2;
-  const oy = (h - dh) / 2;
-  const research = o.researchNative !== undefined;
-  if (!frame && !research) return;
-  const at = (i: number) => {
-    if (research) {
-      const joint = researchDrawJoint(frame, o.raw, o.researchNative, i);
-      if (!joint) return null;
-      const p=joint.point;
-      return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh, nativeFallback:joint.nativeFallback };
-    }
-    const p = frame?.image[i];
-    if (!p || (p.visibility ?? 1) < 0.3) return null;
-    if (o.observedOnly && (!observedPoint(p) || !observedPoint(o.raw?.image[i]))) return null;
-    return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh, nativeFallback:false };
-  };
-  const focus = new Set(o.focus);
-  ctx.lineCap = "round";
-  for (const [a, b] of SKELETON) {
-    const pa = at(a);
-    const pb = at(b);
-    if (!pa || !pb) continue;
-    const strong = focus.has(a) && focus.has(b) && !pa.nativeFallback && !pb.nativeFallback;
-    ctx.strokeStyle = strong ? COLOURS[o.state] : "rgba(255,255,255,0.5)";
-    ctx.lineWidth = strong ? Math.max(4, dw / 160) : Math.max(2, dw / 320);
-    ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.lineTo(pb.x, pb.y);
-    ctx.stroke();
+  if (o.researchNative === undefined) {
+    if (frame) paintSkeleton(ctx, frame, SKELETON, o, w, h, vw, vh, dpr);
+    return;
   }
-  for (let i = 11; i < (frame?.image.length ?? (research ? 33 : 0)); i++) {
-    const p = at(i);
-    if (!p) continue;
-    const strong = focus.has(i) && !p.nativeFallback;
-    ctx.fillStyle = strong ? COLOURS[o.state] : "rgba(255,255,255,0.9)";
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, strong ? Math.max(5, dw / 130) : Math.max(3, dw / 260), 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const source = o.raw ?? frame;
+  if (!source) return;
+  const nativeFallback = new Set<number>();
+  const image = Array.from({ length: 33 }, (_, i) => {
+    const joint = researchDrawJoint(frame, o.raw, o.researchNative, i);
+    if (!joint) return { x: 0, y: 0, visibility: 0 };
+    if (joint.nativeFallback) nativeFallback.add(i);
+    return joint.point;
+  });
+  paintSkeleton(
+    ctx,
+    { ...source, image },
+    SKELETON,
+    {
+      mirror: o.mirror,
+      focus: o.focus.filter((i) => !nativeFallback.has(i)),
+      state: o.state,
+      fit: o.fit,
+      fill: o.fill,
+    },
+    w,
+    h,
+    vw,
+    vh,
+    dpr,
+  );
 }
 
 /** Zoom the camera all the way out where the phone allows it (widest view); ignored elsewhere. */

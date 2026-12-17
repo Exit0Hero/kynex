@@ -12,12 +12,14 @@ class OneEuro {
   private readonly beta: number;
   private readonly dCutoff: number;
   private readonly adaptive: boolean;
+  private readonly drawing: boolean;
 
-  constructor(minCutoff: number, beta: number, dCutoff = 1, adaptive = false) {
+  constructor(minCutoff: number, beta: number, dCutoff = 1, adaptive = false, drawing = false) {
     this.minCutoff = minCutoff;
     this.beta = beta;
     this.dCutoff = dCutoff;
     this.adaptive = adaptive;
+    this.drawing = drawing;
   }
 
   private static alpha(cutoff: number, dt: number): number {
@@ -41,7 +43,11 @@ class OneEuro {
     const speed = Math.abs(dxHat);
     const boost = this.adaptive && dx * this.dxPrev > 0 && dt <= .15
       ? Math.min(4, 5 * Math.max(0, Math.min(speed, Math.abs(this.dxPrev)) - .22)) : 0;
-    const cutoff = this.minCutoff + this.beta * speed + boost;
+    // Display only. Ease out of the stationary noise band as the joint moves.
+    // A bounded response follows observed positions without extrapolation.
+    const motion = this.drawing ? Math.min(1,Math.max(0,(Math.abs(x-this.xPrev)-.007)/.02)) : 0;
+    const follow = this.drawing && dx * this.dxPrev > 0 ? Math.min(12, 65 * Math.max(0, speed - .055)) : 0;
+    const cutoff = this.minCutoff + this.beta * speed + boost + follow + 32*motion*motion*(3-2*motion);
     const a = OneEuro.alpha(cutoff, dt);
     const xHat = a * x + (1 - a) * this.xPrev;
     this.xPrev = xHat;
@@ -141,13 +147,9 @@ export class PoseSmoother {
   }
 }
 
-/**
- * Phase 2 fix 2.1 (CAMERA_ROADMAP.md): settings for the skeleton that is DRAWN on screen. Faster than PoseSmoother's
- * (min cutoff 1.2, beta 0.05), which made the drawn skeleton trail the pose model by 65-140 ms. Checked offline on a
- * development recording (Mendeley subject 001) outside the frozen Phase 2 cases. Attempt 1 (1.0 / 10) missed A1 on a slow
- * mover and A2 narrowly; attempt 2 raises both, chosen by a rule on subject 001 (lag <= 20 ms, hips <= 2%, jitter <= 85% of raw).
- */
-export const DISPLAY_SMOOTHING = { minCutoff: 2.0, beta: 20 } as const;
+/** Drawing only. Lower steady-state gain with extra response to displacement
+ * and sustained motion. Synthetic comparison in bench/phase13. */
+export const DISPLAY_SMOOTHING = { minCutoff: 1.2, beta: 12 } as const;
 
 /**
  * Smooths image landmarks for drawing only. Never feed its output to ExerciseTracker or any other movement evaluation:
@@ -159,7 +161,7 @@ export class DisplaySmoother {
   private f(key: string): OneEuro {
     let v = this.filters.get(key);
     if (!v) {
-      v = new OneEuro(DISPLAY_SMOOTHING.minCutoff, DISPLAY_SMOOTHING.beta);
+      v = new OneEuro(DISPLAY_SMOOTHING.minCutoff, DISPLAY_SMOOTHING.beta, 1, false, true);
       this.filters.set(key, v);
     }
     return v;

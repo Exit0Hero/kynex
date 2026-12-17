@@ -11,6 +11,7 @@ import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
+import { OverlayLifetime } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
@@ -218,6 +219,23 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const track = useRef(new TrackRecorder());
   const recorder = useRef(new CameraRecorder());
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const overlayLifetime = useRef(new OverlayLifetime());
+  useEffect(() => {
+    const expire = (force=false) => {
+      const c=canvas.current;
+      if(c && overlayLifetime.current.expire(performance.now(),force))
+        c.getContext("2d")?.clearRect(0,0,c.width,c.height);
+    };
+    const clear = () => expire(true);
+    const timer=window.setInterval(()=>expire(),125);
+    document.addEventListener("visibilitychange",clear);
+    window.addEventListener("resize",clear);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange",clear);
+      window.removeEventListener("resize",clear);
+    };
+  }, []);
   const lastUi = useRef(0);
   const interruptEvidence = useCallback(() => {
     // The original engine has no missing-frame hook.
@@ -911,6 +929,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (canvas.current) {
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         // FIX-05: no framing box; the edge glow shows the state.
+        overlayLifetime.current.mark(now, !!frame);
         drawPose(canvas.current, video, display ?? frame, { mirror: facing === "user", focus, state, raw, observedOnly: routed, fit: fitRef.current, ...(researchRef.current.enabled ? {researchNative:timing?.primaryObservation ?? null} : {}) });
       }
     },
