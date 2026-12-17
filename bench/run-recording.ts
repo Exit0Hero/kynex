@@ -11,7 +11,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PoseSmoother } from "../lib/motion-experimental/src/filters.ts";
+
 import { diagFrames, summariseDiag, type DiagRunJson } from "./src/diag.ts";
 import { runPipeline } from "./src/pipeline.ts";
 import { aggregate, scoreSequence } from "./src/score.ts";
@@ -27,7 +27,14 @@ if (!diagPath || !exercise) throw new Error("--diag and --exercise are required"
 const run = JSON.parse(readFileSync(diagPath, "utf8")) as DiagRunJson;
 const sum = summariseDiag(run);
 const labels = args.get("labels") ? (JSON.parse(readFileSync(args.get("labels")!, "utf8")) as SequenceLabels) : null;
-const out = runPipeline(exercise, diagFrames(run), { filter: new PoseSmoother(), placement: true });
+if (sum.engine !== "original" && sum.engine !== "experimental") throw Error("Unknown recorded engine");
+if (labels && (labels.exercise !== exercise || labels.source !== "human-annotator"))
+  throw Error("Use matching human annotations for recorded scoring");
+if (args.has("evidence") && !["PHYSICAL", labels ? "RECORDED_REFERENCE" : "RECORDED_NO_REFERENCE"].includes(args.get("evidence")!))
+  throw Error("Evidence tier inconsistent with recording");
+const frames = diagFrames(run);
+if (!frames.some(Boolean)) throw Error("No replayable MR5 poses");
+const out = runPipeline(exercise, frames, { engine: sum.engine, placement: true });
 const meta: RunMeta = {
   commit: gitCommit(),
   evidence: (args.get("evidence") as EvidenceTier) ?? (labels ? "RECORDED_REFERENCE" : "RECORDED_NO_REFERENCE"),
@@ -36,9 +43,9 @@ const meta: RunMeta = {
   model: "pose_landmarker_full",
   backend: sum.backend,
   resolution: sum.resolution,
-  engine: sum.engine === "experimental" ? "experimental" : "original",
+  engine: sum.engine,
   switches: sum.switches ?? {},
-  pipeline: "replay: experimental PoseSmoother + ExerciseTracker",
+  pipeline: `replay: ${sum.engine} default smoother and tracker with placement (capture switches are descriptive)`,
   dataset: diagPath,
   createdAt: new Date().toISOString(),
 };
@@ -61,3 +68,4 @@ const name = args.get("name") ?? "recording";
 writeFileSync(join(outDir, `${name}.md`), lines.join("\n") + "\n");
 writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ meta, timing: sum, reps: out.reps }, null, 1));
 console.log(lines.join("\n"));
+
