@@ -531,6 +531,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                   : L === "en" ? "Nearly there. A little further, if it feels comfortable." : "बस थोड़ा सा और। आराम से जितना हो सके, थोड़ा और आगे जाइए।");
             } else if (e.type === "rep" && e.rep.faults.length) {
               text = def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] ?? null;
+            } else if (x.type === "uncertain") {
+              // The experimental engine could not judge an attempt (D-146): say so kindly, on screen only (no clip).
+              text = L === "en" ? "I couldn't be sure about that one, no worries, keep going." : "इस बार मैं पक्का नहीं देख पाया, कोई बात नहीं, आगे बढ़िए।";
             }
             // The card already says it: no second copy under the count.
             if (text && text !== wrongRef.current?.rule.cue[L] && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
