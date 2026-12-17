@@ -80,6 +80,7 @@ export const Role = {
   patient: 'patient',
   clinician: 'clinician',
   admin: 'admin',
+  family: 'family',
 } as const;
 
 export interface Error {
@@ -1965,6 +1966,138 @@ export interface Overview {
   patients: PatientRow[];
   today: Appointment[];
   recent: ActivityItem[];
+}
+
+export type FamilyRelation = typeof FamilyRelation[keyof typeof FamilyRelation];
+
+
+export const FamilyRelation = {
+  husband: 'husband',
+  wife: 'wife',
+  son: 'son',
+  daughter: 'daughter',
+  friend: 'friend',
+} as const;
+
+export type FamilySlot = typeof FamilySlot[keyof typeof FamilySlot];
+
+
+export const FamilySlot = {
+  spouse: 'spouse',
+  son: 'son',
+  daughter: 'daughter',
+  friend: 'friend',
+} as const;
+
+export interface FamilyPermissions {
+  /** See my progress. */
+  progress: boolean;
+  /** See my session reports. */
+  reports: boolean;
+  /** Send me messages (cheers). */
+  messages: boolean;
+}
+
+export interface FamilyMember {
+  id: string;
+  slot: FamilySlot;
+  relation: FamilyRelation;
+  /** Fixed first name for the place. */
+  name: string;
+  /**
+     * Last four digits of the number given, or null when none yet.
+     * @nullable
+     */
+  maskedMobile: string | null;
+  access: boolean;
+  /** They asked to see progress and the patient has not answered. */
+  requested: boolean;
+  /** They have opened Kynex at least once. */
+  joined: boolean;
+  permissions: FamilyPermissions;
+}
+
+export interface FamilyCheer {
+  id: string;
+  from: string;
+  relation: FamilyRelation;
+  text: string;
+  createdAt: string;
+  thanked: boolean;
+}
+
+export interface FamilyOverview {
+  members: FamilyMember[];
+  cheers: FamilyCheer[];
+}
+
+export interface UpdateFamilyMemberRequest {
+  /** true gives access (a mobile number must be set); false stops it. */
+  access?: boolean;
+  /** Mobile number in international form, +91 and ten digits. */
+  mobile?: string;
+  progress?: boolean;
+  reports?: boolean;
+  messages?: boolean;
+  /** Not now: clears their request without giving access. */
+  dismissRequest?: boolean;
+}
+
+export interface FollowSession {
+  id: string;
+  day: string;
+  startedAt: string;
+  status: string;
+  exercises: number;
+  /** @nullable */
+  painBefore: number | null;
+  /** @nullable */
+  painAfter: number | null;
+}
+
+export interface FollowProgress {
+  /** @nullable */
+  painFirst: number | null;
+  /** @nullable */
+  painLatest: number | null;
+  streakDays: number;
+  sessionsDone: number;
+  todayDone: number;
+  todayPlanned: number;
+}
+
+export interface Following {
+  linkId: string;
+  patientName: string;
+  relation: FamilyRelation;
+  memberName: string;
+  access: boolean;
+  requested: boolean;
+  permissions: FamilyPermissions;
+  /** Null unless the patient allows progress. */
+  progress: FollowProgress | null;
+  /**
+     * Null unless the patient allows session reports.
+     * @nullable
+     */
+  reports: FollowSession[] | null;
+}
+
+export interface FollowingList {
+  following: Following[];
+}
+
+export type SendCheerRequestText = typeof SendCheerRequestText[keyof typeof SendCheerRequestText];
+
+
+export const SendCheerRequestText = {
+  Proud_of_you: 'Proud of you',
+  Keep_going: 'Keep going',
+  Well_done_today: 'Well done today',
+} as const;
+
+export interface SendCheerRequest {
+  text: SendCheerRequestText;
 }
 
 /**
@@ -9165,3 +9298,722 @@ export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export type getMyFamilyResponse200 = {
+  data: FamilyOverview
+  status: 200
+}
+
+export type getMyFamilyResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getMyFamilyResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getMyFamilyResponseSuccess = (getMyFamilyResponse200) & {
+  headers: Headers;
+};
+export type getMyFamilyResponseError = (getMyFamilyResponse401 | getMyFamilyResponse403) & {
+  headers: Headers;
+};
+
+export type getMyFamilyResponse = (getMyFamilyResponseSuccess | getMyFamilyResponseError)
+
+export const getGetMyFamilyUrl = () => {
+
+
+
+
+  return `/api/me/family`
+}
+
+/**
+ * @summary The patient's Kin - the four fixed family places (spouse, son, daughter, friend), who has access, and cheers received.
+ */
+export const getMyFamily = async ( options?: RequestInit): Promise<getMyFamilyResponse> => {
+
+  const res = await fetch(getGetMyFamilyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getMyFamilyResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getMyFamilyResponse
+}
+
+
+
+
+
+export const getGetMyFamilyQueryKey = () => {
+    return [
+    `/api/me/family`
+    ] as const;
+    }
+
+
+export const getGetMyFamilyQueryOptions = <TData = Awaited<ReturnType<typeof getMyFamily>>, TError = SignedOutResponse | NotAllowedResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyFamily>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyFamilyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyFamily>>> = ({ signal }) => getMyFamily({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyFamily>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyFamilyQueryResult = NonNullable<Awaited<ReturnType<typeof getMyFamily>>>
+export type GetMyFamilyQueryError = SignedOutResponse | NotAllowedResponse
+
+
+/** @summary The patient's Kin - the four fixed family places (spouse, son, daughter, friend), who has access, and cheers received. */
+export function useGetMyFamily<TData = Awaited<ReturnType<typeof getMyFamily>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyFamily>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyFamily>>,
+          TError,
+          Awaited<ReturnType<typeof getMyFamily>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's Kin - the four fixed family places (spouse, son, daughter, friend), who has access, and cheers received. */
+export function useGetMyFamily<TData = Awaited<ReturnType<typeof getMyFamily>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyFamily>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyFamily>>,
+          TError,
+          Awaited<ReturnType<typeof getMyFamily>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's Kin - the four fixed family places (spouse, son, daughter, friend), who has access, and cheers received. */
+export function useGetMyFamily<TData = Awaited<ReturnType<typeof getMyFamily>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyFamily>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's Kin - the four fixed family places (spouse, son, daughter, friend), who has access, and cheers received. */
+export function useGetMyFamily<TData = Awaited<ReturnType<typeof getMyFamily>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyFamily>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyFamilyQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type updateFamilyMemberResponse200 = {
+  data: FamilyOverview
+  status: 200
+}
+
+export type updateFamilyMemberResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type updateFamilyMemberResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type updateFamilyMemberResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type updateFamilyMemberResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateFamilyMemberResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateFamilyMemberResponseSuccess = (updateFamilyMemberResponse200) & {
+  headers: Headers;
+};
+export type updateFamilyMemberResponseError = (updateFamilyMemberResponse400 | updateFamilyMemberResponse401 | updateFamilyMemberResponse403 | updateFamilyMemberResponse404 | updateFamilyMemberResponse409) & {
+  headers: Headers;
+};
+
+export type updateFamilyMemberResponse = (updateFamilyMemberResponseSuccess | updateFamilyMemberResponseError)
+
+export const getUpdateFamilyMemberUrl = (memberId: string,) => {
+
+
+
+
+  return `/api/me/family/${memberId}`
+}
+
+/**
+ * @summary Give or stop a family member's access, change what they can see, set their mobile number, or answer their request.
+ */
+export const updateFamilyMember = async (memberId: string,
+    updateFamilyMemberRequest: UpdateFamilyMemberRequest, options?: RequestInit): Promise<updateFamilyMemberResponse> => {
+
+  const res = await fetch(getUpdateFamilyMemberUrl(memberId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateFamilyMemberRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateFamilyMemberResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateFamilyMemberResponse
+}
+
+
+
+
+
+export const getUpdateFamilyMemberMutationKey = () => ['updateFamilyMember'] as const;
+
+export const getUpdateFamilyMemberMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFamilyMember>>, TError,UpdateFamilyMemberMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFamilyMember>>, TError,UpdateFamilyMemberMutationVariables, TContext> => {
+
+const mutationKey = getUpdateFamilyMemberMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFamilyMember>>, UpdateFamilyMemberMutationVariables> = (props) => {
+          const {memberId,data} = props ?? {};
+
+          return  updateFamilyMember(memberId,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFamilyMemberMutationResult = NonNullable<Awaited<ReturnType<typeof updateFamilyMember>>>
+    export type UpdateFamilyMemberMutationBody = UpdateFamilyMemberRequest
+    export type UpdateFamilyMemberMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse | ConflictResponse
+    export type UpdateFamilyMemberMutationVariables = {memberId: string;data: UpdateFamilyMemberRequest}
+
+    /** @summary Give or stop a family member's access, change what they can see, set their mobile number, or answer their request. */
+export const useUpdateFamilyMember = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFamilyMember>>, TError,UpdateFamilyMemberMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateFamilyMember>>,
+        TError,
+        UpdateFamilyMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateFamilyMemberMutationOptions(options), queryClient);
+    }
+
+export type thankFamilyCheerResponse200 = {
+  data: FamilyOverview
+  status: 200
+}
+
+export type thankFamilyCheerResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type thankFamilyCheerResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type thankFamilyCheerResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type thankFamilyCheerResponseSuccess = (thankFamilyCheerResponse200) & {
+  headers: Headers;
+};
+export type thankFamilyCheerResponseError = (thankFamilyCheerResponse401 | thankFamilyCheerResponse403 | thankFamilyCheerResponse404) & {
+  headers: Headers;
+};
+
+export type thankFamilyCheerResponse = (thankFamilyCheerResponseSuccess | thankFamilyCheerResponseError)
+
+export const getThankFamilyCheerUrl = (cheerId: string,) => {
+
+
+
+
+  return `/api/me/family/cheers/${cheerId}/thank`
+}
+
+/**
+ * @summary Say thanks for a cheer.
+ */
+export const thankFamilyCheer = async (cheerId: string, options?: RequestInit): Promise<thankFamilyCheerResponse> => {
+
+  const res = await fetch(getThankFamilyCheerUrl(cheerId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: thankFamilyCheerResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as thankFamilyCheerResponse
+}
+
+
+
+
+
+export const getThankFamilyCheerMutationKey = () => ['thankFamilyCheer'] as const;
+
+export const getThankFamilyCheerMutationOptions = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof thankFamilyCheer>>, TError,ThankFamilyCheerMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof thankFamilyCheer>>, TError,ThankFamilyCheerMutationVariables, TContext> => {
+
+const mutationKey = getThankFamilyCheerMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof thankFamilyCheer>>, ThankFamilyCheerMutationVariables> = (props) => {
+          const {cheerId} = props ?? {};
+
+          return  thankFamilyCheer(cheerId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ThankFamilyCheerMutationResult = NonNullable<Awaited<ReturnType<typeof thankFamilyCheer>>>
+
+    export type ThankFamilyCheerMutationError = SignedOutResponse | NotAllowedResponse | NotFoundResponse
+    export type ThankFamilyCheerMutationVariables = {cheerId: string}
+
+    /** @summary Say thanks for a cheer. */
+export const useThankFamilyCheer = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof thankFamilyCheer>>, TError,ThankFamilyCheerMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof thankFamilyCheer>>,
+        TError,
+        ThankFamilyCheerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getThankFamilyCheerMutationOptions(options), queryClient);
+    }
+
+export type getFollowingResponse200 = {
+  data: FollowingList
+  status: 200
+}
+
+export type getFollowingResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getFollowingResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getFollowingResponseSuccess = (getFollowingResponse200) & {
+  headers: Headers;
+};
+export type getFollowingResponseError = (getFollowingResponse401 | getFollowingResponse403) & {
+  headers: Headers;
+};
+
+export type getFollowingResponse = (getFollowingResponseSuccess | getFollowingResponseError)
+
+export const getGetFollowingUrl = () => {
+
+
+
+
+  return `/api/family/following`
+}
+
+/**
+ * @summary For a family member - the patients they follow, and only what each patient allows them to see.
+ */
+export const getFollowing = async ( options?: RequestInit): Promise<getFollowingResponse> => {
+
+  const res = await fetch(getGetFollowingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getFollowingResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getFollowingResponse
+}
+
+
+
+
+
+export const getGetFollowingQueryKey = () => {
+    return [
+    `/api/family/following`
+    ] as const;
+    }
+
+
+export const getGetFollowingQueryOptions = <TData = Awaited<ReturnType<typeof getFollowing>>, TError = SignedOutResponse | NotAllowedResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowing>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFollowingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFollowing>>> = ({ signal }) => getFollowing({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFollowing>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFollowingQueryResult = NonNullable<Awaited<ReturnType<typeof getFollowing>>>
+export type GetFollowingQueryError = SignedOutResponse | NotAllowedResponse
+
+
+/** @summary For a family member - the patients they follow, and only what each patient allows them to see. */
+export function useGetFollowing<TData = Awaited<ReturnType<typeof getFollowing>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowing>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFollowing>>,
+          TError,
+          Awaited<ReturnType<typeof getFollowing>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary For a family member - the patients they follow, and only what each patient allows them to see. */
+export function useGetFollowing<TData = Awaited<ReturnType<typeof getFollowing>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowing>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFollowing>>,
+          TError,
+          Awaited<ReturnType<typeof getFollowing>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary For a family member - the patients they follow, and only what each patient allows them to see. */
+export function useGetFollowing<TData = Awaited<ReturnType<typeof getFollowing>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowing>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary For a family member - the patients they follow, and only what each patient allows them to see. */
+export function useGetFollowing<TData = Awaited<ReturnType<typeof getFollowing>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowing>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFollowingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type askToFollowResponse200 = {
+  data: FollowingList
+  status: 200
+}
+
+export type askToFollowResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type askToFollowResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type askToFollowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type askToFollowResponseSuccess = (askToFollowResponse200) & {
+  headers: Headers;
+};
+export type askToFollowResponseError = (askToFollowResponse401 | askToFollowResponse403 | askToFollowResponse404) & {
+  headers: Headers;
+};
+
+export type askToFollowResponse = (askToFollowResponseSuccess | askToFollowResponseError)
+
+export const getAskToFollowUrl = (linkId: string,) => {
+
+
+
+
+  return `/api/family/following/${linkId}/ask`
+}
+
+/**
+ * @summary A family member without access asks the patient to share their progress.
+ */
+export const askToFollow = async (linkId: string, options?: RequestInit): Promise<askToFollowResponse> => {
+
+  const res = await fetch(getAskToFollowUrl(linkId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: askToFollowResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as askToFollowResponse
+}
+
+
+
+
+
+export const getAskToFollowMutationKey = () => ['askToFollow'] as const;
+
+export const getAskToFollowMutationOptions = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askToFollow>>, TError,AskToFollowMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof askToFollow>>, TError,AskToFollowMutationVariables, TContext> => {
+
+const mutationKey = getAskToFollowMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askToFollow>>, AskToFollowMutationVariables> = (props) => {
+          const {linkId} = props ?? {};
+
+          return  askToFollow(linkId,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskToFollowMutationResult = NonNullable<Awaited<ReturnType<typeof askToFollow>>>
+
+    export type AskToFollowMutationError = SignedOutResponse | NotAllowedResponse | NotFoundResponse
+    export type AskToFollowMutationVariables = {linkId: string}
+
+    /** @summary A family member without access asks the patient to share their progress. */
+export const useAskToFollow = <TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askToFollow>>, TError,AskToFollowMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askToFollow>>,
+        TError,
+        AskToFollowMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAskToFollowMutationOptions(options), queryClient);
+    }
+
+export type sendCheerResponse200 = {
+  data: FollowingList
+  status: 200
+}
+
+export type sendCheerResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type sendCheerResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type sendCheerResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type sendCheerResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type sendCheerResponseSuccess = (sendCheerResponse200) & {
+  headers: Headers;
+};
+export type sendCheerResponseError = (sendCheerResponse400 | sendCheerResponse401 | sendCheerResponse403 | sendCheerResponse404) & {
+  headers: Headers;
+};
+
+export type sendCheerResponse = (sendCheerResponseSuccess | sendCheerResponseError)
+
+export const getSendCheerUrl = (linkId: string,) => {
+
+
+
+
+  return `/api/family/following/${linkId}/cheer`
+}
+
+/**
+ * @summary A family member sends a cheer from the short fixed list (needs the messages permission).
+ */
+export const sendCheer = async (linkId: string,
+    sendCheerRequest: SendCheerRequest, options?: RequestInit): Promise<sendCheerResponse> => {
+
+  const res = await fetch(getSendCheerUrl(linkId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendCheerRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: sendCheerResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as sendCheerResponse
+}
+
+
+
+
+
+export const getSendCheerMutationKey = () => ['sendCheer'] as const;
+
+export const getSendCheerMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendCheer>>, TError,SendCheerMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof sendCheer>>, TError,SendCheerMutationVariables, TContext> => {
+
+const mutationKey = getSendCheerMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendCheer>>, SendCheerMutationVariables> = (props) => {
+          const {linkId,data} = props ?? {};
+
+          return  sendCheer(linkId,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendCheerMutationResult = NonNullable<Awaited<ReturnType<typeof sendCheer>>>
+    export type SendCheerMutationBody = SendCheerRequest
+    export type SendCheerMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse
+    export type SendCheerMutationVariables = {linkId: string;data: SendCheerRequest}
+
+    /** @summary A family member sends a cheer from the short fixed list (needs the messages permission). */
+export const useSendCheer = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendCheer>>, TError,SendCheerMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendCheer>>,
+        TError,
+        SendCheerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendCheerMutationOptions(options), queryClient);
+    }

@@ -57,6 +57,15 @@ export const TEST_ACCOUNTS: TestAccount[] = [
     origin: "centre" as const,
     ...CLINIC_DEMO_DETAILS[i]!,
   })),
+  // Each demo patient's ready family (spouse, son, daughter, friend): +91 99999 10{11..20}{1..4}. Fixed first names.
+  ...DEMO_MOBILES.flatMap((_, i) =>
+    ["Rajesh", "Arjun", "Ananya", "Meera"].map((displayName, k) => ({
+      email: `family${11 + i}-${k + 1}@kynex.test`,
+      displayName,
+      role: "family" as const,
+      mobile: `+919999910${11 + i}${k + 1}`,
+    })),
+  ),
 ];
 
 /** Visit types offered (drafts, QI Spine can change them). */

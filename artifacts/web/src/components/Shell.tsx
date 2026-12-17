@@ -6,7 +6,7 @@ import { useLang } from "../lib/lang.ts";
 import { KynexAI, type KynexPrompt } from "./next/KynexAI.tsx";
 import { NIco, type NIcoName } from "./next/NIco.tsx";
 
-const ROLE_LABEL: Record<Me["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin" };
+const ROLE_LABEL: Record<Me["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin", family: "Family" };
 
 type NavItem = { href: string; label: string; icon: IconName };
 
@@ -17,6 +17,8 @@ type NavItem = { href: string; label: string; icon: IconName };
 const NAV: Record<Me["role"], NavItem[]> = {
   // Patients use the next look's own frame (PatientFrame below); this list is not drawn for them.
   patient: [],
+  // Family members have their own pages (pages/family/FamilyHome.tsx) and never use this frame.
+  family: [],
   clinician: [
     { href: "/clinic", label: "Attention", icon: "alert" },
     { href: "/", label: "Patients", icon: "users" },

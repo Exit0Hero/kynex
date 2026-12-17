@@ -8,6 +8,7 @@ import { questionnaireRouter } from "./routes/questionnaire.ts";
 import { clinicRouter } from "./routes/clinic.ts";
 import { bookingsRouter } from "./routes/bookings.ts";
 import { careRouter } from "./routes/care.ts";
+import { familyRouter } from "./routes/family.ts";
 import { healthRouter } from "./routes/health.ts";
 import { libraryRouter } from "./routes/library.ts";
 import { overviewRouter } from "./routes/overview.ts";
@@ -30,6 +31,7 @@ export function createApp(): Express {
   api.use(healthRouter);
   api.use(authRouter);
   api.use(meRouter);
+  api.use(familyRouter);
   api.use(questionsRouter);
   api.use(questionnaireRouter);
   api.use(clinicRouter);

@@ -55,7 +55,9 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   // The rest of the app
   { screen: "Progress", in: { "App.tsx": ["<ProgressPage"], "pages/patient/V2Screens.tsx": ["Pain before each session", "Recovery body", "Session reports"] } },
   { screen: "Care, with Learn inside", in: { "App.tsx": ["<CarePage"], "pages/patient/V2Screens.tsx": ["Report a symptom", "Urgent help", "How Kynex works"] } },
-  { screen: "Kin", in: { "App.tsx": ["<KinPage"], "pages/patient/V2Screens.tsx": ["Your family, with you in your recovery", "Add a family member"] } },
+  { screen: "Kin: your family (four fixed people)", in: { "App.tsx": ["<KinPage"], "pages/patient/KinPages.tsx": ["Your family, with you in your recovery", "From your family", "Your family sees only what you allow"] } },
+  { screen: "Kin: one person (access and what they can do)", in: { "App.tsx": ["<KinMemberPage"], "pages/patient/KinPages.tsx": ["Follows my recovery", "Give access", "Stop access", "Allow", "Not now"], "components/next/KinParts.tsx": ["See my progress", "See my session reports", "Send me messages"] } },
+  { screen: "Family: what a family member sees", in: { "App.tsx": ["<FamilyHome"], "pages/family/FamilyHome.tsx": ["You see only what", "Session reports", "Messages are off", "Request sent"] } },
   { screen: "Account", in: { "App.tsx": ["<AccountPage"], "pages/patient/V2Screens.tsx": ["Larger text", "Kynex greets me", "Privacy and consent", "My answers"] } },
 ];
 

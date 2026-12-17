@@ -223,17 +223,17 @@ describe("roles", () => {
     assert.equal((await get("/admin/users")).status, 401);
   });
 
-  test("admin sees all 20 demo accounts, admin first, without password data", async () => {
+  test("admin sees all 60 demo accounts (the 20 sign-ins and 40 family accounts), admin first, without password data", async () => {
     const { cookie } = await signIn("admin@kynex.test");
     const res = await get("/admin/users", cookie);
     assert.equal(res.status, 200);
     const raw = await res.text();
     assert.doesNotMatch(raw, /scrypt|password/i);
     const { users } = ListUsersResponse.parse(JSON.parse(raw));
-    assert.equal(users.length, 20);
+    assert.equal(users.length, 60);
     assert.deepEqual(
       users.map((u) => u.role),
-      ["admin", "clinician", ...Array(18).fill("patient")],
+      ["admin", "clinician", ...Array(18).fill("patient"), ...Array(40).fill("family")],
     );
   });
 
@@ -264,6 +264,6 @@ describe("roles", () => {
 
   test("health counts the accounts", async () => {
     const body = (await (await get("/health")).json()) as { testAccounts: number };
-    assert.equal(body.testAccounts, 20);
+    assert.equal(body.testAccounts, 60);
   });
 });

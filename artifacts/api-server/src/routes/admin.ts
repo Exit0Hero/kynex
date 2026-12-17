@@ -36,7 +36,7 @@ adminRouter.get("/admin/users", async (req, res) => {
     .select(columns)
     .from(users)
     .where(eq(users.clinicId, req.user!.clinicId)) // only this admin's clinic
-    .orderBy(sql`case ${users.role} when 'admin' then 0 when 'clinician' then 1 else 2 end`, asc(users.email));
+    .orderBy(sql`case ${users.role} when 'admin' then 0 when 'clinician' then 1 when 'family' then 3 else 2 end`, asc(users.email));
   res.setHeader("Cache-Control", "no-store");
   res.json(ListUsersResponse.parse({ users: rows.map(toAdminUser) }));
 });
