@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
+import { kinButtonKind, kinQuestion } from "./screen.ts";
 
 /**
  * Things the project head asked for after testing the voice on an iPhone (12 Dec 2026, D-097), checked so that a
@@ -46,6 +47,39 @@ describe("voice: what was approved stays", () => {
     const hindi = line.slice(line.indexOf("export const HINDI_SPEECH"), line.indexOf("function instructions"));
     for (const rule of ["की तरफ़", "हाथ", "हिलिए मत", "घुटने", "आप", "Hinglish"]) assert.ok(hindi.includes(rule), rule);
     assert.match(line, /lang === "hi"\s+\? HINDI_SPEECH/);
+  });
+
+  test("family access by voice: every give, allow or stop button needs a spoken yes (D-117)", () => {
+    const page = read("pages/patient/KinPages.tsx");
+    const labels: Array<[string, "give" | "stop" | "allow"]> = [
+      ["Allow", "allow"], ["इजाज़त दें", "allow"], ["Give access", "give"], ["पहुँच दें", "give"], ["Stop access", "stop"], ["पहुँच रोकें", "stop"],
+      ["Save and give access", "give"], ["सेव करें और पहुँच दें", "give"],
+    ];
+    for (const [label, kind] of labels) {
+      assert.ok(page.includes(`"${label}"`), `${label} is on the family pages`);
+      assert.equal(kinButtonKind(label), kind, label);
+    }
+    // The yes is decided before anything is pressed, and the question is built from the change.
+    const screen = read("lib/assistant/screen.ts");
+    assert.ok(screen.indexOf("kinChangeOf(found.el") < screen.indexOf("NEEDS_YES.test(found.label)"));
+    assert.match(screen, /if \(kin\) return \{ needs_yes: true, label: found\.label, run: press, kin \}/);
+    assert.match(read("components/next/Assistant.tsx"), /askYes\(kin \? kinQuestion\(kin, en\)/);
+  });
+
+  test("the family question is read back with the person's name, in English and Hindi", () => {
+    const cases: Array<[Parameters<typeof kinQuestion>[0], string, string]> = [
+      [{ kind: "access", name: "Sunita", on: true }, "give Sunita access", "पहुँच दे दूँ"],
+      [{ kind: "access", name: "Arjun", on: false }, "stop Arjun seeing your recovery", "पहुँच बंद कर दूँ"],
+      [{ kind: "permission", name: "Meera", on: true, what: "reports" }, "let Meera see your session reports", "रिपोर्ट देखने दूँ"],
+      [{ kind: "permission", name: "Ananya", on: false, what: "messages" }, "stop Ananya sending you messages", "संदेश भेजने से रोक दूँ"],
+      [{ kind: "allow", name: "Rajesh", on: true }, "let Rajesh see your progress", "प्रगति देखने दूँ"],
+    ];
+    for (const [change, en, hi] of cases) {
+      assert.ok(kinQuestion(change, true).includes(en), kinQuestion(change, true));
+      const hindi = kinQuestion(change, false);
+      assert.ok(hindi.includes(hi) && hindi.includes(change.name), hindi);
+      assert.match(kinQuestion(change, true), /^Shall I /);
+    }
   });
 
   test("the microphone goes through the echo guard", () => {

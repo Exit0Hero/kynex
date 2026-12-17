@@ -2,7 +2,7 @@ import { reportSymptom, type Me } from "@kynex/api-client-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { AssistantLine } from "../../lib/assistant/line.ts";
-import { exerciseAction, fill, inExercise, look, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
+import { exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { allowSound, soundAllowed, TalkAudio } from "../../lib/talk/audio.ts";
@@ -214,11 +214,19 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         case "tap": {
           const r = tap(String(args.label ?? ""));
           if ("needs_yes" in r) {
-            askYes(en ? `Shall I press "${r.label}"?` : `क्या मैं "${r.label}" दबा दूँ?`, "", async () => {
+            // A change to what a family member can see or do is read back with the person's name (D-117).
+            const kin = r.kin;
+            askYes(kin ? kinQuestion(kin, en) : en ? `Shall I press "${r.label}"?` : `क्या मैं "${r.label}" दबा दूँ?`, "", async () => {
               r.run();
+              if (kin) {
+                await wait(600);
+                // Giving access needs the person's mobile number first, and phone numbers are typed by touch only.
+                if (kinNumberSheetOpen())
+                  return en ? "Their mobile number is needed first. Please type it yourself, then ask me again." : "पहले उनका मोबाइल नंबर चाहिए। आप खुद टाइप कीजिए, फिर मुझे बता दीजिए।";
+              }
               return en ? "Done" : "हो गया";
             });
-            return { needs_yes: true, question: `Shall I press ${r.label}?` };
+            return { needs_yes: true, question: kin ? kinQuestion(kin, true) : `Shall I press ${r.label}?` };
           }
           if (!r.done) return r;
           await wait(800);
