@@ -11,7 +11,8 @@ function unit(v:Vec):Vec {
 }
 const angle = (a:Vec,b:Vec) => Math.acos(Math.max(-1,Math.min(1,dot(a,b))))*180/Math.PI;
 const joints=[11,12,13,14,15,16,23,24,25,26,27,28];
-type Pattern = 'forward-bend'|'side-bend'|'squat'|'shoulder-abduction'|'shoulder-flexion'|'elbow-flexion';
+export const legPatterns = ['hip-abduction','hip-extension','hamstring-curl','marching','forward-lunge'] as const;
+type Pattern = typeof legPatterns[number]|'forward-bend'|'side-bend'|'squat'|'shoulder-abduction'|'shoulder-flexion'|'elbow-flexion';
 type Signal = { pattern:Pattern; side:'left'|'right'|'both'; degrees:number };
 function evidence(f:Frame) {
   const w=f.world;
@@ -31,21 +32,27 @@ function evidence(f:Frame) {
   const lateral=unit([across[0],0,across[2]]);
   const forward:Vec=[lateral[2],0,-lateral[0]];
   if(!Number.isFinite(lateral[0])) return null;
+  const hips=delta(w[23]!,w[24]!);
+  const left=unit([hips[0],0,hips[2]]);
+  const front:Vec=[left[2],0,-left[0]];
   const limbs=[0,1].map(i=>{
     const upper=unit(delta(w[13+i]!,w[11+i]!));
     const lower=unit(delta(w[15+i]!,w[13+i]!));
+    const thigh=delta(w[25+i]!,w[23+i]!);
+    const shin=delta(w[27+i]!,w[25+i]!);
+    const u=unit(thigh),v=unit(shin);
     return {
+      reach:dot(u,front), spread:dot(u,left)*(i===0?1:-1),
+      incline:angle(u,[0,1,0]), shinBack:-dot(v,front),
+      length:Math.hypot(...thigh)+Math.hypot(...shin),
       raise:angle(upper,[0,1,0]), curl:angle(upper,lower),
       outward:dot(upper,lateral)*(i===0?1:-1), forward:dot(upper,forward),
-      knee:angle(unit(delta(w[25+i]!,w[23+i]!)),unit(delta(w[27+i]!,w[25+i]!))),
+      knee:angle(u,v),
       trunk:angle(unit(delta(w[23+i]!,w[11+i]!)),[0,1,0])
     };
   });
   if(limbs.some(a=>!Object.values(a).every(Number.isFinite)))return null;
   // Project trunk lean onto the pelvis axes so a camera yaw is not a side bend.
-  const hips=delta(w[23]!,w[24]!);
-  const left=unit([hips[0],0,hips[2]]);
-  const front:Vec=[left[2],0,-left[0]];
   const l=delta(w[11]!,w[23]!),r=delta(w[12]!,w[24]!);
   const up=unit([l[0]+r[0],l[1]+r[1],l[2]+r[2]]);
   const tilt=angle(up,[0,-1,0]);
@@ -54,7 +61,34 @@ function evidence(f:Frame) {
   const quietArms=limbs.every(v=>v.raise<25 && v.curl<35);
   const straight=limbs.every(v=>v.knee<25);
   const signals:Signal[]=[];
-  if(straight && tilt>22 && dot(lateral,left)>.9 && limbs.every(v=>v.curl<35 && v.raise<=tilt+20)){
+  // Use the pelvis axes and a fraction of observed leg length, not camera pixels.
+  const length=(a.length+b.length)/2;
+  const feet=delta(w[27]!,w[28]!);
+  const step=dot(feet,front)/length;
+  const lift=-feet[1]/length;
+  const planted=Math.abs(step)<.23 && Math.abs(lift)<.1;
+  const neutralLegs=straight && planted && limbs.every(v=>v.incline<18);
+  if(quietArms && tilt<18 && dot(left,lateral)>.85 && Math.min(a.length,b.length)>.75*Math.max(a.length,b.length)){
+    for(const i of [0,1]){
+      const leg=limbs[i]!,support=limbs[1-i]!;
+      const side=i===0?'left':'right';
+      const sign=i===0?1:-1;
+      if(step*sign>.42 && Math.abs(lift)<.12 && leg.reach>.42 && support.reach<.23 &&
+        leg.knee>45 && support.knee>35 && Math.abs(leg.spread)<.35){
+        signals.push({pattern:'forward-lunge',side,degrees:leg.knee});
+      }
+      if(support.knee>22 || support.incline>20 || lift*sign<.045)continue;
+      if(leg.knee<21 && leg.spread>.38 && Math.abs(leg.reach)<.20)
+        signals.push({pattern:'hip-abduction',side,degrees:leg.incline});
+      if(leg.knee<21 && leg.reach<-.36 && Math.abs(leg.spread)<.2)
+        signals.push({pattern:'hip-extension',side,degrees:leg.incline});
+      if(leg.knee>45 && leg.incline<18 && leg.shinBack>.55)
+        signals.push({pattern:'hamstring-curl',side,degrees:leg.knee});
+      if(leg.knee>42 && leg.reach>.55 && Math.abs(leg.spread)<.3 && lift*sign>.16)
+        signals.push({pattern:'marching',side,degrees:leg.incline});
+    }
+  }
+  if(neutralLegs && tilt>22 && dot(lateral,left)>.9 && limbs.every(v=>v.curl<35 && v.raise<=tilt+20)){
     const x=dot(up,left),z=dot(up,front);
     if(z>.38 && Math.abs(x)<.16)signals.push({pattern:'forward-bend',side:'both',degrees:tilt});
     if(Math.abs(x)>.38 && Math.abs(z)<.16)signals.push({pattern:'side-bend',side:x>0?'left':'right',degrees:tilt});
@@ -63,7 +97,7 @@ function evidence(f:Frame) {
     Math.abs(w[27]!.y-w[28]!.y)<.09 &&
     Math.abs(dot(delta(w[27]!,w[28]!),forward))<.18)
     signals.push({pattern:'squat',side:'both',degrees:(a.knee+b.knee)/2});
-  if(straight && limbs.every(v=>v.trunk<25))limbs.forEach((v,i)=>{
+  if(neutralLegs && limbs.every(v=>v.trunk<25))limbs.forEach((v,i)=>{
     const side=i===0?'left':'right';
     if(v.raise<25 && v.curl>65)signals.push({pattern:'elbow-flexion',side,degrees:v.curl});
     if(v.raise>50 && v.curl<35){
@@ -73,7 +107,7 @@ function evidence(f:Frame) {
         signals.push({pattern:'shoulder-flexion',side,degrees:v.raise});
     }
   });
-  return {rest:quietArms && straight && tilt<14,signals,limbs};
+  return {rest:quietArms && neutralLegs && tilt<14,signals,limbs};
 }
 
 export class MovementPattern {
@@ -86,8 +120,21 @@ export class MovementPattern {
   private confirmed=false;
   private interrupted=false;
   private gapMs=0;
-  private peakAt=0;
+  private prior: {t:number; degrees:number; kneeDelta:number|null}|null=null;
+  private supported: {t:number; degrees:number; kneeDelta:number|null}|null=null;
+  // A single large depth spike must not determine the reported angle or phase split.
+  // Keep the actual higher sample of a nearby pair. Never interpolate a hidden peak.
+  private observe(t:number,degrees:number,kneeDelta:number|null=null){
+    const sample={t,degrees,kneeDelta};
+    const prev=this.prior;
+    if(prev && t-prev.t<=200 && Math.abs(prev.degrees-degrees)<=12){
+      const top=prev.degrees>=degrees?prev:sample;
+      if(!this.supported || top.degrees>this.supported.degrees)this.supported=top;
+    }
+    this.prior=sample;
+  }
   reset(){
+    this.prior=this.supported=null;
     this.interrupted=false;
     this.gapMs=0;
     this.last=this.start=this.restAt=null;
@@ -105,7 +152,7 @@ export class MovementPattern {
       const active=this.peak;
       const allowed=active?.pattern==='squat' ? (1<<27)|(1<<28) :
         active?.side==='left' ? (1<<13)|(1<<15) : (1<<14)|(1<<16);
-      if(!active || active.pattern==='side-bend' || active.pattern==='forward-bend' ||
+      if(!active || !['squat','shoulder-abduction','shoulder-flexion','elbow-flexion'].includes(active.pattern) ||
         (e.hidden & ~allowed)!==0 || !this.confirmed || this.gapMs || f.t-this.lastSignal>600){
         this.reset();return null;
       }
@@ -124,11 +171,13 @@ export class MovementPattern {
       this.firstSignal=f.t;
     }
     if(e.rest){
+      const measured=this.gapMs?null:this.supported;
       const event=this.peak && this.confirmed && this.start!==null && f.t-this.start>=400 ?
-        {...this.peak,degrees:this.gapMs?null:Math.round(this.peak.degrees),
+        {...this.peak,degrees:measured?Math.round(measured.degrees):null,
+          leftMinusRightKneeDeg:measured?.kneeDelta!=null?Math.round(measured.kneeDelta):null,
           startMs:this.start,endMs:f.t,visibilityGapMs:this.gapMs,
-          outboundMs:this.gapMs?null:this.peakAt-this.start,
-          returnMs:this.gapMs?null:f.t-this.peakAt}:null;
+          outboundMs:measured?measured.t-this.start:null,
+          returnMs:measured?f.t-measured.t:null}:null;
       this.reset();
       this.last=f.t;
       this.restAt=f.t;
@@ -143,7 +192,7 @@ export class MovementPattern {
       // already established raise without using it as directional evidence.
       if(this.peak?.pattern==='shoulder-abduction' || this.peak?.pattern==='shoulder-flexion'){
         const arm=e.limbs[this.peak.side==='left'?0:1]!;
-        if(arm.raise>140 && arm.curl<35 && arm.raise>this.peak.degrees){this.peak.degrees=arm.raise;this.peakAt=f.t;}
+        if(arm.raise>140 && arm.curl<35)this.observe(f.t,arm.raise);
       }
       return null;
     }
@@ -153,7 +202,8 @@ export class MovementPattern {
     if(!this.peak || f.t-this.lastSignal>200)this.firstSignal=f.t;
     this.lastSignal=f.t;
     if(f.t-this.firstSignal>=120)this.confirmed=true;
-    if(!this.peak || s.degrees>this.peak.degrees){this.peak=s;this.peakAt=f.t;}
+    this.peak=s;
+    this.observe(f.t,s.degrees,s.pattern==='squat'?e.limbs[0]!.knee-e.limbs[1]!.knee:null);
     return null;
   }
 }
