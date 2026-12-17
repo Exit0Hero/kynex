@@ -70,9 +70,9 @@ function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number): Pose
 export type CameraStatus = "idle" | "loading" | "running" | "error";
 
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
-/** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
+/** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. `native` is the selected person's pose as the model gave it, before the integrity check and smoothing (read-only evidence for the camera-intelligence summaries; null when nobody was selected). */
 export function useCamera(
-  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null) => void,
+  onFrame: (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null, native?: PoseFrame | null) => void,
   engine?: {
     PoseSmoother: typeof PoseSmoother;
     DisplaySmoother?: (new () => { apply(f: PoseFrame): PoseFrame; reset(): void }) | null;
@@ -201,7 +201,7 @@ export function useCamera(
           const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
           const t1 = performance.now();
           if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
-          onFrameRef.current(smoothed, display, checked); // evaluates `smoothed`, draws `display ?? smoothed`
+          onFrameRef.current(smoothed, display, checked, raw); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
