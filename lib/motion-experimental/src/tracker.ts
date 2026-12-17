@@ -216,6 +216,7 @@ export interface TrackerOptions {
    * reported peak and the hold time use it; whether a rep is counted at all, and when, is unchanged.
    */
   peakRefinement?: boolean;
+  squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
    * measured on the side nearest the camera: the side is chosen once, switched only when the other side has been
@@ -1201,6 +1202,19 @@ export class ExerciseTracker {
         m.phase = "active";
         m.startT = t;
         m.resetRep();
+        // Include a short observed rise out of rest in the duration. Keep
+        // the normal entry threshold, minimum duration and return guards.
+        if (this.opts.squatOnset && this.def.id === "squat" && sig.ok) {
+          let next = sig;
+          for (let k = m.cycleBuf.length - 2; k >= 0; k--) {
+            const prev = m.cycleBuf[k]!;
+            if (!prev.ok || prev.t >= next.t || next.t - prev.t > 120 ||
+                t - prev.t > 160 || prev.p <= exitP || prev.p >= next.p) break;
+            m.samples.unshift({ ...prev });
+            m.startT = prev.t;
+            next = prev;
+          }
+        }
         m.shadow = null;
         m.restValue = m.restBuf.length >= 3 ? medianOf(m.restBuf.map((x) => x.v)) : null;
       } else {
@@ -1780,3 +1794,4 @@ export class ExerciseTracker {
     };
   }
 }
+
