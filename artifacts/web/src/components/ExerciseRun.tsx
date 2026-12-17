@@ -523,13 +523,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             let text: string | null = null;
             if (e.type === "partial") {
               const why = e.rep.faults.length ? def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] : null;
-              const reason =
+              // Under half of the range is ignored with no message; from half to the counting line, a gentle nudge (17 Dec 2026).
+              text =
                 why ??
                 (e.cue === HOLD_CUE
-                  ? L === "en" ? "hold the top a little longer" : "ऊपर थोड़ा और रुकिए"
-                  : L === "en" ? "go a little further" : "थोड़ा और आगे जाइए");
-              // Under half of the range is ignored with no message; from half to the counting line, a gentle nudge (17 Dec 2026).
-              text = L === "en" ? reason.charAt(0).toUpperCase() + reason.slice(1) : reason;
+                  ? L === "en" ? "Hold the top a little longer" : "ऊपर थोड़ा और रुकिए"
+                  : L === "en" ? "Nearly there: a little further, if it feels comfortable." : "लगभग हो गया: ठीक लगे तो थोड़ा और आगे जाइए।");
             } else if (e.type === "rep" && e.rep.faults.length) {
               text = def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] ?? null;
             }
