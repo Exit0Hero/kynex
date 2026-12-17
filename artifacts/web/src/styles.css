@@ -880,9 +880,6 @@ input.nx-heat::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%;
 .nx-fog.ok, .nx-fog.beat { box-shadow: inset 0 0 22px 10px rgb(96 214 150 / 0.8), inset 0 0 80px 30px rgb(96 214 150 / 0.42), inset 0 0 170px 44px rgb(96 214 150 / 0.16); }
 .nx-fog.beat { animation: nx-beat 1.6s ease-in-out infinite; }
 .nx-fog.off { box-shadow: none; }
-.nx-gift { display: flex; width: 100%; align-items: center; gap: 12px; margin-top: 12px; padding: 14px 16px; border-radius: 24px; border: 1.5px dashed #f4a23a; text-align: left; }
-.nx-gift b { display: block; font-size: 15px; font-weight: 600; }
-.nx-gift small { display: block; font-size: 13px; color: var(--color-ink-soft); }
 .nx-fog.wait { box-shadow: inset 0 0 22px 10px rgb(240 160 50 / 0.8), inset 0 0 80px 30px rgb(240 160 50 / 0.45), inset 0 0 170px 44px rgb(240 160 50 / 0.18); }
 /* The phone level in the top bar: a bubble that settles in the middle, and which way to move the phone. */
 .nx-lvl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding-left: 4px; font-size: 15px; font-weight: 700; line-height: 1.2; color: #fff; }

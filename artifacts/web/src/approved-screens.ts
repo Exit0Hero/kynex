@@ -32,7 +32,7 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Summary for the physio", in: { "pages/patient/QuestionnairePage.tsx": ["This is what your physio will see"] } },
   { screen: "Daily reminder", in: { "pages/patient/QuestionnairePage.tsx": ["<Reminders", "A gentle reminder each day?"] } },
   { screen: "Preparing your Kynex", in: { "pages/patient/QuestionnairePage.tsx": ["<Preparing", "Preparing your Kynex"] } },
-  { screen: "Thank you for trusting us, with the small gift", in: { "pages/patient/QuestionnairePage.tsx": ["<Ready", "Thank you for trusting us", "A small gift"] } },
+  { screen: "Thank you for trusting us", in: { "pages/patient/QuestionnairePage.tsx": ["<Ready", "Thank you for trusting us"] } },
 
   // Home
   { screen: "Home: plan week, today's session, pain level", in: { "pages/PatientHome.tsx": ["Your recovery plan", "Start session", "Your pain level"] } },

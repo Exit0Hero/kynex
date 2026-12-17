@@ -168,7 +168,6 @@ export function QuestionnairePage({ me }: { me: Me }) {
       <Ready
         en={en}
         name={firstName}
-        onGift={() => leave("/learn/diaphragmatic-breathing")}
         onGo={() => leave("/")}
       />
     );
@@ -579,7 +578,7 @@ function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady:
   );
 }
 
-function Ready({ en, name, onGo, onGift }: { en: boolean; name: string; onGo: () => void; onGift: () => void }) {
+function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void }) {
   const rows = [
     { icon: "user", t: en ? "Your own physio" : "आपके अपने फ़िज़ियो", d: en ? "Sets your plan and changes it as you improve" : "योजना बनाते और सुधार के साथ बदलते हैं" },
     { icon: "cam", t: en ? "Camera-guided sessions" : "कैमरे के साथ सेशन", d: en ? "Counts and corrects, on your phone" : "आपके फ़ोन पर गिनती और सुधार" },
@@ -613,16 +612,6 @@ function Ready({ en, name, onGo, onGift }: { en: boolean; name: string; onGo: ()
             </div>
           ))}
         </div>
-        <button type="button" className="nx-g nx-gift" onClick={onGift}>
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[rgba(244,128,32,.12)] text-[#b3540d]">
-            <NIco name="gift" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <b>{en ? "You read to the end. A small gift." : "आपने आख़िर तक पढ़ा। एक छोटा तोहफ़ा।"}</b>
-            <small>{en ? "A short breathing exercise for tonight." : "आज रात के लिए साँस की एक छोटी एक्सरसाइज़।"}</small>
-          </span>
-          <NIco name="chev" />
-        </button>
       </div>
       <FlowFoot>
         <button type="button" className="nx-pb" onClick={onGo}>
