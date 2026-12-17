@@ -397,9 +397,10 @@ export function useCamera(
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
             // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
             let image: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            const epoch = watch?.visibleEpoch();
             w.infer(video, stamp.t).then(
               ({ frames, inferMs }) => {
-                if (id !== run.current || worker !== w) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
+                if (id !== run.current || worker !== w || epoch !== watch?.visibleEpoch()) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
                 try {
                   const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
                   const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect, source === "captureTime" ? capture : null);
@@ -438,6 +439,10 @@ export function useCamera(
           };
           const onVideoFrame = (_now: number, m: VideoFrameCallbackMetadata) => {
             if (id !== run.current) return;
+            if (watch?.visibleEpoch() === null) {
+              vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
+              return;
+            }
             watch?.frame(performance.now());
             if (diagOn) diagTick(performance.now());
             const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
@@ -460,7 +465,7 @@ export function useCamera(
           const tick = () => {
             if (id !== run.current) return;
             if (diagOn) diagTick(performance.now());
-            if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+            if (watch?.visibleEpoch() !== null && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
               lastVideoTime = video.currentTime;
               watch?.frame(performance.now());
               // Screen-refresh path: video.currentTime is the media time of the frame being analysed (paired, unlike

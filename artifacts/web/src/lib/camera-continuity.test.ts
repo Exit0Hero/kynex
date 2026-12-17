@@ -51,3 +51,15 @@ test("worker age includes queue delay on a valid capture clock", () => {
   assert.equal(workerFrameFresh(1000,999,1,1,850),false);
   assert.equal(workerFrameFresh(NaN,1100,1,1,850),false);
 });
+test("hidden page skips inference and invalidates in-flight work across return",()=>{
+  const watch=new CameraContinuity(0,true);
+  const first=watch.visibleEpoch();
+  watch.visibility(200,true);
+  assert.equal(first,watch.visibleEpoch());
+  watch.visibility(400,false);
+  assert.equal(watch.visibleEpoch(),null);
+  watch.visibility(7000,true);
+  assert.notEqual(watch.visibleEpoch(),null);
+  assert.notEqual(first,watch.visibleEpoch());
+  assert.equal(watch.stalled(7001),false);
+});

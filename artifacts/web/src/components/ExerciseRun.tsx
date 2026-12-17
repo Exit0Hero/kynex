@@ -1,6 +1,6 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
@@ -15,6 +15,7 @@ import { playSound, soundSettings } from "../lib/sounds.ts";
 import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
+import type { Phase } from "../lib/session-timeline.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
 import { countLines, encouragement, setEndLines, SetTally, type Line } from "../lib/commentary.ts";
@@ -47,6 +48,7 @@ const W = (en: string, hi: string) => ({ en, hi });
 
 /** What one exercise produced, ready to save (the patient adds how it felt). */
 export interface RunOutput {
+  timelineOriginMs?: number | null;
   result: Omit<SessionExerciseInput, "itemId" | "exerciseSlug" | "feeling">;
   video: { blob: Blob; outline: number[][]; mirrored: boolean } | null;
   /** Camera remediation section 19: the end-of-exercise summary shown to the patient (not sent to the server as such). */
@@ -54,6 +56,8 @@ export interface RunOutput {
 }
 
 interface Props {
+  onTimelinePhase?: (phase: Phase) => void;
+  onTimelineEvent?: (label: string) => void;
   /** An exercise shown by video is only ever run in manual mode. */
   def: ExerciseDefinition | VideoExercise;
   item: PlanItem;
@@ -139,7 +143,7 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, onTimelinePhase }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -333,6 +337,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     async (requested: "done" | "stopped") => {
       if (finished.current) return;
       finished.current = true;
+      onTimelinePhase?.("transition");
       faceShadow.current?.stop();
       const status = savedStatusOf(requested, windows.current);
       endedWell.current = status === "done";
@@ -417,6 +422,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         faultText: (id) => def.faults.find((f) => f.id === id)?.message[live.current.lang] ?? id,
       });
       onFinish({
+        timelineOriginMs: track.current.t0 === null ? null : Math.round(performance.timeOrigin + track.current.t0),
         summary: { kind: def.kind, data: summary },
         result: {
           mode: "camera",
@@ -447,7 +453,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         video: blob ? { blob, outline: recorder.current.outline, mirrored: facing === "user" } : null,
       });
     },
-    [def, facing, onFinish, rounds, engine, perSet, item.sets],
+    [def, facing, onFinish, rounds, engine, perSet, item.sets, onTimelinePhase],
   );
 
   // A set is done: rest, move to the next side, or finish.
@@ -980,6 +986,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : placed && seen && levelOk && !notCounting
           ? "ready"
           : "none";
+  const timelinePhase: Phase = paused ? "paused" : phase === "rest" ? "rest" : !running || prep || guide !== "pip" || startStage !== "counting" ? "setup" : !placed || !seen || !levelOk || moved ? "tracking-unavailable" : "exercise";
+  useLayoutEffect(() => { if (!finished.current) onTimelinePhase?.(timelinePhase); }, [timelinePhase,onTimelinePhase]);
   const roomLine = phase === "live" ? roomHint.current.shown(performance.now()) : null;
   const hint = moved ? null : lossLine ? lossLine[lang] : roomLine ? roomLine[lang] : startStage === "announcing" && placed ? START_TEXT.getReady[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
   const sideCount =
@@ -1205,8 +1213,8 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
 
 /** FIX-02: picture-quality indicators from a 160 x 120 grey copy of the camera picture (advice only). */
 function qualityOf(video: HTMLVideoElement, c: HTMLCanvasElement): QualityReport | null {
-  c.width = QUALITY_W;
-  c.height = QUALITY_H;
+  if (c.width !== QUALITY_W) c.width = QUALITY_W;
+  if (c.height !== QUALITY_H) c.height = QUALITY_H;
   const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, QUALITY_W, QUALITY_H);
@@ -1246,7 +1254,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
-function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false }: Props) {
+function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -1266,7 +1274,13 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   // "Pause" by voice (Kynex AI) holds the rest and hold timers until "carry on".
   const [paused, setPaused] = useState(false);
 
-  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) =>
+  const manualFinished=useRef(false);
+  const manualPhase: Phase = paused ? "paused" : restLeft !== null ? "rest" : !counting ? "setup" : "exercise";
+  useLayoutEffect(() => { if(!manualFinished.current) onTimelinePhase?.(manualPhase); },[manualPhase,onTimelinePhase]);
+  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) => {
+    if(manualFinished.current) return;
+    manualFinished.current=true;
+    onTimelinePhase?.("transition");
     onFinish({
       result: {
         mode: "manual",
@@ -1288,6 +1302,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
       },
       video: null,
     });
+  };
 
   const clipFor = (l: Line) => hasClips(l, lang);
   const setComplete = (r: number, h: number) => {
@@ -1319,6 +1334,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   useEffect(() => {
     if (holdLeft === null || paused) return;
     if (holdLeft <= 0) {
+      onTimelineEvent?.(`Manual hold completed, set ${setNo}`);
       setHoldLeft(null);
       setHolds((h) => h + 1);
       setComplete(reps, holds + 1);
@@ -1333,6 +1349,8 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   const tap = () => {
     if (restLeft !== null || paused || count >= perSet) return;
     const c = count + 1;
+    onTimelinePhase?.("exercise");
+    onTimelineEvent?.(`Manual rep ${c}, set ${setNo}`);
     setCounting(true);
     setCount(c);
     setReps((r) => r + 1);
@@ -1345,6 +1363,8 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
     if (c >= perSet) setComplete(reps + 1, holds);
   };
   const startHold = () => {
+    onTimelinePhase?.("exercise");
+    onTimelineEvent?.(`Manual hold started, set ${setNo}`);
     setCounting(true);
     setHoldLeft(holdSeconds);
     say(W(`Hold for ${holdSeconds} seconds.`, `${holdSeconds} सेकंड रोकिए।`));
