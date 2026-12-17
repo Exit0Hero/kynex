@@ -129,6 +129,68 @@ test("neck rotation: shoulders that stay still are not flagged", () => {
   assert.ok(result.reps.every((r) => !r.faults.includes("shoulders-turning")), "a slightly angled seat is not a fault");
 });
 
+/** Turn only the shoulders about the vertical axis by `deg(t)` degrees (the head stays where the frame put it). */
+function turnShoulders(frames: ReturnType<typeof run>, deg: (t: number) => number) {
+  return frames.map((f) => {
+    const a = (deg(f.t) * Math.PI) / 180;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const world = f.world.map((p, i) => (i === LM.leftShoulder || i === LM.rightShoulder ? { ...p, x: p.x * c + p.z * s, z: -p.x * s + p.z * c } : p));
+    return { ...f, world };
+  });
+}
+
+test("neck rotation: a chair at an angle to the phone is not a fault (measured from how the person sat)", () => {
+  // Shoulders sit 35 degrees from the phone the whole time (the old fixed 30 degree limit failed this), head turns 55.
+  const base = run(1600 + 8000, (t) => {
+    if (t < 1600) return { headYaw: 0 };
+    const tt = t - 1600;
+    const dir = Math.floor(tt / 2000) % 2 === 0 ? 1 : -1;
+    return { headYaw: dir * wave(tt % 2000, 0, 55, 2000) };
+  });
+  const { result } = feed("neck-rotation", turnShoulders(base, () => 35));
+  assert.ok(result.reps.filter((r) => r.full).length >= 3, `full ${result.reps.filter((r) => r.full).length}`);
+  assert.ok(result.reps.every((r) => !r.faults.includes("shoulders-turning")), "no fault from the seat angle");
+});
+
+test("neck rotation: shoulders that follow the head are noted, and the turn still counts", () => {
+  const base = run(1600 + 8000, (t) => {
+    if (t < 1600) return { headYaw: 0 };
+    const tt = t - 1600;
+    const dir = Math.floor(tt / 2000) % 2 === 0 ? 1 : -1;
+    return { headYaw: dir * wave(tt % 2000, 0, 55, 2000) };
+  });
+  const frames = turnShoulders(base, (t) => (t < 1600 ? 0 : (wave((t - 1600) % 2000, 0, 55, 2000) * 0.9) * (Math.floor((t - 1600) / 2000) % 2 === 0 ? 1 : -1)));
+  const { result } = feed("neck-rotation", frames);
+  assert.ok(result.reps.some((r) => r.faults.includes("shoulders-turning")), "the correction is named");
+  assert.ok(result.reps.filter((r) => r.full).length >= 3, "the turns still count");
+});
+
+test("neck rotation: one turn to one side is half a rep, left and right together make one", () => {
+  const oneSide = run(1600 + 2200, (t) => ({ headYaw: t < 1600 ? 0 : wave(t - 1600, 0, 60, 2000) }));
+  const half = feed("neck-rotation", oneSide).tr.snapshot();
+  assert.equal(half.reps.fullLeft + half.reps.fullRight, 1, "one side only");
+  assert.equal(Math.min(half.reps.fullLeft, half.reps.fullRight), 0, "no completed left-and-right rep yet");
+  const both = run(1600 + 4400, (t) => {
+    if (t < 1600) return { headYaw: 0 };
+    const tt = t - 1600;
+    return { headYaw: (tt < 2200 ? 1 : -1) * wave(tt % 2200, 0, 60, 2200) };
+  });
+  const done = feed("neck-rotation", both).tr.snapshot();
+  assert.equal(Math.min(done.reps.fullLeft, done.reps.fullRight), 1, "left then right = one rep");
+});
+
+test("an exercise that does not track the hips needs only the shoulders in the picture (neck rotation, hips cut off)", () => {
+  // Still for 3.2 s first: placing takes 1 s, then the start reading takes 1.5 s.
+  const frames = run(3200 + 6000, (t) => (t < 3200 ? { headYaw: 0 } : { headYaw: (Math.floor((t - 3200) / 2000) % 2 === 0 ? 1 : -1) * wave((t - 3200) % 2000, 0, 55, 2000) })).map((f) => ({
+    ...f,
+    image: f.image.map((p, i) => (i >= 23 ? { ...p, y: 1.3 } : p)), // hips, knees and feet below the picture
+  }));
+  const { events, result } = feed("neck-rotation", frames, { placement: true, framing: "upper" });
+  assert.ok(events.some((e) => e.type === "placement" && e.ok), "placed with the hips out of the picture");
+  assert.ok(result.reps.filter((r) => r.full).length >= 2, "the turns count");
+});
+
 test("tracking pauses when required landmarks are not visible", () => {
   const frames = run(2000, (t) => ({ abdL: wave(t, 20, 160, 2000) })).map((f) => ({
     ...f,
@@ -242,14 +304,15 @@ function shrugFrames(hipY: number, hipShiftX: number) {
   });
 }
 
-test("a rep with a form fault is not counted, and says why", () => {
-  // Hips in view and clearly to one side: every rep leans.
+test("a rep with a form fault still counts and carries the correction (head's rule, 17 Dec 2026)", () => {
+  // Hips in view and clearly to one side: every rep leans. "If it's done, it's done": the reps count.
   const { events, result } = feed("shoulder-shrug", shrugFrames(0.55, 0.2));
   assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
-  assert.equal(result.reps.filter((r) => r.full).length, 0);
-  assert.ok(result.reps.every((r) => r.faults.includes("trunk-side-lean")));
-  const partial = events.find((e) => e.type === "partial");
-  assert.ok(partial && partial.type === "partial" && partial.cue.en !== HOLD_CUE.en, "asks for the rep again, not to hold longer");
+  assert.equal(result.reps.filter((r) => r.full).length, result.reps.length, "every rep counts");
+  assert.ok(result.reps.every((r) => r.faults.includes("trunk-side-lean")), "the correction is kept on the rep");
+  assert.ok(result.reps.every((r) => r.quality < 100), "the report still shows the form was not perfect");
+  assert.ok(events.some((e) => e.type === "rep" && e.rep.faults.includes("trunk-side-lean")), "the counted rep names the correction");
+  assert.ok(!events.some((e) => e.type === "partial"), "nothing asks for the rep again");
 });
 
 test("a form rule is skipped when the body points it needs are off-screen (close-up shrug)", () => {
@@ -283,19 +346,19 @@ function shrugWobble(from: number, to: number) {
 test("persistence gate: a 300 ms wobble at the top doesn't fail the rep", () => {
   const { result } = feed("shoulder-shrug", shrugWobble(600, 900));
   assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
-  assert.ok(result.reps.every((r) => r.full), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
+  assert.ok(result.reps.every((r) => r.full && r.faults.length === 0), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
 });
 
-test("judged at the peak: a fault held at the top of the movement fails the rep", () => {
+test("judged at the peak: a fault held at the top of the movement is noted on the rep, which still counts", () => {
   const { result } = feed("shoulder-shrug", shrugWobble(500, 1400));
   assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
-  assert.ok(result.reps.every((r) => !r.full && r.faults.includes("trunk-side-lean")));
+  assert.ok(result.reps.every((r) => r.full && r.faults.includes("trunk-side-lean")));
 });
 
-test("judged at the peak: a short lean on the way down, after the top, doesn't fail the rep", () => {
+test("judged at the peak: a short lean on the way down, after the top, is not even noted", () => {
   const { result } = feed("shoulder-shrug", shrugWobble(1450, 1950));
   assert.ok(result.reps.length >= 2, `reps ${result.reps.length}`);
-  assert.ok(result.reps.every((r) => r.full), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
+  assert.ok(result.reps.every((r) => r.full && r.faults.length === 0), `faults ${JSON.stringify(result.reps.map((r) => r.faults))}`);
 });
 
 /* ---------------- 4 Dec 2026: head-to-hips framing for upper-body exercises ---------------- */

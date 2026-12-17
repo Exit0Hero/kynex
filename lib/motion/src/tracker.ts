@@ -158,13 +158,25 @@ const BOX_POINTS: Record<Position, number[]> = {
 const PLACE_IN_MS = 1000;
 const PLACE_OUT_MS = 600;
 
-/** Head, shoulders and hips: the box points for upper-body exercises. */
+/** Head, shoulders and hips: the box points for upper-body exercises (when no exercise says what it tracks). */
 const UPPER_POINTS = [0, 11, 12, 23, 24];
 
+/**
+ * The box points for an upper-body exercise: only what the exercise tracks (head's rule, 17 Dec 2026: "as long as the
+ * body parts that have to be tracked are visible, that is absolutely fine"). Shoulders always; the head only when the
+ * exercise tracks it; the hips only when the exercise tracks them.
+ */
+export function upperPointsFor(def: ExerciseDefinition): number[] {
+  const need = new Set([...def.required("left"), ...def.required("right")]);
+  const faceTracked = [...need].some((i) => i <= 10);
+  const hipsTracked = need.has(23) || need.has(24);
+  return [...(faceTracked ? [0] : []), 11, 12, ...(hipsTracked ? [23, 24] : [])];
+}
+
 /** Every box point inside the box (`slack` widens it, so small wobbles at the edge don't pause counting). */
-export function inBox(f: PoseFrame, position: Position, slack = 0, framing: Framing = "full"): boolean {
+export function inBox(f: PoseFrame, position: Position, slack = 0, framing: Framing = "full", points?: number[]): boolean {
   const b = boxFor(position);
-  return (framing === "upper" ? UPPER_POINTS : BOX_POINTS[position]).every((i) => {
+  return (framing === "upper" ? (points ?? UPPER_POINTS) : BOX_POINTS[position]).every((i) => {
     const p = f.image[i];
     return !!p && p.x >= b.x0 - slack && p.x <= b.x1 + slack && p.y >= b.y0 - slack && p.y <= b.y1 + slack;
   });
@@ -342,6 +354,8 @@ export class ExerciseTracker {
   private wrongViewSince: number | null = null;
   private rightViewSince: number | null = null;
   private placed: boolean;
+  private readonly boxPoints: number[] | undefined;
+  private readonly checkStart: boolean;
   private placeSince: number | null = null;
   private outSince: number | null = null;
   private hiddenSince: number | null = null;
@@ -365,6 +379,9 @@ export class ExerciseTracker {
     this.holdRule = def.hold ? { ...def.hold, ...options.overrides?.hold } : null;
     this.lockedSide = options.side ?? null;
     this.placed = !options.placement;
+    this.boxPoints = options.framing === "upper" ? upperPointsFor(def) : undefined;
+    // The trunk check (upright or lying) looks at shoulders and hips: skipped when the hips are not tracked.
+    this.checkStart = !this.boxPoints || this.boxPoints.includes(23);
     this.baselineDone = !def.metric.baselineOf;
     if (def.laterality === "alternating") {
       this.machines = [new SideMachine("left"), new SideMachine("right")];
@@ -516,7 +533,7 @@ export class ExerciseTracker {
   private stepPlacement(f: PoseFrame, events: TrackerEvent[]): boolean {
     const pos = this.def.position;
     if (!this.placed) {
-      if (inBox(f, pos, 0, this.opts.framing) && inStartPosition(f, pos)) {
+      if (inBox(f, pos, 0, this.opts.framing, this.boxPoints) && (!this.checkStart || inStartPosition(f, pos))) {
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= PLACE_IN_MS) {
           this.placed = true;
@@ -526,7 +543,7 @@ export class ExerciseTracker {
       } else this.placeSince = null;
       return this.placed;
     }
-    if (inBox(f, pos, BOX_SLACK, this.opts.framing)) {
+    if (inBox(f, pos, BOX_SLACK, this.opts.framing, this.boxPoints)) {
       this.outSince = null;
       return true;
     }
@@ -665,14 +682,14 @@ export class ExerciseTracker {
         if (dur >= r.minRepMs && m.peakP >= r.partial) {
           const reachedFull = m.peakP >= r.full;
           const heldEnough = m.heldMs >= r.holdMs;
-          // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,
-          // means the rep is not counted ("not complete", do it again). Brief wobbles on the way don't.
+          // Form does not decide whether a rep counts (head's rule, 17 Dec 2026: "If it's done, it's done"). A fault at
+          // the top of the movement, or for a large share of the rep, is written on the rep as a correction note;
+          // depth and the end hold still decide whether the rep counts.
           const repFaults = new Set<string>();
           for (const id of m.faultsInRep) {
             if (m.peakFaults.has(id) || (m.faultMs.get(id) ?? 0) >= FAULT_REP_SHARE * dur) repFaults.add(id);
           }
-          const faulty = repFaults.size > 0;
-          const full = reachedFull && heldEnough && !faulty;
+          const full = reachedFull && heldEnough;
           const secondary: Record<string, number> = {};
           for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
           const rep: RepRecord = {
@@ -691,7 +708,7 @@ export class ExerciseTracker {
           this.reps.push(rep);
           if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
           if (full) events.push({ type: "rep", rep });
-          else events.push({ type: "partial", rep, cue: reachedFull && !faulty ? HOLD_CUE : PARTIAL_CUE });
+          else events.push({ type: "partial", rep, cue: reachedFull ? HOLD_CUE : PARTIAL_CUE });
         }
         m.resetRep();
       }

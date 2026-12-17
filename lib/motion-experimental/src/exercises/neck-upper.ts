@@ -48,8 +48,11 @@ export const neckRotation: ExerciseDefinition = {
       cue: t("Keep your shoulders still, turn only your head", "कंधे मत हिलाइए, सिर्फ़ गर्दन घुमाइए"),
       severity: "minor",
       phase: "active",
-      // 30, not 20: a chair at a slight angle to the phone is not a fault.
-      test: (f) => Math.abs(shouldersYaw(f)) > 30,
+      test: () => false,
+      // 17 Dec 2026: judged as a CHANGE from how the person sat at rest, not from the phone: a chair at an angle to the
+      // phone is not a fault (before: an absolute 30 degrees from the phone, which an angled chair failed on one side).
+      measure: (f) => Math.abs(shouldersYaw(f)),
+      rise: 30,
     },
   ],
   dose: { sets: 1, reps: 10, restSeconds: 10 },

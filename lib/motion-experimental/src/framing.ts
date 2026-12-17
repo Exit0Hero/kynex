@@ -45,10 +45,16 @@ const both = (def: ExerciseDefinition, ids: (side: "left" | "right") => number[]
  * Landmarks that must be in frame for counting. Upright exercises: the pre-2.2 box points without the head, i.e.
  * shoulders and hips ("upper", chosen per exercise by framingFor), plus knees and ankles ("full"; seated: knees).
  * Arms are not boxed: the tracker's visibility gate checks them, as before.
+ * 17 Dec 2026 (head): only the body parts the exercise tracks need to be visible, so for an "upper" exercise the
+ * hips are boxed only when the exercise's required landmarks include them (neck exercises: shoulders only).
  */
 export function countingPoints(def: ExerciseDefinition, framing: "full" | "upper"): number[] {
   if (def.position !== "standing" && def.position !== "seated") return FLOOR_POINTS;
-  if (framing === "upper") return TRUNK;
+  if (framing === "upper") {
+    const need = new Set([...def.required("left"), ...def.required("right")]);
+    const hips = need.has(LM.leftHip) || need.has(LM.rightHip);
+    return hips ? TRUNK : [LM.leftShoulder, LM.rightShoulder];
+  }
   return [...TRUNK, ...(def.position === "seated" ? [LM.leftKnee, LM.rightKnee] : LOWER)];
 }
 

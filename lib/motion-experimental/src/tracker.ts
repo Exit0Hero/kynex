@@ -469,6 +469,7 @@ export class ExerciseTracker {
   private placed: boolean;
   private readonly countPts: number[];
   private readonly formPts: number[];
+  private readonly checkStart: boolean;
   private framingNow: FramingIssue | null = null;
   private formUnseen: number[] = [];
   private issueSince: number | null = null;
@@ -508,6 +509,8 @@ export class ExerciseTracker {
     this.placed = !options.placement;
     this.countPts = countingPoints(def, options.framing ?? "full");
     this.formPts = formPoints(def, this.countPts);
+    // The trunk check (upright or lying) looks at shoulders and hips: skipped when the exercise does not track the hips.
+    this.checkStart = this.countPts.includes(23) || this.countPts.includes(24);
     this.baselineDone = !def.metric.baselineOf;
     if (def.laterality === "alternating") {
       this.machines = [new SideMachine("left"), new SideMachine("right")];
@@ -671,7 +674,7 @@ export class ExerciseTracker {
     this.placeLastT = f.t;
     if (!this.placed) {
       if (this.everPlaced && gapBefore > REPLACE_MAX_GAP_MS) this.placeSince = null;
-      if (issue === null && inStartPosition(f, pos)) {
+      if (issue === null && (!this.checkStart || inStartPosition(f, pos))) {
         this.issueSince = null;
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= (this.everPlaced ? REPLACE_IN_MS : PLACE_IN_MS)) {
@@ -1029,14 +1032,14 @@ export class ExerciseTracker {
     if (dur >= r.minRepMs && m.peakP >= r.partial && !stepped) {
       const reachedFull = m.peakP >= r.full;
       const heldEnough = m.heldMs >= r.holdMs;
-      // Judged once per rep: a fault at the top of the movement, or for a large share of the rep,
-      // means the rep is not counted ("not complete", do it again). Brief wobbles on the way don't.
+      // Form does not decide whether a rep counts (head's rule, 17 Dec 2026: "If it's done, it's done"). A fault at
+      // the top of the movement, or for a large share of the rep, is written on the rep as a correction note;
+      // depth and the end hold still decide whether the rep counts.
       const repFaults = new Set<string>();
       for (const id of m.faultsInRep) {
         if (m.peakFaults.has(id) || (m.faultMs.get(id) ?? 0) >= FAULT_REP_SHARE * dur) repFaults.add(id);
       }
-      const faulty = repFaults.size > 0;
-      const full = reachedFull && heldEnough && !faulty;
+      const full = reachedFull && heldEnough;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
       const side = this.def.laterality === "bilateral" ? null : m.side;
@@ -1059,7 +1062,7 @@ export class ExerciseTracker {
       this.reps.push(rep);
       if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
       if (full) events.push({ type: "rep", rep });
-      else events.push({ type: "partial", rep, cue: reachedFull && !faulty ? HOLD_CUE : PARTIAL_CUE });
+      else events.push({ type: "partial", rep, cue: reachedFull ? HOLD_CUE : PARTIAL_CUE });
     }
     m.resetRep();
   }
