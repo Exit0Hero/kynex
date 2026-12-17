@@ -1,3 +1,4 @@
+import {HeadPattern} from '../../artifacts/web/src/lib/head-pattern.ts';
 import {MovementPattern} from '../../artifacts/web/src/lib/movement-pattern.ts';
 import {anatomy} from '../phase2/anatomy.mjs';
 import {PoseSmoother} from '../../lib/motion-experimental/src/filters.ts';
@@ -37,6 +38,7 @@ export function replay(row,log) {
   }
   const frames=framesFromReplayLog(log);
   const pattern=new MovementPattern();
+  const head=new HeadPattern();
   const labels=row.labels;
   const verified=labels?.source==='human-annotator' && row.verified===true && !!row.reviewer?.trim();
   if(verified) {
@@ -63,6 +65,7 @@ export function replay(row,log) {
       peakMAE:score?.peakErr.length?score.peakErr.reduce((s,x)=>s+Math.abs(x),0)/score.peakErr.length:null};
   }
   return {sha256:row.sha256,split:row.split,backend:log.backend,verified,
+    headPatterns:frames.map(f=>head.update(f)).filter(Boolean),
     movementPatterns:frames.map(f=>pattern.update(f)).filter(Boolean),
     rawWorldAngles:anatomy(frames,row.exercise),
     poseFraction:frames.filter(Boolean).length/frames.length,

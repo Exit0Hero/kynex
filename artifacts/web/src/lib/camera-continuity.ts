@@ -4,7 +4,8 @@ export type Point = { x: number; y: number; visibility?: number; presence?: numb
 export const DISPLAY_GAP_MS = 500;
 export const CAMERA_STALL_MS = 5000;
 export const MAX_WORKER_AGE_MS = 250;
-export function resetDisplay(previous: Stamp | null, next: Stamp): boolean {
+export function resetDisplay(previous: Stamp | null, next: Stamp, reacquired = false): boolean {
+  if (reacquired) return true;
   if (!previous) return false;
   const dt = next.t - previous.t;
   return !Number.isFinite(dt) || dt <= 0 || dt >= DISPLAY_GAP_MS || Math.abs(previous.aspect - next.aspect) > .001;
@@ -42,3 +43,35 @@ export class CameraContinuity {
   }
 }
 
+
+/** One in-flight pose request. Video callbacks can continue while inference is hung.
+ * A foreground timeout uses the existing single-model fallback exactly once. */
+export class InferenceWatch {
+  private active: {start:number;timeout:()=>void;release:()=>void}|null=null;
+  private visible=true;
+  begin(now:number,timeout:()=>void,release:()=>void){
+    const request={start:now,timeout,release};
+    this.active=request;
+    return ()=>{
+      if(this.active!==request)return false;
+      this.active=null;
+      return true;
+    };
+  }
+  visibility(now:number,visible:boolean){
+    if(visible && !this.visible && this.active)this.active.start=now;
+    this.visible=visible;
+  }
+  poll(now:number){
+    const pending=this.active;
+    if(!pending || !this.visible || now-pending.start<CAMERA_STALL_MS)return;
+    this.active=null;
+    pending.release();
+    pending.timeout();
+  }
+  cancel(){
+    const pending=this.active;
+    this.active=null;
+    pending?.release();
+  }
+}
