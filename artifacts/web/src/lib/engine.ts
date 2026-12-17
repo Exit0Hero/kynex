@@ -5,7 +5,7 @@ import * as experimental from "@kynex/motion-experimental";
 import { type CameraSwitches, resolveSwitches, savedOverrides } from "./camera-switches.ts";
 
 /**
- * Development only: test accounts can run exercises on the experimental motion engine
+ * The unified camera defaults on for test accounts using the experimental motion engine
  * (@kynex/motion-experimental) instead of the original one (@kynex/motion), chosen in Account.
  * Kept on this device; real patients always get the original. A session keeps the engine it started with.
  * The experimental engine receives changes one at a time, each only after it has been evaluated on its own.
@@ -17,7 +17,8 @@ const listeners = new Set<() => void>();
 
 export function savedEngine(): EngineChoice {
   try {
-    return localStorage.getItem(KEY) === "experimental" ? "experimental" : "original";
+    const choice=localStorage.getItem(KEY);
+    return choice === null || choice === "experimental" ? "experimental" : "original";
   } catch {
     return "original";
   }

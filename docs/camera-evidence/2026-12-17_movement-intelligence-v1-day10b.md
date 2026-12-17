@@ -1,0 +1,7 @@
+# Day 10B — patient exercise diagnostic observer
+
+Parent: 85dce9df4e8ac50bd450638374eae3074c0d92be (Day 10A).
+Opt-in at session start for test patients only; experimental engine required. Default off.
+Reads the existing selected MediaPipe Full primary and guard-checked frame. Never opens another camera, loads another model, changes pose drawing, counts, coaching, results, or prescriptions. Joint observations require native and checked coordinates to agree and visibility to meet the diagnostic threshold; missing or uncertain evidence is withheld. View is operator-selected, unknown by default. Read-only 60-frame bounded window, one summary per second, reset on view, set, geometry, time gap or clock discontinuity. Diagnostic failure is isolated. No raw landmarks or reports saved or uploaded by this feature.
+This is not validation of subject identity, physical range, clinical accuracy or mobile performance. No production acceptance. Day 10A physical smoke had average startup/skeleton, missing side-view legs and person continuity, weak tracking/recovery; stable 30 seconds and restart. These remain open for Day 10C.
+Acceptance: focused unit tests, full repository check, exact 288 replay comparison against parent, all 36 videos under same benchmark protocol, test-patient phone A/B with switch off/on and explicit view. Verify no ordinary patient sees the switch, counts and saved results unchanged. No main merge.

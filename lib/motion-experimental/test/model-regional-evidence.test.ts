@@ -1,0 +1,27 @@
+import {regionalFusionBasis,relativeHeadTilt,summariseRegionalEvidence,type RegionalQuality} from '../src/models/regional-evidence.ts';
+import type {Frame,Point} from '../src/models/regional-reliability.ts';
+let n=0; function check(name:string,ok:boolean){if(!ok)throw Error(name);console.log('PASS',name);n++;}
+const p=(id:string,x:number,y:number):Point=>({id,x,y,modelId:'mp-pose-full',space:'image-normalized',status:'observed'});
+const f:Frame={frameId:1,t:33,imageWidth:1000,imageHeight:500,modelId:'mp-pose-full',points:[p('face.right_eye',.4,.2),p('face.left_eye',.5,.4),p('body.right_shoulder',.3,.6),p('body.left_shoulder',.7,.6)]};
+const yes={target:'left hand',decision:{eligible:true,reason:'candidate',anchors:['body.left_wrist']}};
+const no={target:'right hand',decision:{eligible:false,reason:'wrong wrist',anchors:[]}};
+check('candidate not identity proof',regionalFusionBasis([yes],'left hand').includes('no fusion vote'));
+check('rejected wrist reason',regionalFusionBasis([no],'right hand').includes('wrong wrist'));
+check('absent diagnostic',regionalFusionBasis([],'left hand').includes('unknown'));
+check('duplicate diagnostic',regionalFusionBasis([yes,yes],'left hand').includes('ambiguous'));
+check('aspect-correct relative tilt',Math.abs(relativeHeadTilt(f,'front').value!-45)<1e-9);
+check('side view withheld',relativeHeadTilt(f,'side').value===null);
+check('unknown view withheld',relativeHeadTilt(f,'unknown').value===null);
+check('duplicate point withheld',relativeHeadTilt({...f,points:[...f.points,f.points[0]!]},'front').value===null);
+check('missing point withheld',relativeHeadTilt({...f,points:f.points.slice(1)},'front').value===null);
+check('uncertain point withheld',relativeHeadTilt({...f,points:f.points.map((p,i)=>i===0?{...p,status:'uncertain'}:p)},'front').value===null);
+check('nonfinite withheld',relativeHeadTilt({...f,points:f.points.map((p,i)=>i===0?{...p,x:NaN}:p)},'front').value===null);
+check('small line withheld',relativeHeadTilt(f,'front',200).value===null);
+check('wrong source withheld',relativeHeadTilt({...f,modelId:'mp-face'},'front').value===null);
+const q:RegionalQuality={candidates:[yes,no],feet:[{side:'left',value:0,reason:'proxy',source:'mp-pose-full',plane:'image-2d'}],head:relativeHeadTilt(f,'front')};
+const s=summariseRegionalEvidence([{regionalQuality:q,executions:[{role:'regional',target:'left hand',outcome:'ok'},{role:'regional',target:'right hand',outcome:'ok'},{role:'primary',outcome:'ok'}]},{executions:[{role:'regional',target:'left hand',outcome:'ok'},{role:'regional',target:'right hand',outcome:'skipped'},{role:'regional',target:'face',outcome:'error'}]}]);
+check('coverage denominators',s.delivered===2&&s.feet.left===1&&s.feet.right===0&&s.head===1);
+check('candidate counts',s.targets[0]?.calls===2&&s.targets[0]?.candidates===1&&s.targets[0]?.noDiagnostic===1);
+check('withheld and skipped counts',s.targets[1]?.withheld===1&&s.targets[1]?.skipped===1);
+check('errors separate',s.targets[2]?.errors===1&&s.targets[2]?.calls===0);
+console.log(n+' checks passed');

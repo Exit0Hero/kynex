@@ -148,4 +148,3 @@ export function downloadSessionPdf(r: PdfSession,timeline?:SessionTimeline|null)
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`Kynex-session-${r.day.replace(/[^0-9-]/g,'')}.pdf`;
   try {document.body.appendChild(a);a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
-
