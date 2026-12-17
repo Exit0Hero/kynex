@@ -420,7 +420,7 @@ export function useCamera(
                 if (id !== run.current || worker !== w) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
                 try {
                   const currentAspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
-                  const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect);
+                  const fresh = workerFrameFresh(t0, performance.now(), aspect, currentAspect, source === "captureTime" ? capture : null);
                   if (!fresh) diagEvent("worker-stale-result", null);
                   const candidates = fresh ? frames : [];
                   const raw = selectSubject(candidates);

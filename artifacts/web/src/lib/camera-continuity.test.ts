@@ -40,3 +40,14 @@ test("invalid or out-of-order watchdog frames cannot extend liveness", () => {
   const c = new CameraContinuity(0,true);c.frame(1000);c.frame(NaN);c.frame(500);
   assert.equal(c.stalled(5999),false);assert.equal(c.stalled(6000),true);
 });
+
+test("worker age includes queue delay on a valid capture clock", () => {
+  assert.equal(workerFrameFresh(1000,1100,1,1,849),false);
+  assert.equal(workerFrameFresh(1000,1100,1,1,850),true);
+  for (const capture of [null, undefined, NaN, Infinity, -1, 1001]) {
+    assert.equal(workerFrameFresh(1000,1100,1,1,capture),true);
+    assert.equal(workerFrameFresh(1000,1251,1,1,capture),false);
+  }
+  assert.equal(workerFrameFresh(1000,999,1,1,850),false);
+  assert.equal(workerFrameFresh(NaN,1100,1,1,850),false);
+});
