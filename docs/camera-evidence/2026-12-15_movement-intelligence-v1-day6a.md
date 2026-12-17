@@ -1,0 +1,6 @@
+# Day 6A regional reliability — candidate
+Base a7be2ef766536a3c41a3a4c00b56853412f0fe0d. Shadow diagnostics in Movement Lab only. No new dependencies, models or downloads. Existing arbitration, patient camera and counting untouched.
+
+17 standalone synthetic checks passed in Node 22.16.0; strict TypeScript 5.8.3 check passed. The candidate uses observed, finite, in-frame, unique points from the same model and same timestamp/frame/dimensions. Regional crop checks compare wrists or three face anchors, reject visible competing wrist and unsuitable crops; 15% crop diagonal is an experimental threshold, not identity proof. It cannot reject all overlapping people; face mapping can be incomplete and must then withhold. Foot pitch is a side-view heel-to-toe image-plane proxy, aspect corrected with the existing experimental 15px floor; it is not ankle ROM, camera-roll corrected or independent accuracy. No temporal smoothing, imputation or substitution.
+
+Pending: full repo typecheck, suites, build, 288 replay check, real recorded video, multi-person and phone checks. No claim of improvement or completed Day 6. Day 5 model acquisition remains blocked by unresolved terms. Existing defects remain open; no commercial use of RTMW3D.

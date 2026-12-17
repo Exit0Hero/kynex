@@ -5,6 +5,7 @@ import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVid
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { CameraContinuity, observedPoint, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
+import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
 import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
 import { createSecondaryClient } from "./secondary/secondary-worker.ts";
@@ -51,6 +52,15 @@ function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
   landmarkers.set(numPoses, pending);
   pending.catch(() => { if (landmarkers.get(numPoses) === pending) landmarkers.delete(numPoses); });
   return pending;
+}
+
+/** Opt-in test session only: initialize the very same cached main-thread model before the camera opens.
+ * A worker-configured run skips this so two pose models are never preloaded by this feature. */
+export async function prewarmResearchPose(sw:CameraSwitches):Promise<void> {
+  try {
+    if (sw.workerInference && localStorage.getItem("kynex-pose-worker")) return;
+    await loadLandmarker(sw.twoPersonDetection ? 2 : 1);
+  } catch { /* Normal startup can retry; prewarm never changes permission or readiness. */ }
 }
 
 let lastTs = 0;
@@ -109,6 +119,9 @@ export interface FrameTiming {
   smoothMs: number;
   /** When onFrame was called. */
   deliveredAt: number;
+  /** Selected native primary, before smoothing/guard substitution; read-only research evidence. */
+  primaryObservation?: PoseFrame | null;
+  researchSubject?: { candidates: number; reason: string; accepted: boolean };
 }
 /** `display`, when the engine has a DisplaySmoother, is the pose to DRAW; `frame` is the one to evaluate. */
 export function useCamera(
@@ -129,6 +142,7 @@ export function useCamera(
   /** P3.4: MediaPipe indices the exercise measures (secondary verification's need); absent = all limb joints. */
   measuredJoints?: readonly number[],
   adaptiveMeasurement = false,
+  researchTracking = false,
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
@@ -144,6 +158,8 @@ export function useCamera(
   const monitorCleanup = useRef<(() => void) | null>(null);
   /** P3.4: live secondary verification of the current session (switch secondaryVerification). */
   const verifierRef = useRef<secondary.SecondaryVerifier | null>(null);
+  const researchTrackingRef = useRef(researchTracking);
+  researchTrackingRef.current = researchTracking;
   const measuredRef = useRef(measuredJoints);
   measuredRef.current = measuredJoints;
 
@@ -195,9 +211,10 @@ export function useCamera(
         // must not leave a permission request or an unowned camera stream running.
         // Fix 2.5 (experimental): the model runs in a worker where the device allows it; otherwise on this thread.
         const experimental = engine?.choice === "experimental";
+        const research = experimental && researchTrackingRef.current;
         // Each experimental change follows its own switch (camera-switches.ts); defaults equal the previous bundle.
         const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
-        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold" }) : null;
+        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold", strictRecovery: research }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
@@ -271,13 +288,16 @@ export function useCamera(
         let lastSubjectState: string | null = null;
         let lastSubjectReason: string | null = null;
         let lastSubjectDiag = 0;
+        let researchSubject: FrameTiming["researchSubject"];
         let pendingReacquired = false; // mark the next delivered frame: the tracker then needs a fresh placement
         const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
           if (!subject) {
             const first = candidates[0];
+            if (research) researchSubject = { candidates: candidates.length, reason: "subject-continuity-disabled", accepted: false };
             return first && first.image.length && first.world.length ? first : null;
           }
           const selected = subject.select(candidates);
+          if (research) researchSubject = { candidates: candidates.length, reason: subject.lastReason ?? "unknown", accepted: !!selected };
           if (selected && subject.needsReadiness) pendingReacquired = true; // BG2/BG3: re-acquisition or recovery after >= 1 s
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
@@ -331,13 +351,14 @@ export function useCamera(
           const smoothed = checked ? smoother.current.apply(checked) : null;
           // Display only: do not blend coordinates from before a dropout or geometry change.
           if (experimental) {
-            if (!raw || resetDisplay(previousDisplay, raw)) displaySmoother.current?.reset();
-            previousDisplay = raw ? { t: raw.t, aspect: raw.aspect } : null;
+            if (!(research ? checked : raw) || (research && pendingReacquired) || (raw && resetDisplay(previousDisplay, raw))) displaySmoother.current?.reset();
+            const displaySource = research ? checked : raw;
+            previousDisplay = displaySource ? { t: displaySource.t, aspect: displaySource.aspect } : null;
           }
           const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
-          const timing: FrameTiming = { t0, inferMs, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1 };
+          const timing: FrameTiming = { t0, inferMs, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
           if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
           onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
@@ -524,6 +545,8 @@ export function drawPose(
     state: keyof typeof COLOURS;
     raw?: PoseFrame | null;
     observedOnly?: boolean;
+    /** Test-only display fallback: current native + guard-checked coordinates, no inferred joint. */
+    researchNative?: PoseFrame | null;
     box?: { rect: PlacementBox; state: "wait" | "in" | "out" };
     /** FIX-06: how the video element is fitted (object-fit); the overlay must use the same mapping. Default contain. */
     fit?: "contain" | "cover";
@@ -550,12 +573,19 @@ export function drawPose(
   const dh = vh * scale;
   const ox = (w - dw) / 2;
   const oy = (h - dh) / 2;
-  if (!frame) return;
+  const research = o.researchNative !== undefined;
+  if (!frame && !research) return;
   const at = (i: number) => {
-    const p = frame.image[i];
+    if (research) {
+      const joint = researchDrawJoint(frame, o.raw, o.researchNative, i);
+      if (!joint) return null;
+      const p=joint.point;
+      return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh, nativeFallback:joint.nativeFallback };
+    }
+    const p = frame?.image[i];
     if (!p || (p.visibility ?? 1) < 0.3) return null;
     if (o.observedOnly && (!observedPoint(p) || !observedPoint(o.raw?.image[i]))) return null;
-    return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh };
+    return { x: ox + (o.mirror ? 1 - p.x : p.x) * dw, y: oy + p.y * dh, nativeFallback:false };
   };
   const focus = new Set(o.focus);
   ctx.lineCap = "round";
@@ -563,7 +593,7 @@ export function drawPose(
     const pa = at(a);
     const pb = at(b);
     if (!pa || !pb) continue;
-    const strong = focus.has(a) && focus.has(b);
+    const strong = focus.has(a) && focus.has(b) && !pa.nativeFallback && !pb.nativeFallback;
     ctx.strokeStyle = strong ? COLOURS[o.state] : "rgba(255,255,255,0.5)";
     ctx.lineWidth = strong ? Math.max(4, dw / 160) : Math.max(2, dw / 320);
     ctx.beginPath();
@@ -571,10 +601,10 @@ export function drawPose(
     ctx.lineTo(pb.x, pb.y);
     ctx.stroke();
   }
-  for (let i = 11; i < frame.image.length; i++) {
+  for (let i = 11; i < (frame?.image.length ?? (research ? 33 : 0)); i++) {
     const p = at(i);
     if (!p) continue;
-    const strong = focus.has(i);
+    const strong = focus.has(i) && !p.nativeFallback;
     ctx.fillStyle = strong ? COLOURS[o.state] : "rgba(255,255,255,0.9)";
     ctx.beginPath();
     ctx.arc(p.x, p.y, strong ? Math.max(5, dw / 130) : Math.max(3, dw / 260), 0, Math.PI * 2);
