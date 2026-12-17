@@ -61,16 +61,25 @@ test("squat: small bobbing near the top is not counted as reps", () => {
   assert.equal(r.reps.length, 0, `reps ${r.reps.length}`);
 });
 
-test("squat: the depth target is unchanged; shallow continuous squats stay partial", () => {
-  // Down to 120 deg only (target 100): counted, but not as full reps.
+function shallow(amp: number) {
+  // Down to 30 + amp deg of flexion (target 100 deg of knee angle): a share of the range from the person's own rest.
   const prof = (t: number) => {
     if (t < 1500 || t >= 1500 + 6 * 1800) return 30;
     const ph = ((t - 1500) % 1800) / 1800;
-    return 30 + 30 * (0.5 - 0.5 * Math.cos(ph * 2 * Math.PI));
+    return 30 + amp * (0.5 - 0.5 * Math.cos(ph * 2 * Math.PI));
   };
-  const r = feed(prof, 1500 + 6 * 1800 + 1500);
+  return feed(prof, 1500 + 6 * 1800 + 1500);
+}
+
+test("squat: more than 60% of the range counts as a rep (the head's blanket rule, 17 Dec 2026)", () => {
+  const r = shallow(30); // about 60% or a little more of the range
   assert.ok(r.reps.length >= 5, `reps ${r.reps.length}`);
-  assert.ok(r.reps.every((x) => !x.full));
+  assert.ok(r.reps.every((x) => x.full));
+});
+
+test("squat: under half of the range is ignored, with no rep and no partial", () => {
+  const r = shallow(20);
+  assert.equal(r.reps.length, 0, `reps ${r.reps.length}`);
 });
 
 test("squat: a person whose knees read straight (175 deg) still uses the normal thresholds", () => {

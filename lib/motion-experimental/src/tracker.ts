@@ -287,6 +287,14 @@ const HIDDEN_GRACE_MS = 350;
  * 1.5 s "lost" line. Engineering timing, not a clinical threshold.
  */
 export const TRACKING_GAP_MS = 1000;
+/**
+ * The rep rule for every exercise (the project head, 17 Dec 2026: "If it's more than 60% of the range of motion, it's
+ * counted as a rep. Simple as that."). The share of the range, from the person's own rest position to the exercise's
+ * target, at which a rep counts. The ONE place to change it (the head also said 70 once; being confirmed).
+ */
+export const COUNT_FROM_RANGE = 0.6;
+/** Below this share of the range a movement is ignored, with no message (the head: "very small movements under half"). */
+export const IGNORE_BELOW_RANGE = 0.5;
 const HIDDEN_GRACE_FRAMES = 3;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
@@ -519,8 +527,8 @@ export class ExerciseTracker {
       ? {
           enter: 0.35,
           exit: 0.15,
-          full: 0.85,
-          partial: 0.5,
+          full: COUNT_FROM_RANGE,
+          partial: IGNORE_BELOW_RANGE,
           minRepMs: 500,
           holdMs: 0,
           restAdapt: 0,
@@ -772,14 +780,7 @@ export class ExerciseTracker {
       m.cycleBuf = [];
       m.statBuf = [];
       m.shadow = null;
-      if (m.holdStart !== null) {
-        if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
-          this.closeHold(m, false);
-          events.push({ type: "hold-broken", seconds: Math.round(m.holdAccMs / 100) / 10 });
-        }
-        m.holdStart = null;
-        m.holdAccMs = 0;
-      }
+      this.pauseHold(m);
     }
     events.push({ type: "placement", ok: false, issue });
   }
@@ -1305,19 +1306,8 @@ export class ExerciseTracker {
     const inZone = h.comparator === "gte" ? v >= edge : v <= edge;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
-    // Do not resume a continuous hold across an unobserved long gap. Keep the
-    // existing 200 ms credit cap for short delivery jitter; preserve the
-    // shorter observed-out-of-zone dropout rule below.
-    if (m.holdStart !== null && t - m.lastInZone >= TRACKING_GAP_MS) {
-      if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
-        const seconds = Math.round(m.holdAccMs / 100) / 10;
-        this.closeHold(m, false);
-        events.push({ type: "hold-broken", seconds });
-      }
-      m.holdStart = null;
-      m.holdAccMs = 0;
-      m.progress = 0;
-    }
+    // A long unobserved gap is not credited as held time, but it does not reset the hold either (no resets, ever).
+    if (m.holdStart !== null && t - m.lastInZone >= TRACKING_GAP_MS) this.pauseHold(m);
 
     if (inZone) {
       if (m.holdStart === null) {
@@ -1328,7 +1318,9 @@ export class ExerciseTracker {
         m.faultsInRep.clear();
         m.secondary.clear();
       } else {
-        m.holdAccMs += Math.min(t - m.lastInZone, 200);
+        // Time unobserved or out of the zone is paused, not credited: only a gap short enough to be delivery jitter counts.
+        const gap = t - m.lastInZone;
+        if (gap < 1000) m.holdAccMs += Math.min(gap, 200);
       }
       m.lastInZone = t;
       if (h.comparator === "gte" ? v > m.holdBest : v < m.holdBest) m.holdBest = v;
@@ -1339,15 +1331,22 @@ export class ExerciseTracker {
       return true;
     }
 
-    if (m.holdStart !== null && t - m.lastInZone > (h.releaseMs ?? HOLD_DROPOUT_MS)) {
-      if (!m.holdDoneThisSegment && m.holdAccMs >= 1000) {
-        this.closeHold(m, false);
-        events.push({ type: "hold-broken", seconds: Math.round(m.holdAccMs / 100) / 10 });
-      }
+    const dropoutMs = h.releaseMs ?? HOLD_DROPOUT_MS;
+    if (m.holdStart !== null && t - m.lastInZone > dropoutMs) this.pauseHold(m);
+    return m.holdStart !== null && t - m.lastInZone <= dropoutMs;
+  }
+
+  /**
+   * No resets, ever (the project head, 17 Dec 2026: "We will not reset the timer every time. No matter what happens, we
+   * will continue."). Leaving the zone, or the person leaving the picture or the box, only PAUSES a hold that is not yet
+   * complete: the time already held stays, and the timer carries on when the person is back. A hold that was already
+   * completed ends its segment, so the next lift starts the next hold.
+   */
+  private pauseHold(m: SideMachine): void {
+    if (m.holdStart !== null && m.holdDoneThisSegment) {
       m.holdStart = null;
       m.holdAccMs = 0;
     }
-    return m.holdStart !== null;
   }
 
   private closeHold(m: SideMachine, completed: boolean): HoldRecord {

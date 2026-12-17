@@ -211,9 +211,6 @@ export class VoiceCoach {
         case "hold-complete":
           this.offer("milestone", t("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"), now);
           break;
-        case "hold-broken":
-          this.offer("count", t("Foot down. Lift again, the timer starts again.", "पैर नीचे आ गया। फिर से उठाइए, टाइमर दोबारा शुरू।"), now);
-          break;
         case "placement":
           if (e.ok) {
             this.framingRestored("placement");
@@ -267,8 +264,6 @@ export class VoiceCoach {
         return "rep";
       case "partial":
         return "redo";
-      case "hold-broken":
-        return "reset";
       case "hold-complete":
         return "done";
       default:

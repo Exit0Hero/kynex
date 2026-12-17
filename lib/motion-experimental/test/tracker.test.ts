@@ -40,7 +40,7 @@ test("shoulder abduction counts full reps on the moving arm only", () => {
 });
 
 test("a shallow rep is recorded as partial with a cue", () => {
-  const frames = run(4000, (t) => ({ abdL: wave(t, 20, 110, 2000) }));
+  const frames = run(4000, (t) => ({ abdL: wave(t, 20, 95, 2000) }));
   const { result, events } = feed("shoulder-abduction", frames);
   const left = result.reps.filter((r) => r.side === "left");
   assert.equal(left.length, 2);
@@ -269,18 +269,18 @@ test("without the placement option, behaviour is unchanged (always in place)", (
   assert.equal(tr.snapshot().placed, true);
 });
 
-test("balance: a foot touching down before the target gives hold-broken (the timer starts again)", () => {
-  // Lift for 3 s, put the foot down, lift again for the full 30 s.
+test("balance: a foot touching down before the target pauses the timer; it carries on and never restarts", () => {
+  // Lift for 3 s, put the foot down for 1 s, lift again: the 3 s already held count, so the 30 s is reached at about 31.5 s.
   const frames = run(36000, (t) => ({ liftR: (t > 500 && t < 3500) || t > 4500 ? 0.1 : 0 }));
   const { events, result } = feed("single-leg-stance", frames, { side: "right" });
-  const broken = events.filter((e) => e.type === "hold-broken");
-  assert.equal(broken.length, 1);
-  assert.ok(Math.abs((broken[0] as { seconds: number }).seconds - 3) < 0.5);
-  assert.ok(result.holds.some((h) => h.completed && h.seconds >= 30));
+  assert.ok(!events.some((e) => (e.type as string) === "hold-broken"), "nothing is ever reported as restarted");
+  const done = result.holds.find((h) => h.completed);
+  assert.ok(done && done.seconds >= 30, "the hold completes");
+  assert.ok(done!.endMs < 33000, `the 3 s already held were kept (done at ${done!.endMs} ms, a restart would finish after 34500)`);
 });
 
 test("only complete reps count toward the snapshot's full totals", () => {
-  const frames = run(8000, (t) => ({ kneeFlex: wave(t % 2000, 0, t < 4000 ? 90 : 55, 2000) }));
+  const frames = run(8000, (t) => ({ kneeFlex: wave(t % 2000, 0, t < 4000 ? 90 : 52, 2000) }));
   const { tr } = feed("squat", frames);
   const s = tr.snapshot();
   assert.ok(s.reps.full >= 1 && s.reps.full < s.reps.total, `full ${s.reps.full} of ${s.reps.total}`);
@@ -380,4 +380,16 @@ test("framing: with head-to-hips framing, feet out of the picture still count; f
   assert.ok(upper.result.reps.filter((r) => r.full).length >= 2, "reps counted");
   const full = feed("shoulder-abduction", frames, { placement: true, framing: "full" });
   assert.ok(!full.events.some((e) => e.type === "placement" && e.ok), "full framing never places without the feet");
+});
+
+test("the rep rule: from 60% of the range it counts, 50-60% is a gentle 'a little further', under half is ignored (17 Dec 2026)", () => {
+  const at = (flex: number) => feed("squat", run(8000, (t) => ({ kneeFlex: wave(t % 2000, 0, flex, 2000) })));
+  const ignored = at(40);
+  assert.equal(ignored.result.reps.length, 0, "under half of the range: nothing recorded");
+  assert.ok(!ignored.events.some((e) => e.type === "partial" || e.type === "rep"), "and no message");
+  const between = at(52);
+  assert.ok(between.result.reps.length >= 2 && between.result.reps.every((r) => !r.full), "50-60%: recorded as not complete");
+  assert.ok(between.events.some((e) => e.type === "partial"), "with the gentle cue");
+  const counted = at(60);
+  assert.ok(counted.result.reps.length >= 2 && counted.result.reps.every((r) => r.full), "60% or more: counted");
 });
