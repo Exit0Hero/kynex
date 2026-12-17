@@ -1,0 +1,56 @@
+{
+  "300": {
+    "current": {
+      "full": 174,
+      "matched": 140,
+      "other": 55,
+      "wrong": 0,
+      "unmatched": 0,
+      "bridged": 38
+    },
+    "baseline": {
+      "full": 174,
+      "matched": 110,
+      "other": 47,
+      "wrong": 0,
+      "unmatched": 0,
+      "bridged": 0
+    }
+  },
+  "500": {
+    "current": {
+      "full": 174,
+      "matched": 131,
+      "other": 54,
+      "wrong": 0,
+      "unmatched": 0,
+      "bridged": 28
+    },
+    "baseline": {
+      "full": 174,
+      "matched": 110,
+      "other": 47,
+      "wrong": 0,
+      "unmatched": 0,
+      "bridged": 0
+    }
+  },
+  "750": {
+    "current": {
+      "full": 174,
+      "matched": 110,
+      "other": 47,
+      "wrong": 0,
+      "unmatched": 0,
+      "bridged": 0
+    },
+    "baseline": {
+      "full": 174,
+      "matched": 110,
+      "other": 47,
+      "wrong": 0,
+      "unmatched": 0,
+      "bridged": 0
+    }
+  }
+}
