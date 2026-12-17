@@ -522,15 +522,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             // On screen: the same one line the voice says after a rep, never tips during it.
             let text: string | null = null;
             if (e.type === "partial") {
-              const why = e.rep.faults.length ? def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] : null;
-              // Under half of the range is ignored with no message; from half to the counting line, a gentle nudge (17 Dec 2026).
-              text =
-                why ??
-                (e.cue === HOLD_CUE
-                  ? L === "en" ? "Stay up there for a moment, you're doing well." : "ऊपर एक पल रुकिए, आप अच्छा कर रहे हैं।"
-                  : L === "en" ? "Nearly there. A little further, if it feels comfortable." : "बस थोड़ा सा और। आराम से जितना हो सके, थोड़ा और आगे जाइए।");
+              // Only the "reached the range but did not hold the top" case is left (the head, 18 Dec: from half of the range a rep
+              // counts, under half is ignored with no message).
+              if (e.cue === HOLD_CUE) text = L === "en" ? "Stay up there for a moment, you're doing well." : "ऊपर एक पल रुकिए, आप अच्छा कर रहे हैं।";
             } else if (e.type === "rep" && e.rep.faults.length) {
               text = def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] ?? null;
+            } else if (e.type === "rep" && (e.rep as { shortOfRange?: boolean }).shortOfRange) {
+              // Counted, but it did not go all the way (the head, 18 Dec): same words as the voice.
+              text = L === "en" ? "That one didn't go all the way, but I've counted it." : "यह पूरा तो नहीं गया, पर मैंने इसे गिन लिया है।";
             } else if (x.type === "uncertain") {
               // The experimental engine could not judge an attempt (D-146): say so kindly, on screen only (no clip).
               text = L === "en" ? "I couldn't be sure about that one, no worries, keep going." : "इस बार मैं पक्का नहीं देख पाया, कोई बात नहीं, आगे बढ़िए।";
