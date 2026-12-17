@@ -30,6 +30,7 @@ import { PainSlider } from "../../components/next/PainSlider.tsx";
 import { Button, ErrorText, FEELINGS, inputCls, Loading, PainScale } from "../../components/ui.tsx";
 import { must, ok } from "../../lib/api.ts";
 import { markedHard } from "../../lib/commentary.ts";
+import { repTally } from "../../lib/halves.ts";
 import { useLang } from "../../lib/lang.ts";
 import { exercisePicture } from "../../lib/pictures.ts";
 import { streakDays } from "../../lib/progress.ts";
@@ -173,12 +174,18 @@ function tallyOf(item: PlanItem, out: RunOutput): Tally {
   const def = findExercise(item.exercise.slug);
   const r = out.result;
   const isReps = def?.kind === "reps";
-  // Left-then-right exercises are done once per side. Alternating ones count both sides' reps with the camera
-  // (tap counting counts one per pair).
-  const sides = def && ((def.laterality === "unilateral" && item.side === "both") || (def.laterality === "alternating" && r.mode === "camera")) ? 2 : 1;
+  const alternating = def?.laterality === "alternating";
+  // Left-then-right exercises are done once per side. An alternating one (neck rotation...) counts a turn each way as one
+  // rep, so it is not doubled (project head, 17 Dec 2026).
+  const sides = def && def.laterality === "unilateral" && item.side === "both" ? 2 : 1;
   const target = item.sets * sides * (isReps ? (item.reps ?? def?.dose.reps ?? 10) : 1);
+  // Every rep the camera counted is counted, whatever its form; the ones with a form note are "need a correction".
+  if (r.mode === "camera" && isReps) {
+    const t = repTally(r.reps, alternating);
+    return { counted: t.done, target, good: t.done - t.flawed };
+  }
   const counted = isReps ? r.repsFull : r.holdsDone;
-  const good = r.mode !== "camera" ? null : isReps ? r.reps.filter((x) => x.full && x.faults.length === 0).length : r.holds.filter((h) => h.completed && h.faults.length === 0).length;
+  const good = r.mode !== "camera" ? null : r.holds.filter((h) => h.completed && h.faults.length === 0).length;
   return { counted, target, good };
 }
 
@@ -431,7 +438,7 @@ function Player({
                 : en ? `What you did of ${def.name.en} is kept.` : `${def.name.hi} में जो किया, वह सेव है।`
               : en ? `Nice work, ${name}. ${def.name.en} is done.` : `बहुत बढ़िया, ${name}। ${def.name.hi} पूरा हुआ।`}
           </p>
-          <Stats3 lang={lang} tallies={[t]} streak={streak} holds={def.kind !== "reps"} />
+          <ExerciseSummary lang={lang} item={item} out={step.out} t={t} streak={streak} holds={def.kind !== "reps"} />
           <p className="nx-lbl !mb-2 !mt-[18px] self-start">{en ? "How did it feel?" : "कैसा लगा?"}</p>
           <div className="nx-g nx-fsel" role="radiogroup" aria-label={en ? "How did it feel?" : "कैसा लगा?"}>
             {FEELINGS.map((f) => (
@@ -741,7 +748,8 @@ interface RecapRow {
 function recapRow(item: PlanItem, out: RunOutput): RecapRow | null {
   const def = getExercise(item.exercise.slug);
   if (!def || out.result.mode !== "camera") return null;
-  const marks = def.kind === "reps" ? out.result.reps.map((r) => ({ side: r.side, ok: r.full })) : out.result.holds.map((h) => ({ side: h.side, ok: h.completed }));
+  // Every counted rep counts; "good" is the ones with no form note (the others need a correction).
+  const marks = def.kind === "reps" ? out.result.reps.filter((r) => r.full).map((r) => ({ side: r.side, ok: r.faults.length === 0 })) : out.result.holds.filter((h) => h.completed).map((h) => ({ side: h.side, ok: h.faults.length === 0 }));
   const sides = (["left", "right"] as const)
     .map((side) => {
       const mine = marks.filter((m) => m.side === side);
@@ -749,6 +757,50 @@ function recapRow(item: PlanItem, out: RunOutput): RecapRow | null {
     })
     .filter((x) => x.total > 0);
   return sides.length === 2 ? { name: def.name, sides } : null;
+}
+
+/**
+ * After one exercise: how many reps were done, and how many of those need a correction (project head, 17 Dec 2026:
+ * every rep counts; form is highlighted, never a reason not to count). One card names the slip seen most.
+ */
+function ExerciseSummary({ lang, item, out, t, streak, holds }: { lang: Lang; item: PlanItem; out: RunOutput; t: Tally; streak: number; holds: boolean }) {
+  const en = lang === "en";
+  const camera = out.result.mode === "camera";
+  const need = t.good === null ? 0 : Math.max(0, t.counted - t.good);
+  const def = getExercise(item.exercise.slug);
+  const topId = Object.entries(out.result.faultCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const slip = camera && need > 0 && topId ? def?.faults.find((f) => f.id === topId) : undefined;
+  const pic = exercisePicture(item.exercise.slug, item.exercise.region);
+  return (
+    <div className="w-full">
+      {t.counted > 0 && (
+        <div className="nx-g nx-sum">
+          <p className="nx-sumnum">
+            <b>{t.counted}</b>
+            <small>{holds ? (en ? (t.counted === 1 ? "hold done" : "holds done") : "होल्ड पूरे") : en ? (t.counted === 1 ? "rep done" : "reps done") : "रेप पूरे"}</small>
+          </p>
+          {camera && need > 0 && <span className="nx-needchip">{en ? (need === 1 ? "1 needs a correction" : `${need} need a correction`) : `${need} में सुधार चाहिए`}</span>}
+          {camera && need === 0 && <span className="nx-wellchip">{en ? `All ${t.counted} done well` : `सब ${t.counted} अच्छे से हुए`}</span>}
+        </div>
+      )}
+      {slip && (
+        <div className="nx-g nx-work">
+          <span className="nx-pt">
+            <img src={pic.src} alt="" className={pic.photo ? "th" : "body"} style={pic.position ? { objectPosition: pic.position } : undefined} />
+          </span>
+          <p>
+            <small>{en ? "What to work on" : "किस पर ध्यान दें"}</small>
+            <b>{slip.message[lang]}</b>
+            <span>{slip.cue[lang]}</span>
+            <em>{en ? "Your physio can see this too." : "आपके फ़िज़ियो भी यह देख सकते हैं।"}</em>
+          </p>
+        </div>
+      )}
+      <p className="nx-streakline">
+        {en ? "Streak" : "लगातार"} <b>{streak}</b> {en ? (streak === 1 ? "day" : "days") : "दिन"}
+      </p>
+    </div>
+  );
 }
 
 function After({
@@ -799,7 +851,9 @@ function After({
                   <div key={x.side} className="mt-1.5">
                     <div className="flex justify-between text-sm">
                       <span>{x.side === "left" ? (en ? "Left" : "लेफ़्ट") : en ? "Right" : "राइट"}</span>
-                      <span className="text-ink-soft">{en ? `${x.good} of ${x.total} good` : `${x.total} में से ${x.good} सही`}</span>
+                      <span className="text-ink-soft">
+                        {en ? `${x.total} done · ${x.good >= x.total ? "all well" : `${x.total - x.good} need a correction`}` : `${x.total} पूरे · ${x.good >= x.total ? "सब ठीक" : `${x.total - x.good} में सुधार चाहिए`}`}
+                      </span>
                     </div>
                     <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[rgba(31,51,80,.08)]">
                       <div className={`h-full rounded-full ${x.good >= x.total ? "bg-[#4a9d6a]" : "bg-[#f4a23a]"}`} style={{ width: `${(x.good / Math.max(1, x.total)) * 100}%` }} />

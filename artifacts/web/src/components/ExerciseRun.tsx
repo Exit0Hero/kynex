@@ -1,5 +1,5 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
-import { getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
+import { getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
@@ -11,12 +11,11 @@ import { buzz, useLevel } from "../lib/use-level.ts";
 import { SideBlur } from "./next/SideBlur.tsx";
 import { ExerciseDemo } from "./demo/ExerciseDemo.tsx";
 import { hasVideo, videoSrc } from "../lib/exercise-videos.ts";
-import { markTalking } from "../lib/media.ts";
 import { NIco } from "./next/NIco.tsx";
 import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
-import { exercisePicture } from "../lib/pictures.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
+import { halvesOf, repTally } from "../lib/halves.ts";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
@@ -132,15 +131,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
   const [seen, setSeen] = useState(true);
   const [everPlaced, setEverPlaced] = useState(false);
-  // The 3D guide (approved 5 Dec): one rep full screen first ("intro"), then a small window in a corner
-  // like a video call ("pip"); tapping it shows one rep full screen again ("big"). Counting runs only in "pip".
-  // 11 Dec 2026 (next look, version 3.2): the exercise no longer opens with one rep full screen. The guide starts
-  // as the small picture in the corner ("pip"); tapping it still shows one rep full screen ("big").
-  const [guide, setGuide] = useState<"intro" | "pip" | "big">("pip");
-  const guideRef = useRef(guide);
-  guideRef.current = guide;
-  const [introKey, setIntroKey] = useState(0);
-  const oneRepMs = Math.min(8000, Math.max(3000, (getDemo(def.id)?.seconds ?? 5) * 1000));
+  // The tutorial and the camera are both always on screen, as on a video call (project head, 17 Dec 2026): one is
+  // large and the other small; tapping the small one swaps them. Counting never depends on which is large.
+  const [stage, setStage] = useState<"cam" | "tut">("cam");
+  // A rep with a form note is still counted. Every counted rep is logged here, so the screen can say how many of the
+  // reps done need a correction ("2 need a correction"), and a turn each way is one rep.
+  const repLog = useRef<{ side: Side | null; full: boolean; faults: string[] }[]>([]);
 
   const live = useRef({ phase, round, set, lang, voiceOn });
   live.current = { phase, round, set, lang, voiceOn };
@@ -162,7 +158,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const finished = useRef(false);
   const endedWell = useRef(false);
   // Going wrong: only the part of the body at fault turns reddish, with a small card. Counting carries on.
-  const [wrong, setWrong] = useState<{ rule: FaultRule; joints: number[]; picture: string | null; at: number } | null>(null);
+  const [wrong, setWrong] = useState<{ rule: FaultRule; joints: number[]; picture: string | null; at: number; counted?: boolean } | null>(null);
   const wrongRef = useRef(wrong);
   wrongRef.current = wrong;
   useEffect(() => {
@@ -392,11 +388,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     const lastSet = s >= item.sets;
     const nr = lastSet ? r + 1 : r;
     const ns = lastSet ? 1 : s + 1;
-    if (lastSet) {
-      newTracker(rounds[nr]);
-      // A new side: show one rep of the guide again before counting.
-      setIntroKey((k) => k + 1);
-    }
+    if (lastSet) newTracker(rounds[nr]);
     else if (tracker.current) setStart.current = countOf(def, tracker.current.snapshot());
     windows.current.push({ set: globalSet(nr, ns), side: rounds[nr] ?? null, start: performance.now(), end: 0 });
     setRound(nr);
@@ -408,14 +400,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     say(lastSet ? W(`Now the ${SIDE_WORD[rounds[nr]!].en}. Begin.`, `अब ${SIDE_LABEL[rounds[nr]!].hi}। शुरू कीजिए।`) : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
-
-  // The intro (and a re-watch) shows one rep, then the guide shrinks back into its corner. An exercise with its own
-  // video (the ten starters, 15 Dec 2026) plays the whole video instead and shrinks back when it ends.
-  useEffect(() => {
-    if (guide === "pip" || hasVideo(def.id)) return;
-    const id = setTimeout(() => setGuide("pip"), oneRepMs);
-    return () => clearTimeout(id);
-  }, [guide, introKey, oneRepMs, def.id]);
 
   // Rest countdown. It must depend only on the phase and the seconds left: the camera redraws this screen several
   // times a second, and anything else in the list restarted the one-second timer before it could fire, so the
@@ -453,7 +437,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         track.current.add(frame);
         recorder.current.mark(frame.image);
         const tr = tracker.current;
-        const counting = !!tr && live.current.phase === "live" && levelOkRef.current && guideRef.current === "pip" && !pausedRef.current;
+        const counting = !!tr && live.current.phase === "live" && levelOkRef.current && !pausedRef.current;
         if (counting !== diagCounting.current) {
           diagCounting.current = counting;
           diagEvent("counting", counting);
@@ -496,6 +480,22 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             const sound = VoiceCoach.soundFor(e);
             if (sound && !(sound === "rep" && live.current.voiceOn)) playSound(sound);
             if (e.type === "rep" && e.rep.full && e.rep.side) sideDone.current[e.rep.side]++;
+            // A rep with a form note still counts (project head, 17 Dec 2026): it is added to "need a correction", and
+            // its card says "Counted." (the card is made here if the slip was only seen at the end of the rep).
+            if (e.type === "rep") repLog.current.push({ side: e.rep.side, full: e.rep.full, faults: e.rep.faults });
+            if (e.type === "rep" && e.rep.faults.length) {
+              const rule = def.faults.find((f) => f.id === e.rep.faults[0]);
+              const shown = wrongRef.current;
+              if (shown && e.rep.faults.includes(shown.rule.id)) {
+                const next = { ...shown, counted: true };
+                wrongRef.current = next;
+                setWrong(next);
+              } else if (rule) {
+                const next = { rule, joints: [], picture: null, at: now, counted: true };
+                wrongRef.current = next;
+                setWrong(next);
+              }
+            }
             if (e.type === "hold-complete" && e.hold.side) sideDone.current[e.hold.side]++;
             // D-FB-1 (experimental): no form replay or form cue while the person is out of place.
             if (e.type === "fault" && coach.current instanceof RoutedCoach && coach.current.heldForFraming) {
@@ -528,11 +528,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 (e.cue === HOLD_CUE
                   ? L === "en" ? "hold the top a little longer" : "ऊपर थोड़ा और रुकिए"
                   : L === "en" ? "go a little further" : "थोड़ा और आगे जाइए");
-              text = L === "en" ? `Not complete: ${reason}. Do that one again.` : `पूरा नहीं: ${reason}। फिर से कीजिए।`;
+              // Under half of the range is ignored with no message; from half to the counting line, a gentle nudge (17 Dec 2026).
+              text = L === "en" ? reason.charAt(0).toUpperCase() + reason.slice(1) : reason;
             } else if (e.type === "rep" && e.rep.faults.length) {
               text = def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] ?? null;
-            } else if (e.type === "hold-broken") {
-              text = L === "en" ? "Out of position: the timer starts again." : "पोज़िशन टूटी: टाइमर फिर से शुरू।";
             }
             // The card already says it: no second copy under the count.
             if (text && text !== wrongRef.current?.rule.cue[L] && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
@@ -719,7 +718,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       : light === "backlit"
         ? lang === "en" ? "Too bright behind you. Turn a little." : "पीछे से तेज़ रोशनी है। थोड़ा मुड़ जाइए।"
         : null;
-  const picture = exercisePicture(def.id, "");
   const setLabel = [
     def.name[lang],
     side ? SIDE_LABEL[side][lang] : null,
@@ -727,15 +725,57 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   ]
     .filter(Boolean)
     .join(" · ");
+  // A left-and-right exercise (neck rotation...): a turn one way is half a rep. The circle has two halves; the number goes
+  // up when both are done (project head, 17 Dec 2026).
+  const isAlt = def.laterality === "alternating" && def.kind === "reps";
+  const halves = isAlt && s ? halvesOf(s.reps.fullLeft, s.reps.fullRight) : null;
+  const need = repTally(repLog.current, isAlt).flawed;
+  const [flash, setFlash] = useState(false);
+  const lastCount = useRef(0);
+  useEffect(() => {
+    if (isAlt && count > lastCount.current) {
+      lastCount.current = count;
+      setFlash(true);
+      const id = setTimeout(() => setFlash(false), 900);
+      return () => clearTimeout(id);
+    }
+    lastCount.current = count;
+  }, [count, isAlt]);
+  const shownHalves = flash ? { left: true, right: true, next: null } : halves;
+  const prompt = halves?.next && !flash ? halfPrompt(def.id, halves.next, lang) : null;
+  const camBig = stage === "cam";
+  const swapStage = () => setStage((v) => (v === "cam" ? "tut" : "cam"));
 
   return (
     <main data-engine={engine.choice} className="fixed inset-0 z-20 flex flex-col bg-black text-white">
       {/* The whole camera picture, never zoomed or trimmed, with a soft copy of itself around it.
-          One bar on top; fog on the edges (amber while lining up, green when ready). */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        {running && <SideBlur video={camera.videoRef} mirror={facing === "user"} />}
-        <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
-        <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
+          One bar on top; fog on the edges (amber while lining up, green when ready).
+          The camera and the tutorial are two panels that are always on screen: tapping the small one swaps them. */}
+      <div className={`nx-stage relative min-h-0 flex-1 overflow-hidden ${camBig ? "cam-big" : "tut-big"} ${phase === "rest" ? "resting" : ""}`}>
+        <div
+          className={`nx-lay lay-cam ${camBig ? "big" : "sml"}`}
+          onClick={camBig ? undefined : swapStage}
+          role={camBig ? undefined : "button"}
+          tabIndex={camBig ? undefined : 0}
+          onKeyDown={camBig ? undefined : (e) => (e.key === "Enter" || e.key === " ") && swapStage()}
+          aria-label={camBig ? undefined : lang === "en" ? "Show my camera large" : "मेरा कैमरा बड़ा करें"}
+        >
+          {running && <SideBlur video={camera.videoRef} mirror={facing === "user"} />}
+          <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
+          <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
+          {!camBig && <span className="nx-swapmark" aria-hidden>⤢<em className="nx-swaplbl">{lang === "en" ? "Swap" : "बदलें"}</em></span>}
+        </div>
+        <div
+          className={`nx-lay lay-tut ${camBig ? "sml" : "big"}`}
+          onClick={camBig ? swapStage : undefined}
+          role={camBig ? "button" : undefined}
+          tabIndex={camBig ? 0 : undefined}
+          onKeyDown={camBig ? (e) => (e.key === "Enter" || e.key === " ") && swapStage() : undefined}
+          aria-label={camBig ? (lang === "en" ? "Watch the exercise large" : "एक्सरसाइज़ बड़ी करके देखें") : undefined}
+        >
+          <Tutorial exerciseId={def.id} lang={lang} />
+          {camBig && <span className="nx-swapmark" aria-hidden>⤢<em className="nx-swaplbl">{lang === "en" ? "Swap" : "बदलें"}</em></span>}
+        </div>
         {running && phase === "live" && <div className={`nx-fog ${ready && !level.moved ? "beat" : "wait"}`} aria-hidden />}
         <div className={`nx-sbar ${barOk ? "ok" : ""}`}>
           <button type="button" className="nx-cbtn stop" onClick={() => void finish("stopped")} aria-label={lang === "en" ? "Stop" : "रोकें"}>
@@ -761,14 +801,21 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ) : justReady && count === 0 ? (
           <p className="nx-shint" role="status">
             {lang === "en" ? "Perfect. Stay there." : "बहुत बढ़िया। वहीं रहिए।"}
+            {isAlt && <span className="mt-1 block text-[18px] font-semibold">{halfRule(def.id, lang)}</span>}
           </p>
         ) : (
           running &&
           phase === "live" && (
             <>
               <div key={count} className={`nx-cnt ${count > 0 ? "sw" : ""}`} aria-live="polite" role={def.kind === "reps" ? undefined : "timer"}>
+                {isAlt && shownHalves && (
+                  <svg className="nx-ring2" viewBox="0 0 92 92" aria-hidden>
+                    <path className={shownHalves.left ? "on" : ""} d="M46 7A39 39 0 0 0 46 85" />
+                    <path className={shownHalves.right ? "on" : ""} d="M46 7A39 39 0 0 1 46 85" />
+                  </svg>
+                )}
                 {def.kind === "reps" ? (
-                  `${count}/${perSet}`
+                  <span>{`${count}/${perSet}`}</span>
                 ) : (
                   <span>
                     {holdLeft}
@@ -785,13 +832,28 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                       .join("   ")}
                   </span>
                 )}
+                {need > 0 && (
+                  <span className="nx-need mt-0.5 block">
+                    {lang === "en" ? (need === 1 ? "1 needs a correction" : `${need} need a correction`) : `${need} रेप में सुधार चाहिए`}
+                  </span>
+                )}
+                {isAlt && shownHalves && (
+                  <span className="nx-halves mt-1.5">
+                    {(["left", "right"] as const).map((sd) => (
+                      <i key={sd} className={shownHalves[sd] ? "done" : shownHalves.next === sd ? "now" : ""}>
+                        {shownHalves[sd] && <NIco name="check" />}
+                        {sd === "left" ? (lang === "en" ? "Left" : "लेफ़्ट") : lang === "en" ? "Right" : "राइट"}
+                      </i>
+                    ))}
+                  </span>
+                )}
                 {!seen && <span className="mt-0.5 block text-[#ffb983]">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</span>}
                 {placed && s?.status === "calibrating" && <span className="mt-0.5 block">{lang === "en" ? "Hold still…" : "हिलिए मत…"}</span>}
               </p>
-              {/* One short correction at a time, just below the count. */}
-              {showTip && (
-                <p role="status" className="nx-pop">
-                  {showTip}
+              {/* Half a rep done: what to do next. Otherwise one short correction at a time, just below the count. */}
+              {(prompt || showTip) && (
+                <p role="status" className={`nx-pop ${isAlt ? "low" : ""}`}>
+                  {prompt ?? showTip}
                 </p>
               )}
             </>
@@ -800,7 +862,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         {level.moved && phase === "live" && <PhoneMoved lang={lang} />}
         {camera.status === "loading" && <p className="absolute inset-0 grid place-items-center text-white/80">{lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</p>}
         {camera.error && (
-          <div className="absolute inset-0 grid place-items-center p-6 text-center">
+          <div className="absolute inset-0 z-[7] grid place-items-center p-6 text-center">
             <div>
               <p className="font-medium">{camera.error}</p>
               {onManual && (
@@ -822,7 +884,6 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             <span>{restLeft}</span>
           </button>
         )}
-        {/* The small reminder, bottom right: the exercise's picture where there is one, otherwise the moving guide. Tap for one rep full screen. */}
         {/* Kynex is on the camera screen once the patient is in place and during rest, never while lining up. */}
         {running && (ready || phase === "rest") && (
           <KynexAI
@@ -836,147 +897,69 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             {lang === "en" ? "Paused · tap to carry on" : "रुका हुआ · आगे बढ़ने के लिए टैप करें"}
           </button>
         )}
-        {phase === "live" && guide === "pip" && picture.photo && !wrong && (
-          <button type="button" className="nx-guide" onClick={() => setGuide("big")} aria-label={lang === "en" ? "Watch the exercise" : "एक्सरसाइज़ देखें"}>
-            <img src={picture.src} alt="" />
-          </button>
-        )}
         {wrong && phase === "live" && (
           <div className="nx-wrong" role="alert">
             {wrong.picture && <img src={wrong.picture} alt="" />}
             <p>
               <b>{wrong.rule.message[lang]}</b>
-              <small>{wrong.rule.cue[lang]}</small>
+              <small>{wrong.counted ? (lang === "en" ? "Counted. " : "गिना गया। ") : ""}{wrong.rule.cue[lang]}</small>
             </p>
             <button type="button" onClick={() => setWrong(null)} aria-label={lang === "en" ? "Close" : "बंद करें"}>
               <NIco name="close" />
             </button>
           </div>
         )}
-        {(guide !== "pip" || (!picture.photo && phase === "live" && !wrong)) && <GuideWindow exerciseId={def.id} lang={lang} mode={guide} onOpen={() => setGuide("big")} onClose={() => setGuide("pip")} side={side} />}
       </div>
     </main>
   );
 }
 
-/** The exercise's own video, full screen with its voice, in the app's language; counting waits until it ends. */
-function GuideVideo({ exerciseId, lang, onEnded }: { exerciseId: string; lang: Lang; onEnded: () => void }) {
+/** What to do after one half of a rep: "Now turn slowly to your right". */
+function halfPrompt(id: string, next: Side, lang: Lang): string {
+  const word = next === "left" ? (lang === "en" ? "left" : "लेफ़्ट") : lang === "en" ? "right" : "राइट";
+  if (id === "neck-rotation") return lang === "en" ? `Now turn slowly to your ${word}` : `अब धीरे-धीरे ${word} की तरफ़ मुड़िए`;
+  if (id === "neck-side-bend") return lang === "en" ? `Now tilt slowly to your ${word}` : `अब धीरे-धीरे ${word} की तरफ़ झुकिए`;
+  return lang === "en" ? `Now the ${word} side` : `अब ${word} साइड कीजिए`;
+}
+
+/** Said once, up front, for a left-and-right exercise: what one rep is. */
+function halfRule(id: string, lang: Lang): string {
+  if (id === "neck-rotation") return lang === "en" ? "One rep = look left, then look right" : "एक रेप = पहले लेफ़्ट देखिए, फिर राइट";
+  if (id === "neck-side-bend") return lang === "en" ? "One rep = tilt left, then tilt right" : "एक रेप = पहले लेफ़्ट झुकिए, फिर राइट";
+  return lang === "en" ? "One rep = left side, then right side" : "एक रेप = पहले लेफ़्ट साइड, फिर राइट साइड";
+}
+
+/**
+ * The "how to do it" panel, always playing and silent (the count and the coach are heard instead): the exercise's own
+ * video where there is one, otherwise the moving guide. Both panels stay in the page when they swap, so the video never
+ * restarts and the swap is only a change of size.
+ */
+function Tutorial({ exerciseId, lang }: { exerciseId: string; lang: Lang }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    // Opened by a tap, so phones allow sound; if one still refuses, play without it.
-    v.play().catch(() => {
-      v.muted = true;
-      v.play().catch(() => {});
-    });
-    return () => markTalking(v, false);
+    v.muted = true;
+    void v.play().catch(() => {});
   }, [exerciseId, lang]);
-  const mark = () => {
-    const v = ref.current;
-    if (v) markTalking(v, !v.paused && !v.muted && !v.ended);
-  };
+  if (!hasVideo(exerciseId)) return <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact dark className="h-full !rounded-none" />;
   return (
-    <video
-      ref={ref}
-      key={`${exerciseId}-${lang}`}
-      src={videoSrc(exerciseId, lang)}
-      poster={`/art/ex/${exerciseId}.jpg`}
-      className="min-h-0 w-full flex-1 bg-black object-contain"
-      controls
-      playsInline
-      aria-label={lang === "en" ? "How to do it" : "कैसे करें"}
-      onPlay={mark}
-      onPause={mark}
-      onVolumeChange={mark}
-      onEnded={() => {
-        mark();
-        onEnded();
-      }}
-    />
-  );
-}
-
-type Corner = "tl" | "tr" | "bl" | "br";
-const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-24", tr: "right-3 top-24", bl: "left-3 bottom-4", br: "right-3 bottom-4" };
-
-/**
- * The 3D guide over the camera picture. "intro" / "big": full screen, one rep with a label.
- * "pip": a small window like the other person in a FaceTime call; drag it to any corner (it snaps),
- * tap it to watch one rep full screen again.
- */
-function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; onClose: () => void; side?: Side }) {
-  // The Kynex button has the bottom right corner now, so the guide starts bottom left.
-  const [corner, setCorner] = useState<Corner>("bl");
-  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const box = useRef<HTMLDivElement | null>(null);
-  const small = mode === "pip";
-  const sideWord = side ? (side === "left" ? (lang === "en" ? " · left side" : " · लेफ़्ट") : lang === "en" ? " · right side" : " · राइट") : "";
-  return (
-    <div
-      ref={box}
-      className={
-        small
-          ? `absolute z-30 aspect-[3/4] w-[27%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
-          : "absolute inset-0 z-30 flex flex-col bg-brand-900"
-      }
-      style={small && drag ? { left: drag.x, top: drag.y } : undefined}
-      role={small ? "button" : undefined}
-      aria-label={small ? (lang === "en" ? "Watch the exercise again" : "एक्सरसाइज़ फिर से देखें") : undefined}
-      onPointerDown={(e) => {
-        if (!small) return;
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        start.current = { x: e.clientX, y: e.clientY, moved: false };
-      }}
-      onPointerMove={(e) => {
-        const st = start.current;
-        const el = box.current;
-        const parent = el?.parentElement;
-        if (!small || !st || !el || !parent) return;
-        if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 8) return;
-        st.moved = true;
-        const p = parent.getBoundingClientRect();
-        setDrag({ x: e.clientX - p.left - el.offsetWidth / 2, y: e.clientY - p.top - el.offsetHeight / 2 });
-      }}
-      onPointerUp={(e) => {
-        const st = start.current;
-        start.current = null;
-        if (!small || !st) return;
-        if (!st.moved) return onOpen();
-        const p = box.current?.parentElement?.getBoundingClientRect();
-        if (p) setCorner(`${e.clientY - p.top < p.height / 2 ? "t" : "b"}${e.clientX - p.left < p.width / 2 ? "l" : "r"}` as Corner);
-        setDrag(null);
-      }}
-    >
-      {!small && (
-        <p className="px-4 pb-1 pt-4 text-sm font-semibold text-[#FFB15C]">
-          {hasVideo(exerciseId)
-            ? lang === "en"
-              ? "How to do it"
-              : "कैसे करें"
-            : mode === "intro"
-              ? lang === "en"
-                ? "Watch first · one rep"
-                : "पहले देखिए · एक बार"
-              : lang === "en"
-                ? "How to do it · one rep"
-                : "कैसे करें · एक बार"}
-          {sideWord}
-        </p>
-      )}
-      {!small && hasVideo(exerciseId) ? (
-        <GuideVideo exerciseId={exerciseId} lang={lang} onEnded={onClose} />
-      ) : (
-        <ExerciseDemo exerciseId={exerciseId} lang={lang} fill compact={small} dark className={small ? "h-full !rounded-none" : "min-h-0 flex-1 !rounded-none"} />
-      )}
-      {small && <span aria-hidden className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-xs text-white">⤢</span>}
-      {!small && (
-        <button type="button" onClick={onClose} className="absolute right-3 top-3 flex min-h-11 items-center gap-2 rounded-full bg-black/60 px-4 text-sm font-semibold text-white">
-          {lang === "en" ? "Counting paused · Back to me" : "गिनती रुकी है · वापस मुझ पर"}
-        </button>
-      )}
-    </div>
+    <>
+      <img src={`/art/ex/${exerciseId}.jpg`} alt="" aria-hidden className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-2xl" />
+      <video
+        ref={ref}
+        key={`${exerciseId}-${lang}`}
+        src={videoSrc(exerciseId, lang)}
+        poster={`/art/ex/${exerciseId}.jpg`}
+        className="relative size-full object-contain"
+        muted
+        loop
+        autoPlay
+        playsInline
+        preload="auto"
+        aria-label={lang === "en" ? "How to do it" : "कैसे करें"}
+      />
+    </>
   );
 }
 
