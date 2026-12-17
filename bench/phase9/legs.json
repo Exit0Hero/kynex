@@ -1,0 +1,38 @@
+{
+  "clean": {
+    "current": {
+      "cycles": 90,
+      "correct": 90,
+      "silent": 0,
+      "wrongOrExtra": 0,
+      "controls": 72,
+      "falseLabels": 0
+    },
+    "baseline": {
+      "cycles": 90,
+      "correct": 0,
+      "silent": 90,
+      "wrongOrExtra": 0,
+      "controls": 72,
+      "falseLabels": 0
+    }
+  },
+  "perturbed": {
+    "current": {
+      "cycles": 90,
+      "correct": 90,
+      "silent": 0,
+      "wrongOrExtra": 0,
+      "controls": 72,
+      "falseLabels": 0
+    },
+    "baseline": {
+      "cycles": 90,
+      "correct": 0,
+      "silent": 90,
+      "wrongOrExtra": 0,
+      "controls": 72,
+      "falseLabels": 0
+    }
+  }
+}
