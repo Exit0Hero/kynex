@@ -24,7 +24,7 @@ import { MoveWatch } from "../lib/level.ts";
 import { buzz, useLevel } from "../lib/use-level.ts";
 import { placementFor, placementLines } from "../lib/placement.ts";
 import { assessQuality, greyOf, qualityAdvice, QUALITY_H, QUALITY_W, type QualityReport } from "../lib/image-quality.ts";
-import { lossCause, TrackingGuide } from "../lib/guidance.ts";
+import { currentLossLine, lossCause, TrackingGuide } from "../lib/guidance.ts";
 import { bodyBox, FitChooser, type Fit } from "../lib/fit.ts";
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
 import { withFinalCount } from "../lib/closing-line.ts";
@@ -573,8 +573,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // FIX-02: picture quality once a second from a 160 x 120 grey copy (advice only).
       if (now - qualityAt.current > 1000 && video.videoWidth) {
         qualityAt.current = now;
-        const q = qualityOf(video, (qualityCanvas.current ??= document.createElement("canvas")));
-        if (q) {
+        let q: QualityReport | null = null;
+        try { q = qualityOf(video, (qualityCanvas.current ??= document.createElement("canvas"))); }
+        catch { /* An unavailable canvas must not interrupt pose delivery. */ }
+        if (q || qualityRef.current) {
           qualityRef.current = q;
           setQuality(q);
         }
@@ -791,12 +793,13 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         const sn = snapshotForFrame as (TrackerSnapshot & { framing?: FramingIssue | null }) | null;
         const ok = !!frame && !!sn && sn.placed && sn.status !== "not-visible";
         const cause = ok ? null : lossCause({ framesArriving: true, person: !!frame, dark: !!qualityRef.current?.dark, outOfFrame: !!frame && !!sn && !sn.placed, lowConfidence: !!frame && sn?.status === "not-visible" });
-        const u = guideCtl.current.update({ ok, cause, edges: (sn?.framing?.edges ?? []) as ("top" | "bottom" | "left" | "right")[] }, now);
+        const edges = (sn?.framing?.edges ?? []) as ("top" | "bottom" | "left" | "right")[];
+        const u = guideCtl.current.update({ ok, cause, edges }, now);
         if (u.say) {
           sayInSet(u.say, now, true);
           diagEvent("guidance", { state: u.state, cause: u.cause, text: u.say.en });
         }
-        const showLine = u.state === "persistent" && u.cause ? u.say ?? lossLineRef.current : null;
+        const showLine = routed ? currentLossLine(u.state, u.cause, edges, lossLineRef.current) : u.state === "persistent" && u.cause ? u.say ?? lossLineRef.current : null;
         if (showLine !== lossLineRef.current) {
           lossLineRef.current = showLine;
           setLossLine(showLine);
