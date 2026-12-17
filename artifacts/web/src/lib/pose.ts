@@ -133,7 +133,8 @@ export function useCamera(
         // Fix 2.5 (experimental): the model runs in a worker where the device allows it; otherwise on this thread.
         const experimental = engine?.choice === "experimental";
         const numPoses = experimental ? 2 : 1;
-        const subject = experimental ? new SubjectContinuity() : null;
+        // The person lock keeps the patient when someone walks past behind them, and finds them again after they leave and come back.
+        const subject = experimental ? new SubjectContinuity({ multiple: "continuity" }) : null;
         const integrity = experimental ? new PoseIntegrity() : null;
         let worker: PoseWorker | null = experimental && engine?.workerInference ? await poseWorker() : null;
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
@@ -169,13 +170,15 @@ export function useCamera(
         let previousDisplay: Stamp | null = null;
         let previousMeasurement: Stamp | null = null;
         let lastSubjectState: string | null = null;
+        let pendingReacquired = false; // mark the next delivered frame: the tracker then needs a fresh placement
         const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
           if (!subject) {
             const first = candidates[0];
             return first && first.image.length && first.world.length ? first : null;
           }
           const selected = subject.select(candidates);
-          const state = selected ? "accepted" : candidates.length > 1 ? "ambiguous" : candidates.length === 0 ? "missing" : "withheld";
+          if (selected && subject.needsReadiness) pendingReacquired = true; // re-acquired, or recovered after a gap of a second or more
+          const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           lastSubjectState = state;
           return selected;
@@ -192,11 +195,12 @@ export function useCamera(
           const smoothed = checked ? smoother.current.apply(checked) : null;
           // Display only: do not blend coordinates from before a dropout or geometry change.
           if (experimental) {
-            if (!raw || resetDisplay(previousDisplay, raw)) displaySmoother.current?.reset();
+            if (!raw || pendingReacquired || resetDisplay(previousDisplay, raw)) displaySmoother.current?.reset();
             previousDisplay = raw ? { t: raw.t, aspect: raw.aspect } : null;
           }
           const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
           const t1 = performance.now();
+          if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
           onFrameRef.current(smoothed, display, checked); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({

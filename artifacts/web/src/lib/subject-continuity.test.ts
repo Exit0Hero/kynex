@@ -45,3 +45,25 @@ test("long gap must reacquire without immediately counting",()=>{
   assert.equal(g.select([frame(1133)]),null);
   const a=frame(1166);assert.equal(g.select([a]),a);
 });
+
+test("strict multi-person recovery expires from last accepted frame",()=>{
+  const g=new SubjectContinuity({multiple:"continuity",strictRecovery:true});
+  g.select([frame(0)]);
+  for(const t of [2100,2133,2166,2200]) assert.equal(g.select([frame(t),frame(t,.35)]),null);
+});
+test("strict reacquisition cannot bridge a missing frame",()=>{
+  const g=new SubjectContinuity({multiple:"continuity",strictRecovery:true});
+  g.select([frame(0)]);
+  assert.equal(g.select([frame(1000,.35)]),null);
+  assert.equal(g.select([frame(1500,.35)]),null);
+  g.select([]);
+  assert.equal(g.select([frame(2000,.35)]),null);
+  assert.equal(g.select([frame(2500,.35)]),null);
+  const a=frame(3000,.35);assert.equal(g.select([a]),a);assert.equal(g.needsReadiness,true);
+});
+test("strict mode keeps clearly separated continuous subject and rejects overlap",()=>{
+ const g=new SubjectContinuity({multiple:"continuity",strictRecovery:true});
+ const a=frame(0);assert.equal(g.select([a]),a);
+ const b=frame(33);assert.equal(g.select([frame(33,.35),b]),b);
+ assert.equal(g.select([frame(66,.02),frame(66)]),null);
+});

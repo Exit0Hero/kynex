@@ -539,6 +539,14 @@ export class ExerciseTracker {
     this.frames++;
     this.ensureMachines(f);
 
+    // Person re-acquisition (13 Dec, from the external developer's work): identity is not established by re-acquisition, so
+    // counting pauses and needs a fresh readiness confirmation: the existing re-placement (start position for
+    // REPLACE_IN_MS, then the rest zone). Reps and holds already recorded are kept.
+    if (f.reacquired) {
+      if (this.opts.placement && this.placed) this.pausePlacement(events, null);
+      else for (const m of this.machines) m.rearm = true;
+    }
+
     // Placement gate: whole body in the box, in the starting position.
     if (this.opts.placement && !this.stepPlacement(f, events)) {
       this.status = "placing";
@@ -707,6 +715,12 @@ export class ExerciseTracker {
     this.outSince ??= f.t;
     if (f.t - this.outSince < PLACE_OUT_MS) return true;
     // Out of the box: pause, and drop the rep or hold that was under way.
+    this.pausePlacement(events, issue);
+    return false;
+  }
+
+  /** Pause counting (out of place, or a person re-acquired): drop the rep or hold under way and wait for a fresh placement. */
+  private pausePlacement(events: TrackerEvent[], issue: FramingIssue | null): void {
     this.placed = false;
     this.placeSince = null;
     this.issueSince = null;
@@ -729,7 +743,6 @@ export class ExerciseTracker {
       }
     }
     events.push({ type: "placement", ok: false, issue });
-    return false;
   }
 
   private updateSecondary(m: SideMachine, f: PoseFrame, side: Side): void {
