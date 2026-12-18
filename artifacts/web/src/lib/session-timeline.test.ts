@@ -83,3 +83,12 @@ test('one storage write per transition and immutable end timestamp',()=>{
   assert.equal(rec.data.clocks.length,0);
   assert.equal(rec.data.spans.length,100);
 });
+test("onset before counting is disclosed, not silently shifted or double counted",()=>{
+ const {t}=fixture();
+ t.clocks[0]!.origin=base+8500;
+ const lines=reportLines(report,t).map(l=>l.text).join("\n");
+ assert.match(lines,/overlaps Setup/);
+ assert.match(lines,/Export device time/);
+ assert.match(lines,/Confidence: unassessed/);
+ assert.match(lines,/10:00:09.500-10:00:10.500 UTC/);
+});

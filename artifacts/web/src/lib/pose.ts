@@ -109,6 +109,7 @@ export type CameraStatus = "idle" | "loading" | "running" | "error";
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 /** Phase 7: per-frame timing handed to onFrame (optional 4th argument; existing callers ignore it). */
 export interface FrameTiming {
+  presented?: number | null;
   /** Inference start (performance clock). */
   t0: number;
   inferMs: number;
@@ -361,7 +362,7 @@ export function useCamera(
           const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : experimental ? checked : null;
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
-          const timing: FrameTiming = { t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
+          const timing: FrameTiming = { presented: meta.presented, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
           if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
           onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {

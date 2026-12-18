@@ -9,7 +9,7 @@ import { squatView } from "../lib/squat-view.ts";
 import { FloorPattern } from "../lib/floor-pattern.ts";
 import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
-import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
+import { diagOn, diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, overlayFresh, overlaySourceTime } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
@@ -35,7 +35,7 @@ import { buzz, useLevel } from "../lib/use-level.ts";
 import { placementFor, placementLines } from "../lib/placement.ts";
 import { assessQuality, greyOf, qualityAdvice, QUALITY_H, QUALITY_W, type QualityReport } from "../lib/image-quality.ts";
 import { currentLossLine, lossCause, TrackingGuide } from "../lib/guidance.ts";
-import { bodyBox, FitChooser, type Fit } from "../lib/fit.ts";
+
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
 import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
@@ -157,7 +157,7 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -294,11 +294,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // FIX-08: tracking-loss episodes (one controller for all "can't see you" guidance).
   const guideCtl = useRef(new TrackingGuide({ briefMs: 6000, repeatAfterMs: 30000 }));
   const [lossLine, setLossLine] = useState<{ en: string; hi: string } | null>(null);
-  // FIX-06: full screen when the body fits, otherwise the whole picture.
-  const fitChooser = useRef(new FitChooser());
-  const [fit, setFit] = useState<Fit>("contain");
-  const fitAt = useRef(0);
-  const fitRef = useRef<Fit>("contain");
+  // Stable full sensor view. The canvas and video always use the same projection.
+  const fit = "contain";
+  const cadence = useRef({start:0, frames:0, available:0, last:0, skipped:0});
   const lossLineRef = useRef<{ en: string; hi: string } | null>(null);
   const lastWhy = useRef<string | null>(null);
   // Wrong view (e.g. side-on for a front-view squat): one stable hint instead of a silent amber edge (view-hint.ts).
@@ -917,31 +915,34 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
-      // FIX-06: fill the screen while the exercise's body points fit; the whole picture during set-up or when they do not.
-      if (now - fitAt.current > 500 && canvas.current) {
-        fitAt.current = now;
-        const placedNow = (snapshotTracker === tracker.current && snapshotForFrame ? snapshotForFrame.placed : false) ?? false;
-        const f = counting && placedNow && frame ? fitChooser.current.update(bodyBox(frame.image, focus), { w: video.videoWidth, h: video.videoHeight }, { w: canvas.current.clientWidth, h: canvas.current.clientHeight }, now) : fitChooser.current.update(null, { w: 1, h: 1 }, { w: 1, h: 1 }, now);
-        if (f !== fitRef.current) {
-          fitRef.current = f;
-          setFit(f);
-          diagEvent("fit", f);
-        }
-      }
       if (canvas.current) {
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         // FIX-05: no framing box; the edge glow shows the state.
         const drawAt = performance.now();
         const source = routed && timing ? overlaySourceTime(timing, drawAt) : now;
         const fresh = !routed || overlayFresh(source, drawAt);
-        if (routed && timing) {
-          const stats = overlayPerformance.current.sample(source, drawAt, timing.inferMs);
-          if (stats) setOverlayStats(stats);
-        }
+
         // Never let a lagging drawing follow the live preview for half a second.
         // Scoring above is intentionally untouched; only the preview is withheld.
         overlayLifetime.current.mark(source, fresh && !!frame);
-        drawPose(canvas.current, video, fresh ? display ?? frame : null, { mirror: facing === "user", focus, state, raw: fresh ? raw : null, observedOnly: routed, fit: fitRef.current, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
+        drawPose(canvas.current, video, fresh ? display ?? frame : null, { mirror: facing === "user", focus, state, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
+        if (diagOn && routed && timing) {
+          const end = performance.now();
+          const stats = overlayPerformance.current.sample(source, end, timing.inferMs);
+          const c = cadence.current;
+          if (!c.start) c.start = end;
+          c.frames++;
+          if (fresh && frame && raw) c.available++;
+          const presented = timing.presented;
+          if (presented && c.last) c.skipped += Math.max(0,presented-c.last-1);
+          c.last = presented ?? 0;
+          if (stats) {
+            setOverlayStats(stats);
+            diagEvent("preview-window",{...stats, fps:1000*c.frames/Math.max(1,end-c.start),
+              eligible:c.available, skippedPresented:c.skipped});
+            cadence.current={start:end, frames:0, available:0, last:c.last, skipped:0};
+          }
+        }
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
@@ -1099,6 +1100,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           ? "ready"
           : "none";
   const timelinePhase: Phase = paused ? "paused" : phase === "rest" ? "rest" : !running || prep || guide !== "pip" || startStage !== "counting" ? "setup" : !placed || !seen || !levelOk || moved ? "tracking-unavailable" : "exercise";
+  const interruption = timelinePhase !== "tracking-unavailable" ? null :
+    moved ? "Camera moved" : !levelOk ? "Camera tilt" : !seen ? "Pose unavailable" : "Position outside exercise framing";
+  const previousReason = useRef<string|null>(null);
+  useLayoutEffect(() => {
+    if (!finished.current && interruption && interruption !== previousReason.current)
+      onTimelineEvent?.(interruption);
+    previousReason.current = interruption;
+  }, [interruption,onTimelineEvent]);
   useLayoutEffect(() => { if (!finished.current) onTimelinePhase?.(timelinePhase); }, [timelinePhase,onTimelinePhase]);
   const roomLine = phase === "live" ? roomHint.current.shown(performance.now()) : null;
   const hint = moved ? null : lossLine ? lossLine[lang] : roomLine ? roomLine[lang] : startStage === "announcing" && placed ? START_TEXT.getReady[lang] : viewShow ? VIEW_HINT_TEXT[viewShow][lang] : everPlaced && !placed ? framingHint ?? (lang === "en" ? "Step back into view" : "वापस दिखने की जगह आइए") : null;
@@ -1111,8 +1120,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   return (
     <main data-engine={engine.choice} data-fit={fit} className="fixed inset-0 z-20 overflow-hidden bg-black text-white">
-      {/* FIX-06: the camera fills the screen when the body fits (cover), otherwise the whole picture (contain). */}
-      <video ref={camera.videoRef} className={`absolute inset-0 size-full ${fit === "cover" ? "object-cover" : "object-contain"} ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
+
+      <video ref={camera.videoRef} className={`absolute inset-0 size-full object-contain ${facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label="Camera preview" />
       <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
       <EdgeGlow state={glow} />
       {/* Compact header: name and set on the left, the one rep counter (or hold timer) in the middle. */}
@@ -1146,7 +1155,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
           <div className="w-[34%] text-right">
             {researchIntelligence && !researchOn && <span className="text-xs">Original fallback</span>}
-            {researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
+            {diagOn && researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
               <p>Camera intelligence</p>
               {overlayStats && <p data-testid="overlay-latency">Preview processing p95: {overlayStats.age} ms · inference: {overlayStats.inference} ms{overlayStats.stale > 0 ? ` · ${overlayStats.stale}/${overlayStats.samples} old frames withheld` : ""}</p>}
               {trackingEvidence && <p>{trackingEvidence.candidates} pose(s) · {trackingEvidence.accepted ? "selected" : "withheld"} · {trackingEvidence.reason}</p>}
@@ -1277,7 +1286,7 @@ const CORNER_CLS: Record<Corner, string> = { tl: "left-3 top-28", tr: "right-3 t
  * tap it to watch one rep full screen again.
  */
 function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerciseId: string; lang: Lang; mode: "intro" | "pip" | "big"; onOpen: () => void; onClose: () => void; side?: Side }) {
-  const [corner, setCorner] = useState<Corner>("tr");
+  const [corner, setCorner] = useState<Corner>("br");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
@@ -1288,7 +1297,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
       ref={box}
       className={
         small
-          ? `absolute z-30 aspect-[3/4] w-[min(22vw,24vh)] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[18%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
+          ? `absolute z-30 aspect-[3/4] w-[min(17vw,18vh)] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[14%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
           : "absolute inset-0 z-30 flex flex-col bg-brand-900"
       }
       style={small && drag ? { left: drag.x, top: drag.y } : undefined}

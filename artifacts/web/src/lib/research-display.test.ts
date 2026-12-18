@@ -8,3 +8,15 @@ test("guard rejection, changed coordinate and occlusion cannot be restored",()=>
 test("stale or missing primary, off-frame and missing joint withheld",()=>{const p=pose();assert.equal(researchDrawJoint(p,p,pose(2),25),null);assert.equal(researchDrawJoint(p,p,null,25),null);p.image[25]!.x=1.2;assert.equal(researchDrawJoint(p,p,p,25),null);assert.equal(researchDrawJoint(p,p,p,33),null);});
 test("low visibility can preserve an already drawable point but never recover a hidden smoother",()=>{const p=pose(1,.4),d=pose(1,.4);assert.equal(researchDrawJoint(d,p,p,25)?.nativeFallback,false);d.image[25]!.visibility=0;assert.equal(researchDrawJoint(d,p,p,25),null);});
 test("stale display point is not used; native fallback has same capture only",()=>{const p=pose(2),d=pose(1);assert.equal(researchDrawJoint(d,p,p,25)?.nativeFallback,true);});
+test("fast reach limits trailing only with strong matching evidence, without changing measurements",()=>{
+  for(const i of [0,7,8,11,12,13,14,15,16,23,24,25,26,27,28,31,32]){
+    const p=pose(),d=pose();
+    d.image[i]!.x=.2;
+    const shown=researchDrawJoint(d,p,p,i)!;
+    assert.ok(Math.abs(shown.point.x-([15,16,27,28].includes(i)?.4925:.4775))<1e-6);
+    assert.equal(p.image[i]!.x,.5);
+    assert.equal(d.image[i]!.x,.2);
+    p.image[i]!.visibility=.4;
+    assert.equal(researchDrawJoint(d,p,p,i)?.point.x,.2);
+  }
+});

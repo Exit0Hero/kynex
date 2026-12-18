@@ -155,7 +155,7 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
       .innerJoin(prescriptions, eq(prescriptions.id, prescriptionItems.prescriptionId))
       .where(and(eq(prescriptionItems.id, input.itemId), eq(prescriptions.patientId, req.user!.id)))
       .then((r) => r.map((x) => x.i));
-    if (!item) return void res.status(400).json({ error: "That exercise isn't in your plan any more." });
+    if (!item || item.exerciseId !== exercise.id) return void res.status(400).json({ error: "That exercise isn't in your plan any more." });
   }
   // Prescription integrity R1/R2/R5/R6/R10: record the target the counting engine actually used. The experimental engine
   // is only ever offered to test accounts, so a claim of it from anyone else is refused rather than recorded.
@@ -189,14 +189,25 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
     if (bytes.length !== input.track.frames * input.track.joints.length * 6) return void res.status(400).json({ error: "The movement data is incomplete." });
   }
 
-  const id = await db.transaction(async (tx) => {
-    // Sending the same exercise again (e.g. after a dropped connection) replaces the first copy.
+  // Serialise concurrent retries for the same session, including lost acknowledgements.
+  const attempt = req.get("Idempotency-Key");
+  if (attempt && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(attempt))
+    return void res.status(400).json({ error: "Invalid attempt identifier." });
+  const saved = await db.transaction(async (tx) => {
+    const [locked] = await tx.select({ status: sessions.status }).from(sessions)
+      .where(and(eq(sessions.id, s.id), eq(sessions.patientId, req.user!.id))).for("update");
+    if (locked?.status !== "in-progress") return null;
     if (input.itemId) {
-      await tx.delete(sessionExercises).where(and(eq(sessionExercises.sessionId, s.id), eq(sessionExercises.prescriptionItemId, input.itemId)));
+      const [prior] = await tx.select({ id: sessionExercises.id, exercise: sessionExercises.exerciseId })
+        .from(sessionExercises).where(and(eq(sessionExercises.sessionId, s.id),
+          eq(sessionExercises.prescriptionItemId, input.itemId)));
+      if (prior) return prior.exercise === exercise.id && (!attempt || prior.id === attempt)
+        ? { id: prior.id, created: false } : null;
     }
     const [row] = await tx
       .insert(sessionExercises)
       .values({
+        ...(attempt ? { id: attempt } : {}),
         sessionId: s.id,
         prescriptionItemId: item?.id ?? null,
         exerciseId: exercise.id,
@@ -222,14 +233,18 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
         // Phase 1.8: how it was captured (engine, build, tracking losses). Older app builds don't send it: stored as null.
         capture: input.capture ?? null,
       })
+      .onConflictDoNothing()
       .returning({ id: sessionExercises.id });
+    if (!row) return null;
     if (input.track) await tx.insert(motionTracks).values({ sessionExerciseId: row!.id, ...input.track });
-    return row!.id;
+    return { id: row.id, created: true };
   });
+  if (!saved) return void res.status(409).json({ error: "Session changed or another attempt was saved. Reopen your session." });
+  const { id } = saved;
   // Feedback goes to the activity feed so the clinic (and admin) see app problems quickly.
   const tags = input.feedbackTags ?? [];
   const note = input.feedbackNote?.trim();
-  if (tags.length || note) {
+  if (saved.created && (tags.length || note)) {
     const me = req.user!;
     await logActivity({
       user: me,
@@ -238,7 +253,7 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
       kind: tags.some((t) => t === "not-counted" || t === "not-seen" || t === "unclear") ? "feedback.app" : "feedback.exercise",
       summary: `${me.displayName} gave feedback on ${exercise.content.name.en}: ${[...tags.map((t) => FEEDBACK_WORDS[t]), ...(note ? [`"${note}"`] : [])].join(", ")}.`,
       detail: { sessionId: s.id, exercise: exercise.slug, tags, appProblem: tags.some((t) => t === "not-counted" || t === "not-seen" || t === "unclear") },
-    });
+    }).catch(() => console.warn("Exercise saved, feedback feed unavailable"));
   }
   res.json(SaveSessionExerciseResponse.parse({ id }));
 });
