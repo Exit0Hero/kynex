@@ -1131,6 +1131,85 @@ paths:
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/NotFound"}
         "503": {$ref: "#/components/responses/AiUnavailable"}
+  # ---------------------------------------------------------------- family access
+  /me/family:
+    get:
+      operationId: getMyFamily
+      summary: The real family members a patient has added and the cheers they have received.
+      tags: [family]
+      responses:
+        "200": {description: Kin, content: {application/json: {schema: {$ref: "#/components/schemas/GetMyFamilyResponse"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+    post:
+      operationId: addFamilyMember
+      summary: Add a real person to Kin. Access and every permission begin off.
+      tags: [family]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/CreateFamilyMemberBody"}}}}
+      responses:
+        "201": {description: Person added, content: {application/json: {schema: {$ref: "#/components/schemas/GetMyFamilyResponse"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "409": {$ref: "#/components/responses/Conflict"}
+  /me/family/{memberId}:
+    put:
+      operationId: updateFamilyMember
+      summary: Change a family member's number, access and individual sharing permissions.
+      tags: [family]
+      parameters: [{$ref: "#/components/parameters/FamilyMemberId"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/UpdateFamilyMemberBody"}}}}
+      responses:
+        "200": {description: Updated Kin, content: {application/json: {schema: {$ref: "#/components/schemas/GetMyFamilyResponse"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+  /me/family/cheers/{cheerId}/thank:
+    post:
+      operationId: thankFamilyCheer
+      summary: Thank a family member for a cheer.
+      tags: [family]
+      parameters: [{$ref: "#/components/parameters/FamilyCheerId"}]
+      responses:
+        "200": {description: Updated Kin, content: {application/json: {schema: {$ref: "#/components/schemas/GetMyFamilyResponse"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /family/following:
+    get:
+      operationId: getFollowing
+      summary: Recovery information the signed-in family member is explicitly allowed to see.
+      tags: [family]
+      responses:
+        "200": {description: Following, content: {application/json: {schema: {$ref: "#/components/schemas/GetFollowingResponse"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /family/following/{linkId}/ask:
+    post:
+      operationId: askToFollow
+      summary: Ask the patient to share recovery information.
+      tags: [family]
+      parameters: [{$ref: "#/components/parameters/FamilyLinkId"}]
+      responses:
+        "200": {description: Following, content: {application/json: {schema: {$ref: "#/components/schemas/GetFollowingResponse"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /family/following/{linkId}/cheer:
+    post:
+      operationId: sendFamilyCheer
+      summary: Send one of the approved short encouragements to the patient.
+      tags: [family]
+      parameters: [{$ref: "#/components/parameters/FamilyLinkId"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/SendCheerBody"}}}}
+      responses:
+        "200": {description: Following, content: {application/json: {schema: {$ref: "#/components/schemas/GetFollowingResponse"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
 components:
   parameters:
     ExerciseSlug:
@@ -1163,6 +1242,21 @@ components:
       schema: {type: string, format: uuid}
     ConversationId:
       name: conversationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FamilyMemberId:
+      name: memberId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FamilyCheerId:
+      name: cheerId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FamilyLinkId:
+      name: linkId
       in: path
       required: true
       schema: {type: string, format: uuid}
@@ -1252,7 +1346,7 @@ components:
           description: Postgres version, e.g. "16.4".
     Role:
       type: string
-      enum: [patient, clinician, admin]
+      enum: [patient, clinician, admin, family]
     Error:
       type: object
       additionalProperties: false
@@ -1609,6 +1703,141 @@ components:
           format: uuid
         name:
           type: string
+    FamilyRelation:
+      type: string
+      enum: [spouse, son, daughter, friend, other]
+    FamilyPermissions:
+      type: object
+      additionalProperties: false
+      required: [progress, reports, messages]
+      properties:
+        progress: {type: boolean}
+        reports: {type: boolean}
+        messages: {type: boolean}
+    FamilyMember:
+      type: object
+      additionalProperties: false
+      required: [id, name, relation, maskedMobile, access, requested, joined, permissions]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        relation: {$ref: "#/components/schemas/FamilyRelation"}
+        maskedMobile: {type: string}
+        access: {type: boolean}
+        requested: {type: boolean}
+        joined: {type: boolean}
+        permissions: {$ref: "#/components/schemas/FamilyPermissions"}
+    FamilyCheer:
+      type: object
+      additionalProperties: false
+      required: [id, from, relation, text, createdAt, thanked]
+      properties:
+        id: {type: string, format: uuid}
+        from: {type: string}
+        relation: {$ref: "#/components/schemas/FamilyRelation"}
+        text: {type: string, enum: ["Proud of you", "Keep going", "Well done today"]}
+        createdAt: {type: string, format: date-time}
+        thanked: {type: boolean}
+    GetMyFamilyResponse:
+      type: object
+      additionalProperties: false
+      required: [members, cheers]
+      properties:
+        members: {type: array, items: {$ref: "#/components/schemas/FamilyMember"}}
+        cheers: {type: array, items: {$ref: "#/components/schemas/FamilyCheer"}}
+    CreateFamilyMemberBody:
+      type: object
+      additionalProperties: false
+      required: [name, relation, mobile]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        relation: {$ref: "#/components/schemas/FamilyRelation"}
+        mobile: {type: string, minLength: 10, maxLength: 20}
+    UpdateFamilyMemberBody:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        mobile: {type: string, minLength: 10, maxLength: 20}
+        access: {type: boolean}
+        progress: {type: boolean}
+        reports: {type: boolean}
+        messages: {type: boolean}
+        dismissRequest: {type: boolean}
+    ThankFamilyCheerParams:
+      type: object
+      additionalProperties: false
+      required: [cheerId]
+      properties:
+        cheerId: {type: string, format: uuid}
+    FamilyLinkParams:
+      type: object
+      additionalProperties: false
+      required: [linkId]
+      properties:
+        linkId: {type: string, format: uuid}
+    AskToFollowParams:
+      $ref: "#/components/schemas/FamilyLinkParams"
+    SendCheerParams:
+      $ref: "#/components/schemas/FamilyLinkParams"
+    SendCheerBody:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, enum: ["Proud of you", "Keep going", "Well done today"]}
+    UpdateFamilyMemberParams:
+      type: object
+      additionalProperties: false
+      required: [memberId]
+      properties:
+        memberId: {type: string, format: uuid}
+    FamilyProgress:
+      type: object
+      additionalProperties: false
+      required: [painFirst, painLatest, streakDays, sessionsDone, todayDone, todayPlanned]
+      properties:
+        painFirst: {type: [integer, "null"]}
+        painLatest: {type: [integer, "null"]}
+        streakDays: {type: integer}
+        sessionsDone: {type: integer}
+        todayDone: {type: integer}
+        todayPlanned: {type: integer}
+    FamilyReport:
+      type: object
+      additionalProperties: false
+      required: [id, day, startedAt, status, exercises, painBefore, painAfter]
+      properties:
+        id: {type: string, format: uuid}
+        day: {$ref: "#/components/schemas/Day"}
+        startedAt: {type: string, format: date-time}
+        status: {$ref: "#/components/schemas/SessionStatus"}
+        exercises: {type: integer}
+        painBefore: {type: [integer, "null"]}
+        painAfter: {type: [integer, "null"]}
+    FollowingMember:
+      type: object
+      additionalProperties: false
+      required: [linkId, patientName, relation, memberName, access, requested, permissions, progress, reports]
+      properties:
+        linkId: {type: string, format: uuid}
+        patientName: {type: string}
+        relation: {$ref: "#/components/schemas/FamilyRelation"}
+        memberName: {type: string}
+        access: {type: boolean}
+        requested: {type: boolean}
+        permissions: {$ref: "#/components/schemas/FamilyPermissions"}
+        progress: {oneOf: [{$ref: "#/components/schemas/FamilyProgress"}, {type: "null"}]}
+        reports:
+          oneOf:
+            - {type: array, items: {$ref: "#/components/schemas/FamilyReport"}}
+            - {type: "null"}
+    GetFollowingResponse:
+      type: object
+      additionalProperties: false
+      required: [following]
+      properties:
+        following: {type: array, items: {$ref: "#/components/schemas/FollowingMember"}}
     Me:
       type: object
       additionalProperties: false

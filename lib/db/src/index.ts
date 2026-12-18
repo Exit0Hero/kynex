@@ -9,6 +9,7 @@ export { schema };
 export { USER_ROLES, type UserRole } from "./schema/users.ts";
 export { VIDEO_STATUSES, type ExerciseContent, type LocalisedText, type VideoStatus } from "./schema/exercises.ts";
 export { PLAN_SIDES, type PlanSide } from "./schema/care.ts";
+export { FAMILY_CHEERS, FAMILY_RELATIONS, type FamilyCheerText, type FamilyRelation } from "./schema/family.ts";
 export {
   FEELINGS,
   SESSION_STATUSES,

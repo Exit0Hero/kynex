@@ -1,12 +1,38 @@
 import { useState } from "react";
 import { Ico, type IconName } from "../icons.tsx";
+import { useLang } from "../../lib/lang.ts";
 import { askBrowser, permissionsAskedHere, savePermission, type PermissionId, type PermissionState } from "../../lib/permissions.ts";
+
+export const PERMISSION_HI: Record<PermissionId, { title: string; why: string; wontWork: string }> = {
+  camera: {
+    title: "Kynex को आपका कैमरा चाहिए",
+    why: "आपका फ़ॉर्म देखने और एक्सरसाइज़ के रेप्स गिनने के लिए।",
+    wontWork: "इसके बिना एक्सरसाइज़ सेशन शुरू नहीं हो पाएँगे।",
+  },
+  microphone: {
+    title: "Kynex को आपका माइक चाहिए",
+    why: "ताकि आप Kynex से बात कर सकें, बोलकर जवाब दे सकें और अपने फ़िज़ियो के साथ वीडियो विज़िट कर सकें।",
+    wontWork: "इसके बिना बोलकर जवाब और वीडियो विज़िट नहीं चल पाएँगे।",
+  },
+  contacts: {
+    title: "Kynex को आपके कॉन्टैक्ट्स चाहिए",
+    why: "ताकि आप अपने कॉन्टैक्ट्स से परिवार के लोग चुनकर Kin में जोड़ सकें।",
+    wontWork: "इसके बिना कॉन्टैक्ट्स से परिवार चुनना नहीं हो पाएगा।",
+  },
+  notifications: {
+    title: "Kynex आपको नोटिफ़िकेशन भेजना चाहता है",
+    why: "सेशन के रिमाइंडर और आपके फ़िज़ियो के मैसेज के लिए।",
+    wontWork: "इसके बिना आपको रिमाइंडर या मैसेज अलर्ट नहीं मिलेंगे।",
+  },
+};
 
 /**
  * One pop-up per permission, in order. Each one says why before the browser or phone asks.
  * Continue asks; Not now leaves the feature off (the same pop-up comes back when it's needed).
  */
 export function PermissionFlow({ onDone }: { onDone: () => void }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const steps = permissionsAskedHere();
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -33,6 +59,10 @@ export function PermissionFlow({ onDone }: { onDone: () => void }) {
   if (!step) return null;
   const ICON: Record<string, IconName> = { camera: "cam", microphone: "mic", contacts: "users", notifications: "bell" };
   const refused = notice?.id === step.id;
+  const hi = PERMISSION_HI[step.id];
+  const title = en ? step.title : hi.title;
+  const why = en ? step.why : hi.why;
+  const wontWork = en ? step.wontWork : hi.wontWork;
 
   return (
     <main className="fixed inset-0 z-30 flex flex-col justify-center bg-[rgba(8,22,32,.55)] px-5 py-10">
@@ -40,36 +70,40 @@ export function PermissionFlow({ onDone }: { onDone: () => void }) {
         <span className="grid size-16 place-items-center rounded-[20px] bg-brand-50 text-brand-700">
           <Ico name={ICON[step.id] ?? "info"} size={30} />
         </span>
-        <div className="flex gap-1.5" aria-label={`Permission ${index + 1} of ${steps.length}`}>
+        <div className="flex gap-1.5" aria-label={en ? `Permission ${index + 1} of ${steps.length}` : `परमिशन ${index + 1} / ${steps.length}`}>
           {steps.map((s, i) => (
             <span key={s.id} className={`h-[7px] rounded-full ${i === index ? "w-[18px] bg-accent-500" : "w-[7px] bg-field"}`} />
           ))}
         </div>
         <h1 id="perm-title" className="mt-1 text-[21px] font-bold tracking-tight">
-          {step.title}
+          {title}
         </h1>
-        <p className="text-sm text-[#33475A]">{step.why}</p>
-        <p className="text-xs text-ink-faint">{step.wontWork}</p>
+        <p className="text-sm text-[#33475A]">{why}</p>
+        <p className="text-xs text-ink-faint">{wontWork}</p>
         {refused && (
           <p role="status" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
             {notice.state === "unavailable"
-              ? "This isn't available in this browser. You can use the Kynex app on your phone for it."
-              : `${step.wontWork} You can turn it on later in Account > App permissions.`}
+              ? en
+                ? "This isn't available in this browser. You can use the Kynex app on your phone for it."
+                : "यह इस ब्राउज़र में उपलब्ध नहीं है। इसके लिए अपने फ़ोन पर Kynex ऐप इस्तेमाल करें।"
+              : en
+                ? `${wontWork} You can turn it on later in Account > App permissions.`
+                : `${wontWork} आप इसे बाद में खाता > ऐप परमिशन में चालू कर सकते हैं।`}
           </p>
         )}
         {!refused && (
           <>
             <button type="button" disabled={busy} onClick={ask} className="btn-primary mt-3 w-full">
-              {busy ? "Asking…" : "Continue"}
+              {busy ? (en ? "Asking…" : "पूछ रहे हैं…") : en ? "Continue" : "आगे बढ़ें"}
             </button>
             <button type="button" disabled={busy} onClick={() => next(step.id, "off")} className="btn-ghost w-full">
-              Not now
+              {en ? "Not now" : "अभी नहीं"}
             </button>
           </>
         )}
         {refused && (
           <button type="button" onClick={() => next(step.id, notice.state)} className="w-full btn-primary">
-            Continue
+            {en ? "Continue" : "आगे बढ़ें"}
           </button>
         )}
       </div>

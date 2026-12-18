@@ -26,6 +26,8 @@ export async function patientFor(user: SignedInUser, patientId: string): Promise
     .where(and(eq(users.id, patientId), eq(users.clinicId, user.clinicId), eq(users.role, "patient")))
     .limit(1);
   if (!row) return null;
+  // Family members never go through here: what they may see is decided in family/links.ts.
+  if (user.role === "family") return null;
   if (user.role === "patient" && user.id !== row.id) return null;
   if (user.role === "clinician" && row.clinicianId !== user.id) return null;
   return row;

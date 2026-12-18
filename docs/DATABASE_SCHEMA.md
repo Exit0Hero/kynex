@@ -23,7 +23,7 @@ Everyone who can sign in.
 | email | text | staff only; unique, stored lower-case. Empty for patients |
 | mobile | text | patients only; unique; E.164 (+919876543210). Empty for staff |
 | display_name | text | |
-| role | text | `patient`, `clinician` or `admin` (checked by the API) |
+| role | text | `patient`, `clinician`, `admin` or `family` (checked by the API) |
 | password_hash | text | staff only: `scrypt$salt$hash`; the password itself is never stored. Empty for patients |
 | failed_sign_ins | integer | wrong passwords in a row; 5 locks the account |
 | locked_until | timestamptz | set for 15 minutes after 5 wrong passwords |
@@ -37,6 +37,15 @@ The 8-digit code a clinic sends a patient on WhatsApp or email. Signing in with 
 Only a SHA-256 of the code is kept. One use, 7 days; a new code for the same patient sets `used_at` on the old one.
 Columns: `id`, `clinic_id`, `patient_id` (users, cascade), `code_hash` (unique), `expires_at`, `used_at`, `created_by` (users), `created_at`.
 `users.contact_email` holds the patient's optional email for invites (not a sign-in).
+
+### family_links and family_cheers (Kin, migration 0013)
+
+Patients add real people to Kin; no placeholder identities are created. `family_links`: `id`, `clinic_id`, `patient_id` (users, cascade), `name`,
+`relation` (`spouse`, `son`, `daughter`, `friend`, `other`), `mobile` (E.164), `member_user_id` (the family member's own `users` account, linked on sign-in),
+`access`, `requested`, `requested_at`, `perm_progress`, `perm_reports`, `perm_messages`, `allowed_at`, `joined_at`, `created_at`, `updated_at`.
+Access and each sharing permission default off. A patient may add multiple people, but a mobile number can appear only once for that patient.
+`family_cheers`: `id`, `clinic_id`, `link_id` (cascade), `patient_id` (cascade), `text` (one of three fixed cheers), `thanked_at`, `created_at`.
+Family members sign in with their mobile number and one-time code. The server sends only data covered by the patient's current permissions.
 
 ### sign_in_codes (M1b)
 One row per one-time code sent to a mobile number. Not tied to a clinic.
@@ -204,6 +213,9 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0004 | 2 Dec 2026 | Sprint 1 PR 1 | `0004_m1b_mobile_sign_in.sql` | Patients sign in by mobile code: `users.mobile` (unique), `users.email` and `users.password_hash` may be empty, creates `sign_in_codes`. Safe to re-run |
 | 0009 | 3 Dec 2026 | Clinic invites | `0009_m3a_invite_codes.sql` | Creates `invite_codes` (8-digit clinic codes, hash only, one use, 7 days) and adds `users.contact_email`. Safe to re-run |
 | 0010 | 6 Dec 2026 | Camera Phase 1.8 | `0010_session_exercise_capture.sql` | Adds `session_exercises.capture` (nullable jsonb; old rows stay null). Safe to re-run (`ADD COLUMN IF NOT EXISTS`) |
+| 0011 | 8 Dec 2026 | Camera range level | `0011_camera_range_level.sql` | Adds the camera range-level field; retained from the integrated fork history |
+| 0012 | 12 Dec 2026 | Cognitive care AI | `0012_ai_cognitive_care.sql` | Creates the AI conversations, memories, escalations and knowledge tables; safe to re-run |
+| 0013 | 18 Dec 2026 | Kin (family access) | `0013_family_links.sql` | Creates dynamic family links and cheers. Role `family` uses the existing text column. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

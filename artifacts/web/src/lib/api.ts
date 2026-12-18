@@ -5,14 +5,14 @@ import { useCallback, useState } from "react";
 type Reply = { status: number; data: unknown };
 
 /** The body of a successful reply, or throws an Error with the server's message. */
-export async function must<T extends Reply>(call: Promise<T>): Promise<Extract<T, { status: 200 | 204 }>["data"]> {
+export async function must<T extends Reply>(call: Promise<T>): Promise<Extract<T, { status: 200 | 201 | 204 }>["data"]> {
   let res: T;
   try {
     res = await call;
   } catch {
     throw new Error("Can't reach Kynex. Check your connection and try again.");
   }
-  if (res.status === 200 || res.status === 204) return res.data as never;
+  if (res.status === 200 || res.status === 201 || res.status === 204) return res.data as never;
   const body = res.data as { error?: string } | undefined;
   throw new Error(body?.error ?? "Something went wrong. Please try again.");
 }

@@ -2,10 +2,10 @@ import { date, index, integer, pgTable, text, timestamp, uuid } from "drizzle-or
 import { clinics } from "./clinics.ts";
 
 /** Roles, checked by the API (text column, not a Postgres enum, so adding one needs no migration). */
-export const USER_ROLES = ["patient", "clinician", "admin"] as const;
+export const USER_ROLES = ["patient", "clinician", "admin", "family"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
-/** Everyone who can sign in: patients, clinicians and admins. */
+/** Everyone who can sign in: patients, clinicians, admins and family members of a patient. */
 export const users = pgTable(
   "users",
   {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { Card, Shell } from "../components/Shell.tsx";
 
-const ROLE_LABEL: Record<AdminUser["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin" };
+const ROLE_LABEL: Record<AdminUser["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin", family: "Family" };
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 export function AdminHome({ me }: { me: Me }) {

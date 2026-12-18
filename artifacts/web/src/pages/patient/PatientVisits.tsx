@@ -6,18 +6,19 @@ import { Button, Loading, Notice } from "../../components/ui.tsx";
 import { Ico } from "../../components/icons.tsx";
 import { ok } from "../../lib/api.ts";
 import { addDays, dateText, todayDay } from "../../lib/format.ts";
+import { useLang } from "../../lib/lang.ts";
 
 /** The patient's visits: upcoming and past, booking, moving, cancelling and the waiting list. */
 type Visit = { startsAt: string; endsAt: string; status: string };
 type FilterId = "all" | "upcoming" | "completed" | "missed" | "cancelled";
 const ended = (a: Visit, now: number) => new Date(a.endsAt).getTime() <= now;
 /** Visit filters (idea from the QI Spine app). A past visit nobody marked done counts as missed. */
-const FILTERS: { id: FilterId; label: string; test: (a: Visit, now: number) => boolean }[] = [
-  { id: "all", label: "All", test: () => true },
-  { id: "upcoming", label: "Upcoming", test: (a, now) => !ended(a, now) && a.status !== "cancelled" },
-  { id: "completed", label: "Completed", test: (a, now) => a.status === "completed" || (a.status === "arrived" && ended(a, now)) },
-  { id: "missed", label: "Missed", test: (a, now) => a.status === "no-show" || (ended(a, now) && (a.status === "booked" || a.status === "confirmed")) },
-  { id: "cancelled", label: "Cancelled", test: (a) => a.status === "cancelled" },
+const FILTERS: { id: FilterId; label: string; hi: string; test: (a: Visit, now: number) => boolean }[] = [
+  { id: "all", label: "All", hi: "सभी", test: () => true },
+  { id: "upcoming", label: "Upcoming", hi: "आने वाली", test: (a, now) => !ended(a, now) && a.status !== "cancelled" },
+  { id: "completed", label: "Completed", hi: "पूरी हुई", test: (a, now) => a.status === "completed" || (a.status === "arrived" && ended(a, now)) },
+  { id: "missed", label: "Missed", hi: "छूटी", test: (a, now) => a.status === "no-show" || (ended(a, now) && (a.status === "booked" || a.status === "confirmed")) },
+  { id: "cancelled", label: "Cancelled", hi: "कैंसल", test: (a) => a.status === "cancelled" },
 ];
 const EMPTY: Record<FilterId, string> = {
   all: "No visits yet.",
@@ -26,8 +27,17 @@ const EMPTY: Record<FilterId, string> = {
   missed: "No missed visits.",
   cancelled: "No cancelled visits.",
 };
+const EMPTY_HI: Record<FilterId, string> = {
+  all: "अभी कोई विज़िट नहीं।",
+  upcoming: "कोई विज़िट बुक नहीं है।",
+  completed: "अभी कोई विज़िट पूरी नहीं हुई।",
+  missed: "कोई विज़िट छूटी नहीं।",
+  cancelled: "कोई विज़िट कैंसल नहीं हुई।",
+};
 
 export function PatientVisits({ me }: { me: Me }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const from = addDays(todayDay(), -30);
   const to = addDays(todayDay(), 60);
   const q = useListAppointments({ from, to }, { query: { queryKey: getListAppointmentsQueryKey({ from, to }) } });
@@ -55,7 +65,7 @@ export function PatientVisits({ me }: { me: Me }) {
 
   if (mode !== "list") {
     return (
-      <Shell me={me} title={moving ? `Move your visit of ${dateText(moving.startsAt)}` : mode === "book" ? "Book a visit" : "Join the waiting list"} back={{ onClick: () => (setMode("list"), setMoving(null)), label: "My visits" }}>
+      <Shell me={me} title={moving ? (en ? `Move your visit of ${dateText(moving.startsAt)}` : `${dateText(moving.startsAt, lang)} की विज़िट बदलें`) : mode === "book" ? (en ? "Book a visit" : "विज़िट बुक करें") : en ? "Join the waiting list" : "वेटिंग लिस्ट में जुड़ें"} back={{ onClick: () => (setMode("list"), setMoving(null)), label: en ? "My visits" : "मेरी विज़िट" }}>
         <Card>
           {mode === "book" ? <BookingForm me={me} moving={moving ?? undefined} onDone={done} /> : <WaitlistForm me={me} onDone={done} />}
         </Card>
@@ -64,7 +74,7 @@ export function PatientVisits({ me }: { me: Me }) {
   }
 
   return (
-    <Shell me={me} title="My visits" back={{ href: "/care", label: "Care" }}>
+    <Shell me={me} title={en ? "My visits" : "मेरी विज़िट"} back={{ href: "/care", label: en ? "Care" : "देखभाल" }}>
       {notice && <Notice>{notice}</Notice>}
       {waiting
         .filter((w) => w.status === "offered")
@@ -72,16 +82,16 @@ export function PatientVisits({ me }: { me: Me }) {
           <OfferCard key={w.id} entry={w} />
         ))}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setMode("book")}>Book a visit</Button>
+        <Button onClick={() => setMode("book")}>{en ? "Book a visit" : "विज़िट बुक करें"}</Button>
         <Button tone="plain" onClick={() => setMode("wait")}>
-          Wait for an earlier slot
+          {en ? "Wait for an earlier slot" : "जल्दी का स्लॉट खाली होने का इंतज़ार करें"}
         </Button>
       </div>
       {!visits ? (
         <Loading />
       ) : (
         <>
-          <div role="tablist" aria-label="Show visits" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div role="tablist" aria-label={en ? "Show visits" : "विज़िट दिखाएँ"} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTERS.map((f) => {
               const n = visits.filter((a) => f.test(a, now)).length;
               return (
@@ -93,13 +103,13 @@ export function PatientVisits({ me }: { me: Me }) {
                   onClick={() => setFilter(f.id)}
                   className={`shrink-0 rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold ${filter === f.id ? "border-accent-500 bg-accent-500 text-ink" : "border-field bg-white text-ink-soft"}`}
                 >
-                  {f.label} <span className="opacity-60">{n}</span>
+                  {en ? f.label : f.hi} <span className="opacity-60">{n}</span>
                 </button>
               );
             })}
           </div>
           {waiting.some((w) => w.status === "waiting") && (filter === "all" || filter === "upcoming") && (
-            <Card title="On the waiting list">
+            <Card title={en ? "On the waiting list" : "वेटिंग लिस्ट में"}>
               <ul className="mt-1 divide-y divide-line">
                 {waiting
                   .filter((w) => w.status === "waiting")
@@ -113,14 +123,14 @@ export function PatientVisits({ me }: { me: Me }) {
             {shown.length === 0 && (
               <div className="card flex flex-col items-center gap-2 p-6 text-center">
                 <Ico name="cal" size={30} className="text-ink-faint" />
-                <p className="font-semibold">{EMPTY[filter]}</p>
+                <p className="font-semibold">{en ? EMPTY[filter] : EMPTY_HI[filter]}</p>
               </div>
             )}
             {shown.map((a) => (
               <AppointmentCard key={a.id} a={a} me={me} onMove={upcoming.includes(a) ? (x) => (setMoving(x), setMode("book")) : undefined} />
             ))}
           </div>
-          <p className="text-xs text-ink-faint">You can move or cancel a visit up to 12 hours before it. After that, please call the clinic.</p>
+          <p className="text-xs text-ink-faint">{en ? "You can move or cancel a visit up to 12 hours before it. After that, please call the clinic." : "विज़िट से 12 घंटे पहले तक आप उसे बदल या कैंसल कर सकते हैं। उसके बाद क्लिनिक को फ़ोन करें।"}</p>
         </>
       )}
     </Shell>

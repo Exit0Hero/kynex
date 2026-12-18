@@ -33,7 +33,9 @@ import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
 import { TalkPage } from "./pages/TalkPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
-import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, KinPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
+import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
+import { KinMemberPage, KinPage } from "./pages/patient/KinPages.tsx";
+import { FamilyHome } from "./pages/family/FamilyHome.tsx";
 
 /**
  * Decides which screen to show: the status page at /status, otherwise the sign-in
@@ -53,7 +55,7 @@ function SignedInArea() {
   // The next look (version 3.2, approved 11 Dec 2026) is the patient app and the sign-in page.
   // Doctor and admin screens have not been redrawn and keep the earlier look.
   const signedIn = me.data?.status === 200 ? me.data.data : null;
-  const nextLook = !me.isPending && (!signedIn || signedIn.role === "patient");
+  const nextLook = !me.isPending && (!signedIn || signedIn.role === "patient" || signedIn.role === "family");
   useEffect(() => applyLook(nextLook ? "next" : "current"), [nextLook]);
 
   if (me.isPending) {
@@ -86,6 +88,8 @@ function Screens() {
   if (me.data.status !== 200) return <SignIn />;
 
   const user = me.data.data;
+  // A family member sees only their own pages: what the patient they follow has allowed.
+  if (user.role === "family") return <FamilyHome me={user} />;
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
   // Kynex AI sits above every patient page, so its microphone stays on while the patient moves around.
@@ -136,6 +140,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/care">{<CarePage me={user} />}</Route>}
       {patient && <Route path="/care/chat">{<ChatPage me={user} />}</Route>}
       {patient && <Route path="/kin">{<KinPage me={user} />}</Route>}
+      {patient && <Route path="/kin/:memberId">{(p) => <KinMemberPage me={user} memberId={p.memberId} />}</Route>}
       {patient && <Route path="/learn">{<LearnPage me={user} />}</Route>}
       {patient && <Route path="/learn/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
       {patient && <Route path="/account">{<AccountPage me={user} />}</Route>}
@@ -173,5 +178,7 @@ function Home({ me }: { me: Me }) {
       return <DoctorHome me={me} />;
     case "admin":
       return <AdminOverview me={me} />;
+    case "family":
+      return <FamilyHome me={me} />;
   }
 }

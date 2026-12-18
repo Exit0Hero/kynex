@@ -453,47 +453,7 @@ export function ChatPage({ me }: { me: Me }) {
   );
 }
 
-/* ---------------- Kin (next look, version 3.2) ---------------- */
-
-/** The drawn layout with nothing made up: no one can be added yet, so both lists say so. */
-export function KinPage({ me }: { me: Me }) {
-  const [lang] = useLang();
-  const en = lang === "en";
-  const [adding, setAdding] = useState(false);
-  return (
-    <Shell me={me} title={en ? "Kin" : "परिवार"}>
-      <p className="nx-sub -mt-2">{en ? "Your family, with you in your recovery" : "आपकी रिकवरी में आपका परिवार साथ"}</p>
-      <div className="nx-cols">
-        <div>
-          <p className="nx-lbl !mt-1">{en ? "From your family" : "आपके परिवार से"}</p>
-          <section className="card nx-list">
-            <NRow icon="heart" title={en ? "Nothing yet" : "अभी कुछ नहीं"} note={en ? "Cheers and video messages from your family will show here." : "परिवार की शाबाशी और वीडियो संदेश यहाँ दिखेंगे।"} />
-          </section>
-        </div>
-        <div>
-          <p className="nx-lbl !mt-1">{en ? "Your family" : "आपका परिवार"}</p>
-          <section className="card nx-list">
-            <NRow icon="users" title={en ? "No one added yet" : "अभी कोई नहीं जोड़ा"} note={en ? "You choose what each person can see." : "हर व्यक्ति क्या देख सके, आप चुनते हैं।"} />
-          </section>
-          <button type="button" className="nx-sb mt-3" onClick={() => setAdding(true)}>
-            <NIco name="plus" />
-            {en ? "Add a family member" : "परिवार के सदस्य को जोड़ें"}
-          </button>
-          <p className="nx-sub mx-1 mt-3 !text-[13px]">{en ? "Your family sees only what you allow. You can remove someone at any time." : "परिवार वही देखता है जो आप अनुमति दें। आप कभी भी हटा सकते हैं।"}</p>
-        </div>
-      </div>
-      {adding && (
-        <Sheet onClose={() => setAdding(false)} label={en ? "Add a family member" : "परिवार के सदस्य को जोड़ें"}>
-          <h3>{en ? "Adding family is not open yet" : "परिवार जोड़ना अभी शुरू नहीं हुआ"}</h3>
-          <p className="nx-sub mt-1.5">{en ? "It comes in a later update. Nothing about you is shared with anyone until you add them." : "यह आगे के अपडेट में आएगा। जब तक आप किसी को न जोड़ें, आपकी कोई जानकारी साझा नहीं होती।"}</p>
-          <button type="button" className="nx-pb mt-4" onClick={() => setAdding(false)}>
-            {en ? "Close" : "बंद करें"}
-          </button>
-        </Sheet>
-      )}
-    </Shell>
-  );
-}
+/* Kin (the patient's family pages) lives in KinPages.tsx. */
 
 /* ---------------- Learn (P23) ---------------- */
 
