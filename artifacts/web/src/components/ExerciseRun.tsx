@@ -11,7 +11,7 @@ import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
-import { OverlayLifetime } from "../lib/skeleton-overlay.ts";
+import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, overlayFresh, overlaySourceTime } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
@@ -219,7 +219,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const track = useRef(new TrackRecorder());
   const recorder = useRef(new CameraRecorder());
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const overlayLifetime = useRef(new OverlayLifetime());
+  const overlayLifetime = useRef(new OverlayLifetime(routed ? MAX_OVERLAY_AGE_MS : undefined));
+  const overlayPerformance = useRef(new OverlayPerformance());
+  const [overlayStats,setOverlayStats] = useState<{age:number;inference:number;stale:number;samples:number}|null>(null);
   useEffect(() => {
     const expire = (force=false) => {
       const c=canvas.current;
@@ -227,7 +229,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         c.getContext("2d")?.clearRect(0,0,c.width,c.height);
     };
     const clear = () => expire(true);
-    const timer=window.setInterval(()=>expire(),125);
+    const timer=window.setInterval(()=>expire(),routed ? 33 : 125);
     document.addEventListener("visibilitychange",clear);
     window.addEventListener("resize",clear);
     return () => {
@@ -235,7 +237,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       document.removeEventListener("visibilitychange",clear);
       window.removeEventListener("resize",clear);
     };
-  }, []);
+  }, [routed]);
   const lastUi = useRef(0);
   const interruptEvidence = useCallback(() => {
     // The original engine has no missing-frame hook.
@@ -929,8 +931,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (canvas.current) {
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         // FIX-05: no framing box; the edge glow shows the state.
-        overlayLifetime.current.mark(now, !!frame);
-        drawPose(canvas.current, video, display ?? frame, { mirror: facing === "user", focus, state, raw, observedOnly: routed, fit: fitRef.current, ...(researchRef.current.enabled ? {researchNative:timing?.primaryObservation ?? null} : {}) });
+        const drawAt = performance.now();
+        const source = routed && timing ? overlaySourceTime(timing, drawAt) : now;
+        const fresh = !routed || overlayFresh(source, drawAt);
+        if (routed && timing) {
+          const stats = overlayPerformance.current.sample(source, drawAt, timing.inferMs);
+          if (stats) setOverlayStats(stats);
+        }
+        // Never let a lagging drawing follow the live preview for half a second.
+        // Scoring above is intentionally untouched; only the preview is withheld.
+        overlayLifetime.current.mark(source, fresh && !!frame);
+        drawPose(canvas.current, video, fresh ? display ?? frame : null, { mirror: facing === "user", focus, state, raw: fresh ? raw : null, observedOnly: routed, fit: fitRef.current, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
       }
     },
     // `camera` is created just below; only its stable video ref is read here.
@@ -1137,6 +1148,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             {researchIntelligence && !researchOn && <span className="text-xs">Original fallback</span>}
             {researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
               <p>Camera intelligence</p>
+              {overlayStats && <p data-testid="overlay-latency">Preview processing p95: {overlayStats.age} ms · inference: {overlayStats.inference} ms{overlayStats.stale > 0 ? ` · ${overlayStats.stale}/${overlayStats.samples} old frames withheld` : ""}</p>}
               {trackingEvidence && <p>{trackingEvidence.candidates} pose(s) · {trackingEvidence.accepted ? "selected" : "withheld"} · {trackingEvidence.reason}</p>}
               <select aria-label="Requested analysis view" className="max-w-full bg-black text-white" value={researchView} onChange={e => { researchWindow.current?.reset(); setEvidence(null); setAnalysisSnapshot(null); setResearchView(e.target.value as ResearchView); }}>
                 <option value="unknown">View unknown</option><option value="front">Front</option><option value="side">Side</option>

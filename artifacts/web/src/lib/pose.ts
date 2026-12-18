@@ -112,6 +112,8 @@ export interface FrameTiming {
   /** Inference start (performance clock). */
   t0: number;
   inferMs: number;
+  /** Presentation time of the analysed camera frame, if supplied by the browser. */
+  presentation?: number | null;
   /** Camera capture (or receive) time of the analysed frame on the performance clock, when the browser reports it. */
   capture: number | null;
   captureSource: string | null;
@@ -356,10 +358,10 @@ export function useCamera(
             if (!displaySource || pendingReacquired || resetDisplay(previousDisplay, displaySource)) displaySmoother.current?.reset();
             previousDisplay = displaySource ? { t: displaySource.t, aspect: displaySource.aspect } : null;
           }
-          const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : null;
+          const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : experimental ? checked : null;
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
-          const timing: FrameTiming = { t0, inferMs, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
+          const timing: FrameTiming = { t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
           if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
           onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
