@@ -19,9 +19,19 @@ import {
 import { useState } from "react";
 import { must, ok, useAction } from "../lib/api.ts";
 import { addDays, dateText, dateTimeText, dayOf, timeText, todayDay, weekdayOf, WEEKDAYS } from "../lib/format.ts";
+import { useLang } from "../lib/lang.ts";
 import { Badge, Button, ErrorText, Field, inputCls, Notice } from "./ui.tsx";
 
 const MODE: Record<string, string> = { clinic: "At the clinic", video: "Video call", home: "Home visit" };
+const MODE_HI: Record<string, string> = { clinic: "क्लिनिक में", video: "वीडियो कॉल", home: "घर पर विज़िट" };
+const STATUS_HI: Record<Appointment["status"], string> = {
+  booked: "क्लिनिक के कन्फ़र्म करने का इंतज़ार",
+  confirmed: "कन्फ़र्म हो गया",
+  arrived: "पहुँच गए",
+  completed: "पूरा हुआ",
+  "no-show": "नहीं आए",
+  cancelled: "कैंसल",
+};
 const STATUS: Record<Appointment["status"], { text: string; tone: "brand" | "good" | "bad" | "warn" | "plain" }> = {
   booked: { text: "Waiting for the clinic to confirm", tone: "warn" },
   confirmed: { text: "Confirmed", tone: "good" },
@@ -31,16 +41,19 @@ const STATUS: Record<Appointment["status"], { text: string; tone: "brand" | "goo
   cancelled: { text: "Cancelled", tone: "plain" },
 };
 
-export const statusBadge = (s: Appointment["status"]) => <Badge tone={STATUS[s].tone}>{STATUS[s].text}</Badge>;
+export const statusBadge = (s: Appointment["status"], en = true) => <Badge tone={STATUS[s].tone}>{en ? STATUS[s].text : STATUS_HI[s]}</Badge>;
 
 /** One visit, with the actions this person may take. */
 export function AppointmentCard({ a, me, showPatient = false, onMove }: { a: Appointment; me: Me; showPatient?: boolean; onMove?: (a: Appointment) => void }) {
   const act = useAction();
+  const [lang] = useLang();
   const staff = me.role !== "patient";
+  // Staff screens stay in English whatever the phone's language is.
+  const en = lang === "en" || staff;
   const set = (status: "confirmed" | "arrived" | "completed" | "no-show" | "cancelled") => {
     let reason: string | undefined;
     if (status === "cancelled") {
-      const r = window.prompt(staff ? "Reason for cancelling (the patient sees this):" : "Cancel this visit? You can add a reason (optional):", "");
+      const r = window.prompt(staff ? "Reason for cancelling (the patient sees this):" : en ? "Cancel this visit? You can add a reason (optional):" : "इस विज़िट को कैंसल करें? चाहें तो कारण लिख सकते हैं (ज़रूरी नहीं):", "");
       if (r === null) return;
       reason = r.trim() || undefined;
     }
@@ -54,22 +67,22 @@ export function AppointmentCard({ a, me, showPatient = false, onMove }: { a: App
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-semibold">
-            {dateText(a.startsAt)} · {timeText(a.startsAt)}–{timeText(a.endsAt)}
+            {dateText(a.startsAt, en ? "en" : "hi")} · {timeText(a.startsAt, en ? "en" : "hi", true)}–{timeText(a.endsAt, en ? "en" : "hi", true)}
           </p>
           <p className="text-sm text-ink-soft">
-            {a.visitType.name} · {MODE[a.visitType.mode]} · {showPatient ? a.patient.displayName : a.clinician.displayName}
+            {a.visitType.name} · {(en ? MODE : MODE_HI)[a.visitType.mode]} · {showPatient ? a.patient.displayName : a.clinician.displayName}
           </p>
         </div>
-        {statusBadge(a.status)}
+        {statusBadge(a.status, en)}
       </div>
-      {a.note && <p className="text-sm text-ink-soft">Note: {a.note}</p>}
+      {a.note && <p className="text-sm text-ink-soft">{en ? "Note" : "नोट"}: {a.note}</p>}
       {a.meetingLink && live && (
         <a href={a.meetingLink} target="_blank" rel="noreferrer noopener" className="text-sm font-medium font-semibold text-accent-600 underline underline-offset-2">
-          Open the video call link
+          {en ? "Open the video call link" : "वीडियो कॉल का लिंक खोलें"}
         </a>
       )}
-      {a.cancelReason && a.status === "cancelled" && <p className="text-sm text-ink-soft">Reason: {a.cancelReason}</p>}
-      {a.seriesId && <p className="text-xs text-ink-faint">Part of a repeating series</p>}
+      {a.cancelReason && a.status === "cancelled" && <p className="text-sm text-ink-soft">{en ? "Reason" : "कारण"}: {a.cancelReason}</p>}
+      {a.seriesId && <p className="text-xs text-ink-faint">{en ? "Part of a repeating series" : "यह बार-बार होने वाली विज़िट का हिस्सा है"}</p>}
       <ErrorText>{act.error}</ErrorText>
       {live && (
         <div className="flex flex-wrap gap-2">
@@ -95,15 +108,17 @@ export function AppointmentCard({ a, me, showPatient = false, onMove }: { a: App
           )}
           {a.canChange && onMove && (
             <Button tone="plain" disabled={act.busy} onClick={() => onMove(a)}>
-              Move
+              {en ? "Move" : "बदलें"}
             </Button>
           )}
           {a.canChange && (
             <Button tone="danger" disabled={act.busy} onClick={() => set("cancelled")}>
-              Cancel
+              {en ? "Cancel" : "कैंसल करें"}
             </Button>
           )}
-          {!staff && !a.canChange && a.status !== "arrived" && <p className="text-xs text-ink-faint">Within 12 hours of the visit: please call the clinic to change it.</p>}
+          {!staff && !a.canChange && a.status !== "arrived" && <p className="text-xs text-ink-faint">
+              {en ? "Within 12 hours of the visit: please call the clinic to change it." : "विज़िट में 12 घंटे से कम बचे हैं। बदलाव के लिए क्लिनिक को फ़ोन करें।"}
+            </p>}
         </div>
       )}
     </div>
@@ -128,6 +143,9 @@ export function BookingForm({
   onDone: (message: string) => void;
 }) {
   const staff = me.role !== "patient";
+  const [uiLang] = useLang();
+  const en = uiLang === "en" || staff;
+  const lang = en ? "en" : "hi";
   const typesQ = useListVisitTypes({ query: { queryKey: getListVisitTypesQueryKey() } });
   const types = ok(typesQ)?.visitTypes ?? [];
   const [typeId, setTypeId] = useState<string>(moving?.visitType.id ?? "");
@@ -167,7 +185,7 @@ export function BookingForm({
     if (!type || !slot) return;
     if (moving) {
       const done = await act.run(() => must(moveAppointment(moving.id, { startsAt: slot })));
-      if (done) onDone(`Moved to ${dateTimeText(slot)}.`);
+      if (done) onDone(en ? `Moved to ${dateTimeText(slot)}.` : `विज़िट ${dateTimeText(slot, lang, true)} पर बदल दी गई।`);
       return;
     }
     const res = await act.run(() => must(bookAppointment(body())));
@@ -176,7 +194,9 @@ export function BookingForm({
       onDone(
         res.booked.length > 1
           ? `Booked ${res.booked.length} visits${skipped ? `; ${skipped} date${skipped > 1 ? "s were" : " was"} skipped because of clashes` : ""}.`
-          : `Booked: ${type.name}, ${dateTimeText(slot)}.${staff ? "" : " The clinic will confirm it."}`,
+          : en
+            ? `Booked: ${type.name}, ${dateTimeText(slot)}.${staff ? "" : " The clinic will confirm it."}`
+            : `बुक हो गया: ${type.name}, ${dateTimeText(slot, lang, true)}। क्लिनिक इसे पक्का करेगा।`,
       );
     }
   }
@@ -196,7 +216,7 @@ export function BookingForm({
         </Field>
       )}
       {!moving && (
-        <Field label="Type of visit">
+        <Field label={en ? "Type of visit" : "विज़िट का प्रकार"}>
           <div className="grid gap-2 sm:grid-cols-2">
             {types.map((t) => (
               <button
@@ -212,7 +232,7 @@ export function BookingForm({
               >
                 <span className="block font-semibold">{t.name}</span>
                 <span className="text-sm text-ink-soft">
-                  {t.minutes} min · {MODE[t.mode]}
+                  {t.minutes} {en ? "min" : "मिनट"} · {(en ? MODE : MODE_HI)[t.mode]}
                 </span>
               </button>
             ))}
@@ -220,7 +240,7 @@ export function BookingForm({
         </Field>
       )}
 
-      <Field label="Day">
+      <Field label={en ? "Day" : "दिन"}>
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {days.map((d) => (
             <button
@@ -234,19 +254,19 @@ export function BookingForm({
               }}
               className={`flex w-14 shrink-0 flex-col items-center rounded-xl border py-2 text-sm ${day === d ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
             >
-              <span className="text-xs">{WEEKDAYS.en[weekdayOf(d)]}</span>
+              <span className="text-xs">{WEEKDAYS[lang][weekdayOf(d)]}</span>
               <span className="text-lg font-semibold">{Number(d.slice(8))}</span>
             </button>
           ))}
         </div>
-        <input type="date" className={`${inputCls} mt-1 w-48`} value={day} min={todayDay()} max={addDays(todayDay(), 60)} onChange={(e) => e.target.value && (setDay(e.target.value), setSlot(null))} aria-label="Or pick a date" />
+        <input type="date" className={`${inputCls} mt-1 w-48`} value={day} min={todayDay()} max={addDays(todayDay(), 60)} onChange={(e) => e.target.value && (setDay(e.target.value), setSlot(null))} aria-label={en ? "Or pick a date" : "या तारीख़ चुनें"} />
       </Field>
 
-      <Field label="Time">
+      <Field label={en ? "Time" : "समय"}>
         {needPatient ? (
           <p className="text-sm text-ink-faint">Choose the patient first.</p>
         ) : slotsQ.isPending ? (
-          <p className="text-sm text-ink-faint">Finding free times…</p>
+          <p className="text-sm text-ink-faint">{en ? "Finding free times…" : "खाली समय देख रहे हैं…"}</p>
         ) : slots?.closed && !slots.slots.length ? (
           <p className="text-sm text-ink-soft">{slots.closed}</p>
         ) : (
@@ -262,7 +282,7 @@ export function BookingForm({
                 }}
                 className={`rounded-lg border py-2 text-sm font-medium ${slot === s.startsAt ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
               >
-                {timeText(s.startsAt)}
+                {timeText(s.startsAt, lang, true)}
               </button>
             ))}
           </div>
@@ -272,11 +292,11 @@ export function BookingForm({
       {!moving && (
         <>
           {type?.mode === "video" && (
-            <Field label="Video call link (optional)" hint="Made in Google Meet, Zoom or similar; starts with https://">
+            <Field label={en ? "Video call link (optional)" : "वीडियो कॉल का लिंक (ज़रूरी नहीं)"} hint={en ? "Made in Google Meet, Zoom or similar; starts with https://" : "Google Meet, Zoom या ऐसे किसी ऐप में बनाएँ; https:// से शुरू होता है"}>
               <input className={inputCls} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet.google.com/…" />
             </Field>
           )}
-          <Field label={type?.mode === "home" ? "Address and note" : "Note (optional)"}>
+          <Field label={type?.mode === "home" ? (en ? "Address and note" : "पता और नोट") : en ? "Note (optional)" : "नोट (ज़रूरी नहीं)"}>
             <input className={inputCls} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
           </Field>
           {staff && (
@@ -330,7 +350,7 @@ export function BookingForm({
       )}
       <ErrorText>{act.error}</ErrorText>
       <Button disabled={!slot || act.busy || (repeat && !preview)} onClick={submit}>
-        {moving ? "Move the visit" : repeat && preview ? `Book ${preview.planned.filter((p) => p.ok).length} visits` : "Book"}
+        {moving ? (en ? "Move the visit" : "विज़िट बदलें") : repeat && preview ? `Book ${preview.planned.filter((p) => p.ok).length} visits` : en ? "Book" : "बुक करें"}
       </Button>
       {repeat && !preview && <p className="text-xs text-ink-faint">Check the dates first: clashes are skipped, never double-booked.</p>}
     </div>
@@ -346,32 +366,38 @@ export function WaitlistForm({ me, patientId, onDone }: { me: Me; patientId?: st
   const [to, setTo] = useState(addDays(todayDay(), 14));
   const [when, setWhen] = useState<"any" | "morning" | "afternoon">("any");
   const act = useAction();
+  const [uiLang] = useLang();
+  const en = uiLang === "en" || me.role !== "patient";
   const vt = typeId || types[1]?.id || types[0]?.id;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-ink-soft">If a visit is cancelled in these dates, you're offered the slot in the app first. You have up to 12 hours to take it.</p>
-      <Field label="Type of visit">
+      <p className="text-sm text-ink-soft">
+        {en
+          ? "If a visit is cancelled in these dates, you're offered the slot in the app first. You have up to 12 hours to take it."
+          : "इन तारीख़ों में कोई विज़िट कैंसल हुई तो वह स्लॉट सबसे पहले आपको ऐप में दिखेगा। उसे लेने के लिए आपके पास 12 घंटे हैं।"}
+      </p>
+      <Field label={en ? "Type of visit" : "विज़िट का प्रकार"}>
         <select className={inputCls} value={vt} onChange={(e) => setTypeId(e.target.value)}>
           {types.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.name} ({t.minutes} min)
+              {t.name} ({t.minutes} {en ? "min" : "मिनट"})
             </option>
           ))}
         </select>
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="From">
+        <Field label={en ? "From" : "इस दिन से"}>
           <input type="date" className={inputCls} value={from} min={todayDay()} onChange={(e) => setFrom(e.target.value)} />
         </Field>
-        <Field label="To">
+        <Field label={en ? "To" : "इस दिन तक"}>
           <input type="date" className={inputCls} value={to} min={from} max={addDays(todayDay(), 60)} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
-      <Field label="Time of day">
+      <Field label={en ? "Time of day" : "दिन का समय"}>
         <select className={inputCls} value={when} onChange={(e) => setWhen(e.target.value as typeof when)}>
-          <option value="any">Any time</option>
-          <option value="morning">Morning (before 1 pm)</option>
-          <option value="afternoon">Afternoon</option>
+          <option value="any">{en ? "Any time" : "कोई भी समय"}</option>
+          <option value="morning">{en ? "Morning (before 1 pm)" : "सुबह (दोपहर 1 बजे से पहले)"}</option>
+          <option value="afternoon">{en ? "Afternoon" : "दोपहर के बाद"}</option>
         </select>
       </Field>
       <ErrorText>{act.error}</ErrorText>
@@ -379,10 +405,10 @@ export function WaitlistForm({ me, patientId, onDone }: { me: Me; patientId?: st
         disabled={act.busy || !vt}
         onClick={async () => {
           const r = await act.run(() => must(joinWaitlist({ visitTypeId: vt!, fromDate: from, toDate: to, timeOfDay: when, ...(me.role !== "patient" && patientId ? { patientId } : {}) })));
-          if (r) onDone("Added to the waiting list.");
+          if (r) onDone(en ? "Added to the waiting list." : "वेटिंग लिस्ट में जोड़ दिया गया।");
         }}
       >
-        Join the waiting list
+        {en ? "Join the waiting list" : "वेटिंग लिस्ट में जुड़ें"}
       </Button>
     </div>
   );
@@ -392,20 +418,24 @@ export function WaitlistForm({ me, patientId, onDone }: { me: Me; patientId?: st
 export function OfferCard({ entry }: { entry: WaitlistEntry }) {
   const act = useAction();
   const [done, setDone] = useState<string | null>(null);
+  const [lang] = useLang();
+  const en = lang === "en";
   if (done) return <Notice>{done}</Notice>;
   return (
     <div className="flex flex-col gap-2 rounded-2xl border-2 border-accent-500 bg-accent-50 p-4">
-      <p className="font-semibold">A slot opened up for you</p>
+      <p className="font-semibold">{en ? "A slot opened up for you" : "आपके लिए एक स्लॉट खाली हुआ है"}</p>
       <p className="text-sm">
-        {entry.visitType.name} on {dateTimeText(entry.offerStartsAt!)}. Held for you until {dateTimeText(entry.offerExpiresAt!)}.
+        {en
+          ? `${entry.visitType.name} on ${dateTimeText(entry.offerStartsAt!)}. Held for you until ${dateTimeText(entry.offerExpiresAt!)}.`
+          : `${entry.visitType.name}, ${dateTimeText(entry.offerStartsAt!, lang, true)}। यह ${dateTimeText(entry.offerExpiresAt!, lang, true)} तक आपके लिए रखा है।`}
       </p>
       <ErrorText>{act.error}</ErrorText>
       <div className="flex gap-2">
-        <Button tone="accent" disabled={act.busy} onClick={async () => (await act.run(() => must(acceptOffer(entry.id)))) && setDone("Booked. See it under Visits.")}>
-          Take it
+        <Button tone="accent" disabled={act.busy} onClick={async () => (await act.run(() => must(acceptOffer(entry.id)))) && setDone(en ? "Booked. See it under Visits." : "बुक हो गया। इसे विज़िट में देखें।")}>
+          {en ? "Take it" : "ले लें"}
         </Button>
-        <Button tone="plain" disabled={act.busy} onClick={async () => (await act.run(() => must(declineOffer(entry.id)))) && setDone("No problem: you're still on the waiting list.")}>
-          No thanks
+        <Button tone="plain" disabled={act.busy} onClick={async () => (await act.run(() => must(declineOffer(entry.id)))) && setDone(en ? "No problem: you're still on the waiting list." : "कोई बात नहीं: आप अभी भी वेटिंग लिस्ट में हैं।")}>
+          {en ? "No thanks" : "नहीं, रहने दें"}
         </Button>
       </div>
     </div>
@@ -415,15 +445,19 @@ export function OfferCard({ entry }: { entry: WaitlistEntry }) {
 /** A waiting-list entry with a remove button. */
 export function WaitlistRow({ entry, showPatient }: { entry: WaitlistEntry; showPatient?: boolean }) {
   const act = useAction();
+  const [uiLang] = useLang();
+  const en = uiLang === "en" || !!showPatient;
+  const lang = en ? "en" : "hi";
+  const when = entry.timeOfDay === "any" ? (en ? "any time" : "कोई भी समय") : en ? entry.timeOfDay : entry.timeOfDay === "morning" ? "सुबह" : "दोपहर के बाद";
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
       <span>
         {showPatient && <b>{entry.patient.displayName}: </b>}
-        {entry.visitType.name}, {dateText(entry.fromDate)} – {dateText(entry.toDate)} ({entry.timeOfDay === "any" ? "any time" : entry.timeOfDay})
-        {entry.status === "offered" && entry.offerStartsAt && <Badge tone="warn">Offered {dateTimeText(entry.offerStartsAt)}</Badge>}
+        {entry.visitType.name}, {dateText(entry.fromDate, lang)} – {dateText(entry.toDate, lang)} ({when})
+        {entry.status === "offered" && entry.offerStartsAt && <Badge tone="warn">{en ? "Offered" : "ऑफ़र"} {dateTimeText(entry.offerStartsAt, lang, true)}</Badge>}
       </span>
       <Button tone="quiet" disabled={act.busy} onClick={() => act.run(() => must(leaveWaitlist(entry.id)))}>
-        Remove
+        {en ? "Remove" : "हटाएँ"}
       </Button>
     </li>
   );

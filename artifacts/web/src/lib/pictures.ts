@@ -1,17 +1,15 @@
-import { getVideoExercise } from "@kynex/motion";
+import { hasVideo } from "./exercise-videos.ts";
 import { bodyArt } from "./progress.ts";
 
 /**
- * Exercise pictures for the cards (next look). The 15 exercises shown by video each have their own picture
- * (art/ex/<id>.jpg). Of the camera exercises only the squat has one; the rest show the soft body figure for
- * their area until a matching picture exists. Add a line here when one does.
+ * Exercise pictures for the cards (next look). Every exercise with a video (the 15 shown by video and the ten
+ * starters) has its own picture (art/ex/<id>.jpg). The other camera exercises show the soft body figure for their
+ * area until a matching picture exists. Add a line here when one does.
  */
-const PICTURES: Record<string, { src: string; position: string }> = {
-  squat: { src: "/art/next/squats-on-foam-pad.jpg", position: "56% 50%" },
-};
+const PICTURES: Record<string, { src: string; position: string }> = {};
 
 export function exercisePicture(slug: string, region: string): { src: string; photo: boolean; position?: string } {
-  if (getVideoExercise(slug)) return { src: `/art/ex/${slug}.jpg`, photo: true };
+  if (hasVideo(slug)) return { src: `/art/ex/${slug}.jpg`, photo: true };
   const p = PICTURES[slug];
   return p ? { src: p.src, photo: true, position: p.position } : { src: bodyArt(region), photo: false };
 }

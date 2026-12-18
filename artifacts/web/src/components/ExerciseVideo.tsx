@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { markTalking } from "../lib/media.ts";
 import { isSpeaking } from "../lib/voice.ts";
+import { videoSrc } from "../lib/exercise-videos.ts";
 
 type Lang = "en" | "hi";
 
 /**
- * An exercise's instruction video, with its Fola voice-over (English only for now).
+ * An exercise's instruction video, with its Fola voice-over, in the app's language (English or Hindi).
  * `autoPlay`: start on its own, after any spoken line; if the phone only allows a silent start, offer the voice
  * as a button. `quiet`: the patient has started counting, so the picture carries on without the voice.
  */
@@ -59,8 +60,8 @@ export function ExerciseVideo({ exerciseId, lang, autoPlay = false, quiet = fals
       <div className="relative overflow-hidden rounded-3xl bg-black">
         <video
           ref={ref}
-          key={exerciseId}
-          src={`/exercise-videos/${exerciseId}.mp4`}
+          key={`${exerciseId}-${lang}`}
+          src={videoSrc(exerciseId, lang)}
           poster={`/art/ex/${exerciseId}.jpg`}
           className="aspect-video w-full object-cover"
           controls

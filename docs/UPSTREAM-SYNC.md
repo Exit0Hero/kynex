@@ -122,3 +122,7 @@ after a number.
   - Cognitive-care AI has a deterministic safety engine and stays behind `AI_CARE_ENABLED`.
   - Neither calls the other.
 - **No physical phone test of the synchronised build yet.**
+
+## 2026-12-19 selective sync (batch 1)
+
+Reviewed upstream main `c5d1b29` against fork main `3e06fe5`. Imported the 10 starter demonstration pictures and English/Hindi videos, the 15 Hindi video variants, corresponding library media selection, Hindi translations for visits/PIN/permission screens and backup script. Media selection is based on `39f4687`, before upstream camera rules changed; the test for the unrelated open-testing starter-plan source was not imported. Upstream demonstration videos remain unreviewed drafts. Kept both motion engines, pose/skeleton, ExerciseRun, SessionPlayer, reporting, session storage, cognitive-care features, auth and applied migrations unchanged. Family/wake/questionnaire and other interdependent updates are deferred for separate review. This is a selective batch, not a full upstream merge.

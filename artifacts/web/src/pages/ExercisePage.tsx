@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
 import { Card, Shell } from "../components/Shell.tsx";
+import { hasVideo } from "../lib/exercise-videos.ts";
 import { useLang } from "../lib/lang.ts";
 import { CALIBRATION_LABELS, doseText, label, POSITION_LABELS, regionLabel, t, VIEW_LABELS } from "../lib/labels.ts";
 import { Tag } from "./LibraryPage.tsx";
@@ -45,6 +46,8 @@ export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
   const e = query.data.data;
   // Exercises shown by video have no camera counting, camera view or 3D figure.
   const video = !!getVideoExercise(e.slug);
+  // The ten starter exercises also have a video (15 Dec 2026); their camera counting stays.
+  const withVideo = hasVideo(e.slug);
   return (
     <Shell me={me} title={e.name[lang]} back={back} aside={<LangSwitch />}>
       <p className="-mt-2 text-ink-soft">{e.summary[lang]}</p>
@@ -62,7 +65,7 @@ export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
         </Link>
       )}
 
-      {video ? (
+      {withVideo ? (
         <>
           <ExerciseVideo exerciseId={e.slug} lang={lang} />
           {!patient && e.videoStatus !== "approved" && (

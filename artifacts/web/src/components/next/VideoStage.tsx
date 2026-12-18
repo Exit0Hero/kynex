@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { markTalking } from "../../lib/media.ts";
 import { isSpeaking } from "../../lib/voice.ts";
+import { videoSrc } from "../../lib/exercise-videos.ts";
 import { KynexAI } from "./KynexAI.tsx";
 import { NIco } from "./NIco.tsx";
 
@@ -143,7 +144,7 @@ export function VideoStage(p: Props) {
           {big && <img src={`/art/ex/${p.exerciseId}.jpg`} alt="" aria-hidden className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-2xl" />}
           <video
             ref={video}
-            src={`/exercise-videos/${p.exerciseId}.mp4`}
+            src={videoSrc(p.exerciseId, p.lang)}
             poster={`/art/ex/${p.exerciseId}.jpg`}
             className={`relative size-full ${big ? "object-contain" : "object-cover"}`}
             playsInline
