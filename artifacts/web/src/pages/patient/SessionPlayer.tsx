@@ -34,6 +34,7 @@ import { exercisePicture } from "../../lib/pictures.ts";
 import { streakDays } from "../../lib/progress.ts";
 import { unlockSounds } from "../../lib/sounds.ts";
 import { askMotionPermission } from "../../lib/tilt.ts";
+import { checkpoint, recover, sendResult } from "../../lib/save-recovery.ts";
 import { saveVideo } from "../../lib/videos.ts";
 import { speak, stopSpeaking } from "../../lib/voice.ts";
 import { JUST_FINISHED_KEY, sessionMinutes } from "../PatientHome.tsx";
@@ -167,7 +168,17 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
     window.addEventListener("pagehide",hide);
     return () => { document.removeEventListener("visibilitychange",visibility); window.removeEventListener("pagehide",hide); hide(); };
   }, [allowResearch]);
-  const [step, setStep] = useState<Step>(resumeId && !items.length ? { kind: "after" } : { kind: "start" });
+  const [recovered] = useState(() => resumeId && items[0] ? recover(resumeId, items[0].id) : null);
+  const attempt = useRef(recovered?.id ?? "");
+  const sending = useRef(false);
+  const [step, setStep] = useState<Step>(recovered ? {kind:"feeling", index:0, out:recovered.out}
+    : resumeId && !items.length ? { kind: "after" } : { kind: "start" });
+  useEffect(() => {
+    if (!recovered || !resumeId) return;
+    beginTimeline(resumeId);
+    markPhase("feedback",items[0]!.exercise.name.en);
+    timeline.current?.event(items[0]!.exercise.name.en,"Recovered unsaved result after reload");
+  }, [recovered, resumeId]);
   const [voiceOn, setVoiceOn] = useState(true);
   useEffect(() => {
     if (resumeId && step.kind === "after") {
@@ -250,6 +261,8 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
 
   /** Saves the exercise just done (with how it felt), then goes on: the next exercise, the end, or Home. */
   async function saveResult(index: number, out: RunOutput, then: "next" | "home") {
+    if (sending.current) return;
+    sending.current = true;
     const item = items[index]!;
     markPhase("transition",item.exercise.name.en);
     // Sound and the level sensor must be asked for inside this tap, before anything is awaited.
@@ -261,18 +274,20 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
     setError(null);
     try {
       const saved = await must(
-        saveSessionExercise(sessionId!, {
+        sendResult(() => saveSessionExercise(sessionId!, {
           ...out.result,
           itemId: item.id,
           exerciseSlug: item.exercise.slug,
           feeling: (feeling || null) as never,
           feedbackTags: tags,
           feedbackNote: note.trim() || null,
-        }),
+        }, { headers: {"Idempotency-Key": attempt.current}, signal: AbortSignal.timeout(15000) })),
       );
       timeline.current?.bind(saved.id,item.exercise.name.en,out.timelineOriginMs ?? null);
       // The video stays on this phone, filed under the saved result.
-      if (out.video) await saveVideo({ id: saved.id, ...out.video, savedAt: Date.now() });
+      checkpoint(sessionId!, item.id, null);
+      if (out.video) void saveVideo({ id: saved.id, ...out.video, savedAt: Date.now() });
+      timeline.current?.event(item.exercise.name.en,"Result confirmed");
       const row = recapRow(item, out);
       if (row) setRecap((r) => [...r, row]);
       setTallies((t) => [...t, tallyOf(item, out)]);
@@ -288,8 +303,10 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
       else { markPhase("feedback"); setStep({ kind: "after" }); }
     } catch (e) {
       markPhase("feedback",item.exercise.name.en);
-      setError((e as Error).message);
+      timeline.current?.event(item.exercise.name.en,"Save not confirmed");
+      setError((e as Error).message + (en ? " Retry here without repeating the exercise." : " यहीं दोबारा सेव करें।"));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -377,7 +394,15 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
           lang={lang}
           voiceOn={voiceOn}
           setVoiceOn={setVoiceOn}
-          onFinish={(out) => { markPhase("feedback",item.exercise.name.en); setStep({ kind: "feeling", index: step.index, out }); }}
+          onFinish={(out) => {
+            markPhase("feedback",item.exercise.name.en);
+            attempt.current = crypto.randomUUID();
+            // Pre-bind the server id so an acknowledgement lost on reload keeps its original clock.
+            timeline.current?.bind(attempt.current,item.exercise.name.en,out.timelineOriginMs ?? null);
+            if (!checkpoint(sessionId!,item.id,{id:attempt.current,out,at:Date.now()}))
+              setError(en ? "Keep this tab open until saved." : "सेव होने तक यह टैब खुला रखें।");
+            setStep({ kind: "feeling", index: step.index, out });
+          }}
           onTimelinePhase={allowResearch ? (phase) => markPhase(phase,item.exercise.name.en) : undefined}
           onTimelineEvent={allowResearch ? (label) => timeline.current?.event(item.exercise.name.en,label) : undefined}
           onManual={(cameraError) => { markPhase("setup",item.exercise.name.en); setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" }); }}
@@ -689,7 +714,7 @@ function Stats3({ lang, tallies, streak, holds = false }: { lang: Lang; tallies:
         </b>
       </div>
       <div className="nx-g nx-stat">
-        <small>{en ? "Correct form" : "सही तरीका"}</small>
+        <small>{en ? "No flag" : "कोई संकेत नहीं"}</small>
         <b>
           {seen.length ? good : "–"}
           {seen.length > 0 && <small>{en ? ` of ${seenCounted}` : ` / ${seenCounted}`}</small>}
@@ -850,7 +875,7 @@ function RoundLink({ label, icon, onClick, disabled }: { label: string; icon: "b
 
 /** The bottom of a flow screen: the main button, kept clear of the Kynex AI button on a phone. */
 function Foot({ children }: { children: ReactNode }) {
-  return <div className="mt-auto flex w-full flex-col pr-[76px] pt-[18px] lg:max-w-[420px] lg:self-center lg:pr-0">{children}</div>;
+  return <div className="sticky bottom-0 z-20 mt-auto flex w-full flex-col bg-white/95 py-3 pr-[76px] pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur lg:max-w-[420px] lg:self-center lg:pr-0">{children}</div>;
 }
 
 export function SymptomForm({ lang, sessionId, onClose }: { lang: Lang; sessionId: string | null; onClose: () => void }) {

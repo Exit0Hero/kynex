@@ -11,7 +11,11 @@ export interface PdfExercise {
   target: { sets: number; reps: number | null; holdSeconds: number | null; side: string; unit: string };
   setsDone: number; repsFull: number; repsPartial: number; holdsDone: number; durationSeconds: number;
   best: number | null; quality: number | null; visibleRatio: number | null; feeling: string | null;
-  reps: readonly (PdfEvent & { full: boolean; progress: number; heldMs: number })[];
+  reps: readonly (PdfEvent & { peak?: number; analysis?: {
+    phases?: {outMs:number;peakMs:number;returnMs:number}|null;
+    confidence?: {level:string}; formUnassessed?: readonly string[];
+    rom?: {excursion:number|null}; reliability?: {angleSource:string;plane:string}|null;
+  } | null; full: boolean; progress: number; heldMs: number })[];
   holds: readonly (PdfEvent & { completed: boolean; seconds: number })[];
   faults: readonly { id: string; message: { en: string }; count: number }[];
   capture?: { trackingLosses: number | null; lostSeconds: number | null; uncertainAttempts?: number } | null;
@@ -56,7 +60,10 @@ function timelineLines(r:PdfSession,t:SessionTimeline):Line[]{
         if(c?.origin==null||!validTime(x)||t.end===null||c.origin+x.startMs<t.start||c.origin+x.endMs>t.end){unaligned++;return;}
         const status='full' in x?(x.full?'complete':'partial'):(x.completed?'complete':'incomplete');
         const metric='progress' in x?number(x.progress*100,'% of target'):number(x.seconds,' s');
-        events.push({at:c.origin+x.endMs,exercise:e.exercise.name.en,label:`${utc(c.origin+x.startMs)}-${utc(c.origin+x.endMs)} UTC | ${kind} ${i+1} | Set ${x.set}${x.side?' | '+x.side:''} | ${status} | ${metric} | ${labelFaults(e,x.faults)}`});
+        const from=c.origin+x.startMs, to=c.origin+x.endMs;
+        const overlaps=t.spans.filter(s=>s.from<to&&s.to>from&&(s.phase!=="exercise"||s.exercise!==e.exercise.name.en));
+        const note=overlaps.length ? " | overlaps "+[...new Set(overlaps.map(s=>phaseLabel[s.phase]))].join(", ") : "";
+        events.push({at:c.origin+x.endMs,exercise:e.exercise.name.en,label:`${utc(c.origin+x.startMs)}-${utc(c.origin+x.endMs)} UTC | ${kind} ${i+1} | Set ${x.set}${x.side?' | '+x.side:''} | ${status} | ${metric} | ${duration(to-from)} | ${labelFaults(e,x.faults)}${note}`});
       });
     }
   }
@@ -65,6 +72,8 @@ function timelineLines(r:PdfSession,t:SessionTimeline):Line[]{
   add('Full session minute-by-minute timeline','heading');
   add(`App clock (UTC): ${new Date(t.start).toISOString()} to ${new Date(t.end!).toISOString()}`);
   if(t.priorUnobserved)add('This recording began on resume without earlier device history; earlier session time is unavailable.','note');
+  const local = new Intl.DateTimeFormat("en-GB",{dateStyle:"short",timeStyle:"medium"});
+  add(`Export device time (${local.resolvedOptions().timeZone}): ${local.format(t.start)} to ${local.format(t.end!)}`);
   add('Intervals use the device monotonic clock. The app phase is not proof of physical activity; network/server timestamps are listed separately. Times are UTC.','note');
   const totals=new Map<string,number>();
   for(const row of rows) for(const span of row.spans) totals.set(span.phase,(totals.get(span.phase)??0)+span.to-span.from);
@@ -101,7 +110,13 @@ export function reportLines(r: PdfSession, timeline?:SessionTimeline|null): Line
     add(`Complete reps: ${e.repsFull} | Partial reps: ${e.repsPartial} | Completed holds: ${e.holdsDone} | Feeling: ${e.feeling??'Not recorded'}`);
     if(e.mode==='camera'){
       add(`Camera best value: ${number(e.best,e.target.unit?' '+e.target.unit:'')} | Visible frames (exercise total): ${number(e.visibleRatio===null?null:e.visibleRatio*100,'%')}`);
-      add(`Tracking-loss episodes (exercise total): ${number(e.capture?.trackingLosses)} | Out-of-view time: ${number(e.capture?.lostSeconds,' s')} | Unconfirmed attempts: ${number(e.capture?.uncertainAttempts)}`);
+      add(`Pose loss while counting (episodes): ${number(e.capture?.trackingLosses)} | Pose loss time: ${number(e.capture?.lostSeconds,' s')} | Unconfirmed attempts: ${number(e.capture?.uncertainAttempts)}`);
+      add("Tracking unavailable also includes positioning, tilt and camera movement. A missing flag does not verify form. Target % measures movement progress, not accuracy.","note");
+      e.reps.forEach((rep,j)=>{
+        const a=rep.analysis, ph=a?.phases;
+        const unit=e.target.unit?" "+e.target.unit:"";
+        add(`Rep ${j+1} | ${duration(rep.endMs-rep.startMs)} | Peak ${number(rep.peak,unit)} | Excursion from rest ${number(a?.rom?.excursion,unit)} | ${a?.reliability ? a.reliability.angleSource+" "+a.reliability.plane : "Source unspecified"} | Confidence: ${a?.confidence?.level??"unassessed"}${ph?" | Out / peak / return (ms): "+[ph.outMs,ph.peakMs,ph.returnMs].join(" / "):" | Phases unavailable"}${a?.formUnassessed?.length?" | Unassessed: "+a.formUnassessed.join(", "):""}`);
+      });
       for(const f of e.faults) add(`Form flag: ${f.message.en} (${f.count} recorded)`);
       const rows=minuteRows(e);
       if(!rows.length)add('Minute detail unavailable: no valid timestamped rep or hold was saved.','note');

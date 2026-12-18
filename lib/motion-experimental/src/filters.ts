@@ -46,7 +46,7 @@ class OneEuro {
     // Display only. Ease out of the stationary noise band as the joint moves.
     // A bounded response follows observed positions without extrapolation.
     const motion = this.drawing ? Math.min(1,Math.max(0,(Math.abs(x-this.xPrev)-.007)/.02)) : 0;
-    const follow = this.drawing && dx * this.dxPrev > 0 ? Math.min(12, 65 * Math.max(0, speed - .055)) : 0;
+    const follow = this.drawing && dx * this.dxPrev > 0 ? Math.min(18, 100 * Math.max(0, speed - .045)) : 0;
     const cutoff = this.minCutoff + this.beta * speed + boost + follow + 32*motion*motion*(3-2*motion);
     const a = OneEuro.alpha(cutoff, dt);
     const xHat = a * x + (1 - a) * this.xPrev;

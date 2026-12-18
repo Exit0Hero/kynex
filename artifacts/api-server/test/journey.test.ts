@@ -57,10 +57,10 @@ before(async () => {
 });
 after(() => close());
 
-const call = (method: string, path: string, who?: string, body?: unknown) =>
+const call = (method: string, path: string, who?: string, body?: unknown, attempt?: string) =>
   fetch(`${base}/api${path}`, {
     method,
-    headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(who ? { cookie: cookies[who]! } : {}) },
+    headers: { ...(attempt ? {"Idempotency-Key":attempt} : {}), ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(who ? { cookie: cookies[who]! } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 const json = async <T>(res: Response, status = 200): Promise<T> => {
@@ -180,7 +180,16 @@ describe("M4 sessions and reports", () => {
         const wrong = { ...bad, track: track(300), capture: { ...cap, engine: "turbo" } };
         assert.equal((await call("POST", `/sessions/${s.id}/exercises`, "patient1", wrong)).status, 400, "an unknown engine is refused");
       }
-      await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", { ...bad, track: track(300), ...(n === 2 ? { capture: cap } : {}) }));
+      const payload = { ...bad, track: track(300), ...(n === 2 ? { capture: cap } : {}) };
+      const attempt = n === 2 ? crypto.randomUUID() : undefined;
+      const send = async () => api.SaveSessionExerciseResponse.parse(await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", payload, attempt)));
+      const [first, retry] = await Promise.all([send(), send()]);
+      assert.equal(first.id, retry.id);
+      if (attempt) {
+        assert.equal(first.id, attempt);
+        assert.equal((await call("POST", `/sessions/${s.id}/exercises`, "patient1", payload, crypto.randomUUID())).status, 409);
+      }
+      assert.equal((await send()).id, first.id);
       await json(
         await call("POST", `/sessions/${s.id}/exercises`, "patient1", {
           itemId: plank!.id, exerciseSlug: "plank", mode: "manual", status: "done", setsDone: 2, repsFull: 0, repsPartial: 0, holdsDone: 2, best: null, quality: null,

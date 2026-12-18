@@ -86,12 +86,53 @@ export function paintSkeleton(
   ctx.restore();
 }
 
+// Test-engine overlay freshness is deliberately independent of rep/hold timing.
+export const MAX_OVERLAY_AGE_MS = 200;
+export type OverlayTiming = { t0: number; presentation?: number | null; inferMs: number };
+
+/** Prefer the analysed frame's own presentation time, never metadata from a newer frame.
+ * This measures relative preview age, not camera-to-screen or physical motion latency. */
+export function overlaySourceTime(timing: OverlayTiming, now: number): number {
+  const start = timing.t0;
+  if (!Number.isFinite(start) || start < 0 || start > now) return NaN;
+  const p = timing.presentation;
+  return typeof p === "number" && Number.isFinite(p) && p >= 0 && p <= now
+    ? Math.min(start, p) : start;
+}
+export function overlayFresh(source: number, now: number): boolean {
+  return Number.isFinite(source) && Number.isFinite(now) && now >= source && now - source < MAX_OVERLAY_AGE_MS;
+}
+
+/** A bounded one-second sample of processing age (not measured sensor/display latency). */
+export class OverlayPerformance {
+  private since: number | null = null;
+  private ages: number[] = [];
+  private costs: number[] = [];
+  private stale = 0;
+  sample(source: number, now: number, inference: number) {
+    if (!Number.isFinite(source) || !Number.isFinite(now) || now < source) return null;
+    this.since ??= now;
+    if (this.ages.length < 240) {
+      this.ages.push(now - source);
+      this.costs.push(Number.isFinite(inference) && inference >= 0 ? inference : 0);
+      if (!overlayFresh(source, now)) this.stale++;
+    }
+    if (now - this.since < 1000) return null;
+    const p95 = (a: number[]) => Math.round(a.sort((x,y) => x-y)[Math.max(0, Math.ceil(a.length*.95)-1)] ?? 0);
+    const result = { age: p95(this.ages), inference: p95(this.costs), stale: this.stale, samples: this.ages.length };
+    this.ages = []; this.costs = []; this.stale = 0; this.since = now;
+    return result;
+  }
+}
+
 /** A missing camera callback cannot clear a canvas itself. Expire the drawing once. */
 export class OverlayLifetime {
   private last:number|null=null;
-  mark(now:number,visible:boolean){this.last=visible?now:null;}
+  private readonly maxAge: number;
+  constructor(maxAge = DISPLAY_GAP_MS) { this.maxAge = maxAge; }
+  mark(now:number,visible:boolean){this.last=visible && Number.isFinite(now)?now:null;}
   expire(now:number,force=false){
-    if(this.last===null || (!force && now-this.last<DISPLAY_GAP_MS))return false;
+    if(this.last===null || (!force && now-this.last<this.maxAge))return false;
     this.last=null;
     return true;
   }
