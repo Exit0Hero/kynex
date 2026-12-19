@@ -1,0 +1,109 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kynex adaptive-person composite bench</title>
+<style>body{margin:0;background:#000;color:#fff;font:13px sans-serif}canvas{width:100vw}#s{padding:6px}</style></head><body><canvas id="c"></canvas><div id="s">loading</div>
+<script type="module">
+// DEVELOPMENT DIAGNOSTIC ONLY (feat/adaptive-person-inference, Stage 3A). Composites two DEVELOPMENT Multi-View subjects
+// (CC BY 4.0, subjects 1-2 only) into annotated multi-person scenarios, then runs the two-person baseline and adaptive
+// candidates on IDENTICAL composite frames with real MediaPipe inference and the app's SubjectContinuity.
+// Identity truth comes from construction: each pasted person's cached landmarks transformed by the paste. Results -> window.__bench.
+// URL: ?sc=<scenario>&ke=<entry frame>&Vs=0,200,300,500
+import { SubjectContinuity } from "/adaptive/sc.mjs";
+const P = new URLSearchParams(location.search);
+const DETS = (P.get("D") ?? "").split(",").filter(Boolean).map(Number); // detector score thresholds (Stage 1 detector feasibility)
+const SC = P.get("sc") ?? "alone", KE = +(P.get("ke") ?? 60), VS = (P.get("Vs") ?? "0,200,300,500").split(",").map(Number);
+const FPS = 15, K = 180, DT = 1000 / FPS, P0 = 2.0, W = 810, H = 720;
+const B = window.__bench = { state: "starting", cfg: { sc: SC, ke: KE, Vs: VS, K, FPS }, truth: [], runs: [], error: null };
+const s = document.getElementById("s"), c = document.getElementById("c"); c.width = W; c.height = H; const g = c.getContext("2d");
+const gz = async (u) => JSON.parse(await new Response((await fetch(u)).body.pipeThrough(new DecompressionStream("gzip"))).text());
+const vid = async (u) => { const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u; await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error("video " + u)); }); return v; };
+const seek = (v, t) => new Promise((r) => { v.onseeked = () => r(); v.currentTime = Math.min(t, v.duration - 0.05); });
+const pts = (pf) => { const a = []; for (let i = 0; i < 33; i++) a.push([pf[2 + i * 5], pf[3 + i * 5], pf[5 + i * 5]]); return a; };
+const torso = (p) => [(p[11][0] + p[12][0] + p[23][0] + p[24][0]) / 4, (p[11][1] + p[12][1] + p[23][1] + p[24][1]) / 4];
+const bbox = (p) => { const q = p.filter((x) => x[2] > .3); const xs = q.map((x) => x[0]), ys = q.map((x) => x[1]); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); const px = (x1 - x0) * .08, py = (y1 - y0) * .06; return [Math.max(0, x0 - px), Math.max(0, y0 - py), Math.min(1, x1 + px), Math.min(1, y1 + py)]; };
+try {
+  const pName = "subject_001_squat_good_front", nName = SC === "substitution" ? "subject_002_squat_good_front" : "subject_002_shoulder_good_front";
+  const [pc, nc, pv, nv] = await Promise.all([gz(`/cache/${pName}.mpf.json.gz`), gz(`/cache/${nName}.mpf.json.gz`), vid(`/videos/${pName}.mp4`), vid(`/videos/${nName}.mp4`)]);
+  const pH = H, pW = pH * pv.videoWidth / pv.videoHeight, pX = 100; // patient drawn at x=pX, full height
+  const toC = (x, y) => [(pX + x * pW) / W, y]; // patient video normalised -> canvas normalised
+  const pose = (cache, t) => { const f = cache.frames[Math.min(cache.frames.length - 1, Math.round(t * cache.fps))]; return f && f[0] ? pts(f[0]) : null; };
+  // Scenario geometry: newcomer scale (1 = same size as the patient), torso x in canvas fraction, and visibility windows.
+  const geo = {
+    alone: null,
+    background: { s: .55, x: (k) => .82, on: (k) => k >= KE },
+    crossing: { s: 1.25, x: (k) => 1.1 - (k - KE) / 45 * 1.0, on: (k) => k >= KE && k < KE + 60 },
+    substitution: { s: 1.0, x: null, on: (k) => k >= KE + 2, cover: (k) => k >= KE },
+    larger: { s: 1.5, x: (k) => .72, on: (k) => k >= KE },
+    overlap: { s: 1.0, x: (k) => .58, on: (k) => k >= KE },
+    disappear: { cover: (k) => k >= KE && k < KE + 22 },
+    reflection: { mirror: true, on: (k) => k >= KE },
+  }[SC];
+  if (geo === undefined) throw new Error("unknown scenario " + SC);
+  const frames = []; let lastPT = null;
+  for (let k = 0; k < K; k++) {
+    const t = P0 + k / FPS;
+    await seek(pv, t);
+    g.fillStyle = "#555"; g.fillRect(0, 0, W, H); g.drawImage(pv, pX, 0, pW, pH);
+    const pp = pose(pc, t); const truth = { patient: null, others: [] };
+    if (pp) { const tc = torso(pp); truth.patient = toC(tc[0], tc[1]); lastPT = truth.patient; }
+    const ppBox = pp ? bbox(pp) : null;
+    if (geo?.cover?.(k) && ppBox) { g.fillStyle = "#777"; g.fillRect(pX + ppBox[0] * pW, ppBox[1] * pH, (ppBox[2] - ppBox[0]) * pW, (ppBox[3] - ppBox[1]) * pH); truth.patient = null; }
+    if (geo?.mirror && geo.on(k) && pp && ppBox) {
+      const [x0, y0, x1, y1] = ppBox, sx = x0 * pv.videoWidth, sy = y0 * pv.videoHeight, sw = (x1 - x0) * pv.videoWidth, sh = (y1 - y0) * pv.videoHeight;
+      const dw = (x1 - x0) * pW, dh = (y1 - y0) * pH, dx = pX + x1 * pW + dw * .15, dy = y0 * pH;
+      g.save(); g.globalAlpha = .55; g.translate(dx + dw, dy); g.scale(-1, 1); g.drawImage(pv, sx, sy, sw, sh, 0, 0, dw, dh); g.restore();
+      const tc = torso(pp); truth.others.push([(dx + dw - (tc[0] - x0) / (x1 - x0) * dw) / W, (dy + (tc[1] - y0) / (y1 - y0) * dh) / H]);
+    }
+    if (geo?.on && !geo.mirror && geo.on(k)) {
+      const tn = P0 + (k - KE) / FPS; await seek(nv, tn); const np = pose(nc, tn);
+      if (np) {
+        const [x0, y0, x1, y1] = bbox(np), nW = nv.videoWidth, nH = nv.videoHeight, sc = geo.s * pH / nH;
+        const sx = x0 * nW, sy = y0 * nH, sw = (x1 - x0) * nW, sh = (y1 - y0) * nH, dw = sw * sc, dh = sh * sc;
+        const ntc = torso(np), cx = geo.x ? geo.x(k) * W : (lastPT ? lastPT[0] * W : W / 2);
+        const anchorY = lastPT ? lastPT[1] * H : H / 2;
+        const dx = cx - (ntc[0] * nW - sx) * sc, dy = anchorY + (geo.s - 1) * .12 * H - (ntc[1] * nH - sy) * sc;
+        g.drawImage(nv, sx, sy, sw, sh, dx, dy, dw, dh);
+        truth.others.push([cx / W, (anchorY + (geo.s - 1) * .12 * H) / H]);
+      }
+    }
+    B.truth.push(truth);
+    frames.push(await new Promise((r) => c.toBlob(r, "image/jpeg", .9)));
+    if (k % 10 === 0) s.textContent = `${SC} ke=${KE} composing ${k}/${K}`;
+  }
+  const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs");
+  const fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+  const opts = (n) => ({ baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: n, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
+  for (const V of VS) {
+    const m2 = await PoseLandmarker.createFromOptions(fs, opts(2)), m1 = V > 0 ? await PoseLandmarker.createFromOptions(fs, opts(1)) : null;
+    const sc = new SubjectContinuity({ multiple: "continuity" });
+    const out = []; let last2 = -Infinity;
+    for (let k = 0; k < K; k++) {
+      const t = k * DT, bmp = await createImageBitmap(frames[k]);
+      const one = m1 && !sc.needsVerification && t - last2 < V;
+      const t0 = performance.now(); let cand = [];
+      (one ? m1 : m2).detectForVideo(bmp, t + 1, (r) => { cand = r.landmarks.map((p, i) => ({ t, aspect: W / H, image: p.map((q) => ({ x: q.x, y: q.y, z: q.z, visibility: q.visibility, presence: q.presence })), world: (r.worldLandmarks[i] ?? []).map((q) => ({ x: q.x, y: q.y, z: q.z, visibility: q.visibility })) })); });
+      const ms = performance.now() - t0; bmp.close();
+      if (!one) last2 = t;
+      const sel = one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
+      const pf = sel ? [Math.round(t), W / H, ...sel.image.flatMap((q) => [q.x, q.y, q.z, q.visibility ?? 0, q.presence ?? -1].map((v) => Math.round(v * 1e4) / 1e4)), ...sel.world.flatMap((q) => [q.x, q.y, q.z, q.visibility ?? 0].map((v) => Math.round(v * 1e4) / 1e4))] : null;
+      out.push({ k, p: one ? 1 : 2, n: cand.length, ms: Math.round(ms * 10) / 10, r: sc.lastReason, rd: sc.needsReadiness, d: sel ? (() => { const im = sel.image; return [(im[11].x + im[12].x + im[23].x + im[24].x) / 4, (im[11].y + im[12].y + im[23].y + im[24].y) / 4]; })() : null, pf });
+    }
+    m2.close(); m1?.close();
+    B.runs.push({ V, frames: out });
+    s.textContent = `${SC} ke=${KE} V=${V} done`;
+  }
+  if (DETS.length) {
+    const { ObjectDetector } = await import("/vision_bundle.mjs");
+    for (const thr of DETS) {
+      const det = await ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: "/detmodels/ssd_mobilenet_v2.tflite", delegate: "GPU" }, runningMode: "VIDEO", scoreThreshold: thr, categoryAllowlist: ["person"], maxResults: 5 });
+      const out = [];
+      for (let k = 0; k < K; k++) {
+        const bmp = await createImageBitmap(frames[k]);
+        const t0 = performance.now(); const r = det.detectForVideo(bmp, k * DT + 1); const ms = performance.now() - t0; bmp.close();
+        out.push({ k, ms: Math.round(ms * 10) / 10, boxes: r.detections.map((d) => { const b = d.boundingBox; return [b.originX / W, b.originY / H, b.width / W, b.height / H, Math.round(d.categories[0].score * 100) / 100]; }) });
+      }
+      det.close();
+      B.dets = B.dets ?? []; B.dets.push({ thr, frames: out });
+    }
+  }
+  B.state = "done";
+} catch (e) { B.error = String(e?.stack ?? e); B.state = "error"; s.textContent = "error " + e; }
+</script></body></html>
