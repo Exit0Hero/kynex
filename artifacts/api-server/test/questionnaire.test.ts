@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
+import { checkAnswer, isVisible, type Question } from "../src/questionnaire/logic.ts";
 
 delete process.env.DATABASE_URL;
 process.env.LOCAL_DB_DIR = "memory://";
 process.env.DEMO_PASSWORD = "test-password-123";
 process.env.TEST_SIGN_IN_CODE = "482915";
+process.env.KYNEX_OPEN_TESTING = "off"; // open testing has its own tests: open-testing.test.ts
 process.env.TEST_MOBILE_NUMBERS = "+919999900111";
 process.env.SIGN_IN_LIMIT = "1000";
 
@@ -15,6 +17,26 @@ const { getDb, schema } = await import("@kynex/db");
 const { eq } = await import("drizzle-orm");
 
 const PATIENT = "+919999900111";
+const AGE_CONDITION: Question = {
+  questionId: "5.9",
+  sortOrder: 1,
+  chapterNo: 5,
+  chapter: "Your body",
+  screen: 1,
+  prompt: "Question?",
+  answerType: "Number: age",
+  options: [],
+  minValue: 0,
+  maxValue: 120,
+  unit: "years",
+  required: true,
+  showOnlyIf: "",
+  safetyAction: "",
+  reaskEvery: "",
+  note: "",
+  active: true,
+};
+const FEMALE_AGE_CONDITION: Question = { ...AGE_CONDITION, answerType: "Single choice", showOnlyIf: "Gender = Female and age 16-50" };
 const HEADER =
   "ID,Order,Chapter no,Chapter,Screen (F3 group),Question (what Kynex says),Answer type,Options (separated by |),Min,Max,Unit,Required,Show only if,Safety action,Re-ask every,Note for physio / team,Active";
 
@@ -71,6 +93,19 @@ type State = {
 };
 const state = async () => (await call("GET", "/questionnaire", patient)).json() as Promise<State>;
 const answer = (id: string, value: unknown) => call("PUT", `/questionnaire/answers/${id}`, patient, { value });
+
+describe("questionnaire age rules", () => {
+  test("rejects under-18 ages and uses earlier answers for age-conditional questions", () => {
+    assert.equal(checkAnswer(AGE_CONDITION, 17).ok, false);
+    assert.deepEqual(checkAnswer(AGE_CONDITION, 18), { ok: true, value: 18 });
+
+    const profile = { dateOfBirth: null, gender: null };
+    const today = new Date("2026-12-19T12:00:00Z");
+    assert.equal(isVisible(FEMALE_AGE_CONDITION, profile, { "1.2": "Female", "1.3": 29 }, today), true);
+    assert.equal(isVisible(FEMALE_AGE_CONDITION, profile, { "1.2": "Female", "1.3": 51 }, today), false);
+    assert.equal(isVisible(FEMALE_AGE_CONDITION, profile, { "1.2": "Male", "1.3": 29 }, today), false);
+  });
+});
 
 before(async () => {
   await prepareDatabase();

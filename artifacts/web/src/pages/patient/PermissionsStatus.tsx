@@ -8,21 +8,12 @@ import { PERMISSIONS, askBrowser, savePermission, stateOf, type PermissionId, ty
 const NAME: Record<PermissionId, string> = { camera: "Camera", microphone: "Microphone", contacts: "Contacts", notifications: "Notifications" };
 const NAME_HI: Record<PermissionId, string> = { camera: "कैमरा", microphone: "माइक", contacts: "कॉन्टैक्ट्स", notifications: "नोटिफ़िकेशन" };
 
-const NAME_HI: Record<PermissionId, string> = { camera: "कैमरा", microphone: "माइक", contacts: "कॉन्टैक्ट्स", notifications: "नोटिफ़िकेशन" };
-
 const LABEL: Record<PermissionState, string> = {
   on: "On",
   off: "Off",
   not_asked: "Not asked yet",
   unavailable: "Only in the Kynex app",
 };
-const LABEL_HI: Record<PermissionState, string> = {
-  on: "चालू",
-  off: "बंद",
-  not_asked: "अभी पूछा नहीं गया",
-  unavailable: "सिर्फ़ Kynex ऐप में",
-};
-
 const LABEL_HI: Record<PermissionState, string> = {
   on: "चालू",
   off: "बंद",

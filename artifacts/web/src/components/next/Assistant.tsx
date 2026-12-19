@@ -6,6 +6,7 @@ import { exerciseAction, fill, inExercise, look, scrollPage, setSlider, tap, typ
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { TalkAudio } from "../../lib/talk/audio.ts";
+import { isEcho } from "../../lib/talk/echo.ts";
 import { videoTalking } from "../../lib/media.ts";
 import { isSpeaking, stopSpeaking } from "../../lib/voice.ts";
 
@@ -113,6 +114,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   const audio = useRef<TalkAudio | null>(null);
   const pending = useRef<null | (() => Promise<string>)>(null);
   const turn = useRef({ heard: "", said: "", fresh: true });
+  const lastSaid = useRef("");
   const timers = useRef<{ wait?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval> }>({});
   const openedAt = useRef(0);
   const name = me.displayName.split(/\s+/)[0] ?? me.displayName;
@@ -279,6 +281,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           },
           onInterrupted: () => a.hush(),
           onHeard: (text) => {
+            const accumulated = turn.current.fresh ? text : turn.current.heard + text;
+            if (isEcho(accumulated, lastSaid.current)) return;
             if (turn.current.fresh) turn.current = { heard: "", said: "", fresh: false };
             turn.current.heard += text;
             setHeard(turn.current.heard.trim());
@@ -290,9 +294,11 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           onSaid: (text) => {
             clearTimeout(timers.current.wait);
             turn.current.said += text;
+            lastSaid.current = turn.current.said;
             setSaid(turn.current.said.trim());
           },
           onTurnDone: () => {
+            a.endTurn();
             const { heard: h, said: k } = turn.current;
             if (h.trim() || k.trim()) setLog((l) => [...l, ...(h.trim() ? [{ who: "you" as const, text: h.trim() }] : []), ...(k.trim() ? [{ who: "kynex" as const, text: k.trim() }] : [])].slice(-30));
             turn.current = { heard: "", said: "", fresh: true };

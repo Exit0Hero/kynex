@@ -18,7 +18,7 @@ import {
   type SessionRow,
 } from "@kynex/api-client-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { NIco, type NIcoName } from "../../components/next/NIco.tsx";
 import { ExtremePainSheet, PhysioSheet, Sheet } from "../PatientHome.tsx";
 import { greetOn, largeText, setGreet, setLargeText } from "../../lib/prefs.ts";
@@ -349,7 +349,6 @@ export function LifeGoalPage({ me }: { me: Me }) {
 export function CarePage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
-  const [, navigate] = useLocation();
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const today = ok(todayQ);
   const [sheet, setSheet] = useState<null | "physio" | "sos">(null);
@@ -371,16 +370,10 @@ export function CarePage({ me }: { me: Me }) {
                 <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang)}` : me.clinic.name}</p>
               </div>
             </div>
-            <div className="nx-two">
-              <button type="button" className="nx-pb !min-h-[50px] !text-[15.5px]" onClick={() => navigate("/care/chat")}>
-                <NIco name="chat" />
-                {en ? "Message" : "संदेश"}
-              </button>
-              <button type="button" className="nx-sb !min-h-[50px]" onClick={() => setSheet("physio")}>
-                <NIco name="cal" />
-                {en ? "Book" : "बुक करें"}
-              </button>
-            </div>
+            <button type="button" className="nx-sb !min-h-[50px]" onClick={() => setSheet("physio")}>
+              <NIco name="cal" />
+              {en ? "Book" : "बुक करें"}
+            </button>
           </section>
           <section className="card nx-list">
             <NRow icon="alert" red onClick={() => setSheet("sos")} title={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"} note={en ? "Alert your physio now" : "फ़िज़ियो को अभी बताएँ"} />

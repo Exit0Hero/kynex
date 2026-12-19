@@ -1,11 +1,12 @@
 import { getVideoExercise } from "@kynex/motion";
 import { getGetTodayQueryKey, getListMySessionsQueryKey, reportSymptom, useGetToday, useListMySessions, type Me, type Plan, type SessionRow } from "@kynex/api-client-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { OfferCard } from "../components/Booking.tsx";
 import { PlanSheet } from "../components/PlanSheet.tsx";
 import type { KynexPrompt } from "../components/next/KynexAI.tsx";
 import { NIco } from "../components/next/NIco.tsx";
+import { QuickBook } from "../components/next/QuickBook.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
 import { failed, must, ok } from "../lib/api.ts";
@@ -308,34 +309,38 @@ function CloseX({ onClose, en }: { onClose: () => void; en: boolean }) {
   );
 }
 
-/** "Talk to your physio": chat, video call or clinic visit. Each opens the app's own page for it. */
+/** Book a video or clinic visit using the clinic's live appointment slots. */
 export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
-  const [, navigate] = useLocation();
-  const opts = [
-    { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", href: "/care/chat" },
-    { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", href: "/visits" },
-    { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", href: "/visits" },
-  ] as const;
+  const [mode, setMode] = useState<"video" | "clinic" | null>(null);
   return (
     <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
       <CloseX onClose={onClose} en={en} />
-      <h3 className="pr-10">{en ? "How would you like to reach your physio?" : "आप अपने फ़िज़ियो से कैसे बात करना चाहेंगे?"}</h3>
-      <div className="mt-4">
-        {opts.map((o) => (
-          <button key={o.t} type="button" className="nx-opt" onClick={() => navigate(o.href)}>
-            <span className="nx-tn">
-              <NIco name={o.icon} />
-            </span>
-            <span className="min-w-0 flex-1">
-              {o.t}
-              <small>{o.d}</small>
-            </span>
-            <span className="text-[#8a94a0]">
-              <NIco name="chev" />
-            </span>
-          </button>
-        ))}
-      </div>
+      {mode ? (
+        <QuickBook mode={mode} en={en} onBack={() => setMode(null)} onDone={onClose} />
+      ) : (
+        <>
+          <h3 className="pr-10">{en ? "Choose a visit" : "विज़िट चुनें"}</h3>
+          <div className="mt-4">
+            {([
+              { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "video" },
+              { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" },
+            ] as const).map((o) => (
+              <button key={o.mode} type="button" className="nx-opt" onClick={() => setMode(o.mode)}>
+                <span className="nx-tn">
+                  <NIco name={o.icon} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  {o.t}
+                  <small>{o.d}</small>
+                </span>
+                <span className="text-[#8a94a0]">
+                  <NIco name="chev" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </Sheet>
   );
 }

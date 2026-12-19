@@ -7,9 +7,24 @@
  * Out: the voice service's speech (24 kHz, 16-bit) played without gaps, and stopped at
  * once when the patient starts talking over it.
  */
+import { EchoGuard, echoMode, isApplePhone, TAIL_MS } from "./echo.ts";
 
 const MIC_RATE = 16_000;
 const VOICE_RATE = 24_000;
+let shared: AudioContext | null = null;
+
+/** Call from a touch so mobile browsers allow a later voice answer after a local wake word. */
+export function allowSound(): void {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!shared || shared.state === "closed") shared = new Ctx();
+    if (shared.state !== "running") void shared.resume().catch(() => {});
+  } catch {
+    shared = null;
+  }
+}
+
+export const soundAllowed = () => shared?.state === "running";
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -43,6 +58,10 @@ function to16k(block: Float32Array, fromRate: number): Uint8Array {
 
 export class TalkAudio {
   private ctx: AudioContext | null = null;
+  private nodes: AudioNode[] = [];
+  private guard = new EchoGuard();
+  private turnOpen = false;
+  private lastSoundAt = -Infinity;
   private mic: MediaStream | null = null;
   private micNode: AudioWorkletNode | null = null;
   private outGain: GainNode | null = null;
@@ -61,15 +80,18 @@ export class TalkAudio {
 
   /** Must be called from a tap (browsers only allow sound after one). */
   async start(): Promise<void> {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    this.ctx = new Ctx();
-    await this.ctx.resume();
+    allowSound();
+    if (!shared) throw new Error("Sound isn't available in this browser.");
+    this.ctx = shared;
+    await Promise.race([this.ctx.resume(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+    if (this.ctx.state !== "running") throw new Error("Tap the voice button to start sound.");
     this.outGain = this.ctx.createGain();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 256;
     this.analyserData = new Uint8Array(this.analyser.frequencyBinCount);
     this.outGain.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
+    this.nodes.push(this.outGain, this.analyser);
   }
 
   /** Turns the microphone on. Returns false (and the reason) if the patient or the device says no. */
@@ -90,6 +112,7 @@ export class TalkAudio {
       this.stopMic();
       return { ok: false, reason: "The microphone couldn't be started in this browser." };
     }
+    this.guard.mode = echoMode(this.mic.getAudioTracks()[0]?.label ?? "", isApplePhone(navigator.userAgent, navigator.maxTouchPoints));
     const source = this.ctx.createMediaStreamSource(this.mic);
     this.micNode = new AudioWorkletNode(this.ctx, "kynex-mic-capture");
     const rate = this.ctx.sampleRate;
@@ -97,8 +120,11 @@ export class TalkAudio {
       const block = e.data;
       let peak = 0;
       for (let i = 0; i < block.length; i += 8) peak = Math.max(peak, Math.abs(block[i]!));
-      this.micLevel = this.muted ? 0 : peak;
-      if (!this.muted) this.onMicAudio(toBase64(to16k(block, rate)));
+      const heard = !this.muted && this.guard.allow(this.speakingNow, peak);
+      this.micLevel = heard ? peak : 0;
+      if (this.muted) return;
+      if (!heard) block.fill(0);
+      this.onMicAudio(toBase64(to16k(block, rate)));
     };
     // The worklet has to be connected to run, but must stay silent (no echo of the patient's own voice).
     const silent = this.ctx.createGain();
@@ -106,11 +132,21 @@ export class TalkAudio {
     source.connect(this.micNode);
     this.micNode.connect(silent);
     silent.connect(this.ctx.destination);
+    this.nodes.push(source, silent);
     return { ok: true };
   }
 
   get hasMic(): boolean {
     return this.micNode !== null;
+  }
+
+  private get speakingNow(): boolean {
+    if (this.playing.size > 0) return true;
+    return performance.now() - this.lastSoundAt < (this.turnOpen ? 2500 : TAIL_MS);
+  }
+
+  endTurn(): void {
+    this.turnOpen = false;
   }
 
   /** Plays a piece of Kynex's speech straight after the previous piece. */
@@ -119,6 +155,7 @@ export class TalkAudio {
     const bytes = fromBase64(base64);
     const samples = Math.floor(bytes.length / 2);
     if (samples === 0) return;
+    this.turnOpen = true;
     const view = new DataView(bytes.buffer, bytes.byteOffset, samples * 2);
     const buffer = this.ctx.createBuffer(1, samples, VOICE_RATE);
     const channel = buffer.getChannelData(0);
@@ -133,6 +170,7 @@ export class TalkAudio {
     this.playing.add(node);
     node.onended = () => {
       this.playing.delete(node);
+      this.lastSoundAt = performance.now();
       if (this.playing.size === 0) this.onSpeaking(false);
     };
   }
@@ -148,6 +186,8 @@ export class TalkAudio {
       }
     }
     const was = this.playing.size > 0;
+    if (was) this.lastSoundAt = performance.now();
+    this.turnOpen = false;
     this.playing.clear();
     this.nextAt = 0;
     if (was) this.onSpeaking(false);
@@ -176,7 +216,8 @@ export class TalkAudio {
   stop(): void {
     this.hush();
     this.stopMic();
-    void this.ctx?.close().catch(() => {});
+    for (const node of this.nodes) node.disconnect();
+    this.nodes = [];
     this.ctx = null;
   }
 }

@@ -15,12 +15,14 @@ import { useAssistant } from "../../components/next/Assistant.tsx";
 import { Flow, FlowFoot, RoundBack } from "../../components/next/Flow.tsx";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
+import { Ruler } from "../../components/next/Ruler.tsx";
 import { QuestionInput } from "../../components/questionnaire/QuestionInput.tsx";
 import { SignOutButton } from "../../components/Shell.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { failed, ok } from "../../lib/api.ts";
-import { ageFromBirth } from "../../lib/goals.ts";
+import { ageFromBirth, goalLabel } from "../../lib/goals.ts";
+import { chapterText, optionText, questionText } from "../../lib/questions-hi.ts";
 import { useLang } from "../../lib/lang.ts";
 import { askBrowser, savePermission } from "../../lib/permissions.ts";
 
@@ -30,7 +32,11 @@ const STOPPING = /^Yes: (stop|show call 112)/;
 const ONE_TAP = ["Single choice", "Time of day", "Single choice (5-point)", "Yes / No toggle", "Single choice (cards)"];
 
 type Info = "way" | "stats" | "tried";
-type Page = { kind: "q"; question: Question } | { kind: "info"; info: Info };
+type ScaleKind = "age" | "height" | "weight";
+type Page = { kind: "q" | "scale"; question: Question } | { kind: "info"; info: Info };
+
+const SCALES: Record<string, ScaleKind> = { "Number: age": "age", "Number: height": "height", "Number: weight": "weight" };
+const holds = (p: Page, id: string) => p.kind !== "info" && p.question.questionId === id;
 type Stage = "questions" | "summary" | "reminders" | "preparing" | "ready";
 
 /**
@@ -56,7 +62,8 @@ export function QuestionnairePage({ me }: { me: Me }) {
 
   const state = ok(q);
   const firstName = me.displayName.split(/\s+/)[0] ?? "";
-  const ask = (text: string) => text.replace("{first_name}", firstName);
+  /** The question in the patient's language, with their first name put in. */
+  const ask = (q: Question) => questionText(q, lang).replace("{first_name}", firstName);
   const answers = (state?.answers ?? {}) as Record<string, unknown>;
   const questions = [...(state?.questions ?? [])].sort((a, b) => a.screen - b.screen);
   const pages = buildPages(questions, answers);
@@ -64,7 +71,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
   // Come back where you left off: the first question without an answer.
   useEffect(() => {
     if (index !== null || !state) return;
-    const first = pages.findIndex((p) => p.kind === "q" && answers[p.question.questionId] === undefined);
+    const first = pages.findIndex((p) => p.kind !== "info" && answers[p.question.questionId] === undefined);
     setIndex(first === -1 ? 0 : first);
     if (first === -1 && questions.length) setStage("summary");
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,7 +89,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
     setIndex(Math.max(0, to));
   };
 
-  async function save(question: Question, value: unknown) {
+  async function save(question: Question, value: unknown): Promise<boolean> {
     setMessage(undefined);
     setSaving(true);
     try {
@@ -105,14 +112,15 @@ export function QuestionnairePage({ me }: { me: Me }) {
             });
           }, 420);
         }
-      } else {
-        setMessage(res.data.error);
+        return true;
       }
+      setMessage(res.data.error);
     } catch {
-      setMessage(en ? "Can't reach Kynex right now. Your answer wasn't saved." : "Kynex से अभी संपर्क नहीं हो पा रहा। आपका जवाब सहेजा नहीं गया।");
+      setMessage(en ? "Can't reach Kynex right now. Your answer wasn't saved." : "Kynex से अभी कनेक्ट नहीं हो पा रहा। आपका जवाब सेव नहीं हुआ।");
     } finally {
       setSaving(false);
     }
+    return false;
   }
 
   /** A "Yes" that would stop Kynex gets one check first, so a wrong tap can be put right. */
@@ -132,20 +140,21 @@ export function QuestionnairePage({ me }: { me: Me }) {
       queryClient.setQueryData(getGetQuestionnaireQueryKey(), res);
       return;
     }
-    setMessage(res && "error" in res.data ? res.data.error : en ? "The questionnaire didn't finish. Please try again." : "प्रश्नावली पूरी नहीं हुई। कृपया फिर कोशिश करें।");
+    setMessage(res && "error" in res.data ? res.data.error : en ? "The questionnaire didn't finish. Please try again." : "प्रश्नावली पूरी नहीं हुई। फिर कोशिश करें।");
     setStage("summary");
   }
 
   if (stage === "preparing") return <Preparing en={en} done={!!state.done} onReady={() => setStage("ready")} />;
   if (stage === "ready" || state.done) {
+    const leave = (to: string) => {
+      void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      navigate(to);
+    };
     return (
       <Ready
         en={en}
         name={firstName}
-        onGo={() => {
-          void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-          navigate("/");
-        }}
+        onGo={() => leave("/")}
       />
     );
   }
@@ -182,14 +191,14 @@ export function QuestionnairePage({ me }: { me: Me }) {
         <p className="nx-sub mt-1.5">{en ? "Tap any line to change it." : "बदलने के लिए किसी भी लाइन पर टैप करें।"}</p>
         {chapters.map(([no, title]) => (
           <div key={no}>
-            <p className="nx-lbl">{title}</p>
+            <p className="nx-lbl">{chapterText(title, lang)}</p>
             <div className="nx-g px-4 py-1">
               {questions
                 .filter((x) => x.chapterNo === no)
                 .map((x) => (
-                  <button key={x.questionId} type="button" className="flex w-full items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 text-left first:border-t-0" onClick={() => go(pages.findIndex((p) => p.kind === "q" && p.question.questionId === x.questionId))}>
-                    <span className="min-w-0 flex-1 text-[14.5px]">{ask(x.prompt)}</span>
-                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en)}</span>
+                  <button key={x.questionId} type="button" className="flex w-full items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 text-left first:border-t-0" onClick={() => go(pages.findIndex((p) => holds(p, x.questionId)))}>
+                    <span className="min-w-0 flex-1 text-[14.5px]">{ask(x)}</span>
+                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en, SCALES[x.answerType], x)}</span>
                   </button>
                 ))}
             </div>
@@ -246,29 +255,47 @@ export function QuestionnairePage({ me }: { me: Me }) {
   }
   if (!page) return <Loading />;
 
+  if (page.kind === "scale") {
+    return (
+      <ScalePage
+        key={page.question.questionId}
+        bar={bar}
+        question={page.question}
+        prompt={ask(page.question)}
+        value={answers[page.question.questionId]}
+        en={en}
+        saving={saving}
+        message={message}
+        onNext={async (value) => {
+          if (value === null || (await save(page.question, value))) go(at + 1);
+        }}
+      />
+    );
+  }
+
   const question = page.question;
   const value = answers[question.questionId];
   const answered = value !== undefined && !(Array.isArray(value) && value.length === 0);
   return (
     <Flow>
       {bar}
-      <p className="nx-topic">{question.chapter}</p>
+      <p className="nx-topic">{chapterText(question.chapter, lang)}</p>
       <div className="flex items-start gap-2.5" aria-busy={saving}>
         <VoiceMark className="mt-1 size-[30px] shrink-0" />
         <h1 className="nx-q">
-          {ask(question.prompt)}
+          {ask(question)}
           {question.required ? null : <span className="ml-2 text-xs text-ink-faint">{en ? "Optional" : "वैकल्पिक"}</span>}
         </h1>
       </div>
       <div className="mt-[22px]">
-        <QuestionInput key={question.questionId} question={question} value={value} onSave={(v) => answerFor(question, v)} lang={lang} age={ageFromBirth(me.dateOfBirth)} />
+        <QuestionInput key={question.questionId} question={question} value={value} onSave={(v) => answerFor(question, v)} lang={lang} age={ageFromBirth(me.dateOfBirth) ?? (typeof answers["1.3"] === "number" ? answers["1.3"] : undefined)} />
       </div>
       {ai.available && (
         <p className="mt-4 flex items-center gap-2 text-[13px] text-ink-soft">
           <span className="text-[#f48020]">
             <NIco name="wave" />
           </span>
-          {ai.state === "off" ? (en ? "Or tap the button below and say it." : "या नीचे का बटन दबाकर बोलिए।") : en ? "Or just say it. Kynex AI is listening." : "या बस बोलिए। Kynex AI सुन रहा है।"}
+          {ai.state === "off" ? (en ? "Or tap the button below and say it." : "या नीचे का बटन दबाकर बोलिए।") : en ? "Or just say it. Kynex is listening." : "या बस बोलिए। Kynex सुन रहा है।"}
         </p>
       )}
       {message && (
@@ -278,7 +305,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
       )}
       {confirming && (
         <ConfirmStop
-          prompt={ask(confirming.question.prompt)}
+          prompt={ask(confirming.question)}
           en={en}
           onYes={() => {
             const c = confirming;
@@ -295,7 +322,7 @@ export function QuestionnairePage({ me }: { me: Me }) {
           </button>
         )}
         <Link href="/" className="nx-txtb">
-          {en ? "Save and finish later" : "सहेजें, बाद में पूरा करें"}
+          {en ? "Save and finish later" : "सेव करें, बाद में पूरा करें"}
         </Link>
       </FlowFoot>
       <KynexAI lang={lang} />
@@ -305,23 +332,113 @@ export function QuestionnairePage({ me }: { me: Me }) {
 
 /** The questions in order, with the short pages in between. */
 function buildPages(questions: Question[], answers: Record<string, unknown>): Page[] {
-  const pages: Page[] = questions.map((question) => ({ kind: "q", question }));
-  if (questions.length >= 3) pages.splice(Math.ceil(questions.length / 3), 0, { kind: "info", info: "way" });
-  if (questions.length >= 6) pages.splice(Math.ceil((questions.length * 2) / 3) + 1, 0, { kind: "info", info: "stats" });
-  // "You have already tried": only for someone who says they have seen another specialist.
-  const seen = questions.some((x) => /specialist|another doctor|physiotherapist before|seen any/i.test(x.prompt) && String(answers[x.questionId] ?? "").startsWith("Yes"));
-  if (seen) pages.push({ kind: "info", info: "tried" });
+  const pages: Page[] = questions.map((question): Page => ({ kind: SCALES[question.answerType] ? "scale" : "q", question }));
+  // Keep the introductory page after the About you questions without combining their answers on one screen.
+  let lastScale = -1;
+  for (let i = 0; i < pages.length; i++) if (pages[i]?.kind === "scale") lastScale = i;
+  if (pages.length >= 3) pages.splice(lastScale >= 0 ? lastScale + 1 : Math.ceil(pages.length / 3), 0, { kind: "info", info: "way" });
+  if (pages.length >= 7) pages.splice(Math.ceil((pages.length * 2) / 3) + 1, 0, { kind: "info", info: "stats" });
+  // "You have already tried": for someone who has tried anything for this before (6.5, "What have you already tried?").
+  const tried = answers["6.5"];
+  if (Array.isArray(tried) && tried.some((t) => t !== "Nothing yet")) {
+    const at = pages.findIndex((p) => holds(p, "6.5"));
+    if (at >= 0) pages.splice(at + 1, 0, { kind: "info", info: "tried" });
+  }
   return pages;
 }
 
-function show(value: unknown, en: boolean): string {
+function show(value: unknown, en: boolean, scale?: ScaleKind, question?: Question): string {
+  const word = (v: string) => (question ? optionText(question, v, en ? "en" : "hi") : v);
   if (value === undefined || value === null || value === "") return en ? "Not answered" : "जवाब नहीं";
-  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" && v ? (v as { text?: string }).text : String(v))).join(", ");
+  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" && v ? (v as { text?: string }).text : word(String(v)))).join(", ");
   if (typeof value === "object") {
     const o = value as { choice?: string; text?: string; steps?: number };
-    return o.text || o.choice || (o.steps !== undefined ? String(o.steps) : "");
+    return o.text || (o.choice ? goalLabel(o.choice, en ? "en" : "hi") : "") || (o.steps !== undefined ? String(o.steps) : "");
   }
-  return String(value);
+  if (scale) return `${value} ${scale === "age" ? (en ? "years" : "साल") : scale === "height" ? "cm" : "kg"}`;
+  return word(String(value));
+}
+
+/** Personal measurements are one touch-only question per screen; unprovided values are never prefilled. */
+function ScalePage({
+  bar,
+  question,
+  prompt,
+  value,
+  en,
+  saving,
+  message,
+  onNext,
+}: {
+  bar: ReactNode;
+  question: Question;
+  prompt: string;
+  value: unknown;
+  en: boolean;
+  saving: boolean;
+  message?: string;
+  onNext: (value: number | null) => void;
+}) {
+  const kind = SCALES[question.answerType]!;
+  const [draft, setDraft] = useState<number | null>(typeof value === "number" ? value : null);
+  const min = kind === "age" ? Math.max(question.minValue ?? 18, 18) : question.minValue ?? (kind === "height" ? 120 : 30);
+  const max = question.maxValue ?? (kind === "age" ? 100 : kind === "height" ? 220 : 200);
+  const unit = kind === "age" ? (en ? "years" : "साल") : kind === "height" ? "cm" : "kg";
+  return (
+    <Flow>
+      {bar}
+      <p className="nx-topic">{chapterText(question.chapter, en ? "en" : "hi")}</p>
+      <div className="flex items-start gap-2.5" aria-busy={saving}>
+        <VoiceMark className="mt-1 size-[30px] shrink-0" />
+        <h1 className="nx-q">{prompt}</h1>
+      </div>
+      <div className="mt-[22px]">
+        {kind === "age" ? (
+          <label className="nx-g flex items-center gap-3 p-4">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={min}
+              max={max}
+              step={1}
+              value={draft ?? ""}
+              aria-label={prompt}
+              onChange={(e) => setDraft(e.target.value === "" ? null : Number(e.target.value))}
+              className="min-w-0 flex-1 bg-transparent text-2xl outline-none"
+            />
+            <span className="text-sm text-ink-soft">{unit}</span>
+          </label>
+        ) : (
+          <Ruler
+            kind={kind}
+            min={min}
+            max={max}
+            value={draft}
+            onChange={setDraft}
+            label={prompt}
+          />
+        )}
+      </div>
+      <p className="mt-2.5 text-[13px] text-ink-soft">
+        {en ? "Your physio uses this to plan your care." : "आपके फ़िज़ियो आपकी देखभाल की योजना बनाने के लिए इसका उपयोग करते हैं।"}
+      </p>
+      {message && (
+        <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
+          {message}
+        </p>
+      )}
+      <FlowFoot>
+        <button
+          type="button"
+          className="nx-pb"
+          disabled={saving || (question.required && draft === null)}
+          onClick={() => onNext(draft)}
+        >
+          {en ? "Next" : "आगे"}
+        </button>
+      </FlowFoot>
+    </Flow>
+  );
 }
 
 function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string }) {
@@ -343,7 +460,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
         <p className="nx-sub mt-1.5">{en ? "Why this is different from what you may have tried before." : "यह पहले आज़माए तरीकों से अलग क्यों है।"}</p>
         <div className="nx-g nx-cmp no">
           <h4>{en ? "What often happens" : "अक्सर क्या होता है"}</h4>
-          {list(en ? ["Painkillers and rest, then the pain returns", "A sheet of exercises, and nobody checks", "You stop as soon as it eases a little", "Surgery starts to feel like the only answer"] : ["दर्द की दवा और आराम, फिर दर्द लौट आता है", "व्यायाम का एक कागज़, कोई जाँचता नहीं", "थोड़ा आराम होते ही आप रुक जाते हैं", "सर्जरी ही एकमात्र रास्ता लगने लगती है"], "close")}
+          {list(en ? ["Painkillers and rest, then the pain returns", "A sheet of exercises, and nobody checks", "You stop as soon as it eases a little", "Surgery starts to feel like the only answer"] : ["दर्द की दवा और आराम, फिर दर्द लौट आता है", "एक्सरसाइज़ का एक कागज़, कोई जाँचता नहीं", "थोड़ा आराम होते ही आप रुक जाते हैं", "सर्जरी ही एकमात्र रास्ता लगने लगती है"], "close")}
         </div>
         <div className="nx-g nx-cmp yes">
           <h4>{en ? "With QI Spine and Kynex" : "QI Spine और Kynex के साथ"}</h4>
@@ -353,10 +470,10 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
     );
   }
   if (info === "stats") {
-    // Example figures, as drawn, until QI Spine shares its own numbers.
+    // QI Spine's own figures (its website): patients treated, and surgery avoided. QI Spine confirms them before launch.
     const tiles = en
-      ? [["8 in 10", "people have back pain at some time in their life"], ["9 in 10", "get better without surgery, with the right therapy"], ["3 a week", "sessions is where steady recovery begins"], ["12 min", "a day is all your plan will ask of you"]]
-      : [["10 में 8", "लोगों को कभी न कभी कमर दर्द होता है"], ["10 में 9", "सही इलाज से बिना सर्जरी ठीक होते हैं"], ["हफ़्ते में 3", "सेशन से लगातार सुधार शुरू होता है"], ["12 मिनट", "रोज़, बस इतना समय"]];
+      ? [["8 in 10", "people have back pain at some time in their life"], ["1.2 lakh+", "patients have been treated at QI Spine"], ["9 in 10", "who were advised surgery avoided it with QI Spine"], ["3 a week", "sessions is where steady recovery begins"]]
+      : [["10 में 8", "लोगों को कभी न कभी कमर दर्द होता है"], ["1.2 लाख+", "मरीज़ों का इलाज QI Spine में हो चुका है"], ["10 में 9", "जिन्हें सर्जरी की सलाह मिली थी, उन्होंने QI Spine के साथ सर्जरी टाल दी"], ["हफ़्ते में 3", "सेशन से लगातार सुधार शुरू होता है"]];
     return (
       <>
         <h1 className="nx-q mt-4">{en ? `You are not alone, ${name}` : `आप अकेले नहीं हैं, ${name}`}</h1>
@@ -369,7 +486,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[13px] text-[#6f7b89]">{en ? "Example figures. QI Spine's own numbers will go here." : "उदाहरण के आँकड़े। यहाँ QI Spine के अपने आँकड़े आएँगे।"}</p>
+        <p className="mt-3 text-[13px] text-[#6f7b89]">{en ? "Patient and surgery figures are QI Spine's own." : "मरीज़ों और सर्जरी के आँकड़े QI Spine के अपने हैं।"}</p>
       </>
     );
   }
@@ -381,7 +498,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
       <h1 className="nx-q mt-4">{en ? "You have already tried. That takes effort." : "आप पहले कोशिश कर चुके हैं। इसमें हिम्मत लगती है।"}</h1>
       <p className="nx-sub mt-1.5 max-w-[310px]">{en ? "Many people come to QI Spine after seeing someone else. Please do not lose heart. This time you are not doing it alone." : "बहुत लोग कहीं और दिखाने के बाद QI Spine आते हैं। हिम्मत मत हारिए। इस बार आप अकेले नहीं हैं।"}</p>
       <div className="nx-g nx-cmp yes w-full">
-        {list(en ? ["Your physio looks at every session", "Kynex AI is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex AI यहाँ है", "छोटे कदम, हर दिन"], "check")}
+        {list(en ? ["Your physio looks at every session", "Kynex is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex यहाँ है", "छोटे कदम, हर दिन"], "check")}
       </div>
     </div>
   );
@@ -424,7 +541,7 @@ function Reminders({ en, name, onBack, onChoose }: { en: boolean; name: string; 
 }
 
 function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady: () => void }) {
-  const steps = en ? ["Saving your answers", "Sending them to your physio", "Setting up your home page", "Getting Kynex AI ready"] : ["आपके जवाब सहेज रहे हैं", "फ़िज़ियो को भेज रहे हैं", "आपका होम पेज बना रहे हैं", "Kynex AI तैयार हो रहा है"];
+  const steps = en ? ["Saving your answers", "Sending them to your physio", "Setting up your home page", "Getting Kynex ready"] : ["आपके जवाब सेव कर रहे हैं", "फ़िज़ियो को भेज रहे हैं", "आपका होम पेज बना रहे हैं", "Kynex तैयार हो रहा है"];
   const [n, setN] = useState(0);
   useEffect(() => {
     if (n >= steps.length) {
@@ -463,7 +580,7 @@ function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void
   const rows = [
     { icon: "user", t: en ? "Your own physio" : "आपके अपने फ़िज़ियो", d: en ? "Sets your plan and changes it as you improve" : "योजना बनाते और सुधार के साथ बदलते हैं" },
     { icon: "cam", t: en ? "Camera-guided sessions" : "कैमरे के साथ सेशन", d: en ? "Counts and corrects, on your phone" : "आपके फ़ोन पर गिनती और सुधार" },
-    { icon: "wave", t: "Kynex AI", d: en ? "Talk to it. It runs the app for you" : "बोलिए, वह ऐप चलाता है" },
+    { icon: "wave", t: "Kynex", d: en ? "Talk to it. It runs the app for you" : "बोलिए, वह ऐप चलाता है" },
     { icon: "users", t: en ? "Family with you" : "परिवार साथ", d: en ? "They see only what you allow" : "वे वही देखते हैं जो आप चाहें" },
   ] as const;
   return (
@@ -533,11 +650,11 @@ function StopScreen({ kind, me }: { kind: string; me: Me }) {
   const en = lang === "en";
   const startAgain = useStartAgain({ mutation: { onSuccess: () => window.location.assign("/") } });
   const call = kind === "call_112";
-  const title = call ? (en ? "Call 112 now" : "अभी 112 पर कॉल करें") : en ? "Please call your clinic" : "कृपया अपने क्लिनिक को कॉल करें";
+  const title = call ? (en ? "Call 112 now" : "अभी 112 पर कॉल करें") : en ? "Please call your clinic" : "अपने क्लिनिक को कॉल करें";
   const explain = call
     ? en
       ? "Your answer may mean you need urgent help. Please call 112 now."
-      : "आपके जवाब का मतलब हो सकता है कि आपको तुरंत मदद चाहिए। कृपया अभी 112 पर कॉल करें।"
+      : "आपके जवाब का मतलब हो सकता है कि आपको तुरंत मदद चाहिए। अभी 112 पर कॉल करें।"
     : en
       ? "Your answers need your physio to look at them before you go on."
       : "आगे बढ़ने से पहले आपके फ़िज़ियो को आपके जवाब देखने होंगे।";

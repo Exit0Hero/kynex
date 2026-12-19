@@ -1,10 +1,10 @@
 import type { Question } from "@kynex/api-client-react";
 import { useState } from "react";
 import { goalsForAge, WRITE_OWN } from "../../lib/goals.ts";
+import { AREAS_HI, optionText, sliderEnds } from "../../lib/questions-hi.ts";
 import { Ico } from "../icons.tsx";
 import { BodyFigure } from "../next/BodyFigure.tsx";
 import { NIco, type NIcoName } from "../next/NIco.tsx";
-import { Ruler } from "../next/Ruler.tsx";
 
 /** The body areas for the body map. The 3D model comes later; for now the areas are tapped from this list. */
 export const BODY_AREAS = [
@@ -47,13 +47,29 @@ export function QuestionInput({
 
   if (type === "Single choice" || type === "Time of day" || type === "Single choice (5-point)" || type === "Yes / No toggle" || type === "Single choice (cards)") {
     // A few plain choices on cards are big picture tiles; longer lists are rows with an icon.
+    if (type === "Single choice (cards)" && question.options.includes("Male")) {
+      // "To begin, are you…": two tiles, and "Prefer not to say" as a quieter button under them.
+      return (
+        <div className="nx-tiles">
+          {question.options.map((o) => {
+            const tile = o === "Male" || o === "Female";
+            return (
+              <button key={o} type="button" aria-pressed={value === o} onClick={() => onSave(o)} className={`nx-g ${tile ? "" : "nx-wide"}`}>
+                {tile && <NIco name={iconFor(o)} />}
+                {optionText(question, o, lang)}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
     if (type === "Single choice (cards)" && question.options.length <= 4) {
       return (
         <div className="nx-tiles">
           {question.options.map((o) => (
             <button key={o} type="button" aria-pressed={value === o} onClick={() => onSave(o)} className="nx-g">
               <NIco name={iconFor(o)} />
-              {o}
+              {optionText(question, o, lang)}
             </button>
           ))}
         </div>
@@ -66,7 +82,7 @@ export function QuestionInput({
             <span className="oi">
               <NIco name={iconFor(o)} />
             </span>
-            {o}
+            {optionText(question, o, lang)}
           </button>
         ))}
       </div>
@@ -75,7 +91,12 @@ export function QuestionInput({
 
   if (type === "Multiple choice") {
     const picked = Array.isArray(value) ? (value as string[]) : [];
-    const toggle = (o: string) => onSave(picked.includes(o) ? picked.filter((p) => p !== o) : [...picked, o]);
+    // "None", "No" and the like stand alone: picking one clears the others, and picking another clears it.
+    const alone = (o: string) => /^(no|none|none of these|nothing yet|nothing helps)$/i.test(o);
+    const toggle = (o: string) => {
+      if (picked.includes(o)) return onSave(picked.filter((p) => p !== o));
+      onSave(alone(o) ? [o] : [...picked.filter((p) => !alone(p)), o]);
+    };
     return (
       <div className="nx-opts">
         {question.options.map((o) => (
@@ -83,7 +104,7 @@ export function QuestionInput({
             <span className="oi">
               <NIco name={picked.includes(o) ? "check" : iconFor(o)} />
             </span>
-            {o}
+            {optionText(question, o, lang)}
           </button>
         ))}
       </div>
@@ -91,12 +112,7 @@ export function QuestionInput({
   }
 
   if (type === "Slider 0-10") {
-    return <SliderInput min={question.minValue ?? 0} max={question.maxValue ?? 10} unit={question.unit} value={value} onSave={onSave} en={en} label={question.prompt} />;
-  }
-
-  if (type === "Number: height" || type === "Number: weight") {
-    const kind = type === "Number: height" ? "height" : "weight";
-    return <Ruler kind={kind} min={question.minValue ?? (kind === "height" ? 100 : 25)} max={question.maxValue ?? (kind === "height" ? 220 : 200)} value={value} onSave={onSave} label={question.prompt} />;
+    return <SliderInput min={question.minValue ?? 0} max={question.maxValue ?? 10} ends={sliderEnds(question, question.unit, lang)} value={value} onSave={onSave} en={en} label={question.prompt} />;
   }
 
   if (type === "Steps: link app or type") {
@@ -119,7 +135,7 @@ export function QuestionInput({
         <div className="flex flex-wrap justify-center gap-2">
           {BODY_AREAS.map((a) => (
             <button key={a} type="button" aria-pressed={picked.includes(a)} onClick={() => toggle(a)} className={`min-h-10 rounded-full border px-3.5 text-[14.5px] ${picked.includes(a) ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}>
-              {a}
+              {en ? a : (AREAS_HI[a] ?? a)}
             </button>
           ))}
         </div>
@@ -131,7 +147,7 @@ export function QuestionInput({
     return <ActivitiesInput value={value} onSave={onSave} />;
   }
 
-  return <p className="text-sm text-bad">This question type isn&rsquo;t shown in this version of the app.</p>;
+  return <p className="text-sm text-bad">{en ? "This question type isn’t shown in this version of the app." : "यह सवाल इस version में नहीं दिखता।"}</p>;
 }
 
 /** A line icon that suits an answer's words (never an emoji). */
@@ -151,8 +167,8 @@ function iconFor(option: string): NIcoName {
   return "dot";
 }
 
-function SliderInput({ min, max, unit, value, onSave, en, label }: { min: number; max: number; unit: string; value: unknown; onSave: (v: unknown) => void; en: boolean; label: string }) {
-  const [left, right] = unit.includes(" to ") ? unit.split(" to ") : ["", ""];
+function SliderInput({ min, max, ends, value, onSave, en, label }: { min: number; max: number; ends: [string, string]; value: unknown; onSave: (v: unknown) => void; en: boolean; label: string }) {
+  const [left, right] = ends;
   const current = typeof value === "number" ? value : undefined;
   const [draft, setDraft] = useState<number>(current ?? min);
   const [moved, setMoved] = useState(current !== undefined);
@@ -230,7 +246,7 @@ function GoalPicker({ choice, text, age, lang, onSave }: { choice?: string; text
                 <Ico name={g.icon} size={19} />
               </span>
               <span className="text-[14.5px] font-semibold leading-tight">{en ? g.label : g.hi}</span>
-              <span className="text-xs leading-snug text-ink-soft">{g.sub}</span>
+              <span className="text-xs leading-snug text-ink-soft">{en ? g.sub : g.subHi}</span>
             </button>
           );
         })}
