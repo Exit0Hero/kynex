@@ -4,7 +4,11 @@ Two agents build on the same Kynex app. Keep to your own area, work on feature b
 `dev/kynex-integrated`, the one development build the owner tests on their phone.
 
 **`dev/kynex-integrated` is the single source of truth for all Kynex development (consolidated 12 Dec 2026; see
-`docs/CONSOLIDATION-2026-12-12.md`).** Every new feature branch starts from the current `dev/kynex-integrated` and returns
+`docs/CONSOLIDATION-2026-12-12.md`).**
+
+> **Status 19 Dec 2026:** PR #59 (full upstream sync) was merged into `main` (`513a198`), so `main` is now 110 commits
+> ahead of `dev/kynex-integrated` (`4ee1422`), which has nothing `main` lacks. Until the owner decides whether to
+> fast-forward `dev/kynex-integrated` to `main` or retire it, branch new work from `main` and open PRs into `main`. Every new feature branch starts from the current `dev/kynex-integrated` and returns
 to it only after verification (`pnpm check` passing sequentially, plus the 288-replay identity check for engine changes).
 Older branches are kept for history only; do not build new work on them. Never force-push this branch.
 
@@ -47,3 +51,5 @@ Run locally: `npx -y pnpm@10.20.0 install`, then `PORT=3000 DEMO_PASSWORD=<any> 
   `0011_camera_range_level` (camera remediation); `0012_ai_cognitive_care` (cognitive care AI, renumbered from 0010 during the
   12 Dec consolidation). The next free number is 0013 (upstream had added no migrations at the 12 Dec sync; recheck upstream
   numbering at every sync).
+- 19 Dec 2026: `0013_family_links` (Kin, PR #59) is taken. **The next free number is 0014.** Upstream's
+  `0011_m6a_family.sql` was not imported (number clash, superseded by 0013); recheck upstream numbering at every sync.

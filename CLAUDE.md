@@ -2,6 +2,17 @@
 
 These are the project head's standing rules. They apply to all development, in this session and in every side session.
 
+> **This fork (Exit0Hero/kynex) differs from the original repository in three places. Where a rule below conflicts with
+> these, these win (added 19 Dec 2026, after PR #59):**
+> 1. **No open testing.** The fixed-code sign-in for any mobile number (D-094, `auth/open-testing.ts`, `care/starter.ts`,
+>    the WelcomeBack screen and the SignIn banner) was deliberately not imported: it is an authentication bypass. Never
+>    add it here. Only the listed demo test numbers use the test code. See docs/UPSTREAM-SYNC.md.
+> 2. **"Hey Kynex" is opt-in** (approved privacy policy): off until the device saves consent. Upstream turns it on for
+>    everyone; `lib/assistant/approved.test.ts` here asserts opt-in.
+> 3. **Branches, merges and deploys follow AGENTS.md**, not the "Deploy: push to `main`" and Replit steps below: work on a
+>    feature branch, open a PR, and merge only with the owner's approval. The camera engine rules in AGENTS.md and
+>    CAMERA_ROADMAP.md (frozen criteria, at most two attempts, `lib/motion/` untouched) also apply.
+
 ## Layout changes need mobile and PC mockups first (D-055, 5 Dec 2026)
 
 Any change that alters a layout (what's on a screen, where it sits, its size, or how views swap or overlay) must come with mockups in **both the mobile layout and the PC layout**, by default and unasked.
