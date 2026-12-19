@@ -2,6 +2,17 @@
 
 These are the project head's standing rules. They apply to all development, in this session and in every side session.
 
+> **This fork (Exit0Hero/kynex) differs from the original repository in three places. Where a rule below conflicts with
+> these, these win (added 19 Dec 2026, after PR #59):**
+> 1. **No open testing.** The fixed-code sign-in for any mobile number (D-094, `auth/open-testing.ts`, `care/starter.ts`,
+>    the WelcomeBack screen and the SignIn banner) was deliberately not imported: it is an authentication bypass. Never
+>    add it here. Only the listed demo test numbers use the test code. See docs/UPSTREAM-SYNC.md.
+> 2. **"Hey Kynex" is opt-in** (approved privacy policy): off until the device saves consent. Upstream turns it on for
+>    everyone; `lib/assistant/approved.test.ts` here asserts opt-in.
+> 3. **Branches, merges and deploys follow AGENTS.md**, not the "Deploy: push to `main`" and Replit steps below: work on a
+>    feature branch, open a PR, and merge only with the owner's approval. The camera engine rules in AGENTS.md and
+>    CAMERA_ROADMAP.md (frozen criteria, at most two attempts, `lib/motion/` untouched) also apply.
+
 ## Layout changes need mobile and PC mockups first (D-055, 5 Dec 2026)
 
 Any change that alters a layout (what's on a screen, where it sits, its size, or how views swap or overlay) must come with mockups in **both the mobile layout and the PC layout**, by default and unasked.
@@ -40,5 +51,5 @@ Read [DESIGN.md](DESIGN.md) before drawing or building any screen, and follow it
 - **Open testing (D-094, test app only):** any mobile number signs in with 123456, gets a physio and the ten starter exercises (`artifacts/api-server/src/care/starter.ts`), sees every other exercise under the session, and is asked on return whether to go Home or restart (which wipes everything under that number). The switch is `artifacts/api-server/src/auth/open-testing.ts`. **Before real patients: set `KYNEX_OPEN_TESTING=off` and remove the code hints in `SignIn.tsx`**; with a fixed public code anyone can open any number's data.
 - Every exercise is counted by the camera (D-129, 17 Dec 2026); tap counting is being removed. 11 of the 15 former video exercises moved to the camera on 18 Dec (`f02d053`, draft rules not yet checked on people). Only 4 are still counted by tapping until their videos are redone (D-157): diaphragmatic-breathing, pelvic-tilts-ball, hip-abduction-gluteus-medius and hip-abduction-gluteus-minimus (`getVideoExercise` in `lib/motion/src/video-exercises.ts`). Videos are in `artifacts/web/public/exercise-videos/`, pictures in `public/art/ex/`. Look an exercise up with `findExercise` where either kind can appear. The videos are AI-made drafts with Fola voice-overs; the physio found form faults and they are being redone.
 - Fola is the only voice in the app (D-074, 10 Dec 2026). Never use the phone's or browser's built-in voice, not even as a stand-in. A line with no Fola clip stays silent, with its words on screen, until the clip is recorded.
-- **Approved Fola sound (D-164/D-165, 19 Dec 2026):** every recorded Fola clip must sound like the two takes the project head chose, E1 and D2, in `F:\Projects\Kynex\docs\voice-navigation\voice-check-19-Dec-2026\` (`E1-coach-line-rerecorded-19-Dec-as-recorded-cant-see-shoulders.wav`, `D2-coach-line-rerecorded-19-Dec-as-recorded-a-little-close.wav`). The master reference is C, the approved 5 Dec sound: `F:\Projects\Kynex\docs\voice-compare\google\full-en-fola.wav` (Hindi: `full-hi-fola.wav`). Keep a take only if it matches as recorded: never slow down, speed up or pitch-shift a take to make it fit. If no take matches, the line keeps its last approved clip (or stays silent) until one does. Machine scores only shortlist takes; the project head's ear decides.
+- **Approved Fola sound (D-164/D-165/D-170, 19 Dec 2026):** every recorded English Fola clip must sound like the three takes the project head chose, E1, D2 and G2, in `F:\Projects\Kynex\docs\voice-navigation\voice-check-19-Dec-2026\` (`E1-coach-line-rerecorded-19-Dec-as-recorded-cant-see-shoulders.wav`, `D2-coach-line-rerecorded-19-Dec-as-recorded-a-little-close.wav`, `G2-coach-line-rerecorded-19-Dec-as-recorded-cant-see-feet.wav`). Every Hindi clip must sound like H0 (`H0-approved-early-december-fola-HINDI-reference.wav`, same folder); the 19 Dec Hindi re-recordings H1–H3 were not approved. The master reference is C, the approved 5 Dec sound: `F:\Projects\Kynex\docs\voice-compare\google\full-en-fola.wav` (Hindi: `full-hi-fola.wav`). Keep a take only if it matches as recorded: never slow down, speed up or pitch-shift a take to make it fit. If no take matches, the line keeps its last approved clip (or stays silent) until one does. Machine scores only shortlist takes; the project head's ear decides.
 - Write to the project head in plain, non-technical English.
