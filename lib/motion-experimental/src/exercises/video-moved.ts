@@ -1,0 +1,147 @@
+/**
+ * The eleven exercises that used to be tap-counted video exercises (11 Dec 2026), now counted by the camera (the project head,
+ * 17 Dec 2026: "All exercises will be tracked via the camera. Nothing will be done with the phone tap"). The words are the
+ * videos' own voice-over (video-text.ts), unchanged. The numbers are DRAFT starting values taken from the movements in the
+ * videos, not yet checked on a person or a phone; the rep rule is the blanket one (counts from 60% of the range, form is only
+ * a note, nothing ever resets). Draft rules: docs/body-tracking/camera-rules-for-the-15-video-exercises-18-dec.md.
+ * Held back (the head, 18 Dec: the videos are being redone): breathing, pelvic tilts, gluteus medius and minimus.
+ */
+import { img, imgToCm } from "../geometry.ts";
+import { LM } from "../landmarks.ts";
+import type { ExerciseDefinition } from "../types.ts";
+import { armElevation, joint, kneeBent, mean, req, reqBoth, trunkFromVertical } from "./helpers.ts";
+import { squat } from "./lower.ts";
+import { VIDEO_TEXT } from "./video-text.ts";
+
+const base = (id: string, view: "front" | "side", tags: string[]) => {
+  const v = VIDEO_TEXT[id]!;
+  return {
+    id,
+    name: v.name,
+    region: v.region,
+    tags: ["video", ...tags],
+    view,
+    position: v.position,
+    kind: v.kind,
+    laterality: v.laterality,
+    summary: v.summary,
+    setup: v.setup,
+    steps: v.steps,
+    precautions: [] as ExerciseDefinition["precautions"],
+    dose: v.dose,
+    calibration: "draft" as const,
+  };
+};
+
+/** Squats on a foam pad: the existing front-view squat rule (knee angle 168 to 100), with the squat's own form notes. */
+export const squatsFoamPad: ExerciseDefinition = { ...squat, ...base("squats-foam-pad", "front", ["strength", "balance"]) };
+
+/** Ball squats against a wall, seen from the side: knee angle on the side nearest the camera. */
+export const ballSquats: ExerciseDefinition = {
+  ...base("ball-squats", "side", ["strength"]),
+  required: req("Shoulder", "Hip", "Knee", "Ankle"),
+  metric: { label: "Knee flexion", unit: "deg", compute: (f, s) => joint(f, s, "Hip", "Knee", "Ankle") },
+  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20 },
+  faults: [],
+};
+
+/** Wall push-ups, from the side: the elbow bends and straightens (165 to 95 degrees). */
+export const wallPushUps: ExerciseDefinition = {
+  ...base("wall-push-ups", "side", ["strength", "shoulder"]),
+  required: req("Shoulder", "Elbow", "Wrist"),
+  metric: { label: "Elbow flexion", unit: "deg", compute: (f, s) => joint(f, s, "Shoulder", "Elbow", "Wrist") },
+  reps: { rest: 165, target: 95, minRepMs: 900 },
+  faults: [],
+};
+
+/** Glute lifts on all fours, from the side: the hip angle opens as the thigh comes level with the back. */
+export const glutesAllFours: ExerciseDefinition = {
+  ...base("glutes-all-fours-foam-pads", "side", ["strength", "hip", "back-pain"]),
+  required: (s) => [LM.leftShoulder, LM.rightShoulder, LM.leftHip, LM.rightHip, LM[`${s}Knee`]],
+  metric: { label: "Hip extension", unit: "deg", compute: (f, s) => joint(f, s, "Shoulder", "Hip", "Knee") },
+  reps: { rest: 90, target: 170, holdMs: 500, minRepMs: 1000 },
+  faults: [],
+};
+
+/** Lower trapezius against the wall with a band: both arms slide up into a Y (arm raise 40 to 150 degrees). */
+export const lowerTrapsWallBand: ExerciseDefinition = {
+  ...base("lower-traps-wall-band", "front", ["shoulder", "posture"]),
+  required: reqBoth("Shoulder", "Elbow", "Hip"),
+  metric: { label: "Arm raise", unit: "deg", compute: (f) => mean(armElevation(f, "left"), armElevation(f, "right")) },
+  reps: { rest: 40, target: 150, minRepMs: 1000 },
+  faults: [],
+};
+
+/** Lower trapezius on the ball, lying on the tummy, from the side: both arms lift into a Y. */
+export const lowerTrapsBall: ExerciseDefinition = {
+  ...base("lower-traps-ball", "side", ["shoulder", "posture"]),
+  required: req("Shoulder", "Elbow", "Hip"),
+  metric: { label: "Arm raise", unit: "deg", compute: (f, s) => armElevation(f, s) },
+  reps: { rest: 70, target: 150, holdMs: 500, minRepMs: 1000 },
+  faults: [],
+};
+
+/** Lat pull-downs with a light band, from the side: straight arms pulled from in front down to the hips. */
+export const latsLightBand: ExerciseDefinition = {
+  ...base("lats-light-band", "side", ["back", "posture"]),
+  required: req("Shoulder", "Elbow", "Hip"),
+  metric: { label: "Arm to trunk", unit: "deg", compute: (f, s) => armElevation(f, s) },
+  reps: { rest: 90, target: 15, minRepMs: 1000 },
+  faults: [],
+};
+
+/** Rows with a medium band, from the side: the elbows are pulled back past the body. */
+export const rowsMediumBand: ExerciseDefinition = {
+  ...base("rows-medium-band", "side", ["back", "posture"]),
+  required: req("Shoulder", "Elbow", "Hip"),
+  metric: { label: "Arm to trunk", unit: "deg", compute: (f, s) => armElevation(f, s) },
+  reps: { rest: 90, target: 25, minRepMs: 1000 },
+  faults: [],
+};
+
+/** Sideways gap between the ankles in centimetres (the torso is the ruler), from the front; null when it cannot be measured. */
+function ankleGapCm(f: Parameters<typeof img>[0]): number | null {
+  const cm = imgToCm(f, Math.abs(img(f, LM.leftAnkle).x - img(f, LM.rightAnkle).x));
+  return Number.isFinite(cm) ? cm : null;
+}
+
+/** Side walking, from the front: one sideways step out and the feet brought together again. */
+export const sideWalking: ExerciseDefinition = {
+  ...base("side-walking", "front", ["hip", "balance"]),
+  required: reqBoth("Hip", "Knee", "Ankle"),
+  metric: { label: "Ankle gap", unit: "cm", compute: (f) => ankleGapCm(f) },
+  reps: { rest: 28, target: 58, restAdapt: 10, minRepMs: 700 },
+  faults: [],
+};
+
+/** Corner stretch, from the side: the chest leans toward the corner and is held. Time adds up and never restarts. */
+export const cornerStretch: ExerciseDefinition = {
+  ...base("corner-stretch", "side", ["shoulder", "posture"]),
+  required: req("Shoulder", "Hip", "Ankle"),
+  metric: { label: "Lean forward", unit: "deg", compute: (f) => trunkFromVertical(f) },
+  hold: { threshold: 12, comparator: "gte", targetSeconds: 10 },
+  faults: [],
+};
+
+/** Hamstring stretch with a belt, lying on the back, from the side: the raised leg is held up. */
+export const hamstringStretchBelt: ExerciseDefinition = {
+  ...base("hamstring-stretch-belt", "side", ["hamstring", "flexibility"]),
+  required: req("Shoulder", "Hip", "Knee", "Ankle"),
+  metric: { label: "Hip angle", unit: "deg", compute: (f, s) => joint(f, s, "Shoulder", "Hip", "Knee") },
+  hold: { threshold: 110, comparator: "lte", targetSeconds: 10 },
+  faults: [kneeBent(150)],
+};
+
+export const videoMovedExercises = [
+  squatsFoamPad,
+  ballSquats,
+  wallPushUps,
+  glutesAllFours,
+  lowerTrapsWallBand,
+  lowerTrapsBall,
+  latsLightBand,
+  rowsMediumBand,
+  sideWalking,
+  cornerStretch,
+  hamstringStretchBelt,
+];

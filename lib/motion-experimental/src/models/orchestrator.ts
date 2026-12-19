@@ -1,7 +1,7 @@
 /**
  * Movement Intelligence V1, day 3: exercise-aware model orchestration (experimental; Movement Lab only).
  *
- *  - POLICIES: one explicit entry per exercise (all 25). The core anatomy comes from the exercise definition's own
+ *  - POLICIES: one explicit entry per exercise (all 36). The core anatomy comes from the exercise definition's own
  *    `required` landmarks (single source of truth); the policy adds regional needs and foot detail with a rationale.
  *  - planFor(): a deterministic selection. Same policy, context and latency history give the same plan. Roles:
  *    primary, regional, verification (conditional) and unavailable. Every decision carries a reason.
@@ -76,6 +76,19 @@ export const POLICIES: readonly ExercisePolicy[] = [
   P("hamstring-curl", [], false, "Knee flexion standing: body model covers all required points."),
   P("single-leg-stance", [], true, "Balance: foot points describe the base of support; pose only."),
   P("plank", [], false, "Static trunk alignment: body model covers all required points."),
+  // 20 Dec 2026: the 11 exercises upstream moved from tap counting to the camera (f02d053, draft rules). Pose model only:
+  // no measured benefit of a secondary or regional model for them yet.
+  P("ball-squats", [], false, "Squat against a wall ball: body model covers all required points."),
+  P("squats-foam-pad", [], false, "Squat to a foam pad: body model covers all required points."),
+  P("wall-push-ups", [], false, "Elbow flexion against a wall: body model covers all required points."),
+  P("rows-medium-band", [], false, "Band row, elbow and shoulder: body model covers all required points."),
+  P("lats-light-band", [], false, "Band pull-down, shoulder: body model covers all required points."),
+  P("lower-traps-ball", [], false, "Arm raise on a ball: body model covers all required points."),
+  P("lower-traps-wall-band", [], false, "Arm raise against a wall with a band: body model covers all required points."),
+  P("glutes-all-fours-foam-pads", [], false, "Quadruped hip extension: body model covers all required points."),
+  P("side-walking", [], true, "Lateral steps: foot points describe the stepping; pose only."),
+  P("corner-stretch", [], false, "Chest stretch hold, trunk lean: body model covers all required points."),
+  P("hamstring-stretch-belt", [], false, "Lying hamstring stretch hold: body model covers all required points."),
 ];
 export const POLICY_BY_ID: ReadonlyMap<string, ExercisePolicy> = new Map(POLICIES.map((p) => [p.exerciseId, p]));
 const EXERCISE_LIST = (Array.isArray(EXERCISES) ? EXERCISES : Object.values(EXERCISES)) as ExerciseDefinition[];

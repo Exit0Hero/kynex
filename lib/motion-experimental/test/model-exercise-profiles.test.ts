@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {EXERCISE_MEASUREMENT_PROFILES as profiles,exerciseMeasurementProfile as profile,summariseExerciseIntelligence as summary} from '../src/models/exercise-profiles.ts';
 import type {BioFrame,BioPoint} from '../src/models/biomechanics.ts';
-const ids=['neck-rotation','neck-side-bend','chin-tuck','shoulder-flexion','shoulder-abduction','elbow-flexion','shoulder-shrug','forward-bend','side-bend','trunk-rotation','back-extension','bird-dog','glute-bridge','straight-leg-raise','sit-to-stand','squat','hip-abduction','marching','hip-extension','forward-lunge','calf-raise','seated-knee-extension','hamstring-curl','single-leg-stance','plank'];
+const ids=['neck-rotation','neck-side-bend','chin-tuck','shoulder-flexion','shoulder-abduction','elbow-flexion','shoulder-shrug','forward-bend','side-bend','trunk-rotation','back-extension','bird-dog','glute-bridge','straight-leg-raise','sit-to-stand','squat','hip-abduction','marching','hip-extension','forward-lunge','calf-raise','seated-knee-extension','hamstring-curl','single-leg-stance','plank','squats-foam-pad','ball-squats','wall-push-ups','glutes-all-fours-foam-pads','lower-traps-wall-band','lower-traps-ball','lats-light-band','rows-medium-band','side-walking','corner-stretch','hamstring-stretch-belt'];
 function f(i:number,exerciseId='squat',side='left',angle=0,generation=1):BioFrame{
  const x=.4,y=.5,a=angle*Math.PI/180;
  const pts=[['hip',x,y-.2],['knee',x,y],['ankle',x+.1*Math.sin(a),y+.2*Math.cos(a)],['shoulder',x,y-.4],['elbow',x+.1,y-.4],['wrist',x+.2,y-.4]].map(([id,px,py]):BioPoint=>({id:'body.'+side+'_'+id,x:Number(px),y:Number(py),status:'observed',space:'image-normalized',modelId:'mp-pose-full'}));
@@ -10,7 +10,7 @@ function f(i:number,exerciseId='squat',side='left',angle=0,generation=1):BioFram
 }
 const run=(exerciseId='squat',count=8)=>Array.from({length:count},(_,i)=>f(i+1,exerciseId));
 const knee=(fs:BioFrame[],view='side')=>summary(fs,view).targets.find(t=>t.channel==='knee flexion')!;
-test('exact 25 registered exercise IDs, unique, explicit limitation',()=>{assert.deepEqual(profiles.map(p=>p.id).sort(),ids.sort());assert.ok(profiles.every(p=>p.limitation.length>0));});
+test('exact 36 registered exercise IDs, unique, explicit limitation',()=>{assert.deepEqual(profiles.map(p=>p.id).sort(),ids.sort());assert.ok(profiles.every(p=>p.limitation.length>0));});
 test('all profiles deeply freeze registry and targets',()=>{assert.ok(Object.isFrozen(profiles));assert.ok(profiles.every(p=>Object.isFrozen(p)&&Object.isFrozen(p.targets)&&p.targets.every(Object.isFrozen)));});
 test('only existing three exercise-specific excursion gates',()=>assert.deepEqual(profiles.filter(p=>p.targets.some(t=>t.excursions)).map(p=>p.id).sort(),['elbow-flexion','shoulder-abduction','squat']));
 test('unknown exercise has no profile or claims',()=>{assert.equal(profile('fake'),undefined);assert.equal(summary(run('fake'),'side').status,'unknown-exercise');});
