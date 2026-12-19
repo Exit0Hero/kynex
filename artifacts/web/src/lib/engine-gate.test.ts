@@ -43,3 +43,14 @@ test("engine gate (U1/U3): camera-switch overrides apply to test accounts only; 
   assert.deepEqual(motionEngine(undefined).switches, EXPERIMENTAL_SWITCHES);
   store.delete("kynex-camera-switches");
 });
+
+// PR-3 (20 Dec 2026, docs/camera-evidence/2026-12-20_peak-refinement-criteria.md): rep peak refinement is on for every
+// patient; a test account can still switch it off for research.
+test("PR-3: real patients get rep peak refinement; a test override can switch it off", () => {
+  store.delete("kynex-camera-switches");
+  for (const account of [false, undefined, true]) assert.equal(motionEngine(account).switches.repPeakRefinement, true, String(account));
+  store.set("kynex-camera-switches", JSON.stringify({ repPeakRefinement: false }));
+  assert.equal(motionEngine(false).switches.repPeakRefinement, true, "a real patient ignores overrides");
+  assert.equal(motionEngine(true).switches.repPeakRefinement, false, "a test account may turn it off");
+  store.delete("kynex-camera-switches");
+});

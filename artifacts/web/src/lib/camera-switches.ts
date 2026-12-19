@@ -35,7 +35,8 @@ export interface CameraSwitches {
   continuitySelection: boolean;
   /**
    * Re-estimate each rep's peak from its unsmoothed metric when the rep closes (TrackerOptions.peakRefinement):
-   * full/partial and reported depth without the measurement smoother's flattening. Counting itself unchanged. Off by default.
+   * full/partial and reported depth without the measurement smoother's flattening. Counting itself unchanged. On by
+   * default since 20 Dec 2026 (every patient).
    */
   repPeakRefinement: boolean;
   /**
@@ -150,7 +151,9 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   workerInference: true,
   captureTimestamps: false,
   continuitySelection: true, // 13 Dec 2026 person re-acquisition (RQ6, RQ11-RQ13): keep the patient when another person is clearly apart
-  repPeakRefinement: false,
+  // 20 Dec 2026 (docs/camera-evidence/2026-12-20_peak-refinement-*.md): full reps were scored partial when the measurement
+  // smoother flattened the peak (synthetic full ok 90.7 -> 98.8%); counting unchanged on synthetic and real clips.
+  repPeakRefinement: true,
   limbSwapGuard: false,
   jointJumpGuard: false,
   measurementSideContinuity: false,

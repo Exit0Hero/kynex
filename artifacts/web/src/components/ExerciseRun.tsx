@@ -392,7 +392,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // U3: test switches stay test-account only now that every patient runs this engine.
         ...(routed && allowResearch && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
         ...(phase2.squatOnset ? ({ squatOnset: true } as object) : {}),
-        // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
+        // Camera switch repPeakRefinement (on for every patient since 20 Dec 2026; test accounts can switch it off).
         ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
         // Camera switch measurementSideContinuity (test accounts, experimental engine only; off by default).
         ...(routed && engine.switches.measurementSideContinuity ? ({ sideContinuity: true } as object) : {}),
