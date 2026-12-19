@@ -4,11 +4,22 @@ Upstream is the original Kynex repository, Illuminidli/kynex (`upstream` remote)
 `dev/kynex-integrated` on Exit0Hero/kynex (`origin`). The local clone's upstream push URL is disabled on purpose; we never
 push to upstream.
 
-## Latest incorporated upstream commit
+## Latest upstream review
 
-| Date | Upstream `main` commit | Sync merge on `dev/kynex-integrated` |
-|---|---|---|
-| 12 Dec 2026 | `b8809e7d2b67f484a9072ad3f8804d9dc099039e` ("Voice: Fola clips for the camera position guidance, English and Hindi") | `d8d3cbb` |
+| Date | Upstream `main` tip reviewed | Common ancestor | Upstream-only commits | Selected import |
+|---|---|---|---:|---|
+| 19 Dec 2026 (full sync) | `0759b10` | `b8809e7` | 56 | All compatible app, voice, assistant and UI changes; see "Full sync, 19 Dec 2026" below; branch `sync/full-upstream-2026-12-19` |
+| 19 Dec 2026 | `c5d1b29341e0dc6b562764bcd09a1e5d744b982c` | `b8809e7d2b67f484a9072ad3f8804d9dc099039e` | 49 | `cc7a4ba` (Kin, adapted) and a limited Hindi-localization subset of `904d728`; pending review PR |
+
+The cached `upstream/main` ref was last fetched at 2026-12-18 21:13 UTC. A recovery-time fetch returned HTTP 403 and
+the GitHub API returned 404, so `c5d1b29` is the latest **confirmed cached** upstream tip, not a claim that no newer
+upstream commit exists. Recheck once upstream read access is restored.
+
+The destination and upstream repositories were both accessible with the authenticated `Exit0Hero` account. The starting
+backup is `backup/pre-upstream-sync-2026-12-18` at `origin/dev/kynex-integrated`. That development ref is 101 commits
+behind `origin/main`; the integration branch was advanced to `origin/main` so the fork's more recent independent camera
+and application work is not lost. The integration branch is `sync/upstream-integration-2026-12-18`; it has not been merged
+to either destination branch.
 
 Update this table at every sync. To see what upstream has that we don't:
 
@@ -19,6 +30,106 @@ git cherry dev/kynex-integrated upstream/main
 ```
 
 `git cherry` compares by patch identity, so our own camera work that upstream merged doesn't show up as new.
+
+### Recovery verification (18 Dec 2026)
+
+- `pnpm codegen` completed; `pnpm check` passed (typecheck, package tests and production build).
+- `pnpm bench:test` passed 7/7; `pnpm bench:typecheck` passed; `pnpm bench:synthetic` completed 2,160 sequences.
+- `pnpm audit --audit-level high` passed; the report contains four moderate findings and no high-severity findings.
+- The exact 288-replay identity comparison was not rerun: its documented private phone fixture
+  (`D:/dev/kynex-fixtures/phone-2026-12-11/diag.json.gz`) is not present in this Codespace. No engine-specific source
+  was changed by the Kin/family implementation; the inherited engine commits remain unchanged from `origin/main`.
+
+## Sync review of 19 Dec 2026 (integration branch; PR pending)
+
+### Imported selectively
+
+- **Kin and family access (`cc7a4ba`):** imported the patient Kin page, family portal, mobile-code sign-in, and API routes,
+  but replaced the upstream's four fixed named slots with patient-entered names, relationships, and mobile numbers.
+  Nothing is seeded; access and all three sharing permissions start off. The server returns only explicitly permitted
+  progress/reports and gates cheers on the messages permission. Family-role accounts are denied from unnamed/default
+  routes and can use only explicitly family-authorized routes.
+- **Hindi UI subset (`904d728`, with the selected strings from `sync/upstream-only-2026-12-19`):** localized Booking,
+  patient Visits, the permission flow and App permissions page. Their existing layouts and staff-English behavior are
+  unchanged. Other sign-in, profile, PIN, home-tour, ruler, camera, media and exercise changes from that work were not
+  imported.
+- **Database/API:** added the family API contract and generated clients/validators; added migration `0013_family_links.sql`
+  and retained the existing camera migrations `0010` and `0011` and cognitive-care migration `0012`. The new migration
+  creates only family tables, indexes and foreign keys, uses safe re-run guards, and does not recreate AI tables.
+- **No motion-engine, camera or repetition-counting changes were imported.** The existing fork implementation is retained.
+- The separate fork branch `sync/upstream-only-2026-12-19` (`926d5d0`) contains a media/backup batch from the same
+  cached upstream review. It remains intact and is not merged into this Kin PR: its exercise assets and backup utility
+  are outside this review's approved scope.
+
+### Individually resolved conflicts
+
+| Area | Resolution |
+|---|---|
+| `lib/db/src/schema/family.ts` | Removed fixed slots and fixed first names; family links represent only contacts the patient actually enters. |
+| `artifacts/api-server/src/family/links.ts` and family routes | Removed demo seeding and fixed-slot assumptions; added dynamic creation, default-deny sharing, and permission-gated responses. Changing a linked mobile resets the identity, access, request and all sharing permissions. |
+| Auth and role guards | Kept one-time-code sign-in for linked mobile numbers; family accounts are rejected by password sign-in and by default patient/staff route guards. `/auth/me` explicitly permits all signed-in roles. |
+| API contract and generated code | Preserved the fork's AI endpoints and models; appended family paths/schemas and regenerated clients and validators. |
+| Migration history | Discarded the upstream `0011_m6a_family.sql` numbering and fixed-slot migration. Kept fork migrations `0010_session_exercise_capture.sql`, `0011_camera_range_level.sql`, and `0012_ai_cognitive_care.sql`; generated the additive family migration as `0013`. The missing 0012 Drizzle snapshot initially made generation include AI DDL, so that duplicate DDL was removed from 0013 and the migration was made rerunnable. |
+| Test accounts and setup | Removed upstream's 40 fake family accounts and demo-family seeding; tests create real family links through the API. Restored the existing 20-account baseline assertion. |
+| Patient Kin UI | Removed the four fixed cards and added the approved real-contact flow. No family sample identities, photos or videos are imported. |
+| Localization files | Added conditional Hindi strings without importing unrelated media, changes to onboarding or camera layout. |
+
+### Complete upstream-only commit inventory
+
+The following are all 49 commits from the common ancestor to upstream `main`. The two marked **partial** are the only
+upstream changes selected for this integration; all other listed work remains deferred.
+
+| Commit | Upstream change | Disposition |
+|---|---|---|
+| `b727c17` | Open test app for any mobile and add ten starter exercises | Deferred; open-testing and demo scope not approved. |
+| `36bb3cd` | Split backup archives into Google Drive-sized parts | Deferred; unrelated backup tooling. |
+| `e0bea20` | Mark upstream repository private in CLAUDE.md | Deferred; does not apply to the public fork. |
+| `68688dd` | Improve voice assistant behavior on iPhone | Deferred; voice behavior and UX not in approved scope. |
+| `a270f3e` | Record voice decisions in the guide sheet | Deferred; separate decision-log change. |
+| `6160fee` | Add sign-up screens and redraw camera screen | Deferred; layout work not approved here. |
+| `21f833e` | Rebuild approved screens and add a screen-list test | Deferred; unrelated approved-screen set. |
+| `ca9e5ae` | Add a missing Fola voice cue and coverage test | Deferred; audio asset change. |
+| `39f4687` | Add starter and Hindi exercise videos | Deferred; exercise media not approved. |
+| `75692ff` | Change Hindi voice wording and add Fola clips | Deferred; voice/media work. |
+| `2ebdffa` | Rebuild Hindi exercise videos | Deferred; exercise media not approved. |
+| `3663c3b` | Correct Hindi camera-line grammar and add clips | Deferred; camera/voice work. |
+| `6bf498e` | Remove the thank-you-page gift | Deferred; unrelated UI change. |
+| `cbb4013` | Rename Kynex AI to Kynex in app text and voice instructions | Deferred; broader product copy change. |
+| `ed93439` | Rename heading in DESIGN.md | Deferred; unrelated design-document change. |
+| `af5ee9b` | Rename voice assistant in CLAUDE.md | Deferred; unrelated documentation change. |
+| `88bbb30` | Align Hindi voice instructions with Hinglish rules | Deferred; voice/copy change. |
+| `6135c38` | Change counting rules and tracked body-part requirements | Deferred; motion/counting behavior is protected. |
+| `cc7a4ba` | Add Kin, family sign-in and family pages | **Partial:** imported as dynamic real contacts, without fixed slots or fake people. |
+| `b51e459` | Strengthen camera person-lock behavior | Deferred; camera intelligence is protected. |
+| `2b28e28` | Change squat, calf-raise and lunge experimental rules | Deferred; engine changes require separate evaluation and replay identity checks. |
+| `f95fd2b` | Add an unwired phone keyword listener | Deferred; voice/listener scope not approved. |
+| `9730554` | Remove the Talk to Kynex trial row | Deferred; unrelated account UI change. |
+| `57227ac` | Improve single-leg balance hold tracking | Deferred; experimental engine change. |
+| `b4601e7` | Add spoken confirmation for family access changes | Deferred; voice automation not approved. |
+| `84c0da6` | Add a setting to wake Kynex by name | Deferred; voice/listener scope not approved. |
+| `a68c841` | Enable wake-by-name across the app | Deferred; voice/listener scope not approved. |
+| `42529b4` | Change rep thresholds and hold/count reset behavior | Deferred; motion/counting behavior is protected. |
+| `47f1477` | Rebuild questionnaire from a new list and translate it | Deferred; onboarding content/layout not approved. |
+| `b390f50` | Redraw camera screens and change rep/neck-turn summaries | Deferred; camera, tracking and counting changes are protected. |
+| `3691104` | Add a nudge for movements near the counting threshold | Deferred; engine and exercise-screen behavior not approved. |
+| `904d728` | Translate sign-in, profile, permissions, PIN, tour, visits and other UI | **Partial:** only Booking, patient Visits and permission screens were localized. |
+| `664dd38` | Add camera-intelligence summaries | Deferred; camera intelligence is protected. |
+| `6558e0d` | Change Hindi camera placement wording | Deferred; camera text/voice changes not approved. |
+| `21bdd69` | Change Hindi camera framing wording | Deferred; camera text/voice changes not approved. |
+| `c1cdddb` | Translate life goals/milestones and add family video placeholders | Deferred except no part of this commit; family videos/placeholders are excluded. |
+| `f52375d` | Add Fola clips for kinder coach wording | Deferred; audio assets not approved. |
+| `c80770b` | Match exercise-screen words to Fola clips | Deferred; camera/voice changes not approved. |
+| `ffbe31f` | Add Hindi Fola clips for exercise lines | Deferred; audio assets not approved. |
+| `0bd0d24` | Change both counters and exercise-line wording | Deferred; engine/counting changes are protected. |
+| `e6c0931` | Add a coach line when the experimental engine cannot judge | Deferred; engine/coach behavior not approved. |
+| `64ed80d` | Change correction-card titles | Deferred; exercise/form wording not approved. |
+| `da4d62c` | Add call-physio option and alter onboarding questions | Deferred; unrelated care/onboarding scope. |
+| `f02d053` | Move eleven exercises from tap counting to camera counting | Deferred; camera/counting changes are protected. |
+| `2f7bb12` | Add near-miss Fola voice clips | Deferred; audio assets not approved. |
+| `d1dac1d` | Change rep threshold and near-miss counting behavior | Deferred; motion/counting behavior is protected. |
+| `33435c5` | Add near-miss exercise-screen wording | Deferred; exercise/camera UX not approved. |
+| `2fe3ed7` | Tune wake-word detection and add voice tests | Deferred; listener/voice scope not approved. |
+| `c5d1b29` | Add family video-message cheers and a fixed Rajesh identity | Deferred; video messaging and fixed identities are excluded. |
 
 ## Sync of 12 Dec 2026 (`9c28b54` + upstream `b8809e7` = `d8d3cbb`)
 
@@ -122,3 +233,32 @@ after a number.
   - Cognitive-care AI has a deterministic safety engine and stays behind `AI_CARE_ENABLED`.
   - Neither calls the other.
 - **No physical phone test of the synchronised build yet.**
+
+## 2026-12-19 selective sync (batch 1)
+
+Reviewed upstream main `c5d1b29` against fork main `3e06fe5`. Imported the 10 starter demonstration pictures and English/Hindi videos, the 15 Hindi video variants, corresponding library media selection, Hindi translations for visits/PIN/permission screens and backup script. Media selection is based on `39f4687`, before upstream camera rules changed; the test for the unrelated open-testing starter-plan source was not imported. Upstream demonstration videos remain unreviewed drafts. Kept both motion engines, pose/skeleton, ExerciseRun, SessionPlayer, reporting, session storage, cognitive-care features, auth and applied migrations unchanged. Family/wake/questionnaire and other interdependent updates are deferred for separate review. This is a selective batch, not a full upstream merge.
+
+## Full sync, 19 Dec 2026 (`sync/full-upstream-2026-12-19`)
+
+Upstream `main` tip reviewed: `0759b10` (fetched 19 Dec 2026). Common ancestor `b8809e7`; 56 upstream-only commits. Continued from checkpoint `fc57e69`. Selective, file-level import (no merge commit), so upstream history is not recorded as merged and excluded commits stay visible to the next review.
+
+Method: each upstream-changed file was three-way merged against the closest upstream version our file was imported from (not only the common ancestor), then reviewed. Files touched only by upstream were taken; voice and media binaries were taken only where our copy was an unmodified older upstream version.
+
+### Imported
+- Opt-in "Hey Kynex" wake word (`lib/assistant/wake*`, `public/wake/`), Hindi questionnaire strings, echo guard (`lib/talk/echo.ts`, upstream `lib/talk/audio.ts`), QuickBook visit booking adapted to our appointment API, Call/Book/Message row and CallSheet on Care, welcome intro, commentary, labels, sounds, Hindi media and the 35 re-recorded Fola Hindi clips (`0759b10`).
+- Upstream camera-screen and exercise-complete CSS (styles only; the camera screen itself is unchanged).
+- Upstream tests that hold for this fork (assistant, cue-voice, level, clinic, commentary).
+
+### Deliberately not imported
+- **Open testing (`b727c17`, D-094): authentication bypass.** Any mobile number signed in with a fixed code by default (`KYNEX_OPEN_TESTING` on unless set to `off`), widened `isTestAccount`, starter-plan seeding, WelcomeBack screen and SignIn banner. Removed in full (server, web, spec, env example, tests).
+- Optional date of birth and removal of the adult-only age gate (`6160fee`, server `me.ts`, profile page, spec): needs a product/clinical decision.
+- Wake word on by default (17 Dec upstream decision): conflicts with the approved opt-in privacy policy. `setWake` is kept as an alias of `setWakeOn`; detection stays off until the device saves consent. `assistant/approved.test.ts` asserts opt-in.
+- All motion-engine, camera, pose, skeleton, framing, rep-counting and session-report changes (`lib/motion`, `lib/motion-experimental`, `pose.ts`, `subject-continuity.ts`, `ExerciseRun.tsx`, `SessionPlayer.tsx`, `halves.ts`, the eleven exercises moved to the camera, `exercise-videos.ts`). Fork camera intelligence retained unchanged.
+- Upstream fixed-person family (Kin) pages, cheer sample videos (`public/family-cheer/`) and migration `0011_m6a_family.sql` (numbering clash with our `0011`; superseded by our `0013_family_links.sql`).
+- `approved-screens.ts` registry and test (describes upstream screens this fork intentionally differs from); Ruler rework.
+
+### Voice clips kept for fork camera guidance
+Upstream re-keyed 161 Hindi lines (D-100 Hinglish) and re-recorded 159 clips under the same ids. Our engine still speaks the earlier wording, so the earlier recordings were restored from `origin/main` as `public/voice/hi/fork.<id>.mp3` and mapped in `manifest.json`; the 2 English entries were re-mapped to unchanged clips.
+
+### Verification (UNIT/SIMULATED tier only)
+`pnpm check` passes (typecheck, tests, production build): lib/motion 41/41, lib/motion-experimental 1107/1107, artifacts/web 440 passed, 12 skipped, 0 failed of 452, api-server 219/219. `pnpm bench:typecheck` passes; `pnpm bench:test` 7/7. Protected paths (`lib/motion*`, migrations, `bench/`, pose, engine, subject continuity, ExerciseRun, SessionReport, voice.ts) are byte-identical to `origin/main` apart from the previously approved `0013_family_links` migration. Not verified on a phone. Independent verification and the per-commit reconciliation of all 56 commits: `docs/UPSTREAM-RECONCILIATION-2026-12-19.md`.

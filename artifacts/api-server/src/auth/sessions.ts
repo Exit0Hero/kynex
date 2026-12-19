@@ -110,11 +110,15 @@ export const loadUser: RequestHandler = async (req, _res, next) => {
   }
 };
 
-/** Only lets the request through if someone is signed in and (if roles are given) has one of them. */
+/**
+ * Only lets the request through if someone is signed in and (if roles are given) has one of them.
+ * With no roles given, any patient, doctor or admin passes; a family member never does, because family
+ * members may only use their own pages (they must be named: requireRole("family")).
+ */
 export function requireRole(...roles: UserRole[]): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) return void res.status(401).json({ error: "Please sign in." });
-    if (roles.length > 0 && !roles.includes(req.user.role)) {
+    if (roles.length === 0 ? req.user.role === "family" : !roles.includes(req.user.role)) {
       return void res.status(403).json({ error: "Your account can't open this." });
     }
     next();

@@ -60,7 +60,7 @@ export const SignInResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -119,7 +119,7 @@ export const VerifySignInCodeResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -156,7 +156,7 @@ export const SignInWithInviteResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -452,7 +452,7 @@ export const AcceptConsentResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -482,7 +482,7 @@ export const DismissPlanPromptResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -512,7 +512,7 @@ export const StartAgainResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -556,7 +556,7 @@ export const SaveProfileResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -592,7 +592,7 @@ export const GetMeResponse = zod.object({
   "email": zod.string().nullable().describe('Staff only. Patients have no email.'),
   "mobile": zod.string().nullable().describe('Patients only. Mobile number in international form.'),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "clinic": zod.object({
   "id": zod.uuid(),
   "name": zod.string()
@@ -610,7 +610,7 @@ export const ListUsersResponse = zod.object({
   "email": zod.string().nullable(),
   "mobile": zod.string().nullable(),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "freshSince": zod.iso.datetime({"offset":true}),
   "lastSignInAt": zod.iso.datetime({"offset":true}).nullable(),
   "lockedUntil": zod.iso.datetime({"offset":true}).nullable().describe('Set while the account is locked after too many wrong passwords.')
@@ -630,7 +630,7 @@ export const ResetUserResponse = zod.object({
   "email": zod.string().nullable(),
   "mobile": zod.string().nullable(),
   "displayName": zod.string(),
-  "role": zod.enum(['patient', 'clinician', 'admin']),
+  "role": zod.enum(['patient', 'clinician', 'admin', 'family']),
   "freshSince": zod.iso.datetime({"offset":true}),
   "lastSignInAt": zod.iso.datetime({"offset":true}).nullable(),
   "lockedUntil": zod.iso.datetime({"offset":true}).nullable().describe('Set while the account is locked after too many wrong passwords.')
@@ -956,7 +956,7 @@ export const GetPatientResponse = zod.object({
   "summary": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true}),
   "actorName": zod.string().nullable(),
-  "actorRole": zod.union([zod.enum(['patient', 'clinician', 'admin']),zod.null()]),
+  "actorRole": zod.union([zod.enum(['patient', 'clinician', 'admin', 'family']),zod.null()]),
   "patient": zod.union([zod.object({
   "id": zod.uuid(),
   "displayName": zod.string()
@@ -3061,7 +3061,7 @@ export const GetOverviewResponse = zod.object({
   "summary": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true}),
   "actorName": zod.string().nullable(),
-  "actorRole": zod.union([zod.enum(['patient', 'clinician', 'admin']),zod.null()]),
+  "actorRole": zod.union([zod.enum(['patient', 'clinician', 'admin', 'family']),zod.null()]),
   "patient": zod.union([zod.object({
   "id": zod.uuid(),
   "displayName": zod.string()
@@ -3090,7 +3090,7 @@ export const ListActivityResponse = zod.object({
   "summary": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true}),
   "actorName": zod.string().nullable(),
-  "actorRole": zod.union([zod.enum(['patient', 'clinician', 'admin']),zod.null()]),
+  "actorRole": zod.union([zod.enum(['patient', 'clinician', 'admin', 'family']),zod.null()]),
   "patient": zod.union([zod.object({
   "id": zod.uuid(),
   "displayName": zod.string()
@@ -3380,5 +3380,279 @@ export const ListAiPatientConversationsResponse = zod.object({
   "title": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true}),
   "updatedAt": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+/**
+ * @summary The real family members a patient has added and the cheers they have received.
+ */
+export const GetMyFamilyResponse = zod.object({
+  "members": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "maskedMobile": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "joined": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+})
+})),
+  "cheers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "from": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "thanked": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Add a real person to Kin. Access and every permission begin off.
+ */
+export const addFamilyMemberBodyNameMax = 80;
+
+export const addFamilyMemberBodyMobileMin = 10;
+export const addFamilyMemberBodyMobileMax = 20;
+
+
+
+export const AddFamilyMemberBody = zod.object({
+  "name": zod.string().min(1).max(addFamilyMemberBodyNameMax),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "mobile": zod.string().min(addFamilyMemberBodyMobileMin).max(addFamilyMemberBodyMobileMax)
+})
+
+export const AddFamilyMemberResponse = zod.object({
+  "members": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "maskedMobile": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "joined": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+})
+})),
+  "cheers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "from": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "thanked": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Change a family member's number, access and individual sharing permissions.
+ */
+export const UpdateFamilyMemberParams = zod.object({
+  "memberId": zod.uuid()
+})
+
+export const updateFamilyMemberBodyMobileMin = 10;
+export const updateFamilyMemberBodyMobileMax = 20;
+
+
+
+export const UpdateFamilyMemberBody = zod.object({
+  "mobile": zod.string().min(updateFamilyMemberBodyMobileMin).max(updateFamilyMemberBodyMobileMax).optional(),
+  "access": zod.boolean().optional(),
+  "progress": zod.boolean().optional(),
+  "reports": zod.boolean().optional(),
+  "messages": zod.boolean().optional(),
+  "dismissRequest": zod.boolean().optional()
+})
+
+export const UpdateFamilyMemberResponse = zod.object({
+  "members": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "maskedMobile": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "joined": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+})
+})),
+  "cheers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "from": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "thanked": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Thank a family member for a cheer.
+ */
+export const ThankFamilyCheerParams = zod.object({
+  "cheerId": zod.uuid()
+})
+
+export const ThankFamilyCheerResponse = zod.object({
+  "members": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "maskedMobile": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "joined": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+})
+})),
+  "cheers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "from": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "thanked": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Recovery information the signed-in family member is explicitly allowed to see.
+ */
+export const GetFollowingResponse = zod.object({
+  "following": zod.array(zod.object({
+  "linkId": zod.uuid(),
+  "patientName": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "memberName": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+}),
+  "progress": zod.union([zod.object({
+  "painFirst": zod.int().nullable(),
+  "painLatest": zod.int().nullable(),
+  "streakDays": zod.int(),
+  "sessionsDone": zod.int(),
+  "todayDone": zod.int(),
+  "todayPlanned": zod.int()
+}),zod.null()]),
+  "reports": zod.union([zod.array(zod.object({
+  "id": zod.uuid(),
+  "day": zod.iso.date().describe('A clinic day (India time), YYYY-MM-DD.'),
+  "startedAt": zod.iso.datetime({"offset":true}),
+  "status": zod.enum(['in-progress', 'completed', 'stopped', 'red-flag']),
+  "exercises": zod.int(),
+  "painBefore": zod.int().nullable(),
+  "painAfter": zod.int().nullable()
+})),zod.null()])
+}))
+})
+
+
+/**
+ * @summary Ask the patient to share recovery information.
+ */
+export const AskToFollowParams = zod.object({
+  "linkId": zod.uuid()
+})
+
+export const AskToFollowResponse = zod.object({
+  "following": zod.array(zod.object({
+  "linkId": zod.uuid(),
+  "patientName": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "memberName": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+}),
+  "progress": zod.union([zod.object({
+  "painFirst": zod.int().nullable(),
+  "painLatest": zod.int().nullable(),
+  "streakDays": zod.int(),
+  "sessionsDone": zod.int(),
+  "todayDone": zod.int(),
+  "todayPlanned": zod.int()
+}),zod.null()]),
+  "reports": zod.union([zod.array(zod.object({
+  "id": zod.uuid(),
+  "day": zod.iso.date().describe('A clinic day (India time), YYYY-MM-DD.'),
+  "startedAt": zod.iso.datetime({"offset":true}),
+  "status": zod.enum(['in-progress', 'completed', 'stopped', 'red-flag']),
+  "exercises": zod.int(),
+  "painBefore": zod.int().nullable(),
+  "painAfter": zod.int().nullable()
+})),zod.null()])
+}))
+})
+
+
+/**
+ * @summary Send one of the approved short encouragements to the patient.
+ */
+export const SendFamilyCheerParams = zod.object({
+  "linkId": zod.uuid()
+})
+
+export const SendFamilyCheerBody = zod.object({
+  "text": zod.enum(['Proud of you', 'Keep going', 'Well done today'])
+})
+
+export const SendFamilyCheerResponse = zod.object({
+  "following": zod.array(zod.object({
+  "linkId": zod.uuid(),
+  "patientName": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "memberName": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+}),
+  "progress": zod.union([zod.object({
+  "painFirst": zod.int().nullable(),
+  "painLatest": zod.int().nullable(),
+  "streakDays": zod.int(),
+  "sessionsDone": zod.int(),
+  "todayDone": zod.int(),
+  "todayPlanned": zod.int()
+}),zod.null()]),
+  "reports": zod.union([zod.array(zod.object({
+  "id": zod.uuid(),
+  "day": zod.iso.date().describe('A clinic day (India time), YYYY-MM-DD.'),
+  "startedAt": zod.iso.datetime({"offset":true}),
+  "status": zod.enum(['in-progress', 'completed', 'stopped', 'red-flag']),
+  "exercises": zod.int(),
+  "painBefore": zod.int().nullable(),
+  "painAfter": zod.int().nullable()
+})),zod.null()])
 }))
 })

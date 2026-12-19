@@ -35,7 +35,11 @@ const metricName = (def: ExerciseDefinition, lang: "en" | "hi") => (lang === "en
 const TIP_SHOW_MS = 3000;
 const TIP_REPEAT_MS = 10000;
 
-export function TryItPage({ slug }: { slug: string }) {
+/**
+ * "Try it with the camera": practice only, nothing counted or saved. Staff open it from the library; a patient opens it from
+ * an exercise in Care > Learn (`patient`), with the practice wording of the 17 Dec 2026 drawing (D-135).
+ */
+export function TryItPage({ slug, patient = false }: { slug: string; patient?: boolean }) {
   const def = getExercise(slug);
   if (!def) {
     return (
@@ -49,11 +53,12 @@ export function TryItPage({ slug }: { slug: string }) {
       </main>
     );
   }
-  return <TryIt def={def} />;
+  return <TryIt def={def} patient={patient} />;
 }
 
-function TryIt({ def }: { def: ExerciseDefinition }) {
+function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) {
   const [lang] = useLang();
+  const home = patient ? `/learn/${def.id}` : `/library/${def.id}`;
   const [phase, setPhase] = useState<Phase>("setup");
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [voiceOn, setVoiceOn] = useState(canSpeak());
@@ -150,7 +155,11 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
   }, [phase, stopCamera]);
 
   function begin() {
-    tracker.current = new ExerciseTracker(def, side === "auto" ? {} : { side });
+    tracker.current = new ExerciseTracker(def, {
+      ...(side === "auto" ? {} : { side }),
+      // Holds last as long as the usual dose says, the same as in a patient's session.
+      ...(def.dose.holdSeconds ? { overrides: { hold: { targetSeconds: def.dose.holdSeconds } } } : {}),
+    });
     coach.current = new VoiceCoach();
     finished.current = false;
     lastSeen.current = performance.now();
@@ -162,7 +171,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
     setPhase("live");
     // Speaking inside the tap unlocks the voice on iPhones.
     stopSpeaking();
-    say(W("Get into position.", "अपनी स्थिति में आइए।"));
+    say(W("Get into position.", "अपनी पोज़िशन में आइए।"));
     void camera.start(facing);
   }
 
@@ -182,7 +191,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
       <main className="min-h-dvh screen-dark">
         <div className="mx-auto flex max-w-xl flex-col gap-5 px-5 py-6">
           <div className="flex items-center justify-between gap-3">
-            <Link href={`/library/${def.id}`} className="text-sm font-medium text-[#A9B7C3]">
+            <Link href={home} className="text-sm font-medium text-[#A9B7C3]">
               ← {def.name[lang]}
             </Link>
             <LangSwitch dark />
@@ -199,8 +208,8 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
                   ? `Do ${target} reps. The phone counts out loud and gives a tip if your form slips.`
                   : `${target} बार कीजिए। फ़ोन गिनती बोलेगा और फ़ॉर्म बिगड़ने पर सुझाव देगा।`
                 : lang === "en"
-                  ? `Hold the position for ${def.hold?.targetSeconds ?? def.dose.holdSeconds ?? 0} seconds. The timer runs only while you're in position.`
-                  : `${def.hold?.targetSeconds ?? def.dose.holdSeconds ?? 0} सेकंड तक स्थिति में रहिए। टाइमर तभी चलता है जब आप सही स्थिति में हों।`}
+                  ? `Hold the position for ${def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 0} seconds. The timer runs only while you're in position.`
+                  : `${def.dose.holdSeconds ?? def.hold?.targetSeconds ?? 0} सेकंड तक पोज़िशन में रहिए। टाइमर तभी चलता है जब आप सही पोज़िशन में हों।`}
             </li>
           </ol>
 
@@ -213,7 +222,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
                 <Toggle
                   value={side}
                   onChange={setSide}
-                  options={[["auto", lang === "en" ? "Nearest" : "पास वाली"], ["left", lang === "en" ? "Left" : "बायाँ"], ["right", lang === "en" ? "Right" : "दायाँ"]]}
+                  options={[["auto", lang === "en" ? "Nearest" : "पास वाली"], ["left", lang === "en" ? "Left" : "लेफ़्ट"], ["right", lang === "en" ? "Right" : "राइट"]]}
                 />
               </Option>
             )}
@@ -229,7 +238,7 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           <p className="text-center text-xs text-[#A9B7C3]">
             {lang === "en"
               ? "Practice only: nothing is saved. Video stays on this device."
-              : "सिर्फ़ अभ्यास: कुछ भी सेव नहीं होता। वीडियो इसी डिवाइस पर रहता है।"}
+              : "सिर्फ़ प्रैक्टिस: कुछ भी सेव नहीं होता। वीडियो इसी डिवाइस पर रहता है।"}
           </p>
         </div>
       </main>
@@ -237,6 +246,24 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
   }
 
   /* -------------------------------- Done -------------------------------- */
+  if (phase === "done" && patient) {
+    return (
+      <main className="min-h-dvh screen-dark">
+        <div className="mx-auto flex max-w-xl flex-col gap-5 px-5 py-10 text-center">
+          <h1 className="text-2xl font-semibold">{lang === "en" ? "Nice practice" : "बढ़िया प्रैक्टिस"}</h1>
+          <p className="text-[#DCE3E9]">
+            {lang === "en" ? "Nothing was counted or saved, and your physio will not see this." : "कुछ भी गिना या सेव नहीं हुआ, और आपके फ़िज़ियो यह नहीं देखेंगे।"}
+          </p>
+          <button type="button" onClick={begin} className="btn-primary">
+            {lang === "en" ? "Try again" : "फिर से कीजिए"}
+          </button>
+          <Link href={home} className="text-center font-medium text-[#A9B7C3] underline">
+            {lang === "en" ? "Back to the exercise" : "एक्सरसाइज़ पर वापस"}
+          </Link>
+        </div>
+      </main>
+    );
+  }
   if (phase === "done") {
     const s = snap;
     const best = result ? Object.values(result.best)[0] : undefined;
@@ -277,13 +304,13 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
           <p className="text-xs text-[#A9B7C3]">
             {lang === "en"
               ? "Practice only: nothing was saved. The camera counts and gives tips; it doesn't confirm technique is correct."
-              : "सिर्फ़ अभ्यास: कुछ सेव नहीं हुआ। कैमरा गिनती करता है और सुझाव देता है; यह तकनीक सही होने की पुष्टि नहीं करता।"}
+              : "सिर्फ़ प्रैक्टिस: कुछ सेव नहीं हुआ। कैमरा गिनती करता है और सुझाव देता है; यह तकनीक सही होने की पुष्टि नहीं करता।"}
           </p>
           <button type="button" onClick={begin} className="btn-primary">
             {lang === "en" ? "Try again" : "फिर से कीजिए"}
           </button>
-          <Link href={`/library/${def.id}`} className="text-center font-medium text-[#A9B7C3] underline">
-            {lang === "en" ? "Back to the exercise" : "व्यायाम पर वापस"}
+          <Link href={home} className="text-center font-medium text-[#A9B7C3] underline">
+            {lang === "en" ? "Back to the exercise" : "एक्सरसाइज़ पर वापस"}
           </Link>
         </div>
       </main>
@@ -312,6 +339,11 @@ function TryIt({ def }: { def: ExerciseDefinition }) {
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
           <div className="min-w-0">
             <p className="truncate text-sm text-white/80">{def.name[lang]}</p>
+            {patient && (
+              <p className="mt-1 inline-block rounded-full border-2 border-dashed border-white/70 bg-white/20 px-3 py-0.5 text-sm font-semibold">
+                {lang === "en" ? "Practice · not counted" : "प्रैक्टिस · गिनती नहीं होगी"}
+              </p>
+            )}
             <p aria-live="polite" className={`mt-1 inline-block rounded-full px-3 py-1 text-sm font-semibold ${status.tone}`}>
               {status.text}
             </p>
@@ -394,17 +426,17 @@ function statusLine(
     case "not-visible": {
       const parts = bodyPartNames(s.missing, lang);
       return {
-        text: parts ? (lang === "en" ? `Can't see your ${parts}: step back` : `${parts} नहीं दिख रहे: पीछे जाइए`) : lang === "en" ? "Step back a little" : "थोड़ा पीछे जाइए",
+        text: parts ? (lang === "en" ? `Can't see your ${parts}: step back` : parts === "सिर" ? "सिर नहीं दिख रहा: पीछे जाइए" : `${parts} नहीं दिख रहे: पीछे जाइए`) : lang === "en" ? "Step back a little" : "थोड़ा पीछे जाइए",
         tone: warn,
       };
     }
     case "wrong-view":
       return {
-        text: def.view === "side" ? (lang === "en" ? "Turn side-on" : "बगल से होइए") : lang === "en" ? "Face the camera" : "कैमरे की ओर मुँह कीजिए",
+        text: def.view === "side" ? (lang === "en" ? "Turn side-on" : "साइड से खड़े होइए") : lang === "en" ? "Face the camera" : "कैमरे की तरफ़ मुँह कीजिए",
         tone: warn,
       };
     case "calibrating":
-      return { text: `${lang === "en" ? "Hold still" : "स्थिर रहिए"} ${Math.round(s.calibrationProgress * 100)}%`, tone: neutral };
+      return { text: `${lang === "en" ? "Hold still" : "हिलिए मत"} ${Math.round(s.calibrationProgress * 100)}%`, tone: neutral };
     case "holding":
       return { text: lang === "en" ? "Holding" : "रोके रखिए", tone: ok };
     case "active":

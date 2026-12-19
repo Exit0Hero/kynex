@@ -21,7 +21,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { NIco, type NIcoName } from "../../components/next/NIco.tsx";
 import { ExtremePainSheet, PhysioSheet, Sheet } from "../PatientHome.tsx";
-import { greetOn, largeText, setGreet, setLargeText } from "../../lib/prefs.ts";
+import { greetOn, largeText, setGreet, setLargeText, setWake, wakeOn, replayIntro } from "../../lib/prefs.ts";
 import { saveSoundSettings, soundSettings } from "../../lib/sounds.ts";
 import { Avatar, Ico, Ring, type IconName } from "../../components/icons.tsx";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
@@ -29,10 +29,13 @@ import { EngineSwitch } from "../../components/EngineSwitch.tsx";
 import { SectionTitle, Shell, SignOutButton } from "../../components/Shell.tsx";
 import { Badge, Loading } from "../../components/ui.tsx";
 import { ok } from "../../lib/api.ts";
+import { getVideoExercise } from "@kynex/motion";
 import { dateTimeText } from "../../lib/format.ts";
+import { goalLabel } from "../../lib/goals.ts";
+import { CallSheet } from "../../components/next/CallSheet.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { biometricOn, hasPin } from "../../lib/pin.ts";
-import { bodyArt, doneSessions, goalStages, painSeries, streakDays } from "../../lib/progress.ts";
+import { bodyArt, doneSessions, goalStages, painSeries, STAGE_HI, streakDays } from "../../lib/progress.ts";
 import { SymptomForm } from "./SessionPlayer.tsx";
 
 function useSessions(): SessionRow[] | undefined {
@@ -48,9 +51,9 @@ function useGoal(): { choice?: string; text?: string } | undefined {
   return typeof v === "object" && v !== null ? (v as { choice?: string; text?: string }) : {};
 }
 
-function goalText(goal?: { choice?: string; text?: string }) {
+function goalText(goal: { choice?: string; text?: string } | undefined, lang: "en" | "hi") {
   if (!goal) return undefined;
-  return goal.text?.trim() || (goal.choice && goal.choice !== "Write my own" ? goal.choice : undefined);
+  return goal.text?.trim() || (goal.choice && goal.choice !== "Write my own" ? goalLabel(goal.choice, lang) : undefined);
 }
 
 function Tile({ icon, tone = "orange", size = 52 }: { icon: IconName; tone?: "orange" | "blue" | "green" | "red"; size?: number }) {
@@ -114,7 +117,7 @@ export function ProgressPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const sessions = useSessions();
-  const goal = goalText(useGoal());
+  const goal = goalText(useGoal(), lang);
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const plan = ok(todayQ)?.plan;
   const done = sessions ? doneSessions(sessions) : [];
@@ -250,7 +253,7 @@ export function AchievementsPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const sessions = useSessions();
-  const goal = goalText(useGoal());
+  const goal = goalText(useGoal(), lang);
   const done = sessions ? doneSessions(sessions).length : 0;
   const streak = sessions ? streakDays(sessions) : 0;
   const badges: { icon: IconName; label: string; got: boolean }[] = [
@@ -292,7 +295,7 @@ export function LifeGoalPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const sessions = useSessions();
-  const goal = goalText(useGoal());
+  const goal = goalText(useGoal(), lang);
   const stages = sessions ? goalStages(sessions) : goalStages([]);
   const reached = stages.filter((s) => s.done).length;
   return (
@@ -335,7 +338,7 @@ export function LifeGoalPage({ me }: { me: Me }) {
             <span className={`grid size-[26px] place-items-center rounded-full border-2 ${s.done ? "border-accent-500 bg-accent-500 text-ink" : "border-[#C9C3B5]"}`}>
               {s.done && <Ico name="check" size={14} stroke={3} />}
             </span>
-            <span className="flex-1 text-sm font-semibold">{s.label === "Your goal" && goal ? goal : s.label}</span>
+            <span className="flex-1 text-sm font-semibold">{s.label === "Your goal" && goal ? goal : en ? s.label : (STAGE_HI[s.label] ?? s.label)}</span>
             <span className="text-xs text-ink-faint">{s.done ? (en ? "Done" : "पूरा") : ""}</span>
           </Row>
         ))}
@@ -349,10 +352,10 @@ export function LifeGoalPage({ me }: { me: Me }) {
 export function CarePage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
-  const [, navigate] = useLocation();
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const today = ok(todayQ);
-  const [sheet, setSheet] = useState<null | "physio" | "sos">(null);
+  const [, navigate] = useLocation();
+  const [sheet, setSheet] = useState<null | "physio" | "sos" | "call">(null);
   const [symptom, setSymptom] = useState(false);
   const physio = today?.plan?.updatedByName;
   const next = today?.nextAppointment;
@@ -368,17 +371,21 @@ export function CarePage({ me }: { me: Me }) {
               </span>
               <div className="min-w-0">
                 <b className="block truncate text-[18px] font-semibold">{physio ?? (en ? "Your physio" : "आपके फ़िज़ियो")}</b>
-                <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang)}` : me.clinic.name}</p>
+                <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang, true)}` : me.clinic.name}</p>
               </div>
             </div>
-            <div className="nx-two">
-              <button type="button" className="nx-pb !min-h-[50px] !text-[15.5px]" onClick={() => navigate("/care/chat")}>
+            <div className="nx-two" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+              <button type="button" className="nx-pb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => navigate("/care/chat")}>
                 <NIco name="chat" />
                 {en ? "Message" : "संदेश"}
               </button>
-              <button type="button" className="nx-sb !min-h-[50px]" onClick={() => setSheet("physio")}>
+              <button type="button" className="nx-sb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => setSheet("physio")}>
                 <NIco name="cal" />
                 {en ? "Book" : "बुक करें"}
+              </button>
+              <button type="button" className="nx-sb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => setSheet("call")}>
+                <NIco name="phone" />
+                {en ? "Call" : "कॉल"}
               </button>
             </div>
           </section>
@@ -416,6 +423,7 @@ export function CarePage({ me }: { me: Me }) {
         </div>
       </div>
       {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
+      {sheet === "call" && <CallSheet en={en} clinic={me.clinic.name} onClose={() => setSheet(null)} onMessage={() => navigate("/care/chat")} />}
       {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
     </Shell>
   );
@@ -453,47 +461,7 @@ export function ChatPage({ me }: { me: Me }) {
   );
 }
 
-/* ---------------- Kin (next look, version 3.2) ---------------- */
-
-/** The drawn layout with nothing made up: no one can be added yet, so both lists say so. */
-export function KinPage({ me }: { me: Me }) {
-  const [lang] = useLang();
-  const en = lang === "en";
-  const [adding, setAdding] = useState(false);
-  return (
-    <Shell me={me} title={en ? "Kin" : "परिवार"}>
-      <p className="nx-sub -mt-2">{en ? "Your family, with you in your recovery" : "आपकी रिकवरी में आपका परिवार साथ"}</p>
-      <div className="nx-cols">
-        <div>
-          <p className="nx-lbl !mt-1">{en ? "From your family" : "आपके परिवार से"}</p>
-          <section className="card nx-list">
-            <NRow icon="heart" title={en ? "Nothing yet" : "अभी कुछ नहीं"} note={en ? "Cheers and video messages from your family will show here." : "परिवार की शाबाशी और वीडियो संदेश यहाँ दिखेंगे।"} />
-          </section>
-        </div>
-        <div>
-          <p className="nx-lbl !mt-1">{en ? "Your family" : "आपका परिवार"}</p>
-          <section className="card nx-list">
-            <NRow icon="users" title={en ? "No one added yet" : "अभी कोई नहीं जोड़ा"} note={en ? "You choose what each person can see." : "हर व्यक्ति क्या देख सके, आप चुनते हैं।"} />
-          </section>
-          <button type="button" className="nx-sb mt-3" onClick={() => setAdding(true)}>
-            <NIco name="plus" />
-            {en ? "Add a family member" : "परिवार के सदस्य को जोड़ें"}
-          </button>
-          <p className="nx-sub mx-1 mt-3 !text-[13px]">{en ? "Your family sees only what you allow. You can remove someone at any time." : "परिवार वही देखता है जो आप अनुमति दें। आप कभी भी हटा सकते हैं।"}</p>
-        </div>
-      </div>
-      {adding && (
-        <Sheet onClose={() => setAdding(false)} label={en ? "Add a family member" : "परिवार के सदस्य को जोड़ें"}>
-          <h3>{en ? "Adding family is not open yet" : "परिवार जोड़ना अभी शुरू नहीं हुआ"}</h3>
-          <p className="nx-sub mt-1.5">{en ? "It comes in a later update. Nothing about you is shared with anyone until you add them." : "यह आगे के अपडेट में आएगा। जब तक आप किसी को न जोड़ें, आपकी कोई जानकारी साझा नहीं होती।"}</p>
-          <button type="button" className="nx-pb mt-4" onClick={() => setAdding(false)}>
-            {en ? "Close" : "बंद करें"}
-          </button>
-        </Sheet>
-      )}
-    </Shell>
-  );
-}
+/* Kin (the patient's family pages) lives in KinPages.tsx. */
 
 /* ---------------- Learn (P23) ---------------- */
 
@@ -526,6 +494,7 @@ export function LearnPage({ me }: { me: Me }) {
         <span className="block text-[15px] font-semibold">{e.name[lang]}</span>
         <span className="line-clamp-1 block text-xs text-ink-soft">{e.summary[lang]}</span>
       </span>
+      {!getVideoExercise(e.slug) && <span className="shrink-0 rounded-full bg-accent-50 px-2.5 py-1 text-[11.5px] font-bold text-accent-600">{en ? "Try it" : "आज़माइए"}</span>}
       <Ico name="chev" size={18} className="text-ink-faint" />
     </Row>
   );
@@ -586,6 +555,7 @@ export function AccountPage({ me }: { me: Me }) {
   const line = [me.mobile, age !== undefined ? `${age} ${en ? "years" : "वर्ष"}` : undefined, me.city].filter(Boolean).join(" · ");
   const [large, setLarge] = useState(largeText);
   const [greet, setGreetState] = useState(greetOn);
+  const [wake, setWakeState] = useState(wakeOn);
   const [sounds, setSounds] = useState(() => soundSettings().on);
   const toggle = (title: string, note: string, on: boolean, change: (v: boolean) => void) => (
     <button type="button" role="switch" aria-checked={on} className="nx-row" onClick={() => change(!on)}>
@@ -629,10 +599,19 @@ export function AccountPage({ me }: { me: Me }) {
           </div>
           <p className="nx-lbl">{en ? "Voice and sounds" : "आवाज़"}</p>
           <section className="card nx-list">
-            {toggle(en ? "Kynex AI greets me" : "Kynex AI मेरा स्वागत करे", en ? "When I open the app" : "जब मैं ऐप खोलूँ", greet, (v) => {
+            {toggle(en ? "Kynex greets me" : "Kynex मेरा स्वागत करे", en ? "When I open the app" : "जब मैं ऐप खोलूँ", greet, (v) => {
               setGreet(v);
               setGreetState(v);
             })}
+            {toggle(
+              en ? "Wake me by saying “Hey Kynex”" : "“Hey Kynex” कहकर बुलाएँ",
+              en ? "Kynex listens for its name while the app is open. Nothing is recorded or sent until it hears it." : "ऐप खुला होने पर Kynex अपना नाम सुनता रहता है। नाम सुनने से पहले कुछ रिकॉर्ड या भेजा नहीं जाता।",
+              wake,
+              (v) => {
+                setWake(v);
+                setWakeState(v);
+              },
+            )}
             {toggle(en ? "Session sounds" : "सेशन की आवाज़ें", en ? "Counting and cues" : "गिनती और संकेत", sounds, (v) => {
               saveSoundSettings({ ...soundSettings(), on: v });
               setSounds(v);
@@ -651,7 +630,6 @@ export function AccountPage({ me }: { me: Me }) {
           <p className="nx-lbl">{en ? "More" : "और"}</p>
           <section className="card nx-list">
             <NRow icon="heart" href="/account/band" title={en ? "Your band" : "आपका बैंड"} note={en ? "Sleep, steps and heart rate" : "नींद, कदम और धड़कन"} />
-            <NRow icon="mic" href="/talk" title={en ? "Talk to Kynex (trial)" : "काइनेक्स से बात करें (ट्रायल)"} note={en ? "Answer questions by speaking" : "बोलकर सवालों के जवाब दें"} />
           </section>
         </div>
       </div>

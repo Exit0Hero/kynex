@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { markTalking } from "../../lib/media.ts";
 import { isSpeaking } from "../../lib/voice.ts";
+import { videoSrc } from "../../lib/exercise-videos.ts";
 import { KynexAI } from "./KynexAI.tsx";
 import { NIco } from "./NIco.tsx";
+import { SideBlur } from "./SideBlur.tsx";
 
 type Lang = "en" | "hi";
 
@@ -33,7 +35,7 @@ interface Props {
 }
 
 /**
- * An exercise shown by video, on the approved exercise screen: the patient's own camera fills it and the
+ * An exercise shown by video, on the approved exercise screen: the patient's own camera is shown whole on it and the
  * exercise video sits small in the corner. Tapping the small picture swaps the two, as on a video call.
  * Nothing is watched or recorded: these exercises are counted by tapping the green circle.
  */
@@ -137,13 +139,15 @@ export function VideoStage(p: Props) {
       <div className="relative size-full overflow-hidden">
         {/* Both pictures stay where they are in the page; only their size changes, so neither restarts on a swap. */}
         <div className={cam !== "on" ? "hidden" : big ? `${small} cam` : "nx-full"}>
-          <video ref={camera} className={`size-full object-cover ${p.facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label={en ? "Your camera" : "आपका कैमरा"} />
+          {/* Big: the whole camera picture, never zoomed, with a soft copy around it. Small: it fills its window. */}
+          {!big && <SideBlur video={camera} mirror={p.facing === "user"} />}
+          <video ref={camera} className={`relative size-full ${big ? "object-cover" : "object-contain"} ${p.facing === "user" ? "-scale-x-100" : ""}`} playsInline muted aria-label={en ? "Your camera" : "आपका कैमरा"} />
         </div>
         <div className={big ? "nx-full" : `${small} vid`}>
           {big && <img src={`/art/ex/${p.exerciseId}.jpg`} alt="" aria-hidden className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-2xl" />}
           <video
             ref={video}
-            src={`/exercise-videos/${p.exerciseId}.mp4`}
+            src={videoSrc(p.exerciseId, p.lang)}
             poster={`/art/ex/${p.exerciseId}.jpg`}
             className={`relative size-full ${big ? "object-contain" : "object-cover"}`}
             playsInline
@@ -163,7 +167,7 @@ export function VideoStage(p: Props) {
               setVideoBig((v) => !v);
               void video.current?.play().catch(() => {});
             }}
-            aria-label={big ? (en ? "Show my camera large" : "मेरा कैमरा बड़ा करें") : en ? "Watch the exercise large" : "व्यायाम बड़ा देखें"}
+            aria-label={big ? (en ? "Show my camera large" : "मेरा कैमरा बड़ा करें") : en ? "Watch the exercise large" : "एक्सरसाइज़ बड़ी करके देखें"}
           >
             <span aria-hidden>⤢</span>
           </button>

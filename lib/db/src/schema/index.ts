@@ -18,3 +18,4 @@ export * from "./sessions.ts";
 export * from "./bookings.ts";
 export * from "./invite-codes.ts";
 export * from "./ai.ts";
+export * from "./family.ts";

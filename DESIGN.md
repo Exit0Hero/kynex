@@ -65,21 +65,34 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 - **Computer:** the same four in a glass side rail, with Account at the foot. Content up to 980 px wide, two columns.
 - **Home holds only:** the recovery plan week, today's session as one picture card, Talk to your physio, Report extreme pain, and the pain level.
 
-## Kynex AI
+## Kynex
 
-- One fixed button, bottom right. Its listening, waiting and speaking animation runs **only there**; no second animated mark anywhere.
-- What is said appears in a dark bubble that drops from the top and pulls down to show the conversation. On the camera screen, a short line above the button instead.
+- One fixed button, bottom right. **Completely still when it is not in use** (D-097). In use, each state has its own movement and colour: listening (green ring spreading), hearing you (grows with the patient's voice), understanding (a light running round it), speaking (orange glow, dots rippling), and a small word above it says the same. This runs **only there**; no second animated mark anywhere.
+- What is said appears in a dark bubble that drops from the top. While they talk it is at most two lines, so the question under it stays in view; it pulls down to show the conversation.
+- On Home it asks "How are you feeling today?" **aloud**. The page already greets the patient, so the greeting is never written a second time in a silent box.
+- On the camera screen, a short line above the button instead.
 - The microphone stays on until the patient closes it.
-- Send, book, cancel, sign out and family access by voice need a yes.
+- Send (a note to the physio too), book, cancel, sign out and family access by voice need a yes.
 - Not on sign-up pages where there is nothing to say, and not while lining up the phone.
 - **Fola is the only voice** (D-074). A line without a Fola clip stays silent, with its words on screen.
 
-## The exercise screen
+## Sign-up questions
 
-- The camera fills the screen.
-- **One bar on top** (stop, checks, sound). Nothing in the middle of the screen.
-- **Lining up:** thick foggy edge glow, red until Place, Height and Level are right, then green, with a sound. The bar stays.
-- **Counting:** the count in a circle under the bar, any correction under the count. The edge glow pulses on all four sides together, like a heartbeat. **No running light round the edge.**
+- The first two screens are **About you**: "To begin, are you…" (Male, Female, Prefer not to say), then **age, height and weight** together on sliding scales. "The QI Spine way" follows them.
+- Gender and age are asked there, not on the profile step (clinic patients still check them on the profile step).
+
+## Before the camera
+
+- One screen: pain, the four small things, the exercises, Start.
+- The four small things (good light, wipe the lens, phone on the floor, face the phone) **light up one after another**, each with one line saying what to do.
+
+## The exercise screen (12 Dec 2026)
+
+- **The whole camera picture**, never zoomed or trimmed, with a soft blurred copy of it around it.
+- **One bar on top** (stop, the phone level, sound). The level is a bubble with words saying which way to move the phone; on a device with no motion sensor it says whether the person is in view. Nothing in the middle of the screen.
+- **Lining up:** thick foggy edge glow, amber until the person and phone are right, then green. The bar turns green when the phone is level.
+- **Nothing drawn on the body** (no tracking lines or dots). When something goes wrong, **only that part turns reddish**, with a small card (picture, what is wrong, what to do). Counting carries on; no full-screen replay.
+- **Counting:** the count in a circle under the bar. The edge glow pulses on all four sides together, like a heartbeat. **No running light round the edge.**
 - **Rest:** a bar along the bottom counting down the time the physio set.
 - **Video exercises** (tap counting): camera large, exercise video small; tapping swaps them. No lining-up step (D-092).
 - After each exercise: "Exercise complete", reps counted, reps with correct form, streak, how it felt as plain words, what is next.
@@ -90,6 +103,10 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 - No mention of payment anywhere.
 - Pain is "No pain / Moderate / Extreme".
 - Emergencies: "call 112".
+
+## Screens that must stay
+
+Every approved screen is listed in [artifacts/web/src/approved-screens.ts](artifacts/web/src/approved-screens.ts), with what is drawn but not built yet. `pnpm check` fails when one disappears. Removing or replacing a screen needs the project head's yes first.
 
 ## Not yet in this design
 

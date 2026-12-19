@@ -56,6 +56,21 @@ export async function getVideo(id: string): Promise<StoredVideo | null> {
   }
 }
 
+/** Deletes every exercise video kept on this phone (restarting the assessment wipes everything). */
+export async function clearVideos(): Promise<void> {
+  try {
+    const db = await open();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    /* no videos on this phone */
+  }
+}
+
 /** Records locally while an exercise runs. Never block treatment completion on a
  * failed recorder, and bound optional video memory independently of movement tracking. */
 const MAX_VIDEO_BYTES = 128 * 1024 * 1024;

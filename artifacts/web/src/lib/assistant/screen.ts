@@ -1,7 +1,7 @@
 /**
- * What Kynex AI can see and touch: the page the patient is looking at.
+ * What Kynex can see and touch: the page the patient is looking at.
  *
- * Voice does what a finger does. Kynex AI reads the visible words, the buttons and the sliders, and presses
+ * Voice does what a finger does. Kynex reads the visible words, the buttons and the sliders, and presses
  * them for the patient. So every screen works by voice without being wired one by one, and nothing can be
  * done by voice that the screen itself does not offer.
  *
@@ -81,7 +81,74 @@ export function look(): Look {
   };
 }
 
-export type TapResult = { done: true; pressed: string } | { needs_yes: true; label: string; run: () => void } | { done: false; error: string };
+/** A change to what one family member can see or do (family pages, D-104). By voice it always needs a spoken yes (D-117). */
+export interface KinChange {
+  kind: "access" | "permission" | "allow";
+  /** The person's name as the page shows it ("" if the page does not say). */
+  name: string;
+  /** What the press would do: true gives or allows, false stops. */
+  on: boolean;
+  what?: "progress" | "reports" | "messages";
+}
+
+export type TapResult = { done: true; pressed: string } | { needs_yes: true; label: string; run: () => void; kin?: KinChange } | { done: false; error: string };
+
+/** The buttons on the family pages that give, allow or stop a person's access. Works on the English and Hindi words. */
+export function kinButtonKind(label: string): "give" | "stop" | "allow" | null {
+  if (/^(save and give access|give access|पहुँच दें|सेव करें और पहुँच दें)$/i.test(label)) return "give";
+  if (/^(stop access|पहुँच रोकें)$/i.test(label)) return "stop";
+  if (/^(allow|इजाज़त दें)$/i.test(label)) return "allow";
+  return null;
+}
+
+const permissionOf = (label: string): KinChange["what"] =>
+  /progress|प्रगति/i.test(label) ? "progress" : /report|रिपोर्ट/i.test(label) ? "reports" : /message|संदेश/i.test(label) ? "messages" : undefined;
+
+/** What a press on the family pages would change, or null if it is not a family change. */
+function kinChangeOf(el: HTMLElement, label: string): KinChange | null {
+  if (!location.pathname.startsWith("/kin")) return null;
+  const heading = words([...document.querySelectorAll("h1")].find(visible)?.textContent ?? "");
+  const isSwitch = el.getAttribute("role") === "switch" || el.hasAttribute("aria-pressed");
+  if (isSwitch) {
+    const on = el.getAttribute("aria-checked") !== "true" && el.getAttribute("aria-pressed") !== "true";
+    const first = document.querySelector("[role='switch']") === el;
+    return first ? { kind: "access", name: heading, on } : { kind: "permission", name: heading, on, what: permissionOf(label) };
+  }
+  const kind = kinButtonKind(label);
+  if (!kind) return null;
+  if (kind === "allow") {
+    // A request card on the Kin page: "Arjun would like to see your progress".
+    const line = words(el.closest("section")?.querySelector("b")?.textContent ?? "");
+    const name = line.split(/ would like| आपकी /)[0]?.trim() ?? "";
+    return { kind: "allow", name: name === line ? "" : name, on: true };
+  }
+  return { kind: "access", name: heading, on: kind === "give" };
+}
+
+/** The question read back to the patient before a family change, in their language. */
+export function kinQuestion(k: KinChange, en: boolean): string {
+  const n = k.name || (en ? "this person" : "इस व्यक्ति");
+  if (en) {
+    if (k.kind === "access") return k.on ? `Shall I give ${n} access to your recovery?` : `Shall I stop ${n} seeing your recovery?`;
+    if (k.kind === "allow" || k.what === "progress") return k.on ? `Shall I let ${n} see your progress?` : `Shall I stop ${n} seeing your progress?`;
+    if (k.what === "reports") return k.on ? `Shall I let ${n} see your session reports?` : `Shall I stop ${n} seeing your session reports?`;
+    if (k.what === "messages") return k.on ? `Shall I let ${n} send you messages?` : `Shall I stop ${n} sending you messages?`;
+    return `Shall I change what ${n} can do?`;
+  }
+  if (k.kind === "access") return k.on ? `क्या मैं ${n} को आपकी रिकवरी देखने की पहुँच दे दूँ?` : `क्या मैं ${n} की पहुँच बंद कर दूँ?`;
+  const stop = "से रोक दूँ";
+  const who = `क्या मैं ${n} को`;
+  if (k.kind === "allow" || k.what === "progress") return k.on ? `${who} आपकी प्रगति देखने दूँ?` : `${who} आपकी प्रगति देखने ${stop}?`;
+  if (k.what === "reports") return k.on ? `${who} आपकी सेशन रिपोर्ट देखने दूँ?` : `${who} आपकी सेशन रिपोर्ट देखने ${stop}?`;
+  if (k.what === "messages") return k.on ? `${who} आपको संदेश भेजने दूँ?` : `${who} आपको संदेश भेजने ${stop}?`;
+  return `क्या मैं ${n} के अधिकार बदल दूँ?`;
+}
+
+/** True while the "their mobile number" sheet of the family pages is open: giving access needs the number first, typed by touch. */
+export function kinNumberSheetOpen(): boolean {
+  const el = document.getElementById("kin-mobile");
+  return !!el && visible(el);
+}
 
 /** Presses the button or link whose words match best. Exact words first, then "starts with", then "contains". */
 export function tap(label: string): TapResult {
@@ -98,9 +165,11 @@ export function tap(label: string): TapResult {
     found.el.scrollIntoView({ block: "center" });
     found.el.click();
   };
-  // A change to what family can see, asked for by voice, is always confirmed (approved voice screens, 11 Dec 2026).
-  const familySwitch = location.pathname.startsWith("/kin") && (found.el.getAttribute("role") === "switch" || found.el.hasAttribute("aria-pressed"));
-  if (familySwitch || NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
+  // A change to what family can see or do, asked for by voice, is always confirmed: the switches, and also the buttons
+  // that give, allow or stop access (approved voice screens, 11 Dec 2026; the head's D-117, 17 Dec 2026).
+  const kin = kinChangeOf(found.el, found.label);
+  if (kin) return { needs_yes: true, label: found.label, run: press, kin };
+  if (NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
   press();
   return { done: true, pressed: found.label };
 }

@@ -41,14 +41,27 @@ export interface SafetyResult {
 }
 
 const MAX_TEXT = 80;
+/** The youngest age we let sign up (also checked on the profile). */
+export const MIN_AGE = 18;
 const MAX_GOAL_TEXT = 100;
+
+/** The sign-up answers that "Show only if" conditions read, when the account itself doesn't hold them. */
+function personOf(profile: Profile, answers: Answers, today: Date) {
+  const said = profile.gender ?? (answers["1.2"] === "Female" ? "female" : answers["1.2"] === "Male" ? "male" : null);
+  const age = profile.dateOfBirth ? ageOn(profile.dateOfBirth, today) : typeof answers["1.3"] === "number" ? answers["1.3"] : undefined;
+  return { female: said === "female", age };
+}
 
 /** Whether a question is shown to this person given their profile and earlier answers. */
 export function isVisible(q: Question, profile: Profile, answers: Answers, today: Date): boolean {
   if (!q.active) return false;
+  // Fork: sign-up already records gender and date of birth on the account, so "About you" 1.2 and 1.3
+  // are asked only when the account does not hold them (upstream asks them instead of the profile).
+  if (q.questionId === "1.2" && profile.gender) return false;
+  if (q.questionId === "1.3" && profile.dateOfBirth) return false;
   const cond = q.showOnlyIf;
   if (cond === "") return true;
-  const female = profile.gender === "female";
+  const { female, age } = personOf(profile, answers, today);
   if (cond === "Main area is back or neck") {
     // 2.2 is "Which one bothers you the most?"; its answer is the area name from the body map.
     const area = answers["2.2"];
@@ -58,9 +71,19 @@ export function isVisible(q: Question, profile: Profile, answers: Answers, today
     const area = answers["2.2"];
     return female && typeof area === "string" && /back|spine|hip|pelvi/i.test(area);
   }
-  const age = profile.dateOfBirth ? ageOn(profile.dateOfBirth, today) : undefined;
   if (cond === "Gender = Female and age 16-50") return female && age !== undefined && age >= 16 && age <= 50;
   if (cond === "Gender = Female and age over 45") return female && age !== undefined && age > 45;
+  if (cond === "Gender = Female") return female;
+  if (cond === "Gender = Female and has children") {
+    // "Do you have any children?" is 5.21; anything but "No children" means yes.
+    const kids = answers["5.21"];
+    return female && kids !== undefined && kids !== null && kids !== "No children";
+  }
+  if (cond === "Worst pain is 7 or more") {
+    // 2.6 is "At its worst, how much does it hurt?" (0 to 10).
+    const worst = answers["2.6"];
+    return typeof worst === "number" && worst >= 7;
+  }
   return false; // unknown conditions are refused on import, so this is only a guard
 }
 
@@ -97,6 +120,12 @@ export function checkAnswer(q: Question, value: unknown): { ok: true; value: unk
     case "Slider 0-10": {
       const n = typeof value === "number" && Number.isInteger(value) ? value : NaN;
       return inRange(n, q.minValue, q.maxValue) ? { ok: true, value: n } : { ok: false, message: `Choose a number from ${q.minValue} to ${q.maxValue}.` };
+    }
+
+    case "Number: age": {
+      const n = typeof value === "number" && Number.isInteger(value) ? value : NaN;
+      if (!inRange(n, q.minValue, q.maxValue)) return { ok: false, message: `Enter a number from ${q.minValue} to ${q.maxValue}.` };
+      return n >= MIN_AGE ? { ok: true, value: n } : { ok: false, message: `Kynex is for people aged ${MIN_AGE} and over.` };
     }
 
     case "Number: height":

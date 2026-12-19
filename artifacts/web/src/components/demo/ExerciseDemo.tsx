@@ -112,8 +112,8 @@ export function ExerciseDemo({
         {!compact && <span className={cx("pointer-events-none absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold", dark ? "bg-black/40 text-white" : "bg-white/90 text-ink ring-1 ring-line")}>
           {viewIdx === 0
             ? clip.view === "front"
-              ? tx("Phone's view · face the camera", "फ़ोन का दृश्य · कैमरे की ओर मुँह")
-              : tx("Phone's view · side-on to the camera", "फ़ोन का दृश्य · कैमरे की ओर बगल")
+              ? tx("Phone's view · face the camera", "फ़ोन का दृश्य · कैमरे की तरफ़ मुँह")
+              : tx("Phone's view · side-on to the camera", "फ़ोन का दृश्य · कैमरे की तरफ़ बगल")
             : tx("Turned view", "घुमाया हुआ दृश्य")}
         </span>}
       </div>

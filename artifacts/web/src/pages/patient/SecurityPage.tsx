@@ -42,7 +42,7 @@ export function SecurityPage({ me }: { me: Me }) {
   if (settingPin) {
     return (
       <PinSetup
-        onSaved={() => (markPinDecided(), setSettingPin(false), setMessage(en ? "PIN saved." : "पिन सहेजा गया।"))}
+        onSaved={() => (markPinDecided(), setSettingPin(false), setMessage(en ? "PIN saved." : "पिन सेव हो गया।"))}
         onCancel={() => setSettingPin(false)}
       />
     );
@@ -92,7 +92,7 @@ export function SecurityPage({ me }: { me: Me }) {
               {bioAvailable === false
                 ? en
                   ? "This device doesn't have fingerprint or face unlock"
-                  : "इस डिवाइस पर उपलब्ध नहीं"
+                  : "इस डिवाइस पर मौजूद नहीं"
                 : !pinOn
                   ? en
                     ? "Turn the PIN on first"

@@ -20,7 +20,7 @@ export function SettingsPage({ me }: { me: Me }) {
         <p className="mt-1 text-sm text-ink-soft">
           {en
             ? "Each sound means one thing during an exercise. Tap ▶ to hear a tone and choose the one you like. Your choices are kept on this phone."
-            : "व्यायाम के दौरान हर आवाज़ का एक मतलब है। ▶ दबाकर सुनिए और अपनी पसंद चुनिए। आपकी पसंद इसी फ़ोन पर रहती है।"}
+            : "एक्सरसाइज़ के दौरान हर आवाज़ का एक मतलब है। ▶ दबाकर सुनिए और अपनी पसंद चुनिए। आपकी पसंद इसी फ़ोन पर रहती है।"}
         </p>
         <label className="mt-3 flex items-center gap-2 font-medium">
           <input type="checkbox" className="size-5" checked={s.on} onChange={(e) => update({ ...s, on: e.target.checked })} />

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { soundSettings } from "../../lib/sounds.ts";
-import { VoiceMark } from "../VoiceMark.tsx";
+import { VoiceMark, type VoiceMood } from "../VoiceMark.tsx";
 import { useAssistant } from "./Assistant.tsx";
 import { NIco } from "./NIco.tsx";
 
@@ -13,6 +13,10 @@ export interface KynexPrompt {
   key: string;
   text: string;
   choices: { label: string; href?: string }[];
+  /** Said aloud when the phone allows it; nothing is written twice on the page. */
+  aloud?: string;
+  /** Without a voice this greeting would only repeat the page, so it is not shown as a silent box. */
+  voiceOnly?: boolean;
 }
 
 let ctx: AudioContext | null = null;
@@ -57,14 +61,14 @@ function markSeen(key: string): void {
 const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
   { en: ["Move around", ["Open my progress", "Show my family"]], hi: ["कहीं भी जाएँ", ["मेरी प्रगति दिखाओ", "मेरा परिवार दिखाओ"]] },
   { en: ["Today", ["Start today's session", "My pain is four"]], hi: ["आज", ["आज का सेशन शुरू करो", "मेरा दर्द चार है"]] },
-  { en: ["During exercise", ["Pause", "Skip the rest", "Stop"]], hi: ["व्यायाम के समय", ["रुको", "आराम छोड़ो", "बंद करो"]] },
+  { en: ["During exercise", ["Pause", "Skip the rest", "Stop"]], hi: ["एक्सरसाइज़ के समय", ["रुको", "आराम छोड़ो", "बंद करो"]] },
   { en: ["Your physio", ["Book a visit", "I have extreme pain"]], hi: ["आपके फ़िज़ियो", ["विज़िट बुक करो", "बहुत तेज़ दर्द है"]] },
   { en: ["Reading", ["Read this page to me"]], hi: ["पढ़कर सुनाएँ", ["यह पेज पढ़कर सुनाओ"]] },
   { en: ["Microphone", ["Stop listening"]], hi: ["माइक", ["सुनना बंद करो"]] },
 ];
 
 /**
- * Kynex AI: one fixed button, bottom right. Tapping it gives a short sound, turns the microphone on and
+ * Kynex: one fixed button, bottom right. Tapping it gives a short sound, turns the microphone on and
  * drops a dark bubble from the top that shows what is said. After an answer the bubble goes and the button
  * keeps listening until it is tapped again, "X" is pressed, or the patient says "stop listening".
  *
@@ -80,19 +84,39 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   const [expanded, setExpanded] = useState(false);
   const [note, setNote] = useState(false);
   const noted = useRef(false);
+  const [hint, setHint] = useState(false);
+  const orb = useRef<HTMLButtonElement>(null);
+  const [hearing, setHearing] = useState(false);
+  // From the moment the patient stops talking until it answers (or it was only a noise).
+  const [working, setWorking] = useState(false);
+  const [path] = useLocation();
+  // On a question page the bubble must not hide the question.
+  const asking = path === "/questionnaire" || path === "/session";
   const on = ai.state !== "off" && ai.state !== "nomic" && ai.state !== "offline" && ai.state !== "error";
 
   useEffect(() => {
     if (!prompt || compact || seenToday(prompt.key)) return;
     const key = prompt.key;
-    const show = setTimeout(() => {
-      markSeen(key);
-      setOpen("prompt");
-    }, 700);
-    const hide = setTimeout(() => setOpen((o) => (o === "prompt" ? null : o)), 15700);
+    let gone = false;
+    const later: ReturnType<typeof setTimeout>[] = [];
+    later.push(
+      setTimeout(() => {
+        markSeen(key);
+        void ai.greet(prompt.aloud ?? prompt.text).then((spoken) => {
+          if (gone || (spoken && prompt.voiceOnly)) return;
+          if (prompt.voiceOnly) {
+            setHint(true);
+            later.push(setTimeout(() => setHint(false), 8000));
+          } else {
+            setOpen("prompt");
+            later.push(setTimeout(() => setOpen((o) => (o === "prompt" ? null : o)), 15000));
+          }
+        });
+      }, 700),
+    );
     return () => {
-      clearTimeout(show);
-      clearTimeout(hide);
+      gone = true;
+      later.forEach(clearTimeout);
     };
   }, [prompt?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -100,9 +124,35 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   useEffect(() => {
     if (ai.heard || ai.said) {
       setTalk(true);
-      setOpen(null);
+      setHint(false);
+      setOpen((o) => (o === "prompt" ? o : null));
     }
   }, [ai.heard, ai.said]);
+
+  // The button moves with the real sound: the patient's voice while they talk, its own while it speaks.
+  useEffect(() => {
+    if (!on) return setHearing(false), setWorking(false);
+    let raf = 0;
+    let shown = 0;
+    let talking = 0;
+    let since = 0;
+    let was = false;
+    const draw = (now: number) => {
+      const { mic, voice } = ai.levels();
+      const level = Math.min(1, Math.max(mic, voice) * 2.6);
+      shown += (level - shown) * (level > shown ? 0.5 : 0.14);
+      orb.current?.style.setProperty("--lv", shown.toFixed(3));
+      if (mic > 0.05) talking = now;
+      const is = talking > 0 && now - talking < 500;
+      if (is && !was) since = now;
+      if (is !== was) setWorking(!is && now - since > 1100);
+      was = is;
+      setHearing(is);
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!talk || ai.state !== "listening" || ai.reading || expanded) return;
     const id = setTimeout(() => {
@@ -112,9 +162,9 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
         setNote(true);
         setTimeout(() => setNote(false), 7000);
       }
-    }, 5000);
+    }, asking ? 1800 : 4000);
     return () => clearTimeout(id);
-  }, [talk, ai.state, ai.said, ai.heard, ai.reading, expanded]);
+  }, [talk, asking, ai.state, ai.said, ai.heard, ai.reading, expanded]);
   useEffect(() => {
     if (ai.state === "off") {
       setTalk(false);
@@ -131,6 +181,13 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
     return () => block?.classList.remove("nx-reading");
   }, [ai.reading]);
 
+  useEffect(() => {
+    if (!working) return;
+    if (ai.state === "speaking") return setWorking(false);
+    const id = setTimeout(() => setWorking(false), 5000);
+    return () => clearTimeout(id);
+  }, [working, ai.state]);
+
   const close = () => {
     setOpen(null);
     setTalk(false);
@@ -141,7 +198,8 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
     tapSound();
     if (on) return close();
     if (!ai.available) return setOpen((o) => (o ? null : "menu"));
-    setOpen("menu");
+    setHint(false);
+    if (!asking) setOpen("menu");
     void ai.start();
   };
   const go = (href?: string) => {
@@ -159,18 +217,23 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   const problem = ai.state === "nomic" || ai.state === "offline" || ai.state === "error";
   const showing = open === "prompt" && prompt && !talk ? prompt : null;
   const bubble = !compact && !ai.card && (problem || talk || open !== null);
-  const mood = ai.state === "speaking" ? "speaking" : on ? "listening" : problem ? "off" : "idle";
+  const mood: VoiceMood = problem ? "off" : !on ? "idle" : ai.state === "speaking" ? "speaking" : ai.state === "connecting" ? "thinking" : hearing ? "hearing" : ai.state === "waiting" || working ? "thinking" : "listening";
   const label =
     ai.state === "connecting" ? (en ? "starting" : "शुरू हो रहा है")
     : ai.reading ? (en ? "reading this page" : "पेज पढ़ रहा है")
-    : ai.state === "waiting" ? (en ? "making sure you have finished" : "सुन रहा है कि आप पूरा कर लें")
-    : ai.state === "speaking" ? (en ? "speaking" : "बोल रहा है")
+    : mood === "speaking" ? (en ? "speaking" : "बोल रहा है")
+    : mood === "hearing" ? (en ? "hearing you" : "आपको सुन रहा है")
+    : mood === "thinking" ? (en ? "understanding" : "समझ रहा है")
     : on ? (en ? "listening" : "सुन रहा है")
     : "";
+  // While they talk: one short line of the newest words. The rest is one tap away, on the handle.
+  const brief = talk && !expanded && !showing && !problem;
+  const words = ai.said || ai.heard;
+  const newest = (max: number) => (words.length <= max ? words : `…${words.slice(words.indexOf(" ", words.length - max) + 1)}`);
 
   return (
     <div data-kynex-ai>
-      <button type="button" className={`nx-orb ${ai.state === "waiting" ? "nx-wait" : ""}`} aria-label={on ? (en ? "Kynex AI, listening. Tap to close." : "Kynex AI सुन रहा है। बंद करने के लिए टैप करें।") : "Kynex AI"} aria-expanded={bubble} onClick={press}>
+      <button ref={orb} type="button" className="nx-orb" aria-label={on ? (en ? "Kynex, listening. Tap to close." : "Kynex सुन रहा है। बंद करने के लिए टैप करें।") : "Kynex"} aria-expanded={bubble} onClick={press}>
         <VoiceMark mood={mood} className="size-full" />
         {problem && (
           <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-[#d64545] text-white">
@@ -184,13 +247,26 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
           {line ?? ai.said ?? ai.heard}
         </p>
       )}
-      {!compact && note && on && !bubble && <p className="nx-note">{en ? "Listening. Tap to close." : "सुन रहा है। बंद करने के लिए टैप करें।"}</p>}
+      {!compact && on && !bubble && (
+        <p className={`nx-note is-${mood}`} role="status">
+          {note && mood === "listening" ? (en ? "Listening. Tap to close." : "सुन रहा है। बंद करने के लिए टैप करें।") : label.charAt(0).toUpperCase() + label.slice(1)}
+        </p>
+      )}
+      {!compact && hint && !on && !bubble && <p className="nx-note">{en ? "Tap to talk to me" : "मुझसे बात करने के लिए टैप करें"}</p>}
 
       {bubble && (
-        <div className="nx-vb" role="dialog" aria-label="Kynex AI">
+        <div
+          className={`nx-vb is-${mood} ${brief ? "brief" : ""}`}
+          role="dialog"
+          aria-label="Kynex"
+          onClick={(e) => {
+            // A tap on it while it talks: "let me answer now".
+            if (ai.state === "speaking" && !(e.target as HTMLElement).closest("button")) ai.hush();
+          }}
+        >
           <div className="nx-vbl">
             <span>
-              <b>Kynex AI</b>
+              <b>Kynex</b>
               {label && ` · ${label}`}
             </span>
             <button type="button" aria-label={en ? "Close" : "बंद करें"} onClick={close}>
@@ -212,6 +288,13 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
                 <button type="button" onClick={close}>{en ? "Use touch for now" : "अभी टच से करें"}</button>
               </div>
             </>
+          ) : brief ? (
+            <>
+              <p className={`nx-vbq ${ai.said ? "" : "you"}`}>{newest(asking ? 64 : 110)}</p>
+              <button type="button" className="nx-vbh" onClick={() => setExpanded(true)} aria-label={en ? "Show what was said" : "क्या कहा गया, देखें"}>
+                <i />
+              </button>
+            </>
           ) : (
             <>
               <p className="nx-vbq">
@@ -231,7 +314,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
               {!ai.available && !showing && <p className="nx-vbs">{en ? "Voice is on for test accounts only for now." : "आवाज़ अभी सिर्फ़ टेस्ट खातों पर है।"}</p>}
               {expanded && (
                 <div className="nx-vlog">
-                  {ai.log.length === 0 && <p>{en ? "What you and Kynex AI say is kept here." : "आप और Kynex AI जो कहते हैं, वह यहाँ रहेगा।"}</p>}
+                  {ai.log.length === 0 && <p>{en ? "What you and Kynex say is kept here." : "आप और Kynex जो कहते हैं, वह यहाँ रहेगा।"}</p>}
                   {ai.log.map((x, i) => (
                     <p key={i} className={x.who === "you" ? "u" : ""}>{x.text}</p>
                   ))}

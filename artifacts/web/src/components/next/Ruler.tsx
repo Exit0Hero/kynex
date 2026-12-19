@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { soundSettings } from "../../lib/sounds.ts";
 import { NIco } from "./NIco.tsx";
 
@@ -27,25 +27,29 @@ function click() {
 }
 
 /** A height or weight on a sliding scale, shown in cm or ft, kg or lb. The answer is always kept in cm or kg. */
-export function Ruler({ kind, min, max, value, onSave, label }: { kind: "height" | "weight"; min: number; max: number; value: unknown; onSave: (v: number) => void; label: string }) {
-  const saved = typeof value === "number" ? value : null;
-  const [draft, setDraft] = useState<number>(saved ?? (kind === "height" ? 160 : 65));
+export function Ruler({
+  kind,
+  min,
+  max,
+  value,
+  onChange,
+  label,
+}: {
+  kind: "height" | "weight";
+  min: number;
+  max: number;
+  value: number | null;
+  onChange: (value: number) => void;
+  label: string;
+}) {
   const [other, setOther] = useState(false);
-  const touched = useRef(false);
-
-  useEffect(() => {
-    if (!touched.current || draft === saved) return;
-    const id = setTimeout(() => onSave(draft), 600);
-    return () => clearTimeout(id);
-  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const current = value ?? min;
   const set = (v: number) => {
-    touched.current = true;
     const next = Math.max(min, Math.min(max, Math.round(v)));
-    if (next !== draft) click();
-    setDraft(next);
+    if (next !== value) click();
+    onChange(next);
   };
-  const inches = Math.round(draft / 2.54);
+  const inches = Math.round(current / 2.54);
   const units = kind === "height" ? ["cm", "ft"] : ["kg", "lb"];
   return (
     <div className="nx-g nx-rul">
@@ -59,7 +63,9 @@ export function Ruler({ kind, min, max, value, onSave, label }: { kind: "height"
         </div>
       </div>
       <p className="nx-rulv">
-        {kind === "height" && other ? (
+        {value === null ? (
+          <span className="text-ink-faint">–</span>
+        ) : kind === "height" && other ? (
           <>
             {Math.floor(inches / 12)}
             <small>ft</small> {inches % 12}
@@ -67,32 +73,20 @@ export function Ruler({ kind, min, max, value, onSave, label }: { kind: "height"
           </>
         ) : (
           <>
-            {kind === "weight" && other ? Math.round(draft * 2.2046) : draft}
+            {kind === "weight" && other ? Math.round(current * 2.2046) : current}
             <small>{other ? units[1] : units[0]}</small>
           </>
         )}
       </p>
       <div className="mt-1 flex items-center gap-2">
-        <button type="button" aria-label="-1" className="nx-rb !size-10 bg-white/70" onClick={() => set(draft - 1)}>
+        <button type="button" aria-label="-1" className="nx-rb !size-10 bg-white/70" onClick={() => set(current - 1)}>
           <NIco name="minus" />
         </button>
-        <input className="nx-tick" type="range" min={min} max={max} value={draft} aria-label={label} aria-valuetext={`${draft} ${units[0]}`} onChange={(e) => set(Number(e.target.value))} />
-        <button type="button" aria-label="+1" className="nx-rb !size-10 bg-white/70" onClick={() => set(draft + 1)}>
+        <input className="nx-tick" type="range" min={min} max={max} value={current} aria-label={label} aria-valuetext={value === null ? (kind === "height" ? "Choose height" : "Choose weight") : `${current} ${units[0]}`} onChange={(e) => set(Number(e.target.value))} />
+        <button type="button" aria-label="+1" className="nx-rb !size-10 bg-white/70" onClick={() => set(current + 1)}>
           <NIco name="plus" />
         </button>
       </div>
-      {saved === null && (
-        <button
-          type="button"
-          className="nx-txtb !pb-0 !pt-2"
-          onClick={() => {
-            touched.current = true;
-            onSave(draft);
-          }}
-        >
-          This is right
-        </button>
-      )}
     </div>
   );
 }

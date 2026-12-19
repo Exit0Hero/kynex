@@ -58,7 +58,7 @@ authRouter.post("/auth/sign-in", signInLimit, async (req, res) => {
     .where(eq(users.email, email))
     .limit(1);
 
-  if (!user || user.user.role === "patient" || !user.user.passwordHash) {
+  if (!user || user.user.role === "patient" || user.user.role === "family" || !user.user.passwordHash) {
     await verifyPassword(parsed.data.password, DUMMY_HASH); // same delay as a real check
     return void res.status(401).json({ error: WRONG });
   }
@@ -158,9 +158,17 @@ authRouter.post("/auth/code/verify", signInLimit, async (req, res) => {
     .limit(1);
   let account = found;
 
-  if (account && account.user.role !== "patient") {
+  if (account && account.user.role !== "patient" && account.user.role !== "family") {
     // Staff don't sign in by code.
     return void res.status(401).json({ error: WRONG_CODE });
+  }
+  // A number a patient has given to a family member opens a family account, not a patient one.
+  if (!account && (await isFamilyNumber(mobile))) {
+    const [clinic] = await db.select({ id: clinics.id, name: clinics.name }).from(clinics).where(eq(clinics.name, CLINIC_NAME)).limit(1);
+    if (!clinic) return void res.status(503).json({ error: "Kynex isn't set up yet. Please try again later." });
+    const [link] = await db.select({ name: schema.familyLinks.name }).from(schema.familyLinks).where(eq(schema.familyLinks.mobile, mobile)).limit(1);
+    const [created] = await db.insert(users).values({ mobile, clinicId: clinic.id, role: "family", displayName: link?.name ?? "Family" }).returning();
+    account = { user: created!, clinicName: clinic.name };
   }
   if (!account) {
     const [clinic] = await db.select({ id: clinics.id, name: clinics.name }).from(clinics).where(eq(clinics.name, CLINIC_NAME)).limit(1);
@@ -171,7 +179,6 @@ authRouter.post("/auth/code/verify", signInLimit, async (req, res) => {
       .returning();
     account = { user: created!, clinicName: clinic.name };
   }
-
   await db
     .update(users)
     .set({ lastSignInAt: new Date(), updatedAt: new Date() })
@@ -218,10 +225,16 @@ authRouter.post("/auth/sign-out", async (req, res) => {
   res.status(204).end();
 });
 
-authRouter.get("/auth/me", requireRole(), async (req, res) => {
+authRouter.get("/auth/me", requireRole("patient", "clinician", "admin", "family"), async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json(GetMeResponse.parse(await toMe(req.user!)));
 });
+
+async function isFamilyNumber(mobile: string): Promise<boolean> {
+  const { db } = await getDb();
+  const [row] = await db.select({ id: schema.familyLinks.id }).from(schema.familyLinks).where(eq(schema.familyLinks.mobile, mobile)).limit(1);
+  return !!row;
+}
 
 function lockedBody(lockedUntil: Date) {
   return {

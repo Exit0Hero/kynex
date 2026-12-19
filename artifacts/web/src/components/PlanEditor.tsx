@@ -47,7 +47,7 @@ export function PlanEditor({ patientId, plan, onSaved, onCancel }: { patientId: 
         // Project head, 11 Dec 2026: one set and a 10 second rest to start with; the physio changes them per patient.
         sets: 1,
         reps: e.kind === "reps" ? 10 : null,
-        holdSeconds: e.kind === "reps" ? null : 20,
+        holdSeconds: e.kind === "reps" ? null : 10,
         restSeconds: 10,
         weekdays: [1, 2, 3, 4, 5, 6],
         timesPerDay: 1,

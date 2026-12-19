@@ -8,18 +8,18 @@ export const POSITION_LABELS: Labels = {
   seated: { en: "Sitting", hi: "बैठकर" },
   supine: { en: "Lying on back", hi: "पीठ के बल लेटकर" },
   prone: { en: "Lying on front", hi: "पेट के बल लेटकर" },
-  quadruped: { en: "On hands and knees", hi: "हाथों और घुटनों पर" },
+  quadruped: { en: "On hands and knees", hi: "हाथ और घुटने पर" },
   "side-lying": { en: "Lying on side", hi: "करवट लेकर" },
 };
 
 export const VIEW_LABELS: Labels = {
-  front: { en: "Face the camera", hi: "कैमरे की ओर मुँह" },
-  side: { en: "Side-on to camera", hi: "कैमरे की ओर बगल से" },
+  front: { en: "Face the camera", hi: "कैमरे की तरफ़ मुँह" },
+  side: { en: "Side-on to camera", hi: "कैमरे की तरफ़ बगल से" },
 };
 
 export const CALIBRATION_LABELS: Labels = {
   "no-camera": { en: "Video · counted by tapping", hi: "वीडियो · टैप से गिनती" },
-  draft: { en: "Camera counting: draft", hi: "कैमरा गिनती: प्रारंभिक" },
+  draft: { en: "Camera counting: draft", hi: "कैमरा गिनती: शुरुआती" },
   "lab-tested": { en: "Camera counting: lab-tested", hi: "कैमरा गिनती: लैब में जाँची" },
   "clinician-reviewed": { en: "Camera counting: clinician-reviewed", hi: "कैमरा गिनती: क्लिनिशियन द्वारा जाँची" },
 };
@@ -29,13 +29,13 @@ export const label = (labels: Labels, key: string, lang: Lang) => labels[key]?.[
 
 /** Screen words that change with the language switch. */
 export const UI = {
-  library: { en: "Exercise library", hi: "व्यायाम सूची" },
-  search: { en: "Search exercises", hi: "व्यायाम खोजें" },
+  library: { en: "Exercise library", hi: "एक्सरसाइज़ की लिस्ट" },
+  search: { en: "Search exercises", hi: "एक्सरसाइज़ खोजें" },
   all: { en: "All", hi: "सभी" },
   hidden: { en: "Hidden", hi: "छिपा हुआ" },
-  none: { en: "No exercise matches. Clear the search or filters.", hi: "कोई व्यायाम नहीं मिला। खोज या फ़िल्टर हटाइए।" },
+  none: { en: "No exercise matches. Clear the search or filters.", hi: "कोई एक्सरसाइज़ नहीं मिली। खोज या फ़िल्टर हटाइए।" },
   tryIt: { en: "Try it with camera", hi: "कैमरे के साथ आज़माइए" },
-  setup: { en: "Starting position", hi: "शुरुआती स्थिति" },
+  setup: { en: "Starting position", hi: "शुरू वाली पोज़िशन" },
   steps: { en: "Steps", hi: "चरण" },
   precautions: { en: "Take care", hi: "सावधानियाँ" },
   dose: { en: "Usual dose", hi: "सामान्य मात्रा" },

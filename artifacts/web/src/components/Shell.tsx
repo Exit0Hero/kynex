@@ -6,7 +6,7 @@ import { useLang } from "../lib/lang.ts";
 import { KynexAI, type KynexPrompt } from "./next/KynexAI.tsx";
 import { NIco, type NIcoName } from "./next/NIco.tsx";
 
-const ROLE_LABEL: Record<Me["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin" };
+const ROLE_LABEL: Record<Me["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin", family: "Family" };
 
 type NavItem = { href: string; label: string; icon: IconName };
 
@@ -17,6 +17,8 @@ type NavItem = { href: string; label: string; icon: IconName };
 const NAV: Record<Me["role"], NavItem[]> = {
   // Patients use the next look's own frame (PatientFrame below); this list is not drawn for them.
   patient: [],
+  // Family members have their own pages (pages/family/FamilyHome.tsx) and never use this frame.
+  family: [],
   clinician: [
     { href: "/clinic", label: "Attention", icon: "alert" },
     { href: "/", label: "Patients", icon: "users" },
@@ -84,7 +86,7 @@ export function Shell({
   aside?: ReactNode;
   /** Use the full width (dashboards on a laptop). */
   wide?: boolean;
-  /** Patients only: something Kynex AI says by itself on this page (the Home greeting). */
+  /** Patients only: something Kynex says by itself on this page (the Home greeting). */
   prompt?: KynexPrompt | null;
 }) {
   const [path] = useLocation();
@@ -130,7 +132,7 @@ const PATIENT_TABS: { href: string; en: string; hi: string; icon: NIcoName }[] =
 /**
  * The patient app's frame, as approved on 11 Dec 2026: four tabs (Home, Progress, Care, Kin) in one pill at
  * the bottom of a phone with the name shown on the selected tab, a glass side rail on a computer, and the
- * one Kynex AI button fixed bottom right.
+ * one Kynex button fixed bottom right.
  */
 function PatientFrame({
   me,
