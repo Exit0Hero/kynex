@@ -682,6 +682,7 @@ export class ExerciseTracker {
     }
     this.holdRule = def.hold ? { ...def.hold, ...options.overrides?.hold } : null;
     this.lockedSide = options.side ?? null;
+    this.sideOpen = def.laterality === "unilateral" && def.view === "side" && !options.side;
     this.placed = !options.placement;
     this.footRoom = options.startFootRoom ?? null;
     this.countPts = countingPoints(def, options.framing ?? "full");
@@ -693,10 +694,41 @@ export class ExerciseTracker {
   }
 
   private ensureMachines(f: PoseFrame): void {
-    if (this.machines.length) return;
+    if (this.machines.length) {
+      if (this.sideOpen) this.reconsiderSide(f);
+      return;
+    }
     const side = this.lockedSide ?? nearSide(f);
     if (this.def.laterality === "unilateral") this.lockedSide = side;
     this.machines = [new SideMachine(side)];
+  }
+
+  /**
+   * R4 (camera reconciliation, 19 Dec 2026): a side-view one-sided exercise without a prescribed side chooses its side
+   * when the exercise starts, not from the first frame. The first frame often shows the person facing the camera or a
+   * close-up while the phone is set down; locking there picked the far, hidden side once they turned side-on (0 reps).
+   * Until the first rep or hold starts, the side changes only when the other side is clearly more visible (SIDE_MARGIN)
+   * for SIDE_SWITCH_MS; nothing is under way, so nothing measured is lost. Front-view exercises keep the first-frame
+   * choice. Port of b9f5de0 (original line, never merged) with hysteresis; `lib/motion` is unchanged.
+   */
+  private sideOpen: boolean;
+  private sideOtherSince: number | null = null;
+  /** Diagnostics: side changes made before the first rep or hold. */
+  sideRechosen = 0;
+  private reconsiderSide(f: PoseFrame): void {
+    const m = this.machines[0];
+    if (!m || m.phase === "active" || m.holdStart !== null) return;
+    const ids = (s: Side) => (s === "left"
+      ? [LM.leftShoulder, LM.leftHip, LM.leftKnee, LM.leftAnkle, LM.leftElbow]
+      : [LM.rightShoulder, LM.rightHip, LM.rightKnee, LM.rightAnkle, LM.rightElbow]);
+    const other: Side = m.side === "left" ? "right" : "left";
+    if (visibility(f, ids(other)) <= visibility(f, ids(m.side)) + SIDE_MARGIN) { this.sideOtherSince = null; return; }
+    this.sideOtherSince ??= f.t;
+    if (f.t - this.sideOtherSince < SIDE_SWITCH_MS) return;
+    this.sideOtherSince = null;
+    this.lockedSide = other;
+    this.machines = [new SideMachine(other)];
+    this.sideRechosen++;
   }
 
   /** FIX-15: one cycle detector with per-rep side attribution (RepRule.attributeSide). */
@@ -919,6 +951,8 @@ export class ExerciseTracker {
       }
     }
     if (anyActive || anyHolding) this.activeMs += dt;
+    // R4: the first rep or hold under way fixes the side for the rest of the set.
+    if (anyActive || anyHolding) this.sideOpen = false;
     this.status = anyHolding ? "holding" : anyActive ? "active" : "ready";
     return events;
   }
