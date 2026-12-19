@@ -34,7 +34,7 @@ PR #61: camera errors in the patient's language, one automatic reconnect.
 
 ## 4. Blockers in this environment (minimum owner action in brackets)
 
-- **No pose model file here**: Google's model host returns 403 from this workspace, so MediaPipe cannot run in a
+- **(Resolved 20 Dec, see section 8)** No pose model file in the agent sandbox: Google's model host returns 403 from this workspace, so MediaPipe cannot run in a
   browser here. No latency, fps, numPoses, worker or model-variant measurement is possible from this workspace.
   [None needed: continue those items in the Codespace, which has internet, with headless Chrome + a fake camera, or
   on a device.]
@@ -70,3 +70,35 @@ PR #61: camera errors in the patient's language, one automatic reconnect.
 ## 7. Push log
 
 - 20 Dec 2026: 5 commits + benchmark tables pushed to PR #60 from the Codespace after typecheck, all tests (41 + 1124 + 478 of 490 web, 12 skipped + 221), `pnpm build` with check-dist (1370 files), bench typecheck and tests, replay identity 200/200 and both synthetic runs there.
+
+## 8. Second session, 20 Dec 2026
+
+**Where commands run.** The agent has its own cloud sandbox (Google model host blocked, no GitHub push) and drives the
+owner Codespace through its browser terminal. Codespace: `codespaces-f9ef7e` (`probable-space-engine-pj6676w5p4rg264pr`),
+2 vCPU, 7 GB, `/workspaces/kynex` on this branch. All model work now runs in the Codespace. Model files present there:
+Pose Full (`public/models/pose_landmarker_full.task`, 9,398,198 B, sha-pinned by `pose-assets.mjs`), MoveNet Lightning and
+Thunder (`public/models/secondary/*.json + .bin`, from `secondary-assets.mjs`). Not present: Pose Lite and Heavy (never
+fetched by any script), hand and face landmarkers (`secondary-assets --regional` not run), RTMPose / RTMW / RTMW3D (no
+weights in the repo; RTMW3D blocked since 14 Dec on licence clearance A3 and the RAM gate, D-29). Tools installed outside
+the repo: headless Chromium 1148 (`~/.cache/ms-playwright`), playwright-core in `/tmp/claude/pw`, ffmpeg.
+
+**Dataset access.** Google Drive folder `1Ea_fokWh2CloaCnLUMg8yr0wOTUHGYVu` ("exercise recordings" > "Exercise
+recordings", about 97 items: Bicep Curls (1..10).mp4, calf raises, Shutterstock clips, .crdownload leftovers) is visible
+in the owner Chrome (Google account u/2) but not to the Drive connector, and nothing can move it into the Codespace
+without either a public port or Google sign-in inside the Codespace. **Blocked; owner action needed** (section 9 of the
+report to the owner). Repository recordings used instead: 25 demo videos x 2 voice-overs (`public/exercise-videos`),
+4 public pose clips (`bench/camera/inputs`), 71 distinct video paths in git history (not yet hashed).
+
+**Commits (this session):**
+- `7bb82eb` The 11 upstream camera exercises (f02d053) in the unified engine, not routed to patients; 36 exercises.
+- (next) Recorded-video evaluation tools and results: `bench/results/2026-12-20-demo-videos/`.
+
+**Measured:** numPoses 2 costs +22 ms per frame (+36%) of Pose Full CPU inference; 4 of the 9 rep-based moved
+exercises count nothing or without their joints on their own demo video; leads on side-bend knees-bent corrections,
+shoulder-abduction partials, sit-to-stand joint visibility.
+
+**Next, in order:** (1) independent rep labels for the demo videos (owner or physio fills labels.tsv: id, reps) and
+the Drive recordings once transferred; (2) two-person detection only when needed (numPoses 1 normally, 2 on a
+periodic or suspicion check), with criteria on the multi-person replays; (3) side-bend knees-bent and
+shoulder-abduction partial investigation on these landmarks; (4) sit-to-stand required-joint visibility; (5) holds in
+`eval-videos.ts`; (6) GPU delegate and browser camera-path latency.
