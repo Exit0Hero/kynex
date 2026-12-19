@@ -25,7 +25,13 @@ pnpm bench:synthetic                # full suite, experimental smoother (writes 
 node bench/run-synthetic.ts --filter none --name raw          # same suite, no smoothing
 node bench/run-synthetic.ts --exercise squat --fps 30 --speed fast --perturb combined --seeds 101-140
 node bench/run-recording.ts --diag run.json --exercise squat --device "I2304 Android 10" --evidence PHYSICAL [--labels labels.json]
+# Replay identity on the committed development clips (no private data; 200 replays, ~2 s):
+node bench/camera/identity.ts lib/motion-experimental out.json bench/camera/identity-baseline-513a198.json
 ```
+
+`bench/camera/identity.ts` is the public counterpart of the 288-replay check (which needs a private phone recording).
+Exit code 1 and a list of changed replays mean the engine's behaviour changed on these clips; regenerate the baseline
+file only when a change is intended and reported.
 
 Get `run.json` on a test device with diagnostics on (localStorage `kynex-camera-diag` = `1`): after the exercise, in
 DevTools, `copy(JSON.stringify(window.__kynexDiag.runs.at(-1)))`. Recordings and labels of real people stay off GitHub.
