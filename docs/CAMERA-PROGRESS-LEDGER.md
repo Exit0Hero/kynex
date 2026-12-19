@@ -69,4 +69,4 @@ PR #61: camera errors in the patient's language, one automatic reconnect.
 
 ## 7. Push log
 
-(filled in when pushed)
+- 20 Dec 2026: 5 commits + benchmark tables pushed to PR #60 from the Codespace after typecheck, all tests (41 + 1124 + 478 of 490 web, 12 skipped + 221), `pnpm build` with check-dist (1370 files), bench typecheck and tests, replay identity 200/200 and both synthetic runs there.

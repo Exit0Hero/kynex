@@ -23,4 +23,6 @@ Squat on `squats`: 5 full both ways. PASS. Details: `real-clips-off-vs-on.txt`.
 `node bench/run-synthetic.ts --name off` · `node bench/run-synthetic.ts --filter experimental-refined --name on` ·
 `node bench/results/2026-12-20-peak-refinement-default/real-clips.ts`
 
+Raw tables `off.md` and `on.md` were regenerated independently in the owner Codespace (same figures).
+
 Not shown: accuracy on real recordings with reference labels (owner's dataset not available in this environment).
