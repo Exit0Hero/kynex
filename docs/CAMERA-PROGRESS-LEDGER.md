@@ -102,3 +102,25 @@ the Drive recordings once transferred; (2) two-person detection only when needed
 periodic or suspicion check), with criteria on the multi-person replays; (3) side-bend knees-bent and
 shoulder-abduction partial investigation on these landmarks; (4) sit-to-stand required-joint visibility; (5) holds in
 `eval-videos.ts`; (6) GPU delegate and browser camera-path latency.
+
+## 9. Third session, 20 Dec 2026 (Drive dataset)
+
+**Drive dataset.** The owner connected the Google account that owns the folder to the Drive connector. Inventory: 98
+items, about 2.08 GB (79 MP4 incl. 3 unfinished downloads, 16 WebM, 1 more unfinished download, 1 web page, 1 asset
+folder). The connector downloads up to 10 MB: 50 videos (108 MB) are in the agent workspace
+(`/home/claude/kynex-datasets/`, outside git); **42 larger videos (1.65 GB) are not transferred yet** (read-only rclone
+remote `kxdrive:` in the Codespace waits for the owner's token). They are web clips (Physitrack, PT channels, iStock and
+Shutterstock previews, 4 anatomy renders), not patient recordings. Details: `bench/results/2026-12-20-drive-dataset/`.
+
+**Models in the agent workspace.** Pose Full, Lite and Heavy byte-identical to Google's (Full matches the app's pin),
+from the npm package `@yosefsabag/mediapipe-pose` 0.5.3; Chrome with software GL. The agent can now run the shipped
+model itself; the Codespace is still needed only to push.
+
+**Labels.** 11 fixed-camera clips, 32 reps, counted by Claude from frame strips before any engine output.
+
+**Results.** Baseline (Full): exact 6/11, |error| 19, 0 over-counts. Lite 3/11 (22), Heavy 3/11 (25). Fast squats
+("too quick"): attempts 1-2 in `docs/camera-evidence/2026-12-20_rep-duration-criteria.md`: Squat (7) 0 -> 5 of 6 and
+|error| 19 -> 12, but 2 synthetic duplicate partials; reverted, **owner decision needed**.
+
+**Next:** owner decision on the fast-rep change; transfer the 42 large videos; side-view squat view gate (Squat 8);
+person loss on lunges 7/8 (Lite re-detection idea); numPoses 1 with a periodic second-person check; holds in the eval.
