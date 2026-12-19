@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useLang } from "../../lib/lang.ts";
 import { biometricOn, canUseBiometrics, checkPin, clearPin, enableBiometric, hasPin, isPin, isUnlocked, markPinDecided, markUnlocked, pinDecided, setPin, unlockWithBiometric } from "../../lib/pin.ts";
 
 /** Shows the PIN offer, PIN set-up, fingerprint offer, lock screen and tour, in that order, once each. */
@@ -28,16 +29,22 @@ const PRIMARY = "w-full btn-primary";
 const SECONDARY = "w-full btn-ghost";
 
 function PinOffer({ onDone }: { onDone: () => void }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const [step, setStep] = useState<"offer" | "setup" | "bio">("offer");
   if (step === "setup") return <PinSetup onSaved={() => setStep("bio")} />;
   if (step === "bio") return <BiometricOffer onDone={() => { markPinDecided(); onDone(); }} />;
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">Open Kynex with a PIN</h1>
-        <p className="text-sm text-ink-soft">Set a 4-digit PIN so you can open the app quickly, without waiting for a code each time.</p>
+        <h1 className="h-display text-[27px]">{en ? "Open Kynex with a PIN" : "PIN से Kynex खोलें"}</h1>
+        <p className="text-sm text-ink-soft">
+          {en
+            ? "Set a 4-digit PIN so you can open the app quickly, without waiting for a code each time."
+            : "4 अंकों का PIN बनाएँ, ताकि आप हर बार कोड का इंतज़ार किए बिना ऐप जल्दी खोल सकें।"}
+        </p>
         <button type="button" onClick={() => setStep("setup")} className={PRIMARY}>
-          Set up a PIN
+          {en ? "Set up a PIN" : "PIN बनाएँ"}
         </button>
         <button
           type="button"
@@ -47,7 +54,7 @@ function PinOffer({ onDone }: { onDone: () => void }) {
           }}
           className={SECONDARY}
         >
-          Not now
+          {en ? "Not now" : "अभी नहीं"}
         </button>
       </div>
     </main>
@@ -56,20 +63,22 @@ function PinOffer({ onDone }: { onDone: () => void }) {
 
 /** Create (or change) the PIN: type it, then type it again. */
 export function PinSetup({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () => void }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const [first, setFirst] = useState("");
   const [confirm, setConfirm] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   async function next() {
-    if (!isPin(first)) return setMessage("Enter four digits.");
+    if (!isPin(first)) return setMessage(en ? "Enter four digits." : "चार अंक डालें।");
     if (confirm === undefined) {
       setConfirm("");
       setMessage(undefined);
       return;
     }
     if (confirm !== first) {
-      setMessage("Those don't match. Try the same four digits again.");
+      setMessage(en ? "Those don't match. Try the same four digits again." : "ये मेल नहीं खाते। वही चार अंक फिर से डालें।");
       setConfirm("");
       return;
     }
@@ -85,8 +94,12 @@ export function PinSetup({ onSaved, onCancel }: { onSaved: () => void; onCancel?
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">{confirm === undefined ? "Create a 4-digit PIN" : "Type the PIN again"}</h1>
-        <p className="text-sm text-ink-soft">Any four digits you'll remember. Only this phone or computer keeps it.</p>
+        <h1 className="h-display text-[27px]">
+          {confirm === undefined ? (en ? "Create a 4-digit PIN" : "4 अंकों का PIN बनाएँ") : en ? "Type the PIN again" : "PIN फिर से डालें"}
+        </h1>
+        <p className="text-sm text-ink-soft">
+          {en ? "Any four digits you'll remember. Only this phone or computer keeps it." : "कोई भी चार अंक जो आपको याद रहें। यह सिर्फ़ इसी फ़ोन या कंप्यूटर पर रहता है।"}
+        </p>
         <PinDots value={current} />
         <Keypad onDigit={(d) => current.length < 4 && set(current + d)} onBack={() => set(current.slice(0, -1))} />
         {message && (
@@ -95,11 +108,11 @@ export function PinSetup({ onSaved, onCancel }: { onSaved: () => void; onCancel?
           </p>
         )}
         <button type="button" disabled={current.length !== 4 || busy} onClick={next} className={PRIMARY}>
-          {confirm === undefined ? "Next" : "Save PIN"}
+          {confirm === undefined ? (en ? "Next" : "आगे") : en ? "Save PIN" : "PIN सेव करें"}
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel} className={SECONDARY}>
-            Cancel
+            {en ? "Cancel" : "रद्द करें"}
           </button>
         )}
       </div>
@@ -108,6 +121,8 @@ export function PinSetup({ onSaved, onCancel }: { onSaved: () => void; onCancel?
 }
 
 function BiometricOffer({ onDone }: { onDone: () => void }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const [available, setAvailable] = useState<boolean>();
   useEffect(() => {
     canUseBiometrics().then(setAvailable);
@@ -119,8 +134,12 @@ function BiometricOffer({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">Use your fingerprint or face</h1>
-        <p className="text-sm text-ink-soft">Open Kynex with your fingerprint or face instead of typing the PIN. Your PIN still works.</p>
+        <h1 className="h-display text-[27px]">{en ? "Use your fingerprint or face" : "फ़िंगरप्रिंट या फ़ेस इस्तेमाल करें"}</h1>
+        <p className="text-sm text-ink-soft">
+          {en
+            ? "Open Kynex with your fingerprint or face instead of typing the PIN. Your PIN still works."
+            : "PIN डालने की जगह अपने फ़िंगरप्रिंट या फ़ेस से Kynex खोलें। आपका PIN फिर भी काम करेगा।"}
+        </p>
         <button
           type="button"
           onClick={async () => {
@@ -129,10 +148,10 @@ function BiometricOffer({ onDone }: { onDone: () => void }) {
           }}
           className={PRIMARY}
         >
-          Turn on
+          {en ? "Turn on" : "चालू करें"}
         </button>
         <button type="button" onClick={onDone} className={SECONDARY}>
-          Not now
+          {en ? "Not now" : "अभी नहीं"}
         </button>
       </div>
     </main>
@@ -140,6 +159,8 @@ function BiometricOffer({ onDone }: { onDone: () => void }) {
 }
 
 function PinLock({ onDone }: { onDone: () => void }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const [pin, setPinValue] = useState("");
   const [message, setMessage] = useState<string>();
   const [tries, setTries] = useState(0);
@@ -164,7 +185,15 @@ function PinLock({ onDone }: { onDone: () => void }) {
       window.location.assign("/");
       return;
     }
-    setMessage(count === 4 ? "Wrong PIN. One more try, then you'll sign in with a code." : "Wrong PIN. Try again.");
+    setMessage(
+      count === 4
+        ? en
+          ? "Wrong PIN. One more try, then you'll sign in with a code."
+          : "गलत PIN। एक कोशिश और, उसके बाद आप कोड से साइन इन करेंगे।"
+        : en
+          ? "Wrong PIN. Try again."
+          : "गलत PIN। फिर से कोशिश करें।",
+    );
   }
 
   async function biometric() {
@@ -178,7 +207,7 @@ function PinLock({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">Enter your PIN</h1>
+        <h1 className="h-display text-[27px]">{en ? "Enter your PIN" : "अपना PIN डालें"}</h1>
         <PinDots value={pin} />
         <Keypad
           onDigit={(d) => {
@@ -196,7 +225,7 @@ function PinLock({ onDone }: { onDone: () => void }) {
         )}
         {biometricOn() && (
           <button type="button" onClick={biometric} className={SECONDARY}>
-            Use fingerprint or face
+            {en ? "Use fingerprint or face" : "फ़िंगरप्रिंट या फ़ेस इस्तेमाल करें"}
           </button>
         )}
       </div>
@@ -206,12 +235,42 @@ function PinLock({ onDone }: { onDone: () => void }) {
 
 /** V2 guided tour: each bottom tab in turn (side menu on a tablet or computer), then the account button. */
 const TOUR_STEPS = [
-  { target: "Today", title: "Your plan for today", text: "Start your session here. Your streak and Life Goal live on this screen too." },
-  { target: "Progress", title: "See yourself improve", text: "Pain, movement and strength over time, on your 3D body." },
-  { target: "Care", title: "Your care team", text: "Chat with your physio, book visits, or get help fast." },
-  { target: "Kin", title: "Bring your family in", text: "Invite family to cheer you on. You decide what they can see." },
-  { target: "Learn", title: "Know your body", text: "Short reads and every exercise explained, in your language." },
-  { target: "account", title: "Your account", text: "Profile, language, PIN and privacy. Tap your initials any time." },
+  {
+    target: "Today",
+    title: "Your plan for today",
+    text: "Start your session here. Your streak and Life Goal live on this screen too.",
+    hi: { title: "आज का आपका प्लान", text: "अपना सेशन यहीं से शुरू करें। आपकी स्ट्रीक और Life Goal भी इसी स्क्रीन पर हैं।" },
+  },
+  {
+    target: "Progress",
+    title: "See yourself improve",
+    text: "Pain, movement and strength over time, on your 3D body.",
+    hi: { title: "अपना सुधार देखें", text: "दर्द, मूवमेंट और ताक़त, समय के साथ, आपकी 3D बॉडी पर।" },
+  },
+  {
+    target: "Care",
+    title: "Your care team",
+    text: "Chat with your physio, book visits, or get help fast.",
+    hi: { title: "आपकी केयर टीम", text: "अपने फ़िज़ियो से चैट करें, विज़िट बुक करें, या तुरंत मदद पाएँ।" },
+  },
+  {
+    target: "Kin",
+    title: "Bring your family in",
+    text: "Invite family to cheer you on. You decide what they can see.",
+    hi: { title: "परिवार को साथ जोड़ें", text: "परिवार को बुलाएँ, ताकि वे आपका हौसला बढ़ाएँ। वे क्या देख सकते हैं, यह आप तय करते हैं।" },
+  },
+  {
+    target: "Learn",
+    title: "Know your body",
+    text: "Short reads and every exercise explained, in your language.",
+    hi: { title: "अपने शरीर को जानें", text: "छोटे आर्टिकल और हर एक्सरसाइज़ की जानकारी, आपकी अपनी भाषा में।" },
+  },
+  {
+    target: "account",
+    title: "Your account",
+    text: "Profile, language, PIN and privacy. Tap your initials any time.",
+    hi: { title: "आपका अकाउंट", text: "प्रोफ़ाइल, भाषा, PIN और प्राइवेसी। जब चाहें, अपने नाम के अक्षरों पर टैप करें।" },
+  },
 ];
 const TAB_STEPS = TOUR_STEPS.length - 1;
 
@@ -225,11 +284,15 @@ function findTarget(name: string): DOMRect | null {
 }
 
 function Tour({ onDone }: { onDone: () => void }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
   const step = TOUR_STEPS[i]!;
   const last = i === TOUR_STEPS.length - 1;
+  const stepTitle = en ? step.title : step.hi.title;
+  const stepText = en ? step.text : step.hi.text;
 
   useLayoutEffect(() => {
     let frame = 0;
@@ -275,7 +338,7 @@ function Tour({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={step.title}>
+    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={stepTitle}>
       {/* Dim everything except a rounded hole over the button. */}
       <svg aria-hidden className="absolute inset-0 size-full" width={view.w} height={view.h}>
         <defs>
@@ -298,15 +361,15 @@ function Tour({ onDone }: { onDone: () => void }) {
         {!last && (
           <div className="flex items-center justify-between">
             <span className="eyebrow !text-accent-600">
-              {i + 1} of {TAB_STEPS}
+              {en ? `${i + 1} of ${TAB_STEPS}` : `${i + 1} / ${TAB_STEPS}`}
             </span>
             <button type="button" onClick={finish} className="text-sm font-semibold text-ink-soft">
-              Skip tour
+              {en ? "Skip tour" : "टूर छोड़ें"}
             </button>
           </div>
         )}
-        <h2 className={`text-[21px] font-bold tracking-tight ${last ? "" : "mt-2"}`}>{step.title}</h2>
-        <p className="mt-1.5 text-sm text-ink-soft">{step.text}</p>
+        <h2 className={`text-[21px] font-bold tracking-tight ${last ? "" : "mt-2"}`}>{stepTitle}</h2>
+        <p className="mt-1.5 text-sm text-ink-soft">{stepText}</p>
         <div className="mt-3.5 flex items-center justify-between gap-3">
           {!last ? (
             <div className="flex gap-1.5">
@@ -318,7 +381,7 @@ function Tour({ onDone }: { onDone: () => void }) {
             <span />
           )}
           <button type="button" onClick={() => (last ? finish() : setI(i + 1))} className={`btn-primary !min-h-0 !px-5 !py-2.5 !text-sm ${last ? "w-full" : ""}`}>
-            {last ? "Got it" : "Next"}
+            {last ? (en ? "Got it" : "ठीक है") : en ? "Next" : "आगे"}
           </button>
         </div>
       </div>
@@ -327,8 +390,10 @@ function Tour({ onDone }: { onDone: () => void }) {
 }
 
 function PinDots({ value }: { value: string }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   return (
-    <div className="flex justify-center gap-3" aria-label={`${value.length} of 4 digits`}>
+    <div className="flex justify-center gap-3" aria-label={en ? `${value.length} of 4 digits` : `4 में से ${value.length} अंक`}>
       {[0, 1, 2, 3].map((n) => (
         <span key={n} className={`size-[18px] rounded-full ${n < value.length ? "bg-ink" : "border-2 border-[#C9C3B5]"}`} />
       ))}
@@ -337,6 +402,8 @@ function PinDots({ value }: { value: string }) {
 }
 
 function Keypad({ onDigit, onBack }: { onDigit: (d: string) => void; onBack: () => void }) {
+  const [lang] = useLang();
+  const en = lang === "en";
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
   return (
     <div className="grid grid-cols-3 gap-x-3.5 gap-y-2.5">
@@ -347,7 +414,7 @@ function Keypad({ onDigit, onBack }: { onDigit: (d: string) => void; onBack: () 
           <button
             key={i}
             type="button"
-            aria-label={k === "⌫" ? "Delete" : k}
+            aria-label={k === "⌫" ? (en ? "Delete" : "मिटाएँ") : k}
             onClick={() => (k === "⌫" ? onBack() : onDigit(k))}
             className="h-16 rounded-[20px] bg-white text-[27px] font-medium shadow-[0_1px_2px_rgba(11,34,51,.06)] active:bg-accent-50"
           >

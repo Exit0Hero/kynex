@@ -3,6 +3,7 @@ import { Ico, type IconName } from "../icons.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { askBrowser, permissionsAskedHere, savePermission, type PermissionId, type PermissionState } from "../../lib/permissions.ts";
 
+/** Hindi for the pop-up copy in lib/permissions.ts (English stays there). Also used by the App permissions page. */
 export const PERMISSION_HI: Record<PermissionId, { title: string; why: string; wontWork: string }> = {
   camera: {
     title: "Kynex को आपका कैमरा चाहिए",
@@ -60,9 +61,9 @@ export function PermissionFlow({ onDone }: { onDone: () => void }) {
   const ICON: Record<string, IconName> = { camera: "cam", microphone: "mic", contacts: "users", notifications: "bell" };
   const refused = notice?.id === step.id;
   const hi = PERMISSION_HI[step.id];
-  const title = en ? step.title : hi.title;
-  const why = en ? step.why : hi.why;
-  const wontWork = en ? step.wontWork : hi.wontWork;
+  const title = en || !hi ? step.title : hi.title;
+  const why = en || !hi ? step.why : hi.why;
+  const wontWork = en || !hi ? step.wontWork : hi.wontWork;
 
   return (
     <main className="fixed inset-0 z-30 flex flex-col justify-center bg-[rgba(8,22,32,.55)] px-5 py-10">

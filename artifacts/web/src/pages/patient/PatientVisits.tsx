@@ -27,6 +27,7 @@ const EMPTY: Record<FilterId, string> = {
   missed: "No missed visits.",
   cancelled: "No cancelled visits.",
 };
+
 const EMPTY_HI: Record<FilterId, string> = {
   all: "अभी कोई विज़िट नहीं।",
   upcoming: "कोई विज़िट बुक नहीं है।",
@@ -130,7 +131,9 @@ export function PatientVisits({ me }: { me: Me }) {
               <AppointmentCard key={a.id} a={a} me={me} onMove={upcoming.includes(a) ? (x) => (setMoving(x), setMode("book")) : undefined} />
             ))}
           </div>
-          <p className="text-xs text-ink-faint">{en ? "You can move or cancel a visit up to 12 hours before it. After that, please call the clinic." : "विज़िट से 12 घंटे पहले तक आप उसे बदल या कैंसल कर सकते हैं। उसके बाद क्लिनिक को फ़ोन करें।"}</p>
+          <p className="text-xs text-ink-faint">
+            {en ? "You can move or cancel a visit up to 12 hours before it. After that, please call the clinic." : "विज़िट से 12 घंटे पहले तक आप उसे बदल या कैंसल कर सकते हैं। उसके बाद क्लिनिक को फ़ोन करें।"}
+          </p>
         </>
       )}
     </Shell>

@@ -66,7 +66,7 @@ export function AppointmentCard({ a, me, showPatient = false, onMove }: { a: App
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-semibold">
-            {dateText(a.startsAt, en ? "en" : "hi")} · {timeText(a.startsAt, en ? "en" : "hi")}–{timeText(a.endsAt, en ? "en" : "hi")}
+            {dateText(a.startsAt, en ? "en" : "hi")} · {timeText(a.startsAt, en ? "en" : "hi", true)}–{timeText(a.endsAt, en ? "en" : "hi", true)}
           </p>
           <p className="text-sm text-ink-soft">
             {a.visitType.name} · {(en ? MODE : MODE_HI)[a.visitType.mode]} · {showPatient ? a.patient.displayName : a.clinician.displayName}
@@ -182,7 +182,7 @@ export function BookingForm({
     if (!type || !slot) return;
     if (moving) {
       const done = await act.run(() => must(moveAppointment(moving.id, { startsAt: slot })));
-      if (done) onDone(en ? `Moved to ${dateTimeText(slot)}.` : `विज़िट ${dateTimeText(slot, lang)} पर बदल दी गई।`);
+      if (done) onDone(en ? `Moved to ${dateTimeText(slot)}.` : `विज़िट ${dateTimeText(slot, lang, true)} पर बदल दी गई।`);
       return;
     }
     const res = await act.run(() => must(bookAppointment(body())));
@@ -195,7 +195,7 @@ export function BookingForm({
             : `Booked: ${type.name}, ${dateTimeText(slot)}.${staff ? "" : " The clinic will confirm it."}`
           : res.booked.length > 1
             ? `${res.booked.length} विज़िट बुक हो गईं${skipped ? `; टकराव के कारण ${skipped} तारीख़ें छूटीं` : ""}।`
-            : `बुक हो गया: ${type.name}, ${dateTimeText(slot, lang)}। क्लिनिक इसे पक्का करेगा।`,
+            : `बुक हो गया: ${type.name}, ${dateTimeText(slot, lang, true)}। क्लिनिक इसे पक्का करेगा।`,
       );
     }
   }
@@ -281,7 +281,7 @@ export function BookingForm({
                 }}
                 className={`rounded-lg border py-2 text-sm font-medium ${slot === s.startsAt ? "border-accent-500 bg-accent-50 text-accent-700 font-semibold" : "border-line bg-white"}`}
               >
-                {timeText(s.startsAt, lang)}
+                {timeText(s.startsAt, lang, true)}
               </button>
             ))}
           </div>
@@ -426,7 +426,7 @@ export function OfferCard({ entry }: { entry: WaitlistEntry }) {
       <p className="text-sm">
         {en
           ? `${entry.visitType.name} on ${dateTimeText(entry.offerStartsAt!)}. Held for you until ${dateTimeText(entry.offerExpiresAt!)}.`
-          : `${entry.visitType.name}, ${dateTimeText(entry.offerStartsAt!, lang)}। यह ${dateTimeText(entry.offerExpiresAt!, lang)} तक आपके लिए रखा है।`}
+          : `${entry.visitType.name}, ${dateTimeText(entry.offerStartsAt!, lang, true)}। यह ${dateTimeText(entry.offerExpiresAt!, lang, true)} तक आपके लिए रखा है।`}
       </p>
       <ErrorText>{act.error}</ErrorText>
       <div className="flex gap-2">
@@ -453,7 +453,7 @@ export function WaitlistRow({ entry, showPatient }: { entry: WaitlistEntry; show
       <span>
         {showPatient && <b>{entry.patient.displayName}: </b>}
         {entry.visitType.name}, {dateText(entry.fromDate, lang)} – {dateText(entry.toDate, lang)} ({when})
-        {entry.status === "offered" && entry.offerStartsAt && <Badge tone="warn">{en ? "Offered" : "ऑफ़र"} {dateTimeText(entry.offerStartsAt, lang)}</Badge>}
+        {entry.status === "offered" && entry.offerStartsAt && <Badge tone="warn">{en ? "Offered" : "ऑफ़र"} {dateTimeText(entry.offerStartsAt, lang, true)}</Badge>}
       </span>
       <Button tone="quiet" disabled={act.busy} onClick={() => act.run(() => must(leaveWaitlist(entry.id)))}>
         {en ? "Remove" : "हटाएँ"}
