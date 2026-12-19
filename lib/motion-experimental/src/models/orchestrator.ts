@@ -189,7 +189,13 @@ export interface OrchestratedFrame {
 export interface Association { modelId: string; role: Role; target?: string; subjectId: string | null; basis: string }
 export interface FrameArbitration { toleranceDiag: number; tolerancePx: number; associations: Association[]; points: Arbitrated[]; rejected: Rejection[] }
 export interface SkipRecord { frameId: number; reason: "superseded" | "stale" | "not-running" | "exercise-changed" | "stopped" }
-export interface OrchestratorStats { submitted: number; processed: number; delivered: number; superseded: number; stale: number; errors: number; maxConcurrent: number }
+export interface OrchestratorStats { submitted: number; processed: number; delivered: number; superseded: number; stale: number; errors: number; maxConcurrent: number;
+  /** Errors of the primary model only. Optional-model errors never stop a run (P0, 19 Dec 2026). */
+  primaryErrors: number }
+/** Per-model readiness (P0): ready = started; failed = could not start or switched off, with the reason. */
+export interface ModelStatus { modelId: string; state: "ready" | "failed" | "unavailable" | "idle"; reason?: string }
+/** An optional model is switched off for the rest of the run after this many consecutive errors. */
+export const OPTIONAL_ERROR_LIMIT = 3;
 
 export interface OrchestratorOptions {
   budgetMs: number;
@@ -220,7 +226,10 @@ export class Orchestrator {
   private running = 0;
   private lastDelivered = -Infinity;
   private idle: Promise<void> = Promise.resolve();
-  readonly stats: OrchestratorStats = { submitted: 0, processed: 0, delivered: 0, superseded: 0, stale: 0, errors: 0, maxConcurrent: 0 };
+  readonly stats: OrchestratorStats = { submitted: 0, processed: 0, delivered: 0, superseded: 0, stale: 0, errors: 0, maxConcurrent: 0, primaryErrors: 0 };
+  /** P0: optional models that could not start or kept failing; planned as unavailable until retried. */
+  private readonly failed = new Map<string, string>();
+  private readonly consecutiveErrors = new Map<string, number>();
 
   constructor(adapters: ModelAdapter[], opts: OrchestratorOptions) {
     for (const a of adapters) this.adapters.set(a.descriptor.id, a);
@@ -231,21 +240,55 @@ export class Orchestrator {
   get activeExercise() { return this.exerciseId; }
   estimates(): Map<string, number> { return new Map([...this.latencies].map(([k, v]) => [k, median(v)])); }
   plan(exerciseId = this.exerciseId!): PlanEntry[] {
-    return planFor(exerciseId, { models: [...this.adapters.values()].map((a) => a.descriptor), budgetMs: this.opts.budgetMs, estimatesMs: this.estimates(), view: this.view });
+    const models = [...this.adapters.values()].map((a): ModelDescriptor => {
+      const why = this.failed.get(a.descriptor.id);
+      return why === undefined ? a.descriptor : { ...a.descriptor, availability: { state: "unavailable", reason: `${a.descriptor.label} ${why}` } };
+    });
+    return planFor(exerciseId, { models, budgetMs: this.opts.budgetMs, estimatesMs: this.estimates(), view: this.view });
   }
+  /** P0: readiness of every model, for the user interface and diagnostics. */
+  modelStatus(): ModelStatus[] {
+    return [...this.adapters.values()].map(({ descriptor: d }): ModelStatus => {
+      const why = this.failed.get(d.id);
+      if (why !== undefined) return { modelId: d.id, state: "failed", reason: why };
+      if (this.loaded.has(d.id)) return { modelId: d.id, state: "ready" };
+      if (d.availability.state === "unavailable") return { modelId: d.id, state: "unavailable", reason: d.availability.reason };
+      return { modelId: d.id, state: "idle" };
+    });
+  }
+  /** P0: forget start-up failures so the next exercise selection tries those models again (e.g. after installing files). */
+  retryFailed() { this.failed.clear(); this.consecutiveErrors.clear(); }
   setView(v: PlanContext["view"]) { this.view = v; }
 
   /** Select an exercise: cancels in-flight work, drops the pending frame, loads the models its plan can use (one at a time). */
   async setExercise(exerciseId: string): Promise<void> {
     if (!POLICY_BY_ID.has(exerciseId)) throw new Error(`no policy for exercise ${exerciseId}`);
+    // P0: a different exercise is a fresh start for models that failed before; reselecting the same exercise (the
+    // preflight does) does not retry, so a slow failing model does not delay the start twice.
+    if (exerciseId !== this.exerciseId) this.retryFailed();
     this.generation++;
     this.dropPending("exercise-changed");
     await this.idle;
     this.exerciseId = exerciseId;
     this.lastDelivered = -Infinity;
-    const want = new Set(this.plan(exerciseId).filter((e) => e.role !== "unavailable" && (e.run || e.role === "verification")).map((e) => e.modelId));
+    const plan = this.plan(exerciseId);
+    const want = new Set(plan.filter((e) => e.role !== "unavailable" && (e.run || e.role === "verification")).map((e) => e.modelId));
+    const primary = plan.find((e) => e.role === "primary" && e.run)?.modelId;
     for (const id of [...this.loaded]) if (!want.has(id)) { await this.adapters.get(id)!.dispose(); this.loaded.delete(id); }
-    for (const id of want) if (!this.loaded.has(id)) { await this.adapters.get(id)!.init(); this.loaded.add(id); }
+    for (const id of want) {
+      if (this.loaded.has(id)) continue;
+      try {
+        await this.adapters.get(id)!.init();
+        this.loaded.add(id);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        // P0-4: nothing can be measured without the primary: fail clearly.
+        if (id === primary) throw new Error(`primary model ${id} could not start: ${msg}`);
+        // P0-3: an optional model that cannot start is planned as unavailable; the run continues without it.
+        this.failed.set(id, `could not start: ${msg}`);
+        await Promise.resolve().then(() => this.adapters.get(id)!.dispose()).catch(() => {});
+      }
+    }
   }
 
   /** Offer a frame. The orchestrator owns `input.image` from here and closes it. */
@@ -294,11 +337,23 @@ export class Orchestrator {
     try {
       const obs = await a.infer(input);
       const ms = this.now() - t0;
+      this.consecutiveErrors.set(id, 0);
       if (!this.warmupMs.has(id)) this.warmupMs.set(id, ms);
       else (this.latencies.get(id) ?? this.latencies.set(id, []).get(id)!).push(ms);
       return { exec: { modelId: id, role, ...(target ? { target } : {}), ...(input.roi ? { roi: input.roi } : {}), latencyMs: ms, outcome: "ok" }, obs };
     } catch (e) {
       this.stats.errors++;
+      if (role === "primary") this.stats.primaryErrors++;
+      else {
+        // P0-5: switch off an optional model that keeps failing; it is retried on the next exercise selection.
+        const n = (this.consecutiveErrors.get(id) ?? 0) + 1;
+        this.consecutiveErrors.set(id, n);
+        if (n >= OPTIONAL_ERROR_LIMIT && !this.failed.has(id)) {
+          this.failed.set(id, `switched off after ${n} consecutive errors: ${e instanceof Error ? e.message : String(e)}`);
+          this.loaded.delete(id);
+          void Promise.resolve().then(() => a.dispose()).catch(() => {});
+        }
+      }
       return { exec: { modelId: id, role, ...(target ? { target } : {}), latencyMs: this.now() - t0, outcome: "error", detail: e instanceof Error ? e.message : String(e) } };
     } finally { this.running--; }
   }
