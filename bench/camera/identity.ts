@@ -25,7 +25,9 @@ const E = resolve(engineArg);
 const load = (p: string) => import(pathToFileURL(join(E, "src", p)).href);
 const { EXERCISES } = await load("exercises/index.ts");
 const { PoseSmoother } = await load("filters.ts");
-const { unpackDiagFrame } = await load("replay.ts");
+// The landmark decoder is a file-format helper, not engine behaviour; the original engine has none, so fall back to the
+// experimental package's (as bench/camera/replay.ts does).
+const { unpackDiagFrame } = await load("replay.ts").catch(() => import("../../lib/motion-experimental/src/replay.ts"));
 const { ExerciseTracker, framingFor } = await load("tracker.ts");
 
 const inputsDir = join(import.meta.dirname, "inputs");
