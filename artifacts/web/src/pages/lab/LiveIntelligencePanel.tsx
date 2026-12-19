@@ -41,6 +41,8 @@ export function LiveIntelligencePanel() {
   const [confidence,setConfidence]=useState<Confidence|null>(null);
   const [ready,setReady]=useState<{ ms:number; models:string[] }|null>(null);
   const [finished,setFinished]=useState(false);
+  // P0: models that could not start or were switched off; the test continues on the body-tracking model.
+  const [degraded,setDegraded]=useState<orchestration.ModelStatus[]>([]);
   const active=phase!==null;
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.current?.abort();};},[]);
   useEffect(()=>{if(!active)return;const id=setInterval(()=>setClock(performance.now()),200);return()=>clearInterval(id);},[active]);
@@ -51,11 +53,12 @@ export function LiveIntelligencePanel() {
     const c=new AbortController();controller.current=c;
     const frames:Frame[]=[];let lastSummary=0;
     const alive=()=>mounted.current&&controller.current===c;
-    setStats(null);setLast(null);setClock(performance.now());setConfidence(null);setReady(null);setErr(null);setFinished(false);setPhase("camera");
+    setStats(null);setLast(null);setClock(performance.now());setConfidence(null);setReady(null);setErr(null);setFinished(false);setDegraded([]);setPhase("camera");
     try {
       const result=await runLiveOrchestration(video.current,{exerciseId:exercise,view,durationMs:30000},c.signal,{
         phase:p=>{if(alive()&&!c.signal.aborted)setPhase(p);},
         ready:(ms,models)=>{if(alive()&&!c.signal.aborted)setReady({ms,models});},
+        models:s=>{if(alive()&&!c.signal.aborted)setDegraded(s.filter(m=>m.state==="failed"));},
         frame:(f,s)=>{
           if(!alive()||c.signal.aborted)return;
           setLast(f);setClock(performance.now());setStats(s);
@@ -79,6 +82,7 @@ export function LiveIntelligencePanel() {
       <button className="btn-primary" disabled={active} onClick={()=>void start()}>Start test</button><button className="btn-secondary" disabled={!active||phase==="stopping"} onClick={stop}>Stop</button>
     </div>
     {err&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+    {degraded.length>0&&<div role="status" data-testid="live-degraded" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><p className="font-medium">Continuing without {degraded.length===1?"one optional model":`${degraded.length} optional models`}; body tracking is unaffected.</p>{degraded.map(m=><p key={m.modelId} className="mt-1 break-words text-xs">{m.modelId}: {m.reason}</p>)}</div>}
     <div className="grid gap-4 md:grid-cols-2">
       <div><p className="mb-2 text-sm font-medium">Camera preview · {label}</p><div className="overflow-hidden rounded-xl bg-slate-900"><video ref={video} muted playsInline className="aspect-video w-full object-contain" /></div></div>
       <div><p className="mb-2 text-sm font-medium">Latest measured landmarks {recent?"":"· awaiting fresh frame"}</p><LandmarkPreview frame={recent}/><p className="mt-1 text-xs text-ink-soft">Separate image-plane diagram, not an overlay or calibrated 3D measurement. Low-confidence points are hidden.</p></div>

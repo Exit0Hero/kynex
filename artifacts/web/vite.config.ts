@@ -4,6 +4,7 @@ import { execSync } from "node:child_process";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { missingAssetsAre404 } from "./asset-guard.ts";
 
 /**
  * Phase 7 (P7.16): public/ is copied into dist/ wholesale, including git-ignored local development folders
@@ -41,7 +42,7 @@ const engineVersion = (dir: string) => {
 const appBuild = `${git("rev-parse --short HEAD") || "unknown"}${dirty("../..")} ${git("rev-parse --abbrev-ref HEAD") || "?"} ${new Date().toISOString().slice(0, 16)}Z`;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), excludeDevelopmentPublic()],
+  plugins: [react(), tailwindcss(), excludeDevelopmentPublic(), missingAssetsAre404(join(__dirname, "public"))],
   define: {
     __KYNEX_APP_BUILD__: JSON.stringify(appBuild),
     __KYNEX_ENGINE_VERSION_ORIGINAL__: JSON.stringify(engineVersion("motion")),

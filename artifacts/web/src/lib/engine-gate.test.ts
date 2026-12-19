@@ -1,6 +1,6 @@
 /**
- * Runtime check (upstream sync 12 Dec 2026): the experimental engine is only ever chosen for test accounts, whatever is
- * saved on the device. Real patients always get the original engine.
+ * Runtime check of the engine gate. Since 19 Dec 2026 (owner decision, criteria U1): one engine for every account; the
+ * original engine is a frozen offline baseline and is never used live.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -14,17 +14,32 @@ const store = new Map<string, string>();
   removeItem: (k: string) => void store.delete(k),
 };
 const { motionEngine } = await import("./engine.ts");
+const { EXPERIMENTAL_SWITCHES } = await import("./camera-switches.ts");
+const original = await import("@kynex/motion");
+const experimental = await import("@kynex/motion-experimental");
 
-test("engine gate: a saved 'experimental' choice is ignored unless the account is a test account", () => {
-  store.set("kynex-motion-engine", "experimental");
-  const real = motionEngine(false);
-  const test1 = motionEngine(true);
-  assert.equal(real.choice, "original");
-  assert.equal(motionEngine(undefined).choice, "original");
-  assert.equal(test1.choice, "experimental");
-  // The tracker really is a different implementation, and the real patient gets the original one.
-  assert.notEqual(real.ExerciseTracker, test1.ExerciseTracker);
-  assert.equal(real.framingText, null);
-  store.set("kynex-motion-engine", "original");
-  assert.equal(motionEngine(true).ExerciseTracker, real.ExerciseTracker);
+// Rewritten 19 Dec 2026 (owner decision "one engine for every patient", criteria U1): this test asserted that real
+// patients get the original engine. It now asserts the new rule: everyone gets the one engine, a saved choice from an
+// older build changes nothing, and research overrides reach test accounts only.
+test("engine gate (U1): every account gets the one engine; a saved 'original' choice is ignored", () => {
+  for (const saved of ["original", "experimental", null]) {
+    if (saved === null) store.delete("kynex-motion-engine"); else store.set("kynex-motion-engine", saved);
+    for (const account of [false, true, undefined]) {
+      const e = motionEngine(account);
+      assert.equal(e.choice, "experimental", `${saved} / ${account}`);
+      assert.equal(e.ExerciseTracker, experimental.ExerciseTracker);
+      assert.notEqual(e.ExerciseTracker, original.ExerciseTracker, "the original engine is never used live");
+      assert.equal(e.framingText, experimental.framingText);
+    }
+  }
+});
+
+test("engine gate (U1/U3): camera-switch overrides apply to test accounts only; real patients get the reviewed defaults", () => {
+  store.set("kynex-camera-switches", JSON.stringify({ secondaryVerification: true, secondaryLightning: true, twoPersonDetection: false }));
+  const real = motionEngine(false), test1 = motionEngine(true);
+  assert.equal(test1.switches.secondaryVerification, true);
+  assert.equal(test1.switches.twoPersonDetection, false);
+  assert.deepEqual(real.switches, EXPERIMENTAL_SWITCHES);
+  assert.deepEqual(motionEngine(undefined).switches, EXPERIMENTAL_SWITCHES);
+  store.delete("kynex-camera-switches");
 });

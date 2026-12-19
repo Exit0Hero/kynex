@@ -11,6 +11,8 @@ export interface LiveCallbacks {
   phase(phase: LivePhase): void;
   frame(frame: orchestration.OrchestratedFrame, stats: orchestration.OrchestratorStats): void;
   ready(ms: number, models: string[]): void;
+  /** P0: model readiness whenever it changes (e.g. an optional model could not start or was switched off). */
+  models?(status: orchestration.ModelStatus[]): void;
 }
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const aborted = (signal: AbortSignal) => { if (signal.aborted) throw new DOMException("Stopped", "AbortError"); };
@@ -80,6 +82,12 @@ export async function runLiveOrchestration(video: HTMLVideoElement, opts: LiveOp
     orch = o; o.setView(opts.view);
     await o.setExercise(opts.exerciseId);
     aborted(signal);
+    let lastStatus = "";
+    const reportModels = () => {
+      const s = o.modelStatus(), key = JSON.stringify(s);
+      if (key !== lastStatus && !signal.aborted) { lastStatus = key; callbacks.models?.(s); }
+    };
+    reportModels();
     phase("preflight");
     let first: LiveFrame<ImageBitmap> | null = null;
     const deadline = performance.now() + 5000;
@@ -99,7 +107,9 @@ export async function runLiveOrchestration(video: HTMLVideoElement, opts: LiveOp
     await pumpLiveFrames<ImageBitmap>({
       now: () => performance.now(), sleep,
       capture: (id, t) => {
-        if (o.stats.errors) throw Error("A model failed; stop and restart the test");
+        // P0: only the primary model can stop the test; optional models are switched off and reported.
+        if (o.stats.primaryErrors) throw Error("The body-tracking model failed; stop and restart the test");
+        reportModels();
         if (stream?.getVideoTracks().every(track => track.readyState === "ended")) throw Error("Camera disconnected");
         return capture(id, t);
       },
@@ -109,7 +119,8 @@ export async function runLiveOrchestration(video: HTMLVideoElement, opts: LiveOp
     phase("stopping");
     if (!signal.aborted) await o.flush();
     recording = false;
-    if (o.stats.errors && !signal.aborted) throw Error("A model failed; results are incomplete");
+    reportModels();
+    if (o.stats.primaryErrors && !signal.aborted) throw Error("The body-tracking model failed; results are incomplete");
     return { ...o.stats };
   } finally {
     recording = false; stopCamera(); signal.removeEventListener("abort", stopCamera);

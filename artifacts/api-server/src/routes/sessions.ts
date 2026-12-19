@@ -38,7 +38,6 @@ import { patientFor } from "../care/access.ts";
 import { plannedOn, RED_FLAG_WORDS } from "../care/insights.ts";
 import { loadPlan } from "../care/plans.ts";
 import { targetForResult } from "../care/counted-target.ts";
-import { isTestAccount } from "../auth/reset-journey.ts";
 import { sessionReport, sessionRows } from "../care/reports.ts";
 import { clock, describeDay, today } from "../care/time.ts";
 
@@ -157,12 +156,13 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
       .then((r) => r.map((x) => x.i));
     if (!item || item.exerciseId !== exercise.id) return void res.status(400).json({ error: "That exercise isn't in your plan any more." });
   }
-  // Prescription integrity R1/R2/R5/R6/R10: record the target the counting engine actually used. The experimental engine
-  // is only ever offered to test accounts, so a claim of it from anyone else is refused rather than recorded.
+  // Prescription integrity R1/R2/R5/R6/R10: record the target the counting engine actually used.
+  // U4 (19 Dec 2026, one engine for every patient): the experimental engine is the app's only engine, so its results are
+  // accepted from every patient (they were refused, 400, for non-test accounts). "original" from older app builds is still
+  // accepted; an unknown engine is refused by the request schema.
   // QA D1: only a camera result names the engine that counted. Tap-counted results and app builds that do not report an
   // engine get no movement target (R6): never an engine, target or tolerance that did not count them.
   const engine = input.mode === "camera" ? (input.capture?.engine ?? null) : null;
-  if (engine === "experimental" && !isTestAccount(req.user!.mobile)) return void res.status(400).json({ error: "The exercise results couldn't be read." });
   const counted = targetForResult(input.mode, engine, input.exerciseSlug, item?.rangeLevel ?? "standard");
   const target: ExerciseTarget = {
     sets: item?.sets ?? def.dose.sets,

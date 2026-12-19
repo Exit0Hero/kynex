@@ -1,0 +1,2002 @@
+{
+ "bob|neck-rotation|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "4ea92be54a75c71e",
+  "fin": "7befc19ad90a7309",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|neck-rotation|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "73f7167597979aaa",
+  "fin": "95f6e7d3de62fd3e",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|neck-side-bend|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "7712de3862129ec9",
+  "fin": "af46349720055bb1",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|neck-side-bend|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "e6781a7127dcd5eb",
+  "fin": "c9368fe9c4f19807",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|chin-tuck|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "e9a025c089ca5cc7",
+  "fin": "8228714f20ddfd56",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|chin-tuck|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "29c4ec8bc8fae537",
+  "fin": "3848f1be9d6f756c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|shoulder-flexion|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "0bc6c238466575f3",
+  "fin": "b1980318910e56ee",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|shoulder-flexion|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "7699cd32c6d8a117",
+  "fin": "b3fbd79970ac5373",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|shoulder-abduction|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "da8828a864ee8d60",
+  "fin": "985f0756c2a07aa2",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|shoulder-abduction|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "784c5f0912e82523",
+  "fin": "c13bd28f63e64895",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|elbow-flexion|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "42dce4a412d1486d",
+  "fin": "68cc8952b698b526",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|elbow-flexion|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "f48da40d8957c572",
+  "fin": "653a4efb2cb95442",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|shoulder-shrug|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "e66c4537bf0551f3",
+  "fin": "a2d42cdc76e53226",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|shoulder-shrug|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "3c3cf7f24c26006b",
+  "fin": "a9b3ee9eca1265f0",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|forward-bend|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "cbcbfdf3b00b71ae",
+  "fin": "16fa45e4ffea0e7e",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|forward-bend|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "dea48581939d1f70",
+  "fin": "eda26bfe0c3d30bb",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|side-bend|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "a26742167189de67",
+  "fin": "41ccdc08327875ff",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|side-bend|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "a535855a553815a9",
+  "fin": "596d7db39b27d9f8",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|trunk-rotation|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "089bc8ea9357978e",
+  "fin": "b4935e4b704616cc",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|trunk-rotation|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "fdc1c613e7a6bb91",
+  "fin": "61d87371d3d5ad83",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|back-extension|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "53e779b91307af96",
+  "fin": "91ed898b7b5098e4",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|back-extension|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "f0bc1b00ceb80ef4",
+  "fin": "b52fbf8146cb5234",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|bird-dog|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "3b171fdc9e74ea97",
+  "fin": "569e5bf313a7f47c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|bird-dog|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "0db70c1262dc49bd",
+  "fin": "df0c33e349218e97",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|glute-bridge|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "a209b247112adbd6",
+  "fin": "5db662d79cb94dc8",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|glute-bridge|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "bbe7626e4ed9c7b1",
+  "fin": "741e274311eb14fa",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|straight-leg-raise|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "a209b247112adbd6",
+  "fin": "1822fd37039a4c87",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|straight-leg-raise|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "382a3fce71e246c0",
+  "fin": "db5de8c011a356a0",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|sit-to-stand|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "b4da0c8a17023558",
+  "fin": "9eee38c562b965a4",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|sit-to-stand|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "a38bc288b10cbad1",
+  "fin": "2f675ae4111c45c3",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|squat|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "40dc6ad67c9d7a11",
+  "fin": "efe665f3e8f10d7c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|squat|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "96b0e6e0796c1d9a",
+  "fin": "aa57d6c429d34055",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|hip-abduction|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "5eac0e694e4d1caf",
+  "fin": "5656f2368d65f2ab",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|hip-abduction|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "787fdd44d693ce56",
+  "fin": "30ac9a761d489421",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|marching|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "0f28bdc4f3ec0718",
+  "fin": "a8e60f9cb35e3098",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|marching|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "707e3019af8db181",
+  "fin": "dfaff3526b0483ce",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|hip-extension|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "8929fe40f1cf76aa",
+  "fin": "d3fe273e60d8c2af",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|hip-extension|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "02e18ad016e5c77f",
+  "fin": "1f87fe91081abc13",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|forward-lunge|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "b13698c8374e6a5a",
+  "fin": "aa09f95ce9480bff",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|forward-lunge|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "9f8cfa5131f64292",
+  "fin": "df7d105ee8ffc395",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|calf-raise|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "47bf53c9ce9d431e",
+  "fin": "82436b3470190c98",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|calf-raise|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "c5fb7c885eb584b4",
+  "fin": "084f5840e3274081",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|seated-knee-extension|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "b4da0c8a17023558",
+  "fin": "f6aa8af5f1915dd1",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|seated-knee-extension|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "a38bc288b10cbad1",
+  "fin": "21f764c900c2139a",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|hamstring-curl|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "9d11390a16824e36",
+  "fin": "cd9573f11b1ad2a7",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|hamstring-curl|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "f4f26c6b0b37d5a8",
+  "fin": "f31bde0687e107a4",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|single-leg-stance|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "a0fbdfb61757cc8c",
+  "fin": "87b492dde6d8be60",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|single-leg-stance|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "c34df0bf1f21a691",
+  "fin": "aec4b8c49aa6d495",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|plank|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "611b10f0ab50813b",
+  "fin": "1315c4cd9e6a207f",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "bob|plank|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "718a099046bb7471",
+  "fin": "7d1979d18165d1f8",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|neck-rotation|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "fa846edc5be29cdc",
+  "fin": "6f6952018fe89ae8",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|neck-rotation|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "de4f2b136203981b",
+  "fin": "870ca6953cb58651",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|neck-side-bend|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "47e4eccc087114e6",
+  "fin": "449e52c7b5b5ec77",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|neck-side-bend|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "c3bfc00737c2db0f",
+  "fin": "350822dcbb16a6b4",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|chin-tuck|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "00896e638a6d8613",
+  "fin": "5131caf7234abdc7",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|chin-tuck|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "a6def1ddfc3dc96d",
+  "fin": "8d5f178f41b0508b",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|shoulder-flexion|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "1404f9a5d4c7126a",
+  "fin": "e27a224c1801b05b",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|shoulder-flexion|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "2936c64dde9f99a3",
+  "fin": "76bb4f79114646a3",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|shoulder-abduction|app": {
+  "frames": 180,
+  "events": 12,
+  "ev": "ce908dfcd608b00f",
+  "snap": "b21247a0ced22c73",
+  "fin": "a40c63b1ffc8746c",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|shoulder-abduction|plain": {
+  "frames": 180,
+  "events": 11,
+  "ev": "1bd853d24d27b8db",
+  "snap": "fbfdf83572d183f5",
+  "fin": "7f69c5281ace5e01",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|elbow-flexion|app": {
+  "frames": 180,
+  "events": 11,
+  "ev": "ecc9147dec56b143",
+  "snap": "03156af606ce6e9c",
+  "fin": "9a9259e2f1ec9409",
+  "full": 0,
+  "partial": 4,
+  "uncertain": 0
+ },
+ "dance|elbow-flexion|plain": {
+  "frames": 180,
+  "events": 10,
+  "ev": "3da801e81afad207",
+  "snap": "99af8581f4de41be",
+  "fin": "e8ecfb4750ad984f",
+  "full": 0,
+  "partial": 4,
+  "uncertain": 0
+ },
+ "dance|shoulder-shrug|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "8cc8bc795f799489",
+  "fin": "2b70c593e0c37965",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|shoulder-shrug|plain": {
+  "frames": 180,
+  "events": 3,
+  "ev": "ba336a1041533fee",
+  "snap": "05951af048f902ac",
+  "fin": "6a9095e60837014d",
+  "full": 2,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|forward-bend|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "841aa6a3c33557b4",
+  "fin": "e7928da0fa055a51",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|forward-bend|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "f49a55982028df6d",
+  "fin": "3c56218268079303",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|side-bend|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "e5dd69fc63367d05",
+  "fin": "be92d296cecbb038",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|side-bend|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "24154822c0f45381",
+  "fin": "248903eed4489fde",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|trunk-rotation|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "9b238359db72fae1",
+  "fin": "0b83872be2b1b0d9",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|trunk-rotation|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "cc10213ab519bdef",
+  "fin": "ce11d871a64ffd66",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|back-extension|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "f4ff66d17a2c39ff",
+  "fin": "70bd81334b608ec1",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|back-extension|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "8ad29455eb0eecd3",
+  "fin": "2ef22ffe5c6b6c15",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|bird-dog|app": {
+  "frames": 180,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "7b69c58a46d17ea6",
+  "fin": "a05c95cab98c2983",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|bird-dog|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "1787b44bf66df0c9",
+  "fin": "09498899afc357c3",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|glute-bridge|app": {
+  "frames": 180,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "03561e92de3bfdbf",
+  "fin": "09419cb7540b3d56",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|glute-bridge|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "f05fc39e26c2fe21",
+  "fin": "02797c3d61f42b13",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|straight-leg-raise|app": {
+  "frames": 180,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "03561e92de3bfdbf",
+  "fin": "f899ef8777eb63fd",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|straight-leg-raise|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "b69a4b47f0897401",
+  "fin": "51a7e62656fd9044",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|sit-to-stand|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "1bf2e9625c696c7d",
+  "fin": "336215628846700b",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|sit-to-stand|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "6736bdf49b5ac810",
+  "fin": "181da801480d78e1",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|squat|app": {
+  "frames": 180,
+  "events": 3,
+  "ev": "52f5ceb6d76feb49",
+  "snap": "65769d829ce050ee",
+  "fin": "64cfc282bb0a8b3e",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 2
+ },
+ "dance|squat|plain": {
+  "frames": 180,
+  "events": 2,
+  "ev": "710146d269d30ad2",
+  "snap": "f92e0cbd8e0a18bb",
+  "fin": "25f1d46f0b47abb9",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 2
+ },
+ "dance|hip-abduction|app": {
+  "frames": 180,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "1ec5c20b315a3221",
+  "fin": "94d69705bb5abae5",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|hip-abduction|plain": {
+  "frames": 180,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "f398bc66191d0132",
+  "fin": "d37526a139ac913d",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|marching|app": {
+  "frames": 180,
+  "events": 5,
+  "ev": "f148ec9adf492a1b",
+  "snap": "fcdf1d4c763de842",
+  "fin": "7cc4710323734e07",
+  "full": 2,
+  "partial": 2,
+  "uncertain": 0
+ },
+ "dance|marching|plain": {
+  "frames": 180,
+  "events": 5,
+  "ev": "626607284795b2a4",
+  "snap": "0fefa18f6167551c",
+  "fin": "c891905ea8e0a406",
+  "full": 3,
+  "partial": 2,
+  "uncertain": 0
+ },
+ "dance|hip-extension|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "a03dff333dc03d8b",
+  "fin": "b3f5373227db3c67",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|hip-extension|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "7bb27ab2b08c281c",
+  "fin": "bea4d0ff1da8d77d",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|forward-lunge|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "2f992d657b4c3b3a",
+  "fin": "74086b1dde2edbdc",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|forward-lunge|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "54e5ab8091381bd3",
+  "fin": "5e136fa742331e78",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|calf-raise|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "1e49aa10a131a894",
+  "fin": "df766cf304a84c36",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|calf-raise|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "400cfb858675a021",
+  "fin": "a3a2bc829c7ba781",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|seated-knee-extension|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "1bf2e9625c696c7d",
+  "fin": "450e68e609a0be7a",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|seated-knee-extension|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "6736bdf49b5ac810",
+  "fin": "99c9d0124252a986",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|hamstring-curl|app": {
+  "frames": 180,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "6153517490ecbf5a",
+  "fin": "ea29f4deb87685af",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|hamstring-curl|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "2df72b96d0ac52c1",
+  "fin": "037d88e221ea02fe",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|single-leg-stance|app": {
+  "frames": 180,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "9fdb4e54efb68747",
+  "fin": "82346bb5a08fc572",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|single-leg-stance|plain": {
+  "frames": 180,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "16eac5b210a88d6f",
+  "fin": "e8674043c8bde1ea",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|plank|app": {
+  "frames": 180,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "a6971704b091c9a4",
+  "fin": "e191d894d9f273d0",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "dance|plank|plain": {
+  "frames": 180,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "ddeb8e276ab3e1e6",
+  "fin": "8df0901820d6306a",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|neck-rotation|app": {
+  "frames": 390,
+  "events": 4,
+  "ev": "7dbf47bbf0f64baa",
+  "snap": "46b8e4d903efae06",
+  "fin": "df592b55d86b820d",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|neck-rotation|plain": {
+  "frames": 390,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "f6300216c9bfe737",
+  "fin": "d6cefce3999a15b7",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|neck-side-bend|app": {
+  "frames": 390,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "5178b0eadfd542ac",
+  "fin": "f391390739321a18",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|neck-side-bend|plain": {
+  "frames": 390,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "98c642d4083e8e07",
+  "fin": "7f63fa85979f243c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|chin-tuck|app": {
+  "frames": 390,
+  "events": 17,
+  "ev": "15607b2fc20cd75e",
+  "snap": "ae20d8ecd0ad1033",
+  "fin": "e207023fb6f56f0f",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 5
+ },
+ "squats|chin-tuck|plain": {
+  "frames": 390,
+  "events": 18,
+  "ev": "fd01a55153ad7ab3",
+  "snap": "dca71fd488f83914",
+  "fin": "3c6d44d0cf5fe94d",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 4
+ },
+ "squats|shoulder-flexion|app": {
+  "frames": 390,
+  "events": 16,
+  "ev": "1b5360bea4a81231",
+  "snap": "f0de8902845abe4a",
+  "fin": "3c8d59e6feb4c8af",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|shoulder-flexion|plain": {
+  "frames": 390,
+  "events": 17,
+  "ev": "42419523495ca9a3",
+  "snap": "72b9cbe5aade3a70",
+  "fin": "e540b6e90b64afcf",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|shoulder-abduction|app": {
+  "frames": 390,
+  "events": 14,
+  "ev": "8e06c3842715cfde",
+  "snap": "d7c188acabea3893",
+  "fin": "92646a75c3ac9cd0",
+  "full": 0,
+  "partial": 1,
+  "uncertain": 0
+ },
+ "squats|shoulder-abduction|plain": {
+  "frames": 390,
+  "events": 13,
+  "ev": "30d505a56a3d968d",
+  "snap": "d4625ac20b4c2df6",
+  "fin": "d8ea892c55ed424a",
+  "full": 0,
+  "partial": 1,
+  "uncertain": 0
+ },
+ "squats|elbow-flexion|app": {
+  "frames": 390,
+  "events": 23,
+  "ev": "d42cfd6a983bbbda",
+  "snap": "a1f9aefd433b33db",
+  "fin": "5f7a864359c56442",
+  "full": 0,
+  "partial": 10,
+  "uncertain": 0
+ },
+ "squats|elbow-flexion|plain": {
+  "frames": 390,
+  "events": 22,
+  "ev": "8203d1c699ffcf58",
+  "snap": "02a68e801a028a26",
+  "fin": "ec39ecc384135822",
+  "full": 0,
+  "partial": 10,
+  "uncertain": 0
+ },
+ "squats|shoulder-shrug|app": {
+  "frames": 390,
+  "events": 4,
+  "ev": "40db16babb1888d5",
+  "snap": "38ac46bd087c5686",
+  "fin": "f2009fbfba6cce67",
+  "full": 0,
+  "partial": 2,
+  "uncertain": 0
+ },
+ "squats|shoulder-shrug|plain": {
+  "frames": 390,
+  "events": 6,
+  "ev": "ffad0dfa308c1f0a",
+  "snap": "411dd721b386c198",
+  "fin": "e3898e08a484701a",
+  "full": 0,
+  "partial": 5,
+  "uncertain": 0
+ },
+ "squats|forward-bend|app": {
+  "frames": 390,
+  "events": 20,
+  "ev": "6de308b06f1434b0",
+  "snap": "5ebc6149c9e0b487",
+  "fin": "7ebf573d2a5d7887",
+  "full": 4,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|forward-bend|plain": {
+  "frames": 390,
+  "events": 21,
+  "ev": "f2417b79138af22b",
+  "snap": "b41b8cd4ed956553",
+  "fin": "6d800c15c3df80c5",
+  "full": 4,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|side-bend|app": {
+  "frames": 390,
+  "events": 16,
+  "ev": "18e10609951bff78",
+  "snap": "4e89b4c63602476b",
+  "fin": "479c24e762681fbf",
+  "full": 0,
+  "partial": 5,
+  "uncertain": 0
+ },
+ "squats|side-bend|plain": {
+  "frames": 390,
+  "events": 16,
+  "ev": "7d15cbefa6372abc",
+  "snap": "c7a465ce5f72457a",
+  "fin": "3fdfa84193297d02",
+  "full": 0,
+  "partial": 5,
+  "uncertain": 0
+ },
+ "squats|trunk-rotation|app": {
+  "frames": 390,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "77b12e88b2220e5e",
+  "fin": "67a77ff9b8094b36",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|trunk-rotation|plain": {
+  "frames": 390,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "199ed2c85ac6c3b6",
+  "fin": "7d0c665debcc6ae2",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|back-extension|app": {
+  "frames": 390,
+  "events": 16,
+  "ev": "4974ef9c3fa91fa2",
+  "snap": "7153dfa62425f321",
+  "fin": "b7c1f127306adee6",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|back-extension|plain": {
+  "frames": 390,
+  "events": 16,
+  "ev": "2845d599e770d0b0",
+  "snap": "a8ecc18a8f944d28",
+  "fin": "7b46b2554063813c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|bird-dog|app": {
+  "frames": 390,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "1080471950418fbd",
+  "fin": "21ad63172daa65bf",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|bird-dog|plain": {
+  "frames": 390,
+  "events": 12,
+  "ev": "243ffe93a3af5421",
+  "snap": "6f5b4d3128182d67",
+  "fin": "2cf3e7ac6cfd114a",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|glute-bridge|app": {
+  "frames": 390,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "6dec96294af508ee",
+  "fin": "1ff29ce720d5d316",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|glute-bridge|plain": {
+  "frames": 390,
+  "events": 18,
+  "ev": "f39794996ba5c5d7",
+  "snap": "f3fb928b4263ab35",
+  "fin": "accd18acd674c2b1",
+  "full": 0,
+  "partial": 1,
+  "uncertain": 5
+ },
+ "squats|straight-leg-raise|app": {
+  "frames": 390,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "6dec96294af508ee",
+  "fin": "5253ea1ca14c202e",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|straight-leg-raise|plain": {
+  "frames": 390,
+  "events": 22,
+  "ev": "7e55dda92906454d",
+  "snap": "cdd1eb8d1f24c04e",
+  "fin": "2f0fef7ed9fe7020",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|sit-to-stand|app": {
+  "frames": 390,
+  "events": 16,
+  "ev": "1cf6eace6fb6774a",
+  "snap": "a642c0306d1a178d",
+  "fin": "386446073ee0f7ca",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 5
+ },
+ "squats|sit-to-stand|plain": {
+  "frames": 390,
+  "events": 18,
+  "ev": "3ab427a464f24f20",
+  "snap": "75cce6102a45bc36",
+  "fin": "800ee5b62cc6cd5b",
+  "full": 1,
+  "partial": 0,
+  "uncertain": 5
+ },
+ "squats|squat|app": {
+  "frames": 390,
+  "events": 6,
+  "ev": "446d9c45ad103fe5",
+  "snap": "6c07ee509c8b7783",
+  "fin": "b12fe987b35dea5a",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|squat|plain": {
+  "frames": 390,
+  "events": 5,
+  "ev": "e0d15affbb97c2dc",
+  "snap": "64424bf0b21bc1d1",
+  "fin": "b9a57ac4bcb7e79f",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|hip-abduction|app": {
+  "frames": 390,
+  "events": 4,
+  "ev": "63eece759d280ea5",
+  "snap": "a4dc4b8b8708a2c4",
+  "fin": "e2f3d7a1055826c5",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|hip-abduction|plain": {
+  "frames": 390,
+  "events": 3,
+  "ev": "514a2d2599c13782",
+  "snap": "5c94c05e089bfecf",
+  "fin": "1dbd7254df28ebae",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|marching|app": {
+  "frames": 390,
+  "events": 11,
+  "ev": "b000824aef0fcb1a",
+  "snap": "5cf581a55ed1b538",
+  "fin": "349a012fad2f32d6",
+  "full": 10,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|marching|plain": {
+  "frames": 390,
+  "events": 10,
+  "ev": "e73a4c720b0b6abe",
+  "snap": "aa241556f80c86f8",
+  "fin": "5efce81aeb07315f",
+  "full": 10,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|hip-extension|app": {
+  "frames": 390,
+  "events": 11,
+  "ev": "dd0410172bcd33c8",
+  "snap": "756bca4e51f1bdb6",
+  "fin": "ed975f975e0099ee",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|hip-extension|plain": {
+  "frames": 390,
+  "events": 12,
+  "ev": "243ffe93a3af5421",
+  "snap": "94f190cee3772333",
+  "fin": "4a4dc09d98166ec0",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|forward-lunge|app": {
+  "frames": 390,
+  "events": 21,
+  "ev": "0be635cb72e932a3",
+  "snap": "d8bc6931a0627b3d",
+  "fin": "6c775c45979ee092",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|forward-lunge|plain": {
+  "frames": 390,
+  "events": 22,
+  "ev": "c4c6b8163e74836d",
+  "snap": "2dda213d1a474c84",
+  "fin": "3f5861c6308de1b4",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|calf-raise|app": {
+  "frames": 390,
+  "events": 12,
+  "ev": "a4f635ee362ac198",
+  "snap": "748c85760f9b118b",
+  "fin": "f7eea917a6b5b3c1",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|calf-raise|plain": {
+  "frames": 390,
+  "events": 13,
+  "ev": "6e747a7ba75f9f8d",
+  "snap": "59e3fa0c23d59d9b",
+  "fin": "1d98afdaf69a4414",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|seated-knee-extension|app": {
+  "frames": 390,
+  "events": 16,
+  "ev": "e98e5f74334f9494",
+  "snap": "a642c0306d1a178d",
+  "fin": "81a03df67511d934",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 5
+ },
+ "squats|seated-knee-extension|plain": {
+  "frames": 390,
+  "events": 18,
+  "ev": "08a0f346d06372ee",
+  "snap": "0ce9cee01d19fb77",
+  "fin": "91b668b6ef7f25d6",
+  "full": 0,
+  "partial": 1,
+  "uncertain": 5
+ },
+ "squats|hamstring-curl|app": {
+  "frames": 390,
+  "events": 21,
+  "ev": "bce9507c7d2f227a",
+  "snap": "175f518faf674635",
+  "fin": "8b1c813ae98746c2",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|hamstring-curl|plain": {
+  "frames": 390,
+  "events": 22,
+  "ev": "fe1e49b453c265a1",
+  "snap": "fa924ba593788090",
+  "fin": "40555398da42bdb1",
+  "full": 5,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|single-leg-stance|app": {
+  "frames": 390,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "2512b885a330752f",
+  "fin": "701556ea9726ee4a",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|single-leg-stance|plain": {
+  "frames": 390,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "ca55902468069ab9",
+  "fin": "18477497ac350976",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|plank|app": {
+  "frames": 390,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "eba537f952171205",
+  "fin": "8af4aa45145be3cb",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "squats|plank|plain": {
+  "frames": 390,
+  "events": 12,
+  "ev": "243ffe93a3af5421",
+  "snap": "2e792425ed8f673d",
+  "fin": "a64230570e3fbead",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|neck-rotation|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "563b820f1230c70f",
+  "fin": "7befc19ad90a7309",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|neck-rotation|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "cc4bd8ab709076f9",
+  "fin": "95f6e7d3de62fd3e",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|neck-side-bend|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "c6002153834f0119",
+  "fin": "af46349720055bb1",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|neck-side-bend|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "d57483497ea461a4",
+  "fin": "c9368fe9c4f19807",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|chin-tuck|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "38093b3b27a55d85",
+  "fin": "8228714f20ddfd56",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|chin-tuck|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "9d022b179aa8ab68",
+  "fin": "3848f1be9d6f756c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|shoulder-flexion|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "a268ea2255f32cdd",
+  "fin": "b1980318910e56ee",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|shoulder-flexion|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "ccfa7a8f8a18d185",
+  "fin": "b3fbd79970ac5373",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|shoulder-abduction|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "085842bd29e4e0cc",
+  "fin": "985f0756c2a07aa2",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|shoulder-abduction|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "2aa97b853e84dea1",
+  "fin": "c13bd28f63e64895",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|elbow-flexion|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "ddbbe4ea843acb7f",
+  "fin": "68cc8952b698b526",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|elbow-flexion|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "d44af2048c904f3d",
+  "fin": "653a4efb2cb95442",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|shoulder-shrug|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "b6949bb40d09311c",
+  "fin": "a2d42cdc76e53226",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|shoulder-shrug|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "1c0187e516660acf",
+  "fin": "a9b3ee9eca1265f0",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|forward-bend|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "09f424485e4ef448",
+  "fin": "16fa45e4ffea0e7e",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|forward-bend|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "95d43bda0ea13908",
+  "fin": "eda26bfe0c3d30bb",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|side-bend|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "c0d235422c68a9d5",
+  "fin": "41ccdc08327875ff",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|side-bend|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "ccf28f14756fcef7",
+  "fin": "596d7db39b27d9f8",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|trunk-rotation|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "13ab5c9b3161b721",
+  "snap": "9eb09a06f0b8479e",
+  "fin": "b4935e4b704616cc",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|trunk-rotation|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "cdc438dc1890e3ed",
+  "snap": "dce0fa14d133c75e",
+  "fin": "61d87371d3d5ad83",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|back-extension|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "dcba1237daaa0bdc",
+  "fin": "91ed898b7b5098e4",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|back-extension|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "e965a55e941e2f41",
+  "fin": "b52fbf8146cb5234",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|bird-dog|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "3b171fdc9e74ea97",
+  "fin": "569e5bf313a7f47c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|bird-dog|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "1d307ec0bfe5345d",
+  "fin": "df0c33e349218e97",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|glute-bridge|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "a209b247112adbd6",
+  "fin": "5db662d79cb94dc8",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|glute-bridge|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "1b04dbee44640589",
+  "fin": "741e274311eb14fa",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|straight-leg-raise|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "a209b247112adbd6",
+  "fin": "1822fd37039a4c87",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|straight-leg-raise|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "8b310eda4dee7d65",
+  "fin": "db5de8c011a356a0",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|sit-to-stand|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "024dfe7742aefb60",
+  "fin": "9eee38c562b965a4",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|sit-to-stand|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "1ad3623b9a3b2fd4",
+  "fin": "2f675ae4111c45c3",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|squat|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "3f315d95bed3efff",
+  "fin": "efe665f3e8f10d7c",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|squat|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "c54449b54df3de3f",
+  "fin": "aa57d6c429d34055",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|hip-abduction|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "6e0c65f88b1ee83d",
+  "fin": "5656f2368d65f2ab",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|hip-abduction|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "16164b8c047c9a3f",
+  "fin": "30ac9a761d489421",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|marching|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "b3fe5cb132aca310",
+  "fin": "a8e60f9cb35e3098",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|marching|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "9e31a82803f0a6b3",
+  "fin": "dfaff3526b0483ce",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|hip-extension|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "15f8e61e934efb5e",
+  "fin": "d3fe273e60d8c2af",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|hip-extension|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "bcae9ee0adfd69c3",
+  "fin": "1f87fe91081abc13",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|forward-lunge|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "881a2ec42b3b7e3f",
+  "fin": "aa09f95ce9480bff",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|forward-lunge|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "c000be576213e7df",
+  "fin": "df7d105ee8ffc395",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|calf-raise|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "fcf56b42db439dff",
+  "fin": "82436b3470190c98",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|calf-raise|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "d42d592323e0739e",
+  "fin": "084f5840e3274081",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|seated-knee-extension|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "024dfe7742aefb60",
+  "fin": "f6aa8af5f1915dd1",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|seated-knee-extension|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "1ad3623b9a3b2fd4",
+  "fin": "21f764c900c2139a",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|hamstring-curl|app": {
+  "frames": 375,
+  "events": 2,
+  "ev": "508f7c6ea7d33f60",
+  "snap": "e2117e95e367de72",
+  "fin": "cd9573f11b1ad2a7",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|hamstring-curl|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "275dbd14fe44f98d",
+  "fin": "f31bde0687e107a4",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|single-leg-stance|app": {
+  "frames": 375,
+  "events": 1,
+  "ev": "0c5813f741a8d0cf",
+  "snap": "ef05a51c4d275b38",
+  "fin": "87b492dde6d8be60",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|single-leg-stance|plain": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "12f15624a4df0d55",
+  "fin": "aec4b8c49aa6d495",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|plank|app": {
+  "frames": 375,
+  "events": 0,
+  "ev": "e3b0c44298fc1c14",
+  "snap": "611b10f0ab50813b",
+  "fin": "1315c4cd9e6a207f",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ },
+ "still|plank|plain": {
+  "frames": 375,
+  "events": 1,
+  "ev": "1e343a25cd5b285c",
+  "snap": "9c11cfddf80c6c77",
+  "fin": "7d1979d18165d1f8",
+  "full": 0,
+  "partial": 0,
+  "uncertain": 0
+ }
+}

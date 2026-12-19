@@ -13,6 +13,7 @@ import { diagOn, diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, overlayFresh, overlaySourceTime } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
+import { cameraErrorText } from "../lib/camera-errors.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
 import { AnalysisBudget, unifiedCameraIntelligence } from "../lib/models/unified-camera-intelligence.ts";
@@ -157,7 +158,7 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent, allowResearch }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -388,7 +389,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
         // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
         // (The options are typed by the Original engine, which has no plantedFeet.)
-        ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
+        // U3: test switches stay test-account only now that every patient runs this engine.
+        ...(routed && allowResearch && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
         ...(phase2.squatOnset ? ({ squatOnset: true } as object) : {}),
         // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
         ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
@@ -962,7 +964,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
       recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
-      if (faceShadowWanted(def.id, routed)) {
+      // U3: face-shadow diagnostics (a second model in a worker) stay test-account only.
+      if (faceShadowWanted(def.id, routed && !!allowResearch)) {
         const v = camera.videoRef.current;
         faceShadow.current = new FaceShadow({
           base: location.origin,
@@ -1221,7 +1224,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       {camera.error && (
         <div className="absolute inset-0 z-30 grid place-items-center p-6 text-center">
           <div>
-            <p className="font-medium">{camera.error}</p>
+            <p className="font-medium">{camera.errorCode ? cameraErrorText(camera.errorCode, lang) : camera.error}</p>
             {onManual && (
               <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
                 {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}

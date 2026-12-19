@@ -10,11 +10,14 @@ import {
   type Side,
   type TrackerSnapshot,
 } from "@kynex/motion";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
+import { useMotionEngine } from "../lib/engine.ts";
 import { useLang } from "../lib/lang.ts";
+import { tryItEngine } from "../lib/try-it-engine.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
+import { cameraErrorText } from "../lib/camera-errors.ts";
 import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from "../lib/voice.ts";
 
 type Phase = "setup" | "live" | "done";
@@ -68,6 +71,10 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   const [noPersonSince, setNoPersonSince] = useState<number | null>(null);
   const [result, setResult] = useState<SessionResult | null>(null);
 
+  // R5: the same engine gate as a prescribed session (test accounts may use the experimental engine; everyone else gets
+  // the original, exactly as before). Null while the account is loading: nothing starts.
+  const engine = useMotionEngine();
+  const parts = useMemo(() => tryItEngine(engine, def), [engine, def]);
   const tracker = useRef<ExerciseTracker | null>(null);
   const coach = useRef(new VoiceCoach());
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -138,7 +145,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
     [def, target, say],
   );
 
-  const camera = useCamera(onFrame);
+  const camera = useCamera(onFrame, parts?.camera);
 
   // Keep the screen awake while the camera runs.
   useEffect(() => {
@@ -155,12 +162,13 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   }, [phase, stopCamera]);
 
   function begin() {
-    tracker.current = new ExerciseTracker(def, {
+    if (!parts) return;
+    tracker.current = parts.makeTracker({
       ...(side === "auto" ? {} : { side }),
       // Holds last as long as the usual dose says, the same as in a patient's session.
       ...(def.dose.holdSeconds ? { overrides: { hold: { targetSeconds: def.dose.holdSeconds } } } : {}),
     });
-    coach.current = new VoiceCoach();
+    coach.current = parts.makeCoach();
     finished.current = false;
     lastSeen.current = performance.now();
     setSnap(null);
@@ -232,7 +240,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           </div>
           {!canSpeak() && <p className="text-sm text-accent-500">This browser can't speak; counts will show on screen only.</p>}
 
-          <button type="button" onClick={begin} className="btn-primary">
+          <button type="button" onClick={begin} disabled={!parts} className="btn-primary">
             {lang === "en" ? "Start camera" : "कैमरा शुरू करें"}
           </button>
           <p className="text-center text-xs text-[#A9B7C3]">
@@ -377,7 +385,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
         {camera.error && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
             <div>
-              <p className="font-medium">{camera.error}</p>
+              <p className="font-medium">{camera.errorCode ? cameraErrorText(camera.errorCode, lang) : camera.error}</p>
               <button type="button" onClick={() => setPhase("setup")} className="mt-4 rounded-xl bg-white px-4 py-2 font-medium text-brand-900">
                 {lang === "en" ? "Back" : "वापस"}
               </button>
