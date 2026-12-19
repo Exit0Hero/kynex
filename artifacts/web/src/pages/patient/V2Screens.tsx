@@ -599,7 +599,7 @@ export function AccountPage({ me }: { me: Me }) {
           </div>
           <p className="nx-lbl">{en ? "Voice and sounds" : "आवाज़"}</p>
           <section className="card nx-list">
-            {toggle(en ? "Kynex AI greets me" : "Kynex AI मेरा स्वागत करे", en ? "When I open the app" : "जब मैं ऐप खोलूँ", greet, (v) => {
+            {toggle(en ? "Kynex greets me" : "Kynex मेरा स्वागत करे", en ? "When I open the app" : "जब मैं ऐप खोलूँ", greet, (v) => {
               setGreet(v);
               setGreetState(v);
             })}

@@ -233,3 +233,15 @@ describe("the questionnaire", () => {
     assert.equal((await call("GET", "/questionnaire", undefined)).status, 401);
   });
 });
+
+test("fork: 'About you' gender and age are asked only when the account does not already hold them", () => {
+  const today = new Date("2026-12-19T12:00:00Z");
+  const gender: Question = { ...AGE_CONDITION, questionId: "1.2", showOnlyIf: "" };
+  const age: Question = { ...AGE_CONDITION, questionId: "1.3", showOnlyIf: "" };
+  const known = { dateOfBirth: "1990-01-01", gender: "male" };
+  const unknown = { dateOfBirth: null, gender: null };
+  assert.equal(isVisible(gender, known, {}, today), false);
+  assert.equal(isVisible(age, known, {}, today), false);
+  assert.equal(isVisible(gender, unknown, {}, today), true);
+  assert.equal(isVisible(age, unknown, {}, today), true);
+});

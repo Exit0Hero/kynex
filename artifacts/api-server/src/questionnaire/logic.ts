@@ -55,6 +55,10 @@ function personOf(profile: Profile, answers: Answers, today: Date) {
 /** Whether a question is shown to this person given their profile and earlier answers. */
 export function isVisible(q: Question, profile: Profile, answers: Answers, today: Date): boolean {
   if (!q.active) return false;
+  // Fork: sign-up already records gender and date of birth on the account, so "About you" 1.2 and 1.3
+  // are asked only when the account does not hold them (upstream asks them instead of the profile).
+  if (q.questionId === "1.2" && profile.gender) return false;
+  if (q.questionId === "1.3" && profile.dateOfBirth) return false;
   const cond = q.showOnlyIf;
   if (cond === "") return true;
   const { female, age } = personOf(profile, answers, today);
