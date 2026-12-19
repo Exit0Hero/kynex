@@ -29,6 +29,8 @@ import { applyLook, useSavedLook } from "./lib/look.ts";
 import { Aura } from "./components/next/Aura.tsx";
 import { AssistantProvider } from "./components/next/Assistant.tsx";
 import { ProfilePage } from "./pages/onboarding/ProfilePage.tsx";
+import { WelcomeIntro } from "./components/next/Welcome.tsx";
+import { introDue, replayIntro } from "./lib/prefs.ts";
 import { SignIn } from "./pages/SignIn.tsx";
 import { StatusPage } from "./pages/StatusPage.tsx";
 import { TalkPage } from "./pages/TalkPage.tsx";
@@ -72,6 +74,7 @@ function SignedInArea() {
 function Screens() {
   // The same request as above (one fetch, shared by the query cache).
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
+  const [, redraw] = useState(0);
   if (me.isPending) return null;
   if (me.isError) {
     return (
@@ -92,9 +95,19 @@ function Screens() {
   if (user.role === "family") return <FamilyHome me={user} />;
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
-  // Kynex AI sits above every patient page, so its microphone stays on while the patient moves around.
+  // Kynex sits above every patient page, so its microphone stays on while the patient moves around.
   const withVoice = (page: ReactNode) => (patient ? <AssistantProvider me={user}>{page}</AssistantProvider> : <>{page}</>);
   // Signup steps for patients: consent, then the profile, then their home page.
+  if (patient && !user.onboarding.consented && introDue()) {
+    return (
+      <WelcomeIntro
+        onStart={() => {
+          replayIntro(false);
+          redraw((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (patient && !user.onboarding.consented) return <ConsentPage />;
   if (patient && !user.onboarding.profileDone) return <ProfilePage me={user} />;
   // After the questionnaire (or straight after the dashboard for centre patients): the four permission pop-ups.
@@ -143,6 +156,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/kin/:memberId">{(p) => <KinMemberPage me={user} memberId={p.memberId} />}</Route>}
       {patient && <Route path="/learn">{<LearnPage me={user} />}</Route>}
       {patient && <Route path="/learn/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
+      {patient && <Route path="/learn/:slug/try">{(p) => <TryItPage slug={p.slug} patient />}</Route>}
       {patient && <Route path="/account">{<AccountPage me={user} />}</Route>}
       {patient && <Route path="/privacy">{<PrivacyPage me={user} />}</Route>}
       {patient && <Route path="/account/band">{<BandPage me={user} />}</Route>}

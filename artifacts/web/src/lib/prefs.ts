@@ -19,7 +19,7 @@ function write(key: string, value: string): void {
   }
 }
 
-/** Kynex AI greets the patient on Home once a day, unless switched off. */
+/** Kynex greets the patient on Home once a day, unless switched off. */
 export const greetOn = () => read(GREET) !== "off";
 export const setGreet = (on: boolean) => write(GREET, on ? "on" : "off");
 
@@ -43,4 +43,26 @@ export function applyTextSize(large: boolean = largeText()): void {
 export function setLargeText(on: boolean): void {
   write(TEXT, on ? "large" : "normal");
   applyTextSize(on);
+}
+
+/** Test app: after "Restart assessment" the welcome screens play again, so the whole start can be seen. */
+export function replayIntro(on: boolean): void {
+  try {
+    if (on) sessionStorage.setItem("kynex-intro", "1");
+    else sessionStorage.removeItem("kynex-intro");
+  } catch {
+    /* private mode: the intro is simply not replayed */
+  }
+}
+export function introDue(): boolean {
+  try {
+    return sessionStorage.getItem("kynex-intro") === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Upstream name for setWakeOn; still opt-in (off until this device saves consent). */
+export function setWake(on: boolean): void {
+  setWakeOn(on);
 }

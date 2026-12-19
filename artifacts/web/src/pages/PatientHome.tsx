@@ -1,12 +1,12 @@
 import { getVideoExercise } from "@kynex/motion";
 import { getGetTodayQueryKey, getListMySessionsQueryKey, reportSymptom, useGetToday, useListMySessions, type Me, type Plan, type SessionRow } from "@kynex/api-client-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { OfferCard } from "../components/Booking.tsx";
 import { PlanSheet } from "../components/PlanSheet.tsx";
+import { QuickBook } from "../components/next/QuickBook.tsx";
 import type { KynexPrompt } from "../components/next/KynexAI.tsx";
 import { NIco } from "../components/next/NIco.tsx";
-import { QuickBook } from "../components/next/QuickBook.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
 import { failed, must, ok } from "../lib/api.ts";
@@ -15,7 +15,7 @@ import { HOME_PICTURE } from "../lib/pictures.ts";
 import { greetOn } from "../lib/prefs.ts";
 import { doneSessions, painSeries } from "../lib/progress.ts";
 
-/** Set when a session has just been finished, so Home's Kynex AI offers a booking once (see SessionPlayer). */
+/** Set when a session has just been finished, so Home's Kynex offers a booking once (see SessionPlayer). */
 export const JUST_FINISHED_KEY = "kynex-just-finished";
 
 /**
@@ -40,7 +40,7 @@ export function PatientHome({ me }: { me: Me }) {
   const minutes = sessionMinutes(todayItems);
   const doneToday = !!t && t.timesPerDay > 0 && t.sessionsDoneToday >= t.timesPerDay && !t.inProgress;
 
-  // Kynex AI speaks first on Home: a greeting once a day, and after a session an offer to book the physio.
+  // Kynex speaks first on Home: a greeting once a day, and after a session an offer to book the physio.
   const [justFinished] = useState(() => {
     try {
       return !!sessionStorage.getItem(JUST_FINISHED_KEY);
@@ -63,7 +63,10 @@ export function PatientHome({ me }: { me: Me }) {
         choices: [{ label: en ? "Yes please" : "हाँ, ज़रूर", href: "/visits" }, { label: en ? "Not now" : "अभी नहीं" }],
       }
     : {
+        // The page already says "Good morning, Joel", so this is only asked aloud, never shown as a silent box.
         key: "hello",
+        voiceOnly: true,
+        aloud: en ? `How are you feeling today, ${firstName}?` : `${firstName}, आज आप कैसा महसूस कर रहे हैं?`,
         text: en ? `${greeting}, ${firstName}. What would you like to do today?` : `नमस्ते, ${firstName}। आज आप क्या करना चाहेंगे?`,
         choices: [
           { label: en ? "Start today's session" : "आज का सेशन शुरू करें", href: "/session" },
@@ -72,7 +75,7 @@ export function PatientHome({ me }: { me: Me }) {
         ],
       };
 
-  // One thing at a time: while the "build your plan" prompt is up, Kynex AI does not also speak.
+  // One thing at a time: while the "build your plan" prompt is up, Kynex does not also speak.
   const planPrompt = me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden;
 
   return (
@@ -108,7 +111,7 @@ export function PatientHome({ me }: { me: Me }) {
                     <>
                       <p>
                         <NIco name="list" />
-                        {todayItems.length} {en ? (todayItems.length === 1 ? "exercise" : "exercises") : "व्यायाम"}
+                        {todayItems.length} {en ? (todayItems.length === 1 ? "exercise" : "exercises") : "एक्सरसाइज़"}
                       </p>
                       <p>
                         <NIco name="clock" />
@@ -249,7 +252,7 @@ function PainCard({ sessions, en }: { sessions: SessionRow[]; en: boolean }) {
             : `अभी ${last}। पहले ${first} था।`
           : en
             ? `Steady at ${last}`
-            : `${last} पर स्थिर`;
+            : `${last} पर टिका हुआ`;
   // 0 (no pain) sits at the bottom of the chart, 10 (extreme) at the top.
   const xy = pts.map((v, i) => [4 + (i * 292) / Math.max(1, pts.length - 1), 98 - v * 8.8] as const);
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
@@ -309,38 +312,43 @@ function CloseX({ onClose, en }: { onClose: () => void; en: boolean }) {
   );
 }
 
-/** Book a video or clinic visit using the clinic's live appointment slots. */
+/** "Talk to your physio": chat, video call or clinic visit. Chat opens the chat; a call or a visit is booked right here, as drawn. */
 export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
-  const [mode, setMode] = useState<"video" | "clinic" | null>(null);
+  const [, navigate] = useLocation();
+  const [booking, setBooking] = useState<"video" | "clinic" | null>(null);
+  const opts = [
+    { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", mode: null },
+    { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "video" },
+    { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" },
+  ] as const;
+  if (booking) {
+    return (
+      <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
+        <CloseX onClose={onClose} en={en} />
+        <QuickBook mode={booking} en={en} onBack={() => setBooking(null)} onDone={onClose} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
       <CloseX onClose={onClose} en={en} />
-      {mode ? (
-        <QuickBook mode={mode} en={en} onBack={() => setMode(null)} onDone={onClose} />
-      ) : (
-        <>
-          <h3 className="pr-10">{en ? "Choose a visit" : "विज़िट चुनें"}</h3>
-          <div className="mt-4">
-            {([
-              { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "video" },
-              { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" },
-            ] as const).map((o) => (
-              <button key={o.mode} type="button" className="nx-opt" onClick={() => setMode(o.mode)}>
-                <span className="nx-tn">
-                  <NIco name={o.icon} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  {o.t}
-                  <small>{o.d}</small>
-                </span>
-                <span className="text-[#8a94a0]">
-                  <NIco name="chev" />
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      <h3 className="pr-10">{en ? "How would you like to reach your physio?" : "आप अपने फ़िज़ियो से कैसे बात करना चाहेंगे?"}</h3>
+      <div className="mt-4">
+        {opts.map((o) => (
+          <button key={o.t} type="button" className="nx-opt" onClick={() => (o.mode ? setBooking(o.mode) : navigate("/care/chat"))}>
+            <span className="nx-tn">
+              <NIco name={o.icon} />
+            </span>
+            <span className="min-w-0 flex-1">
+              {o.t}
+              <small>{o.d}</small>
+            </span>
+            <span className="text-[#8a94a0]">
+              <NIco name="chev" />
+            </span>
+          </button>
+        ))}
+      </div>
     </Sheet>
   );
 }
@@ -400,7 +408,7 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
           {en ? "No" : "नहीं"}
         </button>
       </div>
-      <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "In an emergency, call 112." : "आपात स्थिति में 112 पर कॉल करें।"}</p>
+      <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
     </Sheet>
   );
 }
@@ -424,7 +432,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
     },
     {
       t: en ? "Plan being prepared" : "योजना बन रही है",
-      d: answered ? (en ? `${who} is building your exercises` : `${who} आपके व्यायाम चुन रहे हैं`) : en ? "Starts once your answers are in" : "जवाब मिलने के बाद",
+      d: answered ? (en ? `${who} is building your exercises` : `${who} आपकी एक्सरसाइज़ चुन रहे हैं`) : en ? "Starts once your answers are in" : "जवाब मिलने के बाद",
       state: answered ? "now" : "next",
     },
     {

@@ -6,25 +6,13 @@
  * into the format the voice service wants (16 kHz, 16-bit).
  * Out: the voice service's speech (24 kHz, 16-bit) played without gaps, and stopped at
  * once when the patient starts talking over it.
+ *
+ * The microphone is kept from hearing the voice coming out of the loudspeaker: see echo.ts.
  */
 import { EchoGuard, echoMode, isApplePhone, TAIL_MS } from "./echo.ts";
 
 const MIC_RATE = 16_000;
 const VOICE_RATE = 24_000;
-let shared: AudioContext | null = null;
-
-/** Call from a touch so mobile browsers allow a later voice answer after a local wake word. */
-export function allowSound(): void {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!shared || shared.state === "closed") shared = new Ctx();
-    if (shared.state !== "running") void shared.resume().catch(() => {});
-  } catch {
-    shared = null;
-  }
-}
-
-export const soundAllowed = () => shared?.state === "running";
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -56,10 +44,40 @@ function to16k(block: Float32Array, fromRate: number): Uint8Array {
   return new Uint8Array(out.buffer);
 }
 
+/**
+ * One sound output for the whole visit. Phones only let a page make sound after a touch, and the page stays
+ * allowed once it has been; keeping the same output lets the assistant speak first when Home opens.
+ */
+let shared: AudioContext | null = null;
+
+/** Call from any touch: from then on this page may speak. */
+export function allowSound(): void {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!shared || shared.state === "closed") shared = new Ctx();
+    if (shared.state !== "running") void shared.resume().catch(() => {});
+  } catch {
+    shared = null;
+  }
+}
+
+export const soundAllowed = (): boolean => shared?.state === "running";
+
+/** Tells an iPhone what the page is doing with sound, so it uses its own echo removal while the microphone is on. */
+function soundSession(type: "play-and-record" | "auto"): void {
+  const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  try {
+    if (s) s.type = type;
+  } catch {
+    /* an older iPhone */
+  }
+}
+
 export class TalkAudio {
   private ctx: AudioContext | null = null;
   private nodes: AudioNode[] = [];
   private guard = new EchoGuard();
+  /** From the first sound of an answer until the service says the answer is over. */
   private turnOpen = false;
   private lastSoundAt = -Infinity;
   private mic: MediaStream | null = null;
@@ -83,8 +101,9 @@ export class TalkAudio {
     allowSound();
     if (!shared) throw new Error("Sound isn't available in this browser.");
     this.ctx = shared;
-    await Promise.race([this.ctx.resume(), new Promise((resolve) => setTimeout(resolve, 1500))]);
-    if (this.ctx.state !== "running") throw new Error("Tap the voice button to start sound.");
+    // Without a touch first, a phone never answers this request, so don't wait for ever.
+    await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
+    if (this.ctx.state !== "running") throw new Error("Tap the button to start the voice.");
     this.outGain = this.ctx.createGain();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 256;
@@ -94,15 +113,34 @@ export class TalkAudio {
     this.nodes.push(this.outGain, this.analyser);
   }
 
+  /** The assistant is talking, or was a moment ago: the sound may still be in the room. */
+  private get speakingNow(): boolean {
+    if (this.playing.size > 0) return true;
+    // Between two pieces of one answer there can be a short gap; the answer is not over yet.
+    return performance.now() - this.lastSoundAt < (this.turnOpen ? 2500 : TAIL_MS);
+  }
+
+  /** The service has finished this answer. What is still queued keeps playing, and keeps the microphone closed. */
+  endTurn(): void {
+    this.turnOpen = false;
+  }
+
+  /** The patient can talk over the assistant (earphones); otherwise they wait, or tap to answer. */
+  get canTalkOver(): boolean {
+    return this.guard.mode !== "closed";
+  }
+
   /** Turns the microphone on. Returns false (and the reason) if the patient or the device says no. */
   async startMic(): Promise<{ ok: true } | { ok: false; reason: string }> {
     if (!this.ctx) return { ok: false, reason: "Sound isn't ready." };
     if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: "This browser can't use the microphone here." };
+    soundSession("play-and-record");
     try {
       this.mic = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       });
     } catch (err) {
+      soundSession("auto");
       const name = err instanceof DOMException ? err.name : "";
       return { ok: false, reason: name === "NotAllowedError" ? "Microphone access was not allowed." : "No microphone was found." };
     }
@@ -112,6 +150,8 @@ export class TalkAudio {
       this.stopMic();
       return { ok: false, reason: "The microphone couldn't be started in this browser." };
     }
+    // Turning the microphone on can pause the sound on an iPhone.
+    if (this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
     this.guard.mode = echoMode(this.mic.getAudioTracks()[0]?.label ?? "", isApplePhone(navigator.userAgent, navigator.maxTouchPoints));
     const source = this.ctx.createMediaStreamSource(this.mic);
     this.micNode = new AudioWorkletNode(this.ctx, "kynex-mic-capture");
@@ -123,6 +163,7 @@ export class TalkAudio {
       const heard = !this.muted && this.guard.allow(this.speakingNow, peak);
       this.micLevel = heard ? peak : 0;
       if (this.muted) return;
+      // While it is kept from hearing, the service gets silence, so it still knows when the patient stopped.
       if (!heard) block.fill(0);
       this.onMicAudio(toBase64(to16k(block, rate)));
     };
@@ -138,15 +179,6 @@ export class TalkAudio {
 
   get hasMic(): boolean {
     return this.micNode !== null;
-  }
-
-  private get speakingNow(): boolean {
-    if (this.playing.size > 0) return true;
-    return performance.now() - this.lastSoundAt < (this.turnOpen ? 2500 : TAIL_MS);
-  }
-
-  endTurn(): void {
-    this.turnOpen = false;
   }
 
   /** Plays a piece of Kynex's speech straight after the previous piece. */
@@ -216,8 +248,9 @@ export class TalkAudio {
   stop(): void {
     this.hush();
     this.stopMic();
-    for (const node of this.nodes) node.disconnect();
+    soundSession("auto");
+    for (const n of this.nodes) n.disconnect();
     this.nodes = [];
-    this.ctx = null;
+    this.ctx = null; // the shared output stays, ready for the next time
   }
 }

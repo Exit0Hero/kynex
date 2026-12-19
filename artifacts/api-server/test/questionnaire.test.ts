@@ -7,7 +7,6 @@ delete process.env.DATABASE_URL;
 process.env.LOCAL_DB_DIR = "memory://";
 process.env.DEMO_PASSWORD = "test-password-123";
 process.env.TEST_SIGN_IN_CODE = "482915";
-process.env.KYNEX_OPEN_TESTING = "off"; // open testing has its own tests: open-testing.test.ts
 process.env.TEST_MOBILE_NUMBERS = "+919999900111";
 process.env.SIGN_IN_LIMIT = "1000";
 

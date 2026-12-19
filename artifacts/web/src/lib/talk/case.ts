@@ -104,7 +104,7 @@ export function casePicture(answers: Answers, lang: Lang, age: number | undefine
   if (has(answers, "symptoms", "tingling") || has(answers, "symptoms", "numbness")) behaviour.push(en ? "tingling or numbness reported" : "झनझनाहट या सुन्नपन");
   const worse = (answers.worse?.choices ?? []).filter((c) => c !== "none");
   const better = (answers.better?.choices ?? []).filter((c) => c !== "none");
-  if (worse.length && better.length) behaviour.push(en ? "changes with position and movement" : "हरकत और स्थिति से बदलता है");
+  if (worse.length && better.length) behaviour.push(en ? "changes with position and movement" : "हरकत और पोज़िशन से बदलता है");
   if (has(answers, "pattern", "constant")) behaviour.push(en ? "always there" : "लगातार रहता है");
   if (has(answers, "pattern", "intermittent")) behaviour.push(en ? "comes and goes" : "आता-जाता रहता है");
   if (has(answers, "morning_stiffness", "lt30")) behaviour.push(en ? "short morning stiffness" : "सुबह थोड़ी अकड़न");

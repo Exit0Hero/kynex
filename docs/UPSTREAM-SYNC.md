@@ -8,6 +8,7 @@ push to upstream.
 
 | Date | Upstream `main` tip reviewed | Common ancestor | Upstream-only commits | Selected import |
 |---|---|---|---:|---|
+| 19 Dec 2026 (full sync) | `0759b10` | `b8809e7` | 56 | All compatible app, voice, assistant and UI changes; see "Full sync, 19 Dec 2026" below; branch `sync/full-upstream-2026-12-19` |
 | 19 Dec 2026 | `c5d1b29341e0dc6b562764bcd09a1e5d744b982c` | `b8809e7d2b67f484a9072ad3f8804d9dc099039e` | 49 | `cc7a4ba` (Kin, adapted) and a limited Hindi-localization subset of `904d728`; pending review PR |
 
 The cached `upstream/main` ref was last fetched at 2026-12-18 21:13 UTC. A recovery-time fetch returned HTTP 403 and
@@ -236,3 +237,28 @@ after a number.
 ## 2026-12-19 selective sync (batch 1)
 
 Reviewed upstream main `c5d1b29` against fork main `3e06fe5`. Imported the 10 starter demonstration pictures and English/Hindi videos, the 15 Hindi video variants, corresponding library media selection, Hindi translations for visits/PIN/permission screens and backup script. Media selection is based on `39f4687`, before upstream camera rules changed; the test for the unrelated open-testing starter-plan source was not imported. Upstream demonstration videos remain unreviewed drafts. Kept both motion engines, pose/skeleton, ExerciseRun, SessionPlayer, reporting, session storage, cognitive-care features, auth and applied migrations unchanged. Family/wake/questionnaire and other interdependent updates are deferred for separate review. This is a selective batch, not a full upstream merge.
+
+## Full sync, 19 Dec 2026 (`sync/full-upstream-2026-12-19`)
+
+Upstream `main` tip reviewed: `0759b10` (fetched 19 Dec 2026). Common ancestor `b8809e7`; 56 upstream-only commits. Continued from checkpoint `fc57e69`. Selective, file-level import (no merge commit), so upstream history is not recorded as merged and excluded commits stay visible to the next review.
+
+Method: each upstream-changed file was three-way merged against the closest upstream version our file was imported from (not only the common ancestor), then reviewed. Files touched only by upstream were taken; voice and media binaries were taken only where our copy was an unmodified older upstream version.
+
+### Imported
+- Opt-in "Hey Kynex" wake word (`lib/assistant/wake*`, `public/wake/`), Hindi questionnaire strings, echo guard (`lib/talk/echo.ts`, upstream `lib/talk/audio.ts`), QuickBook visit booking adapted to our appointment API, Call/Book/Message row and CallSheet on Care, welcome intro, commentary, labels, sounds, Hindi media and the 35 re-recorded Fola Hindi clips (`0759b10`).
+- Upstream camera-screen and exercise-complete CSS (styles only; the camera screen itself is unchanged).
+- Upstream tests that hold for this fork (assistant, cue-voice, level, clinic, commentary).
+
+### Deliberately not imported
+- **Open testing (`b727c17`, D-094): authentication bypass.** Any mobile number signed in with a fixed code by default (`KYNEX_OPEN_TESTING` on unless set to `off`), widened `isTestAccount`, starter-plan seeding, WelcomeBack screen and SignIn banner. Removed in full (server, web, spec, env example, tests).
+- Optional date of birth and removal of the adult-only age gate (`6160fee`, server `me.ts`, profile page, spec): needs a product/clinical decision.
+- Wake word on by default (17 Dec upstream decision): conflicts with the approved opt-in privacy policy. `setWake` is kept as an alias of `setWakeOn`; detection stays off until the device saves consent. `assistant/approved.test.ts` asserts opt-in.
+- All motion-engine, camera, pose, skeleton, framing, rep-counting and session-report changes (`lib/motion`, `lib/motion-experimental`, `pose.ts`, `subject-continuity.ts`, `ExerciseRun.tsx`, `SessionPlayer.tsx`, `halves.ts`, the eleven exercises moved to the camera, `exercise-videos.ts`). Fork camera intelligence retained unchanged.
+- Upstream fixed-person family (Kin) pages, cheer sample videos (`public/family-cheer/`) and migration `0011_m6a_family.sql` (numbering clash with our `0011`; superseded by our `0013_family_links.sql`).
+- `approved-screens.ts` registry and test (describes upstream screens this fork intentionally differs from); Ruler rework.
+
+### Voice clips kept for fork camera guidance
+Upstream re-keyed 161 Hindi lines (D-100 Hinglish) and re-recorded 159 clips under the same ids. Our engine still speaks the earlier wording, so the earlier recordings were restored from `origin/main` as `public/voice/hi/fork.<id>.mp3` and mapped in `manifest.json`; the 2 English entries were re-mapped to unchanged clips.
+
+### Verification (UNIT/SIMULATED tier only)
+`pnpm check` passes (typecheck, tests, production build): lib/motion 41/41, lib/motion-experimental 1107/1107, artifacts/web 440 passed, 12 skipped, 0 failed of 452, api-server 219/219. `pnpm bench:typecheck` passes; `pnpm bench:test` 7/7. Protected paths (`lib/motion*`, migrations, `bench/`, pose, engine, subject continuity, ExerciseRun, SessionReport, voice.ts) are byte-identical to `origin/main` apart from the previously approved `0013_family_links` migration. Not verified in a browser or on a phone.

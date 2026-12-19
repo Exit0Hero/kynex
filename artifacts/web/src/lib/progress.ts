@@ -44,6 +44,15 @@ export function goalStages(rows: SessionRow[]) {
   ];
 }
 
+/** The stage names in Hindi (the label above stays English: it is also the stage's key). */
+export const STAGE_HI: Record<string, string> = {
+  "First session done": "पहला सेशन पूरा",
+  "5 sessions done": "5 सेशन पूरे",
+  "Pain below 5": "दर्द 5 से कम",
+  "20 sessions done": "20 सेशन पूरे",
+  "Your goal": "आपका लक्ष्य",
+};
+
 /** V2 3D body render for an exercise region. */
 export function bodyArt(region: string): string {
   const map: Record<string, string> = {

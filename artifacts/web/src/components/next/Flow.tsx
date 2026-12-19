@@ -10,7 +10,7 @@ export function Flow({ children }: { children: ReactNode }) {
   );
 }
 
-/** The bottom of a flow screen. `clear` keeps the button clear of the Kynex AI button on a phone. */
+/** The bottom of a flow screen. `clear` keeps the button clear of the Kynex button on a phone. */
 export function FlowFoot({ children, clear = false }: { children: ReactNode; clear?: boolean }) {
   return <div className={`mt-auto flex w-full flex-col pt-[18px] lg:max-w-[420px] lg:self-center lg:pr-0 ${clear ? "pr-[76px]" : ""}`}>{children}</div>;
 }

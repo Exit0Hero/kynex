@@ -86,7 +86,7 @@ export function Shell({
   aside?: ReactNode;
   /** Use the full width (dashboards on a laptop). */
   wide?: boolean;
-  /** Patients only: something Kynex AI says by itself on this page (the Home greeting). */
+  /** Patients only: something Kynex says by itself on this page (the Home greeting). */
   prompt?: KynexPrompt | null;
 }) {
   const [path] = useLocation();
@@ -132,7 +132,7 @@ const PATIENT_TABS: { href: string; en: string; hi: string; icon: NIcoName }[] =
 /**
  * The patient app's frame, as approved on 11 Dec 2026: four tabs (Home, Progress, Care, Kin) in one pill at
  * the bottom of a phone with the name shown on the selected tab, a glass side rail on a computer, and the
- * one Kynex AI button fixed bottom right.
+ * one Kynex button fixed bottom right.
  */
 function PatientFrame({
   me,

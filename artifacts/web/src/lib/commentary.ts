@@ -23,14 +23,14 @@ const TOUGH = L("That's the set done. Take your time. We'll work on the form tog
 const TOUGH_LAST = L("That's the set done. Take your time. We'll work on the form together next time.", "सेट पूरा हुआ। आराम से। अगली बार हम मिलकर फ़ॉर्म सुधारेंगे।");
 const EXERCISE_20 = L(
   "Exercise complete! 20 out of 20 with good form. Excellent work! Your physio will see this.",
-  "व्यायाम पूरा! 20 में से 20 सही फ़ॉर्म में। बहुत बढ़िया! आपके फ़िज़ियो इसे देखेंगे।",
+  "एक्सरसाइज़ पूरी हुई! 20 में से 20 सही फ़ॉर्म में। बहुत बढ़िया! आपके फ़िज़ियो इसे देखेंगे।",
 );
 const EXERCISE_ALL = L(
   "Exercise complete! Every rep with good form. Excellent work! Your physio will see this.",
-  "व्यायाम पूरा! हर रेप सही फ़ॉर्म में। बहुत बढ़िया! आपके फ़िज़ियो इसे देखेंगे।",
+  "एक्सरसाइज़ पूरी हुई! हर रेप सही फ़ॉर्म में। बहुत बढ़िया! आपके फ़िज़ियो इसे देखेंगे।",
 );
 const SET_DONE = L("Set done.", "सेट पूरा।");
-const THEN_SIDE: Record<Side, Line> = { left: L("Then the left side.", "फिर बायाँ हिस्सा।"), right: L("Then the right side.", "फिर दायाँ हिस्सा।") };
+const THEN_SIDE: Record<Side, Line> = { left: L("Then the left side.", "फिर लेफ़्ट साइड।"), right: L("Then the right side.", "फिर राइट साइड।") };
 
 const plainRest = (s: number) => L(`Rest ${s} seconds.`, `${s} सेकंड आराम।`);
 /** "Breathe easy" rest lines exist from 10 s to 60 s. The upbeat take has the same words, so its key starts "Upbeat". */

@@ -6,9 +6,9 @@ import { NIco } from "./NIco.tsx";
 
 /**
  * The first screens a person sees (next look, version 3.3): the welcome, then three short pages on what they
- * get: the service, the camera, Kynex AI. Then sign-in by mobile number.
+ * get: the service, the camera, Kynex. Then sign-in by mobile number.
  */
-export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; onClinic: () => void }) {
+export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** Not given to someone already signed in: the sign-in and clinic choices are left out. */ onClinic?: () => void }) {
   const [lang] = useLang();
   const en = lang === "en";
   const [slide, setSlide] = useState<number | null>(null);
@@ -25,25 +25,29 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; onCli
             <span className="nx-em">{en ? "recovery" : "आराम"}</span>
             {en ? ", with your QI Spine physio." : " तक, आपके QI Spine फ़िज़ियो के साथ।"}
           </p>
-          <p className="nx-sub mt-10 max-w-[280px]">{en ? "“Hello. I am Kynex AI. I will help you through your recovery.”" : "“नमस्ते। मैं Kynex AI हूँ। ठीक होने के सफ़र में मैं आपके साथ हूँ।”"}</p>
+          <p className="nx-sub mt-10 max-w-[280px]">{en ? "“Hello. I am Kynex. I will help you through your recovery.”" : "“नमस्ते। मैं Kynex हूँ। ठीक होने के सफ़र में मैं आपके साथ हूँ।”"}</p>
         </div>
         <FlowFoot>
           <button type="button" className="nx-pb" onClick={() => setSlide(0)}>
             {en ? "Let us begin" : "आइए शुरू करें"}
           </button>
-          <button type="button" className="nx-txtb" onClick={onStart}>
-            {en ? "Already have an account? Sign in" : "पहले से खाता है? साइन इन करें"}
-          </button>
-          <button type="button" className="nx-g flex w-full items-center gap-3 p-4 text-left" onClick={onClinic}>
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[rgba(244,128,32,.12)] text-[#b3540d]">
-              <NIco name="home" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">{en ? "Coming from a QI Spine clinic?" : "QI Spine क्लिनिक से आ रहे हैं?"}</span>
-              <span className="block text-sm text-ink-soft">{en ? "Sign in with the code your clinic sent you" : "क्लिनिक के भेजे कोड से साइन इन करें"}</span>
-            </span>
-            <NIco name="chev" />
-          </button>
+          {onClinic && (
+            <>
+              <button type="button" className="nx-txtb" onClick={onStart}>
+                {en ? "Already have an account? Sign in" : "पहले से खाता है? साइन इन करें"}
+              </button>
+              <button type="button" className="nx-g flex w-full items-center gap-3 p-4 text-left" onClick={onClinic}>
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[rgba(244,128,32,.12)] text-[#b3540d]">
+                  <NIco name="home" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold">{en ? "Coming from a QI Spine clinic?" : "QI Spine क्लिनिक से आ रहे हैं?"}</span>
+                  <span className="block text-sm text-ink-soft">{en ? "Sign in with the code your clinic sent you" : "क्लिनिक के भेजे कोड से साइन इन करें"}</span>
+                </span>
+                <NIco name="chev" />
+              </button>
+            </>
+          )}
         </FlowFoot>
       </Flow>
     );
@@ -74,12 +78,12 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; onCli
       art: <img src="/art/next/squats-on-foam-pad.jpg" alt="" className="h-[230px] w-[270px] rounded-[30px] object-cover" />,
     },
     {
-      h: en ? "Just talk to Kynex AI" : "बस Kynex AI से बात करें",
+      h: en ? "Just talk to Kynex" : "बस Kynex से बात करें",
       p: en ? "Ask for anything in your own words. It listens, waits for you to finish, and does it." : "अपने शब्दों में कुछ भी कहें। वह सुनता है, आपके पूरा करने का इंतज़ार करता है, और कर देता है।",
       art: (
         <div className="flex flex-col items-center gap-4">
           <VoiceMark mood="listening" className="size-[96px]" />
-          <p className="nx-sub max-w-[260px]">{en ? "One button, bottom right, once you are in the app." : "ऐप के अंदर, नीचे दाईं ओर एक बटन।"}</p>
+          <p className="nx-sub max-w-[260px]">{en ? "One button, bottom right, once you are in the app." : "ऐप के अंदर, नीचे राइट की तरफ़ एक बटन।"}</p>
         </div>
       ),
     },
