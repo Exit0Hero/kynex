@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ok } from "../lib/api.ts";
 import { dateText, timeText, valueText } from "../lib/format.ts";
 import { decodeTrack } from "../lib/track.ts";
-import { getVideo, type StoredVideo } from "../lib/videos.ts";
+import { getVideo, outlineAt, playbackSegments, type StoredVideo } from "../lib/videos.ts";
 import { RepChart } from "./Charts.tsx";
 import { FigurePlayer, type Mark } from "./Figure.tsx";
 import { Badge, Button, feelingWord } from "./ui.tsx";
@@ -389,24 +389,39 @@ function Def({ label, children }: { label: string; children: React.ReactNode }) 
 /** Plays the exercise video kept on this phone, with the body outline drawn on top. */
 function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
   const [v, setV] = useState<StoredVideo | null | undefined>(undefined);
-  const [url, setUrl] = useState<string | null>(null);
+  // V2: one object URL per segment (one unless the camera was restarted during the exercise); `seg` is the one shown.
+  const [urls, setUrls] = useState<string[]>([]);
+  const [seg, setSeg] = useState(0);
+  const autoplayNext = useRef(false);
   const [playing, setPlaying] = useState(false);
   const video = useRef<HTMLVideoElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const url = urls[seg] ?? null;
+  const starts = useRef<number[]>([]);
 
   useEffect(() => {
-    let u: string | null = null;
+    let made: string[] = [];
     void getVideo(id).then((found) => {
       setV(found);
       if (found) {
-        u = URL.createObjectURL(found.blob);
-        setUrl(u);
+        const parts = playbackSegments(found);
+        starts.current = parts.map((p) => p.startMs);
+        made = parts.map((p) => URL.createObjectURL(p.blob));
+        setUrls(made);
+        setSeg(0);
       }
     });
     return () => {
-      if (u) URL.revokeObjectURL(u);
+      made.forEach((u) => URL.revokeObjectURL(u));
     };
   }, [id]);
+
+  // V2: when a segment ends during playback, the next one starts by itself.
+  useEffect(() => {
+    if (!autoplayNext.current) return;
+    autoplayNext.current = false;
+    void video.current?.play();
+  }, [seg]);
 
   // Draw the outline for the current playback time.
   useEffect(() => {
@@ -422,12 +437,8 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
         c.height = h;
         const g = c.getContext("2d")!;
         g.clearRect(0, 0, w, h);
-        const ms = el.currentTime * 1000;
-        let sample = v.outline[0];
-        for (const s of v.outline) {
-          if (s[0]! > ms) break;
-          sample = s;
-        }
+        const ms = (starts.current[seg] ?? 0) + el.currentTime * 1000;
+        const sample = outlineAt(v.outline, ms);
         if (sample && el.videoWidth) {
           // Fit like object-contain.
           const k = Math.min(w / el.videoWidth, h / el.videoHeight);
@@ -454,7 +465,7 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [v, url]);
+  }, [v, url, seg]);
 
   if (v === undefined) return <p className="text-sm text-ink-faint">…</p>;
   if (!v || !url) return <p className="text-sm text-ink-soft">{T.noVideo[lang]}</p>;
@@ -467,7 +478,12 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
           playsInline
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
+          onEnded={() => {
+            if (seg + 1 < urls.length) {
+              autoplayNext.current = true;
+              setSeg(seg + 1);
+            } else setPlaying(false);
+          }}
           className={`aspect-[3/4] w-full object-contain sm:aspect-video ${v.mirrored ? "-scale-x-100" : ""}`}
         />
         <canvas ref={canvas} className={`pointer-events-none absolute inset-0 size-full ${v.mirrored ? "-scale-x-100" : ""}`} aria-hidden />
@@ -485,7 +501,15 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
         >
           {playing ? "❚❚" : "▶"}
         </Button>
-        <Button tone="plain" onClick={() => video.current && (video.current.currentTime = 0)}>
+        <Button
+          tone="plain"
+          onClick={() => {
+            if (seg !== 0) {
+              autoplayNext.current = false;
+              setSeg(0);
+            } else if (video.current) video.current.currentTime = 0;
+          }}
+        >
           ⟲
         </Button>
       </div>

@@ -27,7 +27,8 @@ import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
 import type { Phase } from "../lib/session-timeline.ts";
 import { TrackRecorder } from "../lib/track.ts";
-import { CameraRecorder } from "../lib/videos.ts";
+import { CameraRecorder, type VideoSegment } from "../lib/videos.ts";
+import { CAMERA_DISCONNECTED, CAMERA_RECONNECTED, RecoveryFollower } from "../lib/camera-recovery.ts";
 import { countLines, encouragement, setEndLines, SetTally, type Line } from "../lib/commentary.ts";
 import { hasClips, isSpeaking, speak, speakCount, speakNow, stopSpeaking } from "../lib/voice.ts";
 import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
@@ -61,7 +62,7 @@ export interface RunOutput {
   /** UTC epoch mapped from the movement track monotonic first-frame clock. */
   timelineOriginMs?: number | null;
   result: Omit<SessionExerciseInput, "itemId" | "exerciseSlug" | "feeling">;
-  video: { blob: Blob; outline: number[][]; mirrored: boolean } | null;
+  video: { blob: Blob; outline: number[][]; mirrored: boolean; segments?: VideoSegment[] } | null;
   /** Camera remediation section 19: the end-of-exercise summary shown to the patient (not sent to the server as such). */
   summary?: { kind: ExerciseDefinition["kind"]; data: ExerciseSummary } | null;
 }
@@ -484,7 +485,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // in a counted rep, no form score is claimed (the report shows "–").
       const unassessed = (def.id === "squat" && def.view === "side") || counted.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
       const vis = counted.map(({ r }) => r.visibleRatio);
-      const blob = await recorder.current.stop();
+      const recorded = await recorder.current.stop();
       // Stopped early: silence. Finished: let the last number and "Well done" play out (upstream).
       if (!endedWell.current) stopSpeaking();
       // Section 19: the patient's summary (completed reps include form deviations; partial and unconfirmed apart).
@@ -515,7 +516,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           holds,
           faultCounts,
           visibleRatio: vis.length ? Math.round((vis.reduce((a, b) => a + b, 0) / vis.length) * 100) / 100 : null,
-          videoOnPhone: !!blob,
+          videoOnPhone: !!recorded,
           durationSeconds: Math.round((Date.now() - startedAt.current) / 1000),
           track: track.current.encode(),
           capture: {
@@ -528,7 +529,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             uncertainAttempts: results.current.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
           },
         },
-        video: blob ? { blob, outline: recorder.current.outline, mirrored: facing === "user" } : null,
+        // V1/V2: a camera restart leaves several segments; `blob` stays the first so older readers still play something.
+        video: recorded ? { blob: recorded.segments[0]!.blob, outline: recorder.current.outline, mirrored: facing === "user", ...(recorded.segments.length > 1 ? { segments: recorded.segments } : {}) } : null,
       });
     },
     [def, facing, onFinish, rounds, engine, perSet, item.sets, onTimelinePhase],
@@ -954,6 +956,21 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // Switch limbSwapGuard: only where left and right matter (one-sided or alternating exercises).
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
   const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus, phase2.adaptiveMeasurement, researchOn);
+
+  // V1/V3: an automatic camera restart (useCamera C2) keeps the video (a new segment on the new stream) and is written
+  // into the session timeline as a disconnection and a recovery.
+  const recovery = useRef(new RecoveryFollower());
+  useEffect(() => {
+    if (recovery.current.reconnects(camera.reconnects) && !finished.current) onTimelineEvent?.(CAMERA_DISCONNECTED);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.reconnects]);
+  useEffect(() => {
+    if (!recovery.current.stream() || finished.current) return;
+    const stream = camera.videoRef.current?.srcObject;
+    recorder.current.resume(stream instanceof MediaStream ? stream : null);
+    onTimelineEvent?.(CAMERA_RECONNECTED);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.streamEpoch]);
 
   // Start: camera on, recording, first set.
   useEffect(() => {

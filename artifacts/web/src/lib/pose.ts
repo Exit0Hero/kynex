@@ -159,6 +159,10 @@ export function useCamera(
   const [errorCode, setErrorCode] = useState<CameraErrorCode | null>(null);
   /** C2: one automatic restart after a camera drop (experimental path), at most one per 30 s. */
   const reconnect = useRef(new ReconnectBudget());
+  /** V3: automatic restarts begun in this hook's life (the screen records "Camera disconnected" on each). */
+  const [reconnects, setReconnects] = useState(0);
+  /** V1/V3: counts streams that reached "running"; a change after the first means the camera now shows a new stream. */
+  const [streamEpoch, setStreamEpoch] = useState(0);
   const startRef = useRef<((facingMode: "user" | "environment", reconnecting?: boolean) => Promise<void>) | null>(null);
   const onFrameRef = useRef(onFrame);
   const stream = useRef<MediaStream | null>(null);
@@ -294,6 +298,7 @@ export function useCamera(
         smoother.current.reset();
         displaySmoother.current?.reset();
         setStatus("running");
+        setStreamEpoch((n) => n + 1);
         diagEvent("running", null);
         diagEvent("delegate", worker ? worker.backend : delegate);
         diagCamera(media.getVideoTracks()[0], video, () => id === run.current);
@@ -406,6 +411,7 @@ export function useCamera(
             if (id !== run.current) return;
             if (reconnect.current.take(performance.now())) {
               diagEvent("camera-reconnect", e.code);
+              setReconnects((n) => n + 1);
               void startRef.current?.(facingMode, true);
               return;
             }
@@ -561,7 +567,7 @@ export function useCamera(
 
   /** Movement Lab: live counters of this session's secondary verification (null when it is off). */
   const secondarySummary = useCallback(() => verifierRef.current?.summary() ?? null, []);
-  return { videoRef, status, error, errorCode, start, stop, secondarySummary };
+  return { videoRef, status, error, errorCode, start, stop, secondarySummary, reconnects, streamEpoch };
 }
 
 /* ------------------------------- Drawing -------------------------------- */
