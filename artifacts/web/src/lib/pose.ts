@@ -10,6 +10,7 @@ import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
 import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
 import { createSecondaryClient } from "./secondary/secondary-worker.ts";
+import { loadWithDiagnosis } from "./models/model-assets.ts";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 
@@ -47,7 +48,9 @@ function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
       return m;
     } catch {
       delegate = "CPU";
-      return await make("CPU"); // older phones without usable graphics acceleration
+      // older phones without usable graphics acceleration. P0: if this also fails, name the missing or wrong file
+      // (no extra request when it loads).
+      return await loadWithDiagnosis([["/models/pose_landmarker_full.task", "task"], ["/mediapipe/wasm/vision_wasm_internal.wasm", "wasm"]], () => make("CPU"));
     }
   })();
   landmarkers.set(numPoses, pending);

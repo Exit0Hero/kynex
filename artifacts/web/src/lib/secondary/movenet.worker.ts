@@ -10,6 +10,7 @@ import { loadGraphModel, type GraphModel } from "@tensorflow/tfjs-converter";
 import "@tensorflow/tfjs-backend-webgl";
 import { setWasmPaths } from "@tensorflow/tfjs-backend-wasm";
 import type { secondary } from "@kynex/motion-experimental";
+import { loadWithDiagnosis } from "../models/model-assets.ts";
 type FromSecondary = secondary.FromSecondary;
 type ToSecondary = secondary.ToSecondary;
 
@@ -77,7 +78,9 @@ ctx.onmessage = async (e) => {
       backendReady ??= initBackend(m.base, m.backend);
       const backend = await backendReady;
       if (!models.has(kind)) {
-        const model = await loadGraphModel(`${m.base}/models/secondary/${kind}.json`);
+        // P0: a missing file (or the app page served in its place) is reported as such, not as a JSON parse error.
+        const url = `${m.base}/models/secondary/${kind}.json`;
+        const model = await loadWithDiagnosis(url, "tfjs-graph", () => loadGraphModel(url));
         // Warm-up: compile shaders / allocate once, so the first real request is not an outlier.
         const warm = new OffscreenCanvas(SIZE[kind], SIZE[kind]);
         warm.getContext("2d")!.fillRect(0, 0, 1, 1);

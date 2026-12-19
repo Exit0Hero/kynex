@@ -11,6 +11,7 @@
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { extended, modelAnatomy, models, secondary } from "@kynex/motion-experimental";
 import { createSecondaryClient } from "../secondary/secondary-worker.ts";
+import { loadWithDiagnosis } from "./model-assets.ts";
 
 type Adapter = models.ModelAdapter;
 type Obs = models.ModelObservation;
@@ -37,10 +38,13 @@ export class MediaPipePoseAdapter implements Adapter {
   };
   private lm: PoseLandmarker | null = null;
   async init() {
-    const fs = await FilesetResolver.forVisionTasks(`${BASE}/mediapipe/wasm`);
-    this.lm = await PoseLandmarker.createFromOptions(fs, {
-      baseOptions: { modelAssetPath: `${BASE}/models/pose_landmarker_full.task`, delegate: "GPU" },
-      runningMode: "IMAGE", numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5,
+    // P0: on failure, say which file is missing instead of MediaPipe's generic error.
+    this.lm = await loadWithDiagnosis([[`${BASE}/models/pose_landmarker_full.task`, "task"], [`${BASE}/mediapipe/wasm/vision_wasm_internal.wasm`, "wasm"]], async () => {
+      const fs = await FilesetResolver.forVisionTasks(`${BASE}/mediapipe/wasm`);
+      return PoseLandmarker.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: `${BASE}/models/pose_landmarker_full.task`, delegate: "GPU" },
+        runningMode: "IMAGE", numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5,
+      });
     });
   }
   async infer(input: Input): Promise<Obs> {
@@ -165,7 +169,9 @@ export class RegionalAdapter implements Adapter {
       w.onerror = (e) => { e.preventDefault(); reject(new Error(e.message || "regional worker failed")); };
     });
     this.send({ type: "load", kind: this.kind, base: BASE, delegate: "GPU" });
-    await loaded;
+    // P0: the worker script and the task bundles are opt-in files (secondary-assets --regional); name what is missing.
+    const task = this.kind === "mp-hand" ? "hand_landmarker.task" : "face_landmarker.task";
+    await loadWithDiagnosis([[`${BASE}/regional/regional.worker.js`, "binary"], [`${BASE}/models/regional/${task}`, "task"]], () => loaded);
   }
   async infer(input: Input): Promise<Obs> {
     if (!this.worker) throw new Error("not initialised");
