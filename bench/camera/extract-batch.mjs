@@ -3,6 +3,8 @@
 // VIDEO mode, frame by frame at a fixed rate, and times every detectForVideo call. Self-contained: no app server; the
 // page and every file are served by Playwright from this repository. Nothing leaves the machine.
 //
+// CHROME_ARGS overrides the browser flags (default --disable-gpu; a Chrome without software GL needs
+// "--use-angle=swiftshader --enable-unsafe-swiftshader").
 //   LIST=list.tsv OUT=/dir FPS=15 NUM_POSES=1 MAX_S=60 PLAYWRIGHT_DIR=/dir/with/playwright-core CHROME=/path/chrome \
 //     node bench/camera/extract-batch.mjs
 // list.tsv: one "<id>\t<video path>" per line. Writes <OUT>/<id>.pf.json.gz (format kynex-diag-pf/1, as extract.mjs,
@@ -34,7 +36,7 @@ function findVision() {
 mkdirSync(OUT, { recursive: true });
 const list = readFileSync(process.env.LIST, "utf8").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => l.split("\t"));
 
-const b = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: ["--disable-gpu"] });
+const b = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: (process.env.CHROME_ARGS ?? "--disable-gpu").split(" ").filter(Boolean) });
 const p = await (await b.newContext()).newPage();
 let frameDir = null;
 await p.route("http://kx.local/**", (r) => {

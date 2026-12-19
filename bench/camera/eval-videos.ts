@@ -68,7 +68,8 @@ const md = [
 const lab = rows.filter((r) => r.label !== null);
 if (lab.length) {
   const exact = lab.filter((r) => r.countErr === 0).length, abs = lab.reduce((s, r) => s + Math.abs(r.countErr!), 0), labReps = lab.reduce((s, r) => s + r.label!, 0);
-  md.push("", `Labelled videos: ${lab.length}; exact full-rep count ${exact}/${lab.length}; total |count error| ${abs} over ${labReps} labelled reps.`);
+  const exactAny = lab.filter((r) => r.full + r.partial === r.label).length, absAny = lab.reduce((s, r) => s + Math.abs(r.full + r.partial - r.label!), 0);
+  md.push("", `Labelled videos: ${lab.length} (${labReps} labelled reps). Full reps only: exact ${exact}/${lab.length}, total |count error| ${abs}. Full + partial (every recorded attempt): exact ${exactAny}/${lab.length}, total |error| ${absAny}.`);
 }
 writeFileSync(outPath, md.join("\n") + "\n");
 writeFileSync(outPath.replace(/\.md$/, ".json"), JSON.stringify(rows, null, 1));
