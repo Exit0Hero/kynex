@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, relative, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkModelAssets } from "./check-model-assets.mjs";
 
 const DEV_MEDIA = new Set([".y4m", ".mp4", ".webm", ".mov", ".avi", ".mkv"]);
 /** Approved product videos (upstream sync 12 Dec 2026): the exercise library's demonstration clips, one folder level,
@@ -53,6 +54,8 @@ export function checkDist(dist) {
       for (const [re, what] of PATTERNS) if (re.test(s)) problems.push(`${what} in ${rel}`);
     }
   }
+  // P0 (19 Dec 2026): every model file shipped must be a usable model (JSON + shard sizes, .task and .wasm signatures).
+  problems.push(...checkModelAssets(dist).problems);
   const hasModels = files.some((f) => /(^|\/)models\/.+\.(task|bin)$/i.test(normalizeDistPath(relative(dist, f))));
   if (hasModels && !existsSync(join(dist, "licenses", "model-assets.md"))) problems.push("model assets shipped without licenses/model-assets.md");
   return problems;
