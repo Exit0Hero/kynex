@@ -17,6 +17,7 @@ import { useMotionEngine } from "../lib/engine.ts";
 import { useLang } from "../lib/lang.ts";
 import { tryItEngine } from "../lib/try-it-engine.ts";
 import { drawPose, useCamera } from "../lib/pose.ts";
+import { cameraErrorText } from "../lib/camera-errors.ts";
 import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from "../lib/voice.ts";
 
 type Phase = "setup" | "live" | "done";
@@ -384,7 +385,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
         {camera.error && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
             <div>
-              <p className="font-medium">{camera.error}</p>
+              <p className="font-medium">{camera.errorCode ? cameraErrorText(camera.errorCode, lang) : camera.error}</p>
               <button type="button" onClick={() => setPhase("setup")} className="mt-4 rounded-xl bg-white px-4 py-2 font-medium text-brand-900">
                 {lang === "en" ? "Back" : "वापस"}
               </button>
