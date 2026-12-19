@@ -1,0 +1,72 @@
+# Camera intelligence assignment: progress ledger
+
+Durable record for the 20 Dec 2026 master assignment ("Kynex master camera intelligence engineering assignment").
+Resume from here; do not repeat completed items. Branch: `consolidate/camera-reconciliation-2026-12-19` (PR #60).
+Evidence tiers as in AGENTS.md: SOURCE · UNIT/SIMULATED · INTEGRATION · RECORDED VIDEO · PHYSICAL · CLINICAL.
+
+## 1. Baseline verified (20 Dec 2026, `570835c`, linux-x64, Node 22)
+
+| Gate | Result |
+|---|---|
+| typecheck | pass |
+| lib/motion | 41/41 |
+| lib/motion-experimental | 1124/1124 |
+| artifacts/web | 481: 469 pass, 12 skipped |
+| artifacts/api-server | 221/221 |
+| `bench:synthetic` (2,160 sequences) | precision 100.0, recall 95.4, full ok 90.7, peak err 2.9 / 11.6 deg, lag 115 / 130 ms: **the historical figures reproduce exactly** |
+
+The brief's figures (1,124 / 221 / typecheck) match. The web count is 481 (469 pass), not stated in the brief.
+
+## 2. Already done before this assignment (do not redo)
+
+`docs/CAMERA-P0-AND-UNIFICATION-2026-12-19.md`: MoveNet "Failed to parse model JSON" root cause and fix (missing files
+served as `index.html`; optional models can no longer stop the primary; asset integrity check in `check-dist`); one
+engine (`lib/motion-experimental`) for every patient, Account toggle removed, server accepts its results.
+`docs/CAMERA-RECONCILIATION-2026-12-19.md`: historical branch audit (section 4) and capability matrix (section 7).
+PR #61: camera errors in the patient's language, one automatic reconnect.
+
+## 3. Completed in this assignment
+
+| Commit | Item | Evidence | Result |
+|---|---|---|---|
+| `6cf3944`, `a9b5d90` | Rep peak refinement on for every patient (false "not complete" on full reps) | SIMULATED + real public landmarks | full ok 90.7 -> 98.8%, peak err p95 11.6 -> 7.5 deg, counting unchanged (synthetic 2,160; real clips 100/100 combinations same rep totals). `bench/results/2026-12-20-peak-refinement-default/` |
+| `6e9366d`, `22ee59f` | Exercise video lost at a camera reconnect; timeline had no disconnect/recovery events | UNIT (fake MediaRecorder; the drop test fails on the old code) | video kept in segments across a restart, played in order; "Camera disconnected" / "Camera reconnected" in the session timeline |
+
+## 4. Blockers in this environment (minimum owner action in brackets)
+
+- **No pose model file here**: Google's model host returns 403 from this workspace, so MediaPipe cannot run in a
+  browser here. No latency, fps, numPoses, worker or model-variant measurement is possible from this workspace.
+  [None needed: continue those items in the Codespace, which has internet, with headless Chrome + a fake camera, or
+  on a device.]
+- **Owner's recorded dataset** (`D:/dev/kynex-datasets`, about 92 files) is not reachable: this conversation's
+  computer link has no folder connected. [Owner: connect that folder, or copy it into the Codespace outside git.]
+- No phone or laptop camera access for this agent. PHYSICAL items stay owner-run.
+- Public development clips (`bench/camera/inputs`, 4 clips, real MediaPipe landmarks) have **no ground truth**:
+  usable for "nothing changed / nothing invented" checks only.
+
+## 5. Findings recorded, not yet fixed
+
+- Fast **partial** reps of small depth are missed ("movement too quick to be a rep"): synthetic squat fast, 17 of 71
+  partial reps at 30 fps. Recorded attempts only; counts unaffected. Candidate fix: judge `minRepMs` on the time from
+  the start threshold to the return threshold of the refined trace, or scale it by depth. Needs criteria first.
+- Experimental engine processed about 2.7x fewer frames than the original in a software-rendered sandbox (QUOTED from
+  the 19 Dec report; two-person detection is the suspected cost, +23 ms/frame QUOTED from 14 Dec phone data).
+  **Highest-impact open item for latency**; needs the Codespace or a device to measure.
+- Off-by-default improvements with synthetic evidence that now affect every patient if switched on: limb-swap guard,
+  joint-jump guard, measurement side continuity (`camera-switches.ts`). Each needs its own criteria and replay check.
+
+## 6. Remaining work (in order) and how to continue
+
+1. Push this ledger's commits to PR #60 (done when section 7 lists the push).
+2. Codespace: latency instrumentation run on the squat clip (headless Chrome, fake camera, pose model present):
+   per-stage times, fps with `twoPersonDetection` on/off. Criteria first.
+3. Fast partial reps (section 5).
+4. Problem exercises (shoulder flexion, calf raise, chin tuck, neck rotation): need recordings; until then SOURCE
+   review plus synthetic cases only, no threshold tuning without data.
+5. Exercise validation matrix (all definitions in `lib/motion-experimental/src/exercises`), model inventory with
+   licences (start from `bench/results/2026-12-10-models*`, `docs/camera-evidence/2026-12-14_rtmw3d-*`), TrueMotion
+   gap analysis from public sources only, risk register, release assessment.
+
+## 7. Push log
+
+(filled in when pushed)
