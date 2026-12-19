@@ -12,6 +12,7 @@ import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex
 import { createSecondaryClient } from "./secondary/secondary-worker.ts";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
+import { CameraFailure, ReconnectBudget, cameraErrorCode, type CameraErrorCode } from "./camera-errors.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -151,6 +152,11 @@ export function useCamera(
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  /** C1: what went wrong, for the screen to show in the patient's language (cameraErrorText); null = show `error` as is. */
+  const [errorCode, setErrorCode] = useState<CameraErrorCode | null>(null);
+  /** C2: one automatic restart after a camera drop (experimental path), at most one per 30 s. */
+  const reconnect = useRef(new ReconnectBudget());
+  const startRef = useRef<((facingMode: "user" | "environment", reconnecting?: boolean) => Promise<void>) | null>(null);
   const onFrameRef = useRef(onFrame);
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef<number | null>(null);
@@ -199,17 +205,20 @@ export function useCamera(
   engineRef.current = engine;
 
   const start = useCallback(
-    async (facingMode: "user" | "environment") => {
+    async (facingMode: "user" | "environment", reconnecting = false) => {
       const engine = engineRef.current;
+      // C2-3: a start the screen asks for (not an automatic reconnect) gets a fresh reconnect budget.
+      if (!reconnecting) reconnect.current.reset();
       stop();
       const id = run.current;
       const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
       diagStart(engine?.choice ?? "original", sw);
       setError(null);
+      setErrorCode(null);
       setStatus("loading");
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error("This browser can't use the camera. Open Kynex in Chrome, Edge or Safari.");
+          throw new CameraFailure("unsupported");
         }
         // Resolve the model before opening the camera: a failed module or model download
         // must not leave a permission request or an unowned camera stream running.
@@ -376,6 +385,7 @@ export function useCamera(
           if (id !== run.current) return;
           stop();
           setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
+          setErrorCode(e instanceof CameraFailure ? e.code : null);
           setStatus("error");
         };
         const watch = experimental ? new CameraContinuity(performance.now(), document.visibilityState === "visible") : null;
@@ -387,11 +397,22 @@ export function useCamera(
             watch.visibility(now, visible);
             inference.visibility(now, visible);
           };
-          const onEnded = () => fail(new Error("Camera disconnected. Use manual counting or finish the exercise."));
+          // C2: the first drop restarts the camera by itself (same facing mode, model already loaded); frames stop
+          // meanwhile, so the trackers see an ordinary tracking gap. A second drop within 30 s shows the error.
+          const drop = (e: CameraFailure) => {
+            if (id !== run.current) return;
+            if (reconnect.current.take(performance.now())) {
+              diagEvent("camera-reconnect", e.code);
+              void startRef.current?.(facingMode, true);
+              return;
+            }
+            fail(e);
+          };
+          const onEnded = () => drop(new CameraFailure("disconnected"));
           const timer = window.setInterval(() => {
             if (id !== run.current) return;
             onVisibility();
-            if (watch.stalled(performance.now())) fail(new Error("Camera stopped supplying frames. Use manual counting or finish the exercise."));
+            if (watch.stalled(performance.now())) drop(new CameraFailure("stalled"));
             else inference.poll(performance.now());
           }, 500);
           track?.addEventListener("ended", onEnded);
@@ -518,6 +539,7 @@ export function useCamera(
       } catch (e) {
         if (id !== run.current) return; // overtaken by a newer start or a stop: not an error
         stop();
+        const code = cameraErrorCode(e);
         setError(
           e instanceof DOMException && e.name === "NotAllowedError"
             ? "Camera permission was refused. Allow the camera for this site in the browser settings, then try again."
@@ -525,15 +547,18 @@ export function useCamera(
               ? e.message
               : "Couldn't start the camera.",
         );
+        // C1: browser camera failures get a code; other errors (model download, worker) keep their own text.
+        setErrorCode(code !== "other" || !(e instanceof Error) ? code : null);
         setStatus("error");
       }
     },
     [stop],
   );
+  startRef.current = start;
 
   /** Movement Lab: live counters of this session's secondary verification (null when it is off). */
   const secondarySummary = useCallback(() => verifierRef.current?.summary() ?? null, []);
-  return { videoRef, status, error, start, stop, secondarySummary };
+  return { videoRef, status, error, errorCode, start, stop, secondarySummary };
 }
 
 /* ------------------------------- Drawing -------------------------------- */

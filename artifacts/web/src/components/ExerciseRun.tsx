@@ -13,6 +13,7 @@ import { diagOn, diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, overlayFresh, overlaySourceTime } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
+import { cameraErrorText } from "../lib/camera-errors.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
 import { AnalysisBudget, unifiedCameraIntelligence } from "../lib/models/unified-camera-intelligence.ts";
@@ -1221,7 +1222,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       {camera.error && (
         <div className="absolute inset-0 z-30 grid place-items-center p-6 text-center">
           <div>
-            <p className="font-medium">{camera.error}</p>
+            <p className="font-medium">{camera.errorCode ? cameraErrorText(camera.errorCode, lang) : camera.error}</p>
             {onManual && (
               <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
                 {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}
