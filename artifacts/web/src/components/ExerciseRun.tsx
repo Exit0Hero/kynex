@@ -157,7 +157,7 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent, allowResearch }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -388,7 +388,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
         // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
         // (The options are typed by the Original engine, which has no plantedFeet.)
-        ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
+        // U3: test switches stay test-account only now that every patient runs this engine.
+        ...(routed && allowResearch && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
         ...(phase2.squatOnset ? ({ squatOnset: true } as object) : {}),
         // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
         ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
@@ -962,7 +963,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
       recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
-      if (faceShadowWanted(def.id, routed)) {
+      // U3: face-shadow diagnostics (a second model in a worker) stay test-account only.
+      if (faceShadowWanted(def.id, routed && !!allowResearch)) {
         const v = camera.videoRef.current;
         faceShadow.current = new FaceShadow({
           base: location.origin,

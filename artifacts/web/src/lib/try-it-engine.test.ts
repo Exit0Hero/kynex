@@ -20,24 +20,19 @@ test("TI3: while the account is loading there is no engine, so Try it cannot sta
   assert.equal(tryItEngine(null, squat), null);
 });
 
-test("TI1: real patients and staff keep the original tracker, coach, definition and camera path", () => {
-  store.set("kynex-motion-engine", "experimental"); // a saved choice must not leak to a non-test account
-  for (const account of [false, undefined]) {
-    const t = tryItEngine(motionEngine(account), squat)!;
-    assert.equal(t.routed, false);
-    assert.equal(t.def, squat);
-    assert.ok(t.makeTracker({}) instanceof original.ExerciseTracker);
-    assert.ok(t.makeCoach() instanceof original.VoiceCoach);
-    assert.equal(t.camera, undefined, "useCamera gets no engine, exactly as before");
+// Rewritten 19 Dec 2026 (owner decision "one engine for every patient", U1/U2): TI1 asserted that real patients and staff
+// keep the original engine in Try it. Now every account gets the one engine there, as in prescribed sessions.
+test("TI1 (U2): real patients and staff get the same engine as test accounts in Try it", () => {
+  store.set("kynex-motion-engine", "original"); // a choice saved by an older build changes nothing
+  for (const account of [false, undefined, true]) {
+    const engine = motionEngine(account);
+    const t = tryItEngine(engine, squat)!;
+    assert.equal(t.routed, true, String(account));
+    assert.equal(t.def, experimental.getExercise("squat"));
+    assert.ok(t.makeTracker({}) instanceof experimental.ExerciseTracker);
+    assert.ok(t.makeCoach() instanceof experimental.VoiceCoach);
+    assert.equal(t.camera, engine);
   }
-});
-
-test("TI1: a test account that chose the original engine also keeps the original path", () => {
-  store.set("kynex-motion-engine", "original");
-  const t = tryItEngine(motionEngine(true), squat)!;
-  assert.equal(t.routed, false);
-  assert.ok(t.makeTracker({}) instanceof original.ExerciseTracker);
-  assert.equal(t.camera, undefined);
 });
 
 test("TI2: a test account on the experimental engine gets its tracker, definition, coach and camera switches", () => {

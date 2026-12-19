@@ -636,12 +636,12 @@ export function AccountPage({ me }: { me: Me }) {
       {me.testAccount && (
         <section className="card flex flex-col gap-2 p-4">
           <p className="eyebrow">{en ? "Test account" : "टेस्ट अकाउंट"}</p>
-          <p className="font-semibold">{en ? "Motion engine" : "मोशन इंजन"}</p>
+          <p className="font-semibold">{en ? "Camera tests" : "कैमरा टेस्ट"}</p>
           <EngineSwitch lang={lang} />
           <p className="text-xs text-ink-soft">
             {en
-              ? "Development build: which engine counts reps and checks form. Applies from the next exercise."
-              : "डेवलपमेंट बिल्ड: कौन-सा इंजन गिनती और फ़ॉर्म जाँच करता है। अगले व्यायाम से लागू।"}
+              ? "One camera engine counts reps and checks form for everyone. Research tools: Movement Lab."
+              : "सभी के लिए एक ही कैमरा इंजन गिनती और फ़ॉर्म जाँच करता है। रिसर्च टूल: मूवमेंट लैब।"}
           </p>
         </section>
       )}
