@@ -91,6 +91,11 @@ export interface MetricDefinition {
    */
   baselineOf?: (f: PoseFrame, side: Side) => number | null;
   /**
+   * When baselineOf() is not in the metric's unit (e.g. an image coordinate for a "cm" metric): converts a difference of
+   * two baselineOf() readings into the metric's unit, so the stillness check uses the unit's tolerance.
+   */
+  baselineDelta?: (f: PoseFrame, delta: number) => number;
+  /**
    * The start reading must be within this distance of zero (e.g. the head really is facing
    * the phone). A reading further out is thrown away and taken again.
    */

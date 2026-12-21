@@ -306,3 +306,15 @@ for (const def of EXERCISES.filter((d) => d.kind === "reps" && d.reps)) {
     assert.ok(gapped <= full - 1, `${def.id}: ${gapped} counted with a gap vs ${full} without`);
   });
 }
+
+test("Calf-raise baseline needs stillness: raising from the first frame does not set a raised start level", () => {
+  // 4 raises from the very first frame (no still start), 3 s standing still, then 6 raises.
+  const P = 2500, first = 4 * P, still = 3000;
+  const lift = (t: number) => (t < first ? 0.06 * Math.min(1, 1.6 * bump(t % P, P)) : t < first + still ? 0 : t < first + still + 6 * P ? 0.06 * Math.min(1, 1.6 * bump((t - first - still) % P, P)) : 0);
+  const x = placed("calf-raise", sideRun(first + still + 6 * P + 1000, (t) => ({ heelLift: lift(t) })));
+  // The early raises may or may not be counted once a baseline exists, but the baseline must be the standing level:
+  // every one of the 6 raises after the still period is counted, and nothing is invented.
+  const after = x.result.reps.filter((r) => r.full && r.startMs >= first + still - 200);
+  assert.equal(after.length, 6, JSON.stringify(x.result.reps.map((r) => [r.startMs, r.full, +r.peak.toFixed(1)])));
+  assert.ok(counted(x) <= 10);
+});

@@ -601,9 +601,9 @@ export function aggregateObservations(obs: FrameObservation[]): RepObservations 
  * A start reading is steady when most samples sit close to the middle value: a few jittery
  * frames are fine, a person still moving is not.
  */
-function steadyStart(samples: number[], mid: number, unit: string): boolean {
+function steadyStart(samples: number[], mid: number, unit: string, toUnit: (d: number) => number = (d) => d): boolean {
   const tolerance = unit === "deg" ? 8 : unit === "cm" ? 3 : Infinity;
-  const close = samples.filter((v) => Math.abs(v - mid) <= tolerance).length;
+  const close = samples.filter((v) => Math.abs(toUnit(v - mid)) <= tolerance).length;
   return close >= 0.8 * samples.length;
 }
 
@@ -953,7 +953,8 @@ export class ExerciseTracker {
           const arr = this.baselineSamples.get(m.side);
           if (!arr || arr.length < (this.opts.baselineMs > 0 ? 3 : 1)) { usable = false; continue; }
           const mid = median(arr);
-          if (!steadyStart(arr, mid, this.def.metric.unit) || Math.abs(mid) > (this.def.metric.baselineLimit ?? Infinity)) usable = false;
+          const toUnit = this.def.metric.baselineDelta ? (d: number) => this.def.metric.baselineDelta!(f, d) : undefined;
+          if (!steadyStart(arr, mid, this.def.metric.unit, toUnit) || Math.abs(mid) > (this.def.metric.baselineLimit ?? Infinity)) usable = false;
           taken.set(m.side, mid);
         }
         if (!usable) {
