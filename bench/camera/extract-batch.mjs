@@ -50,16 +50,21 @@ await p.route("http://kx.local/**", (r) => {
   return r.fulfill({ status: 404, body: "" });
 });
 await p.goto("http://kx.local/");
-const init = Date.now();
-await p.evaluate(async (numPoses) => {
+// A fresh landmarker per video: VIDEO mode tracks from the previous frame's region, so one landmarker shared across
+// videos starts each new video from the last one's region and can stay locked on a wrong region for many seconds
+// (Drive lunges (1): hips placed outside the picture for 11 s; extracted alone, the whole body from frame 1).
+const newLandmarker = () => p.evaluate(async (numPoses) => {
+  window.__lm?.close();
   const v = await import("/vision.mjs");
   const fileset = await v.FilesetResolver.forVisionTasks("/wasm");
   window.__lm = await v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate: "CPU" }, runningMode: "VIDEO", numPoses });
 }, NUM_POSES);
-const initMs = Date.now() - init;
 const ua = await p.evaluate(() => navigator.userAgent);
-let tBase = 0; // VIDEO mode needs increasing timestamps across videos
+let tBase = 0;
 for (const [id, video] of list) {
+  const init = Date.now();
+  await newLandmarker();
+  const initMs = Date.now() - init;
   frameDir = mkdtempSync(join(tmpdir(), "kx-frames-"));
   try {
     const extra = process.env.MAX_S ? ["-t", process.env.MAX_S] : [];
