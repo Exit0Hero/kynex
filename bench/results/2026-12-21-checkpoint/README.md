@@ -82,6 +82,35 @@ No subject switches were counted as reps in any clip.
 torso lengths per frame; smoothing delay below one frame at 15 fps (the tool's resolution). Capture-to-render latency
 was not re-measured here (needs the live app; last measurement `bench/results/2026-12-10-live`).
 
+## Patient-faithful benchmark: start foot-room check added (21 Dec, late)
+
+`eval-videos.ts` now builds the tracker exactly as `ExerciseRun.tsx` does, including `startFootRoom` (ankles must be
+above 0.90 of the image height before the first placement). Earlier held-out numbers omitted this and were optimistic.
+`counts-patient-faithful.md` is the regenerated result (fresh extraction, numPoses 1). Dev 7/10, validation 5/5,
+negatives 13/13 (the calf-raise false rep is removed by a 10 cm heel-rise cap), held-out 3/8.
+
+Held-out sessions, counting errors reported separately from correct refusals:
+
+| clip | label | counted | class | evidence |
+|---|---|---|---|---|
+| squat (2), (3), (11) | 2, 6, 4 | 2, 6, 4 | exact | |
+| calf raises (11) | 6 | 0 | correct refusal (protocol) | person never stands still; no baseline |
+| squat (10) | 4 | 0 | correct refusal (framing) | feet cropped, required joints 0 %, 3 framing events, 20 % withheld |
+| squat (12) | 3 | 0 | refusal by foot-room check, borderline | ankles at y 0.92 (presence >= 0.98 throughout), toes at 0.96-0.98 |
+| squat (13) | 5 | 0 | refusal by foot-room check, borderline | ankles at y 0.93 (presence >= 0.97), toes at 0.98-0.99 |
+| lunges (5) | 5 | 1 | counting error | person fills the frame, leaves it, front-oblique |
+
+So 3 of 8 exact, 3 refused with repositioning guidance (framing event shown), 1 counting error, and 1 borderline pair
+that the owner should rule on. Count precision on counted reps stays 100 %. Count recall on held-out is 37 %, of which
+the refusals are 17 of the 22 missing reps.
+
+Foot-room sweep (`counts-foot-room-0.95-sweep.md`, evaluation only; the app default is unchanged at 0.90):
+at 0.93 and 0.95 squats (12) and (13) are counted exactly, held-out becomes 5/8 (count recall 60 %), and dev,
+validation and negatives are unchanged. The owner's own 12 Dec phone baseline puts low ankle presence at 0.1-0.6 % of
+frames for y 0.85-0.95, which supports a start limit nearer 0.95 than 0.90. This is a physical-safety threshold the
+owner approved, so it is NOT changed here; recommended for the owner's decision, with fresh recordings with feet at
+0.90-0.95 to confirm.
+
 ## Dataset limits that block validation
 
 - Calf raises: 1 of 14 Drive clips shows a full body (the rest are feet, calves or other exercises).

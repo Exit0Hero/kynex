@@ -12,6 +12,7 @@ import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
 import { ExerciseTracker, framingFor, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
 import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
 import { hiddenLandmarks } from "../../lib/motion-experimental/src/geometry.ts";
+import { START_FOOT_ROOM } from "../../lib/motion-experimental/src/framing.ts";
 import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
 import { JointJumpGuard } from "../../lib/motion-experimental/src/joint-jump.ts";
 import { LimbSwapGuard } from "../../lib/motion-experimental/src/limb-swap.ts";
@@ -52,7 +53,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const swap = GUARDS.has("swap") && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups] }) : null;
   const jump = GUARDS.has("jump") ? new JointJumpGuard({ adaptive: GUARDS.has("adaptive") }) : null;
   let clipFlagged = 0;
-  const tr = new ExerciseTracker(def, { placement: true, framing: framingFor(def), peakRefinement: true } as never);
+  const tr = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];

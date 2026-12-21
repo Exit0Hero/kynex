@@ -330,6 +330,9 @@ function supportSeen(f: PoseFrame): boolean | null {
   return seen ? false : null;
 }
 
+/** Calf raise: largest ankle rise that can still be a heel raise (the foot stays on the floor). */
+const MAX_HEEL_RISE_CM = 10;
+
 export const calfRaise: ExerciseDefinition = {
   id: "calf-raise",
   name: t("Calf raise", "एड़ी उठाना"),
@@ -382,8 +385,10 @@ export const calfRaise: ExerciseDefinition = {
       // as a share of the ankle's rise in the same frame, is checked through the knee's own height.
       reference: (f) => { const s = nearSide(f); const d = ankleY(f, s) - kneeY(f, s); return d > 0.02 ? kneeY(f, s) : null; },
       measure: (f, standingKneeY) => { const s = nearSide(f); return imgToCm(f, standingKneeY - kneeY(f, s)); },
-      // The knee must rise at least half as much as the ankle rise that counts (shin length stays the same).
-      required: (peakRise) => Math.max(1.2, 0.5 * peakRise),
+      // The knee must rise at least half as much as the ankle rise that counts (shin length stays the same). An ankle
+      // rise beyond 10 cm is the foot leaving the floor (a step or a lunge, Drive calf raises (12): 12 cm), not a heel
+      // raise (4-6 cm): never confirmed.
+      required: (peakRise) => (peakRise > MAX_HEEL_RISE_CM ? Infinity : Math.max(1.2, 0.5 * peakRise)),
     },
   },
   faults: [kneeBent(160)],

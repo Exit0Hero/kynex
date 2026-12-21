@@ -329,3 +329,10 @@ test("Split-stance lunges whose top never reads straighter than ~152 deg are cou
   });
   assert.equal(counted(placed("forward-lunge", frames)), 5);
 });
+
+test("Calf raise: an ankle rise far beyond a heel raise (the foot leaves the floor) is not counted", () => {
+  // heelLift 0.06 is a normal raise (counted, FIX-12); 0.2 lifts the ankle ~3x as far: a step, not a heel raise.
+  assert.equal(counted(placed("calf-raise", calfRaises({}, 0.06))), 6);
+  const step = placed("calf-raise", calfRaises({}, 0.2));
+  assert.equal(counted(step), 0, JSON.stringify(step.result.reps.map((r) => +r.peak.toFixed(1))));
+});
