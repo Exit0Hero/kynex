@@ -45,3 +45,9 @@ test("world output never survives an uncertain image anchor",()=>{
  const w=frame().image;const f=sessionEvidence(0,0,"squat",10,640,320,{...a,world:w},{...b,world:w});
  assert.equal(f.anatomy[0]?.points.find(p=>p.id==="body.left_shoulder"&&p.space==="world-metric-hip-centred")?.status,"uncertain");
 });
+test("explicit suspect flags withhold even unchanged, high-visibility native and world points",()=>{
+ const a=frame(),b=frame();const world=a.image.map(p=>({...p,z:1}));
+ const native={...a,world,suspect:[11]},checked={...b,world:world.map(p=>({...p})),suspect:[12]};
+ const f=sessionEvidence(0,0,"squat",10,640,320,native,checked);
+ assert.equal(f.anatomy[0]?.points.filter(p=>p.status==="uncertain").length,4);
+});

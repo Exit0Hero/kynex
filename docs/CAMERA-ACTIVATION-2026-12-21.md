@@ -12,19 +12,19 @@ PS = prescribed ExerciseRun; TI = Care/Learn Try it; ML = Movement Lab live pane
 
 | Capability | PS | TI | ML / LI |
 |---|---|---|---|
-| Counting engine | experimental for every patient | same engine for supported camera exercises | ML shares useCamera; LI is a separate research orchestrator, not patient counting |
-| MediaPipe Full | default, 2 candidates | same | ML same; LI primary adapter |
-| Subject continuity, reacquisition, anatomical outlier gate | default | same | ML same; LI independent orchestration |
+| Counting engine | experimental for every patient | same engine for supported camera exercises | ML and LI share useCamera; LI uses reviewed patient defaults and is a read-only observer, not patient counting |
+| MediaPipe Full | default, 2 candidates | same | ML same; LI patient VIDEO-mode primary |
+| Subject continuity, reacquisition, anatomical outlier gate | default | same | ML and LI share subject selection and guard path |
 | Measurement smoothing | default | same | ML same |
-| Velocity-aware display smoothing | default; now instantiated at START even if account loaded after mount | now draws that display pose, not measurement pose | ML now recreates display smoother; separate overlay rendering |
-| Old-overlay expiry and raw observed-point gating | existing, now common preview selection | now shares selection and expiry | separate research display |
+| Velocity-aware display smoothing | default; now instantiated at START even if account loaded after mount | now draws that display pose, not measurement pose | ML recreates smoother; LI uses patient drawing renderer |
+| Old-overlay expiry and raw observed-point gating | existing, now common preview selection | now shares selection and expiry | LI shares patient preview selection and drawPose |
 | Camera frame scheduling | default, rVFC where supported | same | ML same |
-| Worker inference | test-account only plus device switch; real patients use main thread; previous phone gate not passed | same | ML test device switch; LI adapters differ |
+| Worker inference | test-account only plus device switch; real patients use main thread; previous phone gate not passed | same | ML test device switch; LI off (patient defaults) |
 | Capture timestamps as tracker clock | off | off | research only |
 | Rep peak refinement | on in prescribed tracker | same reviewed tracker option now wired | research varies |
-| MoveNet Lightning / Thunder | optional verifier; off by default | same; now gets measured-joint focus | LI optional models, ML test switches |
+| MoveNet Lightning / Thunder | optional verifier; off by default | same; now gets measured-joint focus | LI follows patient defaults; ML test switches |
 | Limb swap, adaptive joint jump, measurement-side continuity | off by default; test overrides only | same; now provides relevant limb groups | research |
-| Regional hands / face, anatomy, measurement-confidence channels | research overlay/face shadow only on authorised test sessions | not used | ML/LI research |
+| Regional hands / face, anatomy, measurement-confidence channels | research overlay/face shadow only on authorised test sessions | not used | ML research; LI observation-only |
 | RTMW3D | not installed/used | not installed/used | offline evidence, not deployed |
 | Recording continuity/session report | existing segmented recorder and timeline; API tests | intentionally unsaved practice | research recording only |
 | Exercises | 25 existing camera routes; 11 new engine definitions not activated for prescriptions | existing camera exercise routes | new definitions available for research |
@@ -64,7 +64,7 @@ Do not count ambiguous shoulder movements from the front without distinguishable
 additional exercises until individually validated. RTMW3D offline benchmark (bench/results/2026-12-21-rtmw3d)
 shows no general count gain on 11 labels, weak depth, and invented obscured limbs; no production inclusion
 without new evidence, phone cost and rights review. Remaining work: quantitative anatomical/display improvement,
-common placement/guidance evaluation (practice stays unsaved), unified LI observation feed, re-acquisition/occlusion on independent clips, real-device
+common placement/guidance evaluation (practice stays unsaved), re-acquisition/occlusion on independent clips, real-device
 latency, full session/PDF physical tests and the final acceptance suite.
 
 
@@ -76,7 +76,35 @@ changing its algorithm. Prescribed options are extracted without altering values
 and session recording stay specific to prescribed sessions. Both paths share the same default measurement policy.
 The previous device-local worker flag and phase-two research override could affect a real patient after account
 switching; the worker is now explicitly account-gated, and phase-two overrides require allowResearch. The original
-engine and actual scoring implementation are unchanged. The separate laboratory LI orchestrator remains research.
+engine and actual scoring implementation are unchanged. At that checkpoint, the separate laboratory LI orchestrator remained research (superseded below).
 
 Second checkpoint: all workspace typechecks and production builds passed, web tests 506 passed / 12 skipped;
 committed-input replay output is identical to the base. No new physical-device or accuracy evidence.
+
+## Third repair: one live capture pipeline
+
+Live Intelligence now uses `useCamera` with `motionEngine(false)` (reviewed patient defaults) rather than opening
+its own IMAGE-mode model and independent 7.5 fps capture loop. Its separate drawing uses the same `drawPose` and
+`previewPose` as the patient app. The original research orchestrator/adapters remain in source; recorded model
+comparison and orchestration tabs remain available, and standard Movement Lab retains authorised research toggles.
+This does not introduce a new patient screen or clinical scoring path. LI is an unsaved diagnostic monitor.
+
+The confidence summary takes selected native and guard-checked observations through the existing bounded
+`SessionEvidenceWindow` and `unifiedCameraIntelligence` view qualification, never display-smoothed coordinates.
+Explicitly flagged suspect joints now cannot contribute even when the raw/checked values and visibility match.
+A timed diagnostic separates browser capture, receive and inference timestamps. Drawing stages sample fresh
+drawings only; processing stages sample all delivered frames, with stale skeletons counted separately.
+No sensor-to-photon claim; unavailable timestamps remain unavailable.
+
+Third checkpoint gates: workspace typecheck, web 511 passed / 12 skipped, production build, bench 7/7 + typecheck,
+288/288 recorded-landmark replay identity, original 41/41, experimental 1213 passed / 1 skipped, API 221/221
+using the equivalent Node tsx loader as above.
+Upstream git fetch was retried but still requires authentication. No upstream or counting-engine modifications.
+
+Browser lifecycle smoke: installed a temporary Chromium package outside git and used a local server with fictional
+test account and prerecorded squat as the camera input. Start, frame delivery, stop, restart and stop passed, with
+no uncaught page errors. First sample: 10 delivered, 2 tracked, 8 withheld, no fresh drawing latency samples on
+software WebGL. This is not an accuracy or physical latency pass, and no private data were uploaded.
+Repeat smoke with timing diagnostics: 10 delivered, 5 tracked/5 withheld, all 5 tracked skeletons stale;
+8 processing samples gave p95 11,444 ms including cold startup. No capture-to-draw or fresh display timing
+samples. Start/stop/restart succeeded again. Software rendering is unsuitable for a target-device speed claim.
