@@ -132,6 +132,14 @@ export interface RepRule {
   partial?: number;
   /** Minimum duration of a rep in ms (noise guard). Default 500. */
   minRepMs?: number;
+  /**
+   * Fast reps attempt 3: a movement shorter than `minRepMs` (measured over the whole movement, from the last rest-zone
+   * frame) but at least `minMs` still counts when both sides moved together: the smaller of the two per-side changes
+   * during the rep is at least `ratio` of the larger, and the feet travel at most `maxTravel` body heights. A brisk squat
+   * bends both knees in place; walking bends one knee at a time and moves.
+   * Default off.
+   */
+  fastBilateral?: { minMs: number; ratio: number; maxTravel: number; perSide: (f: PoseFrame) => [number | null, number | null] };
   /** Time the end position must be held for the rep to be "full". Default 0. */
   holdMs?: number;
   /**

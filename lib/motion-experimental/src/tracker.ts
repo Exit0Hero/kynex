@@ -434,6 +434,16 @@ function feetOf(f: PoseFrame): { x: number; y: number; h: number } | null {
 class SideMachine {
   phase: "rest" | "active" = "rest";
   startT = 0;
+  /** Fast reps attempt 3: last frame in the rest zone before the rep (whole-movement duration) and a pending return. */
+  lastRestT = -Infinity;
+  moveT = 0;
+  returnT: number | null = null;
+  /** Per-side metric range during the rep (left min, left max, right min, right max), for `fastBilateral`. */
+  bil: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
+  /** Feet position range during the rep (x min, x max, body height), for `fastBilateral`. */
+  feetX: [number, number, number] = [Infinity, -Infinity, 0];
+  /** Set while a rep is closed by the continuous-reps split (no return to rest): no brisk-rep allowance. */
+  splitClose = false;
   peakP = -Infinity;
   peakV = NaN;
   atPeakSince: number | null = null;
@@ -518,6 +528,9 @@ class SideMachine {
   }
 
   resetRep(): void {
+    this.returnT = null;
+    this.bil = [Infinity, -Infinity, Infinity, -Infinity];
+    this.feetX = [Infinity, -Infinity, 0];
     this.feetS = [];
     this.samples = [];
     this.rawS = [];
@@ -602,7 +615,7 @@ function qualityOf(faultIds: Iterable<string>, rules: FaultRule[], full: boolean
  */
 export class ExerciseTracker {
   readonly def: ExerciseDefinition;
-  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide">> & Pick<RepRule, "corroborate" | "attributeSide">) | null;
+  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral">) | null;
   readonly holdRule: HoldRule | null;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
   private machines: SideMachine[] = [];
@@ -1239,6 +1252,21 @@ export class ExerciseTracker {
     // Phase 4 UN: stationary windows, independent of the rep state (analysis only).
     const sig: SignalSample = { t, v, p, ok: reliable(f, this.def.required(this.sideFor(m, f))) };
     this.stepStationary(m, sig, exitP);
+    // Fast reps attempt 3: a return seen on the previous frame is confirmed unless this frame jumped straight back to
+    // the start level or above (a one-frame dip: a spike, the same rep continues). The rep ends at the return frame and
+    // this frame is handled as a rest frame, exactly as it was before the confirmation existed.
+    if (m.phase === "active" && m.returnT !== null) {
+      if (p >= enterP) m.returnT = null;
+      else {
+        const back = m.returnT;
+        this.closeRep(m, back, events);
+        m.phase = "rest";
+        m.livePhase = "rest";
+        m.restBuf = [];
+        m.cycleBuf = [];
+        m.lastRestT = back;
+      }
+    }
     if (m.phase === "rest") {
       // Phase 4 AV: frames since the previous cycle, for the cycle start.
       m.cycleBuf.push(sig);
@@ -1247,6 +1275,7 @@ export class ExerciseTracker {
       // Phase 4 attempt 2 (BM6): only frames in the rest zone (progress at or below the exit level), so the start of the
       // movement toward the rep's start level does not pull the resting value (seen on shallow reps).
       if (p <= exitP) {
+        m.lastRestT = t;
         m.restBuf.push({ t, v });
         while (m.restBuf.length && m.restBuf[0]!.t < t - REST_WINDOW_MS) m.restBuf.shift();
         const c = r.corroborate?.reference(f);
@@ -1289,6 +1318,8 @@ export class ExerciseTracker {
         }
         m.shadow = null;
         m.restValue = m.restBuf.length >= 3 ? medianOf(m.restBuf.map((x) => x.v)) : null;
+        // Fast reps attempt 3: the minimum duration covers the whole movement, from the last rest-zone frame.
+        m.moveT = m.startT - m.lastRestT <= CYCLE_LOOKBACK_MS ? Math.min(m.lastRestT, m.startT) : m.startT;
       } else {
         m.livePhase = "rest";
       }
@@ -1297,6 +1328,13 @@ export class ExerciseTracker {
       m.samples.push(this.sampleOf(m, f, t, v, p));
       if (m.rawValue !== null) m.rawS.push({ t, v: m.rawValue });
       if (r.attributeSide) m.sideVotes.push({ p, s: r.attributeSide(f) });
+      if (r.fastBilateral) {
+        const [a, b] = r.fastBilateral.perSide(f);
+        if (a !== null && Number.isFinite(a)) { m.bil[0] = Math.min(m.bil[0], a); m.bil[1] = Math.max(m.bil[1], a); }
+        if (b !== null && Number.isFinite(b)) { m.bil[2] = Math.min(m.bil[2], b); m.bil[3] = Math.max(m.bil[3], b); }
+        const ft = feetOf(f);
+        if (ft) { m.feetX[0] = Math.min(m.feetX[0], ft.x); m.feetX[1] = Math.max(m.feetX[1], ft.x); m.feetX[2] = Math.max(m.feetX[2], ft.h); }
+      }
       if (this.def.metric.observe) m.obs.push(this.def.metric.observe(f, this.sideFor(m, f), { baseline: this.baseline.get(m.side) ?? null }));
       const ref = this.corrReference(m);
       if (r.corroborate && ref !== null) {
@@ -1340,9 +1378,12 @@ export class ExerciseTracker {
           const nextRaw = m.rawS.filter((x) => x.t >= top);
           m.samples = m.samples.filter((x) => x.t <= top);
           m.rawS = m.rawS.filter((x) => x.t <= top);
+          m.splitClose = true;
           this.closeRep(m, top, events);
+          m.splitClose = false;
           m.phase = "active";
           m.startT = top;
+          m.moveT = top;
           m.peakP = p;
           m.peakV = v;
           m.samples = nextSamples;
@@ -1354,13 +1395,8 @@ export class ExerciseTracker {
           return;
         }
       }
-      if (p <= exitP) {
-        this.closeRep(m, t, events);
-        m.phase = "rest";
-        m.livePhase = "rest";
-        m.restBuf = [];
-        m.cycleBuf = [];
-      }
+      // Fast reps attempt 3: a return to the rest zone is confirmed by the next frame (see the start of stepReps).
+      if (p <= exitP && m.returnT === null) m.returnT = t;
     }
   }
 
@@ -1434,10 +1470,21 @@ export class ExerciseTracker {
   private closeRep(m: SideMachine, t: number, events: TrackerEvent[], forceUncertain?: string): void {
     const r = this.repRule!;
     const dur = t - m.startT;
+    // Fast reps attempt 3: the minimum duration is checked on the whole movement; a brisk one counts only if both sides
+    // moved together (fastBilateral).
+    // A piece cut off by the continuous-reps split is timed exactly as before (from its start threshold).
+    const whole = m.splitClose ? dur : t - Math.min(m.moveT, m.startT);
+    let longEnough = whole >= r.minRepMs;
+    if (!longEnough && r.fastBilateral && !m.splitClose && whole >= r.fastBilateral.minMs) {
+      const cl = m.bil[1] - m.bil[0], cr = m.bil[3] - m.bil[2];
+      const travel = m.feetX[2] > 0 ? (m.feetX[1] - m.feetX[0]) / m.feetX[2] : Infinity;
+      longEnough = Number.isFinite(cl) && Number.isFinite(cr) && Math.max(cl, cr) > 0 &&
+        Math.min(cl, cr) >= r.fastBilateral.ratio * Math.max(cl, cr) && travel <= r.fastBilateral.maxTravel;
+    }
     // D-MR-1 attempt 2: net feet travel between the start and the end of the rep, on reliable ankle frames only.
     const feetTravel = r.plantedFeet ? this.feetTravel(m, t) : null;
     const stepped = feetTravel !== null && feetTravel > r.plantedFeet;
-    if (forceUncertain !== undefined || (dur >= r.minRepMs && m.peakP >= r.partial && !stepped)) {
+    if (forceUncertain !== undefined || (longEnough && m.peakP >= r.partial && !stepped)) {
       const refined = this.refinePeak(m);
       const peakV = refined ? refined.peak : m.peakV;
       const peakP = refined ? refined.progress : m.peakP;
@@ -1505,7 +1552,7 @@ export class ExerciseTracker {
       if (full) events.push({ type: "rep", rep });
       else events.push({ type: "partial", rep, cue: reachedFull ? HOLD_CUE : PARTIAL_CUE });
     } else if (m.peakP >= r.enter) {
-      this.lastRejection = dur < r.minRepMs ? "movement too quick to be a rep" : stepped ? "feet moved (a step, not a rep)" : "movement too small";
+      this.lastRejection = !longEnough ? "movement too quick to be a rep" : stepped ? "feet moved (a step, not a rep)" : "movement too small";
     }
     m.resetRep();
   }
@@ -1823,6 +1870,17 @@ export class ExerciseTracker {
   }
 
   finish(): SessionResult {
+    // Fast reps attempt 3: a return still waiting for its confirming frame when the exercise ends is complete.
+    if (this.repRule) for (const m of this.machines) {
+      if (m.phase === "active" && m.returnT !== null) {
+        const back = m.returnT;
+        m.samples = m.samples.filter((x) => x.t <= back);
+        m.rawS = m.rawS.filter((x) => x.t <= back);
+        this.closeRep(m, back, []);
+        m.phase = "rest";
+        m.resetRep();
+      }
+    }
     for (const m of this.machines) {
       if (this.holdRule && m.holdStart !== null && !m.holdDoneThisSegment && m.holdAccMs >= 1000) {
         this.closeHold(m, false);

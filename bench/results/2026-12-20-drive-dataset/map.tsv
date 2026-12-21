@@ -27,7 +27,7 @@ dr-shoulder-flexion-4	shoulder-flexion	dev	drive
 dr-shoulder-flexion-5	shoulder-flexion	val	drive
 dr-squat-1	squat	dev	drive
 dr-squat-4	squat	val	drive
-dr-squat-7	squat	test	drive
+dr-squat-7	squat	dev	drive
 dr-squat-8	squat	dev	drive
 dr-squat-9	squat	val	drive
 dr-calf-raises-8	calf-raise	dev	drive
