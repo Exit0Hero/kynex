@@ -59,6 +59,7 @@ export class SecondaryVerifier {
   private fresh = false;
   private pendingEvents: VerifierEvent[] = [];
   private ended = false;
+  private subjectEpoch = 0;
   readonly stats = { dispatches: 0, results: 0, vetoes: 0, confirms: 0, timeouts: 0, failures: 0, noImage: 0, statuses: {} as Record<string, number>, inferMs: [] as number[] };
 
   constructor(client: SecondaryClient, opts: VerifierOptions) {
@@ -74,6 +75,16 @@ export class SecondaryVerifier {
         else { this.stats.failures++; this.orchestrator.failed(k); this.pendingEvents.push({ type: "load-failed", detail: r.message ?? "" }); }
       });
     }
+  }
+
+  /** Reacquisition starts a new subject history, even if the gap was short. Never let a pending
+   * verdict from the previous history confirm or veto the newly acquired subject. Keep model
+   * health and the in-flight slot intact until the worker actually replies. */
+  resetSubject(): void {
+    this.subjectEpoch++;
+    this.latest = null;
+    this.fresh = false;
+    this.pendingEvents = this.pendingEvents.filter((event) => event.type !== "result");
   }
 
   /** True when a dispatch could happen on the next frame (so the caller keeps that frame's image ready). */
@@ -151,8 +162,15 @@ export class SecondaryVerifier {
     this.stats.dispatches++;
     events.push({ type: "dispatch", detail: { kind: d.kind, trigger: d.trigger } });
     const source = raw;
+    const epoch = this.subjectEpoch;
     void p.then((res) => {
       if (this.ended) return;
+      if (res.status === "ok" && epoch !== this.subjectEpoch) {
+        // Still account for inference cost and release the scheduling slot, but no old-subject
+        // arbitration or escalation. Actual timeout/error handling below remains session-wide.
+        this.orchestrator.completed(d.kind, res.inferMs);
+        return;
+      }
       if (res.status === "ok") {
         const pts = decodeMoveNetRoi(res.keypoints, MOVENET_SIZE[d.kind as keyof typeof MOVENET_SIZE], res.width, res.height, res.roi);
         const sample: SecondarySample = { kind: d.kind, source, candidates: [pts] };

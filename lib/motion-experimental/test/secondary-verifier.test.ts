@@ -114,3 +114,60 @@ test("P5.1: preload loads the model at session start; the first trigger verifies
   assert.ok(verdict && (verdict as { confirmed: number[] }).confirmed.includes(25));
   v.end();
 });
+
+test("reacquisition discards both cached and in-flight verdicts without disabling the model", async () => {
+  const { client, flush } = rig();
+  const v = new SecondaryVerifier(client, {
+    kinds: ["movenet-lightning"], need: { requiredJoints: [25] }, preload: true,
+  });
+  await flush();
+  const bad = (t: number) => {
+    const f = aspect(makeFrame(t, {}));
+    f.image[25] = { ...f.image[25]!, x: f.image[25]!.x + 0.1 };
+    return f;
+  };
+  const step = (t: number) => {
+    const f = bad(t);
+    return v.step(f, f, { costMs: 20, jumped: [25] }, img);
+  };
+  let t = 0;
+  for (; t < 3000; t += 33) {
+    step(t);
+    await flush();
+    // Wait for a completed inference and then test the cached verdict before it expires.
+    if (v.stats.results > 0) break;
+  }
+  assert.ok(v.stats.results > 0);
+  const before = step(t + 33);
+  assert.ok(before.vetoed.includes(25), "previous subject has a concrete veto");
+  v.resetSubject();
+  const acquired = step(t + 66);
+  assert.deepEqual(acquired.vetoed, []);
+  assert.deepEqual(acquired.confirmed, []);
+  assert.equal(acquired.verdict, undefined);
+  await flush();
+  // Arrange an in-flight request, then change epoch before its response arrives.
+  for (t += 99; t < 6000; t += 33) {
+    const dispatched = v.stats.dispatches;
+    step(t);
+    if (v.stats.dispatches > dispatched) break;
+    await flush();
+  }
+  assert.ok(t < 6000, "second inference dispatched");
+  const results = v.stats.results;
+  v.resetSubject();
+  await flush();
+  assert.equal(v.stats.results, results, "old epoch response cannot restore a verdict");
+  const fresh = step(t + 33);
+  assert.deepEqual(fresh.vetoed, []);
+  assert.deepEqual(fresh.confirmed, []);
+  assert.equal(fresh.verdict, undefined);
+  assert.equal(v.orchestrator.modelState("movenet-lightning"), "loaded");
+  // A subsequent subject can still get a valid independent result.
+  for (t += 66; t < 9000 && v.stats.results === results; t += 33) {
+    step(t);
+    await flush();
+  }
+  assert.ok(v.stats.results > results);
+  v.end();
+});

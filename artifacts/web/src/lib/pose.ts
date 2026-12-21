@@ -342,6 +342,14 @@ export function useCamera(
          */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null) => {
           const ts = performance.now();
+          // The continuity lock has asked for new placement. Clear identity-dependent history
+          // BEFORE checking the first acquired pose, not only before smoothing it.
+          if (raw && pendingReacquired) {
+            integrity?.reset();
+            swapGuard?.reset();
+            jumpGuard?.reset();
+            verifier?.resetSubject();
+          }
           const intact = raw && integrity ? integrity.apply(raw) : raw;
           let checked = intact;
           if (swapGuard && intact) {
