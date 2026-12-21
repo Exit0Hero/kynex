@@ -64,6 +64,18 @@ Held-out and validation are identical before and after. Tables: `counts-before-c
 - **Requiring a seen rest before the first rep.** Lost real first reps in clips that start moving at once
   (held-out squat (3) 6 -> 5). Reverted.
 
+## Two-person detection and subject continuity (patient default numPoses 2)
+
+The 25 labelled clips (calf-raise negatives except 3 left out) re-extracted with numPoses 2 and replayed with the
+patient's SubjectContinuity (`counts-two-person-detection.md`). Same as numPoses 1 except:
+- held-out squat (3), two people squatting side by side: 6 -> 3. The model returns one person on some frames and the
+  other on others; each switch fails the continuity gate and the lock waits ~1 s before resuming (32% of frames
+  withheld). This is the designed refusal to follow a different person, and it costs reps when two people move together.
+- held-out squat (2), a second person walks in: 2/2, 1% withheld (subject kept).
+- negative calf raises (12): the false rep disappears (the montage's other people are withheld).
+- dev lunges (7): 2 -> 0 (numPoses 2 gives slightly different landmarks; the clip sits on the orientation-gate edge).
+No subject switches were counted as reps in any clip.
+
 ## Skeleton stability (separate from counting and latency)
 
 `skeleton-stability.md`: drawn skeleton (DisplaySmoother) vs raw landmarks on 65 clips. Median jitter 0.0141 -> 0.0086
