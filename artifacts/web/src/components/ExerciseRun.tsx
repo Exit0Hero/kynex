@@ -1,7 +1,7 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { TrackingLoss } from "../lib/tracking-loss.ts";
@@ -11,6 +11,7 @@ import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagOn, diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
+import { trackerCameraOptions } from "../lib/tracker-camera-options.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, previewPose } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { cameraErrorText } from "../lib/camera-errors.ts";
@@ -164,8 +165,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
-  const phase2 = useMemo(() => phase2Motion(routed, def.id, engine.switches.measurementSmoothing),
-    [routed, def.id, engine.switches.measurementSmoothing]);
+  const phase2 = useMemo(() => phase2Motion(routed && !!allowResearch, def.id, engine.switches.measurementSmoothing),
+    [routed, allowResearch, def.id, engine.switches.measurementSmoothing]);
   const researchOn = researchIntelligence === true && routed;
   const [researchView, setResearchView] = useState<ResearchView>(def.view);
   const researchWindow = useRef<SessionEvidenceWindow | null>(null);
@@ -393,12 +394,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // U3: test switches stay test-account only now that every patient runs this engine.
         ...(routed && allowResearch && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
         ...(phase2.squatOnset ? ({ squatOnset: true } as object) : {}),
-        // Camera switch repPeakRefinement (on for every patient since 20 Dec 2026; test accounts can switch it off).
-        ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
-        // Camera switch measurementSideContinuity (test accounts, experimental engine only; off by default).
-        ...(routed && engine.switches.measurementSideContinuity ? ({ sideContinuity: true } as object) : {}),
-        // P3.1 jointJumpAdaptive: bridge guard-suspect joints for up to the guard's hold time (no measurement meanwhile).
-        ...(routed && engine.switches.jointJumpAdaptive ? ({ suspectGraceMs: JUMP_HOLD_MS } as object) : {}),
+        ...(routed ? trackerCameraOptions(engine.switches) : {}),
       });
       fullTolerance.current = (tracker.current as unknown as { repRule?: { full: number } | null }).repRule?.full ?? null;
       coach.current = makeCoach();

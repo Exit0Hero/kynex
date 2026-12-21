@@ -54,3 +54,12 @@ test("PR-3: real patients get rep peak refinement; a test override can switch it
   assert.equal(motionEngine(true).switches.repPeakRefinement, false, "a test account may turn it off");
   store.delete("kynex-camera-switches");
 });
+
+
+test("worker device research setting cannot be activated by a real patient on a shared device", () => {
+  store.set("kynex-pose-worker", "on");
+  assert.equal(motionEngine(false).workerInference, false);
+  assert.equal(motionEngine(undefined).workerInference, false);
+  assert.equal(motionEngine(true).workerInference, true);
+  store.delete("kynex-pose-worker");
+});

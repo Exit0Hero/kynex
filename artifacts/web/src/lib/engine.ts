@@ -73,7 +73,8 @@ export function motionEngine(testAccount: boolean | undefined): MotionEngine {
     PoseSmoother: m.PoseSmoother,
     DisplaySmoother: switches.displaySmoothing ? experimental.DisplaySmoother : null,
     perCameraFrame: switches.cameraFrameScheduling,
-    workerInference: switches.workerInference,
+    // Worker remains an unaccepted device research option, not a patient default.
+    workerInference: testAccount === true && switches.workerInference,
     framingFor: m.framingFor,
     framingText: experimental.framingText,
     getExercise: m.getExercise,

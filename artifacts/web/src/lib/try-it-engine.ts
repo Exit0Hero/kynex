@@ -3,15 +3,14 @@
  * engine gate as a prescribed session (`useMotionEngine`, engine.ts). Before, it imported the original engine directly, so
  * test accounts never exercised the experimental engine outside a prescribed session.
  *
- * - Real patients and staff: exactly what Try it did before: the original tracker, coach and exercise definition, and
- *   `useCamera` without an engine (original smoother and switches).
- * - Test accounts on the experimental engine: the experimental tracker, coach and exercise definition, and the engine
- *   (with its switches) passed to `useCamera`, as in ExerciseRun.
+ * - Every account uses the experimental tracker, coach, engine configuration and reviewed measurement switches.
+ *   Research overrides are selected only by the account-aware engine gate.
  * - Engine not resolved yet (account loading): null; nothing may start.
  */
 import * as original from "@kynex/motion";
 import * as experimental from "@kynex/motion-experimental";
 import type { MotionEngine } from "./engine.ts";
+import { trackerCameraOptions } from "./tracker-camera-options.ts";
 
 type Def = original.ExerciseDefinition;
 
@@ -25,7 +24,7 @@ export interface TryItEngine {
   camera: MotionEngine | undefined;
 }
 
-export function tryItEngine(engine: Pick<MotionEngine, "choice" | "ExerciseTracker" | "getExercise"> | null, def: Def): TryItEngine | null {
+export function tryItEngine(engine: Pick<MotionEngine, "choice" | "ExerciseTracker" | "getExercise" | "switches"> | null, def: Def): TryItEngine | null {
   if (!engine) return null;
   const routedDef = engine.choice === "experimental" ? engine.getExercise(def.id) : undefined;
   // Fail closed: an experimental engine without this exercise falls back to the original path.
@@ -42,7 +41,7 @@ export function tryItEngine(engine: Pick<MotionEngine, "choice" | "ExerciseTrack
   return {
     routed: true,
     def: routedDef,
-    makeTracker: (o) => new Tracker(routedDef, o),
+    makeTracker: (o) => new Tracker(routedDef, { ...o, ...trackerCameraOptions(engine.switches) }),
     makeCoach: () => new experimental.VoiceCoach() as unknown as original.VoiceCoach,
     camera: engine as MotionEngine,
   };

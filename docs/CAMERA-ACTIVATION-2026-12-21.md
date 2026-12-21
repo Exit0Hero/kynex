@@ -19,9 +19,9 @@ PS = prescribed ExerciseRun; TI = Care/Learn Try it; ML = Movement Lab live pane
 | Velocity-aware display smoothing | default; now instantiated at START even if account loaded after mount | now draws that display pose, not measurement pose | ML now recreates display smoother; separate overlay rendering |
 | Old-overlay expiry and raw observed-point gating | existing, now common preview selection | now shares selection and expiry | separate research display |
 | Camera frame scheduling | default, rVFC where supported | same | ML same |
-| Worker inference | permitted by default, actual worker still depends on device switch; previous phone gate not passed | same | ML same; LI adapters differ |
+| Worker inference | test-account only plus device switch; real patients use main thread; previous phone gate not passed | same | ML test device switch; LI adapters differ |
 | Capture timestamps as tracker clock | off | off | research only |
-| Rep peak refinement | on in prescribed tracker | smoother retains raw trace but practice tracker does not yet request peak refinement | research varies |
+| Rep peak refinement | on in prescribed tracker | same reviewed tracker option now wired | research varies |
 | MoveNet Lightning / Thunder | optional verifier; off by default | same; now gets measured-joint focus | LI optional models, ML test switches |
 | Limb swap, adaptive joint jump, measurement-side continuity | off by default; test overrides only | same; now provides relevant limb groups | research |
 | Regional hands / face, anatomy, measurement-confidence channels | research overlay/face shadow only on authorised test sessions | not used | ML/LI research |
@@ -64,5 +64,19 @@ Do not count ambiguous shoulder movements from the front without distinguishable
 additional exercises until individually validated. RTMW3D offline benchmark (bench/results/2026-12-21-rtmw3d)
 shows no general count gain on 11 labels, weak depth, and invented obscured limbs; no production inclusion
 without new evidence, phone cost and rights review. Remaining work: quantitative anatomical/display improvement,
-common tracker options, unified LI observation feed, re-acquisition/occlusion on independent clips, real-device
+common placement/guidance evaluation (practice stays unsaved), unified LI observation feed, re-acquisition/occlusion on independent clips, real-device
 latency, full session/PDF physical tests and the final acceptance suite.
+
+
+## Second repair: common measurement options and research isolation
+
+Practice now consumes the same tracker options (rep peak refinement by default, optional side continuity and
+guard-suspect grace only for authorised research). This reuses the already validated peak refinement rather than
+changing its algorithm. Prescribed options are extracted without altering values; clinician range, placement
+and session recording stay specific to prescribed sessions. Both paths share the same default measurement policy.
+The previous device-local worker flag and phase-two research override could affect a real patient after account
+switching; the worker is now explicitly account-gated, and phase-two overrides require allowResearch. The original
+engine and actual scoring implementation are unchanged. The separate laboratory LI orchestrator remains research.
+
+Second checkpoint: all workspace typechecks and production builds passed, web tests 506 passed / 12 skipped;
+committed-input replay output is identical to the base. No new physical-device or accuracy evidence.

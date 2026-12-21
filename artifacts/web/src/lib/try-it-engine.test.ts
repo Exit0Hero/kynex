@@ -62,3 +62,20 @@ test("fail closed: an experimental engine without the exercise falls back to the
   assert.equal(t.routed, false);
   assert.ok(t.makeTracker({}) instanceof original.ExerciseTracker);
 });
+
+
+test("practice receives the same reviewed peak refinement as prescribed sessions; research stays gated", () => {
+  const opts = (account: boolean) => {
+    const tracker = tryItEngine(motionEngine(account), squat)!.makeTracker({});
+    return (tracker as unknown as { opts: { peakRefinement?: boolean; sideContinuity?: boolean; suspectGraceMs?: number } }).opts;
+  };
+  store.set("kynex-camera-switches", JSON.stringify({ repPeakRefinement: false, measurementSideContinuity: true, jointJumpAdaptive: true }));
+  try {
+    assert.equal(opts(false).peakRefinement, true);
+    assert.equal(opts(false).sideContinuity, undefined);
+    assert.equal(opts(false).suspectGraceMs, undefined);
+    assert.equal(opts(true).peakRefinement, undefined);
+    assert.equal(opts(true).sideContinuity, true);
+    assert.equal(opts(true).suspectGraceMs, experimental.HOLD_MS);
+  } finally { store.delete("kynex-camera-switches"); }
+});

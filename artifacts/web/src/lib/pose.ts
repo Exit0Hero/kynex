@@ -263,7 +263,7 @@ export function useCamera(
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
         else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ keepUnsmoothed: sw.repPeakRefinement, adaptiveMeasurement: adaptiveRef.current } as never);
-        let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
+        let worker: PoseWorker | null = experimental && engine?.workerInference && sw.workerInference ? await poseWorker(numPoses) : null;
         // Where inference actually runs: the workerInference switch alone does not start the worker (pose-worker.ts also
         // needs its test switch, off by the owner's 7 Dec decision). Recorded so diagnostics never imply off-main-thread work.
         diagEvent("inference", worker ? worker.backend : "main-thread");
