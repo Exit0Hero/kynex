@@ -139,3 +139,21 @@ person loss on lunges 7/8 (Lite re-detection idea); numPoses 1 with a periodic s
   `bench/results/2026-12-21-rtmw3d/README.md`.
 - **Next:** label the 42 new clips for a real held-out set; the remaining Squat (7) miss; MediaPipe's side-view squat
   failure; numPoses 1 with periodic multi-person checks (the +22 ms cost); latency on the live pipeline.
+
+## 11. 21 Dec 2026 (evening): bench made faithful to the patient path; lunge and calf-raise fixes
+
+- **Side-view squats (pushed earlier, a3e9856):** re-measured on fresh landmarks: Squat (8) 1 -> 6 of 6.
+- **Bench defects:** extraction shared one landmarker across videos (51 clips re-extracted; several "engine misses"
+  were the bench); the evaluation skipped the patient's SubjectContinuity and PoseIntegrity (now on by default).
+- **Fresh, patient path, cd33806 -> d24c2af:** dev |error| 14 -> 6 (exact 5 -> 7 of 10); validation 5/5 and held-out
+  5/8 unchanged (the 3 held-out misses are framing/protocol: no still start, feet cropped, person leaving the frame);
+  negatives: 1 false rep in 13 clips.
+- **Rejected with evidence:** joint-jump guard in the patient path (held-out worse), picture cue in the side-view
+  gate (false counts on replays), calf raises from any view, rest before the first rep.
+- **Labels:** 13 calf-raise negatives, calf raises (11), lunges (1)/(5)/(12), shoulder flexion (1)/(4). Held-out:
+  6 squats, calf raises (11), lunges (5).
+- Evidence: `bench/results/2026-12-21-checkpoint/README.md`.
+- **Owner decision needed:** count shoulder flexion filmed from the front (3D arm elevation reads 163-174 deg there,
+  but the plane of the raise cannot be checked).
+- **Next:** fresh clips for calf raises, chin tucks, neck rotation and lunges; lunges (7) orientation; two-person
+  extraction of the labelled clips for subject-switch metrics; live latency.

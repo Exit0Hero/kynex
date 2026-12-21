@@ -1,0 +1,79 @@
+# Checkpoint 21 Dec 2026 (evening): real-video accuracy on the patient path
+
+All numbers: RECORDED VIDEO tier, Drive recordings (stock and instructional clips, not patients), MediaPipe Full at
+15 fps, desktop CPU, replayed through the **patient pipeline** (SubjectContinuity -> PoseIntegrity -> PoseSmoother ->
+ExerciseTracker with placement, framing and peak refinement). Labels: counts by Claude from 2 fps frame strips (and,
+for calf raises and lunges, a pixel optical-flow trace; no pose model), recorded in the dataset's `labels.tsv`.
+Counts only: there are no per-rep time labels, so event-matched precision/recall cannot be computed; the
+"count recall/precision" below is sum(min(count, label)) / labels or / counts.
+
+## Bench defects found and fixed first (they changed earlier numbers)
+
+1. **Shared landmarker in extraction** (`extract-batch.mjs`): one VIDEO-mode landmarker for a whole batch started each
+   video from the previous video's region. In `lunges (1)` the hips stayed outside the picture for 11 s. 51 clips
+   extracted that way on 20 Dec were re-extracted with a fresh landmarker per video. Effect on the same engine:
+   lunges (1) 1 -> 3 of 3, lunges (12) 2 -> 4/4, lunges (8) 1 -> 4/4, squat (4) 1 -> 2/2, squat (8) 5 -> 6/6.
+   **Earlier real-video numbers in this PR (fast reps, side-view squat, RTMW3D comparison) were measured on the stale
+   extraction.** Re-measured below.
+2. **The bench skipped two patient stages**: PoseIntegrity and SubjectContinuity are on for every patient
+   (`EXPERIMENTAL_SWITCHES`) but `eval-videos.ts` did not run them. Both now run by default.
+
+## Results (fresh extraction, patient path)
+
+| split | clips | exact | abs count error | labelled | counted | count recall | count precision |
+|---|---|---|---|---|---|---|---|
+| before this PR's side-view squat + lunge work (cd33806) dev | 10 | 5 | 14 | 34 | 20 | 59% | 100% |
+| **after (d24c2af) dev** | 10 | 7 | 6 | 34 | 28 | 82% | 100% |
+| validation | 5 | 5 | 0 | 13 | 13 | 100% | 100% |
+| held-out (8 clips, never tuned on) | 8 | 5 | 14 | 35 | 21 | 60% | 100% |
+| negatives (13 clips with no countable calf raise) | 13 | 12 | 1 | 0 | 1 | – | 1 false rep |
+
+Held-out and validation are identical before and after. Tables: `counts-before-cd33806.md`, `counts-after.md`.
+
+### Every remaining miss, by root cause
+
+| clip | split | label -> counted | root cause | status |
+|---|---|---|---|---|
+| calf raises (11) | held-out | 6 -> 0 | protocol: raising from the first frame, never stands still, so no start level (correct refusal) | needs fresh clips |
+| squat (10) | held-out | 4 -> 0 | framing: moving camera crops the feet throughout (correct refusal) | – |
+| lunges (5) | held-out | 5 -> 1 | framing: person fills the frame and leaves it at the top; front-oblique view of a side-view exercise | – |
+| shoulder flexion (1) | dev | 3 -> 0 | orientation: raises filmed from the front; the exercise is side-view by design | **owner decision** |
+| lunges (7) | dev | 4 -> 2 | orientation classification: depth-based turn swings 23-43 deg with the pose at a steady ~50 deg camera angle | open (attempt below rejected) |
+| squat (7) | dev | 6 -> 5 | timing: fastest rep | open |
+| calf raises (12) | negative | 0 -> 1 | movement confusion: a lunge onto a balance ball inside a montage | open |
+
+## Changes in this checkpoint
+
+- **Calf raise start level** (7f14f21): the stillness check compared an image coordinate with a 3 cm tolerance, so a
+  start level taken mid-raise was accepted. Fixed (`baselineDelta`). Unit test fails before. Real video: no labelled
+  change (the only full-body calf-raise clip never stands still).
+- **Forward lunge learns its top position** (d24c2af, restAdapt 20 like the squat): split-stance lunges never read
+  straighter than ~152 deg. lunges (7) 0 -> 2/4; unlabelled lunges (13) 11 -> 13 (about 13). Synthetic and replay
+  counts identical.
+
+## Tried and rejected (evidence, not opinion)
+
+- **Joint-jump guard in the patient path.** Flags 14% of frames on real video. Only 11% of the frame-to-frame jumps it
+  reacts to are out-and-back spikes; the rest are sustained (fast real movement or persistent errors). With it:
+  held-out exact 5 -> 4 (squat (3), two people squatting fast, 6 -> 3), |error| 14 -> 17; one negative false rep
+  removed. Shortening its hold to 100 ms still loses reps. Stays off (`counts-with-jump-guard.md`).
+- **Side-view gate using the picture's shoulder-width cue as well as depth.** Fixed lunges (7) and lunges (5), but the
+  cue is person-dependent (facing ratio 0.6-0.7, not the assumed 0.8) and raised arms narrow the shoulders: on the
+  committed replays a front-view squat recording started counting chin tucks (0 -> 4) and calf raises. Reverted.
+- **Counting calf raises from any view.** No positive real evidence; a new false rep on a montage. Reverted.
+- **Requiring a seen rest before the first rep.** Lost real first reps in clips that start moving at once
+  (held-out squat (3) 6 -> 5). Reverted.
+
+## Skeleton stability (separate from counting and latency)
+
+`skeleton-stability.md`: drawn skeleton (DisplaySmoother) vs raw landmarks on 65 clips. Median jitter 0.0141 -> 0.0086
+torso lengths per frame; smoothing delay below one frame at 15 fps (the tool's resolution). Capture-to-render latency
+was not re-measured here (needs the live app; last measurement `bench/results/2026-12-10-live`).
+
+## Dataset limits that block validation
+
+- Calf raises: 1 of 14 Drive clips shows a full body (the rest are feet, calves or other exercises).
+- Neck rotation / side bend: mostly head-and-shoulders framing or hand-assisted stretches; the app asks for shoulders
+  and hips in view, so these are outside the protocol. Chin tucks: no clips.
+- Shoulder abduction (4)-(6) and lunges (6) are rendered 3D animations; squat (8) and (9) are the same footage.
+- Fresh validation clips needed: calf raises, chin tucks, neck rotation, lunges, filmed as the app instructs.

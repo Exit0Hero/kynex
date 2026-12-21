@@ -16,3 +16,27 @@ dr-squat-10	4	HELD-OUT; approximate (+-1): side view, moving camera crops head/f
 dr-squat-11	4	HELD-OUT; wide squats with holds, backlit silhouette, front
 dr-squat-12	3	HELD-OUT; side view, slow, arms forward
 dr-squat-13	5	HELD-OUT; front view, wide squats
+dr-calf-raises-11	6	back view, full body, starts mid-raise; 6 raise peaks (1.1-7.4 s), last return partly at clip end; labelled from 2 fps strip + pixel optical-flow trace (no pose model)
+# negatives (map-neg.tsv): clips that contain NO countable full-body calf raise for a patient camera; expected count 0
+# calf 1/2/3/7: feet or lower legs only; 5/6: hands massaging calf; 9: running then stretch; 10: foot-on-block stretch; 12: montage of other exercises; 13: seated calf machine, knees down only; 14: lower legs only (raises visible but no hips/torso); 4: dip/leg-raise station; 8: standing quad stretch
+dr-calf-raises-1	0	negative, see note above
+dr-calf-raises-2	0	negative, see note above
+dr-calf-raises-3	0	negative, see note above
+dr-calf-raises-4	0	negative, see note above
+dr-calf-raises-5	0	negative, see note above
+dr-calf-raises-6	0	negative, see note above
+dr-calf-raises-7	0	negative, see note above
+dr-calf-raises-8	0	negative, see note above
+dr-calf-raises-9	0	negative, see note above
+dr-calf-raises-10	0	negative, see note above
+dr-calf-raises-12	0	negative, see note above
+dr-calf-raises-13	0	negative, see note above
+dr-calf-raises-14	0	negative, see note above
+# 21 Dec: dr-calf-raises-11 has no standing rest anywhere in the clip (raising from the first frame); the calf-raise protocol starts with standing still, so the engine is expected to withhold counting (no valid start level). Not a usable count test; fresh calf-raise clips with a still start are needed.
+# 21 Dec: shoulder-abduction 4/5/6 are rendered 3D anatomy animations (kind cg-animation in map.tsv), not people; MediaPipe wrist landmarks are unstable on them.
+dr-lunges-1	3	side view, slow; standing start and end; 3 lunges (bottoms ~5.3, 15.5, 25.7 s); 2 fps strip + optical-flow trace
+dr-lunges-5	5	front view, fast alternating lunges (~2 s per cycle), starts and ends at the bottom; 5 stand-bottom-stand cycles (bottoms 2.1-10.4 s)
+dr-lunges-12	4	oblique side view, starts in a lunge; 4 stand-bottom-stand cycles (bottoms ~5.1, 9.6, 13.7, 18.1 s); approximate +-1
+# 21 Dec: dr-lunges-12's engine count (3) appeared in a guard comparison before it was labelled, and dr-lunges-1 was already a dev clip; both stay dev. Only dr-lunges-5 is held out.
+dr-shoulder-flexion-1	3	instructional edit: camera cuts between oblique, side and front during reps; 3 both-arm raises (up ~9, 19, 27 s), standing between; dev (engine rows for this clip may have been seen in earlier tables)
+dr-shoulder-flexion-4	4	side view with band, one arm; 4 raises (peaks ~3, 23, 31, 39 s), cuts to close-up between reps; dev (same caveat)
