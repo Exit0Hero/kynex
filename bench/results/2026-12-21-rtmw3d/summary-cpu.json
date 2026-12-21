@@ -1,0 +1,273 @@
+{
+ "load_ms": 1063,
+ "session_providers": {
+  "pose": [
+   "CPUExecutionProvider"
+  ],
+  "det": [
+   "CPUExecutionProvider"
+  ]
+ },
+ "dr-squat-1": {
+  "frames": 156,
+  "frames_with_person": 156,
+  "pose_ms": {
+   "n": 156,
+   "median": 68.93,
+   "p95": 367.88,
+   "mean": 172.97
+  },
+  "det_ms": {
+   "n": 32,
+   "median": 395.68,
+   "p95": 432.88,
+   "mean": 389.47
+  }
+ },
+ "resources": {
+  "rss_bytes": {
+   "max": 1127415808.0,
+   "median": 1090973696.0
+  },
+  "cpu_percent_of_one_core": {
+   "max": 2423.4,
+   "median": 2369.9
+  },
+  "gpu_peak_by_adapter": {
+   "0x00000000_0x0001408b": {
+    "dedicated": 87511040.0,
+    "shared": 38248448.0
+   }
+  },
+  "nvidia_smi_samples": [
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83"
+  ]
+ },
+ "dr-squat-4": {
+  "frames": 246,
+  "frames_with_person": 246,
+  "pose_ms": {
+   "n": 246,
+   "median": 67.51,
+   "p95": 363.99,
+   "mean": 171.78
+  },
+  "det_ms": {
+   "n": 50,
+   "median": 396.02,
+   "p95": 443.92,
+   "mean": 395.03
+  }
+ },
+ "dr-squat-7": {
+  "frames": 127,
+  "frames_with_person": 127,
+  "pose_ms": {
+   "n": 127,
+   "median": 72.91,
+   "p95": 366.5,
+   "mean": 174.14
+  },
+  "det_ms": {
+   "n": 26,
+   "median": 399.77,
+   "p95": 436.36,
+   "mean": 390.38
+  }
+ },
+ "dr-squat-8": {
+  "frames": 203,
+  "frames_with_person": 203,
+  "pose_ms": {
+   "n": 203,
+   "median": 66.66,
+   "p95": 371.89,
+   "mean": 173.39
+  },
+  "det_ms": {
+   "n": 41,
+   "median": 397.07,
+   "p95": 433.4,
+   "mean": 392.55
+  }
+ },
+ "dr-shoulder-abduction-1": {
+  "frames": 263,
+  "frames_with_person": 256,
+  "pose_ms": {
+   "n": 256,
+   "median": 69.94,
+   "p95": 363.11,
+   "mean": 173.35
+  },
+  "det_ms": {
+   "n": 59,
+   "median": 399.06,
+   "p95": 431.71,
+   "mean": 356.28
+  }
+ },
+ "dr-shoulder-flexion-5": {
+  "frames": 257,
+  "frames_with_person": 250,
+  "pose_ms": {
+   "n": 250,
+   "median": 68.43,
+   "p95": 373.35,
+   "mean": 173.31
+  },
+  "det_ms": {
+   "n": 58,
+   "median": 397.9,
+   "p95": 430.66,
+   "mean": 354.54
+  }
+ },
+ "dr-glute-bridges-2": {
+  "frames": 107,
+  "frames_with_person": 107,
+  "pose_ms": {
+   "n": 107,
+   "median": 67.98,
+   "p95": 365.37,
+   "mean": 175.37
+  },
+  "det_ms": {
+   "n": 22,
+   "median": 404.53,
+   "p95": 434.02,
+   "mean": 392.1
+  }
+ },
+ "dr-glute-bridges-6": {
+  "frames": 100,
+  "frames_with_person": 100,
+  "pose_ms": {
+   "n": 100,
+   "median": 67.43,
+   "p95": 362.19,
+   "mean": 172.36
+  },
+  "det_ms": {
+   "n": 20,
+   "median": 403.78,
+   "p95": 433.39,
+   "mean": 386.94
+  }
+ },
+ "dr-lunges-2": {
+  "frames": 294,
+  "frames_with_person": 294,
+  "pose_ms": {
+   "n": 294,
+   "median": 74.08,
+   "p95": 377.36,
+   "mean": 174.18
+  },
+  "det_ms": {
+   "n": 59,
+   "median": 404.87,
+   "p95": 438.13,
+   "mean": 396.73
+  }
+ },
+ "dr-lunges-7": {
+  "frames": 182,
+  "frames_with_person": 182,
+  "pose_ms": {
+   "n": 182,
+   "median": 70.9,
+   "p95": 362.86,
+   "mean": 173.68
+  },
+  "det_ms": {
+   "n": 37,
+   "median": 396.34,
+   "p95": 438.49,
+   "mean": 392.92
+  }
+ },
+ "dr-lunges-8": {
+  "frames": 298,
+  "frames_with_person": 298,
+  "pose_ms": {
+   "n": 298,
+   "median": 74.69,
+   "p95": 361.76,
+   "mean": 173.19
+  },
+  "det_ms": {
+   "n": 60,
+   "median": 398.38,
+   "p95": 438.7,
+   "mean": 397.52
+  }
+ },
+ "dr-squat-10": {
+  "frames": 232,
+  "frames_with_person": 232,
+  "pose_ms": {
+   "n": 232,
+   "median": 61.81,
+   "p95": 361.72,
+   "mean": 167.41
+  },
+  "det_ms": {
+   "n": 47,
+   "median": 406.13,
+   "p95": 447.84,
+   "mean": 396.62
+  }
+ },
+ "dr-bicep-curls-7": {
+  "frames": 105,
+  "frames_with_person": 105,
+  "pose_ms": {
+   "n": 105,
+   "median": 65.24,
+   "p95": 370.8,
+   "mean": 170.31
+  },
+  "det_ms": {
+   "n": 21,
+   "median": 403.7,
+   "p95": 448.16,
+   "mean": 391.87
+  }
+ },
+ "dr-neck-rotation-3": {
+  "frames": 297,
+  "frames_with_person": 297,
+  "pose_ms": {
+   "n": 297,
+   "median": 69.8,
+   "p95": 369.13,
+   "mean": 173.5
+  },
+  "det_ms": {
+   "n": 60,
+   "median": 404.75,
+   "p95": 446.93,
+   "mean": 399.38
+  }
+ }
+}

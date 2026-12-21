@@ -1,0 +1,56 @@
+{
+ "available": true,
+ "session_providers": [
+  "DmlExecutionProvider",
+  "CPUExecutionProvider"
+ ],
+ "pose_ms": {
+  "n": 35,
+  "median": 13.01,
+  "p95": 14.59,
+  "mean": 13.24
+ },
+ "det_ms": {
+  "n": 7,
+  "median": 11.77,
+  "p95": 12.35,
+  "mean": 11.91
+ },
+ "pose_node_runs_by_provider": {
+  "DmlExecutionProvider": 40
+ },
+ "det_node_runs_by_provider": {
+  "DmlExecutionProvider": 184,
+  "CPUExecutionProvider": 40
+ },
+ "resources": {
+  "rss_bytes": {
+   "max": 925216768.0,
+   "median": 896610304.0
+  },
+  "cpu_percent_of_one_core": {
+   "max": 608.4,
+   "median": 1.2
+  },
+  "gpu_peak_by_adapter": {
+   "0x00000000_0x0001408b": {
+    "dedicated": 862896128.0,
+    "shared": 514945024.0
+   }
+  },
+  "nvidia_smi_samples": [
+   "0, 822",
+   "0, 822",
+   "0, 822"
+  ]
+ },
+ "adapter_memory_counters": "\\\\laptop-ggkl7blk\\gpu adapter memory(luid_0x00000000_0x00013ffb_phys_0)\\dedicated usage|0\n\\\\laptop-ggkl7blk\\gpu adapter memory(luid_0x00000000_0x0001408b_phys_0)\\dedicated usage|1086029824\n\\\\laptop-ggkl7blk\\gpu adapter memory(luid_0x00000000_0x00015438_phys_0)\\dedicated usage|0\n\\\\laptop-ggkl7blk\\gpu adapter memory(luid_0x00000000_0x05e39fde_phys_0)\\dedicated usage|0\n\\\\laptop-ggkl7blk\\gpu local adapter memory(luid_0x00000000_0x00013ffb_phys_0_part_0)\\local usage|8192\n\\\\laptop-ggkl7blk\\gpu local adapter memory(luid_0x00000000_0x0001408b_phys_0)\\local usage|1086029824\n\\\\laptop-ggkl7blk\\gpu local adapter memory(luid_0x00000000_0x00015438_phys_0_part_0)\\local usage|8192\n\\\\laptop-ggkl7blk\\gpu local adapter memory(luid_0x00000000_0x05e39fde_phys_0_part_0)\\local usage|1090994176",
+ "pose_share_on_gpu": 1.0,
+ "dedicated_gpu_adapters_used": {
+  "0x00000000_0x0001408b": {
+   "dedicated": 862896128.0,
+   "shared": 514945024.0
+  }
+ },
+ "passed": true
+}

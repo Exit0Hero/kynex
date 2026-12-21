@@ -1,0 +1,188 @@
+{
+ "gpu-directml": {
+  "dr-squat-1": {
+   "state": "done",
+   "file": "Squat (1).mp4",
+   "frames": 156,
+   "frames_with_person": 156
+  },
+  "dr-squat-4": {
+   "state": "done",
+   "file": "Squat (4).mp4",
+   "frames": 246,
+   "frames_with_person": 246
+  },
+  "dr-squat-7": {
+   "state": "done",
+   "file": "Squat (7).mp4",
+   "frames": 127,
+   "frames_with_person": 127
+  },
+  "dr-squat-8": {
+   "state": "done",
+   "file": "Squat (8).mp4",
+   "frames": 203,
+   "frames_with_person": 203
+  },
+  "dr-shoulder-abduction-1": {
+   "state": "done",
+   "file": "shoulder Abduction (1).mp4",
+   "frames": 263,
+   "frames_with_person": 256
+  },
+  "dr-shoulder-flexion-5": {
+   "state": "done",
+   "file": "Shoulder Flexion (5).mp4",
+   "frames": 257,
+   "frames_with_person": 250
+  },
+  "dr-glute-bridges-2": {
+   "state": "done",
+   "file": "Glute Bridges (2).mp4",
+   "frames": 107,
+   "frames_with_person": 107
+  },
+  "dr-glute-bridges-6": {
+   "state": "done",
+   "file": "Glute Bridges (6).mp4",
+   "frames": 100,
+   "frames_with_person": 100
+  },
+  "dr-lunges-2": {
+   "state": "done",
+   "file": "lunges (2).webm",
+   "frames": 294,
+   "frames_with_person": 294
+  },
+  "dr-lunges-7": {
+   "state": "done",
+   "file": "lunges (7).webm",
+   "frames": 182,
+   "frames_with_person": 182
+  },
+  "dr-lunges-8": {
+   "state": "done",
+   "file": "lunges (8).webm",
+   "frames": 298,
+   "frames_with_person": 298
+  },
+  "dr-squat-10": {
+   "state": "done",
+   "file": "Squat (10).mp4",
+   "frames": 232,
+   "frames_with_person": 232
+  },
+  "dr-bicep-curls-7": {
+   "state": "done",
+   "file": "Bicep Curls (7).mp4",
+   "frames": 105,
+   "frames_with_person": 105
+  },
+  "dr-neck-rotation-3": {
+   "state": "done",
+   "file": "Neck Rotation (3).mp4",
+   "frames": 297,
+   "frames_with_person": 297
+  }
+ },
+ "cpu": {
+  "dr-squat-1": {
+   "state": "done",
+   "file": "Squat (1).mp4",
+   "frames": 156,
+   "frames_with_person": 156
+  },
+  "dr-squat-4": {
+   "state": "done",
+   "file": "Squat (4).mp4",
+   "frames": 246,
+   "frames_with_person": 246
+  },
+  "dr-squat-7": {
+   "state": "done",
+   "file": "Squat (7).mp4",
+   "frames": 127,
+   "frames_with_person": 127
+  },
+  "dr-squat-8": {
+   "state": "done",
+   "file": "Squat (8).mp4",
+   "frames": 203,
+   "frames_with_person": 203
+  },
+  "dr-shoulder-abduction-1": {
+   "state": "done",
+   "file": "shoulder Abduction (1).mp4",
+   "frames": 263,
+   "frames_with_person": 256
+  },
+  "dr-shoulder-flexion-5": {
+   "state": "done",
+   "file": "Shoulder Flexion (5).mp4",
+   "frames": 257,
+   "frames_with_person": 250
+  },
+  "dr-glute-bridges-2": {
+   "state": "done",
+   "file": "Glute Bridges (2).mp4",
+   "frames": 107,
+   "frames_with_person": 107
+  },
+  "dr-glute-bridges-6": {
+   "state": "done",
+   "file": "Glute Bridges (6).mp4",
+   "frames": 100,
+   "frames_with_person": 100
+  },
+  "dr-lunges-2": {
+   "state": "done",
+   "file": "lunges (2).webm",
+   "frames": 294,
+   "frames_with_person": 294
+  },
+  "dr-lunges-7": {
+   "state": "done",
+   "file": "lunges (7).webm",
+   "frames": 182,
+   "frames_with_person": 182
+  },
+  "dr-lunges-8": {
+   "state": "done",
+   "file": "lunges (8).webm",
+   "frames": 298,
+   "frames_with_person": 298
+  },
+  "dr-squat-10": {
+   "state": "done",
+   "file": "Squat (10).mp4",
+   "frames": 232,
+   "frames_with_person": 232
+  },
+  "dr-bicep-curls-7": {
+   "state": "done",
+   "file": "Bicep Curls (7).mp4",
+   "frames": 105,
+   "frames_with_person": 105
+  },
+  "dr-neck-rotation-3": {
+   "state": "done",
+   "file": "Neck Rotation (3).mp4",
+   "frames": 297,
+   "frames_with_person": 297
+  }
+ },
+ "cpu-int8": {
+  "dr-squat-7": {
+   "state": "done",
+   "file": "Squat (7).mp4",
+   "frames": 127,
+   "frames_with_person": 127
+  },
+  "dr-shoulder-flexion-5": {
+   "state": "done",
+   "file": "Shoulder Flexion (5).mp4",
+   "frames": 150,
+   "frames_with_person": 143
+  }
+ }
+}

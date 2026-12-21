@@ -1,0 +1,75 @@
+{
+ "load_ms": 569,
+ "session_providers": {
+  "pose": [
+   "CPUExecutionProvider"
+  ],
+  "det": [
+   "CPUExecutionProvider"
+  ]
+ },
+ "dr-squat-7": {
+  "frames": 127,
+  "frames_with_person": 127,
+  "pose_ms": {
+   "n": 127,
+   "median": 166.31,
+   "p95": 501.78,
+   "mean": 247.86
+  },
+  "det_ms": {
+   "n": 26,
+   "median": 413.0,
+   "p95": 445.46,
+   "mean": 399.61
+  }
+ },
+ "resources": {
+  "rss_bytes": {
+   "max": 882200576.0,
+   "median": 878755840.0
+  },
+  "cpu_percent_of_one_core": {
+   "max": 2390.6,
+   "median": 2373.4
+  },
+  "gpu_peak_by_adapter": {
+   "0x00000000_0x0001408b": {
+    "dedicated": 87511040.0,
+    "shared": 38248448.0
+   }
+  },
+  "nvidia_smi_samples": [
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83",
+   "0, 83"
+  ]
+ },
+ "dr-shoulder-flexion-5": {
+  "frames": 150,
+  "frames_with_person": 143,
+  "pose_ms": {
+   "n": 143,
+   "median": 149.86,
+   "p95": 499.77,
+   "mean": 243.85
+  },
+  "det_ms": {
+   "n": 36,
+   "median": 405.97,
+   "p95": 453.92,
+   "mean": 338.71
+  }
+ }
+}

@@ -124,3 +124,18 @@ model itself; the Codespace is still needed only to push.
 
 **Next:** owner decision on the fast-rep change; transfer the 42 large videos; side-view squat view gate (Squat 8);
 person loss on lunges 7/8 (Lite re-detection idea); numPoses 1 with a periodic second-person check; holds in the eval.
+
+## 10. 21 Dec 2026: fast reps fixed; RTMW3D evaluated offline
+
+- **Dataset:** all 92 Drive videos now in the agent workspace (42 large ones copied read-only from the owner's laptop
+  after the owner downloaded the folder); 6 of the 98 items are not videos (4 unfinished downloads, a saved web page and
+  its asset folder); no duplicate hashes. 11 clips labelled; `Squat (7)` moved to `dev`.
+- **Fast reps (pushed, d0263e5):** attempt 3c passes RD-1..RD-6: `Squat (7)` 0 -> 5/6, labelled error 19 -> 14,
+  synthetic recall 95.4 -> 98.8% with 0 false reps, demo videos unchanged. Evidence:
+  `docs/camera-evidence/2026-12-20_rep-duration-criteria.md`, `bench/results/2026-12-21-fast-reps/`.
+- **RTMW3D (owner's laptop, RTX 5070 Ti):** 12.8 ms per frame on the GPU, 69 ms on a 24-core CPU, int8 slower;
+  counting error 15 vs MediaPipe's 14 on the 11 labelled clips; 2D more robust where MediaPipe fails; depth too weak
+  for the engine's orientation checks. Verdict: not primary, not on-device secondary; useful as an offline reference.
+  `bench/results/2026-12-21-rtmw3d/README.md`.
+- **Next:** label the 42 new clips for a real held-out set; the remaining Squat (7) miss; MediaPipe's side-view squat
+  failure; numPoses 1 with periodic multi-person checks (the +22 ms cost); latency on the live pipeline.
