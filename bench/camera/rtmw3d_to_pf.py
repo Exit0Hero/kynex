@@ -15,7 +15,13 @@ Coordinates:
   world landmarks: metres, hip-centred, x right, y down. rtmlib decodes z on a
   384-bin axis spanning 2 * 2.1745 m, so one crop pixel = 0.011325 m; x and y
   use the same scale. This is an ASSUMPTION about the model's training
-  normalisation, recorded with every output; z sign set by --z-sign.
+  normalisation, recorded with every output.
+  z sign: rtmlib's z grows TOWARDS the camera, MediaPipe's grows away, so the
+  default --z-sign is -1. Evidence (sandbox, 2 clips, MediaPipe as reference,
+  not ground truth): side-view Squat (8), left minus right shoulder depth is
+  MediaPipe +0.357 m, RTMW3D -0.204 (flipped: +0.204); the right side, which
+  faces the camera, also has the higher RTMW3D scores. Note RTMW3D's depth
+  separation was weak there (hips 0.000, ankles 0.011 vs MediaPipe 0.24-0.25).
 
 Usage: python3 rtmw3d_to_pf.py <results/phase> <out_dir> [--z-sign 1|-1]
 """
@@ -63,7 +69,7 @@ def crop_px_size(bbox):
     return bh / CROP_H
 
 
-def convert(npz_path, z_sign=1.0):
+def convert(npz_path, z_sign=-1.0):
     d = np.load(npz_path)
     meta = json.loads(str(d["meta"]))
     w, h = float(meta["width"]), float(meta["height"])
@@ -105,7 +111,7 @@ def convert(npz_path, z_sign=1.0):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     z_sign = float(sys.argv[sys.argv.index("--z-sign") + 1]) \
-        if "--z-sign" in sys.argv else 1.0
+        if "--z-sign" in sys.argv else -1.0
     os.makedirs(dst, exist_ok=True)
     for f in sorted(os.listdir(src)):
         if not f.endswith(".npz") or f.endswith(".partial.npz"):
