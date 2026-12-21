@@ -67,10 +67,10 @@ for (const [id, video] of list) {
   const initMs = Date.now() - init;
   frameDir = mkdtempSync(join(tmpdir(), "kx-frames-"));
   try {
-    const extra = process.env.MAX_S ? ["-t", process.env.MAX_S] : [];
-    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", video, ...extra, "-vf", `fps=${FPS}`, "-q:v", "3", join(frameDir, "f%05d.jpg")]);
+    const limit = process.env.MAX_S ? ["-t", process.env.MAX_S] : [];
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", video, ...limit, "-vf", `fps=${FPS}`, "-q:v", "3", join(frameDir, "f%05d.jpg")]);
     const files = readdirSync(frameDir).filter((f) => f.endsWith(".jpg")).sort();
-    const frames = [], detectMs = [];
+    const frames = [], detectMs = [], extra = {}; // extra: frame index -> further poses (NUM_POSES > 1), model order
     let people = 0, multi = 0;
     for (let i = 0; i < files.length; i++) {
       const t = Math.round((i * 1000) / FPS);
@@ -82,21 +82,24 @@ for (const [id, video] of list) {
         const ms = performance.now() - a;
         bmp.close();
         const r4 = (x) => Math.round((x ?? 0) * 1e4) / 1e4;
-        if (!r.landmarks?.[0]) return { ms, n: 0, pf: null };
-        const out = [ts, r4(img.naturalWidth / img.naturalHeight)];
-        for (const q of r.landmarks[0]) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility), typeof q.presence === "number" ? r4(q.presence) : -1);
-        for (const q of r.worldLandmarks[0]) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility));
-        return { ms, n: r.landmarks.length, pf: out };
+        if (!r.landmarks?.[0]) return { ms, n: 0, pf: null, extra: [] };
+        const pack = (k) => {
+          const out = [ts, r4(img.naturalWidth / img.naturalHeight)];
+          for (const q of r.landmarks[k]) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility), typeof q.presence === "number" ? r4(q.presence) : -1);
+          for (const q of r.worldLandmarks[k]) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility));
+          return out;
+        };
+        return { ms, n: r.landmarks.length, pf: pack(0), extra: r.landmarks.slice(1).map((_, k) => pack(k + 1)) };
       }, [files[i], tBase + t]);
       detectMs.push(Math.round(r.ms * 10) / 10);
       if (r.pf) { r.pf[0] = t; people++; }
-      if (r.n > 1) multi++;
+      if (r.n > 1) { multi++; extra[frames.length] = r.extra.map((e) => ((e[0] = t), e)); }
       frames.push(r.pf ?? [t]);
     }
     tBase += Math.round((files.length * 1000) / FPS) + 1000;
     const sorted = [...detectMs].sort((x, y) => x - y), q = (f) => sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] ?? null;
     const meta = { video: video.split(/[\\/]/).pop(), fps: FPS, numPoses: NUM_POSES, model: MODEL.split(/[\\/]/).pop(), delegate: "CPU", initMs, userAgent: ua, frames: frames.length, withPerson: people, multiPerson: multi, detectMsMedian: q(0.5), detectMsP95: q(0.95) };
-    writeFileSync(join(OUT, `${id}.pf.json.gz`), gzipSync(JSON.stringify({ format: "kynex-diag-pf/1", source: meta.video, fps: FPS, frames, detectMs, meta })));
+    writeFileSync(join(OUT, `${id}.pf.json.gz`), gzipSync(JSON.stringify({ format: "kynex-diag-pf/1", source: meta.video, fps: FPS, frames, ...(Object.keys(extra).length ? { extra } : {}), detectMs, meta })));
     console.log([id, meta.frames, meta.withPerson, meta.multiPerson, meta.detectMsMedian, meta.detectMsP95].join("\t"));
   } finally { rmSync(frameDir, { recursive: true, force: true }); }
 }

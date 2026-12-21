@@ -16,11 +16,13 @@ import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
 import { JointJumpGuard } from "../../lib/motion-experimental/src/joint-jump.ts";
 import { LimbSwapGuard } from "../../lib/motion-experimental/src/limb-swap.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
-// GUARDS=integrity,swap,jump[,adaptive]|none: the pre-smoothing guards of artifacts/web/src/lib/pose.ts, in its order.
-// Default "integrity" = the patient defaults (EXPERIMENTAL_SWITCHES: outlierRejection on, limbSwapGuard and
-// jointJumpGuard off). Reports the share of frames in which the jump/swap guards flagged anything (stability, separate
+import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
+// GUARDS=subject,integrity,swap,jump[,adaptive]|none: the stages of artifacts/web/src/lib/pose.ts before smoothing, in
+// its order. Default "subject,integrity" = the patient defaults (EXPERIMENTAL_SWITCHES: subjectContinuity with
+// twoPersonDetection + continuitySelection, outlierRejection on, limbSwapGuard and jointJumpGuard off). "subject" uses
+// every person in the file (extra poses exist only in files extracted with NUM_POSES > 1); a withheld frame is a miss. Reports the share of frames in which the jump/swap guards flagged anything (stability, separate
 // from counting).
-const GUARDS = new Set((process.env.GUARDS ?? "integrity").split(",").filter((g) => g && g !== "none"));
+const GUARDS = new Set((process.env.GUARDS ?? "subject,integrity").split(",").filter((g) => g && g !== "none"));
 let flaggedFrames = 0, guardedFrames = 0;
 
 const [dir, mapPath, outPath, labelsPath] = process.argv.slice(2);
@@ -31,7 +33,7 @@ const labels = new Map(labelsPath && existsSync(labelsPath) ? tsv(labelsPath).ma
 
 export interface VideoRow {
   id: string; exercise: string; split: string; kind: string; seconds: number; frames: number; personPct: number; requiredPct: number;
-  flaggedPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
+  flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
   faults: Record<string, number>; faultEvents: number; framingEvents: number; detectMed: number | null; detectP95: number | null; multiPerson: number;
 }
 const rows: VideoRow[] = [];
@@ -41,7 +43,9 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   if (!m || m.ex === "-") continue;
   const def = getExercise(m.ex);
   if (!def) { console.error(`${id}: unknown exercise ${m.ex}`); continue; }
-  const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; meta?: Record<string, unknown> };
+  const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; extra?: Record<string, number[][]>; meta?: Record<string, unknown> };
+  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity" }) : null;
+  let withheld = 0;
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
   const integrity = GUARDS.has("integrity") ? new PoseIntegrity() : null;
   const swapGroups = def.laterality !== "bilateral" ? (["arms", "legs"] as const) : [];
@@ -52,10 +56,15 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
-  for (const a of j.frames) {
-    if (a.length <= 1) { tr.miss(); continue; }
+  for (const [fi, a] of j.frames.entries()) {
+    if (a.length <= 1) { if (subject) subject.select([]); tr.miss(); continue; }
     person++;
     let raw = unpackDiagFrame(a);
+    if (subject) {
+      const chosen = subject.select([raw, ...(j.extra?.[fi] ?? []).map((e) => unpackDiagFrame(e))]);
+      if (!chosen) { withheld++; tr.miss(); continue; }
+      raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
+    }
     if (integrity) raw = integrity.apply(raw);
     let flagged = false;
     if (swap) { const d = swap.apply(raw); raw = d.frame; if (d.swapped.length) flagged = true; }
@@ -75,16 +84,16 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   rows.push({
     id, exercise: m.ex, split: m.split, kind: m.kind, seconds: Math.round(j.frames.length / j.fps), frames: j.frames.length,
     personPct: Math.round((100 * person) / Math.max(1, j.frames.length)), requiredPct: Math.round((100 * required) / Math.max(1, j.frames.length)),
-    flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)),
+    flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
     faults, faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,
     detectMed: (meta.detectMsMedian as number) ?? null, detectP95: (meta.detectMsP95 as number) ?? null, multiPerson: (meta.multiPerson as number) ?? 0,
   });
 }
 const md = [
-  "| video | exercise | split | kind | s | person % | required joints % | full | partial | uncertain | label | count err | correction events (by rule) | framing events | detect ms med / p95 | frames with 2+ people |",
-  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
-  ...rows.map((r) => `| ${r.id} | ${r.exercise} | ${r.split} | ${r.kind} | ${r.seconds} | ${r.personPct} | ${r.requiredPct} | ${r.full} | ${r.partial} | ${r.uncertain} | ${r.label ?? "–"} | ${r.countErr ?? "–"} | ${Object.entries(r.faults).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} | ${r.framingEvents} | ${r.detectMed ?? "–"} / ${r.detectP95 ?? "–"} | ${r.multiPerson} |`),
+  "| video | exercise | split | kind | s | person % | required joints % | full | partial | uncertain | label | count err | correction events (by rule) | framing events | detect ms med / p95 | frames with 2+ people | subject withheld % |",
+  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+  ...rows.map((r) => `| ${r.id} | ${r.exercise} | ${r.split} | ${r.kind} | ${r.seconds} | ${r.personPct} | ${r.requiredPct} | ${r.full} | ${r.partial} | ${r.uncertain} | ${r.label ?? "–"} | ${r.countErr ?? "–"} | ${Object.entries(r.faults).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} | ${r.framingEvents} | ${r.detectMed ?? "–"} / ${r.detectP95 ?? "–"} | ${r.multiPerson} | ${r.withheldPct} |`),
 ];
 const lab = rows.filter((r) => r.label !== null);
 if (lab.length) {
