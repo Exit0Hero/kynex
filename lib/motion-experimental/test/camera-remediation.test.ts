@@ -318,3 +318,14 @@ test("Calf-raise baseline needs stillness: raising from the first frame does not
   assert.equal(after.length, 6, JSON.stringify(x.result.reps.map((r) => [r.startMs, r.full, +r.peak.toFixed(1)])));
   assert.ok(counted(x) <= 10);
 });
+
+test("Split-stance lunges whose top never reads straighter than ~152 deg are counted (lunge restAdapt)", () => {
+  // Drive lunges (7): feet stay split, the knees read 150-152 deg between reps (rest 165), 0 of 4 counted.
+  const P = 4000; // 1.5 s held at the top, 2.5 s down and up
+  const frames = sideRun(1500 + 5 * P, (t) => {
+    const v = (t - 1500) % P;
+    const d = t < 1500 || v < 1500 ? 0 : bump(v - 1500, 2500);
+    return { lead: "left", step: 0.38, depth: 0.3 + 0.7 * d };
+  });
+  assert.equal(counted(placed("forward-lunge", frames)), 5);
+});

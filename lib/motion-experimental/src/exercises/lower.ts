@@ -282,7 +282,7 @@ export const forwardLunge: ExerciseDefinition = {
     unit: "deg",
     compute: (f) => mostBentKnee(f),
   },
-  reps: { rest: 165, target: 100, minRepMs: 700, corroborate: legShortening, attributeSide: leadSide },
+  reps: { rest: 165, target: 100, minRepMs: 700, restAdapt: 20, corroborate: legShortening, attributeSide: leadSide },
   faults: [
     {
       id: "knee-past-toes",
