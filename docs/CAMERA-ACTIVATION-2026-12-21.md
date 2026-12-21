@@ -108,3 +108,39 @@ software WebGL. This is not an accuracy or physical latency pass, and no private
 Repeat smoke with timing diagnostics: 10 delivered, 5 tracked/5 withheld, all 5 tracked skeletons stale;
 8 processing samples gave p95 11,444 ms including cold startup. No capture-to-draw or fresh display timing
 samples. Start/stop/restart succeeded again. Software rendering is unsuitable for a target-device speed claim.
+
+## Fourth repair: subject history and display geometry evaluation
+
+On subject reacquisition (including worker fallback), the existing patient camera now resets anatomy,
+limb-swap and joint-jump history before checking the first new pose. The optional MoveNet verifier clears its
+cached verdict and ignores an in-flight verdict from the previous subject epoch. It still accounts for model
+cost/failures and allows subsequent requests. This applies to the shared `useCamera` path, not a second camera.
+No new verification model or guard is enabled by default. A deferred-worker regression test covers cached and
+in-flight verdicts and verifies that the model can still serve the new subject.
+
+Display geometry was evaluated offline, not used to change the production drawing. Over 288 deterministic
+synthetic pose sequences (6 motions × 3 aspect ratios × 4 frame rates × 4 seeds), a coherent-translation
+prototype reduced mean bone-length RMS from 3.307 to 2.991 for horizontal translation (9.6%), and
+4.476 to 3.559 for diagonal translation (20.5%), in thousandths of image height. Other modes and the
+existing scalar-motion benchmark were unchanged. The stronger always-centered candidate increased squat-clip
+jitter about 52%, so it was rejected. The hybrid retained the same measured jitter and integer-frame lag as
+baseline on four committed public landmark clips, but failed the 20% horizontal improvement target and lacks
+independent evidence that it helps the intended recordings. In fact the blend exceeded 1% on zero of
+1,320 public-sample frames (maximum 0.68%): those clips do not validate the candidate when active.
+Keep the reviewed display smoother active.
+
+Reproduce the offline candidate:
+- `node bench/camera/display-geometry.mjs`
+- `node bench/camera/skeleton-stability.ts <pfDir> <map.tsv> <baseline.md>`
+- `node bench/camera/skeleton-stability.ts <pfDir> <map.tsv> <candidate.md> coherent`
+
+The recorded metric now breaks windows over missing frames instead of treating nonadjacent observations as
+consecutive; it is not a full patient-pipeline replay or absolute landmark ground truth. The candidate never
+feeds measurements. Compare it on new development and validation recordings with known geometry/visual
+reference, report per-clip coverage and worsening, then freeze the policy before final held-out testing.
+
+**Physical/data handoff:** use the existing PR head and private labelled datasets on the owner's laptop; no
+restart or additional camera branch. Preserve the 0.90 framing threshold and current patient defaults pending
+fresh evidence. Prioritise measured frame age, overlay stability and genuine camera-drop/save/recovery/PDF
+on an actual phone, then independent lunge/shoulder/calf/chin/neck labels and the 11 inactive exercises.
+Do not treat synthetic or committed development-sample identity as clinical accuracy or a TrueMotion claim.

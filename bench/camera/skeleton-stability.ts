@@ -3,16 +3,19 @@
 //   jitter  - median |second difference| of 12 body points per frame, in torso lengths (frame-to-frame shake)
 //   spikes  - share of frames with a 1-2 frame out-and-back excursion > 0.25 torso lengths at a limb joint
 //   lag     - time shift (ms) that best aligns the drawn points with the raw points while they move (smoothing delay)
-// Usage: node bench/camera/skeleton-stability.ts <pfDir> <map.tsv> <out.md>
+// Usage: node bench/camera/skeleton-stability.ts <pfDir> <map.tsv> <out.md> [coherent]
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
-import { DisplaySmoother } from "../../lib/motion-experimental/src/filters.ts";
+import { DisplaySmoother as BaselineSmoother } from "../../lib/motion-experimental/src/filters.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
 
-const [dir, mapPath, outPath] = process.argv.slice(2);
+import { DisplaySmoother as CoherentSmoother } from "./display-geometry-candidate.ts";
+const [dir, mapPath, outPath, variant] = process.argv.slice(2);
+if (variant && variant !== "coherent") throw new Error("Unknown display prototype: " + variant);
+const DisplaySmoother = variant === "coherent" ? CoherentSmoother : BaselineSmoother;
 const map = new Map(readFileSync(mapPath!, "utf8").trim().split("\n").filter((l) => !l.startsWith("#")).map((l) => l.split("\t")).map((c) => [c[0]!, c]));
 const PTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 const LIMB: [number, number][] = [[13, 11], [15, 13], [14, 12], [16, 14], [25, 23], [27, 25], [26, 24], [28, 26]];
@@ -38,6 +41,7 @@ function spikes(seq: XY[], scale: number[]): number {
   let n = 0, s = 0;
   const rel = (q: XY, c: number, p: number) => (q[c] && q[p] ? { x: q[c]!.x - q[p]!.x, y: q[c]!.y - q[p]!.y } : null);
   for (let t = 1; t + 2 < seq.length; t++) {
+    if (!seq[t - 1]?.length || !seq[t]?.length || !seq[t + 1]?.length || !seq[t + 2]?.length) continue;
     n++;
     let hit = false;
     for (const [c, p] of LIMB) {
@@ -55,6 +59,7 @@ function lag(raw: XY[], disp: XY[], ts: number[], scale: number[]): number | nul
   for (let sh = 0; sh <= 6; sh++) {
     let err = 0, n = 0;
     for (let t = sh + 1; t < raw.length; t++) for (const i of PTS) {
+      if (raw.slice(t - sh - 1, t + 1).some((frame) => frame.length === 0)) continue;
       const r = raw[t - sh]?.[i], r1 = raw[t - sh - 1]?.[i], d = disp[t]?.[i];
       if (!r || !r1 || !d || Math.hypot(r.x - r1.x, r.y - r1.y) / scale[t]! < 0.02) continue;
       err += Math.hypot(d.x - r.x, d.y - r.y) / scale[t]!; n++;
@@ -62,11 +67,12 @@ function lag(raw: XY[], disp: XY[], ts: number[], scale: number[]): number | nul
     if (n > 30 && err / n < bestErr) { bestErr = err / n; best = sh; }
   }
   if (best === null) return null;
-  const dt = median(ts.slice(1).map((t, k) => t - ts[k]!));
+  const dt = median(ts.slice(1).map((t, k) => t - ts[k]!).filter((dt) => Number.isFinite(dt) && dt > 0 && dt < 500));
   return best * dt;
 }
 
 const rows: string[] = [];
+let candidateFrames = 0, candidateActive = 0, candidateMax = 0;
 const all = { jr: [] as number[], jd: [] as number[], sr: [] as number[], sd: [] as number[], lag: [] as number[] };
 for (const file of readdirSync(dir!).filter((f) => f.endsWith(".pf.json.gz")).sort()) {
   const id = file.replace(".pf.json.gz", ""); const m = map.get(id); if (!m || m[1] === "-") continue;
@@ -74,20 +80,40 @@ for (const file of readdirSync(dir!).filter((f) => f.endsWith(".pf.json.gz")).so
   const ds = new DisplaySmoother(), pi = new PoseIntegrity();
   const raw: XY[] = [], disp: XY[] = [], scale: number[] = [], ts: number[] = [];
   for (const a of j.frames) {
-    if (a.length <= 1) { ds.reset(); continue; }
-    const f = pi.apply(unpackDiagFrame(a)); const tr = torso(f);
-    if (!(tr > 0.02)) continue;
+    if (a.length <= 1) {
+      ds.reset();
+      raw.push([]); disp.push([]); scale.push(NaN); ts.push(a[0] ?? NaN);
+      continue;
+    }
+    const f = pi.apply(unpackDiagFrame(a));
+    const previousT = ts.at(-1);
+    if (previousT !== undefined && (f.t <= previousT || f.t - previousT >= 500)) {
+      ds.reset();
+      raw.push([]); disp.push([]); scale.push(NaN); ts.push(NaN);
+    }
+    const tr = torso(f);
+    if (!(tr > 0.02)) {
+      ds.reset();
+      raw.push([]); disp.push([]); scale.push(NaN); ts.push(f.t);
+      continue;
+    }
     raw.push(pts(f)); disp.push(pts(ds.apply(f), 0.3)); scale.push(tr); ts.push(f.t);
+    if (ds instanceof CoherentSmoother) {
+      candidateFrames++;
+      if (ds.blendWeight > 0.01) candidateActive++;
+      candidateMax = Math.max(candidateMax, ds.blendWeight);
+    }
   }
-  if (raw.length < 30) continue;
+  if (raw.filter((frame) => frame.length > 0).length < 30) continue;
   const jr = jitter(raw, scale), jd = jitter(disp, scale), sr = spikes(raw, scale), sd = spikes(disp, scale), lg = lag(raw, disp, ts, scale);
   all.jr.push(jr); all.jd.push(jd); all.sr.push(sr); all.sd.push(sd); if (lg !== null) all.lag.push(lg);
-  rows.push(`| ${id} | ${m[1]} | ${m[3] ?? ""} | ${raw.length} | ${jr.toFixed(4)} | ${jd.toFixed(4)} | ${(100 * sr).toFixed(1)} | ${(100 * sd).toFixed(1)} | ${lg ?? "–"} |`);
+  rows.push(`| ${id} | ${m[1]} | ${m[3] ?? ""} | ${raw.filter((frame) => frame.length > 0).length} | ${jr.toFixed(4)} | ${jd.toFixed(4)} | ${(100 * sr).toFixed(1)} | ${(100 * sd).toFixed(1)} | ${lg ?? "–"} |`);
 }
 const md = [
   "# Skeleton stability (recorded video)", "",
-  "Raw = MediaPipe image landmarks after PoseIntegrity; drawn = DisplaySmoother output (the patient overlay). Torso-length units. Separate from counting accuracy and from capture-to-render latency.", "",
+  `Raw = selected single-pose MediaPipe image landmarks after PoseIntegrity; drawn = ${variant === "coherent" ? "offline coherent-translation candidate (NOT active in the app)" : "current DisplaySmoother"}. Missing frames break metric windows. This is not a full camera replay (no multi-person selection or optional verification). Torso-length units. Separate from counting accuracy and capture-to-render latency.`, "",
   `Clips ${rows.length}. Median jitter raw ${median(all.jr).toFixed(4)} -> drawn ${median(all.jd).toFixed(4)}; frames with a limb spike raw ${(100 * median(all.sr)).toFixed(1)}% -> drawn ${(100 * median(all.sd)).toFixed(1)}% (median per clip); smoothing delay while moving: median ${median(all.lag)} ms (at the clip frame rate).`, "",
+  ...(variant === "coherent" ? [`Candidate blend > 1% on ${candidateActive}/${candidateFrames} observations; maximum blend ${(100 * candidateMax).toFixed(2)}%.`, ""] : []),
   "| clip | exercise | kind | frames | jitter raw | jitter drawn | spike frames raw % | drawn % | drawn delay ms |", "|---|---|---|---|---|---|---|---|---|", ...rows,
 ];
 writeFileSync(outPath!, md.join("\n") + "\n");
