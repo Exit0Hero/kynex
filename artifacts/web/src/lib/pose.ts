@@ -5,6 +5,7 @@ import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVid
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
 import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
+import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
@@ -169,7 +170,7 @@ export function useCamera(
   const raf = useRef<number | null>(null);
   const vfc = useRef<{ video: HTMLVideoElement; handle: number } | null>(null);
   const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
-  const displaySmoother = useRef(engine?.DisplaySmoother ? new engine.DisplaySmoother() : null);
+  const displaySmoother = useRef<CameraDisplaySmoother | null>(null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
   const monitorCleanup = useRef<(() => void) | null>(null);
@@ -219,6 +220,8 @@ export function useCamera(
       stop();
       const id = run.current;
       const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
+      // The account may have resolved after mount; each run (including reconnect) owns fresh drawing history.
+      displaySmoother.current = sessionDisplaySmoother(engine, sw);
       diagStart(engine?.choice ?? "original", sw);
       setError(null);
       setErrorCode(null);

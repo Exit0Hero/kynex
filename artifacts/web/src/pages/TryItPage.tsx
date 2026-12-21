@@ -16,7 +16,8 @@ import { LangSwitch } from "../components/LangSwitch.tsx";
 import { useMotionEngine } from "../lib/engine.ts";
 import { useLang } from "../lib/lang.ts";
 import { tryItEngine } from "../lib/try-it-engine.ts";
-import { drawPose, useCamera } from "../lib/pose.ts";
+import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
+import { MAX_OVERLAY_AGE_MS, OverlayLifetime, previewPose } from "../lib/skeleton-overlay.ts";
 import { cameraErrorText } from "../lib/camera-errors.ts";
 import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from "../lib/voice.ts";
 
@@ -71,13 +72,29 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   const [noPersonSince, setNoPersonSince] = useState<number | null>(null);
   const [result, setResult] = useState<SessionResult | null>(null);
 
-  // R5: the same engine gate as a prescribed session (test accounts may use the experimental engine; everyone else gets
-  // the original, exactly as before). Null while the account is loading: nothing starts.
+  // Same engine gate as a prescribed session for every account. Null while loading: nothing starts.
   const engine = useMotionEngine();
   const parts = useMemo(() => tryItEngine(engine, def), [engine, def]);
   const tracker = useRef<ExerciseTracker | null>(null);
   const coach = useRef(new VoiceCoach());
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const overlayLifetime = useRef(new OverlayLifetime(MAX_OVERLAY_AGE_MS));
+  useEffect(() => {
+    const expire = (force = false) => {
+      const c = canvas.current;
+      if (c && overlayLifetime.current.expire(performance.now(), force))
+        c.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+    };
+    const clear = () => expire(true);
+    const timer = window.setInterval(() => expire(), 33);
+    document.addEventListener("visibilitychange", clear);
+    window.addEventListener("resize", clear);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", clear);
+      window.removeEventListener("resize", clear);
+    };
+  }, []);
   const live = useRef({ lang, voiceOn, facing });
   const lastUi = useRef(0);
   const lastSeen = useRef(0);
@@ -93,7 +110,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   }, []);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null, timing?: FrameTiming) => {
       const tr = tracker.current;
       const video = camera.videoRef.current;
       if (!tr || !video || finished.current) return;
@@ -139,13 +156,19 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
 
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
       if (cue && live.current.voiceOn) speak(cue.text, live.current.lang);
-      if (canvas.current) drawPose(canvas.current, video, frame, { mirror: live.current.facing === "user", focus, state });
+      if (canvas.current) {
+        const routed = parts?.routed ?? false;
+        const { frame: drawing, source, fresh } = previewPose(frame, display, timing, performance.now(), routed);
+        overlayLifetime.current.mark(source, !!drawing);
+        drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state,
+          raw: fresh ? raw : null, observedOnly: routed, fit: "contain" });
+      }
     },
     // `camera` is created just below; only its stable video ref is read here.
-    [def, target, say],
+    [def, target, say, parts?.routed],
   );
 
-  const camera = useCamera(onFrame, parts?.camera);
+  const camera = useCamera(onFrame, parts?.camera, def.laterality === "bilateral" ? [] : ["arms", "legs"], focus);
 
   // Keep the screen awake while the camera runs.
   useEffect(() => {

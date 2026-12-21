@@ -103,6 +103,17 @@ export function overlayFresh(source: number, now: number): boolean {
   return Number.isFinite(source) && Number.isFinite(now) && now >= source && now - source < MAX_OVERLAY_AGE_MS;
 }
 
+/** Keep the drawing input separate from the scoring input. Missing or stale results clear the preview. */
+export function previewPose<T>(
+  measured: T | null, display: T | null | undefined, timing: OverlayTiming | undefined,
+  now: number, routed: boolean,
+): { frame: T | null; source: number; fresh: boolean } {
+  // A routed caller without a frame timestamp may not pretend an old result was captured now.
+  const source = routed ? (timing ? overlaySourceTime(timing, now) : NaN) : now;
+  const fresh = !routed || overlayFresh(source, now);
+  return { frame: fresh && measured !== null ? display ?? measured : null, source, fresh };
+}
+
 /** A bounded one-second sample of processing age (not measured sensor/display latency). */
 export class OverlayPerformance {
   private since: number | null = null;

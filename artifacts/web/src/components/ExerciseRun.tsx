@@ -11,7 +11,7 @@ import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagOn, diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
-import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, overlayFresh, overlaySourceTime } from "../lib/skeleton-overlay.ts";
+import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, previewPose } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { cameraErrorText } from "../lib/camera-errors.ts";
 import { orchestration } from "@kynex/motion-experimental";
@@ -923,13 +923,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         // FIX-05: no framing box; the edge glow shows the state.
         const drawAt = performance.now();
-        const source = routed && timing ? overlaySourceTime(timing, drawAt) : now;
-        const fresh = !routed || overlayFresh(source, drawAt);
+        const { source, fresh, frame: drawing } = previewPose(frame, display, timing, drawAt, routed);
 
         // Never let a lagging drawing follow the live preview for half a second.
         // Scoring above is intentionally untouched; only the preview is withheld.
-        overlayLifetime.current.mark(source, fresh && !!frame);
-        drawPose(canvas.current, video, fresh ? display ?? frame : null, { mirror: facing === "user", focus, state, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
+        overlayLifetime.current.mark(source, !!drawing);
+        drawPose(canvas.current, video, drawing, { mirror: facing === "user", focus, state, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
         if (diagOn && routed && timing) {
           const end = performance.now();
           const stats = overlayPerformance.current.sample(source, end, timing.inferMs);
