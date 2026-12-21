@@ -270,6 +270,19 @@ export interface ExerciseDefinition {
   /** Landmarks that must be visible to track this exercise. */
   required: (side: Side) => number[];
   metric: MetricDefinition;
+  /**
+   * Side-view variant of a front-view exercise (Phase 3, 21 Dec 2026). When the person is seen side-on (body turn above
+   * the front limit, debounced as the orientation gate), the exercise is counted with this measurement on the leg or arm
+   * nearer the camera instead of pausing for the wrong view. Only `faults` listed here are judged in that view. Absent =
+   * the exercise pauses when seen side-on, as before.
+   */
+  sideView?: {
+    /** Joints on the near side that must be visible. */
+    joints: import("./landmarks.ts").SidedJoint[];
+    /** The same quantity as `metric`, measured on one side in a way valid side-on (typically in the image plane). */
+    measure: (f: PoseFrame, side: Side) => number | null;
+    faults: string[];
+  };
   secondary?: SecondaryMetric[];
   reps?: RepRule;
   hold?: HoldRule;

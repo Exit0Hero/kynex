@@ -1,5 +1,5 @@
-import { dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2 } from "../geometry.ts";
-import { LM, otherSide } from "../landmarks.ts";
+import { angle2, dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2 } from "../geometry.ts";
+import { idx, LM, otherSide, type Side } from "../landmarks.ts";
 import type { ExerciseDefinition, PoseFrame } from "../types.ts";
 import {
   joint,
@@ -13,6 +13,12 @@ import {
   t,
   trunkSideLean,
 } from "./helpers.ts";
+
+/** Knee angle (hip-knee-ankle) in the image plane on one side, for side-on views (degrees, 180 = straight). */
+function knee2D(f: PoseFrame, side: Side): number | null {
+  const v = angle2(img(f, idx(side, "Hip")), img(f, idx(side, "Knee")), img(f, idx(side, "Ankle")));
+  return Number.isFinite(v) ? v : null;
+}
 
 export const sitToStand: ExerciseDefinition = {
   id: "sit-to-stand",
@@ -90,6 +96,9 @@ export const squat: ExerciseDefinition = {
   ],
   precautions: [t("Only go as low as is pain-free.", "केवल उतना नीचे जाइए जितना बिना दर्द हो।")],
   required: reqBoth("Shoulder", "Hip", "Knee", "Ankle"),
+  // Phase 3: side-on, the near knee's bend lies in the picture plane, so it is measured in 2D (no monocular depth);
+  // the far leg is hidden behind it. Knee-valgus and side-lean need the front view and are not judged side-on.
+  sideView: { joints: ["Shoulder", "Hip", "Knee", "Ankle"], measure: (f, s) => knee2D(f, s), faults: [] },
   metric: {
     label: "Knee flexion",
     unit: "deg",

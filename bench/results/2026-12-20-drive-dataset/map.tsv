@@ -48,3 +48,9 @@ dr-lunges-10	forward-lunge	dev	drive
 dr-lunges-11	forward-lunge	val	drive
 dr-lunges-12	forward-lunge	test	drive
 dr-lunges-13	forward-lunge	dev	drive
+dr-squat-2	squat	heldout	drive
+dr-squat-3	squat	heldout	drive
+dr-squat-10	squat	heldout	drive
+dr-squat-11	squat	heldout	drive
+dr-squat-12	squat	heldout	drive
+dr-squat-13	squat	heldout	drive

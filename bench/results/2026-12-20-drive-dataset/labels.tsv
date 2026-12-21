@@ -2,7 +2,7 @@
 dr-squat-1	1	starts and ends at the bottom; 1 stand-bottom-stand cycle; side view
 dr-squat-4	2	starts and ends at the bottom; 2 stand-bottom-stand cycles; front-oblique
 dr-squat-7	6	fast squats about 1.3 s each; front-oblique
-dr-squat-8	5	starts mid-descent; 5 stand-bottom-stand cycles after the first; side view
+dr-squat-8	6	REVISED 21 Dec from 5 to 6 AFTER engine output was seen (side-view build counted 6): a 5 fps strip shows the clip starts standing (0 s) with a complete squat 0.2-1.6 s; the 20 Dec 2-3 fps label wrongly read it as starting mid-descent. Squats at 0.2-1.6, 2.5-4.1, 4.9-6.5, 7.2-9.0, 9.7-11.3, 12.0-13.4 s; side view
 dr-shoulder-abduction-1	3	one arm with dumbbell, front view; Physitrack, fixed camera
 dr-shoulder-flexion-5	3	both arms, 3/4 view; Physitrack, fixed camera
 dr-glute-bridges-2	0	one lift held to the end, never lowered
@@ -10,3 +10,9 @@ dr-glute-bridges-6	1	starts at the top; 1 down-up-down cycle; ends rising
 dr-lunges-2	3	3 complete lunges; a 4th begun at the end
 dr-lunges-7	4	approximate (+-1): starts in a lunge, fast
 dr-lunges-8	4	4 complete lunges
+dr-squat-2	2	HELD-OUT; 2 squats in the first 9 s, then a second person walks in and both stand talking (labelled 21 Dec from a 2 fps strip before any engine output)
+dr-squat-3	6	HELD-OUT; two people squatting side by side in sync, front view; 6 each
+dr-squat-10	4	HELD-OUT; approximate (+-1): side view, moving camera crops head/feet
+dr-squat-11	4	HELD-OUT; wide squats with holds, backlit silhouette, front
+dr-squat-12	3	HELD-OUT; side view, slow, arms forward
+dr-squat-13	5	HELD-OUT; front view, wide squats

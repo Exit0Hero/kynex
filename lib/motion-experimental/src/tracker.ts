@@ -2,7 +2,7 @@ import { reliabilityOf } from "./reliability.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
-import { LM, type Side } from "./landmarks.ts";
+import { idx, LM, type Side } from "./landmarks.ts";
 import {
   type Assessed,
   confidenceOf,
@@ -349,6 +349,19 @@ const SIDE_MIN_TURN = 35;
 const FRONT_MAX_TURN = 55;
 /** How long the wrong orientation must persist before tracking pauses (avoids flicker). */
 const VIEW_DEBOUNCE_MS = 700;
+/** Phase 3: hysteresis (degrees) before a side-view variant hands back to the front definition. */
+const SIDE_MODE_HYSTERESIS = 10;
+
+/** Body turn from the picture alone: shoulder width relative to torso length (about 0.8 facing, 0 side-on). */
+function imageTurn(f: PoseFrame): number | null {
+  const [ls, rs, lh, rh] = [f.image[LM.leftShoulder], f.image[LM.rightShoulder], f.image[LM.leftHip], f.image[LM.rightHip]];
+  if (!ls || !rs || !lh || !rh) return null;
+  const a = f.aspect || 1;
+  const torso = Math.hypot(((ls.x + rs.x - lh.x - rh.x) / 2) * a, (ls.y + rs.y - lh.y - rh.y) / 2);
+  if (!(torso > 0.02)) return null;
+  const ratio = Math.hypot((ls.x - rs.x) * a, ls.y - rs.y) / torso;
+  return (Math.acos(Math.max(0, Math.min(1, ratio / 0.8))) * 180) / Math.PI;
+}
 
 export const PARTIAL_CUE: LocalisedText = {
   en: "Good. Try to go a little further next time.",
@@ -614,7 +627,14 @@ function qualityOf(faultIds: Iterable<string>, rules: FaultRule[], full: boolean
  * (reps, faults, holds) and exposes a snapshot for UI rendering.
  */
 export class ExerciseTracker {
-  readonly def: ExerciseDefinition;
+  /** The definition in use: the exercise's own, or its side-view variant while the person is seen side-on. */
+  def: ExerciseDefinition;
+  /** Phase 3: the front-view definition and its derived side-view variant (null when the exercise has none). */
+  private readonly frontDef: ExerciseDefinition;
+  private readonly sideDef: ExerciseDefinition | null;
+  private sideMode = false;
+  private sideModeSince: number | null = null;
+  private near: Side = "left";
   readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral">) | null;
   readonly holdRule: HoldRule | null;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
@@ -671,6 +691,17 @@ export class ExerciseTracker {
 
   constructor(def: ExerciseDefinition, options: TrackerOptions = {}) {
     this.def = def;
+    this.frontDef = def;
+    const sv = def.sideView;
+    this.sideDef = sv
+      ? {
+          ...def,
+          view: "side",
+          required: () => sv.joints.map((j) => idx(this.near, j)),
+          metric: { ...def.metric, compute: (f) => sv.measure(f, this.near), perSide: (f, s) => (s === this.near ? sv.measure(f, s) : null) },
+          faults: def.faults.filter((r) => sv.faults.includes(r.id)),
+        }
+      : null;
     this.opts = { baselineMs: 1500, minVisibility: 0.5, ...options };
     this.repRule = def.reps
       ? {
@@ -823,6 +854,10 @@ export class ExerciseTracker {
       return events;
     }
 
+    // Phase 3: a front-view exercise with a side-view variant switches measurement when seen side-on (before the
+    // visibility gate, which otherwise rejects the far limbs hidden behind the near ones).
+    if (this.sideDef) this.stepSideMode(f);
+
     // Visibility gate.
     const req = new Set<number>();
     for (const m of this.machines) for (const i of this.def.required(this.sideFor(m, f))) req.add(i);
@@ -861,7 +896,7 @@ export class ExerciseTracker {
 
     // Orientation gate: a side-on exercise measured from the front (or vice versa) gives nonsense numbers.
     this.turn = bodyTurn(f);
-    if (this.turn !== null) {
+    if (this.turn !== null && !this.sideDef) {
       const wrong = this.def.view === "side" ? this.turn < SIDE_MIN_TURN : this.turn > FRONT_MAX_TURN;
       if (wrong) {
         this.rightViewSince = null;
@@ -1236,6 +1271,25 @@ export class ExerciseTracker {
     m.statBuf = [];
     m.rearm = true;
     m.rearmHold = null;
+  }
+
+  /**
+   * Phase 3: side-on (turn above FRONT_MAX_TURN for VIEW_DEBOUNCE_MS) -> the side-view variant on the nearer side;
+   * back below the limit minus SIDE_MODE_HYSTERESIS for as long -> the front definition. Never switches during a rep or
+   * hold, so one rep is measured one way. Turn from depth when available, else from the shoulder width in the picture.
+   */
+  private stepSideMode(f: PoseFrame): void {
+    const t = bodyTurn(f) ?? imageTurn(f);
+    if (t === null) return;
+    const want = this.sideMode ? t >= FRONT_MAX_TURN - SIDE_MODE_HYSTERESIS : t > FRONT_MAX_TURN;
+    if (want === this.sideMode) { this.sideModeSince = null; return; }
+    this.sideModeSince ??= f.t;
+    if (f.t - this.sideModeSince < VIEW_DEBOUNCE_MS) return;
+    if (this.machines.some((m) => m.phase === "active" || m.holdStart !== null)) return;
+    this.sideModeSince = null;
+    this.sideMode = want;
+    if (want) this.near = nearSide(f);
+    this.def = want ? this.sideDef! : this.frontDef;
   }
 
   private stepReps(m: SideMachine, t: number, events: TrackerEvent[], f: PoseFrame): void {
