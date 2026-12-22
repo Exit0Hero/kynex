@@ -6,6 +6,7 @@
 //   node bench/camera/eval-videos.ts <dir with *.pf.json.gz> <map.tsv> <out.md> [labels.tsv]
 // map.tsv: "<id>\t<exercise id>\t<split>\t<kind>" (kind: demo | patient | public). labels.tsv: "<id>\t<reps>\t<note>".
 import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import type { RecordedClip } from "../src/recorded-events.ts";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
@@ -33,9 +34,9 @@ const tsv = (p: string) => readFileSync(p, "utf8").split("\n").map((l) => l.repl
 const map = new Map(tsv(mapPath).map(([id, ex, split, kind]) => [id!, { ex: ex!, split: split ?? "dev", kind: kind ?? "demo" }]));
 const labels = new Map(labelsPath && existsSync(labelsPath) ? tsv(labelsPath).map(([id, n, note]) => [id!, { reps: Number(n), note: note ?? "" }]) : []);
 
-export interface VideoRow {
-  id: string; exercise: string; split: string; kind: string; seconds: number; frames: number; personPct: number; requiredPct: number;
-  placed: boolean; reacquisitions: number; flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
+export interface VideoRow extends RecordedClip {
+  kind: string; seconds: number; frames: number; personPct: number; requiredPct: number;
+  reacquisitions: number; flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
   faults: Record<string, number>; faultEvents: number; framingEvents: number; detectMed: number | null; detectP95: number | null; multiPerson: number;
 }
 const rows: VideoRow[] = [];
@@ -86,7 +87,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     if (seen) required++;
     events.push(...tr.update(fr));
   }
-  const res = tr.finish() as unknown as { reps: { full: boolean }[]; uncertain?: unknown[] };
+  const res = tr.finish();
   const faults: Record<string, number> = {};
   for (const e of events) if (e.type === "fault") faults[e.fault.id] = (faults[e.fault.id] ?? 0) + 1;
   const full = res.reps.filter((r) => r.full).length;
@@ -95,6 +96,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   rows.push({
     id, exercise: m.ex, split: m.split, kind: m.kind, seconds: Math.round(j.frames.length / j.fps), frames: j.frames.length,
     personPct: Math.round((100 * person) / Math.max(1, j.frames.length)), requiredPct: Math.round((100 * required) / Math.max(1, j.frames.length)),
+    durationMs: 1000 * j.frames.length / j.fps,
+    predictions: res.reps.map(({ startMs, endMs, full, side, peak }) => ({ startMs, endMs, full, side, peak })),
     placed: events.some(e => e.type === "placement" && e.ok), reacquisitions,
     flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
