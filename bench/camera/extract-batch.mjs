@@ -21,6 +21,9 @@ const require = createRequire(join(process.env.PLAYWRIGHT_DIR ?? process.cwd(), 
 const { chromium } = require("playwright-core");
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const WEB = join(ROOT, "artifacts/web");
+// DELEGATE=GPU uses the app's first-choice delegate (needs a Chrome with GPU access, e.g.
+// CHROME_ARGS="--enable-gpu --use-angle=d3d11"). HEIGHT=480 resizes frames to that height (aspect kept) before inference.
+const DELEGATE = process.env.DELEGATE === "GPU" ? "GPU" : "CPU", HEIGHT = process.env.HEIGHT ? Number(process.env.HEIGHT) : null;
 const FPS = Number(process.env.FPS ?? 15), NUM_POSES = Number(process.env.NUM_POSES ?? 1), OUT = process.env.OUT ?? "bench/out/extract";
 const MODEL = process.env.MODEL ?? join(WEB, "public/models/pose_landmarker_full.task");
 const WASM = join(WEB, "public/mediapipe/wasm");
@@ -53,13 +56,18 @@ await p.goto("http://kx.local/");
 // A fresh landmarker per video: VIDEO mode tracks from the previous frame's region, so one landmarker shared across
 // videos starts each new video from the last one's region and can stay locked on a wrong region for many seconds
 // (Drive lunges (1): hips placed outside the picture for 11 s; extracted alone, the whole body from frame 1).
-const newLandmarker = () => p.evaluate(async (numPoses) => {
+const newLandmarker = () => p.evaluate(async ([numPoses, delegate]) => {
   window.__lm?.close();
   const v = await import("/vision.mjs");
   const fileset = await v.FilesetResolver.forVisionTasks("/wasm");
-  window.__lm = await v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate: "CPU" }, runningMode: "VIDEO", numPoses });
-}, NUM_POSES);
-const ua = await p.evaluate(() => navigator.userAgent);
+  window.__lm = await v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numPoses });
+}, [NUM_POSES, DELEGATE]);
+const ua = await p.evaluate(() => {
+  // Record the WebGL renderer so a GPU run can be confirmed (and a software fallback seen), not assumed.
+  const gl = document.createElement("canvas").getContext("webgl2"), ext = gl?.getExtension("WEBGL_debug_renderer_info");
+  return `${navigator.userAgent} | renderer: ${gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "no webgl2"}`;
+});
+console.error("browser:", ua);
 let tBase = 0;
 for (const [id, video] of list) {
   const init = Date.now();
@@ -68,7 +76,7 @@ for (const [id, video] of list) {
   frameDir = mkdtempSync(join(tmpdir(), "kx-frames-"));
   try {
     const limit = process.env.MAX_S ? ["-t", process.env.MAX_S] : [];
-    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", video, ...limit, "-vf", `fps=${FPS}`, "-q:v", "3", join(frameDir, "f%05d.jpg")]);
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", video, ...limit, "-vf", HEIGHT ? `fps=${FPS},scale=-2:${HEIGHT}` : `fps=${FPS}`, "-q:v", "3", join(frameDir, "f%05d.jpg")]);
     const files = readdirSync(frameDir).filter((f) => f.endsWith(".jpg")).sort();
     const frames = [], detectMs = [], extra = {}; // extra: frame index -> further poses (NUM_POSES > 1), model order
     let people = 0, multi = 0;
@@ -98,7 +106,7 @@ for (const [id, video] of list) {
     }
     tBase += Math.round((files.length * 1000) / FPS) + 1000;
     const sorted = [...detectMs].sort((x, y) => x - y), q = (f) => sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] ?? null;
-    const meta = { video: video.split(/[\\/]/).pop(), fps: FPS, numPoses: NUM_POSES, model: MODEL.split(/[\\/]/).pop(), delegate: "CPU", initMs, userAgent: ua, frames: frames.length, withPerson: people, multiPerson: multi, detectMsMedian: q(0.5), detectMsP95: q(0.95) };
+    const meta = { video: video.split(/[\\/]/).pop(), fps: FPS, numPoses: NUM_POSES, model: MODEL.split(/[\\/]/).pop(), delegate: DELEGATE, height: HEIGHT, initMs, userAgent: ua, frames: frames.length, withPerson: people, multiPerson: multi, detectMsMedian: q(0.5), detectMsP95: q(0.95) };
     writeFileSync(join(OUT, `${id}.pf.json.gz`), gzipSync(JSON.stringify({ format: "kynex-diag-pf/1", source: meta.video, fps: FPS, frames, ...(Object.keys(extra).length ? { extra } : {}), detectMs, meta })));
     console.log([id, meta.frames, meta.withPerson, meta.multiPerson, meta.detectMsMedian, meta.detectMsP95].join("\t"));
   } finally { rmSync(frameDir, { recursive: true, force: true }); }
