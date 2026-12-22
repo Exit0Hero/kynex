@@ -1,0 +1,14 @@
+lightning compared joints 66271 disagree>0.25 torso: 1.42%
+   sh 12465 med 0.056 p95 0.122
+   el 9292 med 0.042 p95 0.133
+   wr 9786 med 0.044 p95 0.133
+   hip 12478 med 0.057 p95 0.145
+   knee 10989 med 0.038 p95 0.118
+   ank 11261 med 0.038 p95 0.110
+thunder compared joints 66433 disagree>0.25 torso: 1.07%
+   sh 12503 med 0.054 p95 0.119
+   el 9477 med 0.039 p95 0.123
+   wr 9761 med 0.040 p95 0.123
+   hip 12492 med 0.057 p95 0.137
+   knee 10934 med 0.037 p95 0.103
+   ank 11266 med 0.034 p95 0.086
