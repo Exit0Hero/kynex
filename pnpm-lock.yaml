@@ -7,6 +7,7 @@ settings:
 overrides:
   '@capacitor/cli>tar': ^8.1.3
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.2
+  plist@<5.0.1: 5.0.1
 
 importers:
 
@@ -2388,9 +2389,9 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  plist@3.1.1:
-    resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
-    engines: {node: '>=10.4.0'}
+  plist@5.0.1:
+    resolution: {integrity: sha512-glEmKqNrWpLJAf7VSUxAUTCQ1eh3R4lm6uOYyiSx/eLSlzh+X/Zw59cJCB5IXVTb7AAr3QKNHo1RF+ZK58MdtA==}
+    engines: {node: '>=18'}
 
   postcss@8.5.33:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
@@ -2995,7 +2996,7 @@ snapshots:
       kleur: 4.1.5
       native-run: 2.1.0
       open: 8.4.2
-      plist: 3.1.1
+      plist: 5.0.1
       prompts: 2.4.2
       rimraf: 6.1.4
       semver: 7.8.6
@@ -4678,7 +4679,7 @@ snapshots:
       debug: 4.4.3
       elementtree: 0.1.7
       ini: 4.1.3
-      plist: 3.1.1
+      plist: 5.0.1
       split2: 4.2.0
       through2: 4.0.2
       tslib: 2.9.1
@@ -4838,10 +4839,9 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  plist@3.1.1:
+  plist@5.0.1:
     dependencies:
       '@xmldom/xmldom': 0.9.12
-      base64-js: 1.5.1
       xmlbuilder: 15.1.1
 
   postcss@8.5.33:
@@ -5066,7 +5066,7 @@ snapshots:
     dependencies:
       bplist-creator: 0.1.0
       bplist-parser: 0.3.1
-      plist: 3.1.1
+      plist: 5.0.1
 
   sisteransi@1.0.5: {}
 
