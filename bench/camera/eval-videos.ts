@@ -17,6 +17,7 @@ import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
 import { JointJumpGuard } from "../../lib/motion-experimental/src/joint-jump.ts";
 import { LimbSwapGuard } from "../../lib/motion-experimental/src/limb-swap.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
+import { resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
 // GUARDS=subject,integrity,swap,jump[,adaptive]|none: the stages of artifacts/web/src/lib/pose.ts before smoothing, in
 // its order. Default "subject,integrity" = the patient defaults (EXPERIMENTAL_SWITCHES: subjectContinuity with
@@ -34,7 +35,7 @@ const labels = new Map(labelsPath && existsSync(labelsPath) ? tsv(labelsPath).ma
 
 export interface VideoRow {
   id: string; exercise: string; split: string; kind: string; seconds: number; frames: number; personPct: number; requiredPct: number;
-  flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
+  placed: boolean; reacquisitions: number; flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
   faults: Record<string, number>; faultEvents: number; framingEvents: number; detectMed: number | null; detectP95: number | null; multiPerson: number;
 }
 const rows: VideoRow[] = [];
@@ -46,14 +47,15 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   if (!def) { console.error(`${id}: unknown exercise ${m.ex}`); continue; }
   const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; extra?: Record<string, number[][]>; meta?: Record<string, unknown> };
   const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity" }) : null;
-  let withheld = 0;
+  let withheld = 0, reacquisitions = 0;
+  let previous: Stamp | null = null;
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
   const integrity = GUARDS.has("integrity") ? new PoseIntegrity() : null;
   const swapGroups = def.laterality !== "bilateral" ? (["arms", "legs"] as const) : [];
   const swap = GUARDS.has("swap") && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups] }) : null;
   const jump = GUARDS.has("jump") ? new JointJumpGuard({ adaptive: GUARDS.has("adaptive") }) : null;
   let clipFlagged = 0;
-  const tr = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
+  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
@@ -66,6 +68,14 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       if (!chosen) { withheld++; tr.miss(); continue; }
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
     }
+    if (raw.reacquired) {
+      reacquisitions++;
+      integrity?.reset();
+      swap?.reset();
+      jump?.reset();
+    }
+    if (resetDisplay(previous, raw, raw.reacquired)) sm.reset();
+    previous = { t: raw.t, aspect: raw.aspect };
     if (integrity) raw = integrity.apply(raw);
     let flagged = false;
     if (swap) { const d = swap.apply(raw); raw = d.frame; if (d.swapped.length) flagged = true; }
@@ -85,6 +95,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   rows.push({
     id, exercise: m.ex, split: m.split, kind: m.kind, seconds: Math.round(j.frames.length / j.fps), frames: j.frames.length,
     personPct: Math.round((100 * person) / Math.max(1, j.frames.length)), requiredPct: Math.round((100 * required) / Math.max(1, j.frames.length)),
+    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions,
     flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
     faults, faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,
@@ -96,6 +107,15 @@ const md = [
   "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
   ...rows.map((r) => `| ${r.id} | ${r.exercise} | ${r.split} | ${r.kind} | ${r.seconds} | ${r.personPct} | ${r.requiredPct} | ${r.full} | ${r.partial} | ${r.uncertain} | ${r.label ?? "–"} | ${r.countErr ?? "–"} | ${Object.entries(r.faults).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} | ${r.framingEvents} | ${r.detectMed ?? "–"} / ${r.detectP95 ?? "–"} | ${r.multiPerson} | ${r.withheldPct} |`),
 ];
+md.push("", "Placement refusals include every clip that never passed initial placement. They remain in overall counts. A refusal requires separate human review.", "",
+  "| Split | Clips | Never placed | Refusal % | Reacquisitions | Accepted labelled clips | Accepted full-count absolute error |",
+  "|---|---|---|---|---|---|---|");
+for (const split of new Set(rows.map(r => r.split))) {
+  const group = rows.filter(r => r.split === split);
+  const refused = group.filter(r => !r.placed).length;
+  const accepted = group.filter(r => r.placed && r.label !== null);
+  md.push(`| ${split} | ${group.length} | ${refused} | ${(100 * refused / group.length).toFixed(1)} | ${group.reduce((n,r) => n + r.reacquisitions, 0)} | ${accepted.length} | ${accepted.length ? accepted.reduce((n,r) => n + Math.abs(r.countErr!), 0) : "–"} |`);
+}
 const lab = rows.filter((r) => r.label !== null);
 if (lab.length) {
   const exact = lab.filter((r) => r.countErr === 0).length, abs = lab.reduce((s, r) => s + Math.abs(r.countErr!), 0), labReps = lab.reduce((s, r) => s + r.label!, 0);

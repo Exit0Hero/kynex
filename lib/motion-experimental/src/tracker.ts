@@ -202,6 +202,8 @@ export interface TrackerOptions {
    * position (standing, lying...), for a moment. Leaving the box pauses counting.
    */
   placement?: boolean;
+  /** Live practice has no placement pause. Explicit identity breaks must drop an open rep. */
+  resetCycleOnReacquisition?: boolean;
   /** Start-only foot room (framing.ts START_FOOT_ROOM): first placement needs the counting ankles at or above this image y. */
   startFootRoom?: number;
   /**
@@ -820,7 +822,9 @@ export class ExerciseTracker {
     if (this.firstT === null) this.firstT = f.t;
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
     if (this.frames > 0 && (f.reacquired || f.t - this.lastT >= TRACKING_GAP_MS)) {
-      if (this.repRule && f.t - this.lastT >= TRACKING_GAP_MS) this.abandonAfterGap(events);
+      // A new subject epoch can begin sooner than the normal gap timeout.
+      // Practice has no placement pause to discard a half-finished cycle.
+      if (this.repRule && (f.t - this.lastT >= TRACKING_GAP_MS || this.opts.resetCycleOnReacquisition)) this.abandonAfterGap(events);
       if (this.holdRule) for (const m of this.machines) this.breakHold(m, events);
     }
     this.lastT = f.t;
@@ -828,6 +832,7 @@ export class ExerciseTracker {
     this.ensureMachines(f);
     // FIX-10: corroboration reference from every frame (including while being placed, standing in the start position),
     // so the first rep after placement has one too.
+    if (f.reacquired) this.corrRecent = [];
     const cref = this.repRule?.corroborate?.reference(f);
     if (cref !== null && cref !== undefined && Number.isFinite(cref)) {
       this.corrRecent.push({ t: f.t, v: cref });
@@ -843,7 +848,11 @@ export class ExerciseTracker {
       this.baselineSamples.clear();
       this.lastBaselineSample = this.baselineStart = null;
       this.baselineDone = !this.def.metric.baselineOf;
-      for (const m of this.machines) m.restMeasures.clear();
+      for (const m of this.machines) {
+        m.restMeasures.clear();
+        m.lastTop = null;
+        m.restP = 0;
+      }
       if (this.opts.placement && this.placed) this.pausePlacement(events, null);
       else for (const m of this.machines) { m.rearm = true; m.rearmHold = null; }
     }

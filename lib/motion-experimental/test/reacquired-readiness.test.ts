@@ -40,3 +40,11 @@ test("RQ18 without the placement option: the next rep needs the rest zone first;
   assert.ok(re.r.reps.some((r) => r.full && r.startMs < 8000));
   assert.equal(re.r.reps.filter((r) => r.full && r.startMs >= 11000).length, 1);
 });
+
+test("a short reacquisition mid-raise cannot join two subjects into one rep in practice", () => {
+  const before = go(null, {});
+  assert.equal(full(before), 3);
+  const re = go(4000, { resetCycleOnReacquisition: true });
+  assert.equal(re.r.reps.filter(r => r.startMs < 4000 && r.endMs >= 4000).length, 0);
+  assert.equal(full(re), 2);
+});
