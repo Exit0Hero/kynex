@@ -144,3 +144,47 @@ restart or additional camera branch. Preserve the 0.90 framing threshold and cur
 fresh evidence. Prioritise measured frame age, overlay stability and genuine camera-drop/save/recovery/PDF
 on an actual phone, then independent lunge/shoulder/calf/chin/neck labels and the 11 inactive exercises.
 Do not treat synthetic or committed development-sample identity as clinical accuracy or a TrueMotion claim.
+
+## 22 Dec 2026 · PR #60 update from 0086a3c
+
+The following rows update the table above. Source and test evidence applies to the PR branch.
+No physical sign-off or change to the patient exercise allowlist.
+
+| Capability | Prescribed and Try it | Movement Lab | Evidence |
+|---|---|---|---|
+| Suspect joint isolation | Both filter paths hide flagged observations, including the unsmoothed peak path | Same shared filters | 0516ab7, filters-recovery tests |
+| Subject reacquisition | Discard an open cycle and restart readiness on a new lock, including a short gap | Shared selection, tracker reset requires the live tracker options. LI observes only | 25aac0d, tracker-camera-options and reacquired-readiness |
+| Wrist and ankle display | Same-frame high-confidence observed points bound display trailing to 1% of image height. Measurements unchanged by this rule | Shared useCamera when drawing with the display smoother | 460aeb6, display-trailing tests |
+| Timing and optional model | Stamp submitted frame, leave unknown capture times empty, skip unavailable verification snapshot | Same camera hook | 460aeb6, frame-clock and camera-continuity tests |
+| Worker, adaptive inference, MoveNet, translation-aware geometry, RTMW3D | No new defaults. Full remains primary, two candidates, optional verification off | Existing research switches or offline only | No basis here to promote them |
+
+### Checks and limits
+
+- 41 original motion, 1,217 experimental, 515 web and 221 API tests passed. 13 skipped. Another 144 phase checks and 11 benchmark tests passed. Typechecks and production build passed. Replay identity held for 288 combinations of four development recordings, 36 exercises and two modes. The live reacquisition rule has a separate regression case.
+- Synthetic patient-filter run, 2,160 sequences. Precision 100%, recall 98.8%, zero false positives, 173 missed attempts, 98.8% correct full classification among matched full labels. Same as the stored patient baseline. Metric lag 115/130 ms median/p95 is a simulated signal comparison. It cannot establish camera-to-screen latency.
+- Synthetic rapid wrist motion at 1.1 Hz, 15 Hz sampling, 960 by 720. Maximum distance to observed wrist fell from 7.62 to 7.20 px, RMS error against clean motion from 4.704 to 4.681 px. Stationary and slow traces unchanged. Local filter-only timing fell from about 32 to 21 microseconds per frame. No whole-app speed claim.
+- Eight unlabelled repository demos at 10 Hz, MediaPipe Full CPU with two candidates. Median jitter in torso lengths was 0.0140 raw and 0.0048 drawn both before and after. The coherent geometry prototype also scored 0.0048. No demonstrated recording-level jitter gain. All eight passed initial placement. Moving foot room from 0.90 to 0.95 offline changed no counts or refusals, so retain 0.90.
+- Full/partial counts were unchanged against 0086a3c. Squat 0/3, shoulder abduction 0/6, shoulder flexion 3/0, calf raise 0/3, ball squats 3/0, band rows 0/0, foam pad squats 0/3, wall push-ups 3/0. The old wall push-up diagnostic tested both arms together and rounded to 0%. The tracker used the selected side and marked 98% of submitted poses visible. Both measures are now reported. Band rows also had 98% tracker visibility despite no counts. These clips cannot certify the 11 inactive exercises.
+- Headless Chromium, same 32 sampled squat frames, one model per page, all returned landmarks. Median/p95 inference ms were Full CPU 44.1/65.4 single pose, MoveNet Lightning WASM 32.0/58.8, Thunder WASM 126.8/165.4. Concurrent jobs, no device or accuracy inference.
+
+### Private validation on the same branch
+
+Use a frozen blind annotation file keyed by clip ID, with values following SequenceLabels in
+bench/src/labels.ts, human-annotator source, clip-relative milliseconds, and explicit empty reps
+for negatives. Keep videos, labels, predictions and diagnostics outside git. First use development
+clips, then independently labelled validation, reserving the untouched final set for one frozen run.
+The event scorer matches attempt peaks once within the predicted interval plus or minus 250 ms.
+It reports class errors separately. A null percentage has no denominator. Check that every intended
+clip appears in the annotation manifest. Placement refusals include all never-placed clips, regardless of cause.
+
+```sh
+node bench/camera/eval-videos.ts "$POSES" "$MAP" "$OUT/counts.md"
+node bench/camera/score-events.ts "$OUT/counts.json" "$ANNOTATIONS"
+node bench/camera/skeleton-stability.ts "$POSES" "$MAP" "$OUT/stability.md"
+node bench/camera/display-trailing.mjs
+node bench/camera/phase7-metrics.mjs "$PHONE_DIAG"
+```
+
+Test genuine occlusion, a second person, poor framing and camera disconnection on physical hardware.
+Check resumed video pieces, save/reopen, recovery, report times and PDF rep measurements end to end.
+Use an external high-speed recording for visible lag. Camera diagnostics only provide available timestamps.

@@ -35,7 +35,7 @@ const map = new Map(tsv(mapPath).map(([id, ex, split, kind]) => [id!, { ex: ex!,
 const labels = new Map(labelsPath && existsSync(labelsPath) ? tsv(labelsPath).map(([id, n, note]) => [id!, { reps: Number(n), note: note ?? "" }]) : []);
 
 export interface VideoRow extends RecordedClip {
-  kind: string; seconds: number; frames: number; personPct: number; requiredPct: number;
+  kind: string; seconds: number; frames: number; personPct: number; requiredPct: number; trackerVisiblePct: number;
   reacquisitions: number; flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
   faults: Record<string, number>; faultEvents: number; framingEvents: number; detectMed: number | null; detectP95: number | null; multiPerson: number;
 }
@@ -96,6 +96,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   rows.push({
     id, exercise: m.ex, split: m.split, kind: m.kind, seconds: Math.round(j.frames.length / j.fps), frames: j.frames.length,
     personPct: Math.round((100 * person) / Math.max(1, j.frames.length)), requiredPct: Math.round((100 * required) / Math.max(1, j.frames.length)),
+    trackerVisiblePct: Math.round(100 * res.visibleRatio),
     durationMs: 1000 * j.frames.length / j.fps,
     predictions: res.reps.map(({ startMs, endMs, full, side, peak }) => ({ startMs, endMs, full, side, peak })),
     placed: events.some(e => e.type === "placement" && e.ok), reacquisitions,
@@ -106,9 +107,9 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   });
 }
 const md = [
-  "| video | exercise | split | kind | s | person % | required joints % | full | partial | uncertain | label | count err | correction events (by rule) | framing events | detect ms med / p95 | frames with 2+ people | subject withheld % |",
-  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
-  ...rows.map((r) => `| ${r.id} | ${r.exercise} | ${r.split} | ${r.kind} | ${r.seconds} | ${r.personPct} | ${r.requiredPct} | ${r.full} | ${r.partial} | ${r.uncertain} | ${r.label ?? "–"} | ${r.countErr ?? "–"} | ${Object.entries(r.faults).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} | ${r.framingEvents} | ${r.detectMed ?? "–"} / ${r.detectP95 ?? "–"} | ${r.multiPerson} | ${r.withheldPct} |`),
+  "| video | exercise | split | kind | s | person % | static definition joints % | tracker visible % of submitted poses | full | partial | uncertain | label | count err | correction events (by rule) | framing events | detect ms med / p95 | frames with 2+ people | subject withheld % |",
+  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+  ...rows.map((r) => `| ${r.id} | ${r.exercise} | ${r.split} | ${r.kind} | ${r.seconds} | ${r.personPct} | ${r.requiredPct} | ${r.trackerVisiblePct} | ${r.full} | ${r.partial} | ${r.uncertain} | ${r.label ?? "–"} | ${r.countErr ?? "–"} | ${Object.entries(r.faults).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} | ${r.framingEvents} | ${r.detectMed ?? "–"} / ${r.detectP95 ?? "–"} | ${r.multiPerson} | ${r.withheldPct} |`),
 ];
 md.push("", "Placement refusals include every clip that never passed initial placement. They remain in overall counts. A refusal requires separate human review.", "",
   "| Split | Clips | Never placed | Refusal % | Reacquisitions | Accepted labelled clips | Accepted full-count absolute error |",
