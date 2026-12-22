@@ -29,6 +29,7 @@ https.createServer({ key: readFileSync(join(certDir, "key.pem")), cert: readFile
     return;
   }
   const p = map(new URL(req.url, "https://x").pathname);
+  if (process.env.LOG_REQUESTS) console.log(new Date().toISOString().slice(11, 19), req.socket.remoteAddress, req.method, req.url, p && existsSync(p) ? 200 : 404);
   if (!p || !existsSync(p)) { res.writeHead(404); res.end(); return; }
   const buf = readFileSync(p), type = types[extname(p)] ?? "application/octet-stream";
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? ""); // media seeking needs byte ranges

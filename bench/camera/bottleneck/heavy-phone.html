@@ -17,14 +17,36 @@ const R = window.__heavy = { ua: navigator.userAgent, renderer: null, settings: 
 try { const gl = document.createElement("canvas").getContext("webgl2"); const e = gl.getExtension("WEBGL_debug_renderer_info"); R.renderer = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch {}
 const q = (a, p) => { const x = [...a].sort((m, n) => m - n); return x.length ? x[Math.min(x.length - 1, Math.floor(p * x.length))] : null; };
 const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
+// Errors: shown in full on screen and sent to the laptop (message, step and browser only) so they can be diagnosed.
+let step = "start";
+const report = (e) => {
+  R.error = `${e?.name ?? "Error"}: ${e?.message ?? e}`; R.errorStep = step; R.errorStack = String(e?.stack ?? "").slice(0, 1500);
+  s.textContent = `Stopped at step "${step}".\n${R.error}\n\n${R.errorStack}\n\n${navigator.userAgent}`;
+  fetch("/result", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(R) }).catch(() => {});
+};
+window.addEventListener("error", (ev) => report(ev.error ?? ev.message));
+window.addEventListener("unhandledrejection", (ev) => report(ev.reason));
+// requestVideoFrameCallback is missing in some browsers: fall back to animation frames, paced at the camera's frame
+// rate (a camera stream's currentTime advances continuously, so it cannot tell new frames from repeats).
+let lastCall = 0;
+const nextFrame = (cb) => {
+  if (typeof v.requestVideoFrameCallback === "function") { R.frameApi = "rVFC"; v.requestVideoFrameCallback((now) => cb(now)); return; }
+  R.frameApi = "rAF";
+  const gap = 1000 / (R.settings?.frameRate || 30) - 2;
+  const poll = (now) => { if (now - lastCall >= gap) { lastCall = now; cb(now); } else requestAnimationFrame(poll); };
+  requestAnimationFrame(poll);
+};
 go.onclick = async () => {
   go.remove();
   let wake = null; try { wake = await navigator.wakeLock?.request("screen"); } catch {}
   try {
+    step = "camera";
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error(`camera API unavailable (secure context: ${window.isSecureContext}); open the https:// address in Chrome`);
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } }, audio: false });
     const track = stream.getVideoTracks()[0];
     v.srcObject = stream; await v.play();
-    R.settings = track.getSettings();
+    R.settings = track.getSettings?.() ?? {};
+    step = "load MediaPipe runtime";
     const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs");
     const fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
     let lastTs = 0;
@@ -32,13 +54,16 @@ go.onclick = async () => {
       const name = ORDER[i], seg = { model: name, n: i + 1, delegate: "GPU", loadMs: null, ms: [], persons: 0, frames: 0, seconds: null };
       R.segments.push(seg);
       s.textContent = `Loading ${name} (${i + 1}/${ORDER.length})…`;
+      step = `load ${name} model`;
       const make = (delegate) => PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: `/models/pose_landmarker_${name}.task`, delegate }, runningMode: "VIDEO", numPoses: 2, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
       const t = performance.now(); let model;
       try { model = await make("GPU"); } catch (e) { seg.delegate = "CPU"; seg.gpuError = String(e); model = await make("CPU"); }
       seg.loadMs = Math.round(performance.now() - t);
-      await new Promise((done) => {
+      step = `run ${name} (${i + 1}/${ORDER.length})`;
+      await new Promise((done, fail) => {
         const t0 = performance.now(); let measuring = false, tm = 0, k = 0;
-        const onFrame = (now) => {
+        const onFrame = (now) => { try { frame(now); } catch (e) { fail(e); } };
+        const frame = (now) => {
           const el = (performance.now() - t0) / 1000;
           if (!measuring && el >= WARM) { measuring = true; tm = performance.now(); }
           const ts = Math.max(now, lastTs + 1); lastTs = ts;
@@ -51,19 +76,20 @@ go.onclick = async () => {
           for (const p of lm) for (const k of p) if (k[2] > 0.5) g.fillRect(k[0] * c.width - 5, k[1] * c.height - 5, 10, 10);
           if (k++ % 10 === 0) s.textContent = `${name} ${i + 1}/${ORDER.length}: ${measuring ? Math.round(el - WARM) + " / " + SEG + " s" : "warming up"}  ·  ${r1(ms)} ms  ·  keep squatting`;
           if (measuring && (performance.now() - tm) / 1000 >= SEG) { seg.seconds = (performance.now() - tm) / 1000; model.close(); done(); }
-          else v.requestVideoFrameCallback(onFrame);
+          else nextFrame(onFrame);
         };
-        v.requestVideoFrameCallback(onFrame);
+        nextFrame(onFrame);
       });
       Object.assign(seg, { med: r1(q(seg.ms, 0.5)), p95: r1(q(seg.ms, 0.95)), fps: r1(seg.frames / seg.seconds), personPct: Math.round((100 * seg.persons) / Math.max(1, seg.frames)) });
     }
-    R.settingsEnd = track.getSettings(); track.stop();
+    step = "summary";
+    R.settingsEnd = track.getSettings?.() ?? {}; track.stop();
     v.srcObject = null; g.clearRect(0, 0, c.width, c.height);
     let sent = "not sent";
     try { const res = await fetch("/result", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(R) }); sent = res.ok ? "sent to the laptop" : `send failed (${res.status})`; } catch (e) { sent = "send failed: " + e; }
     s.innerHTML = `<b>Done, ${sent}.</b><br>${R.settings.width}x${R.settings.height}@${R.settings.frameRate} · ${R.renderer ?? "renderer unknown"}<table><tr><th>#</th><th>model</th><th>delegate</th><th>median ms</th><th>p95 ms</th><th>fps</th><th>person %</th><th>load ms</th></tr>` +
       R.segments.map((x) => `<tr><td>${x.n}</td><td>${x.model}</td><td>${x.delegate}</td><td>${x.med}</td><td>${x.p95}</td><td>${x.fps}</td><td>${x.personPct}</td><td>${x.loadMs}</td></tr>`).join("") + "</table>Screenshot this screen if it says send failed.";
-  } catch (e) { R.error = String(e); s.textContent = "error: " + e; }
+  } catch (e) { report(e); }
   try { await wake?.release(); } catch {}
 };
 </script></body></html>
