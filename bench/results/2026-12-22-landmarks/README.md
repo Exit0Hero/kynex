@@ -19,7 +19,7 @@ networks in a zip with a different timestamp, so its file hash differs but the w
 The landmark network always receives a 256 x 256 crop around the person, cut by MediaPipe from the full frame. The app
 asks the camera for 1280 x 960; a full-body patient is then roughly 700-860 px tall in the picture and is
 **downsampled** to 256. More camera resolution or an extra subject crop therefore cannot add landmark detail for a
-correctly framed patient; resolution can only matter for small, distant subjects (measured in section 4).
+correctly framed patient; resolution can only matter for small, distant subjects (measured in section 3).
 
 The app runs Full on the GPU delegate first (`artifacts/web/src/lib/pose.ts`, CPU fallback). `extract-batch.mjs` now
 takes `DELEGATE=GPU` and `HEIGHT=<px>` and records the WebGL renderer; on this laptop headless Chrome picks the Intel
@@ -29,7 +29,7 @@ GPU: 13.9 ms median per detectForVideo call (squat (7)), vs ~46 ms on the CPU WA
 ## 2. Lite, Full and Heavy on identical frames, RTX GPU delegate (`models-gpu.md`)
 
 All 95 local clips, 15 fps, numPoses 1, fresh landmarker per clip, GPU delegate, renderer confirmed NVIDIA RTX 5070 Ti
-in every shard log. Counting through the patient path (`eval-videos.ts`, with the section 3 lunge change); landmark
+in every shard log. Counting through the patient path (`eval-videos.ts`, with the section 5 lunge change); landmark
 stability from `skeleton-stability.ts` on raw landmarks after PoseIntegrity (89 clips usable by all three).
 Inference times were taken with six extraction processes sharing the GPU: relative only, not latency.
 
@@ -64,7 +64,7 @@ engine's visibility thresholds were tuned on Full. Adopting Heavy would need (1)
 GPU (it was 3-6x slower than Full on CPU in earlier sessions), then (2) recalibrating the visibility thresholds for
 Heavy as a separate frozen-criteria experiment. Until then Full stays.
 
-## 4. Input resolution (`input-height.md`): keep the native camera frame
+## 3. Input resolution (`input-height.md`): keep the native camera frame
 
 Full, GPU delegate, the same clips resized to 480 px and 360 px high before inference, compared with native (720-1080
 px). Criteria frozen before running: adopt the lowest height whose dev + val counts are identical, with no
@@ -85,7 +85,7 @@ framed patient: MediaPipe already crops a 256 px region around the person and tr
 in this run: the person is found in 100 % of frames of every dev, val and held-out clip at native size. The only
 case where a tighter crop could help is a small, distant person, which the framing check already refuses.
 
-## 5. Other priorities in this phase
+## 4. Other priorities in this phase
 
 - **MoveNet Lightning / Thunder as a selective verifier**: measured today on the same 36 labelled clips
   (`../2026-12-22-movenet-clips`). Agreement with Full is 98.6-98.9 % of joints; where the count is wrong, the cause is
@@ -99,7 +99,7 @@ case where a tighter crop could help is a small, distant person, which the frami
   Offline research only, and its licence needs review before any product use. Nothing further to run.
 - **Heavy**: see section 2. Next step needs a phone GPU timing run (PHYSICAL), which needs the owner.
 
-## 3. Forward lunge view gate reads the trunk (engine change, adopted)
+## 5. Forward lunge view gate reads the trunk (engine change, adopted)
 
 **Root cause** (`trace-clip.ts`, `turn-trace.ts`, `turn-distribution.txt`): the orientation gate used the hip turn
 from world depth. In a lunge the split stance rotates the pelvis with every rep: Drive lunges (7) hip turn swings
