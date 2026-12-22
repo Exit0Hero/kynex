@@ -11,6 +11,7 @@ for (const kmax of ["2.5", "1"]) {
   const { DisplaySmoother } = await import(`./display-scale-candidate.ts?kmax=${kmax}`);
   variants[`scale kmax ${kmax}`] = () => new DisplaySmoother();
 }
+{ const { DisplaySmoother } = await import("./display-noise-candidate.ts"); variants["noise band"] = () => new DisplaySmoother(); }
 let seed = 12345;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());

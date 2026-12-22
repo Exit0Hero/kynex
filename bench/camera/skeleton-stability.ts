@@ -15,9 +15,11 @@ import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
 
 import { DisplaySmoother as CoherentSmoother } from "./display-geometry-candidate.ts";
 import { DisplaySmoother as ScaleSmoother } from "./display-scale-candidate.ts";
+import { DisplaySmoother as NoiseSmoother } from "./display-noise-candidate.ts";
 const [dir, mapPath, outPath, variant] = process.argv.slice(2);
-if (variant && variant !== "coherent" && variant !== "scale") throw new Error("Unknown display prototype: " + variant);
-const DisplaySmoother = variant === "coherent" ? CoherentSmoother : variant === "scale" ? ScaleSmoother : BaselineSmoother;
+if (variant && !["coherent", "scale", "noise"].includes(variant)) throw new Error("Unknown display prototype: " + variant);
+const DisplaySmoother = variant === "coherent" ? CoherentSmoother : variant === "scale" ? ScaleSmoother : variant === "noise" ? NoiseSmoother : BaselineSmoother;
+let noiseWidened = 0, noiseUpdates = 0;
 const map = new Map(readFileSync(mapPath!, "utf8").trim().split("\n").filter((l) => !l.startsWith("#")).map((l) => l.split("\t")).map((c) => [c[0]!, c]));
 const PTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 const LIMB: [number, number][] = [[13, 11], [15, 13], [14, 12], [16, 14], [25, 23], [27, 25], [26, 24], [28, 26]];
@@ -144,6 +146,7 @@ for (const file of readdirSync(dir!).filter((f) => f.endsWith(".pf.json.gz")).so
       candidateMax = Math.max(candidateMax, ds.blendWeight);
     }
   }
+  if (ds instanceof NoiseSmoother) { noiseWidened += ds.widened; noiseUpdates += ds.updates; }
   if (raw.filter((frame) => frame.length > 0).length < 30) continue;
   const jr = jitter(raw, scale), jd = jitter(disp, scale), sr = spikes(raw, scale), sd = spikes(disp, scale), lg = lag(raw, disp, ts, scale);
   const lf = lagFine(raw, disp, ts, scale), br = boneCv(raw, scale), bd = boneCv(disp, scale);
@@ -155,8 +158,9 @@ for (const file of readdirSync(dir!).filter((f) => f.endsWith(".pf.json.gz")).so
 }
 const md = [
   "# Skeleton stability (recorded video)", "",
-  `Raw = selected single-pose MediaPipe image landmarks after PoseIntegrity; drawn = ${variant === "coherent" ? "offline coherent-translation candidate (NOT active in the app)" : variant === "scale" ? "offline body-scale candidate (NOT active in the app)" : "current DisplaySmoother"}. The same distal display limit applies to every variant. Missing frames break metric windows. This is not a full camera replay (no multi-person selection or optional verification). Torso-length units. Separate from counting accuracy and capture-to-render latency.`, "",
+  `Raw = selected single-pose MediaPipe image landmarks after PoseIntegrity; drawn = ${variant === "coherent" ? "offline coherent-translation candidate (NOT active in the app)" : variant === "scale" ? "offline body-scale candidate (NOT active in the app)" : variant === "noise" ? "offline per-joint noise-band candidate (NOT active in the app)" : "current DisplaySmoother"}. The same distal display limit applies to every variant. Missing frames break metric windows. This is not a full camera replay (no multi-person selection or optional verification). Torso-length units. Separate from counting accuracy and capture-to-render latency.`, "",
   `Clips ${rows.length}. Median jitter raw ${median(all.jr).toFixed(4)} -> drawn ${median(all.jd).toFixed(4)}; frames with a limb spike raw ${(100 * median(all.sr)).toFixed(1)}% -> drawn ${(100 * median(all.sd)).toFixed(1)}% (median per clip); smoothing delay while moving: median ${median(all.lag)} ms (whole frames), ${median(all.lagFine)} ms (sub-frame); limb-length CV raw ${median(all.br).toFixed(3)} -> drawn ${median(all.bd).toFixed(3)}.`, "",
+  ...(variant === "noise" ? [`Noise band wider than the shipped 0.007 on ${(100 * noiseWidened / Math.max(1, noiseUpdates)).toFixed(1)}% of ${noiseUpdates} axis updates.`, ""] : []),
   ...(variant === "coherent" ? [`Candidate blend > 1% on ${candidateActive}/${candidateFrames} observations; maximum blend ${(100 * candidateMax).toFixed(2)}%.`, ""] : []),
   "| clip | exercise | kind | frames | jitter raw | jitter drawn | spike frames raw % | drawn % | drawn delay ms | sub-frame delay ms | limb CV raw | limb CV drawn |", "|---|---|---|---|---|---|---|---|---|---|---|---|", ...rows,
 ];

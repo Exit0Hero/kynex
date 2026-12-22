@@ -84,6 +84,28 @@ At these settings body-scale normalisation moves along the existing jitter/lag c
 A future attempt (second and last under the two-attempt rule) would need a mechanism that lowers jitter without
 lowering the cutoff while moving, e.g. joint-specific noise estimates, and should be judged with the same criteria.
 
+## Attempt 2 (last under the two-attempt rule): per-joint noise band (`display-noise-candidate.ts`, offline only)
+
+Hypothesis: the shipped filter opens its cutoff for any step above 0.007, so joints whose landmark noise exceeds that
+(wrists, ankles, poorly lit limbs) pass noise through. The candidate estimates each joint-axis's noise online from the
+raw input's second difference (clipped exponential mean) and starts the still band at max(0.007, 2.5 x noise). Clean
+joints keep the shipped behaviour exactly; no prediction or gap fill. K = 2.5 and the same criteria as attempt 1 were
+fixed before running.
+
+- Synthetic (`synthetic.md`, column "noise band"): still jitter improves in most framings (portrait, torso 0.25:
+  3.26 -> 2.86 px), but fast movement suffers: far subject, fast wrist, 15 fps, maximum trailing 10.0 -> 12.2 px
+  (landscape) and 7.6 -> 11.0 px (portrait), RMS 3.43 -> 4.43 px. Real fast motion also has large second
+  differences, inflating the noise estimate and widening the band. **Fails the 1 px trailing limit.**
+- Recorded video (`comparison-noise.txt`, `stability-candidate-noise.md`, 90 clips): band wider than 0.007 on 11.9 %
+  of axis updates; drawn jitter ratio median **1.000** (p10 0.940), no clip shakier, sub-frame delay median 3 -> 7 ms,
+  p90 17 -> 17 ms; limb CV and spikes unchanged. **Fails the <= 0.95 jitter criterion.**
+
+**Decision: rejected; display smoothing work under this item is closed (two attempts used).** Across both attempts
+the shipped DisplaySmoother sits close to the best jitter/lag point these single-joint filter changes can reach on
+this data: about 50 % jitter reduction at about 3 ms median delay. Further skeleton gains need a different lever
+(better landmarks, e.g. model or input resolution, or a physically validated latency budget that allows more delay),
+not more tuning of this filter.
+
 ## Reproduce
 
 ```
@@ -92,6 +114,7 @@ node bench/camera/eval-videos.ts <poses> <map.tsv+map-neg.tsv> counts.md bench/r
 node bench/camera/skeleton-stability.ts <poses> <map> base.md
 KX_KMAX=2.5 node bench/camera/skeleton-stability.ts <poses> <map> A.md scale
 KX_KMAX=1   node bench/camera/skeleton-stability.ts <poses> <map> B.md scale
+node bench/camera/skeleton-stability.ts <poses> <map> noise.md noise
 node bench/camera/compare-stability.mjs base.json A.json
 node bench/camera/display-scale-synthetic.mjs
 ```
