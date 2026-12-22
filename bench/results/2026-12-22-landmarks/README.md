@@ -76,10 +76,15 @@ negative false rep, raw jitter and limb CV at most 5 % worse and person-found no
 | held-out (reported only) | lunges (5) 5 | lunges (5) 3 | lunges (5) 4, squat (3) 5 -> 4 |
 | raw jitter / limb CV | 0.0116 / 0.115 | 0.0106 / 0.111 | 0.0099 / 0.123 (+7 %) |
 | person found on negatives, median | 63 % | 47 % | 46 % |
-| inference ms, median | 13.5 | 12.8 | 13.2 |
+| inference ms, median, all clips | 13.5 | 12.8 | 13.2 |
+| inference ms, median, dev clips (720-1080 px sources) | 12.0 | 13.4 | 13.4 |
+| inference ms, median, held-out clips (4K stock sources) | 41.1 | 12.2 | 13.7 |
 
-Not adopted. As the model files predicted (section 1), inference time does not change with the camera size: the
-network always sees 224 and 256 px inputs. Smaller frames lose the person more often (negatives are mostly wider,
+Not adopted. At the sizes the app works with, inference time does not change with frame size: the networks always
+see 224 and 256 px inputs (section 1). Very large frames do cost more: on the 4K held-out clips each call takes about
+3x longer at native size (41 vs 12 ms). The extra time most likely goes into handing the full frame to the GPU and
+shrinking it, since the networks' inputs are fixed (not separately timed; shared-GPU timings are relative only). It does not apply to the app, which asks the camera for 1280 x 960, but it shows that
+asking for more than that would slow every frame for no landmark gain. Smaller frames lose the person more often (negatives are mostly wider,
 more distant shots) and two held-out clips lose reps. Subject-aware cropping or ROI tracking would add nothing for a
 framed patient: MediaPipe already crops a 256 px region around the person and tracks it between frames. Measured
 in this run: the person is found in 100 % of frames of every dev, val and held-out clip at native size. The only
