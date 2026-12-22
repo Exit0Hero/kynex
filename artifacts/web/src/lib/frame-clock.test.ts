@@ -68,3 +68,16 @@ test("first frame without camera times: the session stays on inference start (no
   c.stamp(null, 1000);
   assert.equal(c.stamp({ captureTime: 1010 }, 1033).source, "inferenceStart");
 });
+
+test("worker delivery retains the source sequence when later preview frames have arrived", () => {
+  for (const enabled of [false, true]) {
+    const clock = new FrameClock(enabled);
+    const meta = { presentedFrames: 42, expectedDisplayTime: 101, captureTime: 90 };
+    const submitted = clock.stamp(meta, 100);
+    meta.presentedFrames += 3;
+    assert.equal(clock.stamp(meta, 190).presentedFrames, 45);
+    assert.equal(submitted.presentedFrames, 42);
+    assert.equal(submitted.presentation, 101);
+    assert.equal(clock.stamp({ presentedFrames: NaN }, 220).presentedFrames, undefined);
+  }
+});

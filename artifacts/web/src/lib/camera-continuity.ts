@@ -75,3 +75,11 @@ export class InferenceWatch {
     pending?.release();
   }
 }
+
+/** A secondary-model snapshot can fail even on browsers exposing VideoFrame
+ * (e.g. an unreadable frame during a track change). Never retry on a later
+ * image for the current observation. The primary result remains valid. */
+export function optionalSnapshot<T>(capture: () => T, onFailure: () => void): T | null {
+  try { return capture(); }
+  catch { onFailure(); return null; }
+}

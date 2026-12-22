@@ -68,3 +68,12 @@ test("diag summary: interruptions, capture-to-render only where capture times ex
   assert.equal(s.backend, "GPU");
   assert.equal(s.resolution, "640x480");
 });
+
+test("receive timestamps and impossible samples cannot lower capture latency", () => {
+  const base = { start: 100, drawn: 120, inferMs: 15, capture: 95, captureSource: "captureTime", pose: true };
+  const frames = [{ ...base, captureSource: "receiveTime" }, { ...base, capture: 101 }, { ...base, capture: NaN }];
+  const run = { engine: "experimental", ua: "test", videoSize: null, frames, events: [] };
+  assert.equal(summariseDiag(run).captureToRenderMs, null);
+  frames.push({ ...base, capture: 35 });
+  assert.deepEqual(summariseDiag(run).captureToRenderMs, { median: 85, p95: 85, n: 1, source: "captureTime" });
+});

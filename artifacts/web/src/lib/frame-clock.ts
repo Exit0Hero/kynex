@@ -29,6 +29,7 @@ export interface FrameMeta {
   /** Seconds, media timeline. */
   mediaTime?: number;
   expectedDisplayTime?: number;
+  presentedFrames?: number;
 }
 
 export interface FrameStamp {
@@ -38,6 +39,7 @@ export interface FrameStamp {
   capture: number | null;
   presentation: number | null;
   inferenceStart: number;
+  presentedFrames?: number;
 }
 
 export const MAX_AGE_MS = 1000;
@@ -112,6 +114,11 @@ export class FrameClock {
     }
     if (t < this.last + MIN_STEP_MS) t = this.last + MIN_STEP_MS;
     this.last = t;
-    return { t, source, capture, presentation, inferenceStart };
+    // Capture the analysed frame's sequence here. A worker can finish several
+    // video callbacks later, when the live counter already refers to another frame.
+    const seq = m.presentedFrames;
+    return { t, source, capture, presentation, inferenceStart,
+      ...(typeof seq === "number" && Number.isSafeInteger(seq) && seq >= 0 ? { presentedFrames: seq } : {}) };
+
   }
 }

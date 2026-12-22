@@ -3,8 +3,9 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
-import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, optionalSnapshot, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
+import { limitDisplayTrail } from "./display-trailing.ts";
 import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { researchDrawJoint } from "./research-display.ts";
@@ -387,10 +388,12 @@ export function useCamera(
             if (!displaySource || pendingReacquired || resetDisplay(previousDisplay, displaySource)) displaySmoother.current?.reset();
             previousDisplay = displaySource ? { t: displaySource.t, aspect: displaySource.aspect } : null;
           }
-          const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : experimental ? checked : null;
+          const display = checked && raw && displaySmoother.current
+            ? limitDisplayTrail(displaySmoother.current.apply(checked), checked, raw)
+            : experimental ? checked : null;
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
-          const timing: FrameTiming = { presented: meta.presented, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
+          const timing: FrameTiming = { presented: stamp?.presentedFrames ?? null, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
           if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
           onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
@@ -445,6 +448,9 @@ export function useCamera(
           };
           if (!track || track.readyState === "ended") { onEnded(); return; }
         }
+        const snapshot = (t: number) => verifier && canGrab && verifier.armed(t)
+          ? optionalSnapshot(() => new VideoFrame(video), () => diagEvent("secondary-snapshot-failed", null))
+          : null;
         /** Model on this thread -> deliver. False if tracking had to stop. */
         const process = (capture: number | null, captureSource: Source, frameMeta: FrameMeta | null): boolean => {
           try {
@@ -454,7 +460,7 @@ export function useCamera(
             const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
             const raw = selectSubject(candidates);
             // Main-thread path: the video still shows the frame just analysed.
-            const image = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            const image = snapshot(stamp.t);
             deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image);
             return true;
           } catch (e) {
@@ -469,7 +475,7 @@ export function useCamera(
             const stamp = stampFrame(frameMeta, t0);
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
             // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
-            let image: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            let image: VideoFrame | null = snapshot(stamp.t);
             const epoch = watch?.visibleEpoch();
             const release = () => { image?.close(); image = null; };
             const fallback = (err: unknown) => {
@@ -527,7 +533,7 @@ export function useCamera(
             const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
             const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
             // Metadata of THIS frame (the callback's own), never a previous callback's.
-            const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime };
+            const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime, presentedFrames: m.presentedFrames };
             const w = worker;
             if (w) {
               if (w.busy) { if (diagOn) diagEvent("stale", null); }
@@ -549,7 +555,7 @@ export function useCamera(
               watch?.frame(performance.now());
               // Screen-refresh path: video.currentTime is the media time of the frame being analysed (paired, unlike
               // `meta`, which may describe a later frame).
-              if (!process(meta.capture, meta.source, { mediaTime: video.currentTime })) return;
+              if (!process(null, null, { mediaTime: video.currentTime })) return;
             }
             if (id === run.current) raf.current = requestAnimationFrame(tick);
           };

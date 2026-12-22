@@ -63,3 +63,14 @@ test("hidden page skips inference and invalidates in-flight work across return",
   assert.notEqual(first,watch.visibleEpoch());
   assert.equal(watch.stalled(7001),false);
 });
+
+test("an unavailable optional snapshot does not abort or retry primary tracking", async () => {
+  const { optionalSnapshot } = await import("./camera-continuity.ts");
+  let attempts = 0, faults = 0;
+  assert.equal(optionalSnapshot(() => { attempts++; throw new Error("track changed"); }, () => faults++), null);
+  assert.equal(attempts, 1);
+  assert.equal(faults, 1);
+  const next = {};
+  assert.equal(optionalSnapshot(() => next, () => faults++), next);
+  assert.equal(faults, 1);
+});

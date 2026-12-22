@@ -14,7 +14,10 @@ for (const f of process.argv.slice(2)) {
   const backend = ev.find((e) => e.kind === "inference")?.value ?? "main-thread (no inference event)";
   const onMain = !String(backend).startsWith("worker");
   const t0 = fr[0].start, t1 = fr[fr.length - 1].drawn, secs = (t1 - t0) / 1000;
-  const lat = fr.filter((x) => x.capture != null).map((x) => x.drawn - x.capture);
+  const delay = source => fr.filter(x => x.captureSource === source && Number.isFinite(x.capture) &&
+    x.capture >= 0 && x.capture <= x.start && Number.isFinite(x.drawn) && x.drawn >= x.start)
+    .map(x => x.drawn - x.capture);
+  const lat = delay("captureTime"), received = delay("receiveTime");
   const busy = fr.reduce((s, x) => s + (onMain ? x.inferMs : 0) + (x.preMs ?? 0) + (x.smoothMs ?? 0) + (x.onFrameMs ?? 0), 0);
   const vf = (run.videoFrames ?? []).filter((v) => v[0] >= t0 && v[0] <= t1).length;
   const lt = (run.longTasks ?? []).filter((l) => l[0] >= t0 && l[0] <= t1);
@@ -22,6 +25,7 @@ for (const f of process.argv.slice(2)) {
   rows.push({
     run: basename(f).slice(0, 40), backend, secs: r1(secs), posesPerS: r1(fr.length / secs), cameraFps: r1(vf / secs),
     neverProcessedPct: vf ? r1(100 * (1 - fr.length / vf)) : "-", poseAvailPct: r1(100 * fr.filter((x) => x.pose).length / fr.length),
+    captureN: lat.length, receiveN: received.length, receiveToDrawnP95: r1(q(received, .95)),
     capToDrawnP50: r1(q(lat, 0.5)), capToDrawnP95: r1(q(lat, 0.95)), inferP50: r1(q(fr.map((x) => x.inferMs), 0.5)),
     mainBusyMsPerS: r1(busy / secs), mainBusyPct: r1(busy / secs / 10), longTasksPerMin: r1(lt.length / (secs / 60)),
     maxStartupBlockMs: startup.length ? r1(Math.max(...startup)) : 0,

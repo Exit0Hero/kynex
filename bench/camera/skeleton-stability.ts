@@ -9,6 +9,7 @@ import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
 import { DisplaySmoother as BaselineSmoother } from "../../lib/motion-experimental/src/filters.ts";
+import { limitDisplayTrail } from "../../artifacts/web/src/lib/display-trailing.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
 
@@ -85,7 +86,8 @@ for (const file of readdirSync(dir!).filter((f) => f.endsWith(".pf.json.gz")).so
       raw.push([]); disp.push([]); scale.push(NaN); ts.push(a[0] ?? NaN);
       continue;
     }
-    const f = pi.apply(unpackDiagFrame(a));
+    const native = unpackDiagFrame(a);
+    const f = pi.apply(native);
     const previousT = ts.at(-1);
     if (previousT !== undefined && (f.t <= previousT || f.t - previousT >= 500)) {
       ds.reset();
@@ -97,7 +99,7 @@ for (const file of readdirSync(dir!).filter((f) => f.endsWith(".pf.json.gz")).so
       raw.push([]); disp.push([]); scale.push(NaN); ts.push(f.t);
       continue;
     }
-    raw.push(pts(f)); disp.push(pts(ds.apply(f), 0.3)); scale.push(tr); ts.push(f.t);
+    raw.push(pts(f)); disp.push(pts(limitDisplayTrail(ds.apply(f), f, native), 0.3)); scale.push(tr); ts.push(f.t);
     if (ds instanceof CoherentSmoother) {
       candidateFrames++;
       if (ds.blendWeight > 0.01) candidateActive++;
@@ -111,7 +113,7 @@ for (const file of readdirSync(dir!).filter((f) => f.endsWith(".pf.json.gz")).so
 }
 const md = [
   "# Skeleton stability (recorded video)", "",
-  `Raw = selected single-pose MediaPipe image landmarks after PoseIntegrity; drawn = ${variant === "coherent" ? "offline coherent-translation candidate (NOT active in the app)" : "current DisplaySmoother"}. Missing frames break metric windows. This is not a full camera replay (no multi-person selection or optional verification). Torso-length units. Separate from counting accuracy and capture-to-render latency.`, "",
+  `Raw = selected single-pose MediaPipe image landmarks after PoseIntegrity; drawn = ${variant === "coherent" ? "offline coherent-translation candidate (NOT active in the app)" : "current DisplaySmoother"}. The same distal display limit applies to both variants. Missing frames break metric windows. This is not a full camera replay (no multi-person selection or optional verification). Torso-length units. Separate from counting accuracy and capture-to-render latency.`, "",
   `Clips ${rows.length}. Median jitter raw ${median(all.jr).toFixed(4)} -> drawn ${median(all.jd).toFixed(4)}; frames with a limb spike raw ${(100 * median(all.sr)).toFixed(1)}% -> drawn ${(100 * median(all.sd)).toFixed(1)}% (median per clip); smoothing delay while moving: median ${median(all.lag)} ms (at the clip frame rate).`, "",
   ...(variant === "coherent" ? [`Candidate blend > 1% on ${candidateActive}/${candidateFrames} observations; maximum blend ${(100 * candidateMax).toFixed(2)}%.`, ""] : []),
   "| clip | exercise | kind | frames | jitter raw | jitter drawn | spike frames raw % | drawn % | drawn delay ms |", "|---|---|---|---|---|---|---|---|---|", ...rows,

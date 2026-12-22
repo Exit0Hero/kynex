@@ -41,7 +41,10 @@ export function summariseDiag(run: DiagRunJson): DiagSummary {
   const fr = run.frames;
   const dur = fr.length > 1 ? (fr.at(-1)!.drawn - fr[0]!.start) / 1000 : 0;
   const withPose = fr.filter((f) => f.pose);
-  const cap = fr.filter((f) => typeof f.capture === "number");
+  // Browser receiveTime is a different clock event. Pooling it with captureTime
+  // makes the camera look faster on devices that omit sensor timestamps.
+  const cap = fr.filter((f) => f.captureSource === "captureTime" && typeof f.capture === "number" &&
+    Number.isFinite(f.capture) && f.capture >= 0 && f.capture <= f.start && Number.isFinite(f.drawn) && f.drawn >= f.start);
   let count = 0, total = 0;
   for (let i = 1; i < withPose.length; i++) {
     const g = withPose[i]!.start - withPose[i - 1]!.start;
