@@ -23,6 +23,11 @@ const map = (u) => {
   return null;
 };
 https.createServer({ key: readFileSync(join(certDir, "key.pem")), cert: readFileSync(join(certDir, "cert.pem")) }, (req, res) => {
+  if (req.method === "POST" && req.url === "/progress") { // heavy-phone.html heartbeat: one short status line
+    let body = ""; req.on("data", (d) => { body += d; if (body.length > 1000) req.destroy(); });
+    req.on("end", () => { console.log(new Date().toISOString().slice(11, 19), req.socket.remoteAddress, "progress:", body.replace(/\s+/g, " ")); res.writeHead(204); res.end(); });
+    return;
+  }
   if (req.method === "POST" && req.url === "/result" && process.env.RESULT_DIR) { // timings only (heavy-phone.html), capped at 4 MB
     let body = ""; req.on("data", (d) => { body += d; if (body.length > 4e6) req.destroy(); });
     req.on("end", () => { try { JSON.parse(body); const f = join(process.env.RESULT_DIR, `heavy-phone-${Date.now()}.json`); writeFileSync(f, body); console.log("saved", f); res.writeHead(200); } catch { res.writeHead(400); } res.end(); });
