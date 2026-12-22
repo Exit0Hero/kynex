@@ -1,7 +1,7 @@
 import { reliabilityOf } from "./reliability.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
-import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
+import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./geometry.ts";
 import { idx, LM, type Side } from "./landmarks.ts";
 import {
   type Assessed,
@@ -904,7 +904,7 @@ export class ExerciseTracker {
     this.visibleFrames++;
 
     // Orientation gate: a side-on exercise measured from the front (or vice versa) gives nonsense numbers.
-    this.turn = bodyTurn(f);
+    this.turn = this.def.viewTurn === "trunk" ? trunkTurn(f) : bodyTurn(f);
     if (this.turn !== null && !this.sideDef) {
       const wrong = this.def.view === "side" ? this.turn < SIDE_MIN_TURN : this.turn > FRONT_MAX_TURN;
       if (wrong) {

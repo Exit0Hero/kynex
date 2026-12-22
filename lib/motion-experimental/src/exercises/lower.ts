@@ -260,6 +260,10 @@ export const forwardLunge: ExerciseDefinition = {
   region: "knee",
   tags: ["strength", "knee", "hip", "balance"],
   view: "side",
+  // 22 Dec 2026: the split stance rotates the pelvis with every lunge (hip turn 23-44 deg on a fixed ~45 deg camera in
+  // Drive lunges (7)) while the trunk stays square to the direction of travel (shoulders 37-51 deg). Reading the hips
+  // alone dropped the side-view check at the top of each lunge and lost the reps that straddled it.
+  viewTurn: "trunk",
   position: "standing",
   kind: "reps",
   laterality: "alternating",

@@ -265,6 +265,12 @@ export interface ExerciseDefinition {
   /** Secondary tags so plans can filter (e.g. "sciatica", "posture"). */
   tags: string[];
   view: CameraView;
+  /**
+   * Which body turn the orientation gate reads. Default "hips" (shoulders when the hips are not visible). "trunk" takes
+   * the larger of the hip and shoulder turns: for split-stance exercises whose pelvis genuinely rotates with the stance
+   * while the trunk stays square to the direction of travel (forward lunge), so the gate follows the camera, not the stance.
+   */
+  viewTurn?: "hips" | "trunk";
   position: Position;
   kind: ExerciseKind;
   laterality: Laterality;

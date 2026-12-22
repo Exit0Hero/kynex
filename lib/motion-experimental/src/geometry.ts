@@ -145,6 +145,14 @@ export function visibility(f: PoseFrame, ids: number[]): number {
   return sum / ids.length;
 }
 
+/** Turn (0..90 degrees) of one left/right landmark pair from world depth; null unless both are visible. */
+function pairTurn(f: PoseFrame, a: number, b: number): number | null {
+  const pa = f.world[a];
+  const pb = f.world[b];
+  if (!pa || !pb || visibility(f, [a, b]) < 0.5) return null;
+  return Math.atan2(Math.abs(pa.z - pb.z), Math.abs(pa.x - pb.x)) * RAD;
+}
+
 /**
  * How far the body is turned away from facing the camera, 0..90 degrees
  * (0 = facing or back to the camera, 90 = side-on). Uses the hips when visible
@@ -152,13 +160,13 @@ export function visibility(f: PoseFrame, ids: number[]): number {
  * Returns null when neither pair is visible enough.
  */
 export function bodyTurn(f: PoseFrame): number | null {
-  const pair = (a: number, b: number) => {
-    const pa = f.world[a];
-    const pb = f.world[b];
-    if (!pa || !pb || visibility(f, [a, b]) < 0.5) return null;
-    return Math.atan2(Math.abs(pa.z - pb.z), Math.abs(pa.x - pb.x)) * RAD;
-  };
-  return pair(LM.leftHip, LM.rightHip) ?? pair(LM.leftShoulder, LM.rightShoulder);
+  return pairTurn(f, LM.leftHip, LM.rightHip) ?? pairTurn(f, LM.leftShoulder, LM.rightShoulder);
+}
+
+/** The larger of the hip and shoulder turns (either alone when only one pair is visible; null when neither is). */
+export function trunkTurn(f: PoseFrame): number | null {
+  const hips = pairTurn(f, LM.leftHip, LM.rightHip), shoulders = pairTurn(f, LM.leftShoulder, LM.rightShoulder);
+  return hips === null ? shoulders : shoulders === null ? hips : Math.max(hips, shoulders);
 }
 
 /** Landmarks that are off-screen or barely detected. */
