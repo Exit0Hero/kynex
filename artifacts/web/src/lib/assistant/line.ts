@@ -92,7 +92,9 @@ export class AssistantLine {
     const pass = (await res.json().catch(() => ({}))) as { token?: string; model?: string; voice?: string; pauseMs?: number; error?: string };
     if (!res.ok || !pass.token || !pass.model) throw new Error(pass.error ?? "Voice couldn't start. Please try again.");
 
-    const { GoogleGenAI, Modality, Behavior, Type, EndSensitivity, StartSensitivity } = await import("@google/genai");
+    const { GoogleGenAI, Modality, Behavior, Type, EndSensitivity, StartSensitivity } = await import("@google/genai").catch(() => {
+      throw new Error("Can't reach Kynex. Check your connection and try again.");
+    });
     const ai = new GoogleGenAI({ apiKey: pass.token, httpOptions: { apiVersion: "v1beta" } });
     const str = (description: string) => ({ type: Type.STRING, description });
     const fn = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []) => ({
@@ -105,61 +107,68 @@ export class AssistantLine {
     let line: AssistantLine | undefined;
     // The service can close the line in the same moment it opens it (22 Dec 2026: its credit had run out).
     let closedEarly: string | null = null;
-    const session = await ai.live.connect({
-      model: pass.model,
-      config: {
-        responseModalities: [Modality.AUDIO],
-        speechConfig: {
-          ...(pass.voice ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: pass.voice } } } : {}),
-          languageCode: lang === "hi" ? "hi" : "en-IN",
+    // If the service refuses or drops the line while it is being set up, its own technical words must never reach
+    // the patient (22 Dec 2026: "Live connection closed before setup completed (code 1011)..." was shown on the
+    // screen). Only the reason is kept (see the catch below), and the app says it plainly.
+    const session = await ai.live
+      .connect({
+        model: pass.model,
+        config: {
+          responseModalities: [Modality.AUDIO],
+          speechConfig: {
+            ...(pass.voice ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: pass.voice } } } : {}),
+            languageCode: lang === "hi" ? "hi" : "en-IN",
+          },
+          systemInstruction: instructions(lang, name),
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              silenceDurationMs: Math.min(4000, Math.max(600, Number(pass.pauseMs) || 1800)),
+              // Room noise should not count as the patient speaking, and their first word should not be cut off.
+              prefixPaddingMs: 300,
+              startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
+              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+            },
+          },
+          // The service bills what it remembers on every turn, so only a short memory is kept.
+          contextWindowCompression: { triggerTokens: "12000", slidingWindow: { targetTokens: "6000" } },
+          tools: [
+            {
+              functionDeclarations: [
+                fn("look", "See what is on the patient's screen now: its words, buttons, sliders and text boxes."),
+                fn("open_page", "Open a page of the app.", {
+                  page: { type: Type.STRING, enum: ["home", "session", "progress", "care", "chat", "visits", "family", "account", "exercises", "reports", "settings", "permissions", "privacy", "questions"], description: "Which page." },
+                }, ["page"]),
+                fn("read_page", "Get the words of the page so you can read them to the patient."),
+                fn("tap", "Press a button or link on the screen.", { label: str("The words on it.") }, ["label"]),
+                fn("set_slider", "Set a slider, such as a pain score.", { value: { type: Type.NUMBER, description: "The number." }, label: str("Which slider, if there are several.") }, ["value"]),
+                fn("fill", "Type into a text box.", { field: str("Which text box."), text: str("What to write, in the patient's words.") }, ["field", "text"]),
+                fn("scroll", "Scroll the page.", { direction: { type: Type.STRING, enum: ["up", "down"] } }, ["direction"]),
+                fn("exercise", "Control the exercise that is running.", { action: { type: Type.STRING, enum: ["pause", "resume", "skip_rest", "stop"] } }, ["action"]),
+                fn("note_for_physio", "Show the patient a note on how they are feeling and ask whether to send it to their physio.", { text: str("In the patient's words."), pain: { type: Type.NUMBER, description: "0 to 10, only if they gave a number." } }, ["text"]),
+                fn("report_extreme_pain", "Ask the patient whether to send an extreme pain alert to their physio."),
+                fn("answer_card", "The patient answered the yes or no question.", { yes: { type: Type.BOOLEAN } }, ["yes"]),
+                fn("show_what_i_can_say", "Show examples of what the patient can ask."),
+                fn("stop_listening", "Turn the microphone off."),
+              ],
+            },
+          ],
         },
-        systemInstruction: instructions(lang, name),
-        inputAudioTranscription: {},
-        outputAudioTranscription: {},
-        realtimeInputConfig: {
-          automaticActivityDetection: {
-            silenceDurationMs: Math.min(4000, Math.max(600, Number(pass.pauseMs) || 1800)),
-            // Room noise should not count as the patient speaking, and their first word should not be cut off.
-            prefixPaddingMs: 300,
-            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
-            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+        callbacks: {
+          onopen: () => {},
+          onmessage: (m: LiveServerMessage) => void line?.handle(m),
+          onerror: () => {},
+          onclose: (e: { reason?: string } | undefined) => {
+            const reason = String(e?.reason ?? "");
+            if (line) line.ended(reason);
+            else closedEarly = reason;
           },
         },
-        // The service bills what it remembers on every turn, so only a short memory is kept.
-        contextWindowCompression: { triggerTokens: "12000", slidingWindow: { targetTokens: "6000" } },
-        tools: [
-          {
-            functionDeclarations: [
-              fn("look", "See what is on the patient's screen now: its words, buttons, sliders and text boxes."),
-              fn("open_page", "Open a page of the app.", {
-                page: { type: Type.STRING, enum: ["home", "session", "progress", "care", "chat", "visits", "family", "account", "exercises", "reports", "settings", "permissions", "privacy", "questions"], description: "Which page." },
-              }, ["page"]),
-              fn("read_page", "Get the words of the page so you can read them to the patient."),
-              fn("tap", "Press a button or link on the screen.", { label: str("The words on it.") }, ["label"]),
-              fn("set_slider", "Set a slider, such as a pain score.", { value: { type: Type.NUMBER, description: "The number." }, label: str("Which slider, if there are several.") }, ["value"]),
-              fn("fill", "Type into a text box.", { field: str("Which text box."), text: str("What to write, in the patient's words.") }, ["field", "text"]),
-              fn("scroll", "Scroll the page.", { direction: { type: Type.STRING, enum: ["up", "down"] } }, ["direction"]),
-              fn("exercise", "Control the exercise that is running.", { action: { type: Type.STRING, enum: ["pause", "resume", "skip_rest", "stop"] } }, ["action"]),
-              fn("note_for_physio", "Show the patient a note on how they are feeling and ask whether to send it to their physio.", { text: str("In the patient's words."), pain: { type: Type.NUMBER, description: "0 to 10, only if they gave a number." } }, ["text"]),
-              fn("report_extreme_pain", "Ask the patient whether to send an extreme pain alert to their physio."),
-              fn("answer_card", "The patient answered the yes or no question.", { yes: { type: Type.BOOLEAN } }, ["yes"]),
-              fn("show_what_i_can_say", "Show examples of what the patient can ask."),
-              fn("stop_listening", "Turn the microphone off."),
-            ],
-          },
-        ],
-      },
-      callbacks: {
-        onopen: () => {},
-        onmessage: (m: LiveServerMessage) => void line?.handle(m),
-        onerror: () => {},
-        onclose: (e: { reason?: string } | undefined) => {
-          const reason = String(e?.reason ?? "");
-          if (line) line.ended(reason);
-          else closedEarly = reason;
-        },
-      },
-    });
+      })
+      .catch((e: unknown) => {
+        throw new LineClosed(closedWhy(e instanceof Error ? e.message : String(e)));
+      });
     line = new AssistantLine(session, hooks);
     if (closedEarly !== null) throw new LineClosed(closedWhy(closedEarly));
     return line;

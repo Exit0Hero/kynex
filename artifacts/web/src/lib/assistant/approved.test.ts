@@ -157,6 +157,11 @@ describe("voice: what was approved stays", () => {
     assert.equal(closedWhy("Your prepayment credits are depleted. Please go to AI Studio"), "no-funds");
     assert.equal(closedWhy("You exceeded your current quota"), "no-funds");
     assert.equal(closedWhy(""), "other");
+    // The service's own technical words are never shown (22 Dec: this exact line reached the screen).
+    assert.equal(closedWhy("Live connection closed before setup completed (code 1011): Your prepayment credits are depleted. Please go to AI Studio"), "no-funds");
+    const line = read("lib/assistant/line.ts");
+    assert.match(line, /\.catch\(\(e: unknown\) => \{\s+throw new LineClosed\(closedWhy\(/);
+    assert.match(assistant, /setError\(e instanceof LineClosed \? voiceDown\(e\.why, lang === "en"\)/);
     assert.equal(closedWhy("Deadline expired before operation could complete."), "other");
     // The buttons under every such message: try again, or use touch.
     const box = read("components/next/KynexAI.tsx");
