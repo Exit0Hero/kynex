@@ -24,5 +24,19 @@ is swallowed. No screen, text, layout or exercise behaviour changes.
 6. PHYSICAL, separate and pending: on the owner's phone the real app's camera starts, on GPU normally. A real hang
    cannot be forced on demand; until one is seen inside the app, the fallback is verified at unit level only.
 
+## Result (22 Dec 2026)
+
+Rules 1-5: met (`gpu-setup.test.ts` 7/7; `pnpm check` passes; CI green on `367b58a`).
+
+Rule 6, PHYSICAL, one session: the owner ran the real app (dev server on the laptop at `367b58a`, reached over Wi-Fi
+HTTPS) on the same phone, as a new test patient, in practice mode ("Try it with the camera"), and sent a 3 min 45 s
+screen recording (kept private on the laptop, not in git). Seen in it: squat (practice count reached 6/10 within the
+first 24 s of the recording), chin tuck, neck rotation and shoulder shrug all started and tracked. A later start
+(shoulder shrug) went from "Start camera" to a live picture with landmarks in about 1-2 s. No hang and no long
+"Starting camera…" were seen. Limits: the first model set-up of the session happened before the recording began, so its
+duration is unknown; later starts reuse the already-loaded model; the screen does not show whether GPU or CPU was used;
+a hang did not occur, so the fallback itself is still verified at unit level only. Conclusion: the change does not
+break the camera on this phone; whether it rescues a real hang remains unobserved.
+
 Not covered: a hang that freezes the whole page (seen once on the bench page for ~40 s) cannot be ended by a timer;
 the first model run after GPU set-up (shader compile, ~1.1 s on the phone) is synchronous and is not limited.
