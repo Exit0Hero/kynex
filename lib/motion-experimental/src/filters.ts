@@ -64,10 +64,6 @@ function usable(p: Point3 | undefined): boolean {
     Number.isFinite(p.presence ?? 1) && (p.presence ?? 1) >= 0.5;
 }
 
-function clearJoint(filters: Map<string, OneEuro>, key: string): void {
-  for (const axis of ["x", "y", "z"]) filters.delete(key + axis);
-}
-
 export interface SmootherOptions {
   minCutoff?: number;
   beta?: number;
@@ -83,7 +79,7 @@ export interface SmootherOptions {
 
 /** Smooths every coordinate of every landmark of a pose stream. */
 export class PoseSmoother {
-  private filters = new Map<string, OneEuro>();
+  private filters: (OneEuro | undefined)[] = [];
   private readonly minCutoff: number;
   private readonly beta: number;
   private readonly adaptiveMeasurement: boolean;
@@ -98,26 +94,28 @@ export class PoseSmoother {
     this.keepUnsmoothed = opts.keepUnsmoothed ?? false;
   }
 
-  private f(key: string): OneEuro {
-    let v = this.filters.get(key);
+  private f(key: number): OneEuro {
+    let v = this.filters[key];
     if (!v) {
       v = new OneEuro(this.minCutoff, this.beta, 1, this.adaptiveMeasurement);
-      this.filters.set(key, v);
+      this.filters[key] = v;
     }
     return v;
   }
 
-  private smoothSet(prefix: string, pts: Point3[], t: number, image: Point3[]): Point3[] {
+  private smoothSet(offset: number, pts: Point3[], t: number, image: Point3[], suspect?: readonly number[]): Point3[] {
     return pts.map((p, i) => {
-      if (!usable(p) || !usable(image[i])) {
-        clearJoint(this.filters, `${prefix}${i}`);
+      // Six independent axis slots per landmark, image at 0–2 and world at 3–5.
+      const key = i * 6 + offset;
+      if (suspect?.includes(i) || !usable(p) || !usable(image[i])) {
+        this.filters[key] = this.filters[key + 1] = this.filters[key + 2] = undefined;
         return { ...p, visibility: 0 };
       }
       if (this.passThrough) return { x: p.x, y: p.y, z: p.z, visibility: p.visibility, ...(p.presence !== undefined ? { presence: p.presence } : {}) };
       return {
-      x: this.f(`${prefix}${i}x`).filter(p.x, t),
-      y: this.f(`${prefix}${i}y`).filter(p.y, t),
-      z: this.f(`${prefix}${i}z`).filter(p.z, t),
+      x: this.f(key).filter(p.x, t),
+      y: this.f(key + 1).filter(p.y, t),
+      z: this.f(key + 2).filter(p.z, t),
       visibility: p.visibility,
       // Fix 2.2: framing needs MediaPipe's presence score; it is passed through, never smoothed.
       ...(p.presence !== undefined ? { presence: p.presence } : {}),
@@ -126,24 +124,26 @@ export class PoseSmoother {
   }
 
   apply(frame: PoseFrame): PoseFrame {
+    if (frame.reacquired) this.reset();
     const out: PoseFrame = {
+      ...(frame.reacquired ? { reacquired: true } : {}),
       t: frame.t,
       aspect: frame.aspect,
-      image: this.smoothSet("i", frame.image, frame.t, frame.image),
-      world: this.smoothSet("w", frame.world, frame.t, frame.image),
+      image: this.smoothSet(0, frame.image, frame.t, frame.image, frame.suspect),
+      world: this.smoothSet(3, frame.world, frame.t, frame.image, frame.suspect),
       // P3.1: which hidden joints a guard marked suspect (metadata only; nothing smoothed or invented).
       ...(frame.suspect ? { suspect: frame.suspect } : {}),
     };
     if (this.keepUnsmoothed) {
       // The same hidden-joint gate as the smoothed landmarks, with the model's own coordinates.
-      const gate = (pts: Point3[]) => pts.map((p, i) => (usable(p) && usable(frame.image[i]) ? { ...p } : { ...p, visibility: 0 }));
+      const gate = (pts: Point3[]) => pts.map((p, i) => (!frame.suspect?.includes(i) && usable(p) && usable(frame.image[i]) ? { ...p } : { ...p, visibility: 0 }));
       out.unsmoothed = { image: gate(frame.image), world: gate(frame.world) };
     }
     return out;
   }
 
   reset(): void {
-    this.filters.clear();
+    this.filters.length = 0;
   }
 }
 
@@ -156,34 +156,35 @@ export const DISPLAY_SMOOTHING = { minCutoff: 1.2, beta: 12 } as const;
  * counting, form checks and framing keep using PoseSmoother. World landmarks pass through unchanged (not drawn).
  */
 export class DisplaySmoother {
-  private filters = new Map<string, OneEuro>();
+  private filters: (OneEuro | undefined)[] = [];
 
-  private f(key: string): OneEuro {
-    let v = this.filters.get(key);
+  private f(key: number): OneEuro {
+    let v = this.filters[key];
     if (!v) {
       v = new OneEuro(DISPLAY_SMOOTHING.minCutoff, DISPLAY_SMOOTHING.beta, 1, false, true);
-      this.filters.set(key, v);
+      this.filters[key] = v;
     }
     return v;
   }
 
   apply(frame: PoseFrame): PoseFrame {
+    if (frame.reacquired) this.reset();
     return {
       ...frame,
       image: frame.image.map((p, i) => {
         // A point the overlay cannot draw must not pull its next visible position.
         if (!usable(p) || (p.visibility ?? 1) < .3 || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 ||
             frame.suspect?.includes(i)) {
-          clearJoint(this.filters, `${i}`);
+          this.filters[i * 2] = this.filters[i * 2 + 1] = undefined;
           return { ...p, visibility: 0 };
         }
-        return { ...p, x: this.f(`${i}x`).filter(p.x, frame.t), y: this.f(`${i}y`).filter(p.y, frame.t) };
+        return { ...p, x: this.f(i * 2).filter(p.x, frame.t), y: this.f(i * 2 + 1).filter(p.y, frame.t) };
       }),
     };
   }
 
   reset(): void {
-    this.filters.clear();
+    this.filters.length = 0;
   }
 }
 
