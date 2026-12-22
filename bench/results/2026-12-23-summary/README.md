@@ -27,7 +27,9 @@ Sources: `../2026-12-23-heavy-calibration`, `../2026-12-23-adaptive-full-heavy`,
 | 8 | Session persistence, recovery, PDF | Saving, retries, resume and PDF all work; tests 522 + 221 pass, 0 fail. Three design limits found (reps of an unfinished exercise not kept; unsent result lives only in the tab; tap fallback after camera loss) | UNIT, INTEGRATION, SOURCE (`SESSION-CHECK.md`) |
 
 ## Owner decisions that would move the numbers
-1. Neck exercises: accept a head-and-shoulders view (11 of 16 neck recordings are cropped at the chest)?
+1. Neck exercises: accept a head-and-shoulders view? Investigated the same day (`../2026-12-23-neck-head-framing`): all 11
+   chest-up clips then start, but off-protocol movements in these stock clips produce false reps; not enabled. Needs
+   real recordings of the app's neck exercises.
 2. Start foot room 0.90: three held-out squat clips never start because the feet are at 0.91-0.95 of the picture height
    (reported only; not tuned on held-out data).
 3. Human annotators for the event labels (the tool is ready; 95 clips in a shuffled pack).
