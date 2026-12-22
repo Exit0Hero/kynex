@@ -13,6 +13,7 @@ import { PoseIntegrity } from "./pose-integrity.ts";
 import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
 import { createSecondaryClient } from "./secondary/secondary-worker.ts";
 import { loadWithDiagnosis } from "./models/model-assets.ts";
+import { GpuSetupTimeout, gpuSetupWithin } from "./models/gpu-setup.ts";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
 import { CameraFailure, ReconnectBudget, cameraErrorCode, type CameraErrorCode } from "./camera-errors.ts";
@@ -46,10 +47,12 @@ function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
     try {
       // DEV BUILDS ONLY (sandbox without a GPU): localStorage "kynex-pose-delegate" = "CPU" skips the GPU attempt.
       if (import.meta.env.DEV && (() => { try { return localStorage.getItem("kynex-pose-delegate") === "CPU"; } catch { return false; } })()) throw new Error("dev: CPU delegate requested");
-      const m = await make("GPU");
+      // GPU set-up gets 20 s (gpu-setup.ts): on the owner's phone it twice never finished and raised no error.
+      const m = await gpuSetupWithin(make("GPU"));
       delegate = "GPU";
       return m;
-    } catch {
+    } catch (e) {
+      if (e instanceof GpuSetupTimeout) diagEvent("gpu-setup-timeout", e.message);
       delegate = "CPU";
       // older phones without usable graphics acceleration. P0: if this also fails, name the missing or wrong file
       // (no extra request when it loads).
