@@ -55,8 +55,9 @@ const both = (def: ExerciseDefinition, ids: (side: "left" | "right") => number[]
  * shoulders and hips ("upper", chosen per exercise by framingFor), plus knees and ankles ("full"; seated: knees).
  * Arms are not boxed: the tracker's visibility gate checks them, as before.
  */
-export function countingPoints(def: ExerciseDefinition, framing: "full" | "upper"): number[] {
+export function countingPoints(def: ExerciseDefinition, framing: "full" | "upper" | "head"): number[] {
   if (def.position !== "standing" && def.position !== "seated") return FLOOR_POINTS;
+  if (framing === "head") return [LM.nose, LM.leftShoulder, LM.rightShoulder];
   if (framing === "upper") return TRUNK;
   return [...TRUNK, ...(def.position === "seated" ? [LM.leftKnee, LM.rightKnee] : LOWER)];
 }

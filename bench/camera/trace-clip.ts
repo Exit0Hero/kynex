@@ -7,7 +7,9 @@ import { gunzipSync } from "node:zlib";
 import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
 import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
 import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
-import { ExerciseTracker, framingFor, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
+import { ExerciseTracker, framingFor, headFramingEligible, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
+// HEAD_FRAMING=1 (23 Dec 2026 investigation): neck exercises use head-and-shoulders framing and anchoring.
+const HEAD = process.env.HEAD_FRAMING === "1";
 import { START_FOOT_ROOM } from "../../lib/motion-experimental/src/framing.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import { resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
@@ -16,8 +18,9 @@ const [ex, path, nth = "3"] = process.argv.slice(2);
 const def = getExercise(ex ?? "");
 if (!def || !path) throw new Error("usage: trace-clip.ts <exercise> <clip.pf.json.gz> [nth]");
 const j = JSON.parse(gunzipSync(readFileSync(path)).toString()) as { frames: number[][]; extra?: Record<string, number[][]> };
-const subject = new SubjectContinuity({ multiple: "continuity" }), integrity = new PoseIntegrity(), sm = new PoseSmoother({ keepUnsmoothed: true } as never);
-const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
+const head = HEAD && headFramingEligible(def);
+const subject = new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso" }), integrity = new PoseIntegrity(), sm = new PoseSmoother({ keepUnsmoothed: true } as never);
+const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
 const N = Number(nth), metric = (def as any).metric;
 let previous: Stamp | null = null;
 const fmt = (e: TrackerEvent) => {

@@ -10,7 +10,9 @@ import type { RecordedClip } from "../src/recorded-events.ts";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
-import { ExerciseTracker, framingFor, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
+import { ExerciseTracker, framingFor, headFramingEligible, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
+// HEAD_FRAMING=1 (23 Dec 2026 investigation): neck exercises use head-and-shoulders framing and anchoring.
+const HEAD = process.env.HEAD_FRAMING === "1";
 import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
 import { hiddenLandmarks } from "../../lib/motion-experimental/src/geometry.ts";
 import { START_FOOT_ROOM } from "../../lib/motion-experimental/src/framing.ts";
@@ -47,7 +49,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const def = getExercise(m.ex);
   if (!def) { console.error(`${id}: unknown exercise ${m.ex}`); continue; }
   const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; extra?: Record<string, number[][]>; meta?: Record<string, unknown> };
-  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity" }) : null;
+  const head = HEAD && headFramingEligible(def);
+  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso" }) : null;
   let withheld = 0, reacquisitions = 0;
   let previous: Stamp | null = null;
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
@@ -56,7 +59,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const swap = GUARDS.has("swap") && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups] }) : null;
   const jump = GUARDS.has("jump") ? new JointJumpGuard({ adaptive: GUARDS.has("adaptive") }) : null;
   let clipFlagged = 0;
-  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
+  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];

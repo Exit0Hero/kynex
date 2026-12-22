@@ -271,7 +271,17 @@ export function localQuadratic(s: readonly { t: number; v: number }[], halfWidth
 }
 
 /** How much of the body the camera must see. */
-export type Framing = "full" | "upper";
+export type Framing = "full" | "upper" | "head";
+
+/**
+ * Head-and-shoulders framing (23 Dec 2026, investigation; bench/results/2026-12-23-neck-head-framing): only for exercises
+ * whose required points are all head or shoulder points (the neck exercises). Never chosen by framingFor: a caller must
+ * ask for it, so the app is unchanged until the owner decides.
+ */
+export function headFramingEligible(def: ExerciseDefinition): boolean {
+  if (def.position !== "standing" && def.position !== "seated") return false;
+  return [...def.required("left"), ...def.required("right")].every((i) => i <= 12);
+}
 
 /** Head to hips is enough when an upright exercise never checks the knees, ankles or feet. */
 export function framingFor(def: ExerciseDefinition): Framing {
@@ -321,11 +331,13 @@ const PLACE_OUT_MS = 600;
 
 /** Head, shoulders and hips: the box points for upper-body exercises. */
 const UPPER_POINTS = [0, 11, 12, 23, 24];
+/** Nose and shoulders: the box points for head-and-shoulders framing. */
+const HEAD_POINTS = [0, 11, 12];
 
 /** Every box point inside the box (`slack` widens it, so small wobbles at the edge don't pause counting). */
 export function inBox(f: PoseFrame, position: Position, slack = 0, framing: Framing = "full"): boolean {
   const b = boxFor(position);
-  return (framing === "upper" ? UPPER_POINTS : BOX_POINTS[position]).every((i) => {
+  return (framing === "head" ? HEAD_POINTS : framing === "upper" ? UPPER_POINTS : BOX_POINTS[position]).every((i) => {
     const p = f.image[i];
     return !!p && p.x >= b.x0 - slack && p.x <= b.x1 + slack && p.y >= b.y0 - slack && p.y <= b.y1 + slack;
   });
@@ -336,7 +348,14 @@ export function inBox(f: PoseFrame, position: Position, slack = 0, framing: Fram
  * standing and seated exercises, lying or on all fours (trunk more than 50 degrees from vertical)
  * for floor exercises. Stops walking to the mat from counting as reps.
  */
-export function inStartPosition(f: PoseFrame, position: Position): boolean {
+export function inStartPosition(f: PoseFrame, position: Position, framing: Framing = "full"): boolean {
+  if (framing === "head" && (position === "standing" || position === "seated")) {
+    // No hips in view: upright = the nose above the shoulders, the shoulder-to-nose line within 50 degrees of vertical.
+    const n = f.image[0], l = f.image[11], r = f.image[12];
+    if (!n || !l || !r) return false;
+    const dx = Math.abs(n.x - (l.x + r.x) / 2) * (f.aspect || 1), up = (l.y + r.y) / 2 - n.y;
+    return up > 0 && (Math.atan2(dx, up) * 180) / Math.PI < 50;
+  }
   const sh = { x: ((f.image[11]?.x ?? 0) + (f.image[12]?.x ?? 0)) / 2, y: ((f.image[11]?.y ?? 0) + (f.image[12]?.y ?? 0)) / 2 };
   const hp = { x: ((f.image[23]?.x ?? 0) + (f.image[24]?.x ?? 0)) / 2, y: ((f.image[23]?.y ?? 0) + (f.image[24]?.y ?? 0)) / 2 };
   const dx = Math.abs(sh.x - hp.x) * (f.aspect || 1);
@@ -675,6 +694,7 @@ export class ExerciseTracker {
   private readonly countPts: number[];
   private readonly formPts: number[];
   private framingNow: FramingIssue | null = null;
+  private readonly framing: Framing;
   private formUnseen: number[] = [];
   private issueSince: number | null = null;
   private announced: FramingIssue | null = null;
@@ -731,7 +751,8 @@ export class ExerciseTracker {
     this.sideOpen = def.laterality === "unilateral" && def.view === "side" && !options.side;
     this.placed = !options.placement;
     this.footRoom = options.startFootRoom ?? null;
-    this.countPts = countingPoints(def, options.framing ?? "full");
+    this.framing = options.framing ?? "full";
+    this.countPts = countingPoints(def, this.framing);
     this.formPts = formPoints(def, this.countPts);
     this.baselineDone = !def.metric.baselineOf;
     if (def.laterality === "alternating" && !this.repRule?.attributeSide) {
@@ -1031,7 +1052,7 @@ export class ExerciseTracker {
     if (!this.placed) {
       // Initial placement also needs continuous evidence, not two snapshots around a stall.
       if (gapBefore > (this.everPlaced ? REPLACE_MAX_GAP_MS : 500)) this.placeSince = null;
-      if (issue === null && inStartPosition(f, pos)) {
+      if (issue === null && inStartPosition(f, pos, this.framing)) {
         this.issueSince = null;
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= (this.everPlaced ? REPLACE_IN_MS : PLACE_IN_MS)) {

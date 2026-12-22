@@ -43,6 +43,13 @@ export interface SubjectOptions {
   multiple?: "withhold" | "continuity";
   /** Test opt-in: reacquisition must be consecutive, multi-person age uses last accepted frame. */
   strictRecovery?: boolean;
+  /**
+   * What the person is anchored on (23 Dec 2026, investigation, off by default; bench/results/2026-12-23-neck-head-framing):
+   * - "torso" (default): a shoulder and the hip below it, as before.
+   * - "head-shoulders": both shoulders and the nose, for neck exercises filmed from the chest up. Centre = shoulder
+   *   midpoint; size = the larger of the shoulder width and twice the nose-to-shoulder distance. Every other rule is the same.
+   */
+  anchor?: "torso" | "head-shoulders";
 }
 
 /** Spatial continuity only, not identity recognition: it does not recognise who anyone is.
@@ -54,6 +61,7 @@ export class SubjectContinuity {
   private interrupted = false;
   private readonly multiple: "withhold" | "continuity";
   private readonly strictRecovery: boolean;
+  private readonly anchorOn: "torso" | "head-shoulders";
   /** Diagnostics: why the last multi-person frame was decided as it was. */
   lastDecision: "single" | "kept-continuous" | "ambiguous" | "overlap" | "none-continuous" | "acquire-multiple" | null = null;
   /** Diagnostics: why the last select() delivered or withheld its frame (every call). */
@@ -86,6 +94,7 @@ export class SubjectContinuity {
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
     this.strictRecovery = opts.strictRecovery === true;
+    this.anchorOn = opts.anchor ?? "torso";
   }
 
   /**
@@ -417,6 +426,14 @@ export class SubjectContinuity {
         Number.isFinite(p.visibility ?? 1) && (p.visibility ?? 1) >= .2 &&
         Number.isFinite(p.presence ?? 1) && (p.presence ?? 1) >= .5 ? p : null;
     };
+    if (this.anchorOn === "head-shoulders") {
+      const n = visible(0), l = visible(11), r = visible(12);
+      if (!n || !l || !r) return null;
+      const mx = (l.x + r.x) / 2 * f.aspect, my = (l.y + r.y) / 2;
+      const scale = Math.max(Math.hypot((l.x - r.x) * f.aspect, l.y - r.y), 2 * Math.hypot(n.x * f.aspect - mx, n.y - my));
+      if (!Number.isFinite(scale) || scale < .025) return null;
+      return { x: mx, y: my, scale, aspect: f.aspect, t: f.t };
+    }
     const pairs = TORSO.flatMap(([s,h]) => {
       const shoulder = visible(s), hip = visible(h);
       return shoulder && hip ? [{ sx:shoulder.x*f.aspect, sy:shoulder.y,
