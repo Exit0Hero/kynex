@@ -19,14 +19,87 @@ networks in a zip with a different timestamp, so its file hash differs but the w
 The landmark network always receives a 256 x 256 crop around the person, cut by MediaPipe from the full frame. The app
 asks the camera for 1280 x 960; a full-body patient is then roughly 700-860 px tall in the picture and is
 **downsampled** to 256. More camera resolution or an extra subject crop therefore cannot add landmark detail for a
-correctly framed patient; resolution can only matter for small, distant subjects (measured in section 3).
+correctly framed patient; resolution can only matter for small, distant subjects (measured in section 4).
 
 The app runs Full on the GPU delegate first (`artifacts/web/src/lib/pose.ts`, CPU fallback). `extract-batch.mjs` now
 takes `DELEGATE=GPU` and `HEIGHT=<px>` and records the WebGL renderer; on this laptop headless Chrome picks the Intel
 iGPU unless given `--force_high_performance_gpu` (then: ANGLE, NVIDIA GeForce RTX 5070 Ti, D3D11). Full on the RTX
 GPU: 13.9 ms median per detectForVideo call (squat (7)), vs ~46 ms on the CPU WASM path.
 
-## 2. Forward lunge view gate reads the trunk (engine change, adopted)
+## 2. Lite, Full and Heavy on identical frames, RTX GPU delegate (`models-gpu.md`)
+
+All 95 local clips, 15 fps, numPoses 1, fresh landmarker per clip, GPU delegate, renderer confirmed NVIDIA RTX 5070 Ti
+in every shard log. Counting through the patient path (`eval-videos.ts`, with the section 3 lunge change); landmark
+stability from `skeleton-stability.ts` on raw landmarks after PoseIntegrity (89 clips usable by all three).
+Inference times were taken with six extraction processes sharing the GPU: relative only, not latency.
+
+**CPU vs GPU delegate first.** The app runs Full on the GPU; all earlier benchmarks used CPU landmarks. 33 of 36
+labelled clips count the same; on GPU landmarks the labelled set is **28/36 exact, total |error| 24** (CPU 27/36, 26):
+held-out lunges (5) 3 -> 5, and two unlabelled clips gain a rep. Raw jitter 0.0116 (CPU) vs 0.0119 (GPU). Benchmarks
+should use the GPU delegate from now on; the numbers below do.
+
+Criteria frozen before evaluating (decided on dev + val; held-out reported only): exact clips >= Full and |error| <=
+Full; zero false reps on the 13 negatives; no labelled rep lost that Full counts; raw jitter and limb-length CV at most
+5 % worse; person-found and required-joint coverage not worse; median GPU inference <= 1.5x Full.
+
+| | Full (shipped) | Lite | Heavy |
+|---|---|---|---|
+| raw jitter, median (torso lengths) | 0.0116 | 0.0140 (+21 %) | **0.0079 (-32 %)** |
+| raw limb-length CV, median | 0.115 | 0.135 (+17 %) | **0.092 (-20 %)** |
+| labelled exact / total \|error\| (36 clips) | 28 / 24 | 27 / 27 | 27 / 26 |
+| dev / val exact | 7/10, 5/5 | 8/10, 4/5 | 7/10, 5/5 |
+| false reps on 13 negatives | 0 | **1** (calf raises (12)) | 0 |
+| labelled reps lost vs Full | – | shoulder flexion (5) val 3 -> 0 | squat (8) dev 6 -> 5 |
+| required-joint coverage, median | 84 % | 77 % | **49 %** |
+| inference ms, median (shared GPU, relative) | 13.5 | 11.7 | 19.6 (1.45x) |
+
+**Lite: rejected** (false rep on a negative, a validation clip lost, noisier landmarks, little speed gain on GPU).
+
+**Heavy: not adopted, but the strongest landmark lead.** Its raw landmarks are 32 % steadier with 20 % more consistent
+limb lengths on the same frames. That is measured stability, not agreement between models, though still not
+accuracy against a ground truth. It fails the drop-in criteria: it loses squat (8)'s first squat and its
+required-joint coverage collapses. Both trace to visibility calibration (`trace-clip.ts`: Heavy's lower visibility
+scores fail the visibility check for 1.4-2.3 s right after placement; the five later reps are identical). The
+engine's visibility thresholds were tuned on Full. Adopting Heavy would need (1) a timing run on a mid-range phone
+GPU (it was 3-6x slower than Full on CPU in earlier sessions), then (2) recalibrating the visibility thresholds for
+Heavy as a separate frozen-criteria experiment. Until then Full stays.
+
+## 4. Input resolution (`input-height.md`): keep the native camera frame
+
+Full, GPU delegate, the same clips resized to 480 px and 360 px high before inference, compared with native (720-1080
+px). Criteria frozen before running: adopt the lowest height whose dev + val counts are identical, with no
+negative false rep, raw jitter and limb CV at most 5 % worse and person-found not worse.
+
+| | native | 480 px | 360 px |
+|---|---|---|---|
+| dev / val exact | 7/10, 5/5 | 7/10, 5/5 | 7/10, 5/5 |
+| held-out (reported only) | lunges (5) 5 | lunges (5) 3 | lunges (5) 4, squat (3) 5 -> 4 |
+| raw jitter / limb CV | 0.0116 / 0.115 | 0.0106 / 0.111 | 0.0099 / 0.123 (+7 %) |
+| person found on negatives, median | 63 % | 47 % | 46 % |
+| inference ms, median | 13.5 | 12.8 | 13.2 |
+
+Not adopted. As the model files predicted (section 1), inference time does not change with the camera size: the
+network always sees 224 and 256 px inputs. Smaller frames lose the person more often (negatives are mostly wider,
+more distant shots) and two held-out clips lose reps. Subject-aware cropping or ROI tracking would add nothing for a
+framed patient: MediaPipe already crops a 256 px region around the person and tracks it between frames. Measured
+in this run: the person is found in 100 % of frames of every dev, val and held-out clip at native size. The only
+case where a tighter crop could help is a small, distant person, which the framing check already refuses.
+
+## 5. Other priorities in this phase
+
+- **MoveNet Lightning / Thunder as a selective verifier**: measured today on the same 36 labelled clips
+  (`../2026-12-22-movenet-clips`). Agreement with Full is 98.6-98.9 % of joints; where the count is wrong, the cause is
+  a refusal or a gate, not a misplaced landmark, so a verifier has nothing to correct. It stays off. No new attempt.
+- **Hand and Face Landmarker for chin tuck, neck rotation and wrist**: blocked by data. The 95 local recordings
+  contain no chin tuck and no wrist exercise; the 11 neck-rotation clips are mostly not filmed to the app's
+  protocol (earlier finding), and neck rotation already reads the pose model's face points (nose, eyes, ears). Needs
+  owner-recorded clips (chin tuck, neck rotation, wrist) before a regional model can be measured.
+- **RTMW3D**: the local GPU benchmark finished on 21 Dec (`../2026-12-21-rtmw3d`): DirectML, 12.8 ms median, every
+  operator on the GPU, 14 identical clips, mapping to the 33 MediaPipe points checked; no counting gain over Full.
+  Offline research only, and its licence needs review before any product use. Nothing further to run.
+- **Heavy**: see section 2. Next step needs a phone GPU timing run (PHYSICAL), which needs the owner.
+
+## 3. Forward lunge view gate reads the trunk (engine change, adopted)
 
 **Root cause** (`trace-clip.ts`, `turn-trace.ts`, `turn-distribution.txt`): the orientation gate used the hip turn
 from world depth. In a lunge the split stance rotates the pelvis with every rep: Drive lunges (7) hip turn swings
