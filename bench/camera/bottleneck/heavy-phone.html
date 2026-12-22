@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kynex: Full vs Heavy phone timing</title>
+<style>body{margin:0;background:#000;color:#fff;font:16px sans-serif}video,canvas{position:absolute;top:0;left:0;width:100vw;height:100vh;object-fit:contain}
+#s{position:absolute;bottom:0;left:0;right:0;background:#000c;padding:10px;white-space:pre-wrap}#go{position:absolute;top:40%;left:10%;width:80%;font-size:24px;padding:20px;border-radius:12px}
+table{border-collapse:collapse;font-size:14px}td,th{border:1px solid #666;padding:3px 6px}</style></head>
+<body><video id="v" playsinline muted></video><canvas id="c"></canvas><button id="go">Start (stand back, full body in view)</button><div id="s">Tap Start. Takes about 3.5 minutes.</div>
+<script type="module">
+// DEVELOPMENT DIAGNOSTIC ONLY. Not part of the app. Times MediaPipe Pose Full vs Heavy with the app's settings
+// (front camera 1280x960@30, GPU delegate, VIDEO mode, numPoses 2), in the order Full, Heavy, Full, Heavy.
+// Criteria: bench/results/2026-12-22-heavy-phone/CRITERIA.md. Only timings and counts are sent back to the laptop
+// serving this page (POST /result); no image and no landmark leaves the phone.
+// URL options: ?seg=45&warm=5&order=full,heavy,full,heavy
+const P = new URLSearchParams(location.search);
+const SEG = +(P.get("seg") ?? 45), WARM = +(P.get("warm") ?? 5), ORDER = (P.get("order") ?? "full,heavy,full,heavy").split(",");
+const s = document.getElementById("s"), v = document.getElementById("v"), c = document.getElementById("c"), g = c.getContext("2d"), go = document.getElementById("go");
+const R = window.__heavy = { ua: navigator.userAgent, renderer: null, settings: null, segments: [], error: null, startedAt: new Date().toISOString() };
+try { const gl = document.createElement("canvas").getContext("webgl2"); const e = gl.getExtension("WEBGL_debug_renderer_info"); R.renderer = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch {}
+const q = (a, p) => { const x = [...a].sort((m, n) => m - n); return x.length ? x[Math.min(x.length - 1, Math.floor(p * x.length))] : null; };
+const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
+go.onclick = async () => {
+  go.remove();
+  let wake = null; try { wake = await navigator.wakeLock?.request("screen"); } catch {}
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } }, audio: false });
+    const track = stream.getVideoTracks()[0];
+    v.srcObject = stream; await v.play();
+    R.settings = track.getSettings();
+    const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs");
+    const fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    let lastTs = 0;
+    for (let i = 0; i < ORDER.length; i++) {
+      const name = ORDER[i], seg = { model: name, n: i + 1, delegate: "GPU", loadMs: null, ms: [], persons: 0, frames: 0, seconds: null };
+      R.segments.push(seg);
+      s.textContent = `Loading ${name} (${i + 1}/${ORDER.length})…`;
+      const make = (delegate) => PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: `/models/pose_landmarker_${name}.task`, delegate }, runningMode: "VIDEO", numPoses: 2, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+      const t = performance.now(); let model;
+      try { model = await make("GPU"); } catch (e) { seg.delegate = "CPU"; seg.gpuError = String(e); model = await make("CPU"); }
+      seg.loadMs = Math.round(performance.now() - t);
+      await new Promise((done) => {
+        const t0 = performance.now(); let measuring = false, tm = 0, k = 0;
+        const onFrame = (now) => {
+          const el = (performance.now() - t0) / 1000;
+          if (!measuring && el >= WARM) { measuring = true; tm = performance.now(); }
+          const ts = Math.max(now, lastTs + 1); lastTs = ts;
+          const a = performance.now(); let lm = [];
+          model.detectForVideo(v, ts, (r) => { lm = r.landmarks.map((p) => p.map((k) => [k.x, k.y, k.visibility ?? 0])); });
+          const ms = performance.now() - a;
+          if (measuring) { seg.ms.push(ms); seg.frames++; if (lm.length) seg.persons++; }
+          if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
+          g.clearRect(0, 0, c.width, c.height); g.fillStyle = name === "heavy" ? "#f80" : "#0f0";
+          for (const p of lm) for (const k of p) if (k[2] > 0.5) g.fillRect(k[0] * c.width - 5, k[1] * c.height - 5, 10, 10);
+          if (k++ % 10 === 0) s.textContent = `${name} ${i + 1}/${ORDER.length}: ${measuring ? Math.round(el - WARM) + " / " + SEG + " s" : "warming up"}  ·  ${r1(ms)} ms  ·  keep squatting`;
+          if (measuring && (performance.now() - tm) / 1000 >= SEG) { seg.seconds = (performance.now() - tm) / 1000; model.close(); done(); }
+          else v.requestVideoFrameCallback(onFrame);
+        };
+        v.requestVideoFrameCallback(onFrame);
+      });
+      Object.assign(seg, { med: r1(q(seg.ms, 0.5)), p95: r1(q(seg.ms, 0.95)), fps: r1(seg.frames / seg.seconds), personPct: Math.round((100 * seg.persons) / Math.max(1, seg.frames)) });
+    }
+    R.settingsEnd = track.getSettings(); track.stop();
+    v.srcObject = null; g.clearRect(0, 0, c.width, c.height);
+    let sent = "not sent";
+    try { const res = await fetch("/result", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(R) }); sent = res.ok ? "sent to the laptop" : `send failed (${res.status})`; } catch (e) { sent = "send failed: " + e; }
+    s.innerHTML = `<b>Done, ${sent}.</b><br>${R.settings.width}x${R.settings.height}@${R.settings.frameRate} · ${R.renderer ?? "renderer unknown"}<table><tr><th>#</th><th>model</th><th>delegate</th><th>median ms</th><th>p95 ms</th><th>fps</th><th>person %</th><th>load ms</th></tr>` +
+      R.segments.map((x) => `<tr><td>${x.n}</td><td>${x.model}</td><td>${x.delegate}</td><td>${x.med}</td><td>${x.p95}</td><td>${x.fps}</td><td>${x.personPct}</td><td>${x.loadMs}</td></tr>`).join("") + "</table>Screenshot this screen if it says send failed.";
+  } catch (e) { R.error = String(e); s.textContent = "error: " + e; }
+  try { await wake?.release(); } catch {}
+};
+</script></body></html>

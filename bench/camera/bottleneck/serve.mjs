@@ -1,13 +1,17 @@
 // DEVELOPMENT DIAGNOSTIC ONLY: LAN HTTPS server for bench.html (camera needs a secure context). Serves only the bench
-// page, the MediaPipe runtime module, its wasm and the pose model; nothing is uploaded or logged.
+// page, the MediaPipe runtime module, its wasm and the pose model; nothing is uploaded or logged, except that
+// heavy-phone.html POSTs its timing summary (no images, no landmarks) to RESULT_DIR on this machine when that is set.
 // node serve.mjs <repoRoot> <certDir>   ->  https://<lan-ip>:3444/bench.html
-import https from "node:https"; import { readFileSync, existsSync } from "node:fs"; import { join, normalize, extname } from "node:path";
+import https from "node:https"; import { readFileSync, existsSync, writeFileSync } from "node:fs"; import { join, normalize, extname } from "node:path";
 const [root, certDir] = process.argv.slice(2);
 const pub = join(root, "artifacts/web/public");
 const tv = join(root, "node_modules/.pnpm/@mediapipe+tasks-vision@1.2.3/node_modules/@mediapipe/tasks-vision");
 const types = { ".gz": "application/octet-stream", ".mp4": "video/mp4", ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".task": "application/octet-stream", ".tflite": "application/octet-stream" };
 const map = (u) => {
   if (u === "/bench.html") return join(root, "bench/camera/bottleneck/bench.html");
+  // Full vs Heavy phone timing (22 Dec 2026). Heavy is not in the app's public folder: HEAVY_MODEL = path to the official file.
+  if (u === "/heavy-phone.html") return join(root, "bench/camera/bottleneck/heavy-phone.html");
+  if (u === "/models/pose_landmarker_heavy.task") return process.env.HEAVY_MODEL ?? null;
   if (u === "/vision_bundle.mjs") return join(tv, "vision_bundle.mjs");
   // Adaptive-person Stage 3A (development subjects only): harness, bundled SubjectContinuity, Multi-View videos + caches.
   if (u === "/adaptive/composite.html") return join(root, "bench/camera/adaptive/composite.html");
@@ -19,6 +23,11 @@ const map = (u) => {
   return null;
 };
 https.createServer({ key: readFileSync(join(certDir, "key.pem")), cert: readFileSync(join(certDir, "cert.pem")) }, (req, res) => {
+  if (req.method === "POST" && req.url === "/result" && process.env.RESULT_DIR) { // timings only (heavy-phone.html), capped at 4 MB
+    let body = ""; req.on("data", (d) => { body += d; if (body.length > 4e6) req.destroy(); });
+    req.on("end", () => { try { JSON.parse(body); const f = join(process.env.RESULT_DIR, `heavy-phone-${Date.now()}.json`); writeFileSync(f, body); console.log("saved", f); res.writeHead(200); } catch { res.writeHead(400); } res.end(); });
+    return;
+  }
   const p = map(new URL(req.url, "https://x").pathname);
   if (!p || !existsSync(p)) { res.writeHead(404); res.end(); return; }
   const buf = readFileSync(p), type = types[extname(p)] ?? "application/octet-stream";
