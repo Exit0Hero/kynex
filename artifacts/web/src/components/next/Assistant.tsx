@@ -5,7 +5,8 @@ import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
 import { voiceBackLine, voiceDown } from "../../lib/assistant/down.ts";
 import { WakeListener } from "../../lib/assistant/wake.ts";
 import { WakeMic } from "../../lib/assistant/wake-mic.ts";
-import { WAKE_EVENT, wakeOn } from "../../lib/prefs.ts";
+import { WAKE_EVENT, markMicAskedAgain, micAskedAgain, wakeOn } from "../../lib/prefs.ts";
+import { PermissionFlow } from "../permissions/PermissionFlow.tsx";
 import { savePermission, stateOf } from "../../lib/permissions.ts";
 import { exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
 import { must } from "../../lib/api.ts";
@@ -135,6 +136,26 @@ let micUsed = false;
 /** The person or the phone refused the quiet "Hey Kynex" microphone in this visit: it is not asked for again by itself. */
 let micRefused = false;
 
+/**
+ * Who is asked for the microphone, and when (project head, 22 Dec 2026: "the app is not asking me for microphone
+ * permission, so that needs to be corrected"). The approved microphone pop-up used to come only with the three other
+ * permission pop-ups after the first questions (App.tsx, PermissionGate), and someone who has not finished those
+ * questions can be on Home without ever having seen it. So now it also comes by itself, ONCE per phone, on an
+ * ordinary page, for anyone whose saved answer is not yes: never asked, or a no given before this date (before
+ * "Hey Kynex" existed). Yes: the phone's own question follows and listening starts. No, or closed: never asked
+ * again by itself (the Kynex button and Account > App permissions still work).
+ * The saved answer is read once, when the app opens: if it changes during the visit the person has just answered
+ * the first pop-ups, and that answer stands.
+ */
+const micAtOpen = stateOf("microphone");
+let askOnce = micAtOpen !== "on" && !micAskedAgain();
+/** Pages where the microphone pop-up must not come up: questions (safety checks among them), exercises, the voice trial. */
+const NO_ASK_PAGES = ["/questionnaire", "/session", "/talk", "/permissions"];
+const noAskPage = (path: string) => NO_ASK_PAGES.some((p) => path.startsWith(p)) || path.endsWith("/try");
+/** A recorded line, an exercise video or any other clip is playing with sound. */
+const soundPlaying = () =>
+  isSpeaking() || videoTalking() || Array.from(document.querySelectorAll<HTMLMediaElement>("video, audio")).some((m) => !m.paused && !m.ended && !m.muted);
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isOffline = (): boolean => !navigator.onLine;
 
@@ -162,6 +183,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   /** The "Hey Kynex" listener and its quiet microphone (only while the assistant is off). */
   const wake = useRef<{ listener: WakeListener; mic: WakeMic } | null>(null);
   const [wakeEnabled, setWakeEnabled] = useState(wakeOn);
+  /** The approved microphone pop-up is up (shown once per phone to anyone who has not said yes). */
+  const [askMic, setAskMic] = useState(false);
+  const syncWake = useRef<() => void>(() => {});
   const name = me.displayName.split(/\s+/)[0] ?? me.displayName;
 
   const stop = useCallback(() => {
@@ -487,6 +511,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     let restartedAt = 0;
     const refused = () => {
       micRefused = true;
+      // This no is fresh: the pop-up does not come for it.
+      askOnce = false;
+      markMicAskedAgain();
       savePermission("microphone", "off");
       setState((s) => (s === "off" ? "nomic" : s));
     };
@@ -516,6 +543,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       });
     };
     w.mic.onLost = sync;
+    syncWake.current = sync;
     sync();
     let ticks = 0;
     const tick = setInterval(() => {
@@ -542,9 +570,45 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       for (const e of back) window.removeEventListener(e, sync);
       for (const e of touches) window.removeEventListener(e, touched);
       w.mic.onLost = () => {};
+      syncWake.current = () => {};
       w.mic.stop();
     };
   }, [wakeAllowed, assistantBusy]);
+
+  // The approved microphone pop-up, by itself, once per phone, for anyone whose saved answer is not yes (see
+  // `askOnce` above). It waits for an ordinary page with nothing else open, and never comes up during questions
+  // (the safety checks are among them), an exercise, a video or a conversation with Kynex. Someone who has switched
+  // "Hey Kynex" off in Account is not asked at all.
+  useEffect(() => {
+    if (!wakeAllowed || !askOnce || askMic || state !== "off" || noAskPage(path)) return;
+    let gone = false;
+    // Looks again every moment or so, so it comes as soon as whatever else is open (the "build your plan" sheet,
+    // a yes / no card) has been answered.
+    const id = setInterval(() => {
+      void micPermission().then((phone) => {
+        if (gone || !askOnce || inExercise() || soundPlaying() || line.current || audio.current || document.visibilityState !== "visible") return;
+        if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+        askOnce = false;
+        markMicAskedAgain();
+        clearInterval(id);
+        // Answered during this visit (the first pop-ups), or the phone already allows it: nothing to ask.
+        if (stateOf("microphone") !== micAtOpen || phone === "granted") return;
+        if (phone === "denied") {
+          // The phone itself has the microphone blocked and will not ask again, so the pop-up would lead nowhere.
+          // The approved "I cannot hear you" message with "How to turn it on" comes instead, once.
+          micRefused = true;
+          savePermission("microphone", "off");
+          setState((s) => (s === "off" ? "nomic" : s));
+          return;
+        }
+        setAskMic(true);
+      });
+    }, 1200);
+    return () => {
+      gone = true;
+      clearInterval(id);
+    };
+  }, [wakeAllowed, askMic, state, path]);
 
   // Phones let a page speak only after it has been touched once. The first touch anywhere is enough.
   useEffect(() => {
@@ -625,5 +689,19 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     (window as unknown as { __kynexAI?: unknown }).__kynexAI = { tool: (n: string, a: Record<string, unknown>) => toolRef.current(n, a), say: (t: string) => line.current?.say(t) };
   }, []);
 
-  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={api}>
+      {children}
+      {askMic && (
+        <PermissionFlow
+          only="microphone"
+          onDone={() => {
+            setAskMic(false);
+            // Yes: start listening now. No: the answer is saved as off and nothing more is asked.
+            syncWake.current();
+          }}
+        />
+      )}
+    </Ctx.Provider>
+  );
 }

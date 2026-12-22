@@ -37,6 +37,15 @@ export function setWake(on: boolean): void {
   }
 }
 
+/**
+ * The microphone question for "Hey Kynex" (project head, 22 Dec 2026: "the app is not asking me for microphone
+ * permission, so that needs to be corrected"). The approved microphone pop-up comes by itself once per phone for
+ * anyone who has not said yes (components/next/Assistant.tsx); this remembers that it has, so it never comes twice.
+ */
+const MIC_ASKED = "kynex-mic-asked";
+export const micAskedAgain = () => read(MIC_ASKED) === "1";
+export const markMicAskedAgain = () => write(MIC_ASKED, "1");
+
 export const largeText = () => read(TEXT) === "large";
 export function applyTextSize(large: boolean = largeText()): void {
   if (large) document.documentElement.dataset.text = "large";

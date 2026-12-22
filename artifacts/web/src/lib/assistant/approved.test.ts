@@ -121,7 +121,7 @@ describe("voice: what was approved stays", () => {
     assert.match(rule, /const saidYes = stateOf\("microphone"\) === "on"/);
     assert.match(rule, /if \(!\(micUsed \|\| phone === "granted" \|\| \(saidYes && soundAllowed\(\)\)\)\) return;/);
     // A no is told once, plainly (the approved "I cannot hear you" bubble), saved, and not asked again by itself.
-    assert.match(assistant, /micRefused = true;\s+savePermission\("microphone", "off"\);\s+setState\(\(s\) => \(s === "off" \? "nomic" : s\)\)/);
+    assert.match(assistant, /micRefused = true;[^}]*savePermission\("microphone", "off"\);\s+setState\(\(s\) => \(s === "off" \? "nomic" : s\)\)/);
     assert.match(rule, /if \(w\.mic\.running \|\| micRefused\) return;/);
     // Using the Kynex button counts as saying yes.
     assert.match(assistant, /if \(!typedTest\) savePermission\("microphone", "on"\)/);
@@ -140,6 +140,36 @@ describe("voice: what was approved stays", () => {
     // Only the Account switch ever saves "off" for Hey Kynex, so nobody is off without having chosen it.
     const writers = ["components/next/Assistant.tsx", "components/next/KynexAI.tsx", "lib/assistant/wake.ts", "lib/assistant/wake-mic.ts"];
     for (const file of writers) assert.doesNotMatch(read(file), /setWake\(/, file);
+  });
+
+  test("everyone is asked for the microphone by the approved pop-up, and a no is not asked again (22 Dec)", () => {
+    // Project head, 22 Dec 2026: "the app is not asking me for microphone permission, so that needs to be corrected."
+    assert.match(read("lib/permissions.ts"), /id: "microphone",\s+title: "Kynex needs your microphone",\s+why: "So you can talk to Kynex, answer by voice and join video visits with your physio\."/);
+    const assistant = read("components/next/Assistant.tsx");
+    // Anyone whose saved answer is not yes (never asked, or an old no) gets the approved pop-up by itself, once per
+    // phone: it is remembered before the pop-up shows, so closing it counts.
+    assert.match(assistant, /const micAtOpen = stateOf\("microphone"\);\s+let askOnce = micAtOpen !== "on" && !micAskedAgain\(\);/);
+    assert.match(assistant, /askOnce = false;\s+markMicAskedAgain\(\);\s+clearInterval\(id\);\s+\/\/ Answered during this visit[^\n]*\n\s+if \(stateOf\("microphone"\) !== micAtOpen \|\| phone === "granted"\) return;/);
+    // A phone that has the microphone blocked will not ask, so no pop-up that leads nowhere: the approved
+    // "I cannot hear you" message with "How to turn it on" comes instead, once.
+    assert.match(assistant, /if \(phone === "denied"\) \{[^}]*micRefused = true;\s+savePermission\("microphone", "off"\);\s+setState\(\(s\) => \(s === "off" \? "nomic" : s\)\);\s+return;\s+\}\s+setAskMic\(true\);/);
+    // Someone who switched "Hey Kynex" off in Account is not asked.
+    assert.match(assistant, /if \(!wakeAllowed \|\| !askOnce \|\| askMic \|\| state !== "off" \|\| noAskPage\(path\)\) return;/);
+    assert.match(assistant, /const wakeAllowed = available && wakeEnabled && path !== "\/talk";/);
+    assert.match(assistant, /<PermissionFlow\s+only="microphone"/);
+    // Never during questions (the safety checks are among them), an exercise, or with something else open.
+    for (const page of ["/questionnaire", "/session", "/talk"]) assert.ok(assistant.includes(`"${page}"`), page);
+    assert.match(assistant, /if \(gone \|\| !askOnce \|\| inExercise\(\) \|\| soundPlaying\(\) \|\| line\.current \|\| audio\.current/);
+    assert.match(assistant, /path\.endsWith\("\/try"\)/);
+    assert.match(assistant, /querySelector\('\[role="dialog"\], \[aria-modal="true"\]'\)/);
+    // The pop-up alone is the approved one: same words and buttons, only the progress dots are left out. The four
+    // pop-ups after the first questions are untouched (no `only`: every step, the dots, the same layer).
+    const flow = read("components/permissions/PermissionFlow.tsx");
+    assert.match(flow, /const steps = only \? PERMISSIONS\.filter\(\(p\) => p\.id === only\) : permissionsAskedHere\(\);/);
+    assert.match(flow, /\{steps\.length > 1 && \(/);
+    for (const label of ['"Continue"', '"Not now"', "Account > App permissions"]) assert.ok(flow.includes(label), label);
+    assert.match(flow, /\$\{only \? "z-\[60\]" : "z-30"\}/);
+    assert.match(read("App.tsx"), /<PermissionFlow onDone=\{\(\) => setDone\(true\)\} \/>/);
   });
 
   test("when the voice service is not there the patient is told plainly, and can carry on by touch (22 Dec)", () => {
