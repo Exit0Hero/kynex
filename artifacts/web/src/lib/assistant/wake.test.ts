@@ -55,7 +55,7 @@ describe("wake word: the words and the files", () => {
 
   test("the files the browser loads are all there", () => {
     const names = readdirSync(wake);
-    for (const f of ["kws-module.js", "kws.wasm", "wake-worker.js", "tokens.txt", "NOTICE.txt", "LICENSE-sherpa-onnx.txt", "LICENSE-sherpaw.txt", ...Object.values(MODEL)])
+    for (const f of ["kws-module.js", "kws.wasm", "wake-worker.js", "wake-fresh.js", "tokens.txt", "NOTICE.txt", "LICENSE-sherpa-onnx.txt", "LICENSE-sherpaw.txt", ...Object.values(MODEL)])
       assert.ok(names.includes(f), f);
   });
 
@@ -65,12 +65,17 @@ describe("wake word: the words and the files", () => {
     for (const name of Object.values(MODEL)) assert.ok(worker.includes(`"${name}"`), name);
     assert.match(bytes("kws-module.js").toString("utf8"), /export \{ createKeywordSpotter, initKWSModule \};/);
     assert.match(readFileSync(new URL("./wake.ts", import.meta.url), "utf8"), /new Worker\(`\$\{this\.base\}wake-worker\.js`, \{ type: "module" \}\)/);
+    // The app's listener is the fresh set (22 Dec 2026), not one listener left running.
+    assert.match(worker, /import \{ createFreshListeners \} from "\.\/wake-fresh\.js"/);
+    assert.match(worker, /spotter = createFreshListeners\(\(\) => createKeywordSpotter\(M, \{ model: paths, keywords \}\)\)/);
   });
 
   test("the listener makes no network requests of its own", () => {
     const glue = bytes("kws-module.js").toString("utf8");
     assert.doesNotMatch(glue, /https?:\/\//);
     assert.doesNotMatch(glue, /\bWebSocket\b|sendBeacon/);
+    // The part that keeps it fresh only passes sound between listeners on the phone.
+    assert.doesNotMatch(bytes("wake-fresh.js").toString("utf8"), /fetch\(|\bWebSocket\b|XMLHttpRequest|sendBeacon|import\(/);
   });
 });
 
@@ -127,5 +132,90 @@ describe("wake word: listening to spoken sentences with the real model", () => {
     spotter.reset();
     assert.deepEqual(spotter.processAudio(samples.slice(half), rate), []);
     spotter.processAudio(new Float32Array(rate), rate);
+  });
+});
+
+/**
+ * 22 Dec 2026: the project head reported that "Hey Kynex" was not being triggered. One cause: a listener left
+ * running (as it is in the app, for minutes at a time) misses phrases that a just-started one hears, and every test
+ * above starts it afresh. These run the way the app does: sound in the worklet's small blocks, a long quiet stretch
+ * first, and the same "keep it fresh" code the worker uses (public/wake/wake-fresh.js).
+ */
+describe("wake word: left running, as it is in the app", () => {
+  interface Fresh extends Spotter {
+    readonly count: number;
+  }
+  let make: () => Spotter;
+  let createFreshListeners: (make: () => Spotter, count?: number, seconds?: number, clock?: () => number) => Fresh;
+  let LISTENERS = 0;
+  before(async () => {
+    const kws = (await import(new URL("kws-module.js", wake).href)) as {
+      createKeywordSpotter(m: unknown, c: unknown): Spotter;
+      initKWSModule(): Promise<{ FS: { writeFile(p: string, d: Uint8Array): void } }>;
+    };
+    ({ createFreshListeners, LISTENERS } = (await import(new URL("wake-fresh.js", wake).href)) as { createFreshListeners: typeof createFreshListeners; LISTENERS: number });
+    const M = await kws.initKWSModule();
+    const paths: Record<string, string> = {};
+    for (const [role, name] of Object.entries(MODEL)) {
+      M.FS.writeFile(`/${name}`, new Uint8Array(bytes(name)));
+      paths[role] = `/${name}`;
+    }
+    make = () => kws.createKeywordSpotter(M, { model: paths, keywords: WAKE_ENTRIES });
+  });
+
+  const spoken = readdirSync(new URL("./wake-samples/", import.meta.url)).filter((f) => f.endsWith(".wav"));
+  /** `quiet` seconds of silence, then the sentence, in blocks of 2048 samples like the phone's microphone gives. */
+  function hearsAfterQuiet(listener: Spotter, file: string, quiet: number): boolean {
+    const { rate, samples } = readWav(new URL(`./wake-samples/${file}`, import.meta.url));
+    listener.reset();
+    const all = new Float32Array(quiet * rate + samples.length + rate);
+    all.set(samples, quiet * rate);
+    let heard = false;
+    for (let i = 0; i < all.length; i += 2048) if (listener.processAudio(all.slice(i, i + 2048), rate).length) heard = true;
+    return heard;
+  }
+
+  test("after a quiet stretch it still hears its name", () => {
+    // 13 seconds of quiet first: every listener in the set has been restarted at least twice by then.
+    const names = spoken.filter((f) => /^h(ey|i)-kynex/.test(f));
+    const fresh = createFreshListeners(make);
+    const missed = names.filter((file) => !hearsAfterQuiet(fresh, file, 13));
+    fresh.dispose();
+    // Measured on 22 Dec 2026: all 11 are heard (one listener left running misses 1 to 5 of them, depending on
+    // how long the quiet was). One miss is allowed so that a small change in timing does not fail the check.
+    assert.ok(missed.length <= 1, `missed ${missed.join(", ")}`);
+  });
+
+  test("left running, it still stays asleep for other words", () => {
+    const fresh = createFreshListeners(make);
+    for (const file of spoken.filter((f) => f.startsWith("other-"))) assert.equal(hearsAfterQuiet(fresh, file, 3), false, file);
+    fresh.dispose();
+  });
+
+  test("a phone that cannot keep up is given fewer listeners, never none, and gets them back", () => {
+    // A pretend clock: `cost` is how long the phone seems to take over one block (a block is 43 thousandths of a second).
+    let now = 0;
+    let cost = 100;
+    // The rule is about time only, so stand-in listeners that hear nothing are enough (and keep the check quick).
+    const standIn = (): Spotter => ({ processAudio: () => [], reset() {}, dispose() {} });
+    const set = createFreshListeners(standIn, LISTENERS, 6, () => (now += cost / 2));
+    assert.equal(set.count, LISTENERS);
+    const run = (blocks: number) => {
+      for (let i = 0; i < blocks; i++) set.processAudio(new Float32Array(2048), 48000);
+    };
+    // Steadily slower than real time: listeners go, one at a time, down to one.
+    run(1500);
+    assert.equal(set.count, 1);
+    // Easy going again for a few minutes: they come back.
+    cost = 1;
+    run(6000);
+    assert.equal(set.count, LISTENERS);
+    // One long hiccup (the phone was busy for two seconds) loses nothing.
+    cost = 2000;
+    run(1);
+    cost = 1;
+    run(300);
+    assert.equal(set.count, LISTENERS);
+    set.dispose();
   });
 });

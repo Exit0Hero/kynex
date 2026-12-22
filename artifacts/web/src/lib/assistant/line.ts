@@ -1,4 +1,5 @@
 import type { LiveServerMessage, Session } from "@google/genai";
+import { closedWhy, type ClosedWhy } from "./down.ts";
 
 /**
  * Kynex's live line to the voice service (the same service and voice, Fola, as "Talk to Kynex").
@@ -12,7 +13,7 @@ export interface LineHooks {
   onSaid(text: string): void;
   onTurnDone(): void;
   onTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
-  onClosed(expected: boolean): void;
+  onClosed(expected: boolean, why: ClosedWhy): void;
 }
 
 type Lang = "en" | "hi";
@@ -64,6 +65,15 @@ function instructions(lang: Lang, name: string): string {
   ].join("\n");
 }
 
+/** The service closed the line before the conversation could start. */
+export class LineClosed extends Error {
+  why: ClosedWhy;
+  constructor(why: ClosedWhy) {
+    super("The voice line closed.");
+    this.why = why;
+  }
+}
+
 export class AssistantLine {
   private closing = false;
   private constructor(
@@ -93,6 +103,8 @@ export class AssistantLine {
     });
 
     let line: AssistantLine | undefined;
+    // The service can close the line in the same moment it opens it (22 Dec 2026: its credit had run out).
+    let closedEarly: string | null = null;
     const session = await ai.live.connect({
       model: pass.model,
       config: {
@@ -141,10 +153,15 @@ export class AssistantLine {
         onopen: () => {},
         onmessage: (m: LiveServerMessage) => void line?.handle(m),
         onerror: () => {},
-        onclose: () => line?.ended(),
+        onclose: (e: { reason?: string } | undefined) => {
+          const reason = String(e?.reason ?? "");
+          if (line) line.ended(reason);
+          else closedEarly = reason;
+        },
       },
     });
     line = new AssistantLine(session, hooks);
+    if (closedEarly !== null) throw new LineClosed(closedWhy(closedEarly));
     return line;
   }
 
@@ -171,8 +188,8 @@ export class AssistantLine {
     }
   }
 
-  private ended(): void {
-    this.hooks.onClosed(this.closing);
+  private ended(reason: string): void {
+    this.hooks.onClosed(this.closing, closedWhy(reason));
   }
 
   sendMic(base64: string): void {

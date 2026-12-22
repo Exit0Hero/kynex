@@ -14,7 +14,7 @@ These files let the app listen for its name on the phone itself. Nothing here is
   The model "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01" (the int8 files), from
   https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models. The model page states Apache License 2.0.
   It was trained on GigaSpeech (10,000 hours); the data's own terms have not been reviewed: LEGAL TO CHECK BEFORE LAUNCH.
-- wake-worker.js: written for Kynex.
+- wake-worker.js, wake-fresh.js: written for Kynex.
 
 Download when the wake word is switched on: about 17.5 MB (the listener 12.5 MB, the model 5.2 MB), about 7 MB
 once compressed on the wire. It is fetched once and kept by the browser.

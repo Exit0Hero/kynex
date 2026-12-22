@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
+import { closedWhy, voiceBackAt, voiceBackLine, voiceDown } from "./down.ts";
 import { kinButtonKind, kinQuestion } from "./screen.ts";
 
 /**
@@ -90,23 +91,93 @@ describe("voice: what was approved stays", () => {
     assert.doesNotMatch(kynexAI, /Say Hey Kynex|Say “Hey Kynex”|wake/i);
   });
 
-  test("Hey Kynex: the quiet microphone closes before the assistant opens its own, and never asks the phone by itself", () => {
+  test("Hey Kynex: the quiet microphone closes before the assistant opens its own, and listens only on the phone", () => {
     const assistant = read("components/next/Assistant.tsx");
     // The assistant takes the microphone first.
     assert.ok(assistant.indexOf("wake.current?.mic.stop()") < assistant.indexOf("await a.startMic()"));
-    // It runs only while the assistant is off, and only once the microphone has been allowed for Kynex.
+    // It runs only while the assistant is off and the app is in front.
     assert.match(assistant, /if \(assistantBusy \|\| document\.visibilityState !== "visible"\) return w\.mic\.stop\(\)/);
-    assert.match(assistant, /void micAllowed\(\)\.then\(/);
     // Deaf while a recorded exercise line plays; off on the voice trial page.
-    assert.match(assistant, /isSpeaking\(\) \|\| videoTalking\(\) \? w\.listener\.pause\(\) : w\.listener\.resume\(\)/);
+    assert.match(assistant, /if \(isSpeaking\(\) \|\| videoTalking\(\)\) w\.listener\.pause\(\);\s+else w\.listener\.resume\(\);/);
     assert.match(assistant, /path !== "\/talk"/);
     // Hearing its name starts the same conversation the button does, and it is told how it was called.
     assert.match(assistant, /startRef\.current\(undefined, "voice"\)/);
     assert.match(assistant, /called you by saying "Hey Kynex"/);
-    // The quiet microphone sends sound only to the on-phone listener.
+    // The quiet microphone sends sound only to the on-phone listener: nothing goes to the voice service, and no
+    // voice minutes are used, until the name is heard.
     const mic = read("lib/assistant/wake-mic.ts");
     assert.match(mic, /this\.listener\.feed\(e\.data, ctx\.sampleRate\)/);
     assert.doesNotMatch(mic, /fetch\(|WebSocket|XMLHttpRequest|sendBeacon/);
+    assert.doesNotMatch(read("lib/assistant/wake.ts"), /fetch\(|WebSocket|XMLHttpRequest|sendBeacon/);
+  });
+
+  test("Hey Kynex is switched on for everyone who has said yes to the microphone, and comes back by itself (22 Dec)", () => {
+    // Project head, 22 Dec 2026: "Hey Kynex trigger needs to be activated even in the test application for everyone
+    // who is using the app." It used to wait for a microphone answer that an iPhone forgets on every opening.
+    const assistant = read("components/next/Assistant.tsx");
+    const rule = assistant.slice(assistant.indexOf("const sync = () => {"), assistant.indexOf("w.mic.onLost = sync"));
+    // The phone is asked by itself only for someone who has already said yes to the microphone for Kynex, and only
+    // after a touch; someone who has not said yes is never asked by this.
+    assert.match(rule, /const saidYes = stateOf\("microphone"\) === "on"/);
+    assert.match(rule, /if \(!\(micUsed \|\| phone === "granted" \|\| \(saidYes && soundAllowed\(\)\)\)\) return;/);
+    // A no is told once, plainly (the approved "I cannot hear you" bubble), saved, and not asked again by itself.
+    assert.match(assistant, /micRefused = true;\s+savePermission\("microphone", "off"\);\s+setState\(\(s\) => \(s === "off" \? "nomic" : s\)\)/);
+    assert.match(rule, /if \(w\.mic\.running \|\| micRefused\) return;/);
+    // Using the Kynex button counts as saying yes.
+    assert.match(assistant, /if \(!typedTest\) savePermission\("microphone", "on"\)/);
+    // It comes back by itself: checked every few seconds, on coming back to the app, and when the phone takes the
+    // microphone away; the listener restarts itself if it breaks.
+    assert.match(assistant, /if \(\+\+ticks % 15 === 0\) sync\(\)/);
+    assert.match(assistant, /document\.addEventListener\("visibilitychange", sync\)/);
+    for (const event of ["pageshow", "focus"]) assert.ok(assistant.includes(`"${event}"`), event);
+    assert.match(assistant, /w\.mic\.onLost = sync/);
+    const mic = read("lib/assistant/wake-mic.ts");
+    assert.match(mic, /addEventListener\("ended"/);
+    assert.match(mic, /get stalled\(\): boolean/);
+    // The microphone is opened before the sound engine, so it can restart without a touch.
+    assert.ok(mic.indexOf("getUserMedia({") < mic.indexOf("new AudioContext()"));
+    assert.match(read("lib/assistant/wake.ts"), /this\.retry = setTimeout\(\(\) => this\.start\(\), wait\)/);
+    // Only the Account switch ever saves "off" for Hey Kynex, so nobody is off without having chosen it.
+    const writers = ["components/next/Assistant.tsx", "components/next/KynexAI.tsx", "lib/assistant/wake.ts", "lib/assistant/wake-mic.ts"];
+    for (const file of writers) assert.doesNotMatch(read(file), /setWake\(/, file);
+  });
+
+  test("when the voice service is not there the patient is told plainly, and can carry on by touch (22 Dec)", () => {
+    const assistant = read("components/next/Assistant.tsx");
+    // No answer after connecting, or no connection at all: said plainly, never left on "Listening" or "One moment".
+    assert.match(assistant, /const NO_REPLY_MS = 8_000;/);
+    assert.match(assistant, /timers\.current\.silent = setTimeout\(/);
+    assert.match(assistant, /Promise\.race\(\[opening, wait\(CONNECT_MS\)/);
+    assert.equal(voiceDown("no-answer", true), "Kynex is not answering right now. Everything still works by touch.");
+    assert.equal(voiceDown("no-funds", true), "Kynex's voice is not available right now. Please tell the Kynex team. Everything still works by touch.");
+    for (const why of ["no-answer", "no-funds"] as const) assert.match(voiceDown(why, false), /सब कुछ टच से चलता है।$/);
+    assert.match(assistant, /setError\(voiceDown\("no-answer", lang === "en"\)\)/);
+    assert.match(assistant, /setError\(voiceDown\(why, lang === "en"\)\)/);
+    // The service closing the line because its credit has run out is told apart from an ordinary drop.
+    assert.equal(closedWhy("Your prepayment credits are depleted. Please go to AI Studio"), "no-funds");
+    assert.equal(closedWhy("You exceeded your current quota"), "no-funds");
+    assert.equal(closedWhy(""), "other");
+    assert.equal(closedWhy("Deadline expired before operation could complete."), "other");
+    // The buttons under every such message: try again, or use touch.
+    const box = read("components/next/KynexAI.tsx");
+    for (const label of ["Try again", "Use touch for now", "How to turn it on"]) assert.ok(box.includes(`"${label}"`), label);
+  });
+
+  test("the daily limit message says when voice is back", () => {
+    assert.match(read("components/next/Assistant.tsx"), /Voice has reached today's testing limit\. \$\{back\} Everything still works by touch\./);
+    // Midnight world time is 5:30 in the morning in India: 2 pm in India on 22 Dec is 08:30 world time.
+    const afternoon = new Date("2026-12-22T08:30:00Z");
+    const at = voiceBackAt(afternoon);
+    const back = new Date("2026-12-23T00:00:00Z");
+    assert.deepEqual(at, { hour: back.getHours(), minute: back.getMinutes(), tomorrow: back.getDate() !== afternoon.getDate() });
+    assert.match(voiceBackLine("en", afternoon), /^It will be back (tomorrow )?at \d{1,2}:\d\d (am|pm)\.$/);
+    assert.match(voiceBackLine("hi", afternoon), /^आवाज़ (कल )?(सुबह|दोपहर|शाम|रात) \d{1,2}:\d\d बजे वापस आएगी।$/);
+    // On a phone set to Indian time the words are exactly these.
+    if (new Date("2026-12-22T00:00:00Z").getHours() === 5 && new Date("2026-12-22T00:00:00Z").getMinutes() === 30) {
+      assert.equal(voiceBackLine("en", afternoon), "It will be back tomorrow at 5:30 am.");
+      assert.equal(voiceBackLine("hi", afternoon), "आवाज़ कल सुबह 5:30 बजे वापस आएगी।");
+      assert.equal(voiceBackLine("en", new Date("2026-12-22T20:00:00Z")), "It will be back at 5:30 am.");
+    }
   });
 
   test("the microphone goes through the echo guard", () => {

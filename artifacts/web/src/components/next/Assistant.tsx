@@ -1,10 +1,12 @@
 import { reportSymptom, type Me } from "@kynex/api-client-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { AssistantLine } from "../../lib/assistant/line.ts";
+import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
+import { voiceBackLine, voiceDown } from "../../lib/assistant/down.ts";
 import { WakeListener } from "../../lib/assistant/wake.ts";
 import { WakeMic } from "../../lib/assistant/wake-mic.ts";
 import { WAKE_EVENT, wakeOn } from "../../lib/prefs.ts";
+import { savePermission, stateOf } from "../../lib/permissions.ts";
 import { exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
@@ -109,17 +111,29 @@ const PAGES: Record<string, string> = {
 /** If nobody answers the greeting, the microphone goes off again and the button goes still. */
 const NO_ANSWER_MS = 20_000;
 
-/** The microphone can be turned on without the phone asking again. */
-async function micAllowed(): Promise<boolean> {
-  if (micUsed) return true;
-  try {
-    return (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "granted";
-  } catch {
-    return false;
+/** If the voice service has not connected in this long, or has not answered in this long once connected, say so. */
+const CONNECT_MS = 12_000;
+const NO_REPLY_MS = 8_000;
+
+/**
+ * What the phone says about the microphone for Kynex. Asked once; the answer keeps itself up to date.
+ * "unknown": this phone cannot say (an older iPhone), which is treated like "not asked yet".
+ */
+let micStatus: PermissionStatus | null | undefined;
+async function micPermission(): Promise<"granted" | "denied" | "prompt" | "unknown"> {
+  if (micStatus === undefined) {
+    try {
+      micStatus = await navigator.permissions.query({ name: "microphone" as PermissionName });
+    } catch {
+      micStatus = null;
+    }
   }
+  return micStatus?.state ?? "unknown";
 }
-/** The patient has already used the microphone since this page was opened. */
+/** The microphone has already been opened for Kynex since this page was opened. */
 let micUsed = false;
+/** The person or the phone refused the quiet "Hey Kynex" microphone in this visit: it is not asked for again by itself. */
+let micRefused = false;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isOffline = (): boolean => !navigator.onLine;
@@ -141,7 +155,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   const audio = useRef<TalkAudio | null>(null);
   const pending = useRef<null | (() => Promise<string>)>(null);
   const turn = useRef({ heard: "", said: "", fresh: true });
-  const timers = useRef<{ wait?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval>; quiet?: ReturnType<typeof setTimeout> }>({});
+  const timers = useRef<{ wait?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval>; quiet?: ReturnType<typeof setTimeout>; silent?: ReturnType<typeof setTimeout> }>({});
   /** What it said last, to recognise its own echo. */
   const lastSaid = useRef("");
   const openedAt = useRef(0);
@@ -154,6 +168,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     clearTimeout(timers.current.wait);
     clearInterval(timers.current.tick);
     clearTimeout(timers.current.quiet);
+    clearTimeout(timers.current.silent);
     line.current?.close();
     line.current = null;
     audio.current?.stop();
@@ -301,7 +316,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       // The quiet "Hey Kynex" microphone gives way first, so the two never share the phone's microphone.
       wake.current?.mic.stop();
       if (usedMs() > DAILY_MINUTES * 60_000) {
-        setError(lang === "en" ? "Voice has reached today's testing limit. Everything still works by touch." : "आज की आवाज़ की लिमिट पूरी हो गई। सब कुछ टच से चलता है।");
+        // Says when voice is back, not only that it has stopped.
+        const back = voiceBackLine(lang);
+        setError(lang === "en" ? `Voice has reached today's testing limit. ${back} Everything still works by touch.` : `आज की आवाज़ की लिमिट पूरी हो गई। ${back} सब कुछ टच से चलता है।`);
         return setState("error");
       }
       setState("connecting");
@@ -318,14 +335,21 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           return setState("nomic");
         }
         micUsed = true;
+        micRefused = false;
+        // The person has now said yes to the microphone for Kynex on this phone: "Hey Kynex" may open it from now on.
+        if (!typedTest) savePermission("microphone", "on");
         a.onSpeaking = (speaking) => setState((s) => (s === "off" ? s : speaking ? "speaking" : "listening"));
-        const opened = await AssistantLine.open(lang, name, {
+        // Anything at all from the service shows the line is alive.
+        const alive = () => clearTimeout(timers.current.silent);
+        const opening = AssistantLine.open(lang, name, {
           onAudio: (b) => {
+            alive();
             // Kynex never talks over a recorded exercise line.
             if (!isSpeaking() && !videoTalking()) a.play(b);
           },
           onInterrupted: () => a.hush(),
           onHeard: (text) => {
+            alive();
             if (turn.current.fresh) turn.current = { heard: "", said: "", fresh: false };
             turn.current.heard += text;
             if (isEcho(turn.current.heard, lastSaid.current)) return;
@@ -337,6 +361,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             timers.current.wait = setTimeout(() => setState((s) => (s === "listening" ? "waiting" : s)), 900);
           },
           onSaid: (text) => {
+            alive();
             clearTimeout(timers.current.wait);
             turn.current.said += text;
             lastSaid.current = turn.current.said;
@@ -350,15 +375,24 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             setReading(false);
             setState((s) => (s === "waiting" ? "listening" : s));
           },
-          onTool: (n, args) => toolRef.current(n, args),
-          onClosed: (expected) => {
+          onTool: (n, args) => (alive(), toolRef.current(n, args)),
+          onClosed: (expected, why) => {
             if (expected) return;
             const offline = isOffline();
             stop();
-            if (!offline) setError(lang === "en" ? "The voice line closed. Tap to start it again." : "आवाज़ बंद हो गई। फिर शुरू करने के लिए टैप करें।");
+            if (!offline) setError(voiceDown(why, lang === "en"));
             setState(offline ? "offline" : "error");
           },
         });
+        // A connection that never completes must not leave the bubble on "One moment…" for ever.
+        const opened = await Promise.race([opening, wait(CONNECT_MS).then(() => null)]);
+        if (!opened) {
+          void opening.then(
+            (late) => late.close(),
+            () => {},
+          );
+          throw new Error(voiceDown("no-answer", lang === "en"));
+        }
         if (audio.current !== a) {
           opened.close();
           return;
@@ -381,10 +415,17 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
               ? `[screen] ${here}. Ask the question on the screen aloud in a short, natural way and wait. What the patient says next is their answer to it.`
               : `[screen] ${here}. The patient has just ${how === "voice" ? 'called you by saying "Hey Kynex"' : "tapped your button"}. Say only a few words to show you are listening.`),
         );
+        // Connected, but if nothing comes back the patient is told so plainly (it used to sit on "Listening").
+        timers.current.silent = setTimeout(() => {
+          if (line.current !== opened) return;
+          stop();
+          setError(voiceDown("no-answer", lang === "en"));
+          setState("error");
+        }, NO_REPLY_MS);
       } catch (e) {
         a.stop();
         audio.current = null;
-        setError((e as Error).message);
+        setError(e instanceof LineClosed ? voiceDown(e.why, lang === "en") : (e as Error).message);
         setState(isOffline() ? "offline" : "error");
       }
     },
@@ -393,7 +434,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
 
   const greet = useCallback(
     async (words: string): Promise<boolean> => {
-      if (!available || line.current || audio.current || !soundAllowed() || isOffline() || !(await micAllowed())) return false;
+      if (!available || line.current || audio.current || !soundAllowed() || isOffline() || !(micUsed || (await micPermission()) === "granted")) return false;
       await start(`[screen] The app has just opened. Say warmly, in one short sentence: "${words}" Then wait for the answer.`);
       if (!line.current) return false;
       timers.current.quiet = setTimeout(stop, NO_ANSWER_MS);
@@ -430,29 +471,77 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       if (wake.current?.listener === listener) wake.current = null;
     };
   }, [wakeAllowed]);
+  // The quiet microphone (22 Dec 2026, project head: "Hey Kynex" was not being triggered; it must be on for
+  // everyone using the test app). It used to open only if the phone said the microphone was already allowed, and
+  // an iPhone forgets that every time the app is opened, so there it never listened. Now:
+  //  - the phone already allows it: it opens quietly;
+  //  - the phone has to ask (an iPhone, each time the app is opened): the phone's own question comes on the first
+  //    touch, but only for someone who has already said yes to the microphone for Kynex on this phone (the
+  //    microphone pop-up, or the Kynex button). Nobody who has not said yes is asked by this;
+  //  - the phone or the person says no: they are told once, plainly, with how to turn it on, and not asked again.
+  // It comes back by itself after a call ends, a video, a page change and coming back to the app.
   useEffect(() => {
     const w = wake.current;
     if (!wakeAllowed || !w) return;
     let alive = true;
+    let restartedAt = 0;
+    const refused = () => {
+      micRefused = true;
+      savePermission("microphone", "off");
+      setState((s) => (s === "off" ? "nomic" : s));
+    };
     const sync = () => {
       if (assistantBusy || document.visibilityState !== "visible") return w.mic.stop();
-      if (w.mic.running) return;
-      // Never asks the phone for the microphone by itself: only once the patient has allowed it for Kynex.
-      void micAllowed().then((ok) => {
-        if (alive && ok && document.visibilityState === "visible") void w.mic.start();
+      if (w.mic.stalled) {
+        // The phone has quietly cut the microphone (a call, another app). Start it afresh, but not in a tight loop.
+        if (performance.now() - restartedAt < 20_000) return;
+        restartedAt = performance.now();
+        w.mic.stop();
+      }
+      if (w.mic.running || micRefused) return;
+      void micPermission().then((phone) => {
+        if (!alive || w.mic.running || micRefused || document.visibilityState !== "visible") return;
+        const saidYes = stateOf("microphone") === "on";
+        if (phone === "denied") {
+          // Said yes to Kynex, but the phone has the microphone blocked: say so once.
+          if (saidYes) refused();
+          return;
+        }
+        // Asks the phone by itself only for someone who has already said yes to the microphone for Kynex.
+        if (!(micUsed || phone === "granted" || (saidYes && soundAllowed()))) return;
+        void w.mic.start().then((result) => {
+          if (result === "on") micUsed = true;
+          else if (result === "refused" && alive) refused();
+        });
       });
     };
+    w.mic.onLost = sync;
     sync();
-    // While a recorded exercise line plays, it stays deaf so it can't wake from the speaker.
-    const tick = setInterval(() => (isSpeaking() || videoTalking() ? w.listener.pause() : w.listener.resume()), 200);
+    let ticks = 0;
+    const tick = setInterval(() => {
+      // While a recorded exercise line plays, it stays deaf so it can't wake from the speaker.
+      if (isSpeaking() || videoTalking()) w.listener.pause();
+      else w.listener.resume();
+      // Every few seconds: if it should be listening and is not, start it again.
+      if (++ticks % 15 === 0) sync();
+    }, 200);
+    const back = ["pageshow", "focus", "online"];
     document.addEventListener("visibilitychange", sync);
+    for (const e of back) window.addEventListener(e, sync);
+    // The first touch after the app opens is the moment it may start (a phone lets a page use sound only then).
+    const touched = () => {
+      allowSound();
+      sync();
+    };
     const touches = ["pointerup", "touchend", "keydown"];
-    for (const e of touches) window.addEventListener(e, sync);
+    for (const e of touches) window.addEventListener(e, touched);
     return () => {
       alive = false;
       clearInterval(tick);
       document.removeEventListener("visibilitychange", sync);
-      for (const e of touches) window.removeEventListener(e, sync);
+      for (const e of back) window.removeEventListener(e, sync);
+      for (const e of touches) window.removeEventListener(e, touched);
+      w.mic.onLost = () => {};
       w.mic.stop();
     };
   }, [wakeAllowed, assistantBusy]);
