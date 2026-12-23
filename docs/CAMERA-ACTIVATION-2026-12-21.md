@@ -203,3 +203,30 @@ An automatic camera restart now requests the same fresh readiness as subject rea
 The existing tracker handles interrupted cycles and neutral calibration; no algorithm, model, thresholds, UI, or account
 eligibility changed. Eight simulated tests cover short restarts, ambiguous acquisitions, holds, and both neck framings.
 Physical reconnect validation remains outstanding. See `camera-evidence/2026-12-23_stream-readiness-criteria.md`.
+
+### 23 Dec session reliability (Claude, 4b913ae, 4daf563)
+- Camera failure mid-exercise, "Count by tapping instead": the camera part (counted reps with measurements, holds,
+  video segments, motion track) is finished and handed to tapping, which resumes at the same set and count. One saved
+  result; tapped reps only in the totals and in `capture.manualReps` / `manualHolds` (additive optional fields), so
+  manual and camera-measured work stay distinguishable. The test-account capture line shows the tapped count.
+- Reload mid-exercise: after each accepted rep, hold or tap, the result so far replaces the same-tab checkpoint
+  (stopped, no video, no track); the existing recovery offers it on reload. Experimental tracker gains read-only `peek()`.
+- Evidence: UNIT (6 tests) plus full check. INTEGRATION (headless Chrome, CPU, local server at 4daf563, fake camera fed
+  from a Drive squat recording, test accounts): camera counted 4, failure forced (getUserMedia rejected, tracks ended),
+  automatic reconnect failed, tapping resumed at 4/10, 3 taps; saved repsFull 7, reps 4 (camera, with measurements),
+  manualReps 3, cameraFallback kept; report shows "Tapped after camera failed: 3 reps". Reload mid-exercise (camera only
+  and after fallback) recovered 2/10 and 4/10 on the feeling step; a replayed save returned the same id, one exercise.
+  The PDF said "Complete reps: 7" with 4 rows and no mention of tapping; it now adds a note naming the tapped reps and
+  the camera error (unit test). Pre-existing, not changed: a fault seen during the attempt in progress when the camera
+  stops is tallied though that attempt is not a rep (tracker counts faults when they occur).
+  Not tested: phones, failure during rest or a later set, holds, alternating exercises, a reconnect that succeeds.
+- Neck side bend: the earlier "pose model under-reads large tilts" finding is withdrawn (3 frames re-checked; owner's
+  tilts are about 30-35°, at the draft 35° target). Range level stays a clinician setting.
+
+| Item | PS | TI | Evidence |
+|---|---|---|---|
+| Head-and-shoulders framing, neck rotation and side bend | test accounts only | test accounts only | RECORDED VIDEO (owner, development); physical pending |
+| Neck false-rep checks (picture corroboration, head level) | every account | every account | RECORDED VIDEO; 74 non-neck clips identical |
+| Camera-to-tapping carry-over (incl. PDF note) | every account | n/a (practice unsaved) | UNIT, INTEGRATION; PHYSICAL pending |
+| Unfinished-exercise checkpoint | every account | n/a | UNIT, INTEGRATION; PHYSICAL pending |
+| 11 inactive exercises | off | off | no recordings |

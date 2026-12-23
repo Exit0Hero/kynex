@@ -18,7 +18,7 @@ export interface PdfExercise {
   } | null; full: boolean; progress: number; heldMs: number })[];
   holds: readonly (PdfEvent & { completed: boolean; seconds: number })[];
   faults: readonly { id: string; message: { en: string }; count: number }[];
-  capture?: { trackingLosses: number | null; lostSeconds: number | null; uncertainAttempts?: number } | null;
+  capture?: { trackingLosses: number | null; lostSeconds: number | null; uncertainAttempts?: number; cameraFallback?: string | null; manualReps?: number; manualHolds?: number } | null;
 }
 export interface PdfSession {
   id: string; day: string; startedAt: string; endedAt: string | null; status: string;
@@ -111,6 +111,8 @@ export function reportLines(r: PdfSession, timeline?:SessionTimeline|null): Line
     if(e.mode==='camera'){
       add(`Camera best value: ${number(e.best,e.target.unit?' '+e.target.unit:'')} | Visible frames (exercise total): ${number(e.visibleRatio===null?null:e.visibleRatio*100,'%')}`);
       add(`Pose loss while counting (episodes): ${number(e.capture?.trackingLosses)} | Pose loss time: ${number(e.capture?.lostSeconds,' s')} | Unconfirmed attempts: ${number(e.capture?.uncertainAttempts)}`);
+      // Camera failed mid-exercise (criteria 2026-12-23 manual fallback): tapped work is in the totals, never in the rep rows.
+      if(e.capture?.manualReps||e.capture?.manualHolds) add(`Camera failed during this exercise${e.capture.cameraFallback?` (${e.capture.cameraFallback})`:''}. Counted by tapping afterwards, not measured by the camera: ${e.capture.manualReps??0} reps, ${e.capture.manualHolds??0} holds. The rows below are the camera-measured reps only.`,'note');
       add("Tracking unavailable also includes positioning, tilt and camera movement. A missing flag does not verify form. Target % measures movement progress, not accuracy.","note");
       e.reps.forEach((rep,j)=>{
         const a=rep.analysis, ph=a?.phases;
