@@ -155,22 +155,25 @@ export function kinNumberSheetOpen(): boolean {
  * (23 Dec 2026: a spoken "no" with no No button on the screen pressed "Report extreme pain: alert your physio now",
  * because "now" contains the letters "no". A piece of a word is never a match.)
  */
-export function matchLabel(labels: string[], wanted: string): number {
+export function matchLabel(labels: string[], wanted: string, exactOnly = false): number {
   const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
   const want = plain(wanted);
   if (!want) return -1;
   const all = labels.map(plain);
   const exact = all.indexOf(want);
-  if (exact >= 0) return exact;
+  if (exact >= 0 || exactOnly) return exact;
   const starts = all.findIndex((l) => `${l} `.startsWith(`${want} `));
   return starts >= 0 ? starts : all.findIndex((l) => ` ${l} `.includes(` ${want} `));
 }
 
-/** Presses the button or link whose words match best (see matchLabel). */
-export function tap(label: string): TapResult {
+/**
+ * Presses the button or link whose words match best (see matchLabel). `exactOnly`: only a button with exactly
+ * these words (the sign-up safety check, where a "yes" must never land on a nearby button).
+ */
+export function tap(label: string, exactOnly = false): TapResult {
   if (!words(label)) return { done: false, error: "No button named." };
   const all = pressables().map((el) => ({ el, label: labelOf(el) }));
-  const found = all[matchLabel(all.map((x) => x.label), label)];
+  const found = all[matchLabel(all.map((x) => x.label), label, exactOnly)];
   if (!found) return { done: false, error: "There is no button with those words on this screen. Call look to see what is there." };
   if (TOUCH_ONLY.test(found.label)) return { done: false, error: "This one is done by touch only. Ask the patient to press it." };
   const press = () => {

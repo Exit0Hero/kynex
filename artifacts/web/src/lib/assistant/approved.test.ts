@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { closedWhy, voiceBackAt, voiceBackLine, voiceDown } from "./down.ts";
 import { kinButtonKind, kinQuestion, matchLabel } from "./screen.ts";
-import { SIGNUP_MAX, SIGNUP_NOT_SAVED, SIGNUP_TALK, SIGNUP_WAIT_MS, signupNow, signupOpening, signupSaid } from "./signup.ts";
+import { SAFETY_BY_HAND, SAFETY_PRESSED, SAFETY_WAIT, SIGNUP_MAX, SIGNUP_NOT_SAVED, SIGNUP_TALK, SIGNUP_WAIT_MS, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "./signup.ts";
 import type { SignupHeard, SignupVoice } from "../signup/voice.ts";
 
 /**
@@ -298,6 +298,34 @@ describe("voice: what was approved stays", () => {
     assert.match(signupOpening({ ...now, question: null }), /Nothing is being asked just now/);
   });
 
+  test("sign-up safety check: one spoken answer presses one line, and only a button with exactly those words (23 Dec)", () => {
+    // Found on the real page, 23 Dec 2026: the patient said "Yes, in my left leg" to the first line, and Kynex
+    // pressed Yes twice, so the next line ("In my arm or hand") was saved as yes without being answered.
+    const assistant = read("components/next/Assistant.tsx");
+    const press = assistant.slice(assistant.indexOf('case "tap": {'), assistant.indexOf('case "set_slider"'));
+    // Refused before anything is pressed, while the patient has not spoken since the last press.
+    assert.ok(press.indexOf('safetyTapRefusal(String(args.label ?? ""), safetyPressed.current !== "no")') < press.indexOf("tap(String(args.label"));
+    assert.match(press, /const r = tap\(String\(args\.label \?\? ""\), safety\);/);
+    assert.match(press, /if \(safety\) \{\s+safetyPressed\.current = "pressed";\s+return \{ done: true, pressed: r\.pressed, note: SAFETY_PRESSED \};/);
+    // Open again only after Kynex has spoken (the next line) AND the patient has then spoken.
+    assert.match(assistant, /if \(safetyPressed\.current === "pressed"\) safetyPressed\.current = "asked";/);
+    assert.match(assistant, /if \(isEcho\(turn\.current\.heard, lastSaid\.current\)\) return;\s+\/\/[^\n]*\n\s+if \(safetyPressed\.current === "asked"\) safetyPressed\.current = "no";/);
+    assert.equal(safetyTapRefusal("Yes", false), null);
+    assert.equal(safetyTapRefusal("No", true), SAFETY_WAIT);
+    assert.equal(safetyTapRefusal("Yes", true), SAFETY_WAIT);
+    // "None of these" answers several lines at once: left to the patient's own hand.
+    for (const label of ["None of these", "None of the others", "इनमें से कुछ नहीं", "बाकी में से कुछ नहीं"]) assert.equal(safetyTapRefusal(label, false), SAFETY_BY_HAND, label);
+    assert.match(SAFETY_PRESSED, /The next line is new and NOT answered/);
+    // Exactly those words: with no Yes button for the line being asked, "yes" must not land on a line already
+    // answered (its button reads "In my leg or foot: Yes. Change" and pressing it changes that answer).
+    const answered = ["Back", "In my leg or foot: Yes. Change", "In my arm or hand: No. Change", "None of the others", "Continue"];
+    assert.equal(matchLabel(answered, "Yes", true), -1);
+    assert.equal(matchLabel(answered, "no", true), -1);
+    assert.equal(matchLabel([...answered, "Yes", "No"], "yes", true), answered.length);
+    assert.equal(matchLabel(["हाँ", "नहीं"], "नहीं", true), 1);
+    assert.ok(SIGNUP_TALK.join("\n").includes("One press answers one line only"));
+  });
+
   test("a spoken word presses a button only when it matches whole words on it (23 Dec)", () => {
     // Found while testing the sign-up safety check: "no", with no No button on the screen, pressed
     // "Report extreme pain: alert your physio now", because "now" contains the letters "no".
@@ -315,7 +343,7 @@ describe("voice: what was approved stays", () => {
     assert.equal(matchLabel(["हाँ", "नहीं", "आगे बढ़ें"], "नहीं"), 1);
     assert.equal(matchLabel(["आज का सेशन शुरू करें"], "सेशन"), 0);
     assert.equal(matchLabel(home, "  "), -1);
-    assert.match(read("lib/assistant/screen.ts"), /const found = all\[matchLabel\(all\.map\(\(x\) => x\.label\), label\)\];/);
+    assert.match(read("lib/assistant/screen.ts"), /const found = all\[matchLabel\(all\.map\(\(x\) => x\.label\), label, exactOnly\)\];/);
   });
 
   test("the microphone goes through the echo guard", () => {

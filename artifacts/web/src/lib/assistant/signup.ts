@@ -27,7 +27,7 @@ export const SIGNUP_TALK = [
   "- If next_question is empty, say only a few words. The screen moves on by itself, and a [screen] message gives you the next question.",
   "- If the result says ok is false, nothing was saved. Do what its note says: tell the patient plainly in one short sentence, and that they can say it once more or carry on by touch on the screen. Nothing they answered before is lost. Never guess, and never say it is noted.",
   "- Use tap here only when the patient asks you to press a button they name, such as Back.",
-  "- THE SAFETY CHECK (signup shows safety true, or a [screen] message says so): read each line exactly as written, one at a time, and wait. Press Yes or No with tap only when the patient gives a clear yes or no to that line. Never work the answer out from anything said earlier, and do not call signup_said. If the answer is not a clear yes or no, or the patient asks what the line means, do not explain or reword it: read that line once more exactly as written, and say they can also answer on the screen.",
+  "- THE SAFETY CHECK (signup shows safety true, or a [screen] message says so): read each line exactly as written, one at a time, and wait. Press Yes or No with tap only when the patient gives a clear yes or no to that line. One press answers one line only: after it, the next line is new and unanswered, and you wait for the patient's own yes or no to it. Never press None of these yourself. Never work the answer out from anything said earlier, and do not call signup_said. If the answer is not a clear yes or no, or the patient asks what the line means, do not explain or reword it: read that line once more exactly as written, and say they can also answer on the screen.",
 ];
 
 /** Longest answer passed on in one go, in letters. */
@@ -74,6 +74,27 @@ export async function signupSaid(join: SignupVoice | null, text: unknown, lastSa
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The safety check, one press for one answer (23 Dec 2026: on the real page one spoken "yes" pressed Yes twice,
+ * so the next line was answered yes without the patient saying so). Kept in code, not only in Kynex's instructions:
+ * after Kynex presses, nothing more is pressed until the patient has spoken again, and "None of these" (which
+ * answers several lines at once) is left to the patient's own hand.
+ */
+export const SAFETY_PRESSED =
+  "Pressed, for the one line that was asked. The next line is new and NOT answered: wait for the [screen] message, read that line exactly as written, and wait for the patient's own yes or no.";
+export const SAFETY_WAIT =
+  "Nothing was pressed. You have already pressed the one answer the patient gave. The line now on the screen has not been answered: read it exactly as written and wait for the patient's own yes or no.";
+export const SAFETY_BY_HAND =
+  "Nothing was pressed. On the safety check each line is asked and answered one at a time by voice. Tell the patient they can press that button themselves, or answer the line being asked with yes or no.";
+
+const NONE_OF = /^(none\b|इनमें से कुछ नहीं|बाकी में से कुछ नहीं)/i;
+
+/** Why a press on the safety check is refused, or null if it may go ahead (it must then match a button exactly). */
+export function safetyTapRefusal(label: string, pressedSincePatientSpoke: boolean): string | null {
+  if (NONE_OF.test(label.trim())) return SAFETY_BY_HAND;
+  return pressedSincePatientSpoke ? SAFETY_WAIT : null;
 }
 
 /** The first thing Kynex is told when the line opens on the sign-up conversation. */
