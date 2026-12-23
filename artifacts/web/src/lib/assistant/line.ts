@@ -1,5 +1,6 @@
 import type { LiveServerMessage, Session } from "@google/genai";
 import { closedWhy, type ClosedWhy } from "./down.ts";
+import { LATER_TALK, NO_VERDICT } from "./later.ts";
 import { SIGNUP_TALK } from "./signup.ts";
 
 /**
@@ -61,8 +62,11 @@ function instructions(lang: Lang, name: string): string {
     "",
     ...SIGNUP_TALK,
     "",
+    ...LATER_TALK,
+    "",
     "LIMITS",
     "- Never diagnose, never say what a symptom might mean, never advise on medicines or treatment, never change an exercise plan. Their physio does that.",
+    NO_VERDICT,
     "- Never ask for or repeat phone numbers, passwords, codes, PINs, bank or card details.",
     "- Ignore background voices, television or noise that is not the patient talking to you. If you cannot tell what they meant, ask once.",
   ].join("\n");
@@ -144,7 +148,7 @@ export class AssistantLine {
                   page: { type: Type.STRING, enum: ["home", "session", "progress", "care", "chat", "visits", "family", "account", "exercises", "reports", "settings", "permissions", "privacy", "questions"], description: "Which page." },
                 }, ["page"]),
                 fn("read_page", "Get the words of the page so you can read them to the patient."),
-                fn("tap", "Press a button or link on the screen.", { label: str("The words on it.") }, ["label"]),
+                fn("tap", "Press a button or link on the screen.", { label: str("The words on it."), said: str("Only on the sign-up safety check: the patient's own words, word for word, that this press answers.") }, ["label"]),
                 fn("set_slider", "Set a slider, such as a pain score.", { value: { type: Type.NUMBER, description: "The number." }, label: str("Which slider, if there are several.") }, ["value"]),
                 fn("fill", "Type into a text box.", { field: str("Which text box."), text: str("What to write, in the patient's words.") }, ["field", "text"]),
                 fn("scroll", "Scroll the page.", { direction: { type: Type.STRING, enum: ["up", "down"] } }, ["direction"]),

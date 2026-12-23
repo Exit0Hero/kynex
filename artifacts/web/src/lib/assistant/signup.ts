@@ -13,6 +13,14 @@ import { isEcho } from "../talk/echo.ts";
  */
 
 /**
+ * The 12-question sign-up (project head, 23 Dec 2026: "Let's build it out"). The first screen asks, aloud, whether
+ * the person wants to talk or to answer on the screen; both ways ask the same 12 questions. The sign-up page says
+ * which screen is up with `kind`. A page that does not say is the conversation ("talk"), as before.
+ */
+export type SignupKind = "choice" | "talk" | "tap" | "review";
+export const kindOf = (now: SignupNow): SignupKind => (now as SignupNow & { kind?: SignupKind }).kind ?? "talk";
+
+/**
  * What Kynex is told about it (part of its instructions, see line.ts): Kynex asks one open question, the patient
  * answers in their own words, and the words are understood in ONE place, the Kynex server, the same step a typed
  * answer goes through. So here the voice only hands the words over (signup_said) and voices the reply; it does not
@@ -20,6 +28,9 @@ import { isEcho } from "../talk/echo.ts";
  */
 export const SIGNUP_TALK = [
   "THE SIGN-UP CONVERSATION (when look shows signup, or a [screen] message says the sign-up conversation is on the screen)",
+  "- signup.kind says which sign-up screen is up: choice (the first screen), talk (you ask, they answer in their own words), tap (they read and tap), review (the check at the end). If it is missing, it is talk.",
+  "- THE FIRST SCREEN (kind choice): ask the question on it aloud, as it is written, say in one short sentence that you can talk with them or they can read the questions and tap their answers, and wait. When they choose talking, press the button that begins Talk to Kynex with tap. When they choose the screen, press the button that begins Answer on the screen. Press nothing until they have chosen, do not choose for them, and do not start the questions yourself. After the press say only a few words: the screen moves on by itself, and a [screen] message gives you what comes next.",
+  "- Never ask a sign-up question of your own. Ask only the question the screen, a [screen] message or a signup_said result gives you, as it is written.",
   "- You ask one open question and the patient answers in their own words. You do not work out the answers and you do not press the answer blanks on the screen.",
   "- Each time the patient answers, call signup_said with everything they said, word for word, in the language they used. Do not summarise, translate, tidy or add to it, and do not answer for them.",
   "- Then follow the result. If not_sure is set, ask that yes or no question first, and pass the patient's answer on with signup_said. Otherwise say ONE short, warm line that shows you understood (never a list, never a diagnosis, never what a symptom might mean, and never your own grading or description of the pain: no words such as severe, bad, terrible or mild), then ask next_question once, as it is written, and wait.",
@@ -27,8 +38,16 @@ export const SIGNUP_TALK = [
   "- If next_question is empty, say only a few words. The screen moves on by itself, and a [screen] message gives you the next question.",
   "- If the result says ok is false, nothing was saved. Do what its note says: tell the patient plainly in one short sentence, and that they can say it once more or carry on by touch on the screen. Nothing they answered before is lost. Never guess, and never say it is noted.",
   "- Use tap here only when the patient asks you to press a button they name, such as Back.",
-  "- THE SAFETY CHECK (signup shows safety true, or a [screen] message says so): read each line exactly as written, one at a time, and wait. Press Yes or No with tap only when the patient gives a clear yes or no to that line. One press answers one line only: after it, the next line is new and unanswered, and you wait for the patient's own yes or no to it. Never press None of these yourself. Never work the answer out from anything said earlier, and do not call signup_said. If the answer is not a clear yes or no, or the patient asks what the line means, do not explain or reword it: read that line once more exactly as written, and say they can also answer on the screen.",
+  "- ANSWERING ON THE SCREEN (kind tap): the patient chose to read the questions and tap. Do not read the questions out and do not ask them, unless the patient asks you to read one. Never press an answer for them. If they say an answer aloud, pass it on with signup_said in the same way, then say only a few words and do not ask next_question: the question is on their screen.",
+  "- CHANGING THE WAY: at any time, if the patient asks to talk instead, or to use the screen instead, press the button with those words (Talk to Kynex instead, Answer on the screen instead). Tell them their answers are kept.",
+  "- THE CHECK AT THE END (kind review): the screen shows what was understood. Ask once whether it is right. If the patient corrects something, pass their words on with signup_said. Only on a clear yes, press the button Yes, that's right.",
+  "- THE SAFETY CHECK (signup shows safety true, or a [screen] message says so): read each line exactly as written, one at a time, and wait. Press Yes or No with tap only when the patient gives a clear yes or no to that line, and pass their exact words in said. One press answers one line only: after it, the next line is new and unanswered, and you wait for the patient's own yes or no to it. Never press None of these yourself. Never work the answer out from anything said earlier, and do not call signup_said. If the answer is not a clear yes or no, or the patient asks what the line means, do not explain or reword it: read that line once more exactly as written, and say they can also answer on the screen.",
+  "- A safety screen with tick boxes and no Yes and No buttons (the patient is answering on the screen): press nothing on it and do not read it out. If the patient speaks, tell them to tick the lines themselves, or to say talk and you will ask each one.",
 ];
+
+/** What Kynex is told after it presses the way the patient chose on the first screen. */
+export const CHOICE_PRESSED =
+  "Pressed. Say only a few words, such as all right. The screen moves on by itself and a [screen] message gives you what comes next: wait for it, and do not ask a question of your own.";
 
 /** Longest answer passed on in one go, in letters. */
 export const SIGNUP_MAX = 1200;
@@ -38,6 +57,7 @@ export const SIGNUP_WAIT_MS = 8_000;
 export const SIGNUP_NOT_SAVED =
   "Nothing was saved: the answer could not be taken in just now. Tell the patient so plainly in one short sentence, and that they can say it once more or carry on by touch on the screen. Nothing they answered before is lost. Do not say it is noted.";
 
+const NO_SCREEN: SignupNow = { moment: "", question: null, answered: [], still_to_ask: [], safety: false };
 const refused = (note: string): SignupHeard => ({ ok: false, understood: [], not_sure: null, next_question: null, note });
 
 /** What the sign-up conversation shows now. Null: it is not on the screen. */
@@ -57,6 +77,9 @@ export async function signupSaid(join: SignupVoice | null, text: unknown, lastSa
   if (!join) return refused("No sign-up conversation is on the screen.");
   if (signupNow(join)?.safety) {
     return refused("This is the safety check. Nothing was saved. Read the line on the screen exactly as written and press Yes or No with tap, only on a clear yes or no to that line.");
+  }
+  if (kindOf(signupNow(join) ?? NO_SCREEN) === "choice") {
+    return refused("This is the first screen: there is no answer to pass on yet. When the patient chooses to talk or to use the screen, press that button with tap.");
   }
   const words = String(text ?? "").trim().slice(0, SIGNUP_MAX);
   if (!words) return refused("There were no words to pass on. Wait for the patient to answer.");
@@ -83,13 +106,17 @@ export async function signupSaid(join: SignupVoice | null, text: unknown, lastSa
  * answers several lines at once) is left to the patient's own hand.
  */
 export const SAFETY_PRESSED =
-  "Pressed, for the one line that was asked. The next line is new and NOT answered: wait for the [screen] message, read that line exactly as written, and wait for the patient's own yes or no.";
+  "Pressed, for the one line that was asked. Say nothing now. The next line is new and NOT answered: wait for the [screen] message, read that line exactly as written, and wait for the patient's own yes or no.";
 export const SAFETY_WAIT =
   "Nothing was pressed. You have already pressed the one answer the patient gave. The line now on the screen has not been answered: read it exactly as written and wait for the patient's own yes or no.";
 export const SAFETY_BY_HAND =
   "Nothing was pressed. On the safety check each line is asked and answered one at a time by voice. Tell the patient they can press that button themselves, or answer the line being asked with yes or no.";
 
-const NONE_OF = /^(none\b|इनमें से कुछ नहीं|बाकी में से कुछ नहीं)/i;
+/** A tick box on a safety screen (the tap way) is never pressed by voice: a tick says yes to that line. */
+export const SAFETY_TICKS_BY_HAND =
+  "Nothing was pressed. On this safety screen the lines are ticked by hand. Tell the patient to tick the ones they have felt themselves, or to say talk and you will ask each line one at a time.";
+
+const NONE_OF = /^(none\b|इनमें से (कुछ|कोई) नहीं|बाकी में से (कुछ|कोई) नहीं)/i;
 
 /** Why a press on the safety check is refused, or null if it may go ahead (it must then match a button exactly). */
 export function safetyTapRefusal(label: string, pressedSincePatientSpoke: boolean): string | null {
@@ -97,9 +124,16 @@ export function safetyTapRefusal(label: string, pressedSincePatientSpoke: boolea
   return pressedSincePatientSpoke ? SAFETY_WAIT : null;
 }
 
-/** The first thing Kynex is told when the line opens on the sign-up conversation. */
+/** The first thing Kynex is told when the line opens on a sign-up screen. */
 export function signupOpening(now: SignupNow): string {
+  const kind = kindOf(now);
+  if (kind === "choice") {
+    return `[screen] The first sign-up screen is up. Ask this aloud, as it is written: "${now.question ?? "How would you like to answer my questions?"}" Then say in one short sentence that you can talk with them, or they can read the questions and tap their answers, and wait. When they choose, press the button that begins "Talk to Kynex" or the button that begins "Answer on the screen" with tap. Press nothing until they have chosen.`;
+  }
   if (now.safety) {
+    if (kind === "tap") {
+      return "[screen] The sign-up safety check is on the screen, and the patient is answering it by hand. Say only a few words to show you are listening. Do not read it out. Tick boxes are never pressed by voice: if the patient speaks an answer to them, tell them to tick the lines themselves, or to say talk and you will ask each line one at a time. Only if the screen shows one line with Yes and No buttons, and the patient says a clear yes or no to it, press that answer with tap, with their exact words in said.";
+    }
     return `[screen] The sign-up safety check is on the screen. ${
       now.question
         ? `Read this line aloud exactly as written, then wait for a clear yes or no: "${now.question}"`
@@ -107,6 +141,12 @@ export function signupOpening(now: SignupNow): string {
     }`;
   }
   const known = now.answered.length ? ` Already answered, never ask about these again: ${now.answered.join("; ")}.` : "";
+  if (kind === "tap") {
+    return `[screen] The patient is answering the sign-up questions on the screen by tapping (${now.moment}). Say only a few words to show you are listening. Do not read the question out and do not ask it. If they say an answer aloud, pass it on with signup_said, then say only a few words.${known}`;
+  }
+  if (kind === "review") {
+    return `[screen] The end of the sign-up questions is on the screen: what Kynex understood, for the patient to check. Ask once, in a few words, whether it is right, and wait. A correction goes to signup_said, word for word. Only on a clear yes, press "Yes, that's right" with tap.`;
+  }
   if (!now.question) return `[screen] The sign-up conversation is on the screen (${now.moment}). Nothing is being asked just now. Say only a few words to show you are listening.${known}`;
   return `[screen] The sign-up conversation is on the screen (${now.moment}). Ask this question aloud, as it is written, and wait: "${now.question}" What the patient says next is their answer: pass it on with signup_said.${known}`;
 }

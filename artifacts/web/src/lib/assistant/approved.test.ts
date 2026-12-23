@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { closedWhy, voiceBackAt, voiceBackLine, voiceDown } from "./down.ts";
 import { kinButtonKind, kinQuestion, matchLabel } from "./screen.ts";
-import { SAFETY_BY_HAND, SAFETY_PRESSED, SAFETY_WAIT, SIGNUP_MAX, SIGNUP_NOT_SAVED, SIGNUP_TALK, SIGNUP_WAIT_MS, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "./signup.ts";
-import type { SignupHeard, SignupVoice } from "../signup/voice.ts";
+import { LATER_TALK, laterNow, laterOpening, NO_VERDICT, type LaterQuestion } from "./later.ts";
+import { CHOICE_PRESSED, kindOf, SAFETY_BY_HAND, SAFETY_PRESSED, SAFETY_TICKS_BY_HAND, SAFETY_WAIT, SIGNUP_MAX, SIGNUP_NOT_SAVED, SIGNUP_TALK, SIGNUP_WAIT_MS, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "./signup.ts";
+import type { SignupHeard, SignupNow, SignupVoice } from "../signup/voice.ts";
 
 /**
  * Things the project head asked for after testing the voice on an iPhone (12 Dec 2026, D-097), checked so that a
@@ -237,7 +238,7 @@ describe("voice: what was approved stays", () => {
       "carry on by touch on the screen",
       // The safety check: as written, a clear yes or no, never worked out from earlier talk.
       "read each line exactly as written",
-      "Press Yes or No with tap only when the patient gives a clear yes or no to that line.",
+      "Press Yes or No with tap only when the patient gives a clear yes or no to that line",
       "Never work the answer out from anything said earlier, and do not call signup_said.",
       // A safety line is never put into Kynex's own words (23 Dec: asked what a line meant, it reworded it).
       "do not explain or reword it: read that line once more exactly as written",
@@ -247,7 +248,7 @@ describe("voice: what was approved stays", () => {
 
     const assistant = read("components/next/Assistant.tsx");
     assert.match(assistant, /case "signup_said":[^}]*return \{ \.\.\.\(await signupSaid\(signupVoice\.current, args\.text, lastSaid\.current\)\) \};/);
-    assert.match(assistant, /const signup = signupNow\(\);\s+return \{ \.\.\.look\(\), exercise_running: inExercise\(\), \.\.\.\(signup \? \{ signup \} : \{\}\) \};/);
+    assert.match(assistant, /const signup = signupNow\(\);[\s\S]{0,260}return \{ \.\.\.look\(\), exercise_running: inExercise\(\), \.\.\.\(signup \? \{ signup \} : \{\}\)/);
     assert.match(assistant, /\(signup\s+\? signupOpening\(signup\)/);
     // A message from the screen never opens the microphone by itself.
     assert.match(assistant, /tell: \(text\) => \{\s+line\.current\?\.say\(text\);\s+\},/);
@@ -306,8 +307,8 @@ describe("voice: what was approved stays", () => {
     const press = assistant.slice(assistant.indexOf('case "tap": {'), assistant.indexOf('case "set_slider"'));
     // Refused before anything is pressed, while the patient has not spoken since the last press.
     assert.ok(press.indexOf('safetyTapRefusal(String(args.label ?? ""), safetyPressed.current !== "no")') < press.indexOf("tap(String(args.label"));
-    assert.match(press, /const r = tap\(String\(args\.label \?\? ""\), safety\);/);
-    assert.match(press, /if \(safety\) \{\s+safetyPressed\.current = "pressed";\s+return \{ done: true, pressed: r\.pressed, note: SAFETY_PRESSED \};/);
+    assert.match(press, /const r = tap\(String\(args\.label \?\? ""\), safety, safety \? SAFETY_TICKS_BY_HAND : ""\);/);
+    assert.match(press, /if \(safety\) \{\s+safetyPressed\.current = "pressed";[\s\S]{0,260}return \{ done: true, pressed: r\.pressed, note: SAFETY_PRESSED \};/);
     // Open again only after Kynex has spoken (the next line) AND the patient has then spoken.
     assert.match(assistant, /if \(safetyPressed\.current === "pressed"\) safetyPressed\.current = "asked";/);
     assert.match(assistant, /if \(isEcho\(turn\.current\.heard, lastSaid\.current\)\) return;\s+\/\/[^\n]*\n\s+if \(safetyPressed\.current === "asked"\) safetyPressed\.current = "no";/);
@@ -315,7 +316,7 @@ describe("voice: what was approved stays", () => {
     assert.equal(safetyTapRefusal("No", true), SAFETY_WAIT);
     assert.equal(safetyTapRefusal("Yes", true), SAFETY_WAIT);
     // "None of these" answers several lines at once: left to the patient's own hand.
-    for (const label of ["None of these", "None of the others", "इनमें से कुछ नहीं", "बाकी में से कुछ नहीं"]) assert.equal(safetyTapRefusal(label, false), SAFETY_BY_HAND, label);
+    for (const label of ["None of these", "None of the others", "इनमें से कुछ नहीं", "बाकी में से कुछ नहीं", "इनमें से कोई नहीं"]) assert.equal(safetyTapRefusal(label, false), SAFETY_BY_HAND, label);
     assert.match(SAFETY_PRESSED, /The next line is new and NOT answered/);
     // Exactly those words: with no Yes button for the line being asked, "yes" must not land on a line already
     // answered (its button reads "In my leg or foot: Yes. Change" and pressing it changes that answer).
@@ -325,6 +326,117 @@ describe("voice: what was approved stays", () => {
     assert.equal(matchLabel([...answered, "Yes", "No"], "yes", true), answered.length);
     assert.equal(matchLabel(["हाँ", "नहीं"], "नहीं", true), 1);
     assert.ok(SIGNUP_TALK.join("\n").includes("One press answers one line only"));
+  });
+
+  test("12-question sign-up by voice: the first screen, both ways, the safety press check, and no verdicts (23 Dec)", async () => {
+    // Project head, 23 Dec 2026: "Let's build it out. Let's push the revised prepare questions now on this revised
+    // journey." The first screen asks aloud whether to talk or to answer on the screen; both ways ask the same 12.
+    const line = read("lib/assistant/line.ts");
+    const assistant = read("components/next/Assistant.tsx");
+    const screen = read("lib/assistant/screen.ts");
+    const talk = SIGNUP_TALK.join("\n");
+    const now = { moment: "Question 1", question: "Where does it hurt, and how bad is it there?", answered: [] as string[], still_to_ask: [] as string[], safety: false };
+
+    // (`kind` is read from the sign-up page's own answer; `at` stands in for that page.)
+    const at = (over: object) => ({ ...now, ...over }) as SignupNow;
+    // A page that does not say which screen it is, is the conversation, as before.
+    assert.equal(kindOf(now), "talk");
+
+    // The first screen: Kynex asks aloud; "talk" or "screen" presses that button; nothing is pressed before the choice.
+    const choice = at({ kind: "choice", moment: "First screen", question: "How would you like to answer my questions?" });
+    assert.equal(kindOf(choice), "choice");
+    assert.match(signupOpening(choice), /^\[screen\] The first sign-up screen is up\. Ask this aloud, as it is written: "How would you like to answer my questions\?".*press the button that begins "Talk to Kynex" or the button that begins "Answer on the screen" with tap\. Press nothing until they have chosen\.$/);
+    assert.ok(talk.includes("THE FIRST SCREEN (kind choice)"));
+    assert.ok(talk.includes("Press nothing until they have chosen, do not choose for them, and do not start the questions yourself. After the press say only a few words"));
+    const buttons = ["Back", "Talk to Kynex I ask, you answer in your own words", "Answer on the screen One question at a time. Tap your answer"];
+    assert.equal(matchLabel(buttons, "Talk to Kynex"), 1);
+    assert.equal(matchLabel(buttons, "Answer on the screen"), 2);
+    assert.equal(matchLabel(buttons, "talk"), 1);
+    assert.equal(matchLabel(buttons, "screen"), 2);
+    // After the press Kynex says a few words and waits for the page: it never makes up a question of its own
+    // (23 Dec, local test: after pressing "Talk to Kynex" it asked "what brings you to QI Spine today?").
+    assert.ok(talk.includes("Never ask a sign-up question of your own."));
+    assert.match(CHOICE_PRESSED, /Say only a few words.*do not ask a question of your own\.$/);
+    assert.match(assistant, /if \(signup && kindOf\(signup\) === "choice"\) return \{ done: true, pressed: r\.pressed, note: CHOICE_PRESSED \};/);
+    // There is no answer to pass on from the first screen.
+    const got: string[] = [];
+    const heard: SignupHeard = { ok: true, understood: [], not_sure: null, next_question: null, note: "" };
+    const join = (state: object): SignupVoice => ({ said: async (text) => (got.push(text), heard), now: () => at(state) });
+    const first = await signupSaid(join({ kind: "choice" }), "I would like to talk", "");
+    assert.equal(first.ok, false);
+    assert.match(first.note, /first screen/);
+    assert.deepEqual(got, []);
+
+    // Answering on the screen: Kynex does not read the questions out and never presses an answer. A spoken answer
+    // goes through the same one understanding step as on the talk way.
+    assert.match(signupOpening(at({ kind: "tap" })), /answering the sign-up questions on the screen by tapping.*Do not read the question out and do not ask it\. If they say an answer aloud, pass it on with signup_said/);
+    assert.ok(talk.includes("ANSWERING ON THE SCREEN (kind tap)"));
+    assert.ok(talk.includes("Never press an answer for them."));
+    assert.equal((await signupSaid(join({ kind: "tap" }), "sitting and bending", "")).ok, true);
+    assert.deepEqual(got, ["sitting and bending"]);
+    // Changing from one way to the other, at any time.
+    assert.ok(talk.includes("press the button with those words (Talk to Kynex instead, Answer on the screen instead)"));
+    // The check at the end.
+    assert.match(signupOpening(at({ kind: "review" })), /what Kynex understood.*Only on a clear yes, press "Yes, that's right" with tap\.$/);
+    assert.equal((await signupSaid(join({ kind: "review" }), "no, it is my neck, not my lower back", "")).ok, true);
+
+    // Safety (question 2's lines and question 3), on both ways: never passed on as free words.
+    for (const kind of ["talk", "tap"]) assert.equal((await signupSaid(join({ kind, safety: true }), "no", "")).ok, false, kind);
+    assert.match(signupOpening(at({ kind: "talk", safety: true, question: "Loss of balance" })), /Read this line aloud exactly as written, then wait for a clear yes or no: "Loss of balance"$/);
+    assert.match(signupOpening(at({ kind: "tap", safety: true })), /Tick boxes are never pressed by voice/);
+    // A "no" is never saved as a "yes": the press is checked in code against the patient's own words (the
+    // sentences are in yes-no.test.ts), after the one-press check and before anything is pressed.
+    const press = assistant.slice(assistant.indexOf('case "tap": {'), assistant.indexOf('case "set_slider"'));
+    assert.match(press, /const want = answerOf\(String\(args\.label \?\? ""\)\);\s+if \(want\) \{[\s\S]{0,260}const why = mayPress\(want, \[\.\.\.patientWords\(\), String\(args\.said \?\? ""\)\]\);\s+if \(why\) return \{ done: false, error: why \};/);
+    assert.ok(press.indexOf("safetyTapRefusal(") < press.indexOf("mayPress(") && press.indexOf("mayPress(") < press.indexOf("tap(String(args.label"));
+    // The words that answered one line are used up by the press, and Kynex's own voice coming back is never an answer.
+    assert.match(press, /answer\.current = \{ from: turn\.current\.fresh \? 0 : turn\.current\.heard\.length, typed: "" \};/);
+    assert.match(assistant, /return \[heard && !isEcho\(heard, lastSaid\.current\) \? heard : "", answer\.current\.typed\]\.filter\(Boolean\);/);
+    assert.match(line, /said: str\("Only on the sign-up safety check: the patient's own words, word for word, that this press answers\."\)/);
+    assert.ok(talk.includes("and pass their exact words in said"));
+    // A tick box on a safety screen says yes to a line: never pressed by voice. Only a Yes or No button is.
+    assert.match(screen, /if \(ticksByHand && isTick\(found\.el\) && !answerOf\(found\.label\)\) return \{ done: false, error: ticksByHand \};/);
+    assert.match(screen, /const isTick = \(el: HTMLElement\) => el\.hasAttribute\("aria-pressed"\) \|\| el\.hasAttribute\("aria-checked"\)/);
+    assert.match(SAFETY_TICKS_BY_HAND, /Nothing was pressed.*ticked by hand.*say talk/);
+    assert.ok(talk.includes("A safety screen with tick boxes and no Yes and No buttons"));
+
+    // Kynex never gives a verdict: the algorithm is on hold.
+    assert.match(line, /"LIMITS",\s+"- Never diagnose[^\n]+\n\s+NO_VERDICT,/);
+    for (const part of ["Never name a condition", "never give a percentage or a score of how serious something is", "never grade it (mild, moderate, severe and the like)", "never say how many weeks treatment or recovery will take, even if the patient asks", "Never work any of these out from what the patient tells you"]) assert.ok(NO_VERDICT.includes(part), part);
+  });
+
+  test("a question from Kynex on Home: asked aloud once, answered by voice, with not now (23 Dec)", () => {
+    // 12-question sign-up, drawings 23 to 26: what sign-up no longer asks is asked later, one small card on Home.
+    const card: LaterQuestion = { question: "How many days a week can you exercise?", choices: ["2 days", "3 days (recommended)", "4 days", "5 days", "Every day"], not_now: "Not now" };
+    // Only on Home, never during an exercise, and only while the card is there.
+    assert.equal(laterNow("/", false, card), card);
+    assert.equal(laterNow("/", true, card), null);
+    assert.equal(laterNow("/session", false, card), null);
+    assert.equal(laterNow("/questionnaire", false, card), null);
+    assert.equal(laterNow("/", false, null), null);
+    assert.equal(laterNow("/", false, { ...card, question: " " }), null);
+    assert.equal(laterNow("/", false, { ...card, choices: [] }), null);
+    // Asked once, as written; the choice the patient says is pressed; "not now" presses Not now.
+    assert.match(laterOpening(card), /ask it once, as it is written, and wait: "How many days a week can you exercise\?" The choices on the card: 2 days \| 3 days \(recommended\) \| 4 days \| 5 days \| Every day\. Press the one the patient says with tap\. If they say not now or later, press "Not now"\./);
+    const rules = LATER_TALK.join("\n");
+    for (const rule of ["Ask it once, as it is written, and wait.", "Never ask it a second time in the same conversation, and never during an exercise.", "Never choose for them, and never press a choice because it is marked recommended.", "press the not_now button",
+      // 23 Dec, local test: asked what it suggests, Kynex said "your physio has marked 3 days as recommended". The card does not say who.
+      "Do not say who recommends it or why, and do not add advice of your own."]) assert.ok(rules.includes(rule), rule);
+    const line = read("lib/assistant/line.ts");
+    assert.match(line, /\.\.\.LATER_TALK,/);
+    // The words on the card's buttons, as the voice presses them: whole words, and "no" never lands on "Not now".
+    const home = ["Start session", ...card.choices, card.not_now, "Talk to your physio Chat, video call or visit", "Report extreme pain Alert your physio now"];
+    assert.equal(home[matchLabel(home, "3 days")], "3 days (recommended)");
+    assert.equal(home[matchLabel(home, "4 days")], "4 days");
+    assert.equal(home[matchLabel(home, "every day")], "Every day");
+    assert.equal(home[matchLabel(home, "Not now")], "Not now");
+    assert.equal(matchLabel(home, "no"), -1);
+    // When the patient opens the line on Home with the card showing, Kynex is told to ask it; not when the line
+    // opens with a request of their own, and not on a sign-up screen.
+    const assistant = read("components/next/Assistant.tsx");
+    assert.match(assistant, /const later = first \|\| signup \? null : laterNow\(seen\.page, inExercise\(\)\);/);
+    assert.match(assistant, /Say only a few words to show you are listening\.\$\{later \? laterOpening\(later\) : ""\}`/);
+    assert.match(assistant, /later_question: \{ \.\.\.later, already_asked: askedLater\.current === later\.question \}/);
   });
 
   test("a spoken word presses a button only when it matches whole words on it (23 Dec)", () => {

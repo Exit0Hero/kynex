@@ -2,7 +2,9 @@ import { reportSymptom, type Me } from "@kynex/api-client-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
-import { SAFETY_PRESSED, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
+import { laterNow, laterOpening } from "../../lib/assistant/later.ts";
+import { CHOICE_PRESSED, kindOf, SAFETY_PRESSED, SAFETY_TICKS_BY_HAND, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
+import { answerOf, mayPress } from "../../lib/assistant/yes-no.ts";
 import { signupVoice } from "../../lib/signup/voice.ts";
 import { voiceBackLine, voiceDown } from "../../lib/assistant/down.ts";
 import { WakeListener } from "../../lib/assistant/wake.ts";
@@ -192,6 +194,14 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
    * last words of the patient's earlier answer can arrive late; they must not open the way for a second press.)
    */
   const safetyPressed = useRef<"no" | "pressed" | "asked">("no");
+  /**
+   * The patient's own words that a press on the safety check is checked against (a "no" is never saved as a "yes"):
+   * `from` is where, in the app's written record of this turn, the words after Kynex's last press begin; `typed` is
+   * an answer typed in place of speech.
+   */
+  const answer = useRef({ from: 0, typed: "" });
+  /** The Home question card Kynex has already asked aloud in this conversation (asked once, never again). */
+  const askedLater = useRef("");
   const openedAt = useRef(0);
   /** The "Hey Kynex" listener and its quiet microphone (only while the assistant is off). */
   const wake = useRef<{ listener: WakeListener; mic: WakeMic } | null>(null);
@@ -212,6 +222,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     audio.current = null;
     pending.current = null;
     safetyPressed.current = "no";
+    answer.current = { from: 0, typed: "" };
+    askedLater.current = "";
     if (openedAt.current) {
       try {
         localStorage.setItem(usedKey(), String(usedMs() + (Date.now() - openedAt.current)));
@@ -252,6 +264,12 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     }
   }, []);
 
+  /** What the patient has said since Kynex's last press on the safety check (never Kynex's own voice coming back). */
+  const patientWords = useCallback((): string[] => {
+    const heard = turn.current.fresh ? "" : turn.current.heard.slice(answer.current.from).trim();
+    return [heard && !isEcho(heard, lastSaid.current) ? heard : "", answer.current.typed].filter(Boolean);
+  }, []);
+
   const onTool = useCallback(
     async (tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
       const en = lang === "en";
@@ -260,7 +278,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           // On the sign-up conversation Kynex is also told where the conversation stands (what is being asked,
           // what is already known), so it knows to hand the patient's words over and not press answers itself.
           const signup = signupNow();
-          return { ...look(), exercise_running: inExercise(), ...(signup ? { signup } : {}) };
+          // A question from Kynex on a Home card (asked after sign-up, one at a time): only on Home, never in an exercise.
+          const later = signup ? null : laterNow(location.pathname, inExercise());
+          return { ...look(), exercise_running: inExercise(), ...(signup ? { signup } : {}), ...(later ? { later_question: { ...later, already_asked: askedLater.current === later.question } } : {}) };
         }
         case "signup_said":
           // Sign-up conversation (23 Dec 2026): the words are understood in one place, the Kynex server. If that
@@ -280,12 +300,24 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         }
         case "tap": {
           // The sign-up safety check: one press for one answer, only on a button with exactly those words.
-          const safety = signupNow()?.safety === true;
+          const signup = signupNow();
+          const safety = signup?.safety === true;
           if (safety) {
             const refusal = safetyTapRefusal(String(args.label ?? ""), safetyPressed.current !== "no");
             if (refusal) return { done: false, error: refusal };
+            // A "no" is never saved as a "yes" (project head, 23 Dec 2026): Yes or No is pressed only if the
+            // patient's own words read as that plain answer, in the app's written record of their speech and in
+            // the words the voice service quotes. Anything else presses nothing and the line is read again.
+            const want = answerOf(String(args.label ?? ""));
+            if (want) {
+              // The written record can be a moment behind the voice.
+              for (let i = 0; i < 7 && !patientWords().length; i++) await wait(100);
+              const why = mayPress(want, [...patientWords(), String(args.said ?? "")]);
+              if (why) return { done: false, error: why };
+            }
           }
-          const r = tap(String(args.label ?? ""), safety);
+          // On the safety check a tick box is never pressed by voice: a tick says yes to that line.
+          const r = tap(String(args.label ?? ""), safety, safety ? SAFETY_TICKS_BY_HAND : "");
           if ("needs_yes" in r) {
             // A change to what a family member can see or do is read back with the person's name (D-117).
             const kin = r.kin;
@@ -304,8 +336,12 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           if (!r.done) return r;
           if (safety) {
             safetyPressed.current = "pressed";
+            // The words that answered this line are used up: they can never answer the next one.
+            answer.current = { from: turn.current.fresh ? 0 : turn.current.heard.length, typed: "" };
             return { done: true, pressed: r.pressed, note: SAFETY_PRESSED };
           }
+          // The first sign-up screen: the way is chosen, and the page itself says what comes next.
+          if (signup && kindOf(signup) === "choice") return { done: true, pressed: r.pressed, note: CHOICE_PRESSED };
           await wait(800);
           return { ...r, now: look() };
         }
@@ -356,7 +392,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           return { error: "Unknown tool." };
       }
     },
-    [askYes, lang, name, navigate, runCard, stop],
+    [askYes, lang, name, navigate, patientWords, runCard, stop],
   );
   const toolRef = useRef(onTool);
   toolRef.current = onTool;
@@ -407,7 +443,10 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           onInterrupted: () => a.hush(),
           onHeard: (text) => {
             alive();
-            if (turn.current.fresh) turn.current = { heard: "", said: "", fresh: false };
+            if (turn.current.fresh) {
+              turn.current = { heard: "", said: "", fresh: false };
+              answer.current.from = 0;
+            }
             turn.current.heard += text;
             if (isEcho(turn.current.heard, lastSaid.current)) return;
             // The patient has answered the line Kynex read out: their clear yes or no may now be pressed.
@@ -432,6 +471,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             const { heard: h, said: k } = turn.current;
             if (h.trim() || k.trim()) setLog((l) => [...l, ...(h.trim() ? [{ who: "you" as const, text: h.trim() }] : []), ...(k.trim() ? [{ who: "kynex" as const, text: k.trim() }] : [])].slice(-30));
             turn.current = { heard: "", said: "", fresh: true };
+            answer.current = { from: 0, typed: "" };
             setReading(false);
             setState((s) => (s === "waiting" ? "listening" : s));
           },
@@ -475,6 +515,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         setState("listening");
         const seen = look();
         const signup = signupNow();
+        // A question from Kynex on a Home card is asked aloud once, when the patient opens the line there.
+        const later = first || signup ? null : laterNow(seen.page, inExercise());
+        if (later) askedLater.current = later.question;
         const here = `The patient is on the page ${seen.page}. It says: ${seen.text.slice(0, 600)} Buttons: ${seen.buttons.join(" | ")}`;
         opened.say(
           first ??
@@ -482,7 +525,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
               ? signupOpening(signup)
               : seen.page === "/questionnaire"
                 ? `[screen] ${here}. Ask the question on the screen aloud in a short, natural way and wait. What the patient says next is their answer to it.`
-                : `[screen] ${here}. The patient has just ${how === "voice" ? 'called you by saying "Hey Kynex"' : "tapped your button"}. Say only a few words to show you are listening.`),
+                : `[screen] ${here}. The patient has just ${how === "voice" ? 'called you by saying "Hey Kynex"' : "tapped your button"}. Say only a few words to show you are listening.${later ? laterOpening(later) : ""}`),
         );
         // Connected, but if nothing comes back the patient is told so plainly (it used to sit on "Listening").
         timers.current.silent = setTimeout(() => {
@@ -707,7 +750,10 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       stop,
       ask: (text) => {
         setShowSay(false);
-        if (!text.startsWith("[screen]")) safetyPressed.current = "no";
+        if (!text.startsWith("[screen]")) {
+          safetyPressed.current = "no";
+          answer.current.typed = text;
+        }
         if (line.current) line.current.say(text);
         else void start(text);
       },
@@ -735,7 +781,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   // On the local development build only: type a request in place of speaking, to test without a microphone.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { __kynexAI?: unknown }).__kynexAI = { calls: devCalls, tool: (n: string, a: Record<string, unknown>) => toolRef.current(n, a), say: (t: string) => (t.startsWith("[screen]") || (safetyPressed.current = "no"), line.current?.say(t)) };
+    (window as unknown as { __kynexAI?: unknown }).__kynexAI = { calls: devCalls, tool: (n: string, a: Record<string, unknown>) => toolRef.current(n, a), say: (t: string) => (t.startsWith("[screen]") || ((safetyPressed.current = "no"), (answer.current.typed = t)), line.current?.say(t)) };
   }, []);
 
   return (

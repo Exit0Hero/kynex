@@ -1,0 +1,84 @@
+/**
+ * Reads ONE spoken answer to ONE sign-up safety line: a plain yes, a plain no, or neither.
+ *
+ * Project head's rule (23 Dec 2026): a "no" is never saved as a "yes". On the safety check Kynex presses Yes or No
+ * for the patient, so the press is checked here, in code, against the patient's own words, and not left to the AI.
+ *
+ * It is strict on purpose. The safety lines are worded as losses ("Loss of balance", "loss of appetite"), so words
+ * like "no appetite", "no balance" or "I can't control it" MEAN the symptom, and "I don't feel steady" is a yes.
+ * Only an answer that is nothing but a denial reads as "no", only an answer with a yes word and no negative word at
+ * all reads as "yes", and everything else is "unclear": nothing is pressed and Kynex reads the line again.
+ */
+export type YesNo = "yes" | "no" | "unclear";
+
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc]/g, "'")
+    .replace(/[^\p{L}\p{M}\p{N}']+/gu, " ")
+    .trim();
+
+/** Not sure, asking back, or did not catch it: never an answer. */
+const UNSURE =
+  /(^| )(maybe|perhaps|probably|possibly|unsure|sure|know|idea|think|guess|suppose|depends|what|which|why|how|mean|means|meaning|meant|understand|understood|repeat|again|pardon|sorry|shayad|shaayad|pata|maloom|malum|matlab|samajh|samjha|samjhi|samjhe|dobara|dubara|phir|fir|kya|kaisa|kaise|kaun|शायद|पता|मालूम|मतलब|समझ|समझा|समझी|दोबारा|फिर|क्या|कैसा|कैसे|कौन)( |$)/u;
+
+/** Any negative word. One of these anywhere, and the answer can never read as "yes". */
+const NEGATIVE =
+  /(^| )(no|nope|nah|not|never|none|nothing|neither|nor|nobody|without|cannot|unable|hardly|barely|rarely|[a-z]+n't|dont|didnt|doesnt|havent|hasnt|hadnt|isnt|arent|wasnt|werent|wont|wouldnt|cant|couldnt|shouldnt|nahi|nahin|nahee|nahii|nhi|nai|na|naa|mat|bina|नहीं|नही|नहि|ना|न|मत|बिना)( |$)/u;
+
+/** A yes word. */
+const YES =
+  /(^| )(yes|yeah|yea|yep|yup|haan|han|haa|hanji|haanji|ji|bilkul|zaroor|correct|definitely|absolutely|certainly|sometimes|often|always|occasionally|little|bit|slightly|thoda|thodi|thora|kabhi|kaafi|kafi|bahut|हाँ|हां|हा|हाँजी|हांजी|जी|बिल्कुल|बिलकुल|ज़रूर|जरूर|थोड़ा|थोड़ी|कभी|काफ़ी|काफी|बहुत)( |$)/u;
+/** Small phrases that are a yes only as a short answer by themselves ("I have", "hota hai"), not inside a longer sentence. */
+const SHORT_YES = /^(yes |haan |हाँ |हां )?(i have|i do|i did|i am|it does|it is|it has|of course|that's right|thats right|hota hai|hoti hai|hua hai|hui hai|ho raha hai|ho rahi hai|hai|होता है|होती है|हुआ है|हुई है|हो रहा है|हो रही है|है)$/u;
+const isYes = (t: string) => YES.test(t) || SHORT_YES.test(t);
+
+/** The words a plain denial may be made of, and nothing else. At least one of the first group must be there. */
+const DENIAL = /^(no|nope|nah|never|none|nothing|not|haven't|havent|don't|dont|didn't|didnt|nahi|nahin|nahee|nahii|nhi|nai|na|naa|नहीं|नही|नहि|ना|न)$/u;
+const DENIAL_FILLER =
+  /^(i|i've|ive|have|haven't|havent|had|hadn't|hadnt|do|don't|dont|did|didn't|didnt|am|is|it|isn't|isnt|that|this|these|those|them|at|all|really|like|such|thing|things|of|so|far|as|ever|sir|madam|ma'am|maam|doctor|thanks|thank|you|please|kynex|ji|hai|hain|hua|hui|hota|hoti|ho|raha|rahi|tha|thi|aisa|aisi|kuch|kuchh|koi|bhi|bilkul|kabhi|mujhe|mujhko|mere|ko|to|toh|abhi|tak|yaar|bhai|है|हैं|हुआ|हुई|होता|होती|हो|रहा|रही|था|थी|ऐसा|ऐसी|कुछ|कोई|भी|बिल्कुल|बिलकुल|कभी|मुझे|मुझको|मेरे|को|तो|अभी|तक|जी)$/u;
+
+const TAG = /^(no|na|naa|ना|न)$/u;
+
+export function yesOrNo(text: string): YesNo {
+  const t = plain(text);
+  if (!t || UNSURE.test(t)) return "unclear";
+  const tokens = t.split(" ");
+  if (NEGATIVE.test(t)) {
+    // A plain denial: short, made only of denial words and small filler words, with nothing else named.
+    const pure = tokens.length <= 10 && tokens.some((w) => DENIAL.test(w)) && tokens.every((w) => DENIAL.test(w) || DENIAL_FILLER.test(w));
+    // "Hai na?", "I have, no?": a "no" tacked on the end of a yes is a yes asking to be agreed with, not a denial.
+    const tag = tokens.length > 1 && TAG.test(tokens.at(-1)!) && !DENIAL.test(tokens[0]!);
+    return pure && !tag ? "no" : "unclear";
+  }
+  return isYes(t) ? "yes" : "unclear";
+}
+
+/** True if the words hold any negative word at all. */
+export const hasNegative = (text: string): boolean => NEGATIVE.test(plain(text));
+/** True if the words hold a yes word. */
+export const hasYes = (text: string): boolean => isYes(plain(text));
+
+const YES_LABEL = /^(yes|हाँ|हां)$/iu;
+const NO_LABEL = /^(no|नहीं|नही)$/iu;
+/** Which answer a button on the safety check gives, or null if it is not an answer button. */
+export const answerOf = (label: string): "yes" | "no" | null => (YES_LABEL.test(label.trim()) ? "yes" : NO_LABEL.test(label.trim()) ? "no" : null);
+
+export const NOT_A_PLAIN_ANSWER =
+  "Nothing was pressed: the patient's words were not a plain yes or a plain no to this line. Do not explain or reword the line and do not guess. Read the line once more exactly as written, and say they can answer yes or no, or press the answer on the screen.";
+export const NO_WORDS_TO_CHECK =
+  "Nothing was pressed: the patient's own words could not be checked. Call tap again with their exact words in said. If they have not answered this line yet, wait for their yes or no.";
+
+/**
+ * May this answer be pressed? `sources` are every account there is of what the patient just said: the app's own
+ * written record of their speech, and the words the voice service quotes. The press goes ahead only if at least one
+ * reads as that plain answer and NONE says otherwise: for a Yes, no source may hold any negative word; for a No, no
+ * source may hold a yes word. Returns why not, or null to go ahead.
+ */
+export function mayPress(want: "yes" | "no", sources: string[]): string | null {
+  const said = sources.map((s) => s.trim()).filter(Boolean);
+  if (!said.length) return NO_WORDS_TO_CHECK;
+  if (want === "yes" ? said.some(hasNegative) : said.some((s) => hasYes(s) && yesOrNo(s) !== "no")) return NOT_A_PLAIN_ANSWER;
+  if (said.some((s) => UNSURE.test(plain(s)))) return NOT_A_PLAIN_ANSWER;
+  return said.some((s) => yesOrNo(s) === want) ? null : NOT_A_PLAIN_ANSWER;
+}

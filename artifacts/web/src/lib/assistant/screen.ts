@@ -9,6 +9,7 @@
  * - anything that sends, books, cancels, removes or signs out needs a spoken or tapped "yes" first;
  * - phone numbers, codes, PINs, passwords and consent ticks are never filled or pressed by voice.
  */
+import { answerOf } from "./yes-no.ts";
 
 /** Pressing these needs the patient's "yes" first. */
 const NEEDS_YES = /(yes, send|send to|send$|sign out|cancel|delete|remove|start again|book|confirm|withdraw|turn off)/i;
@@ -166,15 +167,21 @@ export function matchLabel(labels: string[], wanted: string, exactOnly = false):
   return starts >= 0 ? starts : all.findIndex((l) => ` ${l} `.includes(` ${want} `));
 }
 
+/** A tick box, switch or choice that stays chosen: pressing it says something about the patient. */
+const isTick = (el: HTMLElement) => el.hasAttribute("aria-pressed") || el.hasAttribute("aria-checked") || /^(checkbox|switch|radio)$/.test(el.getAttribute("role") ?? "");
+
 /**
  * Presses the button or link whose words match best (see matchLabel). `exactOnly`: only a button with exactly
- * these words (the sign-up safety check, where a "yes" must never land on a nearby button).
+ * these words (the sign-up safety check, where a "yes" must never land on a nearby button). `ticksByHand`: if
+ * given, a tick box is not pressed and this is the reason returned (the safety check: a tick says yes to a line,
+ * so by voice only a Yes or No button is ever pressed there).
  */
-export function tap(label: string, exactOnly = false): TapResult {
+export function tap(label: string, exactOnly = false, ticksByHand = ""): TapResult {
   if (!words(label)) return { done: false, error: "No button named." };
   const all = pressables().map((el) => ({ el, label: labelOf(el) }));
   const found = all[matchLabel(all.map((x) => x.label), label, exactOnly)];
   if (!found) return { done: false, error: "There is no button with those words on this screen. Call look to see what is there." };
+  if (ticksByHand && isTick(found.el) && !answerOf(found.label)) return { done: false, error: ticksByHand };
   if (TOUCH_ONLY.test(found.label)) return { done: false, error: "This one is done by touch only. Ask the patient to press it." };
   const press = () => {
     found.el.scrollIntoView({ block: "center" });
