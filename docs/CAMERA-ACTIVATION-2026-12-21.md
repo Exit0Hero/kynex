@@ -230,3 +230,31 @@ Physical reconnect validation remains outstanding. See `camera-evidence/2026-12-
 | Camera-to-tapping carry-over (incl. PDF note) | every account | n/a (practice unsaved) | UNIT, INTEGRATION; PHYSICAL pending |
 | Unfinished-exercise checkpoint | every account | n/a | UNIT, INTEGRATION; PHYSICAL pending |
 | 11 inactive exercises | off | off | no recordings |
+
+### 23 Dec owner exercise clips and consolidation (Claude 1fad137, 4cba61a; ChatGPT 9fdadf0)
+- Calf raise: a raise held during the start no longer becomes the standing reference (`restFloor`, calf only).
+  RECORDED VIDEO (owner, development, owner's counts): correct clip 0 -> 5 of 6; wrong clip unchanged; 90 Drive clips
+  (13 calf negatives), owner neck and other clips identical. Details: `bench/results/2026-12-23-own-exercises/`.
+- Owner clips, no change needed: shoulder flexion and abduction partial (arms 110-120° against 150°, a range-level
+  setting); lunge 7 of 8 (clip ends mid-rep); chin tuck 0 of 4 (close-up framing, re-record needed).
+- Wrong lunges (feet spacing, back knee): counted, as form flags never stop a count; only the forward lean is flagged.
+  Spacing and depth checks wait for the physio's definition (questions sent via the owner).
+- ChatGPT 9fdadf0: offline lunge geometry tool (`bench/camera/measure-lunges.ts`), command line only, no patient path.
+  Smoke run on the owner's lunge clips (Claude, private, outputs outside git): values on all 21 sampled frames of the
+  correct clip; refused the wrong clip when the annotated standing frame was not standing (as designed). Facing was
+  annotated by Claude, not an independent annotator: not evidence of accuracy.
+- Consolidation at 9fdadf0+: remote branches with commits not in PR #60 are all older than 19 Dec and classified in
+  `CAMERA-RECONCILIATION-2026-12-19.md` (present, rejected or research-only); `main` has nothing PR #60 lacks.
+  Replay identity 288/288 against 6e979e5 (before the calf change), bench tests 28/28, phase checks 144/144.
+
+| Item | PS | TI | Evidence |
+|---|---|---|---|
+| Head-and-shoulders framing, neck rotation and side bend | test accounts only | test accounts only | RECORDED VIDEO (owner); physical pending |
+| Neck false-rep checks | every account | every account | RECORDED VIDEO |
+| Camera-to-tapping carry-over, unfinished-exercise checkpoint | every account | n/a | UNIT, INTEGRATION; PHYSICAL pending |
+| Calf raise held-start reference fix | every account | every account | RECORDED VIDEO (1 owner clip); UNIT |
+| Lunge geometry measurement | off (offline tool) | off | SIMULATED; smoke on owner clips |
+| Lunge spacing / back-knee form checks | not built | not built | awaiting physio definition |
+| Chin tuck head-and-shoulders evaluation | not started | not started | needs a head-to-hips re-recording |
+| Worker inference, MoveNet, RTMW3D | unchanged (research / test switches) | unchanged | no new evidence |
+| 11 inactive exercises | off | off | no recordings |
