@@ -197,3 +197,9 @@ are unchanged. Movement Lab remains a measurement/research surface, not a compet
 Face Landmarker verification and adaptive neutral calibration were rejected for the neck candidate and remain off.
 See the false-rep and replay-integrity reports dated 23 Dec for recorded, simulated and pending physical evidence.
 No new primary-model or clinical measurement claims.
+
+### 23 Dec camera stream readiness follow-up
+An automatic camera restart now requests the same fresh readiness as subject reacquisition, on the shared useCamera path.
+The existing tracker handles interrupted cycles and neutral calibration; no algorithm, model, thresholds, UI, or account
+eligibility changed. Eight simulated tests cover short restarts, ambiguous acquisitions, holds, and both neck framings.
+Physical reconnect validation remains outstanding. See `camera-evidence/2026-12-23_stream-readiness-criteria.md`.

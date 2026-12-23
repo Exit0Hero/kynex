@@ -3,7 +3,7 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
-import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, optionalSnapshot, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, ReacquisitionReadiness, optionalSnapshot, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
 import { limitDisplayTrail } from "./display-trailing.ts";
 import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
@@ -321,7 +321,9 @@ export function useCamera(
         let lastSubjectReason: string | null = null;
         let lastSubjectDiag = 0;
         let researchSubject: FrameTiming["researchSubject"];
-        let pendingReacquired = false; // mark the next delivered frame: the tracker then needs a fresh placement
+        // A newly constructed continuity lock cannot know the previous stream.
+        // An automatic restart must re-establish readiness even if the gap is short.
+        const readiness = new ReacquisitionReadiness(experimental && reconnecting);
         const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
           if (!subject) {
             const first = candidates[0];
@@ -330,7 +332,7 @@ export function useCamera(
           }
           const selected = subject.select(candidates);
           if (research) researchSubject = { candidates: candidates.length, reason: subject.lastReason ?? "unknown", accepted: !!selected };
-          if (selected && subject.needsReadiness) pendingReacquired = true; // BG2/BG3: re-acquisition or recovery after >= 1 s
+          if (selected && subject.needsReadiness) readiness.require(); // BG2/BG3: re-acquisition or recovery after >= 1 s
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso
@@ -352,7 +354,7 @@ export function useCamera(
           const ts = performance.now();
           // The continuity lock has asked for new placement. Clear identity-dependent history
           // BEFORE checking the first acquired pose, not only before smoothing it.
-          if (raw && pendingReacquired) {
+          if (raw && readiness.pending) {
             integrity?.reset();
             swapGuard?.reset();
             jumpGuard?.reset();
@@ -383,7 +385,7 @@ export function useCamera(
             if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
           } else image?.close();
           if (experimental && checked) {
-            if (resetDisplay(previousMeasurement, checked, pendingReacquired)) smoother.current.reset();
+            if (resetDisplay(previousMeasurement, checked, readiness.pending)) smoother.current.reset();
             previousMeasurement = { t: checked.t, aspect: checked.aspect };
             if (diagOn && checked !== raw) diagEvent("anatomical-outlier", checked.image.flatMap((p,i) => p.visibility === 0 && raw?.image[i]?.visibility !== 0 ? [i] : []));
           }
@@ -392,7 +394,7 @@ export function useCamera(
           // Display only: do not blend coordinates from before a dropout or geometry change.
           if (experimental) {
             const displaySource = research ? checked : raw;
-            if (!displaySource || pendingReacquired || resetDisplay(previousDisplay, displaySource)) displaySmoother.current?.reset();
+            if (!displaySource || readiness.pending || resetDisplay(previousDisplay, displaySource)) displaySmoother.current?.reset();
             previousDisplay = displaySource ? { t: displaySource.t, aspect: displaySource.aspect } : null;
           }
           const display = checked && raw && displaySmoother.current
@@ -401,8 +403,7 @@ export function useCamera(
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
           const timing: FrameTiming = { presented: stamp?.presentedFrames ?? null, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
-          if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
-          onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
+          onFrameRef.current(readiness.deliver(smoothed), display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
               full: raw, start: t0, inferMs, capture, captureSource, stamp, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
@@ -492,7 +493,7 @@ export function useCamera(
               worker = null;
               discardPoseWorker(w);
               diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-              pendingReacquired = true;
+              readiness.require();
               selectSubject([]);
               try { deliver(null, t0, 0, capture, source, stamp); } catch (e) { fail(e); return; }
               void loadLandmarker(numPoses).then(
