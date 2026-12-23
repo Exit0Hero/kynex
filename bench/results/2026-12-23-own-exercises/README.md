@@ -8,7 +8,7 @@ looked at (`labels.tsv`). Videos and landmarks stay outside git. Landmarks: Medi
 | clip | owner | before: full / partial | after: full / partial | cause (checked on the landmarks, and on frames for the shoulder clips) |
 |---|---|---|---|---|
 | lunges, correct | 4 each side | 7 / 0 | 7 / 0 | correct: the video ends at 21.1 s as the 4th right lunge starts |
-| lunges, wrong | 0 | 6 / 1 | 6 / 1 | deep lunges, partly facing the phone; what is wrong was not stated, so not judged |
+| lunges, wrong | 0 | 6 / 1 | 6 / 1 | owner: wrong spacing between the legs and wrong form. Real lunges with poor form; see below |
 | calf raises, correct | 6 | 0 / 1 | **5 / 0** | **defect, fixed**: first raise held at the top became the standing reference; every later raise read zero |
 | calf raises, wrong | 0 | 2 / 3 | 2 / 3 | bent-knee raises with the heels leaving the floor; counted with "knees bent" flagged (3x), as designed |
 | shoulder flexion, correct | 6 right + 3 left | 0 / 9 | 0 / 9 | every rep found; arms reach 110-120° (checked on a frame), target 150°: partial is right |
@@ -37,3 +37,15 @@ more than 1.5 cm below the reference for 0.6 s (range within 1 cm) moves the ref
   Whether a lower range counts as full is the physio's range-level setting, not a camera fix.
 - Chin tuck needs a recording that shows head to hips (as the app asks), or a separate head-and-shoulders evaluation.
 - Lunge and calf "wrong" clips: lunges unknown, calf bent-knee raises counted with a form flag.
+
+## Wrong lunges (owner: "the space between the legs and form")
+Measured at the bottom of each counted lunge (landmarks; two bottom frames checked by eye with the points drawn):
+- Correct clip: feet 0.73-0.84 leg lengths apart, front knee just past the toes, trunk upright (1-10°), back knee low.
+- Wrong clip: one rep with the feet almost together (0.19 leg lengths, a deep knee bend, closer to a squat), one rep
+  leaning forward 28° (flagged "leaning forward"), the others with a similar foot spacing to the correct clip but the
+  back knee kept higher. An earlier reading of "knee far past the toes" on three reps was a left/right mix-up in the
+  analysis script, not in the app, and is withdrawn.
+- The app counts a lunge with poor form and flags what it can name (by design: form flags do not stop a count). It has no
+  flag for foot spacing or a high back knee. Adding one needs the physio's definition of acceptable spacing and depth;
+  no threshold was invented here. The feet-together rep is a possible counting fault (a squat-like movement counted as
+  a lunge), seen once; it needs more wrong-movement recordings before any change.
