@@ -150,15 +150,27 @@ export function kinNumberSheetOpen(): boolean {
   return !!el && visible(el);
 }
 
-/** Presses the button or link whose words match best. Exact words first, then "starts with", then "contains". */
+/**
+ * Which button the words mean: exact words first, then "starts with", then "contains", always in WHOLE words.
+ * (23 Dec 2026: a spoken "no" with no No button on the screen pressed "Report extreme pain: alert your physio now",
+ * because "now" contains the letters "no". A piece of a word is never a match.)
+ */
+export function matchLabel(labels: string[], wanted: string): number {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  const want = plain(wanted);
+  if (!want) return -1;
+  const all = labels.map(plain);
+  const exact = all.indexOf(want);
+  if (exact >= 0) return exact;
+  const starts = all.findIndex((l) => `${l} `.startsWith(`${want} `));
+  return starts >= 0 ? starts : all.findIndex((l) => ` ${l} `.includes(` ${want} `));
+}
+
+/** Presses the button or link whose words match best (see matchLabel). */
 export function tap(label: string): TapResult {
-  const want = words(label).toLowerCase();
-  if (!want) return { done: false, error: "No button named." };
+  if (!words(label)) return { done: false, error: "No button named." };
   const all = pressables().map((el) => ({ el, label: labelOf(el) }));
-  const found =
-    all.find((x) => x.label.toLowerCase() === want) ??
-    all.find((x) => x.label.toLowerCase().startsWith(want)) ??
-    all.find((x) => x.label.toLowerCase().includes(want));
+  const found = all[matchLabel(all.map((x) => x.label), label)];
   if (!found) return { done: false, error: "There is no button with those words on this screen. Call look to see what is there." };
   if (TOUCH_ONLY.test(found.label)) return { done: false, error: "This one is done by touch only. Ask the patient to press it." };
   const press = () => {

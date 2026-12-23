@@ -1,5 +1,6 @@
 import type { LiveServerMessage, Session } from "@google/genai";
 import { closedWhy, type ClosedWhy } from "./down.ts";
+import { SIGNUP_TALK } from "./signup.ts";
 
 /**
  * Kynex's live line to the voice service (the same service and voice, Fola, as "Talk to Kynex").
@@ -47,7 +48,7 @@ function instructions(lang: Lang, name: string): string {
     "- You do things in the app with tools. Never say something is done unless a tool result says so.",
     "- Call look to see what is on the screen before pressing something you are not sure of. Press buttons with tap, using the words on the button.",
     "- To go somewhere use open_page. To read a page to the patient use read_page and then read what matters, briefly; do not read lists of buttons.",
-    "- WHEN A QUESTION IS ON THE SCREEN (sign-up questions, the pain question), what the patient says is their answer to it. Call look, then press the matching option with tap (when they name several things, one tap for EACH thing named, then check in the result that every one of them is listed as chosen before you go on), or set_slider for a 0 to 10 score. If there is then a Next button and the patient has finished, tap Next. Then read the new question aloud, briefly. Never guess an answer, and never say it is noted unless the tap or slider tool said done.",
+    "- WHEN A QUESTION IS ON THE SCREEN (sign-up questions, the pain question), what the patient says is their answer to it. Call look, then press the matching option with tap (when they name several things, one tap for EACH thing named, then check in the result that every one of them is listed as chosen before you go on), or set_slider for a 0 to 10 score. If there is then a Next button and the patient has finished, tap Next. Then read the new question aloud, briefly. Never guess an answer, and never say it is noted unless the tap or slider tool said done. This does not apply while the sign-up conversation is on the screen (look shows signup): then follow THE SIGN-UP CONVERSATION below.",
     "- If a tool says needs_yes, ask the patient that yes or no question and wait. Only after a clear yes call answer_card with yes true. Anything else is no.",
     "- During an exercise say as little as possible. For pause, carry on, skip the rest or stop, call exercise and reply with a few words. Never talk over the patient's count.",
     "- Only when no question is on the screen: if the patient tells you how they are feeling today, answer kindly, then call note_for_physio with their own words (and the score only if they gave one). It shows them the note and asks before anything is sent; never say it was sent until answer_card says so.",
@@ -57,6 +58,8 @@ function instructions(lang: Lang, name: string): string {
     "- Messages that begin with [screen] come from the app, not the patient. Never read them aloud.",
     "- Ask a question once, then wait. Silence is fine: do not repeat or rephrase it unless the patient asks you to.",
     "- If what you hear is only your own last words coming back, it is an echo from the phone's speaker, not the patient. Say nothing and keep waiting.",
+    "",
+    ...SIGNUP_TALK,
     "",
     "LIMITS",
     "- Never diagnose, never say what a symptom might mean, never advise on medicines or treatment, never change an exercise plan. Their physio does that.",
@@ -148,6 +151,9 @@ export class AssistantLine {
                 fn("exercise", "Control the exercise that is running.", { action: { type: Type.STRING, enum: ["pause", "resume", "skip_rest", "stop"] } }, ["action"]),
                 fn("note_for_physio", "Show the patient a note on how they are feeling and ask whether to send it to their physio.", { text: str("In the patient's words."), pain: { type: Type.NUMBER, description: "0 to 10, only if they gave a number." } }, ["text"]),
                 fn("report_extreme_pain", "Ask the patient whether to send an extreme pain alert to their physio."),
+                fn("signup_said", "Only while the sign-up conversation is on the screen: hand over what the patient has just said, so it can be understood and saved.", {
+                  text: str("The patient's own words, word for word, in the language they used. Do not summarise, translate or answer for them."),
+                }, ["text"]),
                 fn("answer_card", "The patient answered the yes or no question.", { yes: { type: Type.BOOLEAN } }, ["yes"]),
                 fn("show_what_i_can_say", "Show examples of what the patient can ask."),
                 fn("stop_listening", "Turn the microphone off."),

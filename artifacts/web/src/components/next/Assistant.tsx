@@ -2,6 +2,8 @@ import { reportSymptom, type Me } from "@kynex/api-client-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
+import { signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
+import { signupVoice } from "../../lib/signup/voice.ts";
 import { voiceBackLine, voiceDown } from "../../lib/assistant/down.ts";
 import { WakeListener } from "../../lib/assistant/wake.ts";
 import { WakeMic } from "../../lib/assistant/wake-mic.ts";
@@ -49,7 +51,10 @@ interface AssistantApi {
   /** How loud the patient and the assistant are right now, 0 to 1. */
   levels(): { mic: number; voice: number };
   stop(): void;
+  /** Something the patient chose or typed. If the line is closed this OPENS it (microphone and all). */
   ask(text: string): void;
+  /** A message from the screen, passed on only if the line is already open. It never opens the line. */
+  tell(text: string): void;
   answerCard(yes: boolean): void;
   closeCard(): void;
   setShowSay(v: boolean): void;
@@ -72,6 +77,7 @@ const NONE: AssistantApi = {
   levels: () => ({ mic: 0, voice: 0 }),
   stop: () => {},
   ask: () => {},
+  tell: () => {},
   answerCard: () => {},
   closeCard: () => {},
   setShowSay: () => {},
@@ -157,6 +163,7 @@ const soundPlaying = () =>
   isSpeaking() || videoTalking() || Array.from(document.querySelectorAll<HTMLMediaElement>("video, audio")).some((m) => !m.paused && !m.ended && !m.muted);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const devCalls: { tool: string; args: Record<string, unknown>; result: unknown }[] = [];
 const isOffline = (): boolean => !navigator.onLine;
 
 export function AssistantProvider({ me, children }: { me: Me; children: ReactNode }) {
@@ -242,8 +249,16 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     async (tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
       const en = lang === "en";
       switch (tool) {
-        case "look":
-          return { ...look(), exercise_running: inExercise() };
+        case "look": {
+          // On the sign-up conversation Kynex is also told where the conversation stands (what is being asked,
+          // what is already known), so it knows to hand the patient's words over and not press answers itself.
+          const signup = signupNow();
+          return { ...look(), exercise_running: inExercise(), ...(signup ? { signup } : {}) };
+        }
+        case "signup_said":
+          // Sign-up conversation (23 Dec 2026): the words are understood in one place, the Kynex server. If that
+          // fails or is slow, Kynex is told to say so plainly; the patient carries on by touch, nothing lost.
+          return { ...(await signupSaid(signupVoice.current, args.text, lastSaid.current)) };
         case "read_page": {
           setReading(true);
           return { text: look().text };
@@ -288,6 +303,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           return exerciseAction(args.action as ExerciseAction) ? { done: true } : { done: false, error: "No exercise is running that can do that." };
         case "note_for_physio": {
           // On a page that is asking a question, the words are the answer to it, not a note.
+          if (signupNow()) return { done: false, error: "The sign-up conversation is on the screen. Pass the patient's words on with signup_said instead." };
           if (location.pathname === "/questionnaire" || (location.pathname === "/session" && look().sliders.length)) {
             return { done: false, error: "A question is on the screen. Answer it with tap or set_slider instead.", ...look() };
           }
@@ -399,7 +415,13 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             setReading(false);
             setState((s) => (s === "waiting" ? "listening" : s));
           },
-          onTool: (n, args) => (alive(), toolRef.current(n, args)),
+          onTool: async (n, args) => {
+            alive();
+            const result = await toolRef.current(n, args);
+            // On the local development build only: what Kynex asked the app to do, kept for tests.
+            if (import.meta.env.DEV) devCalls.push({ tool: n, args, result });
+            return result;
+          },
           onClosed: (expected, why) => {
             if (expected) return;
             const offline = isOffline();
@@ -432,12 +454,15 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         }, 150);
         setState("listening");
         const seen = look();
+        const signup = signupNow();
         const here = `The patient is on the page ${seen.page}. It says: ${seen.text.slice(0, 600)} Buttons: ${seen.buttons.join(" | ")}`;
         opened.say(
           first ??
-            (seen.page === "/questionnaire"
-              ? `[screen] ${here}. Ask the question on the screen aloud in a short, natural way and wait. What the patient says next is their answer to it.`
-              : `[screen] ${here}. The patient has just ${how === "voice" ? 'called you by saying "Hey Kynex"' : "tapped your button"}. Say only a few words to show you are listening.`),
+            (signup
+              ? signupOpening(signup)
+              : seen.page === "/questionnaire"
+                ? `[screen] ${here}. Ask the question on the screen aloud in a short, natural way and wait. What the patient says next is their answer to it.`
+                : `[screen] ${here}. The patient has just ${how === "voice" ? 'called you by saying "Hey Kynex"' : "tapped your button"}. Say only a few words to show you are listening.`),
         );
         // Connected, but if nothing comes back the patient is told so plainly (it used to sit on "Listening").
         timers.current.silent = setTimeout(() => {
@@ -665,6 +690,9 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         if (line.current) line.current.say(text);
         else void start(text);
       },
+      tell: (text) => {
+        line.current?.say(text);
+      },
       answerCard: (yes) => {
         void runCard(yes).then((result) => line.current?.say(`[screen] The patient pressed ${yes ? "Yes" : "No"} on the screen. ${result}`));
       },
@@ -686,7 +714,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   // On the local development build only: type a request in place of speaking, to test without a microphone.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { __kynexAI?: unknown }).__kynexAI = { tool: (n: string, a: Record<string, unknown>) => toolRef.current(n, a), say: (t: string) => line.current?.say(t) };
+    (window as unknown as { __kynexAI?: unknown }).__kynexAI = { calls: devCalls, tool: (n: string, a: Record<string, unknown>) => toolRef.current(n, a), say: (t: string) => line.current?.say(t) };
   }, []);
 
   return (

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { closedWhy, voiceBackAt, voiceBackLine, voiceDown } from "./down.ts";
-import { kinButtonKind, kinQuestion } from "./screen.ts";
+import { kinButtonKind, kinQuestion, matchLabel } from "./screen.ts";
+import { SIGNUP_MAX, SIGNUP_NOT_SAVED, SIGNUP_TALK, SIGNUP_WAIT_MS, signupNow, signupOpening, signupSaid } from "./signup.ts";
+import type { SignupHeard, SignupVoice } from "../signup/voice.ts";
 
 /**
  * Things the project head asked for after testing the voice on an iPhone (12 Dec 2026, D-097), checked so that a
@@ -213,6 +215,107 @@ describe("voice: what was approved stays", () => {
       assert.equal(voiceBackLine("hi", afternoon), "आवाज़ कल सुबह 5:30 बजे वापस आएगी।");
       assert.equal(voiceBackLine("en", new Date("2026-12-22T20:00:00Z")), "It will be back at 5:30 am.");
     }
+  });
+
+  test("sign-up conversation: the voice hands the patient's words over and never works out answers itself (23 Dec)", async () => {
+    // Project head, 23 Dec 2026: "Approved" (conversational sign-up). The words are understood in ONE place, the
+    // Kynex server, the same step a typed answer goes through; the voice only passes them on and voices the reply.
+    const line = read("lib/assistant/line.ts");
+    assert.match(line, /fn\("signup_said", "Only while the sign-up conversation is on the screen/);
+    assert.match(line, /word for word, in the language they used\. Do not summarise, translate or answer for them\./);
+    assert.match(line, /\.\.\.SIGNUP_TALK,/);
+    const talk = SIGNUP_TALK.join("\n");
+    for (const rule of [
+      "You do not work out the answers and you do not press the answer blanks",
+      "say ONE short, warm line that shows you understood (never a list, never a diagnosis, never what a symptom might mean)",
+      "Never ask about anything listed in understood or answered.",
+      "If not_sure is set, ask that yes or no question first",
+      "If next_question is empty, say only a few words.",
+      // If the understanding step fails, the patient is told plainly and carries on by touch.
+      "If the result says ok is false, nothing was saved.",
+      "carry on by touch on the screen",
+      // The safety check: as written, a clear yes or no, never worked out from earlier talk.
+      "read each line exactly as written",
+      "Press Yes or No with tap only when the patient gives a clear yes or no to that line.",
+      "Never work the answer out from anything said earlier, and do not call signup_said.",
+      // A safety line is never put into Kynex's own words (23 Dec: asked what a line meant, it reworded it).
+      "do not explain or reword it: read that line once more exactly as written",
+    ]) assert.ok(talk.includes(rule), rule);
+    // Everywhere else Kynex still answers a question on the screen by pressing it, as approved.
+    assert.match(line, /WHEN A QUESTION IS ON THE SCREEN \(sign-up questions, the pain question\), what the patient says is their answer to it\. Call look, then press the matching option with tap/);
+
+    const assistant = read("components/next/Assistant.tsx");
+    assert.match(assistant, /case "signup_said":[^}]*return \{ \.\.\.\(await signupSaid\(signupVoice\.current, args\.text, lastSaid\.current\)\) \};/);
+    assert.match(assistant, /const signup = signupNow\(\);\s+return \{ \.\.\.look\(\), exercise_running: inExercise\(\), \.\.\.\(signup \? \{ signup \} : \{\}\) \};/);
+    assert.match(assistant, /\(signup\s+\? signupOpening\(signup\)/);
+    // A message from the screen never opens the microphone by itself.
+    assert.match(assistant, /tell: \(text\) => \{\s+line\.current\?\.say\(text\);\s+\},/);
+
+    const heard: SignupHeard = { ok: true, understood: ["lower back pain for three weeks"], not_sure: null, next_question: "What makes it worse?", note: "" };
+    const got: string[] = [];
+    const join = (over: Partial<SignupVoice & { safety: boolean }> = {}): SignupVoice => ({
+      said: over.said ?? (async (text) => (got.push(text), heard)),
+      now: over.now ?? (() => ({ moment: "What's troubling you", question: "What is troubling you?", answered: [], still_to_ask: [], safety: over.safety ?? false })),
+    });
+    // The words go through unchanged, and so does the answer.
+    assert.deepEqual(await signupSaid(join(), "  My lower back has hurt for three weeks  ", "What is troubling you?"), heard);
+    assert.deepEqual(got, ["My lower back has hurt for three weeks"]);
+    // Not on the sign-up conversation, nothing to pass on, or only Kynex's own voice coming back: nothing is saved.
+    assert.equal((await signupSaid(null, "my back", "")).note, "No sign-up conversation is on the screen.");
+    for (const [words, last] of [["   ", ""], ["what is troubling you", "Hello. What is troubling you today?"]] as const) {
+      const r = await signupSaid(join(), words, last);
+      assert.equal(r.ok, false, words);
+    }
+    // On the safety check the words are never passed on: it is answered by a clear yes or no on the line itself.
+    const safety = await signupSaid(join({ safety: true }), "no nothing like that", "");
+    assert.equal(safety.ok, false);
+    assert.match(safety.note, /safety check/);
+    assert.equal(got.length, 1, "only the first answer above reached the sign-up page");
+    // A very long answer is cut, not refused.
+    await signupSaid(join(), "a".repeat(SIGNUP_MAX + 500), "");
+    assert.equal(got[1]?.length, SIGNUP_MAX);
+    // The step fails, never answers, or says no without a reason: Kynex is told to say so plainly, and that the
+    // patient can say it again or carry on by touch with nothing lost.
+    const failing = [
+      join({ said: async () => { throw new Error("500"); } }),
+      join({ said: () => new Promise<SignupHeard>(() => {}) }),
+      join({ said: async () => ({ ...heard, ok: false, note: "" }) }),
+    ];
+    for (const j of failing) {
+      const r = await signupSaid(j, "my back hurts", "", 30);
+      assert.equal(r.ok, false);
+      assert.equal(r.note, SIGNUP_NOT_SAVED);
+    }
+    assert.match(SIGNUP_NOT_SAVED, /Nothing was saved.*plainly.*carry on by touch on the screen\. Nothing they answered before is lost\./);
+    assert.equal(SIGNUP_WAIT_MS, 8_000);
+    // A page that breaks while being asked where it stands counts as "not on the screen", not as a crash.
+    assert.equal(signupNow(join({ now: () => { throw new Error("gone"); } })), null);
+
+    // The opening: the question as written; on the safety check, the line as written and a clear yes or no.
+    const now = { moment: "What's troubling you", question: "What is troubling you?", answered: ["age 52"], still_to_ask: [], safety: false };
+    assert.match(signupOpening(now), /^\[screen\] The sign-up conversation is on the screen.*Ask this question aloud, as it is written, and wait: "What is troubling you\?".*pass it on with signup_said\. Already answered, never ask about these again: age 52\.$/);
+    assert.match(signupOpening({ ...now, safety: true, question: "Have you lost control of your bladder or bowel?" }), /^\[screen\] The sign-up safety check is on the screen\. Read this line aloud exactly as written, then wait for a clear yes or no: "Have you lost control of your bladder or bowel\?"$/);
+    assert.match(signupOpening({ ...now, question: null }), /Nothing is being asked just now/);
+  });
+
+  test("a spoken word presses a button only when it matches whole words on it (23 Dec)", () => {
+    // Found while testing the sign-up safety check: "no", with no No button on the screen, pressed
+    // "Report extreme pain: alert your physio now", because "now" contains the letters "no".
+    const home = ["Start session", "Talk to your physio Chat, video call or visit", "Report extreme pain Alert your physio now", "Not now", "Notifications"];
+    assert.equal(matchLabel(home, "No"), -1);
+    assert.equal(matchLabel(home, "yes"), -1);
+    assert.equal(matchLabel([...home, "Yes", "No"], "no"), home.length + 1);
+    assert.equal(matchLabel([...home, "Yes", "No"], "Yes."), home.length);
+    // What worked before still works: the exact words, the first words, or whole words inside.
+    assert.equal(matchLabel(home, "start session"), 0);
+    assert.equal(matchLabel(home, "Start"), 0);
+    assert.equal(matchLabel(home, "report extreme pain"), 2);
+    assert.equal(matchLabel(home, "physio"), 1);
+    assert.equal(matchLabel(["No, thanks", "Yes, send"], "no"), 0);
+    assert.equal(matchLabel(["हाँ", "नहीं", "आगे बढ़ें"], "नहीं"), 1);
+    assert.equal(matchLabel(["आज का सेशन शुरू करें"], "सेशन"), 0);
+    assert.equal(matchLabel(home, "  "), -1);
+    assert.match(read("lib/assistant/screen.ts"), /const found = all\[matchLabel\(all\.map\(\(x\) => x\.label\), label\)\];/);
   });
 
   test("the microphone goes through the echo guard", () => {
