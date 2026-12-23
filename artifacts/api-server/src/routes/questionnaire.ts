@@ -221,7 +221,7 @@ questionnaireRouter.post("/questionnaire/understand", requireRole("patient"), as
   const byRules = understandByRules(text, lang, can, state.answers, focus, labels);
   const byAI = useAI ? await understandByAI(text, lang, can, state.answers, focus) : null;
   // What the AI service proposes is checked against the rules wherever the patient said "no" or "not".
-  let understood = byAI ? crossCheck(byAI, byRules) : null;
+  let understood = byAI ? crossCheck(byAI, byRules, text) : null;
   let applied = understood ? applyUnderstanding(understood, state.all, state.profile, state.answers, today) : null;
   if (!understood || !applied || applied.answers.length + applied.extras.length === 0) {
     understood = byRules;

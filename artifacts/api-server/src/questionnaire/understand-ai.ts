@@ -17,6 +17,9 @@ const TIMEOUT_MS = 6_000;
 /** Long numbers and email addresses never leave the server. */
 const redact = (s: string) => s.replace(/\+?\d[\d\s-]{7,}\d/g, "[number]").replace(/\S+@\S+\.\S+/g, "[email]");
 
+/** How much the last call used (words in, words out, as the service counts them), for working out the cost. */
+export const lastUse = { in: 0, out: 0 };
+
 export const aiReady = () => !!process.env.GEMINI_API_KEY && process.env.KYNEX_UNDERSTAND_AI !== "off";
 
 function instructions(lang: Lang): string {
@@ -146,7 +149,9 @@ export async function understandByAI(input: string, lang: Lang, questions: Quest
     console.error(`Sign-up understanding refused by Google: HTTP ${reply.status}`);
     return null;
   }
-  const body = (await reply.json().catch(() => null)) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[] } | null;
+  const body = (await reply.json().catch(() => null)) as { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number }; candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[] } | null;
+  lastUse.in = body?.usageMetadata?.promptTokenCount ?? 0;
+  lastUse.out = body?.usageMetadata?.candidatesTokenCount ?? 0;
   const text = body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   let raw: Raw;
   try {

@@ -203,12 +203,12 @@ describe("understanding a patient's own words", async () => {
       ack: "",
       by: "ai" as const,
     };
-    const checked = Object.fromEntries(crossCheck(ai, rules).found.map((f) => [f.key, f.value ?? f.text]));
+    const checked = Object.fromEntries(crossCheck(ai, rules, SAID4).found.map((f) => [f.key, f.value ?? f.text]));
     assert.equal(checked["6.7"], undefined, "\"I have had surgery\" is dropped: Kynex asks");
     assert.deepEqual(checked["6.1"], ["X-ray"], "the denied MRI is taken out, the X-ray stays");
     assert.equal(checked["5.11"], "No", "a choice that itself means no is kept");
     assert.deepEqual(checked["6.4"], ["High BP"], "words with no denial are left alone");
-    assert.equal(checked["x.helped"], "nothing");
+    assert.equal(checked["x.helped"], undefined, "words the patient never said are not trusted");
   });
 
   test("nothing outside a question's own choices is ever saved", () => {
