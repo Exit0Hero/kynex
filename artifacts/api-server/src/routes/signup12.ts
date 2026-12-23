@@ -1,0 +1,278 @@
+import { getDb, schema } from "@kynex/db";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { Router } from "express";
+import { ageOn } from "../auth/age.ts";
+import { requireRole } from "../auth/sessions.ts";
+import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Question } from "../questionnaire/logic.ts";
+import { ABOUT, afterPlaces, check12, complete, IDS, is12, LATER, next12, safety12, TWELVE_VERSION, twelveFor, type Answers12, type Id12, type Q12 } from "../questionnaire/twelve.ts";
+import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
+import { ack12, apply12, understand12 } from "../questionnaire/understand12.ts";
+import { keep, loadState, saveAnswer } from "./questionnaire.ts";
+
+const { questionnaireAnswers, safetyFlags, signupSaid, users } = schema;
+
+/**
+ * The sign-up with the project head's 12 questions (approved 23 Dec 2026): by talking to Kynex or by tapping.
+ * The questions, their choices and the two safety rules live in questionnaire/twelve.ts. No algorithm runs here:
+ * every answer is saved, with the version of the list and the date, for use later.
+ */
+export const signup12Router = Router();
+
+const GENDERS = ["female", "male", "other", "prefer_not_to_say"] as const;
+type Gender = (typeof GENDERS)[number];
+/** The gender as the published sheet's question words it, where it has that choice. */
+const SHEET_GENDER: Partial<Record<Gender, string>> = { female: "Female", male: "Male", prefer_not_to_say: "Prefer not to say" };
+
+async function load(userId: string) {
+  const { db } = await getDb();
+  const sheet = await loadState(userId);
+  const answers: Answers12 = {};
+  for (const id of IDS) if (sheet.answers[id] !== undefined) answers[id] = sheet.answers[id];
+  const [stop] = await db
+    .select({ questionId: safetyFlags.questionId, kind: safetyFlags.kind })
+    .from(safetyFlags)
+    .where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt), inArray(safetyFlags.questionId, IDS)));
+  return { sheet, answers, stop: stop ?? null };
+}
+
+function aboutOf(s: Awaited<ReturnType<typeof load>>) {
+  const { profile, answers, all } = s.sheet;
+  const num = (id: string) => (typeof answers[id] === "number" ? (answers[id] as number) : null);
+  const range = (id: string, min: number, max: number) => {
+    const q = all.find((x) => x.questionId === id && x.active);
+    return { min: q?.minValue ?? min, max: q?.maxValue ?? max };
+  };
+  const born = profile.dateOfBirth ? (ageOn(profile.dateOfBirth, new Date()) ?? null) : null;
+  return {
+    gender: (GENDERS as readonly string[]).includes(profile.gender ?? "") ? profile.gender : null,
+    age: born ?? num(ABOUT.age),
+    /** The age comes from a date of birth the clinic entered, so it is shown and not asked. */
+    ageKnown: born !== null,
+    heightCm: num(ABOUT.height),
+    weightKg: num(ABOUT.weight),
+    ranges: { age: { min: 18, max: range(ABOUT.age, 18, 100).max }, heightCm: range(ABOUT.height, 120, 220), weightKg: range(ABOUT.weight, 30, 200) },
+  };
+}
+
+const aboutDone = (a: ReturnType<typeof aboutOf>) => !!a.gender && a.age !== null && a.heightCm !== null && a.weightKg !== null;
+
+function view(s: Awaited<ReturnType<typeof load>>) {
+  const about = aboutOf(s);
+  return {
+    version: TWELVE_VERSION,
+    questions: twelveFor(s.answers),
+    answers: s.answers,
+    /** The first question still to answer, or null when all twelve are answered. */
+    next: next12(s.answers)?.id ?? null,
+    about,
+    aboutDone: aboutDone(about),
+    stop: s.stop,
+    done: s.sheet.done,
+  };
+}
+
+/** Saves one answer of the 12 (null clears it). The safety flag follows the latest answer. */
+async function save12(who: { userId: string; clinicId: string }, q: Q12, value: unknown) {
+  const { db } = await getDb();
+  await db.delete(safetyFlags).where(and(eq(safetyFlags.userId, who.userId), eq(safetyFlags.questionId, q.id)));
+  if (value === null) {
+    await db.delete(questionnaireAnswers).where(and(eq(questionnaireAnswers.userId, who.userId), eq(questionnaireAnswers.questionId, q.id)));
+    return;
+  }
+  await db
+    .insert(questionnaireAnswers)
+    .values({ clinicId: who.clinicId, userId: who.userId, questionId: q.id, setVersion: TWELVE_VERSION, value })
+    .onConflictDoUpdate({ target: [questionnaireAnswers.userId, questionnaireAnswers.questionId], set: { value, setVersion: TWELVE_VERSION, answeredAt: new Date() } });
+  const flag = safety12(q, value);
+  if (flag) await db.insert(safetyFlags).values({ clinicId: who.clinicId, userId: who.userId, questionId: q.id, kind: flag.kind, stopped: flag.stop ? 1 : 0 });
+}
+
+/** Question 1 has changed: questions 3 and 5 keep only what they still offer. */
+async function tidyAfterPlaces(who: { userId: string; clinicId: string }, answers: Answers12) {
+  const changes = afterPlaces(answers);
+  const qs = twelveFor(answers);
+  for (const [id, value] of Object.entries(changes) as [Id12, unknown][]) await save12(who, qs.find((q) => q.id === id)!, value);
+}
+
+signup12Router.get("/signup12", requireRole("patient"), async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(view(await load(req.user!.id)));
+});
+
+/** About you: gender, age, height and weight, entered directly on one screen. Send only what has changed. */
+signup12Router.put("/signup12/about", requireRole("patient"), async (req, res) => {
+  const body = (req.body ?? {}) as { gender?: unknown; age?: unknown; heightCm?: unknown; weightKg?: unknown };
+  const userId = req.user!.id;
+  const s = await load(userId);
+  if (!s.sheet.set) return void res.status(409).json({ error: "The questions aren't ready yet." });
+  if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
+  const { db } = await getDb();
+  const who = { userId, clinicId: req.user!.clinicId, setVersion: s.sheet.set.version };
+  const about = aboutOf(s);
+
+  const numbers: [unknown, string, { min: number; max: number }, string][] = [
+    [body.age, ABOUT.age, about.ranges.age, "age"],
+    [body.heightCm, ABOUT.height, about.ranges.heightCm, "height in cm"],
+    [body.weightKg, ABOUT.weight, about.ranges.weightKg, "weight in kg"],
+  ];
+  const toSave: [Question, number][] = [];
+  for (const [raw, id, range, name] of numbers) {
+    if (raw === undefined) continue;
+    if (id === ABOUT.age && about.ageKnown) continue; // the clinic's date of birth stands
+    const q = s.sheet.all.find((x) => x.questionId === id && x.active);
+    if (!q) return void res.status(409).json({ error: "The questions aren't ready yet." });
+    const n = typeof raw === "number" && Number.isInteger(raw) ? raw : NaN;
+    if (!(n >= range.min && n <= range.max)) return void res.status(400).json({ error: `Enter your ${name} as a number from ${range.min} to ${range.max}.` });
+    const checked = checkAnswer(q, n);
+    if (!checked.ok) return void res.status(400).json({ error: checked.message });
+    toSave.push([q, n]);
+  }
+  if (body.gender !== undefined && !(GENDERS as readonly unknown[]).includes(body.gender)) return void res.status(400).json({ error: "Pick one of the choices." });
+
+  for (const [q, n] of toSave) await saveAnswer(who, q, n);
+  if (body.gender !== undefined) {
+    const gender = body.gender as Gender;
+    const q = s.sheet.all.find((x) => x.questionId === ABOUT.gender && x.active);
+    const worded = SHEET_GENDER[gender];
+    // The sheet's own gender question keeps the same answer where it has that choice ("Other" it does not have).
+    if (q && worded && q.options.includes(worded)) await saveAnswer(who, q, worded);
+    else if (q) await saveAnswer(who, q, null);
+    await db.update(users).set({ gender, updatedAt: new Date() }).where(eq(users.id, userId));
+  }
+  res.json(view(await load(userId)));
+});
+
+/** Saves one of the 12, answered on the screen. */
+signup12Router.put("/signup12/answers/:id", requireRole("patient"), async (req, res) => {
+  const id = String(req.params.id);
+  if (!is12(id)) return void res.status(404).json({ error: "That question isn't one of the 12." });
+  const userId = req.user!.id;
+  const s = await load(userId);
+  if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
+  const q = twelveFor(s.answers).find((x) => x.id === id)!;
+  const checked = check12(q, (req.body as { value?: unknown } | undefined)?.value);
+  if (!checked.ok) return void res.status(400).json({ error: checked.message });
+  const who = { userId, clinicId: req.user!.clinicId };
+  await save12(who, q, checked.value);
+  if (id === "s1") await tidyAfterPlaces(who, { ...s.answers, s1: checked.value });
+  // Picked by touch: the words an earlier spoken answer came from no longer describe it.
+  const { db } = await getDb();
+  await db.delete(signupSaid).where(and(eq(signupSaid.userId, userId), eq(signupSaid.key, id)));
+  res.json(view(await load(userId)));
+});
+
+/** How often one person can send words to be understood in an hour (each spoken turn is one). */
+const TURNS_PER_HOUR = 240;
+const turns = new Map<string, number[]>();
+
+/**
+ * The patient's own words, from the talk way. Everything they answer among the 12 is saved in one go, so none of it
+ * is asked again. What they say beyond the 12 (their goal, their sleep, their age) is kept too: it answers the
+ * questions the app asks later, so those are not asked either. The two safety questions are never filled from here.
+ */
+signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) => {
+  const body = (req.body ?? {}) as { text?: unknown; lang?: unknown; focus?: unknown; labels?: unknown };
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  const lang: Lang = body.lang === "hi" ? "hi" : "en";
+  const focus = typeof body.focus === "string" && body.focus.length <= 8 ? body.focus : undefined;
+  const labels: Record<string, string> = {};
+  if (body.labels && typeof body.labels === "object") {
+    for (const [k, v] of Object.entries(body.labels as Record<string, unknown>).slice(0, 40)) if (typeof v === "string" && v.length <= 120) labels[k] = v;
+  }
+  if (!text || text.length > 1500) return void res.status(400).json({ error: "Send the patient's words as text, up to 1500 characters." });
+  const userId = req.user!.id;
+  const now = Date.now();
+  const mine = (turns.get(userId) ?? []).filter((t) => now - t < 3_600_000);
+  if (mine.length >= TURNS_PER_HOUR) return void res.status(429).json({ error: "Too many answers at once. Please try again in a while." });
+  mine.push(now);
+  turns.set(userId, mine);
+
+  const s = await load(userId);
+  if (!s.sheet.set) return void res.status(409).json({ error: "The questions aren't ready yet." });
+  if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
+  const who = { userId, clinicId: req.user!.clinicId, setVersion: s.sheet.set.version };
+
+  // The 12.
+  const found = understand12(text, lang, s.answers, focus && is12(focus) ? focus : undefined, labels);
+  const applied = apply12(found, s.answers);
+  const after: Answers12 = { ...s.answers };
+  for (const a of applied) {
+    await save12(who, a.q, a.value);
+    after[a.id] = a.value;
+    await keep(who, { key: a.id, kind: "said", text: a.text, words: a.words });
+  }
+  if (applied.some((a) => a.id === "s1")) await tidyAfterPlaces(who, after);
+
+  // Beyond the 12: About you, and the questions the app asks later. The same rules as before, on those questions only.
+  const today = new Date();
+  const beyond = new Set<string>([...LATER, ABOUT.age, ABOUT.height, ABOUT.weight]);
+  const can = s.sheet.all.filter((q) => beyond.has(q.questionId) && isVisible(q, s.sheet.profile, s.sheet.answers, today) && q.safetyAction === "").map((q) => withResolvedOptions(q, s.sheet.answers));
+  const extra = understandByRules(text, lang, can, s.sheet.answers as Answers, focus && beyond.has(focus) ? focus : undefined, labels);
+  const more = applyUnderstanding(extra, s.sheet.all, s.sheet.profile, s.sheet.answers as Answers, today);
+  for (const a of more.answers) {
+    if (!beyond.has(a.question.questionId)) continue;
+    await saveAnswer(who, a.question, a.value);
+    await keep(who, { key: a.question.questionId, kind: "said", text: a.found.text, words: a.found.words });
+  }
+  for (const x of more.extras) await keep(who, { key: x.key, kind: "extra", text: x.text, words: x.words });
+
+  const nothingHelped = more.extras.some((x) => x.key === "x.helped" && x.text === "nothing");
+  const keys = [...applied.map((a) => a.id as string), ...more.answers.filter((a) => beyond.has(a.question.questionId)).map((a) => a.question.questionId)];
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ state: view(await load(userId)), heard: { keys, ack: ack12(found.filter((f) => applied.some((a) => a.id === f.id)), nothingHelped, lang, keys.length + more.extras.length > 0) } });
+});
+
+/** Finishes the sign-up once About you and all twelve are answered and no safety stop is open. */
+signup12Router.post("/signup12/finish", requireRole("patient"), async (req, res) => {
+  const userId = req.user!.id;
+  const s = await load(userId);
+  if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
+  if (!aboutDone(aboutOf(s))) return void res.status(400).json({ error: "About you still needs an answer." });
+  const missing = twelveFor(s.answers).find((q) => !complete(q, s.answers[q.id]));
+  if (missing) return void res.status(400).json({ error: `Question ${missing.n} still needs an answer.` });
+  const { db } = await getDb();
+  await db.update(users).set({ questionnaireDoneAt: new Date(), updatedAt: new Date() }).where(eq(users.id, userId));
+  res.json(view(await load(userId)));
+});
+
+/** The day in India, so "at most one a day" turns over at midnight there. */
+const dayOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+const NOT_NOW = "later.notnow";
+
+/**
+ * The one question the app may ask on Home today, or none. At most one a day: once a later question has been answered
+ * or put off ("Not now"), nothing more is asked until tomorrow. Only after sign-up, never while a safety stop is open,
+ * and never a question that already has an answer (by tap, or from what the patient said aloud at sign-up).
+ */
+async function laterCard(userId: string) {
+  const { db } = await getDb();
+  const sheet = await loadState(userId);
+  if (!sheet.set || !sheet.done) return null;
+  const [stop] = await db.select({ id: safetyFlags.id }).from(safetyFlags).where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt)));
+  if (stop) return null;
+  const today = dayOf(new Date());
+  const answered = await db.select({ at: questionnaireAnswers.answeredAt }).from(questionnaireAnswers).where(and(eq(questionnaireAnswers.userId, userId), inArray(questionnaireAnswers.questionId, LATER)));
+  if (answered.some((a) => dayOf(a.at) === today)) return null;
+  const [putOff] = await db.select({ at: signupSaid.updatedAt }).from(signupSaid).where(and(eq(signupSaid.userId, userId), eq(signupSaid.key, NOT_NOW)));
+  if (putOff && dayOf(putOff.at) === today) return null;
+  const now = new Date();
+  for (const id of LATER) {
+    const q = sheet.all.find((x) => x.questionId === id);
+    if (!q || !isVisible(q, sheet.profile, sheet.answers, now) || sheet.answers[id] !== undefined) continue;
+    const r = withResolvedOptions(q, sheet.answers);
+    // No typing on the card: the goal's "Write my own" is left for the goal page.
+    return { id, prompt: r.prompt, answerType: r.answerType, options: r.options.filter((o) => o !== "Write my own") };
+  }
+  return null;
+}
+
+signup12Router.get("/signup12/later", requireRole("patient"), async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ card: await laterCard(req.user!.id) });
+});
+
+/** "Not now": the question waits for another day. */
+signup12Router.post("/signup12/later/not-now", requireRole("patient"), async (req, res) => {
+  await keep({ userId: req.user!.id, clinicId: req.user!.clinicId }, { key: NOT_NOW, kind: "later", text: dayOf(new Date()), words: "" });
+  res.json({ card: null });
+});

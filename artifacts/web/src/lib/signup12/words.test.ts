@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import type { Q12, State12 } from "./api.ts";
+import { GENDER, HI, labelsOf, LEVELS, opt, pendingIn, pictureOf, promptOf, sayHint, spokenFor, SPOTS, summaryOf } from "./words.ts";
+
+/**
+ * The wording of the 12 sign-up questions. The choices themselves live on the server (questionnaire/twelve.ts); the
+ * lists below are the same ones, so a choice added there without its Hinglish wording fails here.
+ */
+const PLACES = ["Neck", "Upper back", "Lower back", "Hip", "Shoulder", "Knee", "Elbow", "Wrist", "Ankle"];
+const CHOICES = [
+  ...PLACES,
+  ...Object.values(SPOTS).flat(),
+  ...LEVELS,
+  "Weight loss, or loss of appetite", "Fever, chills or night sweats", "Night pain that no position eases", "A recent bad fall, accident or injury", "A change in bladder or bowel control",
+  "Numbness around the private parts, buttocks or inner thighs", "Weakness in arms or legs that is getting worse", "Loss of balance", "Feeling dizzy or unsteady",
+  "Arm pain, numbness or tingling", "Headaches", "Clumsy or weak hands", "Both hands affected", "Pain with deep breathing", "A curve in the spine", "Numbness around the ribs", "Chest wall pain", "Band-like tightness",
+  "Leg pain", "Leg numbness or tingling", "Leg weakness", "Difficulty walking distances", "Yes", "No",
+  "Less than 2 weeks", "2 to 6 weeks", "6 weeks to 3 months", "3 to 12 months", "More than a year",
+  "Sitting", "Bending", "Standing", "Walking", "Lying down", "Carrying weight",
+  "Looking up", "Looking down", "Turning my head", "Staying in one position for long", "Lying down or sleeping", "Sitting for long", "Bending forward", "Twisting", "Deep breathing",
+  "Lifting", "A fall or an accident", "Got better", "Stayed the same", "Got worse", "Comes and goes", "Always there",
+  "Heart medicines", "Painkillers", "Antidepressants", "Other medicines", "I am not on any medicine", "Spine surgery", "Other surgery", "No surgery",
+  "Severe osteoporosis", "Stroke", "Diabetes", "Cancer", "Thyroid", "None of these",
+];
+const q = (id: string, kind: Q12["kind"], options: string[], none: string | null = null, safety = false): Q12 => ({ id: id as Q12["id"], n: Number(id.slice(1)), prompt: "", kind, options, groups: [], none, safety });
+const about = { gender: "female" as const, age: 52, ageKnown: false, heightCm: 160, weightKg: 70, ranges: { age: { min: 18, max: 100 }, heightCm: { min: 120, max: 220 }, weightKg: { min: 30, max: 200 } } };
+const state = (answers: State12["answers"]): State12 => ({
+  version: 1,
+  questions: [q("s1", "places", PLACES), q("s2", "many", ["Loss of balance", "None of these"], "None of these", true), q("s3", "one", ["Yes", "No"], null, true), q("s5", "many", ["Sitting", "None of these"], "None of these"), q("s7", "many", ["Lifting", "None of these"], "None of these"), q("s10", "many", ["Painkillers", "I am not on any medicine"], "I am not on any medicine"), q("s12", "many", ["Thyroid", "None of these"], "None of these")],
+  answers,
+  next: null,
+  about,
+  aboutDone: true,
+  stop: null,
+  done: false,
+});
+
+describe("the 12 questions in English and everyday Hinglish", () => {
+  test("every choice has its Hinglish wording, in Hindi letters", () => {
+    for (const c of CHOICES) {
+      assert.ok(HI[c], `no Hinglish for "${c}"`);
+      assert.match(HI[c]!, /[\u0900-\u097F]/, c);
+      assert.equal(opt(c, "hi"), HI[c]);
+    }
+    assert.deepEqual(Object.keys(HI).filter((k) => !CHOICES.includes(k)), [], "no wording is left over for a choice that has gone");
+  });
+
+  test("the level wordings are the ones the server reads when they are said aloud", () => {
+    // questionnaire/understand12.ts reads these words: if the Hinglish changes here, it must change there too.
+    assert.match(HI["I am in bed and can't move"]!, /बिस्तर/);
+    assert.match(HI["I can't do my regular activities"]!, /रोज़ के काम नहीं/);
+    assert.match(HI["Some things are hard to do"]!, /कुछ काम मुश्किल/);
+    assert.match(HI["Low: some discomfort"]!, /हल्का/);
+  });
+
+  test("every question has its wording in both languages, and question 3 reads as a yes or no for joints", () => {
+    for (let n = 1; n <= 12; n++) for (const lang of ["en", "hi"] as const) assert.ok(promptOf(q(`s${n}`, "one", []), lang).length > 8, `s${n} ${lang}`);
+    assert.match(promptOf(q("s3", "one", ["Yes", "No"]), "en"), /^Have you felt heaviness, pain, tingling, numbness or weakness in your arms or legs\?$/);
+    assert.equal(promptOf(q("s3", "many", ["Leg pain"]), "en"), "Do you have any of these?");
+    assert.equal(opt("Severe osteoporosis", "en"), "Severe osteoporosis (weak bones)");
+    assert.equal(labelsOf(["Yes"], "en"), undefined);
+    assert.deepEqual(labelsOf(["Yes"], "hi"), { Yes: "हाँ" });
+  });
+
+  test("question 1 is asked aloud in steps: the place, then the exact spot for the neck and back, then how bad", () => {
+    const s1 = q("s1", "places", PLACES);
+    assert.equal(spokenFor(s1, {}, "en"), "Where does it hurt?");
+    assert.deepEqual(pendingIn([{ place: "Lower back" }]), { place: "Lower back", part: "spot" });
+    assert.deepEqual(pendingIn([{ place: "Knee" }]), { place: "Knee", part: "level" });
+    assert.equal(pendingIn([{ place: "Knee", level: LEVELS[0] }, { place: "Neck", spot: "One side", level: LEVELS[1] }]), null);
+    assert.match(spokenFor(s1, { s1: [{ place: "Lower back" }] }, "en"), /^Where exactly is it in your lower back\? You can say: .*Spreads below the knee\.$/);
+    assert.match(spokenFor(s1, { s1: [{ place: "Lower back", spot: "One side" }] }, "en"), /^How bad is it in your lower back\? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move\.$/);
+    assert.match(spokenFor(s1, { s1: [{ place: "Knee" }] }, "hi"), /^घुटना में दर्द कितना है\?/);
+    assert.match(sayHint(q("s9", "one", ["Comes and goes", "Always there"]), {}, "en"), /^You can say: Comes and goes; Always there$/);
+    assert.doesNotMatch(sayHint(q("s12", "many", ["Thyroid", "None of these"], "None of these"), {}, "en"), /None of these/);
+  });
+
+  test("the summary and the first picture only repeat what the patient said", () => {
+    const s = state({ s1: [{ place: "Lower back", spot: "One side", level: "Some things are hard to do" }], s2: ["None of these"], s3: "No", s4: "More than a year", s5: ["Sitting"], s7: ["Lifting"], s8: "Got worse", s9: "Always there", s10: ["I am not on any medicine"], s11: "No surgery", s12: ["Thyroid"] });
+    for (const lang of ["en", "hi"] as const) {
+      const text = summaryOf(s, lang).map((g) => `${g.title}: ${g.bits.map((b) => (typeof b === "string" ? b : b.a)).join("")}`).join("\n");
+      assert.doesNotMatch(text, /undefined|NaN|\[object/, lang);
+      // No algorithm: no condition, no percentage, no grading of the pain.
+      assert.doesNotMatch(text, /disc|sciatica|slip|spondyl|%|severe pain|moderate|mild|likely|probably|weeks of|recover/i, lang);
+    }
+    const en = summaryOf(s, "en").map((g) => g.bits.map((b) => (typeof b === "string" ? b : b.a)).join("")).join(" ");
+    assert.match(en, /My lower back: one side\. Some things are hard to do\./);
+    assert.match(en, /None of the nine signs\./);
+    assert.match(en, /I have had it for more than a year\. It began with lifting\. Since then it has got worse\. It is always there\./);
+    assert.match(en, /Medicines: none\. Surgery in the last year: no surgery\. A doctor has told me I have: Thyroid\./);
+    assert.match(en, /Female, 52, 160 cm, 70 kg\./);
+    assert.deepEqual(summaryOf(s, "en").map((g) => g.open), ["s1", "s2", "s4", "s5", "s10", "about"]);
+    assert.deepEqual(pictureOf(s, "en"), { where: "Your lower back", howLong: "More than a year", worse: "Sitting" });
+    assert.equal(pictureOf(state({ s1: [{ place: "Knee" }, { place: "Neck" }], s5: ["None of these"] }), "en").worse, "");
+    assert.equal(Object.keys(GENDER).length, 4);
+  });
+});

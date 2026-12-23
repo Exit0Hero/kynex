@@ -38,9 +38,10 @@ type Step = { kind: "part"; id: MomentId } | { kind: "info"; info: Info };
 type Stage = "talk" | "summary" | "profile" | "use" | "reminders" | "preparing" | "picture";
 
 /**
- * BEHIND THE NEW-SIGN-UP SWITCH, WHICH IS OFF (see QuestionnairePage.tsx). Built to the version 2 drawings; the project
- * head then asked for a first screen that lets the person choose to talk or to tap (version 3, being drawn), so this
- * is not what people see until that is approved and built.
+ * THE EARLIER CONVERSATION (version 2 drawings). It was replaced by the project head's 12 questions
+ * (QuestionnaireTwelve.tsx) before any patient saw it. It is reachable only when the server's KYNEX_NEW_SIGNUP is
+ * "conversation", and is kept so its checks keep running. The stop screen and the "just checking" pop-up below are
+ * shared with the 12.
  *
  * Sign-up as a conversation (approved 23 Dec 2026, version 2 drawings). Six parts: what is troubling you, your day,
  * the safety check, your health, about you, your goal. In each, Kynex asks one open question; whatever the patient
@@ -471,7 +472,7 @@ function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady:
 }
 
 /** One check before an answer that pauses Kynex. "No" leaves the answer as it was. */
-function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: boolean; onYes: () => void; onNo: () => void }) {
+export function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: boolean; onYes: () => void; onNo: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(11,34,51,.45)] md:items-center">
       <div role="alertdialog" aria-labelledby="confirm-stop-title" className="flex w-full max-w-md flex-col gap-4 rounded-t-[28px] bg-canvas px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-5 md:rounded-[28px] md:pb-5">
@@ -495,7 +496,7 @@ function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: boolean;
   );
 }
 
-function StopScreen({ kind, me }: { kind: string; me: Me }) {
+export function StopScreen({ kind, me }: { kind: string; me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
   const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => (replayIntro(true), window.location.assign("/"))) } });

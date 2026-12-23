@@ -23,8 +23,24 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Start-up again after a restart (test app)", in: { "App.tsx": ["introDue()", "<WelcomeIntro"], "pages/onboarding/WelcomeBack.tsx": ["replayIntro(true)"] } },
 
   // Sign-up questions
-  // The sign-up people see today (the new-sign-up switch is off): one question at a time.
-  { screen: "One switch chooses the sign-up, and it is off: people see the sign-up of today", in: { "pages/patient/QuestionnairePage.tsx": ["<QuestionnaireClassic", "<QuestionnaireConversation", "fetchMode"], "lib/signup/api.ts": ["/questionnaire/mode"] } },
+  // THE SIGN-UP PEOPLE SEE (approved and switched on 23 Dec 2026, version 4 drawings): the project head's 12 questions,
+  // by talking or by tapping. KYNEX_NEW_SIGNUP=off on the server brings back the sign-up of before.
+  { screen: "The 12: the first screen, talk or tap", in: { "pages/patient/QuestionnaireTwelve.tsx": ["How would you like to answer my questions?", "Talk to Kynex", "Answer on the screen", "You can change at any time. Your answers are kept.", "voiceOnly: true"] } },
+  { screen: "The 12: About you on one short screen, not counted", in: { "pages/patient/QuestionnaireTwelve.tsx": ["function AboutYou", "First, a little about you.", "Before we begin", "Tap a box to enter the number, or just say it."] } },
+  { screen: "The 12: one question at a time, counted 1 of 12, tap the answer", in: { "pages/patient/QuestionnaireTwelve.tsx": ["<Bar12", "<OneTap", "<Many", "<Places", "of 12"], "components/signup12/parts.tsx": ["export function OneTap", "export function TickAll", "length: 12"] } },
+  { screen: "The 12: question 1, the place, the exact spot and how bad it is", in: { "pages/patient/QuestionnaireTwelve.tsx": ["function Places", "where exactly?", "how bad is it?"], "lib/signup12/words.ts": ["Low: some discomfort", "Some things are hard to do", "I can't do my regular activities", "I am in bed and can't move"] } },
+  { screen: "The 12: the safety questions, answered on the screen and never from what was said", in: { "pages/patient/QuestionnaireTwelve.tsx": ["function SafetyQuestion", "Kynex is asking", "None of the others", "<ConfirmStop", "This is a safety question."], "lib/signup12/words.ts": ["Safety check"] } },
+  { screen: "The 12: after a worrying answer, Please call your clinic", in: { "pages/patient/QuestionnaireTwelve.tsx": ["<StopScreen"], "pages/patient/QuestionnaireConversation.tsx": ["export function StopScreen", "Please call your clinic"] } },
+  { screen: "The 12: talking, Kynex asks and listens, and does not ask again", in: { "pages/patient/QuestionnaireTwelve.tsx": ["signupVoice.current = {", "You said", "Kynex is listening", "said12("], "lib/signup12/words.ts": ["export function spokenFor", "export function sayHint"] } },
+  { screen: "The 12: changing from one way to the other, answers kept", in: { "pages/patient/QuestionnaireTwelve.tsx": ["<SwitchWay", "Your answers so far are kept."], "components/signup12/parts.tsx": ["export function SwitchWay"], "lib/signup12/words.ts": ["Talk to Kynex instead", "Answer on the screen instead"] } },
+  { screen: "The 12: if the microphone is refused, the screen way starts", in: { "pages/patient/QuestionnaireTwelve.tsx": ['ai.state === "nomic"', "We will use the screen.", "How to turn the microphone on"] } },
+  { screen: "The 12: Here's what I understood", in: { "pages/patient/QuestionnaireTwelve.tsx": ["Here’s what I understood", "Yes, that’s right", "Change something", "What Kynex knows so far"], "lib/signup12/words.ts": ["export function summaryOf"] } },
+  { screen: "The 12: the first picture, only what the patient said", in: { "pages/patient/QuestionnaireTwelve.tsx": ["Here is your first picture.", "Do the short movement test", "Later"], "lib/signup12/words.ts": ["export function pictureOf"] } },
+  { screen: "The 12 in everyday Hinglish (D-100)", in: { "lib/signup12/words.ts": ["export const HI", "दर्द कहाँ है, और वहाँ कितना है?", "इनमें से कोई नहीं"] } },
+  { screen: "Later, on Home: one question from Kynex, at most one a day", in: { "pages/PatientHome.tsx": ["<LaterQuestion"], "components/signup12/LaterQuestion.tsx": ["A question from Kynex", "Kynex is asking", "Not now", "Thank you. That is saved.", "I will ask again another day."] } },
+
+  // The sign-up of before (KYNEX_NEW_SIGNUP=off): one question at a time from the published sheet.
+  { screen: "One switch chooses the sign-up: the 12 unless it is off", in: { "pages/patient/QuestionnairePage.tsx": ["<QuestionnaireTwelve", "<QuestionnaireClassic", "<QuestionnaireConversation", "fetchMode"], "lib/signup/api.ts": ["/questionnaire/mode"] } },
   { screen: "About you: gender (today's sign-up)", in: { "components/questionnaire/QuestionInput.tsx": ['options.includes("Male")', "nx-tiles"], "pages/patient/QuestionnaireClassic.tsx": ["Hey Kynex"] } },
   { screen: "Sign-up questions in Hindi, D-100 (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["questionText(", "optionText("], "lib/questions-hi.ts": ["QUESTIONS_HI"] } },
   { screen: "Age, height and weight (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<BodyPage", "Your age, height and weight", "<Ruler"] } },
@@ -36,7 +52,8 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Preparing your Kynex (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Preparing", "Preparing your Kynex"] } },
   { screen: "Thank you for trusting us (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Ready", "Thank you for trusting us"] } },
 
-  // Behind the switch (off): sign-up as a conversation, built 23 Dec 2026 to the version 2 drawings. Version 3 is being drawn.
+  // The earlier conversation (version 2 drawings, 23 Dec 2026), replaced by the 12 before any patient saw it. It is
+  // reachable only with KYNEX_NEW_SIGNUP=conversation and is kept so its checks keep running.
 
   { screen: "Conversation: one answer fills many things (\"You said\", \"Also understood, and put where it belongs\")", in: { "pages/patient/QuestionnaireConversation.tsx": ["<Conversation", "stepsFor("], "components/signup/Conversation.tsx": ["You said", "You typed", "Also understood, and put where it belongs", "Hey Kynex"], "lib/signup/api.ts": ["/questionnaire/understand"] } },
   { screen: "Conversation: Kynex does not ask again", in: { "components/signup/Conversation.tsx": ["Already answered, so Kynex does not ask"] } },

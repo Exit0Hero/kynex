@@ -1183,3 +1183,69 @@ button.nx-or { min-height: 48px; padding: 0 16px; border-radius: 999px; backgrou
 @media (min-width: 1024px) { .nx-tq { left: 50%; right: auto; width: 480px; margin-left: -240px; bottom: 28px; } .nx-stopb { left: 32px; bottom: 30px; } .nx-tguide { right: 32px; bottom: 30px; } }
 .nx-teamtag { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: rgb(31 51 80 / 0.08); color: var(--color-ink-soft); }
 @media (prefers-reduced-motion: reduce) { .nx-bl.h, .nx-bl.hh { animation: none; } }
+
+/* ---------- Sign-up with the 12 questions, by talking or by tapping (approved 23 Dec 2026, version 4 drawings) ---------- */
+.nx-s12-segs { gap: 4px; }
+.nx-s12-ways { display: flex; flex-direction: column; gap: 14px; margin-top: 26px; }
+.nx-s12-way { display: flex; align-items: center; gap: 16px; width: 100%; padding: 20px 18px; border-radius: 30px; text-align: left; min-height: 104px; box-shadow: 0 0 0 1.5px rgb(244 128 32 / 0.55), 0 18px 40px -24px rgb(31 51 80 / 0.3); }
+.nx-s12-way .wi { width: 60px; height: 60px; border-radius: 50%; background: rgb(244 128 32 / 0.13); color: #f48020; display: grid; place-items: center; flex: none; }
+.nx-s12-way .wi svg { width: 30px; height: 30px; }
+.nx-s12-way .wt { flex: 1; min-width: 0; }
+.nx-s12-way .wt b { display: block; font-size: 21px; font-weight: 600; }
+.nx-s12-way .wt small { display: block; font-size: 15px; color: var(--color-ink-soft); margin-top: 3px; line-height: 1.3; }
+.nx-s12-way > svg { width: 22px; height: 22px; color: #8a94a0; flex: none; }
+.nx-s12-col { display: flex; flex-direction: column; gap: 10px; }
+.nx-s12-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 18px; border-radius: 22px; text-align: left; font-size: 17px; line-height: 1.25; background: rgb(255 255 255 / 0.72); border: 1px solid rgb(255 255 255 / 0.9); box-shadow: 0 6px 14px -10px rgb(31 51 80 / 0.24); transition: background 0.2s, color 0.2s; }
+.nx-s12-opt:disabled { opacity: 0.6; }
+.nx-s12-opt[aria-pressed="true"], .nx-s12-opt[aria-checked="true"] { background: #28405d; border-color: #28405d; color: #fff; font-weight: 600; }
+.nx-s12-opt.tick { padding-left: 14px; }
+.nx-s12-opt .bx { width: 26px; height: 26px; border-radius: 8px; border: 2px solid rgb(31 51 80 / 0.35); background: #fff; flex: none; display: grid; place-items: center; }
+.nx-s12-opt .bx svg { width: 18px; height: 18px; stroke-width: 3; color: #fff; }
+.nx-s12-opt[aria-checked="true"] .bx { background: #f48020; border-color: #f48020; }
+.nx-s12-opt.none { margin-top: 8px; justify-content: center; border: 1.5px dashed rgb(31 51 80 / 0.35); background: transparent; box-shadow: none; color: var(--color-ink-soft); }
+.nx-s12-opt.none[aria-checked="true"] { background: #28405d; border-style: solid; color: #fff; }
+.nx-s12-grp { font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-ink-soft); font-weight: 700; margin: 6px 4px 0; }
+.nx-s12-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nx-s12-yn .nx-s12-opt { min-height: 76px; justify-content: center; font-size: 21px; }
+.nx-chips button.nx-s12-open { box-shadow: 0 0 0 2px #f48020; }
+.nx-chips button svg { width: 16px; height: 16px; stroke-width: 2.6; }
+.nx-s12-lv { padding: 14px; margin-top: 14px; display: flex; flex-direction: column; gap: 9px; border-radius: 28px; }
+.nx-s12-lv .pt { font-size: 16.5px; font-weight: 600; padding: 2px 4px; }
+.nx-s12-lv .nx-s12-opt { min-height: 54px; background: #fff; font-size: 16.5px; }
+.nx-s12-lv .nx-s12-opt[aria-pressed="true"] { background: #28405d; }
+.nx-s12-sw { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 52px; margin-top: 10px; border-radius: 999px; font-size: 15.5px; font-weight: 600; color: #28405d; background: rgb(31 51 80 / 0.06); border: 1.5px solid rgb(31 51 80 / 0.16); }
+.nx-s12-sw svg { width: 20px; height: 20px; color: #f48020; }
+.nx-s12-kept { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: rgb(74 157 106 / 0.12); color: #2f7a4d; font-size: 14.5px; font-weight: 600; }
+.nx-s12-kept svg { width: 18px; height: 18px; flex: none; stroke-width: 2.4; }
+.nx-s12-lab { font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-ink-soft); font-weight: 700; margin-left: 4px; margin-bottom: 8px; }
+.nx-s12-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.nx-s12-g2 .nx-s12-opt { min-height: 50px; justify-content: center; font-size: 16px; border-radius: 999px; }
+.nx-s12-f { display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 0 18px; border-radius: 22px; }
+.nx-s12-f .fl { font-size: 16px; color: var(--color-ink-soft); width: 70px; flex: none; }
+.nx-s12-f .fv { flex: 1; min-width: 0; width: 100%; font-size: 28px; font-weight: 300; letter-spacing: -0.02em; background: transparent; outline: none; }
+.nx-s12-f .fv.short { flex: none; width: 46px; }
+.nx-s12-f:focus-within { box-shadow: 0 0 0 2px #f48020; }
+.nx-s12-f small { font-size: 14.5px; color: var(--color-ink-soft); }
+.nx-s12-f .un { display: flex; border-radius: 999px; background: rgb(31 51 80 / 0.07); padding: 3px; margin-left: 6px; flex: none; }
+.nx-s12-f .un button { padding: 6px 12px; border-radius: 999px; font-size: 13.5px; color: var(--color-ink-soft); }
+.nx-s12-f .un button[aria-pressed="true"] { background: #fff; color: #28405d; font-weight: 600; box-shadow: 0 2px 6px rgb(0 0 0 / 0.12); }
+.nx-s12-chip { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(31 51 80 / 0.07); color: #28405d; flex: none; }
+.nx-s12-chip svg { width: 20px; height: 20px; }
+.nx-s12-sum .nx-sgrp b { color: var(--color-ink); font-weight: 600; text-decoration: underline; text-decoration-color: #f48020; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* One question from Kynex, on Home */
+.nx-s12-ask { padding: 16px 16px 10px; border-radius: 28px; }
+.nx-s12-ask.voice { box-shadow: 0 0 0 2px #f48020, 0 18px 40px -22px rgb(31 51 80 / 0.3); }
+.nx-s12-ask .lab { display: flex; align-items: center; gap: 6px; font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; color: #b3540d; font-weight: 700; }
+.nx-s12-ask h3 { font-size: 20px; font-weight: 500; line-height: 1.25; margin: 8px 0 12px; letter-spacing: -0.01em; }
+.nx-s12-ask .nx-chips button { background: #fff; min-height: 46px; font-size: 15.5px; }
+.nx-s12-ask .foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--color-ink-soft); }
+.nx-s12-ask .foot span { flex: 1; display: flex; align-items: center; gap: 7px; }
+.nx-s12-ask .foot span svg { width: 18px; height: 18px; color: #f48020; }
+.nx-s12-ask .foot button { flex: none; min-height: 44px; padding: 0 6px; font-size: 14.5px; font-weight: 600; color: #28405d; text-decoration: underline; }
+.nx-s12-ask .foot button.save { text-decoration: none; padding: 0 18px; border-radius: 999px; background: #f48020; color: #fff; }
+.nx-s12-ask.said { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.nx-s12-ask .okc { width: 44px; height: 44px; border-radius: 50%; background: rgb(74 157 106 / 0.14); color: #2f7a4d; display: grid; place-items: center; flex: none; }
+.nx-s12-ask .okc.later { background: rgb(31 51 80 / 0.08); color: #28405d; }
+.nx-s12-ask .okc svg { width: 22px; height: 22px; stroke-width: 2.4; }
+.nx-s12-ask.said b { display: block; font-size: 17px; font-weight: 600; }
+.nx-s12-ask.said small { display: block; font-size: 14px; color: var(--color-ink-soft); margin-top: 2px; line-height: 1.35; }

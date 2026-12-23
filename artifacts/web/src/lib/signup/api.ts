@@ -57,8 +57,8 @@ async function call<T>(path: string, method: "GET" | "POST" | "PUT", body?: unkn
 }
 
 export const MODE_KEY = ["signup-mode"] as const;
-/** Which sign-up the server has switched on. Anything but a clear "conversation: true" means the sign-up of today. */
-export const fetchMode = () => call<{ conversation: boolean }>("/questionnaire/mode", "GET");
+/** Which sign-up the server has switched on: "twelve" (the 12 questions), "classic" (as before) or "conversation". */
+export const fetchMode = () => call<{ mode?: "twelve" | "classic" | "conversation"; conversation: boolean }>("/questionnaire/mode", "GET");
 export const fetchProfile = () => call<SignupProfile>("/questionnaire/profile", "GET");
 /**
  * `focus`: the question Kynex has just asked, so a short reply ("yes", "sometimes", "6") is taken as its answer.

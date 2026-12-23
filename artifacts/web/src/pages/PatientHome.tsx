@@ -6,6 +6,7 @@ import { OfferCard } from "../components/Booking.tsx";
 import { PlanSheet } from "../components/PlanSheet.tsx";
 import { QuickBook } from "../components/next/QuickBook.tsx";
 import type { KynexPrompt } from "../components/next/KynexAI.tsx";
+import { LaterQuestion } from "../components/signup12/LaterQuestion.tsx";
 import { NIco } from "../components/next/NIco.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
@@ -147,6 +148,8 @@ export function PatientHome({ me }: { me: Me }) {
             </div>
 
             <div className="flex flex-col gap-3">
+              {/* One question from Kynex, at most one a day (the questions the sign-up no longer asks). */}
+              {!planPrompt && <LaterQuestion lang={lang} />}
               <div className="grid grid-cols-2 gap-2.5">
                 <button type="button" className="nx-g nx-act" onClick={() => setSheet("physio")}>
                   <span className="t">

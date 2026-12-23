@@ -1,0 +1,86 @@
+/**
+ * The sign-up with the project head's 12 questions (approved 23 Dec 2026): the app's calls to the Kynex server.
+ * The questions, their choices and the safety rules live on the server (artifacts/api-server/src/questionnaire/twelve.ts).
+ */
+export type Id12 = "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7" | "s8" | "s9" | "s10" | "s11" | "s12";
+
+/** One place that hurts, as question 1 keeps it. */
+export interface Hurt {
+  place: string;
+  spot?: string;
+  level?: string;
+}
+
+export interface Q12 {
+  id: Id12;
+  n: number;
+  prompt: string;
+  kind: "places" | "one" | "many";
+  options: string[];
+  groups: { title: string; options: string[] }[];
+  none: string | null;
+  safety: boolean;
+}
+
+export type Gender = "female" | "male" | "other" | "prefer_not_to_say";
+interface Range {
+  min: number;
+  max: number;
+}
+export interface About {
+  gender: Gender | null;
+  age: number | null;
+  ageKnown: boolean;
+  heightCm: number | null;
+  weightKg: number | null;
+  ranges: { age: Range; heightCm: Range; weightKg: Range };
+}
+
+export interface State12 {
+  version: number;
+  questions: Q12[];
+  answers: Partial<Record<Id12, unknown>>;
+  next: Id12 | null;
+  about: About;
+  aboutDone: boolean;
+  stop: { questionId: string; kind: string } | null;
+  done: boolean;
+}
+
+export interface Heard12 {
+  state: State12;
+  heard: { keys: string[]; ack: string };
+}
+
+/** A question the app asks later, on Home: one of the published sheet's questions. */
+export interface LaterCard {
+  id: string;
+  prompt: string;
+  answerType: string;
+  options: string[];
+}
+
+async function call<T>(path: string, method: "GET" | "POST" | "PUT", body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new Error("Can't reach Kynex. Check your connection and try again.");
+  }
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
+  return data;
+}
+
+export const KEY12 = ["signup12"] as const;
+export const LATER_KEY = ["signup12-later"] as const;
+export const fetch12 = () => call<State12>("/signup12", "GET");
+export const saveAbout = (about: Partial<Pick<About, "gender" | "age" | "heightCm" | "weightKg">>) => call<State12>("/signup12/about", "PUT", about);
+export const save12 = (id: Id12, value: unknown) => call<State12>(`/signup12/answers/${id}`, "PUT", { value });
+/** `focus`: what Kynex has just asked. `labels`: its choices as they read on the screen, so a reply in those words is understood. */
+export const said12 = (text: string, lang: "en" | "hi", focus?: string, labels?: Record<string, string>) => call<Heard12>("/signup12/said", "POST", { text, lang, focus, labels });
+export const finish12 = () => call<State12>("/signup12/finish", "POST");
+export const fetchLater = () => call<{ card: LaterCard | null }>("/signup12/later", "GET");
+export const laterNotNow = () => call<{ card: null }>("/signup12/later/not-now", "POST");
+/** Answers a later question: it is one of the published sheet's questions, so it is saved where those are. */
+export const answerLater = (id: string, value: unknown) => call<unknown>(`/questionnaire/answers/${id}`, "PUT", { value });

@@ -1,0 +1,351 @@
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { after, before, describe, test } from "node:test";
+
+// The sign-up with the project head's 12 questions (approved and switched on 23 Dec 2026): what is asked, what is
+// saved, the two safety rules for the test build, and the questions the app asks later on Home.
+delete process.env.DATABASE_URL;
+delete process.env.KYNEX_OPEN_TESTING;
+delete process.env.SMS_PROVIDER;
+delete process.env.GEMINI_API_KEY;
+delete process.env.KYNEX_NEW_SIGNUP;
+process.env.LOCAL_DB_DIR = "memory://";
+process.env.DEMO_PASSWORD = "test-password-123";
+process.env.SIGN_IN_LIMIT = "1000";
+
+const { createApp } = await import("../src/app.ts");
+const { prepareDatabase } = await import("../src/setup.ts");
+const T = await import("../src/questionnaire/twelve.ts");
+
+let base = "";
+let close: () => void = () => {};
+before(async () => {
+  await prepareDatabase();
+  const server = createApp().listen(0);
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  close = () => server.close();
+});
+after(() => close());
+
+const call = (method: string, path: string, cookie?: string, body?: unknown) =>
+  fetch(`${base}/api${path}`, {
+    method,
+    headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(cookie ? { cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+async function patient(mobile: string) {
+  assert.equal((await call("POST", "/auth/code", undefined, { mobile })).status, 202);
+  const res = await call("POST", "/auth/code/verify", undefined, { mobile, code: "123456" });
+  const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  assert.equal((await call("POST", "/me/consent", cookie, { terms: true, healthDetails: true, improveKynex: true })).status, 200);
+  assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", city: "Mumbai", language: "en" })).status, 200);
+  return cookie;
+}
+interface Q {
+  id: string;
+  n: number;
+  kind: string;
+  options: string[];
+  groups: { title: string; options: string[] }[];
+  none: string | null;
+  safety: boolean;
+}
+interface State {
+  version: number;
+  questions: Q[];
+  answers: Record<string, unknown>;
+  next: string | null;
+  about: { gender: string | null; age: number | null; heightCm: number | null; weightKg: number | null };
+  aboutDone: boolean;
+  stop: { questionId: string; kind: string } | null;
+  done: boolean;
+}
+const get = async (cookie: string) => (await (await call("GET", "/signup12", cookie)).json()) as State;
+const put = (cookie: string, id: string, value: unknown) => call("PUT", `/signup12/answers/${id}`, cookie, { value });
+const say = async (cookie: string, text: string, focus?: string, lang = "en") => (await (await call("POST", "/signup12/said", cookie, { text, lang, focus })).json()) as { state: State; heard: { keys: string[]; ack: string } };
+const LOW = "Low: some discomfort";
+/** A knee patient's answers to everything after question 1, none of them worrying. */
+const REST: [string, unknown][] = [
+  ["s2", ["None of these"]],
+  ["s3", "No"],
+  ["s4", "3 to 12 months"],
+  ["s5", ["Walking"]],
+  ["s6", ["Sitting"]],
+  ["s7", ["None of these"]],
+  ["s8", "Stayed the same"],
+  ["s9", "Comes and goes"],
+  ["s10", ["I am not on any medicine"]],
+  ["s11", "No surgery"],
+  ["s12", ["None of these"]],
+];
+
+describe("the 12 questions, as they are defined", () => {
+  const q = (answers: Record<string, unknown>, id: string) => T.twelveFor(answers).find((x) => x.id === id)!;
+
+  test("there are exactly twelve, in order, and questions 2 and 3 are the safety questions", () => {
+    const all = T.twelveFor({});
+    assert.deepEqual(all.map((x) => x.id), ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11", "s12"]);
+    assert.deepEqual(all.filter((x) => x.safety).map((x) => x.id), ["s2", "s3"]);
+    assert.deepEqual(q({}, "s1").options, ["Neck", "Upper back", "Lower back", "Hip", "Shoulder", "Knee", "Elbow", "Wrist", "Ankle"]);
+    assert.equal(q({}, "s2").options.length, 10, "nine lines and None of these");
+    assert.deepEqual(q({}, "s4").options, ["Less than 2 weeks", "2 to 6 weeks", "6 weeks to 3 months", "3 to 12 months", "More than a year"]);
+    assert.deepEqual(q({}, "s9").options, ["Comes and goes", "Always there"]);
+    assert.ok(q({}, "s10").options.includes("Other medicines"));
+    assert.equal(T.LEVELS.length, 4);
+  });
+
+  test("question 3 is a short list for each spine area ticked, and yes or no for joints", () => {
+    assert.deepEqual(q({ s1: [{ place: "Knee" }] }, "s3").options, ["Yes", "No"]);
+    assert.deepEqual(q({ s1: [{ place: "Lower back" }] }, "s3").options, ["Leg pain", "Leg numbness or tingling", "Leg weakness", "Difficulty walking distances", "None of these"]);
+    const both = q({ s1: [{ place: "Lower back" }, { place: "Neck" }, { place: "Knee" }] }, "s3");
+    assert.deepEqual(both.groups.map((g) => g.title), ["Neck", "Lower back"]);
+    assert.equal(both.options.length, 4 + 4 + 1);
+  });
+
+  test("question 5 uses the neck's and the upper back's own lists, and the general list for the lower back and joints", () => {
+    assert.deepEqual(q({ s1: [{ place: "Neck" }] }, "s5").options, ["Looking up", "Looking down", "Turning my head", "Staying in one position for long", "Lying down or sleeping", "None of these"]);
+    assert.deepEqual(q({ s1: [{ place: "Upper back" }] }, "s5").options, ["Sitting for long", "Bending forward", "Twisting", "Deep breathing", "None of these"]);
+    assert.deepEqual(q({ s1: [{ place: "Knee" }] }, "s5").options, [...T.MOVES, "None of these"]);
+    assert.deepEqual(q({ s1: [{ place: "Neck" }, { place: "Knee" }] }, "s5").groups.map((g) => g.title), ["Neck", "Knee"]);
+    assert.deepEqual(q({}, "s6").options, [...T.MOVES, "None of these"], "question 6 is the same list for everyone");
+  });
+
+  test("an answer must be one the question offers, and None is never ticked with another", () => {
+    const s1 = q({}, "s1");
+    assert.equal(T.check12(s1, [{ place: "Knee", level: LOW }]).ok, true);
+    assert.equal(T.check12(s1, [{ place: "Knee" }]).ok, false, "a place needs its level");
+    assert.equal(T.check12(s1, [{ place: "Lower back", level: LOW }]).ok, false, "a spine place needs its exact spot");
+    assert.equal(T.check12(s1, [{ place: "Lower back", spot: "Head or face", level: LOW }]).ok, false, "the spot must belong to the place");
+    assert.equal(T.check12(s1, [{ place: "Mid back", level: LOW }]).ok, false);
+    assert.equal(T.check12(s1, [{ place: "Lower back" }], true).ok, true, "while talking, the spot and level may come next");
+    assert.equal(T.check12(q({}, "s2"), ["Loss of balance", "None of these"]).ok, false);
+    assert.equal(T.check12(q({}, "s12"), ["Diabetes", "Malaria"]).ok, false);
+    assert.equal(T.check12(q({}, "s9"), "Stays for a long time").ok, false);
+  });
+
+  test("the two safety rules of the test build, and nothing else stops anyone", () => {
+    const s2 = q({}, "s2");
+    assert.deepEqual(T.safety12(s2, [T.BLADDER]), { kind: "urgent_call", stop: true });
+    assert.deepEqual(T.safety12(s2, ["Loss of balance", T.NUMB]), { kind: "urgent_call", stop: true });
+    for (const line of T.Q2.filter((l) => l !== T.BLADDER && l !== T.NUMB)) assert.deepEqual(T.safety12(s2, [line]), { kind: "alert", stop: false }, line);
+    assert.equal(T.safety12(s2, ["None of these"]), null);
+    assert.deepEqual(T.safety12(q({ s1: [{ place: "Lower back" }] }, "s3"), ["Leg weakness"]), { kind: "alert", stop: false });
+    assert.deepEqual(T.safety12(q({}, "s3"), "Yes"), { kind: "alert", stop: false });
+    assert.equal(T.safety12(q({}, "s3"), "No"), null);
+    for (const x of T.twelveFor({}).filter((x) => !x.safety)) assert.equal(T.safety12(x, x.options), null, `${x.id} never raises a flag`);
+  });
+
+  test("no condition, percentage, severity or number of weeks is worked out anywhere in the 12", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const file of ["../src/questionnaire/twelve.ts", "../src/routes/signup12.ts"]) {
+      const code = readFileSync(new URL(file, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      assert.doesNotMatch(code, /diagnos|spine ?age|severity|percent|probab|weeks? of treatment|success rate|95/i, file);
+    }
+  });
+});
+
+describe("answering the 12 on the screen", () => {
+  test("a new patient starts at About you and question 1, with nothing saved", async () => {
+    const cookie = await patient("+919811300001");
+    const s = await get(cookie);
+    assert.equal(s.version, T.TWELVE_VERSION);
+    assert.equal(s.questions.length, 12);
+    assert.equal(s.next, "s1");
+    assert.equal(s.aboutDone, false);
+    assert.deepEqual(s.answers, {});
+    assert.equal(s.done, false);
+  });
+
+  test("About you is entered directly: gender, age, height and weight", async () => {
+    const cookie = await patient("+919811300002");
+    assert.equal((await call("PUT", "/signup12/about", cookie, { age: 12 })).status, 400, "under 18 is refused");
+    assert.equal((await call("PUT", "/signup12/about", cookie, { heightCm: 20 })).status, 400);
+    assert.equal((await call("PUT", "/signup12/about", cookie, { gender: "robot" })).status, 400);
+    const res = await call("PUT", "/signup12/about", cookie, { gender: "other", age: 52, heightCm: 160, weightKg: 70 });
+    assert.equal(res.status, 200);
+    const s = (await res.json()) as State;
+    assert.deepEqual({ gender: s.about.gender, age: s.about.age, heightCm: s.about.heightCm, weightKg: s.about.weightKg }, { gender: "other", age: 52, heightCm: 160, weightKg: 70 });
+    assert.equal(s.aboutDone, true);
+    assert.equal(s.next, "s1", "About you is not one of the 12");
+  });
+
+  test("a knee patient goes through all twelve and finishes", async () => {
+    const cookie = await patient("+919811300003");
+    await call("PUT", "/signup12/about", cookie, { gender: "female", age: 52, heightCm: 160, weightKg: 70 });
+    assert.equal((await call("POST", "/signup12/finish", cookie)).status, 400, "not before the questions are answered");
+    assert.equal((await put(cookie, "s1", [{ place: "Knee", spot: "One side", level: LOW }])).status, 400, "a knee has no exact spot");
+    assert.equal((await put(cookie, "s1", [{ place: "Knee", level: LOW }])).status, 200);
+    let s = await get(cookie);
+    assert.deepEqual(s.questions.find((q) => q.id === "s3")!.options, ["Yes", "No"]);
+    for (const [id, value] of REST) {
+      assert.equal(s.next, id, `${id} is asked next`);
+      const res = await put(cookie, id, value);
+      assert.equal(res.status, 200, `${id}: ${await res.clone().text()}`);
+      s = (await res.json()) as State;
+    }
+    assert.equal(s.next, null);
+    assert.equal(s.stop, null);
+    assert.equal((await call("POST", "/signup12/finish", cookie)).status, 200);
+    assert.equal((await get(cookie)).done, true);
+    const me = (await (await call("GET", "/auth/me", cookie)).json()) as { questionnaireNeeded?: boolean; user?: { questionnaireNeeded?: boolean } };
+    assert.notEqual(me.questionnaireNeeded ?? me.user?.questionnaireNeeded, true, "the sign-up is not asked again");
+  });
+
+  test("two places ticked: the exact spot is needed for the back, and questions 3 and 5 show a list for each", async () => {
+    const cookie = await patient("+919811300004");
+    assert.equal((await put(cookie, "s1", [{ place: "Lower back", level: LOW }, { place: "Neck", spot: "One side", level: LOW }])).status, 400, "the lower back needs its spot");
+    const res = await put(cookie, "s1", [
+      { place: "Lower back", spot: "Spreads below the knee", level: "I can't do my regular activities" },
+      { place: "Neck", spot: "One side", level: LOW },
+    ]);
+    assert.equal(res.status, 200);
+    const s = (await res.json()) as State;
+    const s3 = s.questions.find((q) => q.id === "s3")!;
+    assert.deepEqual(s3.groups.map((g) => g.title), ["Neck", "Lower back"]);
+    assert.ok(s3.options.includes("Both hands affected") && s3.options.includes("Leg weakness") && s3.none === "None of these");
+    const s5 = s.questions.find((q) => q.id === "s5")!;
+    assert.deepEqual(s5.groups.map((g) => g.title), ["Neck", "Lower back"]);
+    assert.equal((await put(cookie, "s3", ["Leg pain", "Headaches"])).status, 200);
+    assert.equal((await put(cookie, "s3", ["Leg pain", "None of these"])).status, 400);
+    assert.equal((await put(cookie, "s5", ["Looking down", "Sitting"])).status, 200);
+  });
+
+  test("when question 1 changes, questions 3 and 5 keep only what they still offer", async () => {
+    const cookie = await patient("+919811300005");
+    await put(cookie, "s1", [{ place: "Lower back", spot: "One side", level: LOW }, { place: "Neck", spot: "One side", level: LOW }]);
+    await put(cookie, "s3", ["Leg pain", "Headaches"]);
+    await put(cookie, "s5", ["Looking down", "Sitting"]);
+    let s = (await (await put(cookie, "s1", [{ place: "Lower back", spot: "One side", level: LOW }])).json()) as State;
+    assert.deepEqual(s.answers.s3, ["Leg pain"]);
+    assert.deepEqual(s.answers.s5, ["Sitting"]);
+    s = (await (await put(cookie, "s1", [{ place: "Knee", level: LOW }])).json()) as State;
+    assert.equal(s.answers.s3, undefined, "the list answer does not fit the yes or no question, so it is asked again");
+    assert.deepEqual(s.answers.s5, ["Sitting"]);
+  });
+
+  test("a worrying answer: bladder or numbness stops the sign-up; any other is saved and the sign-up goes on", async () => {
+    const calm = await patient("+919811300006");
+    await put(calm, "s1", [{ place: "Knee", level: LOW }]);
+    let s = (await (await put(calm, "s2", ["Fever, chills or night sweats", "Loss of balance"])).json()) as State;
+    assert.equal(s.stop, null, "flagged for the physio, not stopped");
+    assert.equal(s.next, "s3");
+
+    const urgent = await patient("+919811300007");
+    await put(urgent, "s1", [{ place: "Knee", level: LOW }]);
+    s = (await (await put(urgent, "s2", ["A change in bladder or bowel control"])).json()) as State;
+    assert.deepEqual(s.stop, { questionId: "s2", kind: "urgent_call" });
+    assert.equal((await put(urgent, "s2", ["None of these"])).status, 409, "changing the answer does not clear the stop");
+    assert.equal((await put(urgent, "s4", "More than a year")).status, 409);
+    assert.equal((await call("POST", "/signup12/said", urgent, { text: "it is fine now", lang: "en" })).status, 409);
+    assert.equal((await call("POST", "/signup12/finish", urgent)).status, 409);
+  });
+});
+
+describe("answering the 12 by talking", () => {
+  test("one answer fills several questions, and what is known is not asked again", async () => {
+    const cookie = await patient("+919811300011");
+    let r = await say(cookie, "It started like 6 years back. I was lifting some weights, and I cranked my low back. After that I've gone for multiple therapies, but nothing's really worked.", "s1");
+    assert.deepEqual(r.state.answers.s1, [{ place: "Lower back" }]);
+    assert.equal(r.state.answers.s4, "More than a year");
+    assert.deepEqual(r.state.answers.s7, ["Lifting"]);
+    assert.match(r.heard.ack, /^6 years is a long time, and I'm sorry nothing has helped yet\.$/);
+    assert.equal(r.state.next, "s1", "the exact spot and the level are still to come");
+    r = await say(cookie, "one side", "s1");
+    assert.deepEqual(r.state.answers.s1, [{ place: "Lower back", spot: "One side" }]);
+    r = await say(cookie, "some things are hard to do", "s1");
+    assert.deepEqual(r.state.answers.s1, [{ place: "Lower back", spot: "One side", level: "Some things are hard to do" }]);
+    assert.equal(r.state.next, "s2");
+  });
+
+  test("the safety questions are never filled from what is said", async () => {
+    const cookie = await patient("+919811300012");
+    await put(cookie, "s1", [{ place: "Lower back", spot: "One side", level: LOW }]);
+    for (const [text, focus] of [["no, nothing like that", "s2"], ["yes I have fever and I lost weight", "s2"], ["none of these", "s2"], ["leg pain", "s3"], ["I have numbness around my private parts", undefined]] as [string, string | undefined][]) {
+      const r = await say(cookie, text, focus);
+      assert.equal(r.state.answers.s2, undefined, text);
+      assert.equal(r.state.answers.s3, undefined, text);
+      assert.equal(r.state.stop, null, text);
+    }
+  });
+
+  test("a no is not saved as a yes, and words Kynex cannot place are asked again", async () => {
+    const cookie = await patient("+919811300013");
+    await put(cookie, "s1", [{ place: "Knee", level: LOW }]);
+    let r = await say(cookie, "No surgery, and nobody has advised surgery", "s11");
+    assert.equal(r.state.answers.s11, "No surgery");
+    r = await say(cookie, "my mother has diabetes, not me", "s12");
+    assert.equal(r.state.answers.s12, undefined);
+    r = await say(cookie, "hmm what do you mean", "s9");
+    assert.equal(r.state.answers.s9, undefined);
+    assert.deepEqual(r.heard.keys, []);
+    assert.match(r.heard.ack, /^I did not catch that/);
+  });
+
+  test("what is said beyond the 12 is kept, so the app does not ask it later", async () => {
+    const cookie = await patient("+919811300014");
+    const r = await say(cookie, "I am 52 years old, 160 cm and 70 kg. I want to walk to the temple again and I can exercise 4 days a week.", "1.3");
+    assert.deepEqual({ age: r.state.about.age, h: r.state.about.heightCm, w: r.state.about.weightKg }, { age: 52, h: 160, w: 70 });
+    const sheet = (await (await call("GET", "/questionnaire", cookie)).json()) as { answers: Record<string, unknown> };
+    assert.deepEqual(sheet.answers["7.1"], { choice: "Walk to the temple" });
+    assert.equal(sheet.answers["7.3"], "4 days");
+    assert.equal(r.state.answers.s4, undefined, "an age is not how long it has hurt");
+  });
+
+  test("Hinglish is understood, and an answer by tap replaces one that was said", async () => {
+    const cookie = await patient("+919811300015");
+    let r = await say(cookie, "meri kamar mein dard hai, do hafte se", "s1", "hi");
+    assert.deepEqual(r.state.answers.s1, [{ place: "Lower back" }]);
+    assert.equal(r.state.answers.s4, "2 to 6 weeks");
+    r = (await (await put(cookie, "s4", "Less than 2 weeks")).json()) as unknown as typeof r;
+    assert.equal((await get(cookie)).answers.s4, "Less than 2 weeks");
+  });
+});
+
+describe("the questions asked later, on Home", () => {
+  const later = async (cookie: string) => ((await (await call("GET", "/signup12/later", cookie)).json()) as { card: { id: string; prompt: string; options: string[] } | null }).card;
+  async function finished(mobile: string) {
+    const cookie = await patient(mobile);
+    await call("PUT", "/signup12/about", cookie, { gender: "male", age: 40, heightCm: 170, weightKg: 75 });
+    await put(cookie, "s1", [{ place: "Knee", level: LOW }]);
+    for (const [id, value] of REST) await put(cookie, id, value);
+    assert.equal((await call("POST", "/signup12/finish", cookie)).status, 200);
+    return cookie;
+  }
+
+  test("nothing is asked before the sign-up is finished", async () => {
+    const cookie = await patient("+919811300021");
+    assert.equal(await later(cookie), null);
+  });
+
+  test("the first card is the exercise days; once answered, nothing more is asked that day", async () => {
+    const cookie = await finished("+919811300022");
+    const card = await later(cookie);
+    assert.equal(card?.id, "7.3");
+    assert.equal(card?.prompt, "How many days a week can you exercise?");
+    assert.deepEqual(card?.options, ["2 days", "3 days (recommended)", "4 days", "5 days", "Every day"]);
+    assert.equal((await call("PUT", "/questionnaire/answers/7.3", cookie, { value: "4 days" })).status, 200);
+    assert.equal(await later(cookie), null, "at most one a day");
+  });
+
+  test("Not now puts the question off, and it is not asked again that day", async () => {
+    const cookie = await finished("+919811300023");
+    assert.equal((await later(cookie))?.id, "7.3");
+    assert.equal((await call("POST", "/signup12/later/not-now", cookie)).status, 200);
+    assert.equal(await later(cookie), null);
+  });
+
+  test("a question answered aloud at sign-up is never asked on a card", async () => {
+    const cookie = await patient("+919811300024");
+    await call("PUT", "/signup12/about", cookie, { gender: "male", age: 40, heightCm: 170, weightKg: 75 });
+    await say(cookie, "I can exercise 3 days a week, in the morning", "s1");
+    await put(cookie, "s1", [{ place: "Knee", level: LOW }]);
+    for (const [id, value] of REST) await put(cookie, id, value);
+    await call("POST", "/signup12/finish", cookie);
+    // Both were answered today, so today there is no card at all; and neither is on the list of what is left.
+    assert.equal(await later(cookie), null);
+    const sheet = (await (await call("GET", "/questionnaire", cookie)).json()) as { answers: Record<string, unknown> };
+    assert.equal(sheet.answers["7.3"], "3 days (recommended)");
+    assert.equal(sheet.answers["7.4"], "Morning");
+  });
+});

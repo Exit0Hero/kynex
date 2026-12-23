@@ -50,6 +50,8 @@ What the patient told Kynex in their own words while signing up. One row per thi
 - `kind = unsure`: a word Kynex could not place, waiting for the patient's yes or no (`about` is the key a yes confirms).
 Wiped with the rest of the journey when a test patient starts again.
 
+> **The 12 sign-up questions (23 Dec 2026).** Their answers are rows of `questionnaire_answers` too, with `question_id` "s1" to "s12". For these rows `set_version` is the version of the 12 (`TWELVE_VERSION` in `artifacts/api-server/src/questionnaire/twelve.ts`), not of the question sheet, so each answer says which wording it was given against; `answered_at` is the date. Question 1 is a list of `{ place, spot, level }`; "tick all" questions are lists of the choices; the rest are one choice. A warning answer to question 2 or 3 adds a row to `safety_flags` (`urgent_call` with `stopped = 1` for the two that stop the sign-up, `alert` for the others). What the patient said aloud is in `signup_said`, as before; its `kind` "later" with key `later.notnow` records the day a Home question was put off.
+
 ### family_links and family_cheers (Kin, 17 Dec 2026)
 
 Every patient has four fixed places in Kin: spouse (husband or wife), son, daughter, friend, with fixed first names (Rajesh, Sunita, Arjun, Ananya, Meera).

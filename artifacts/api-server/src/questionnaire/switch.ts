@@ -1,23 +1,27 @@
 import type { Question } from "./logic.ts";
 
 /**
- * THE ONE SWITCH FOR THE NEW SIGN-UP. Off unless KYNEX_NEW_SIGNUP is exactly "on".
+ * THE ONE SWITCH FOR THE SIGN-UP: the setting KYNEX_NEW_SIGNUP on the server.
  *
- * Off (today): people get the sign-up exactly as it has been, one question at a time, with the same questions and
- * choices as before the conversation was built. The conversation's routes answer "not found".
- * On: the sign-up conversation built on 23 Dec 2026.
+ * - Not set, or anything else: the sign-up with the project head's 12 questions, by talking or by tapping (approved
+ *   and switched on 23 Dec 2026). See questionnaire/twelve.ts.
+ * - "off": the sign-up as it was before, one question at a time from the published sheet.
+ * - "conversation": the earlier conversation over the sheet's questions (version 2 drawings). It was replaced by the
+ *   12 before any patient saw it and is kept only so its checks keep running. Not for patients.
  *
- * The project head asked for changes after seeing the drawings (a first screen to choose talking or tapping), so the
- * conversation stays off until the new drawings are approved and built.
+ * People who have already finished their sign-up are not asked again, whichever way the switch stands.
  */
-export const newSignup = (): boolean => process.env.KYNEX_NEW_SIGNUP === "on";
+export type SignupMode = "twelve" | "classic" | "conversation";
+export const signupMode = (): SignupMode => (process.env.KYNEX_NEW_SIGNUP === "off" ? "classic" : process.env.KYNEX_NEW_SIGNUP === "conversation" ? "conversation" : "twelve");
+/** True only for the earlier conversation, which brought two sheet questions back and added two choices. */
+export const newSignup = (): boolean => signupMode() === "conversation";
 
 /** What the conversation added to the question sheet: two questions switched back on, and two catch-all choices. */
 const ONLY_IN_CONVERSATION: Record<string, string> = { "2.4": "How did it start?", "2.7": "Does the pain travel anywhere?" };
 const ADDED_CHOICES: Record<string, string> = { "6.5": "Other treatments", "6.1": "Other test" };
 
 /**
- * The questions as they were before the conversation: with the switch off, the two questions it brought back are not
+ * The questions as they were before the conversation: unless that conversation is on, the two questions it brought back are not
  * asked and its two extra choices are not offered. (Matched by their wording on the bundled sheet, so a sheet an
  * admin has imported is left as the admin made it.)
  */

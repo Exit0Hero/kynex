@@ -1,0 +1,399 @@
+/**
+ * The 12 sign-up questions, answered by talking (approved 23 Dec 2026). Working out what the patient's own words
+ * answer, by plain rules that run on the Kynex server only. No AI service reads these words.
+ *
+ * A "NO" IS NEVER SAVED AS A "YES". This file uses the same pieces and the same doors as understand.ts: the words
+ * are split into short pieces, each piece is marked as a denial, as being about somebody else, as unsure, as only
+ * advised, or as something stopped, and a piece of any of those kinds can never file a choice that says yes to
+ * something. When the words are not clear nothing is saved, and Kynex asks.
+ *
+ * THE SAFETY QUESTIONS (2 and 3) ARE NEVER FILLED FROM HERE. Each of their lines is read aloud as written and
+ * answered by a clear yes or no on the screen, and "None of these" is only ever pressed by hand.
+ */
+import { AREA_WORDS, clauses, DENIAL, directAnswer, negated, NUM, toNumber, type Lang, type Piece } from "./understand.ts";
+import { asQuestion, check12, LEVELS, NO_MEDICINE, NONE, PLACES, SPINE, SPOTS, twelveFor, type Answers12, type Hurt, type Id12, type Q12 } from "./twelve.ts";
+
+export interface Found12 {
+  id: Id12;
+  value: unknown;
+  /** The patient's own words it was taken from. */
+  words: string;
+  /** How it reads in the patient's words, where that is worth keeping ("6 years"). */
+  text: string;
+}
+
+/** The app's body-picture names for the places question 1 offers. */
+const PLACE_OF: Record<string, string> = { "Lower back": "Lower back", "Upper back": "Upper back", Neck: "Neck", Shoulder: "Shoulder", Knee: "Knee", Hip: "Hip", Elbow: "Elbow", "Wrist or hand": "Wrist", "Ankle or foot": "Ankle" };
+
+/** Words for the things that make pain worse or better, each with the choices it can stand for. */
+const MOVE_WORDS: [RegExp, string[]][] = [
+  [/\b(sit|sits|sitting|seated|baith\w*)\b|बैठ/, ["Sitting", "Sitting for long"]],
+  [/\b(bend|bends|bending|bent|jhuk\w*)\b|झुक/, ["Bending", "Bending forward"]],
+  [/\b(stand|stands|standing|khad[aei]\w*)\b|खड़/, ["Standing"]],
+  [/\b(walk|walks|walking|chal(na|ne|ta|ti|te)\w*)\b|चलन|चलत/, ["Walking"]],
+  [/\b(lying down|lie down|lies? down|lying|sleeping|let(na|ne|ta|ti)\w*|let(e)? (ja|jaa|reh)\w*|so(na|ne|ta|ti)\b)|लेट|सोन|सोत/, ["Lying down", "Lying down or sleeping"]],
+  [/\b(carry\w*|lift\w*|uthat\w*|uthan\w*|utha(na|ne))\b|उठा/, ["Carrying weight"]],
+  [/\blook\w* (up|upward\w*)\b|upar dekh\w*|ऊपर देख/, ["Looking up"]],
+  [/\blook\w* (down|downward\w*)\b|neeche dekh\w*|नीचे देख/, ["Looking down"]],
+  [/\bturn\w* (my |the )?(head|neck)\b|(sar|gardan) ghuma\w*|गर्दन घुमा|सिर घुमा/, ["Turning my head"]],
+  [/\b(same|one) (position|posture)\b|ek hi (position|jagah)|एक ही position/, ["Staying in one position for long"]],
+  [/\btwist\w*\b|mud(na|ne|ta|ti)\b|मुड़/, ["Twisting"]],
+  [/\b(deep breath\w*|breath\w* deep\w*|gehri saans)\b|गहरी साँस|गहरी सांस/, ["Deep breathing"]],
+];
+
+/** The exact spot, for each spine place: said in the patient's words. Read only while that spot is being asked. */
+const SPOT_WORDS: Record<string, [RegExp, string][]> = {
+  Neck: [
+    [/\b(hands?|fingers?|below (the |my )?elbow)\b|हाथ की उँगल|कोहनी के नीचे/, "Spreads to the hand, below the elbow"],
+    [/\b(arms?|above (the |my )?elbow|upper arm)\b|बाँह|बांह|कोहनी के ऊपर/, "Spreads to the arm, above the elbow"],
+    [/\b(head|face)\b|सिर|चेहर/, "Head or face"],
+    [/\b(one|left|right) side\b|\bek (taraf|side)\b|एक तरफ़|एक तरफ/, "One side"],
+    [/\b(cent(re|er)|middle|beech)\b|बीच/, "Centre of the neck"],
+  ],
+  "Upper back": [
+    [/\b(shoulder blades?|blades)\b/, "Between the shoulder blades"],
+    [/\bchest\b|छाती|सीन/, "Spreads to the chest"],
+    [/\b(one|left|right) side\b|\bek (taraf|side)\b|एक तरफ़|एक तरफ/, "One side of the spine"],
+    [/\b(whole|entire|all over|poor[ai])\b|पूर[ाी]/, "The whole upper back"],
+  ],
+  "Lower back": [
+    [/\bbelow (the |my )?knees?\b|ghutne (ke |se )?neeche|घुटने (के |से )?नीचे/, "Spreads below the knee"],
+    [/\b(buttocks?|bum|hips?|kulh[ae])\b|कूल्ह/, "Spreads to the buttock"],
+    [/\b(one|left|right) side\b|\bek (taraf|side)\b|एक तरफ़|एक तरफ/, "One side"],
+    [/\b(cent(re|er)|middle|whole|entire|all over|beech|poor[ai])\b|बीच|पूर[ाी]/, "Centre, or the whole lower back"],
+  ],
+};
+
+const MED_WORD = "(?:medicines?|medication|tablets?|pills?|drugs?|dawa\\w*|goli\\w*|दवा\\w*|गोली\\w*)";
+const END = "(?=$|[\\s,.!?।])";
+
+/**
+ * What these words answer among the 12. `focus` is the question Kynex has just asked, so a short reply is taken as
+ * its answer. `labels` are that question's choices as the patient sees them (the Hindi wording).
+ */
+export function understand12(input: string, lang: Lang, answers: Answers12, focus?: Id12, labels: Record<string, string> = {}): Found12[] {
+  const text = input.trim().slice(0, 1500);
+  const qs = twelveFor(answers);
+  const byId = new Map(qs.map((q) => [q.id, q]));
+  const found = new Map<Id12, Found12>();
+  const en = lang === "en";
+  const hurts: Hurt[] = Array.isArray(answers.s1) ? (answers.s1 as Hurt[]).map((h) => ({ ...h })) : [];
+  /** The part of question 1 Kynex is asking for right now: the first place that still lacks its spot, or its level. */
+  const pending = (): { place: string; part: "spot" | "level" } | null => {
+    for (const h of hurts) {
+      if ((SPINE as readonly string[]).includes(h.place) && !h.spot) return { place: h.place, part: "spot" };
+      if (!h.level) return { place: h.place, part: "level" };
+    }
+    return null;
+  };
+  const asked = focus === "s1" ? pending() : null;
+  let touched1 = false;
+
+  const put = (id: Id12, value: unknown, words: string, display = "") => {
+    if (!found.has(id)) found.set(id, { id, value, words, text: display });
+  };
+  const putTo = (id: Id12, options: (string | undefined)[], words: string) => {
+    const q = byId.get(id);
+    const add = options.filter((o): o is string => !!o && !!q && q.options.includes(o));
+    if (!add.length) return;
+    const have = found.get(id);
+    const list = Array.isArray(have?.value) ? (have!.value as string[]) : [];
+    for (const o of add) if (!list.includes(o)) list.push(o);
+    found.set(id, { id, value: list, words: have?.words || words, text: "" });
+  };
+
+  for (const c of clauses(text)) {
+    const l = c.lower;
+    // THE DOORS, as in understand.ts. Every rule below files through one of them.
+    const clean = !c.denied && !c.other && !c.unsure;
+    const own = !c.other && !c.unsure;
+    /** Says yes to something: only from a piece with no denial, about the patient, said plainly. */
+    const set: typeof put = (...a) => void (clean && put(...a));
+    const addTo: typeof putTo = (...a) => void (clean && putTo(...a));
+    /** What a denial itself answers ("I take no medicines"): only from a piece that holds the denial. */
+    const setNo: typeof put = (...a) => void (own && c.denied && !c.tangled && put(...a));
+    /** A choice whose own words hold the "not" ("I can't do my regular activities", "it never goes away"). */
+    const setAny: typeof put = (...a) => void (own && !c.tangled && put(...a));
+    /** A length of time: not from a denial, not about somebody else. */
+    const setNum: typeof put = (...a) => void (!c.denied && !c.other && put(...a));
+
+    // Question 1. Where it hurts: only while question 1 is still being answered, so "bending hurts my knee" said
+    // later does not add a place. A bare "back" is left alone ("6 years back" means "ago").
+    if (clean && !asked && (focus === "s1" || hurts.length === 0)) {
+      for (const [re, area] of AREA_WORDS) {
+        const m = re.exec(l);
+        const place = PLACE_OF[area];
+        if (!m || !place) continue;
+        // The shoulder blades are part of the upper back, not the shoulder joint.
+        if (place === "Shoulder" && /^\s*blades?\b/.test(l.slice(m.index + m[0].length))) continue;
+        const fine = /^\s*(is|are|feels?|seems?)?\s*(fine|ok|okay|good|alright|all right|normal|theek|thik)\b|^\s*ठीक/.test(l.slice(m.index + m[0].length));
+        if (!fine && !negated(l, m.index) && !hurts.some((h) => h.place === place)) {
+          hurts.push({ place });
+          touched1 = true;
+        }
+      }
+    }
+    // The exact spot and the level, only for the place Kynex has just asked about.
+    if (asked && own && !c.tangled) {
+      const h = hurts.find((x) => x.place === asked.place)!;
+      if (asked.part === "spot" && clean) {
+        const hit = (SPOT_WORDS[asked.place] ?? []).find(([re]) => {
+          const m = re.exec(l);
+          return m && !negated(l, m.index);
+        });
+        if (hit) {
+          h.spot = hit[1];
+          touched1 = true;
+        }
+      }
+      if (asked.part === "level" && !h.level) {
+        const level = levelIn(c);
+        if (level) {
+          h.level = level;
+          touched1 = true;
+        }
+      }
+    }
+
+    // Question 4. How long. "3 days a week" (exercise) and "52 years old" (age) are not this.
+    {
+      const m = new RegExp(`\\b${NUM}\\s*\\+?\\s*(years?|yrs?|saal|sal|months?|mahine|mahina|weeks?|hafte|hafta|days?|din)\\b(?!\\s*(?:old|a week|per week|ka |ki |hafte mein))|${NUM}\\s*(साल|महीने|महीना|हफ़्ते|हफ्ते|दिन)`, "i").exec(l);
+      const about = /\b(back|ago|since|for|start\w*|began|hurt\w*|pain\w*|troubl\w*|problem|pehle|shuru|dard|se)\b|पहले|शुरू|दर्द|से/.test(l);
+      const before = l.slice(0, m?.index ?? 0);
+      const notThis = /\b(i am|i'm|im|age|aged)\b/.test(before) || /\b(days?|times?|din|baar|once|twice)\s*$/.test(before) || /\b(surgery|operation|operated)\b|ऑपरेशन|सर्जरी/.test(l);
+      if (m && (about || focus === "s4") && !notThis) {
+        const n = toNumber(m[1] ?? m[3] ?? "");
+        const unit = (m[2] ?? m[4] ?? "").toLowerCase();
+        const year = /year|yr|saal|sal|साल/.test(unit);
+        const month = /month|mahin|मही/.test(unit);
+        const week = /week|haft|हफ़्ते|हफ्ते/.test(unit);
+        const days = n * (year ? 365 : month ? 30 : week ? 7 : 1);
+        if (Number.isFinite(days) && days > 0) {
+          const band = days < 14 ? "Less than 2 weeks" : days <= 42 ? "2 to 6 weeks" : days <= 91 ? "6 weeks to 3 months" : days <= 365 ? "3 to 12 months" : "More than a year";
+          const word = year ? (en ? (n === 1 ? "year" : "years") : "साल") : month ? (en ? (n === 1 ? "month" : "months") : "महीने") : week ? (en ? (n === 1 ? "week" : "weeks") : "हफ़्ते") : en ? (n === 1 ? "day" : "days") : "दिन";
+          setNum("s4", band, c.text, `${n} ${word}`);
+        }
+      } else if (/\b(for|since) (many |several |so many )?years\b|\bsaalon se\b|सालों से/.test(l)) setNum("s4", "More than a year", c.text);
+    }
+
+    // Questions 5 and 6. What makes it worse, and what makes it better.
+    const worseTalk = /worse|more pain|pain(s)? (a lot )?more|hurts?|painful|aggravat|increas|flares?|badh\w*|zyada|बढ़|ज़्यादा|ज्यादा/.test(l);
+    const easeTalk = /\b(helps?|better|relief|eases?|relieves?|comfortable|aaram|theek (lagta|lagti|rehta|rehti|ho jata|ho jati))\b|आराम|ठीक (लगता|रहता)/.test(l);
+    const movesIn = (part: string) =>
+      MOVE_WORDS.filter(([re]) => {
+        const m = re.exec(part);
+        return m && !negated(part, m.index);
+      }).flatMap(([, options]) => options);
+    const moves = movesIn(l);
+    // "It started when I was lifting" is how it began, not what makes it worse.
+    const startTalk = /\b(start\w*|began|begin|first time|happen\w*|when i (was|bent|lifted|fell)|i was (lifting|bending|carrying|picking)|(i|maine) (lifted|bent|fell|slipped|picked up)|while (lifting|bending)|pulled|strain\w*|crank\w*|shuru|tab se)\b|शुरू|हुआ था/.test(l);
+    if (moves.length && !(startTalk && focus !== "s5" && focus !== "s6")) {
+      if (worseTalk && easeTalk) {
+        // "Sitting makes it worse, walking makes it better": each half goes to its own question.
+        let waiting: string[] = [];
+        for (const part of l.split(/,|;|\b(?:and|aur|but|while|whereas|lekin|par|magar)\b/)) {
+          const w = /worse|more pain|hurts?|painful|aggravat|increas|flares?|badh\w*|zyada|बढ़|ज़्यादा|ज्यादा/.test(part);
+          const b = /\b(helps?|better|relief|eases?|relieves?|comfortable|aaram|theek (lagta|lagti|rehta|rehti))\b|आराम|ठीक (लगता|रहता)/.test(part);
+          waiting = [...waiting, ...movesIn(part)];
+          if (w === b) continue; // "sitting and bending make it worse": the first half waits for the second to say which
+          addTo(w ? "s5" : "s6", waiting, c.text);
+          waiting = [];
+        }
+      } else {
+        const to: Id12 | null = worseTalk ? "s5" : easeTalk ? "s6" : focus === "s5" || focus === "s6" ? focus : null;
+        if (to) addTo(to, moves, c.text);
+      }
+    }
+    if (/\b(nothing|no particular thing|nothing (in particular|special|specific))\b.{0,30}\b(makes? it worse|worse|aggravat\w*|increases?)\b|kuch (bhi |khaas )?nahi.{0,12}(badh|zyada)/.test(l)) setNo("s5", [NONE], c.text);
+    if (/\b(nothing|no position|no posture)\b.{0,30}\b(helps?|eases?|relieves?|makes? it better|better|relief)\b|\b(kuch (bhi )?|kisi se )(aaram )?nahi.{0,12}(aaram|theek|kam)|\bkuch bhi karo\b.{0,10}aaram nahi|कुछ भी आराम नहीं|किसी से आराम नहीं/.test(l)) setNo("s6", [NONE], c.text);
+
+    // Question 7. What brought it on the first time.
+    if (startTalk || focus === "s7") {
+      const lifted = /\b(lift\w*|picked? up|weights?|gym|uthat\w*|uthay[aie]|uthai|uthate)\b|उठा/.exec(l);
+      const bent = /\b(bend\w*|bent|jhuk\w*)\b|झुक/.exec(l);
+      const fell = /\b(fall|fell|fallen|slipp\w*|accident|gir\w*)\b|गिर|एक्सीडेंट/.exec(l);
+      if (lifted && !negated(l, lifted.index)) addTo("s7", ["Lifting"], c.text);
+      if (bent && !negated(l, bent.index)) addTo("s7", ["Bending"], c.text);
+      if (fell && !negated(l, fell.index)) addTo("s7", ["A fall or an accident"], c.text);
+      if (focus === "s7" && !lifted && !bent && !fell && /\b(by itself|on its own|slowly|gradual\w*|no reason|for no reason|nothing (in particular|special)|apne aap|dheere)\b|अपने आप|धीरे/.test(l)) setAny("s7", [NONE], c.text);
+    }
+
+    // Question 8. Better or worse since it started. "Sitting makes it worse" is question 5, so this needs the patient
+    // to be speaking of how it has gone over time, or to be answering this very question.
+    const trendTalk = /\b(has|have|is|it['’]?s|its|been)\s+(got|gotten|been getting|become|becoming|getting|kept getting|only got|slowly|steadily|gradually|much|a lot)\b|\bgetting (worse|better)\b|\bover (the )?(years|months|weeks|time)\b|\bsince (it|then|that)\b|din ba din|pehle se|shuru se|ab tak|पहले से|दिन ब दिन/.test(l);
+    // "The doctor said it will get better" is a hope, not what has happened.
+    const hoped = c.advised || /\b(will|would|should|hope\w*|going to|ho ja[ya]ega|ho ja[ya]egi|hoga|hogi)\b|हो जाएगा|होगा/.test(l);
+    if ((focus === "s8" || trendTalk) && !moves.length && !hoped) {
+      const same = /\b(the )?same\b|\bno change\b|\bunchanged\b|\bnot changed\b|\b(waisa|vaisa|jaisa) (hi|ka)\b|\bwaise hi\b|वैसा ही|वैसी ही|कोई फ़र्क़ नहीं|कोई फर्क नहीं/.exec(l);
+      const worse = /\b(worse|worsen\w*|deteriorat\w*|badh (gaya|gayi|raha|rahi)|badht[ai] (hi )?ja rah[ai]|bigad\w*|zyada ho (gaya|gayi))\b|बढ़ गया|बढ़ गई|बढ़ता (ही )?जा रहा|बिगड़/.exec(l);
+      const better = /\b(better|improv\w*|kam ho (gaya|gayi)|sudhar\w*|behtar)\b|कम हो गया|सुधर|बेहतर/.exec(l);
+      // "No change" holds its own "no"; "not better" and "not worse" say neither, so Kynex asks.
+      if (same && !better && !worse) setAny("s8", "Stayed the same", c.text);
+      else if (worse && !better && !negated(l, worse.index)) set("s8", "Got worse", c.text);
+      else if (better && !worse && !negated(l, better.index)) set("s8", "Got better", c.text);
+    }
+
+    // Question 9. Comes and goes, or always there.
+    {
+      const goes = /\bcomes? and goes?\b|\bon and off\b|\boff and on\b|\bnow and then\b|\b(aata|aati) (jaata|jaati)\b|आता-?\s?जाता/.exec(l) ?? (focus === "s9" ? /\b(sometimes|occasionally|kabhi[- ]kabhi)\b|कभी-?\s?कभी/.exec(l) : null);
+      const always = /\balways there\b|\ball the time\b|\bconstant\w*\b|\bcontinuous\w*\b|\bnever (goes|stops|leaves)\b|\b24 ?(hours|x ?7)\b|\b(har waqt|hamesha|lagatar)\b|हर वक़्त|हर वक्त|हमेशा|लगातार/.exec(l) ?? (focus === "s9" ? /\b(always|stays)\b/.exec(l) : null);
+      const ofPain = focus === "s9" || /\b(pain|it|dard|hurts?)\b|दर्द/.test(l);
+      if (ofPain && goes && !always && !negated(l, goes.index)) set("s9", "Comes and goes", c.text);
+      // "It never goes away" holds its own "never". "It is not constant" is a denial and files nothing.
+      // In Hindi the "not" follows the word ("hamesha nahi rehta"), so from a denial only "never goes away" counts.
+      else if (ofPain && always && !goes && !negated(l, always.index) && (!c.denied || /\bnever (goes|stops|leaves)\b/.test(always[0]))) setAny("s9", "Always there", c.text);
+    }
+
+    // Question 10. Medicines taken at present. "I tried painkillers" is the past, and "the doctor prescribed" is not
+    // the same as taking them, so neither is filed.
+    {
+      const now = focus === "s10" || /\b(take|taking|am on|i['’]?m on|on (heart|bp|pain|thyroid|sugar)|leta|leti|le raha|le rahi|khata|khati|kha raha|kha rahi)\b|लेता|लेती|ले रहा|ले रही/.test(l);
+      const past = /\b(tried|took|used to|earlier|before|previously|pehle)\b|पहले/.test(l) || c.ceased || c.advised;
+      if (now && !past) {
+        const pain = /\bpain ?killers?\b|\bpain (tablets?|medicines?|pills?)\b|\bdard ki (dawa\w*|goli\w*)\b|दर्द की (दवा|गोली)/.exec(l);
+        const heart = new RegExp(`\\b(heart|cardiac|dil ki|dil ke)\\b.{0,12}${MED_WORD}|${MED_WORD}.{0,16}\\b(heart|dil)\\b|दिल की दवा`).exec(l);
+        const mood = /\banti-?depress\w*\b|\bdepression\b.{0,14}(medicines?|tablets?|pills?|dawa\w*|goli\w*)|डिप्रेशन की दवा/.exec(l);
+        const other = new RegExp(`\\b(bp|blood pressure|sugar|diabet\\w*|thyroid|cholesterol|asthma|acidity|vitamin\\w*|calcium)\\b.{0,14}${MED_WORD}|${MED_WORD}.{0,10}\\bfor (my )?(bp|blood pressure|sugar|diabet\\w*|thyroid|cholesterol|asthma)\\b|\\bother medicines?\\b|\\binsulin\\b|बीपी की दवा|शुगर की दवा|थायरॉइड की दवा`).exec(l);
+        if (pain && !negated(l, pain.index)) addTo("s10", ["Painkillers"], c.text);
+        if (heart && !negated(l, heart.index)) addTo("s10", ["Heart medicines"], c.text);
+        if (mood && !negated(l, mood.index)) addTo("s10", ["Antidepressants"], c.text);
+        if (other && !negated(l, other.index)) addTo("s10", ["Other medicines"], c.text);
+      }
+      if (new RegExp(`\\b(no|not (on|taking) any|don['’]?t take any|do not take any|not on)\\s+${MED_WORD}|\\bkoi ${MED_WORD} nahi|\\bkuch (bhi )?nahi (leta|leti|le raha|le rahi|khata|khati)\\b|कोई दवा नहीं`).test(l)) setNo("s10", [NO_MEDICINE], c.text);
+    }
+
+    // Question 11. Surgery in the last year: only as the answer to this very question, because it is the year that counts.
+    {
+      // "No surgery", "never had any operation": never having had one answers the last year too, whenever it is said.
+      const op0 = /\b(surgery|surgeries|operation|operated)\b|ऑपरेशन|सर्जरी/.exec(l);
+      if (op0 && c.denied && !c.advised && (negated(l, op0.index) || /^[^,.;]{0,12}\b(nahi|nahin)\b|^[^,.;]{0,12}नहीं/.test(l.slice(op0.index + op0[0].length)))) setNo("s11", "No surgery", c.text);
+    }
+    if (focus === "s11") {
+      const op = /\b(surgery|surgeries|operation|operated)\b|ऑपरेशन|सर्जरी/.exec(l);
+      // "Six months back" means ago: the back counts only where it is what was operated on.
+      const spine = /\b(spine|spinal|disc|lumbar|cervical|kamar|gardan|reedh)\b|\b(back|neck) (surgery|surgeries|operation)\b|\b(surgery|operation|operated)( done)? (on|of|in|for) (my |the )?(lower |upper )?(back|neck)\b|रीढ़|कमर|गर्दन/.test(l);
+      // Longer ago than the question asks about: nothing is filed, and Kynex asks about the last year.
+      const longAgo = new RegExp(`\\b(${NUM}|many|some|few|several) (years?|saal|sal) (ago|back|before|pehle)\\b|\\byears (ago|back)\\b|\\b(long|a long time) (ago|back)\\b|साल पहले`, "i").test(l) || (/\b(\d{2}) months? (ago|back)\b/.exec(l)?.[1] ?? "0") > "12";
+      if (longAgo) {
+        /* asked again */
+      } else if (op && c.denied) setNo("s11", "No surgery", c.text);
+      else if (op && !c.advised && !negated(l, op.index)) {
+        const which = spine ? "Spine surgery" : /\b(knee|hip|shoulder|heart|eye|cataract|stomach|appendix|gall ?bladder|hernia|c-?section|caesarean|other|another|different)\b|घुटन|आँख|पेट/.test(l) ? "Other surgery" : "";
+        if (which) set("s11", which, c.text);
+      }
+    }
+
+    // Question 12. Diagnoses the patient has been given.
+    if (focus === "s12" || /\b(have|has|had|got|am|i['’]m|suffer\w*|patient|diagnos\w*|hai|hain)\b|है/.test(l)) {
+      const hits: [RegExpExecArray | null, string][] = [
+        [/\b(diabet\w*|sugar)\b|शुगर|डायबिटी/.exec(l), "Diabetes"],
+        [/\bthyroid\b|थायरॉ/.exec(l), "Thyroid"],
+        [/\bcancer\b|कैंसर/.exec(l), "Cancer"],
+        [/\b(stroke|paralysis|lakwa)\b|स्ट्रोक|लकवा/.exec(l), "Stroke"],
+        [/\bsevere osteoporosis\b|गंभीर ऑस्टियोपोरोसिस/.exec(l), "Severe osteoporosis"],
+      ];
+      for (const [m, option] of hits) if (m && !negated(l, m.index)) addTo("s12", [option], c.text);
+    }
+  }
+
+  if (touched1) found.set("s1", { id: "s1", value: hurts, words: text.slice(0, 160), text: "" });
+
+  // The question being asked right now: a short answer in the words of a choice is its answer. Never a safety question.
+  // Words that are only advised, in the past, about somebody else or unsure can still say "none", never a yes.
+  const hedged = clauses(text).some((c) => c.advised || c.ceased || c.other || c.unsure) || /\b(used to|tried|took|earlier|previously|pehle|will|would|should|years? (ago|back)|saal pehle)\b|पहले/.test(text.toLowerCase());
+  const q = focus ? byId.get(focus) : undefined;
+  if (q && !q.safety && !found.has(q.id)) {
+    const lower = text.toLowerCase();
+    if (q.id === "s1") {
+      if (!asked && !hedged) {
+        const named = directAnswer({ ...asQuestion(q), answerType: "Multiple choice" }, lower, labels);
+        const places = Array.isArray(named) ? (named as string[]).filter((p) => PLACES.includes(p) && !hurts.some((h) => h.place === p)) : [];
+        if (places.length) found.set("s1", { id: "s1", value: [...hurts, ...places.map((place) => ({ place }))], words: text.slice(0, 160), text: "" });
+      } else if (asked?.part === "spot" && !hedged) {
+        const spot = directAnswer({ ...asQuestion(q), options: SPOTS[asked.place as keyof typeof SPOTS] ?? [] }, lower, labels);
+        if (typeof spot === "string") found.set("s1", { id: "s1", value: hurts.map((h) => (h.place === asked.place ? { ...h, spot } : h)), words: text.slice(0, 160), text: "" });
+      }
+    } else {
+      let direct = directAnswer(asQuestion(q), lower, labels);
+      // "No" to the medicines question is its own "none" choice, which does not start with the word "no".
+      if (direct === undefined && q.id === "s10" && /^\W*(no|nope|nah|none|nothing|nahi|nahin|ji nahi|ji nahin|कोई नहीं|जी नहीं|नहीं)(\W+(thanks|thank you|ji|sir|madam))?\W*$/i.test(lower)) direct = [NO_MEDICINE];
+      // "None of these" is never mixed with another choice.
+      // "Nothing", "bilkul nahi", "inme se kuch nahi": the choice that means none, where the question has one.
+      if (direct === undefined && /^\W*(nothing|none|nothing like that|nothing at all|not at all|bilkul nahi|bilkul nahin|kuch nahi|kuch bhi nahi|koi nahi|inme se (kuch|koi) (bhi )?nahi|कुछ नहीं|बिल्कुल नहीं|इनमें से (कुछ|कोई) नहीं)\W*$/i.test(lower)) {
+        const no = q.none ?? q.options.find((o) => /^no\b/i.test(o));
+        if (no) direct = q.kind === "many" ? [no] : no;
+      }
+      if (Array.isArray(direct) && q.none && direct.includes(q.none) && direct.length > 1) direct = undefined;
+      const saysNo = (v: unknown) => typeof v === "string" && (v === q.none || /^(no|none)\b/i.test(v));
+      if (hedged && direct !== undefined && !(Array.isArray(direct) ? direct.every(saysNo) : saysNo(direct))) direct = undefined;
+      if (direct !== undefined) found.set(q.id, { id: q.id, value: direct, words: text.slice(0, 160), text: "" });
+    }
+  }
+
+  return [...found.values()].filter((f) => f.value !== undefined && !(Array.isArray(f.value) && f.value.length === 0) && !byId.get(f.id)?.safety);
+}
+
+/**
+ * The level of question 1 in the patient's words. Two of the four choices hold a "can't" of their own, so they are
+ * read by their own words; a "not" in front of them ("I am not in bed") turns them away.
+ */
+function levelIn(c: Piece): string | undefined {
+  const l = c.lower;
+  if (c.other || c.unsure || c.tangled) return undefined;
+  const hit = (re: RegExp) => {
+    const m = re.exec(l);
+    return !!m && !negated(l, m.index);
+  };
+  // In Hindi the "not" follows ("bistar pe nahi hoon").
+  const notAfter = (re: RegExp) => {
+    const m = re.exec(l);
+    return !!m && /^[^,.;]{0,10}\b(nahi|nahin)\b|^[^,.;]{0,10}नहीं/.test(l.slice(m.index + m[0].length));
+  };
+  const bed = /\b(in bed|bed ?ridden|bistar (par|pe|mein))\b|बिस्तर (पर|में)/;
+  if ((hit(bed) && !notAfter(bed)) || hit(new RegExp(`\\b(can['’]?t|cannot|can not) (even )?(move|get up|stand up)${END}`)) || /हिला नहीं जाता|हिल नहीं (सकत|पात)/.test(l)) return LEVELS[3];
+  if (hit(/\b(can['’]?t|cannot|can not|unable to) (do|manage|carry out) (my |any |the )?(regular|daily|normal|usual|routine|everyday|day[- ]to[- ]day)\b/) || hit(/\b(can['’]?t|cannot|can not|unable to) (work|go to work)\b/) || /रोज़ (के|का) काम नहीं|रोज (के|का) काम नहीं|\broz (ke|ka) kaam nahi\b/.test(l)) return LEVELS[2];
+  if (c.denied) return undefined;
+  if (hit(/\b(some|a few|few|certain|many) (things|activities|tasks)\b.{0,24}\b(hard|difficult|tough|mushkil)\b/) || hit(/\b(hard|difficult|tough) to do (some|a few|certain|many) (things|activities)\b/) || /कुछ काम (करने में )?मुश्किल|kuch (kaam|cheezein)( karne)?( mein| me)? mushkil/.test(l)) return LEVELS[1];
+  if (hit(/\b(low|mild|slight|little|some discomfort|discomfort|manageable|halka|thoda)\b|हल्का|थोड़ी तकलीफ़|थोड़ी तकलीफ/)) return LEVELS[0];
+  return undefined;
+}
+
+/** One short line that shows the words were understood. It never grades or describes the pain. */
+export function ack12(found: Found12[], nothingHelped: boolean, lang: Lang, anything = found.length > 0 || nothingHelped): string {
+  const en = lang === "en";
+  if (!anything) return en ? "I did not catch that. Could you say it another way, or answer on the screen?" : "मैं समझ नहीं पाया। एक बार और बताइए, या स्क्रीन पर जवाब दीजिए।";
+  const since = found.find((f) => f.id === "s4")?.text ?? "";
+  const long = /year|साल/.test(since);
+  const capital = since.charAt(0).toUpperCase() + since.slice(1);
+  if (long && nothingHelped) return en ? `${capital} is a long time, and I'm sorry nothing has helped yet.` : `${since} काफ़ी लंबा time है, और अफ़सोस है कि अभी तक आराम नहीं मिला।`;
+  if (long) return en ? `${capital} is a long time to live with this.` : `${since} काफ़ी लंबा time है।`;
+  if (nothingHelped) return en ? "I'm sorry nothing has helped yet." : "अफ़सोस है कि अभी तक आराम नहीं मिला।";
+  return en ? "Thank you, that helps." : "शुक्रिया, इससे मदद मिलेगी।";
+}
+
+/**
+ * What may be saved from what was understood: each value is checked against its question, a tick-all answer adds to
+ * what is there ("None" on its own replaces it), and nothing is ever kept for a safety question.
+ */
+export function apply12(found: Found12[], answers: Answers12): { id: Id12; q: Q12; value: unknown; words: string; text: string }[] {
+  const next: Answers12 = { ...answers };
+  const out: { id: Id12; q: Q12; value: unknown; words: string; text: string }[] = [];
+  // Question 1 first: questions 3 and 5 take their choices from it.
+  for (const f of [...found].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))) {
+    const q = twelveFor(next).find((x) => x.id === f.id);
+    if (!q || q.safety) continue;
+    let value = f.value;
+    if (q.kind === "many" && Array.isArray(value)) {
+      const now = (value as unknown[]).filter((v): v is string => typeof v === "string" && q.options.includes(v));
+      const before = Array.isArray(next[q.id]) ? (next[q.id] as string[]).filter((v) => q.options.includes(v)) : [];
+      value = q.none && now.includes(q.none) ? (now.length === 1 ? [q.none] : now.filter((v) => v !== q.none)) : [...new Set([...before.filter((v) => v !== q.none), ...now])];
+    }
+    const checked = check12(q, value, true);
+    if (!checked.ok) continue;
+    next[q.id] = checked.value;
+    out.push({ id: q.id, q, value: checked.value, words: f.words.slice(0, 200), text: f.text.slice(0, 120) });
+  }
+  return out;
+}
+
+export { DENIAL };

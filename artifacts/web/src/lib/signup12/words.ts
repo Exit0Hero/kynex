@@ -1,0 +1,316 @@
+/**
+ * The 12 sign-up questions as the patient reads and hears them, in English and in everyday Hinglish (D-100): the same
+ * meaning as the project head's list, in plain words. The choices are kept on the server in English; this file is
+ * only how they read on the screen.
+ */
+import type { Hurt, Id12, Q12, State12 } from "./api.ts";
+
+export type Lang = "en" | "hi";
+type Words = { en: string; hi: string };
+
+export const SPINE = ["Neck", "Upper back", "Lower back"];
+export const LEVELS = ["Low: some discomfort", "Some things are hard to do", "I can't do my regular activities", "I am in bed and can't move"];
+
+/** Each question on the screen. Question 3 reads differently when it is a plain yes or no (joints only). */
+const PROMPT: Record<Id12, Words> = {
+  s1: { en: "Where does it hurt, and how bad is it there?", hi: "दर्द कहाँ है, और वहाँ कितना है?" },
+  s2: { en: "Have you felt any of these?", hi: "क्या आपको इनमें से कुछ महसूस हुआ है?" },
+  s3: { en: "Do you have any of these?", hi: "क्या आपको इनमें से कुछ है?" },
+  s4: { en: "How long have you had this pain?", hi: "यह दर्द कब से है?" },
+  s5: { en: "What makes your pain worse?", hi: "दर्द किससे बढ़ता है?" },
+  s6: { en: "What makes your pain better?", hi: "दर्द में आराम किससे मिलता है?" },
+  s7: { en: "What brought on the pain the first time?", hi: "पहली बार दर्द किस वजह से हुआ?" },
+  s8: { en: "Since it started, has your condition got better or worse?", hi: "शुरू होने के बाद से आपकी हालत बेहतर हुई है या बिगड़ी है?" },
+  s9: { en: "Does your pain come and go, or is it always there?", hi: "दर्द आता-जाता रहता है, या हमेशा रहता है?" },
+  s10: { en: "Are you taking any medicines at present?", hi: "क्या आप अभी कोई दवा ले रहे हैं?" },
+  s11: { en: "Have you had any surgery in the last year?", hi: "क्या पिछले एक साल में आपकी कोई सर्जरी हुई है?" },
+  s12: { en: "Has a doctor told you that you have any of these?", hi: "क्या डॉक्टर ने आपको इनमें से कुछ बताया है?" },
+};
+const S3_YES_NO: Words = {
+  en: "Have you felt heaviness, pain, tingling, numbness or weakness in your arms or legs?",
+  hi: "क्या आपको हाथों या पैरों में भारीपन, दर्द, झनझनाहट, सुन्नपन या कमज़ोरी महसूस हुई है?",
+};
+export const promptOf = (q: Q12, lang: Lang) => (q.id === "s3" && q.kind === "one" ? S3_YES_NO : PROMPT[q.id])[lang];
+
+/** Where English itself reads a little differently on the screen than the stored choice. */
+const EN: Record<string, string> = { "Severe osteoporosis": "Severe osteoporosis (weak bones)" };
+
+/** Every choice in Hinglish, by its stored wording. approved by the words test: none may be missing. */
+export const HI: Record<string, string> = {
+  // Question 1: places, exact spots, levels
+  Neck: "गर्दन",
+  "Upper back": "ऊपरी पीठ",
+  "Lower back": "कमर",
+  Hip: "कूल्हा",
+  Shoulder: "कंधा",
+  Knee: "घुटना",
+  Elbow: "कोहनी",
+  Wrist: "कलाई",
+  Ankle: "टखना",
+  "Centre of the neck": "गर्दन के बीच में",
+  "One side": "एक तरफ़",
+  "Spreads to the arm, above the elbow": "बाँह तक जाता है, कोहनी के ऊपर",
+  "Spreads to the hand, below the elbow": "हाथ तक जाता है, कोहनी के नीचे",
+  "Head or face": "सिर या चेहरा",
+  "Between the shoulder blades": "कंधों की हड्डियों के बीच",
+  "One side of the spine": "रीढ़ की एक तरफ़",
+  "Spreads to the chest": "छाती तक जाता है",
+  "The whole upper back": "पूरी ऊपरी पीठ",
+  "Centre, or the whole lower back": "बीच में, या पूरी कमर",
+  "Spreads to the buttock": "कूल्हे तक जाता है",
+  "Spreads below the knee": "घुटने के नीचे तक जाता है",
+  "Low: some discomfort": "हल्का: थोड़ी तकलीफ़",
+  "Some things are hard to do": "कुछ काम मुश्किल हैं",
+  "I can't do my regular activities": "रोज़ के काम नहीं हो पाते",
+  "I am in bed and can't move": "बिस्तर पर हूँ, हिला नहीं जाता",
+  // Question 2 (safety)
+  "Weight loss, or loss of appetite": "वज़न कम होना, या भूख कम लगना",
+  "Fever, chills or night sweats": "बुखार, ठंड लगना या रात को पसीना",
+  "Night pain that no position eases": "रात का दर्द जो किसी भी position में कम नहीं होता",
+  "A recent bad fall, accident or injury": "हाल में ज़ोर से गिरना, accident या चोट",
+  "A change in bladder or bowel control": "पेशाब या टॉयलेट के control में बदलाव",
+  "Numbness around the private parts, buttocks or inner thighs": "गुप्तांग, कूल्हों या जाँघों के अंदर की तरफ़ सुन्नपन",
+  "Weakness in arms or legs that is getting worse": "हाथों या पैरों में कमज़ोरी जो बढ़ रही है",
+  "Loss of balance": "Balance बिगड़ना",
+  "Feeling dizzy or unsteady": "चक्कर आना या लड़खड़ाना",
+  // Question 3 (safety)
+  "Arm pain, numbness or tingling": "बाँह में दर्द, सुन्नपन या झनझनाहट",
+  Headaches: "सिरदर्द",
+  "Clumsy or weak hands": "हाथों से चीज़ें छूटना, या हाथों में कमज़ोरी",
+  "Both hands affected": "दोनों हाथों में तकलीफ़",
+  "Pain with deep breathing": "गहरी साँस लेने पर दर्द",
+  "A curve in the spine": "रीढ़ में टेढ़ापन",
+  "Numbness around the ribs": "पसलियों के आसपास सुन्नपन",
+  "Chest wall pain": "छाती की दीवार में दर्द",
+  "Band-like tightness": "पट्टी जैसी जकड़न",
+  "Leg pain": "पैर में दर्द",
+  "Leg numbness or tingling": "पैर में सुन्नपन या झनझनाहट",
+  "Leg weakness": "पैर में कमज़ोरी",
+  "Difficulty walking distances": "दूर तक चलने में मुश्किल",
+  Yes: "हाँ",
+  No: "नहीं",
+  // Question 4
+  "Less than 2 weeks": "2 हफ़्ते से कम",
+  "2 to 6 weeks": "2 से 6 हफ़्ते",
+  "6 weeks to 3 months": "6 हफ़्ते से 3 महीने",
+  "3 to 12 months": "3 से 12 महीने",
+  "More than a year": "एक साल से ज़्यादा",
+  // Questions 5 and 6
+  Sitting: "बैठने से",
+  Bending: "झुकने से",
+  Standing: "खड़े रहने से",
+  Walking: "चलने से",
+  "Lying down": "लेटने से",
+  "Carrying weight": "वज़न उठाने से",
+  "Looking up": "ऊपर देखने से",
+  "Looking down": "नीचे देखने से",
+  "Turning my head": "गर्दन घुमाने से",
+  "Staying in one position for long": "देर तक एक ही position में रहने से",
+  "Lying down or sleeping": "लेटने या सोने से",
+  "Sitting for long": "देर तक बैठने से",
+  "Bending forward": "आगे झुकने से",
+  Twisting: "मुड़ने से",
+  "Deep breathing": "गहरी साँस लेने से",
+  // Question 7
+  Lifting: "सामान उठाने से",
+  "A fall or an accident": "गिरने या accident से",
+  // Questions 8 and 9
+  "Got better": "बेहतर हुई है",
+  "Stayed the same": "वैसी ही है",
+  "Got worse": "और बिगड़ी है",
+  "Comes and goes": "आता-जाता रहता है",
+  "Always there": "हमेशा रहता है",
+  // Question 10
+  "Heart medicines": "दिल की दवा",
+  Painkillers: "दर्द की दवा",
+  Antidepressants: "Depression की दवा",
+  "Other medicines": "दूसरी दवाएँ",
+  "I am not on any medicine": "कोई दवा नहीं",
+  // Question 11
+  "Spine surgery": "Spine की सर्जरी",
+  "Other surgery": "कोई और सर्जरी",
+  "No surgery": "कोई सर्जरी नहीं",
+  // Question 12
+  "Severe osteoporosis": "गंभीर ऑस्टियोपोरोसिस (कमज़ोर हड्डियाँ)",
+  Stroke: "स्ट्रोक",
+  Diabetes: "डायबिटीज़",
+  Cancer: "कैंसर",
+  Thyroid: "थायरॉइड",
+  "None of these": "इनमें से कोई नहीं",
+};
+
+/** A choice as it reads on the screen. */
+export const opt = (o: string, lang: Lang) => (lang === "en" ? (EN[o] ?? o) : (HI[o] ?? o));
+/** The choices of a question as the patient sees them, so a spoken reply in those words is understood. */
+export const labelsOf = (options: string[], lang: Lang) => (lang === "en" ? undefined : Object.fromEntries(options.map((o) => [o, opt(o, lang)])));
+
+/** The spots of each spine place (the server checks them; this is only what to show). */
+export const SPOTS: Record<string, string[]> = {
+  Neck: ["Centre of the neck", "One side", "Spreads to the arm, above the elbow", "Spreads to the hand, below the elbow", "Head or face"],
+  "Upper back": ["Between the shoulder blades", "One side of the spine", "Spreads to the chest", "The whole upper back"],
+  "Lower back": ["Centre, or the whole lower back", "One side", "Spreads to the buttock", "Spreads below the knee"],
+};
+
+export const hurtsOf = (v: unknown): Hurt[] => (Array.isArray(v) ? (v as Hurt[]).filter((h) => h && typeof h.place === "string") : []);
+/** The part of question 1 still to answer for a place: its exact spot (the neck and the back), then how bad it is. */
+export function pendingIn(hurts: Hurt[]): { place: string; part: "spot" | "level" } | null {
+  for (const h of hurts) {
+    if (SPINE.includes(h.place) && !h.spot) return { place: h.place, part: "spot" };
+    if (!h.level) return { place: h.place, part: "level" };
+  }
+  return null;
+}
+
+const list = (items: string[], lang: Lang) => items.join(lang === "en" ? "; " : "; ");
+
+/**
+ * What Kynex says aloud for a question. Most are asked as they are written. The exact spot and the level of question 1
+ * are asked with their choices, because the answer has to be one of them.
+ */
+export function spokenFor(q: Q12, answers: State12["answers"], lang: Lang): string {
+  const en = lang === "en";
+  if (q.id === "s1") {
+    const hurts = hurtsOf(answers.s1);
+    const p = pendingIn(hurts);
+    if (!hurts.length) return en ? "Where does it hurt?" : "दर्द कहाँ है?";
+    if (p?.part === "spot") return en ? `Where exactly is it in your ${p.place.toLowerCase()}? You can say: ${list(SPOTS[p.place] ?? [], lang)}.` : `${opt(p.place, lang)} में दर्द ठीक कहाँ है? आप कह सकते हैं: ${list((SPOTS[p.place] ?? []).map((o) => opt(o, lang)), lang)}।`;
+    if (p?.part === "level") return en ? `How bad is it in your ${p.place.toLowerCase()}? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move.` : `${opt(p.place, lang)} में दर्द कितना है? आप कह सकते हैं: ${list(LEVELS.map((o) => opt(o, lang)), lang)}।`;
+  }
+  return promptOf(q, lang);
+}
+
+/** The short line in the listening box: what the patient can say. */
+export function sayHint(q: Q12, answers: State12["answers"], lang: Lang): string {
+  const en = lang === "en";
+  if (q.id === "s1") {
+    const hurts = hurtsOf(answers.s1);
+    const p = pendingIn(hurts);
+    if (!hurts.length) return en ? "Take your time. I will wait until you have finished." : "आराम से बताइए। जब तक आप बोलेंगे, मैं सुनूँगा।";
+    return list((p?.part === "spot" ? (SPOTS[p.place] ?? []) : LEVELS).map((o) => opt(o, lang)), lang);
+  }
+  if (q.id === "s4") return en ? "Say how long, in your own words." : "अपने शब्दों में बताइए, कब से।";
+  const some = q.options.filter((o) => o !== q.none).map((o) => opt(o, lang));
+  return `${en ? (q.kind === "many" ? "Say all that apply: " : "You can say: ") : q.kind === "many" ? "जो भी लागू हो, बताइए: " : "आप कह सकते हैं: "}${list(some, lang)}`;
+}
+
+/** UI words used on more than one screen. */
+export const T = {
+  safety: { en: "Safety check", hi: "सुरक्षा जाँच" },
+  talkInstead: { en: "Talk to Kynex instead", hi: "इसके बजाय Kynex से बात कीजिए" },
+  screenInstead: { en: "Answer on the screen instead", hi: "इसके बजाय स्क्रीन पर जवाब दीजिए" },
+  later: { en: "Save and finish later", hi: "सेव करें, बाद में पूरा करें" },
+  next: { en: "Next", hi: "आगे" },
+  tickAll: { en: "Tick all that apply.", hi: "जो भी लागू हो, सब चुनिए।" },
+  none: { en: "None of these", hi: "इनमें से कोई नहीं" },
+  cantReach: { en: "Can't reach Kynex right now. Your answer wasn't saved.", hi: "Kynex से अभी कनेक्ट नहीं हो पा रहा। आपका जवाब सेव नहीं हुआ।" },
+} satisfies Record<string, Words>;
+
+const join = (items: string[], lang: Lang) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} ${lang === "en" ? "and" : "और"} ${items[items.length - 1]}`);
+
+/** A piece of a summary sentence: plain words, or an answer (shown bold and underlined). */
+export type Bit = string | { a: string };
+export interface Group {
+  title: string;
+  /** The first question to open when the patient taps this group to change it. */
+  open: Id12 | "about";
+  bits: Bit[];
+}
+
+/**
+ * "Here's what I understood": the 12 answers as plain sentences. It only repeats what the patient said. Nothing here
+ * names a condition or says how serious anything is.
+ */
+export function summaryOf(state: State12, lang: Lang): Group[] {
+  const en = lang === "en";
+  const a = state.answers;
+  const o = (v: unknown) => opt(String(v), lang);
+  const many = (id: Id12) => (Array.isArray(a[id]) ? (a[id] as string[]) : []);
+  const noneOf = (id: Id12) => {
+    const q = state.questions.find((x) => x.id === id);
+    return many(id).length === 1 && many(id)[0] === q?.none;
+  };
+  const groups: Group[] = [];
+
+  const hurts = hurtsOf(a.s1);
+  if (hurts.length) {
+    const bits: Bit[] = [];
+    for (const h of hurts) {
+      if (en) bits.push("My ", { a: h.place.toLowerCase() }, h.spot ? ": " : "", ...(h.spot ? [{ a: h.spot.charAt(0).toLowerCase() + h.spot.slice(1) }] : []), h.level ? ". " : "", ...(h.level ? [{ a: h.level }] : []), ". ");
+      else bits.push({ a: o(h.place) }, h.spot ? ": " : "", ...(h.spot ? [{ a: o(h.spot) }] : []), h.level ? "। " : "", ...(h.level ? [{ a: o(h.level) }] : []), "। ");
+    }
+    groups.push({ title: en ? "Where it hurts" : "दर्द कहाँ है", open: "s1", bits });
+  }
+
+  if (a.s2 !== undefined || a.s3 !== undefined) {
+    const bits: Bit[] = [];
+    if (a.s2 !== undefined) {
+      if (noneOf("s2")) bits.push(en ? "" : "नौ में से ", { a: en ? "None" : "कोई नहीं" }, en ? " of the nine signs. " : "। ");
+      else bits.push(...many("s2").flatMap((v, i): Bit[] => [i ? ", " : "", { a: o(v) }]), en ? ". " : "। ");
+    }
+    if (a.s3 !== undefined) {
+      if (typeof a.s3 === "string") bits.push(en ? "Heaviness, tingling, numbness or weakness in my arms or legs: " : "हाथों या पैरों में भारीपन, झनझनाहट, सुन्नपन या कमज़ोरी: ", { a: o(a.s3) }, en ? "." : "।");
+      else if (noneOf("s3")) bits.push(en ? "" : "बाकी में से ", { a: en ? "None" : "कोई नहीं" }, en ? " of the others." : "।");
+      else bits.push(...many("s3").flatMap((v, i): Bit[] => [i ? ", " : "", { a: o(v) }]), en ? "." : "।");
+    }
+    groups.push({ title: T.safety[lang], open: "s2", bits });
+  }
+
+  if (a.s4 !== undefined || a.s7 !== undefined || a.s8 !== undefined || a.s9 !== undefined) {
+    const bits: Bit[] = [];
+    if (a.s4 !== undefined) bits.push(en ? "I have had it for " : "दर्द ", { a: en ? o(a.s4).toLowerCase() : o(a.s4) }, en ? ". " : " से है। ");
+    if (a.s7 !== undefined) {
+      if (noneOf("s7")) bits.push(en ? "It did not begin with bending, lifting or a fall. " : "यह झुकने, उठाने या गिरने से शुरू नहीं हुआ। ");
+      else bits.push(en ? "It began with " : "शुरुआत: ", { a: en ? join(many("s7").map((v) => o(v).toLowerCase()), lang) : join(many("s7").map(o), lang) }, en ? ". " : "। ");
+    }
+    if (a.s8 !== undefined) bits.push(en ? "Since then it has " : "तब से हालत ", { a: en ? o(a.s8).toLowerCase() : o(a.s8) }, en ? ". " : "। ");
+    if (a.s9 !== undefined) bits.push(en ? "It " : "दर्द ", { a: en ? (a.s9 === "Always there" ? "is always there" : "comes and goes") : o(a.s9) }, en ? "." : "।");
+    groups.push({ title: en ? "The pain" : "दर्द के बारे में", open: a.s4 === undefined ? "s4" : "s4", bits });
+  }
+
+  if (a.s5 !== undefined || a.s6 !== undefined) {
+    const bits: Bit[] = [];
+    if (a.s5 !== undefined) bits.push(en ? "Worse with: " : "बढ़ता है: ", { a: noneOf("s5") ? (en ? "none of these" : "इनमें से किसी से नहीं") : en ? join(many("s5").map((v) => o(v).toLowerCase()), lang) : join(many("s5").map(o), lang) }, en ? ". " : "। ");
+    if (a.s6 !== undefined) bits.push(en ? "Better with: " : "आराम मिलता है: ", { a: noneOf("s6") ? (en ? "none of these" : "इनमें से किसी से नहीं") : en ? join(many("s6").map((v) => o(v).toLowerCase()), lang) : join(many("s6").map(o), lang) }, en ? "." : "।");
+    groups.push({ title: en ? "What changes it" : "किससे फ़र्क़ पड़ता है", open: "s5", bits });
+  }
+
+  if (a.s10 !== undefined || a.s11 !== undefined || a.s12 !== undefined) {
+    const bits: Bit[] = [];
+    if (a.s10 !== undefined) bits.push(en ? "Medicines: " : "दवाएँ: ", { a: noneOf("s10") ? (en ? "none" : "कोई नहीं") : en ? join(many("s10").map((v) => o(v).toLowerCase()), lang) : join(many("s10").map(o), lang) }, en ? ". " : "। ");
+    if (a.s11 !== undefined) bits.push(en ? "Surgery in the last year: " : "पिछले एक साल में सर्जरी: ", { a: en ? o(a.s11).toLowerCase() : o(a.s11) }, en ? ". " : "। ");
+    if (a.s12 !== undefined) bits.push(en ? "A doctor has told me I have: " : "डॉक्टर ने बताया है: ", { a: noneOf("s12") ? (en ? "none of these" : "इनमें से कोई नहीं") : join(many("s12").map(o), lang) }, en ? "." : "।");
+    groups.push({ title: en ? "Your health" : "आपकी सेहत", open: "s10", bits });
+  }
+
+  const ab = state.about;
+  if (ab.gender || ab.age !== null || ab.heightCm !== null || ab.weightKg !== null) {
+    const bits: Bit[] = [];
+    const push = (text: string) => bits.push(bits.length ? ", " : "", { a: text });
+    if (ab.gender) push(GENDER[ab.gender][lang]);
+    if (ab.age !== null) push(String(ab.age));
+    if (ab.heightCm !== null) push(`${ab.heightCm} cm`);
+    if (ab.weightKg !== null) push(`${ab.weightKg} kg`);
+    bits.push(en ? "." : "।");
+    groups.push({ title: en ? "About you" : "आपके बारे में", open: "about", bits });
+  }
+  return groups;
+}
+
+export const GENDER: Record<"female" | "male" | "other" | "prefer_not_to_say", Words> = {
+  female: { en: "Female", hi: "महिला" },
+  male: { en: "Male", hi: "पुरुष" },
+  other: { en: "Other", hi: "अन्य" },
+  prefer_not_to_say: { en: "Prefer not to say", hi: "बताना नहीं चाहते" },
+};
+
+/** The first picture: it only repeats what the patient said, in three short rows. */
+export function pictureOf(state: State12, lang: Lang): { where: string; howLong: string; worse: string } {
+  const en = lang === "en";
+  const a = state.answers;
+  const places = hurtsOf(a.s1).map((h) => (en ? h.place.toLowerCase() : opt(h.place, lang)));
+  const worse = Array.isArray(a.s5) ? (a.s5 as string[]).filter((v) => v !== "None of these").map((v) => (en ? opt(v, lang).toLowerCase() : opt(v, lang))) : [];
+  const where = places.length ? (en ? `Your ${join(places, lang)}` : join(places, lang)) : "";
+  const howLong = a.s4 !== undefined ? opt(String(a.s4), lang) : "";
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  return { where, howLong, worse: cap(join(worse, lang)) };
+}

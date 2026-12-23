@@ -5,7 +5,7 @@ import { Router } from "express";
 import { requireRole } from "../auth/sessions.ts";
 import { isTestAccount } from "../auth/reset-journey.ts";
 import { checkAnswer, isVisible, minutesLeft, progressFor, safetyFor, withResolvedOptions, type Answers, type Profile, type Question } from "../questionnaire/logic.ts";
-import { asToday, newSignup } from "../questionnaire/switch.ts";
+import { asToday, newSignup, signupMode } from "../questionnaire/switch.ts";
 import { aiReady, understandByAI } from "../questionnaire/understand-ai.ts";
 import { ackFor, applyUnderstanding, askable, crossCheck, EXTRA_KEYS, understandByRules, validExtra, type Lang } from "../questionnaire/understand.ts";
 
@@ -14,7 +14,7 @@ const { questionSets, questions, questionnaireAnswers, safetyFlags, signupSaid, 
 export const questionnaireRouter = Router();
 
 /** Everything the questionnaire needs for one patient, loaded in one place. */
-async function loadState(userId: string) {
+export async function loadState(userId: string) {
   const { db } = await getDb();
   const [set] = await db.select().from(questionSets).orderBy(desc(questionSets.version)).limit(1);
   const [person] = await db
@@ -82,7 +82,7 @@ function toResponse(state: Awaited<ReturnType<typeof loadState>>) {
 }
 
 /** Saves one checked answer (null clears it). Safety flags follow the latest answer. */
-async function saveAnswer(who: { userId: string; clinicId: string; setVersion: number }, q: Question, value: unknown) {
+export async function saveAnswer(who: { userId: string; clinicId: string; setVersion: number }, q: Question, value: unknown) {
   const { db } = await getDb();
   const { userId } = who;
   const questionId = q.questionId;
@@ -174,7 +174,7 @@ async function profileFor(userId: string) {
   };
 }
 
-async function keep(who: { userId: string; clinicId: string }, row: { key: string; kind: string; text: string; words: string; about?: string | null }) {
+export async function keep(who: { userId: string; clinicId: string }, row: { key: string; kind: string; text: string; words: string; about?: string | null }) {
   const { db } = await getDb();
   await db
     .insert(signupSaid)
@@ -182,15 +182,15 @@ async function keep(who: { userId: string; clinicId: string }, row: { key: strin
     .onConflictDoUpdate({ target: [signupSaid.userId, signupSaid.key], set: { kind: row.kind, text: row.text, words: row.words, about: row.about ?? null, updatedAt: new Date() } });
 }
 
-/** Which sign-up is switched on (see questionnaire/switch.ts). The app shows the sign-up of today unless this says otherwise. */
+/** Which sign-up is switched on (see questionnaire/switch.ts): "twelve" (the 12 questions), "classic" or "conversation". */
 questionnaireRouter.get("/questionnaire/mode", requireRole("patient"), (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.json({ conversation: newSignup() });
+  res.json({ mode: signupMode(), conversation: newSignup() });
 });
 
 /** The conversation's own routes do not exist while the switch is off. */
 const conversationOnly: import("express").RequestHandler = (_req, res, next) => {
-  if (!newSignup()) return void res.status(404).json({ error: "The sign-up conversation is switched off." });
+  if (!newSignup()) return void res.status(404).json({ error: "That sign-up conversation is switched off." });
   next();
 };
 

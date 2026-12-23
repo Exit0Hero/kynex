@@ -752,3 +752,6 @@ export function crossCheck(ai: Understanding, rules: Understanding, text: string
 
 const choicesOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [typeof value === "object" && value !== null ? (value as { choice?: unknown }).choice : value]).filter((v): v is string => typeof v === "string");
+
+/** Shared with the understanding of the 12 sign-up questions (understand12.ts): the same pieces, read the same way. */
+export { AREA_WORDS, clauses, DENIAL, directAnswer, negated, NO, NUM, plain, toNumber, YES, type Piece };

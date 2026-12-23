@@ -5,6 +5,7 @@ import { authRouter } from "./routes/auth.ts";
 import { meRouter } from "./routes/me.ts";
 import { questionsRouter } from "./routes/questions.ts";
 import { questionnaireRouter } from "./routes/questionnaire.ts";
+import { signup12Router } from "./routes/signup12.ts";
 import { clinicRouter } from "./routes/clinic.ts";
 import { bookingsRouter } from "./routes/bookings.ts";
 import { careRouter } from "./routes/care.ts";
@@ -34,6 +35,7 @@ export function createApp(): Express {
   api.use(familyRouter);
   api.use(questionsRouter);
   api.use(questionnaireRouter);
+  api.use(signup12Router);
   api.use(clinicRouter);
   api.use(adminRouter);
   api.use(libraryRouter);
