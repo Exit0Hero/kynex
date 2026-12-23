@@ -336,3 +336,25 @@ test("Calf raise: an ankle rise far beyond a heel raise (the foot leaves the flo
   const step = placed("calf-raise", calfRaises({}, 0.2));
   assert.equal(counted(step), 0, JSON.stringify(step.result.reps.map((r) => +r.peak.toFixed(1))));
 });
+
+// Owner's calf raises (23 Dec 2026, bench/results/2026-12-23-own-exercises/CRITERIA.md rule 5): a raise held still at
+// the start became the standing reference, and every later raise read zero. restFloor moves the reference back down.
+test("Calf-raise restFloor: a raise held during the start does not hide the later raises", () => {
+  const P = 2500, held = 3000;
+  // 0.4 s standing, then up onto the toes and held still for 3 s (long enough to become the reference), down, then 6 raises.
+  const lift = (t: number) => (t < 400 ? 0 : t < 400 + held ? 0.06 : t < 400 + held + 1500 ? 0 : t < 400 + held + 1500 + 6 * P ? 0.06 * Math.min(1, 1.6 * bump((t - 400 - held - 1500) % P, P)) : 0);
+  const x = placed("calf-raise", sideRun(400 + held + 1500 + 6 * P + 1500, (t) => ({ heelLift: lift(t) })));
+  assert.ok(x.tracker.restLowered >= 1, "the reference moved down to the standing level");
+  const after = x.result.reps.filter((r) => r.full && r.startMs >= 400 + held + 1000);
+  assert.equal(after.length, 6, JSON.stringify(x.result.reps.map((r) => [r.startMs, r.full, +r.peak.toFixed(1)])));
+});
+
+test("Calf-raise restFloor: unchanged when the start is standing; a rep under way never moves the reference", () => {
+  const x = placed("calf-raise", calfRaises({}));
+  assert.equal(x.tracker.restLowered, 0);
+  assert.equal(counted(x), 6);
+  // Standing still the whole time: never lowered, nothing counted.
+  const still = placed("calf-raise", sideRun(15000, () => ({})));
+  assert.equal(still.tracker.restLowered, 0);
+  assert.equal(counted(still), 0);
+});

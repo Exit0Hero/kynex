@@ -551,6 +551,10 @@ class SideMachine {
   corrRef: number[] = [];
   /** This rep's measures with the progress they were taken at (judged near the top of the movement). */
   corrS: { p: number; c: number }[] = [];
+  /** restFloor: readings below the reference while at rest (start time, baselineOf readings, metric values). */
+  floorStart: number | null = null;
+  floorRaw: number[] = [];
+  floorVal: number[] = [];
   steadyLo = Infinity;
   steadyHi = -Infinity;
   /** FIX-11 / FIX-12: this rep's per-frame observations (MetricDefinition.observe). */
@@ -1011,7 +1015,8 @@ export class ExerciseTracker {
     let anyHolding = false;
     for (const m of this.machines) {
       const side = this.sideFor(m, f);
-      const v = this.def.metric.compute(f, side, { baseline: this.baseline.get(m.side) ?? null });
+      let v = this.def.metric.compute(f, side, { baseline: this.baseline.get(m.side) ?? null });
+      if (v !== null && Number.isFinite(v) && this.restFloorStep(m, f, side, v)) v = this.def.metric.compute(f, side, { baseline: this.baseline.get(m.side) ?? null });
       m.value = v !== null && Number.isFinite(v) ? v : null;
       if (m.value === null) continue;
       m.rawValue = null;
@@ -1980,6 +1985,33 @@ export class ExerciseTracker {
       }
     }
     return this.result();
+  }
+
+  /** Times restFloor moved a reference down (diagnostics). */
+  restLowered = 0;
+
+  /** restFloor (see types.ts): true when the reference was moved down on this frame. */
+  private restFloorStep(m: SideMachine, f: PoseFrame, side: Side, v: number): boolean {
+    const fl = this.def.metric.restFloor;
+    const clear = () => { m.floorStart = null; m.floorRaw = []; m.floorVal = []; };
+    if (!fl || !this.repRule || m.phase !== "rest" || !this.def.metric.baselineOf) return (clear(), false);
+    const rest = this.repRule.rest;
+    if (v >= rest - fl.below) return (clear(), false);
+    const raw = this.def.metric.baselineOf(f, side);
+    if (raw === null || !Number.isFinite(raw)) return false;
+    if (m.floorStart === null) m.floorStart = f.t;
+    m.floorRaw.push(raw);
+    m.floorVal.push(v);
+    if (Math.max(...m.floorVal) - Math.min(...m.floorVal) > fl.steady) {
+      // Still moving: start the window again from this frame.
+      m.floorStart = f.t; m.floorRaw = [raw]; m.floorVal = [v];
+      return false;
+    }
+    if (f.t - m.floorStart < fl.holdMs) return false;
+    this.baseline.set(m.side, median(m.floorRaw));
+    this.restLowered++;
+    clear();
+    return true;
   }
 
   /**

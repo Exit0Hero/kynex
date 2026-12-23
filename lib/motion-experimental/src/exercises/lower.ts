@@ -362,6 +362,9 @@ export const calfRaise: ExerciseDefinition = {
     // baselineOf is an image coordinate: without this the 3 cm stillness check compared image fractions with 3 and
     // accepted a baseline taken mid-raise (Drive calf raises (11), already raising when the clip starts).
     baselineDelta: (f, d) => imgToCm(f, d),
+    // Owner's calf raises (23 Dec 2026): a raise held during the start became the reference, so every later raise read
+    // zero. Heels cannot go below the floor: a steady lower standing level replaces it (bench/results/2026-12-23-own-exercises).
+    restFloor: { below: 1.5, holdMs: 600, steady: 1.0 },
     compute: (f, s, { baseline }) => {
       if (baseline === null) return null;
       const v = imgToCm(f, baseline - ankleY(f, s));

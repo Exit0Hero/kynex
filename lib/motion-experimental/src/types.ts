@@ -101,6 +101,12 @@ export interface MetricDefinition {
    */
   baselineLimit?: number;
   /**
+   * The rest position cannot be lower than the real one (heels cannot go below the floor). While no rep is under way, a
+   * reading steadily more than `below` under the reference for `holdMs` (range within `steady`) moves the reference
+   * down to that level: the reference was taken mid-movement (owner's calf raises, 23 Dec 2026).
+   */
+  restFloor?: { below: number; holdMs: number; steady: number };
+  /**
    * FIX-11 / FIX-12 (camera remediation): per-frame observations, aggregated per rep into RepRecord.observations.
    * `support`: true = hand / arm position consistent with holding something, false = hands seen and free,
    * null = hands not seen. `source`: whether this frame's value came from the direct landmarks or a movement proxy.
