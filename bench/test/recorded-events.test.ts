@@ -26,3 +26,22 @@ test("missing clips, synthetic labels and invalid timestamps cannot silently pas
   assert.throws(() => scoreRecorded([clip], { a: { ...ref, source: "synthetic-generator" } }));
   assert.throws(() => scoreRecorded([{ ...clip, durationMs: 2000 }], { a: ref }));
 });
+
+test("report-only clips stay outside event scoring and a label cannot silently put one back", () => {
+  const disputed = { ...clip, id: "disputed", excludedReason: "reference disagreement", referenceCount: 6 };
+  const rows = scoreRecorded([clip, disputed], { a: ref });
+  assert.equal(rows.length, 1);
+  assert.throws(() => scoreRecorded([clip, disputed], { a: ref, disputed: ref }));
+});
+
+test("a detected event on the wrong or unknown side is a laterality error", () => {
+  const exact: SequenceLabels = { ...ref, reps: [
+    { kind: "full", side: "left", startMs: 500, peakMs: 1000, endMs: 1500 },
+  ] };
+  for (const side of ["right", null, "left"] as const) {
+    const [r] = scoreRecorded([{ ...clip, predictions: [{ ...clip.predictions[0]!, side }] }], { a: exact });
+    assert.equal(r!.tp, 1);
+    assert.equal(r!.sideChecked, 1);
+    assert.equal(r!.wrongSide, side === "left" ? 0 : 1);
+  }
+});

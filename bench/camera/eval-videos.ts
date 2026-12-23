@@ -4,8 +4,9 @@
 // (independent annotations, never the engine's own output) give count error per video.
 //
 //   node bench/camera/eval-videos.ts <dir with *.pf.json.gz> <map.tsv> <out.md> [labels.tsv]
-// map.tsv: "<id>\t<exercise id>\t<split>\t<kind>" (kind: demo | patient | public). labels.tsv: "<id>\t<reps>\t<note>".
-import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+// map.tsv: "<id>\t<exercise id>\t<split>\t<kind>" (kind: demo | patient | public). labels.tsv: "<id>\t<reps>\t<note>[\t<scored|report-only>]".
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { parseCountLabels } from "../src/count-labels.ts";
 import type { RecordedClip } from "../src/recorded-events.ts";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -34,7 +35,7 @@ const [dir, mapPath, outPath, labelsPath] = process.argv.slice(2);
 if (!dir || !mapPath || !outPath) { console.error("usage: eval-videos.ts <dir> <map.tsv> <out.md> [labels.tsv]"); process.exit(2); }
 const tsv = (p: string) => readFileSync(p, "utf8").split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l && !l.startsWith("#")).map((l) => l.split("\t"));
 const map = new Map(tsv(mapPath).map(([id, ex, split, kind]) => [id!, { ex: ex!, split: split ?? "dev", kind: kind ?? "demo" }]));
-const labels = new Map(labelsPath && existsSync(labelsPath) ? tsv(labelsPath).map(([id, n, note]) => [id!, { reps: Number(n), note: note ?? "" }]) : []);
+const labels = parseCountLabels(labelsPath ? readFileSync(labelsPath, "utf8") : "");
 
 export interface VideoRow extends RecordedClip {
   kind: string; seconds: number; frames: number; personPct: number; requiredPct: number; trackerVisiblePct: number;
@@ -94,9 +95,11 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const faults: Record<string, number> = {};
   for (const e of events) if (e.type === "fault") faults[e.fault.id] = (faults[e.fault.id] ?? 0) + 1;
   const full = res.reps.filter((r) => r.full).length;
-  const lab = labels.get(id)?.reps ?? null;
+  const reference = labels.get(id);
+  const lab = reference?.reportOnly ? null : reference?.reps ?? null;
   const meta = j.meta ?? {};
   rows.push({
+    ...(reference?.reportOnly ? { excludedReason: reference.note, referenceCount: reference.reps } : {}),
     id, exercise: m.ex, split: m.split, kind: m.kind, seconds: Math.round(j.frames.length / j.fps), frames: j.frames.length,
     personPct: Math.round((100 * person) / Math.max(1, j.frames.length)), requiredPct: Math.round((100 * required) / Math.max(1, j.frames.length)),
     trackerVisiblePct: Math.round(100 * res.visibleRatio),
@@ -123,6 +126,8 @@ for (const split of new Set(rows.map(r => r.split))) {
   const accepted = group.filter(r => r.placed && r.label !== null);
   md.push(`| ${split} | ${group.length} | ${refused} | ${(100 * refused / group.length).toFixed(1)} | ${group.reduce((n,r) => n + r.reacquisitions, 0)} | ${accepted.length} | ${accepted.length ? accepted.reduce((n,r) => n + Math.abs(r.countErr!), 0) : "–"} |`);
 }
+const excluded = rows.filter(r => r.excludedReason);
+if (excluded.length) md.push("", "Report-only clips (excluded from count and event accuracy):", ...excluded.map(r => "- " + r.id + ": " + r.excludedReason));
 const lab = rows.filter((r) => r.label !== null);
 if (lab.length) {
   const exact = lab.filter((r) => r.countErr === 0).length, abs = lab.reduce((s, r) => s + Math.abs(r.countErr!), 0), labReps = lab.reduce((s, r) => s + r.label!, 0);

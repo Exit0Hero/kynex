@@ -1,4 +1,4 @@
-# id	full reps	note (Claude, 23 Dec 2026, from 2-3 fps frame strips BEFORE any engine output on these clips; owner's own recordings, phone front camera, seated, sent through WhatsApp: 576x1024, 30 fps. Development reference, not human annotation; the owner's own counts, if given, replace these.)
+# id	full reps	note (Claude, 23 Dec 2026, from 2-3 fps frame strips BEFORE any engine output on these clips; owner's own recordings, phone front camera, seated, sent through WhatsApp: 576x1024, 30 fps. Development reference, not human annotation; the owner's own counts, if given, replace these.)	optional status (report-only excludes from aggregate scores)
 own-neck-1	6	neck rotation, head to hips (thighs in view): 6 turns, alternating sides
 own-neck-2	6	neck rotation, chest up: 6 turns, alternating sides
 own-neck-3	6	neck side bend, head to hips: 6 tilts
@@ -6,9 +6,9 @@ own-neck-4	6	neck side bend, chest up: 6 tilts, alternating sides
 own-neck-5	0	wrong movement, chest up: head circles (about 3)
 own-neck-6	0	wrong movement, chest up: shoulder shrugs, head still
 own-neck-7	0	wrong movement, chest up: turns the whole body round in the chair, back to the camera, several times
-own-neck-8	0	sitting about 60 s, chest up, glancing around and up now and then
+own-neck-8	0	sitting about 60 s, chest up, glancing around and up now and then; real glances are rotations, reported separately	report-only
 own-neck-9	6	neck rotation re-recorded, chest and lap in view (hips at the frame edge): about 3.5 s still facing the phone, then 6 turns with pauses at centre, still at the end
-own-neck-10	6	neck rotation re-recorded, head to knees: about 3.5 s still, then turns; 4 clear excursions seen, some may hold a turn each way (count uncertain from strips; owner's count wanted)
+own-neck-10	6	neck rotation re-recorded, head to knees: about 3.5 s still, then turns; 4 clear excursions seen, some may hold a turn each way (count uncertain from strips; owner's count wanted); disputed (owner 6, video 4), awaiting independent annotation	report-only
 own-neck-11	6	confirmation set (2.32 PM): neck rotation, OBLIQUE: phone to one side and rolled about 30 deg (shoulder line slanted in the picture), chest up; about 3.5 s still, then 6 turns with pauses at centre
 own-neck-12	0	confirmation set (2.33 PM): head circles, chest up, after about 1.7 s still (wrong movement for both rules)
 own-neck-13	6	confirmation set (2.34 PM): neck side bend, chest up; about 3.5 s still, then 6 tilts held several seconds each, alternating sides

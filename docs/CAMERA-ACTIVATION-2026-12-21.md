@@ -188,3 +188,12 @@ node bench/camera/phase7-metrics.mjs "$PHONE_DIAG"
 Test genuine occlusion, a second person, poor framing and camera disconnection on physical hardware.
 Check resumed video pieces, save/reopen, recovery, report times and PDF rep measurements end to end.
 Use an external high-speed recording for visible lag. Camera diagnostics only provide available timestamps.
+
+### 23 Dec neck follow-up (PR #60)
+The previously validated rotation/side-bend picture corroboration and head-level checks remain active in the unified
+tracker. Head-and-shoulders framing was approved for **test accounts only** at 9f4af3a. Practice now consumes the same
+account-aware framing and subject anchor for those two exercises as prescribed sessions; other practice options
+are unchanged. Movement Lab remains a measurement/research surface, not a competing patient engine.
+Face Landmarker verification and adaptive neutral calibration were rejected for the neck candidate and remain off.
+See the false-rep and replay-integrity reports dated 23 Dec for recorded, simulated and pending physical evidence.
+No new primary-model or clinical measurement claims.

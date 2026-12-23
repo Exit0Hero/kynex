@@ -60,6 +60,7 @@ test("fail closed: an experimental engine without the exercise falls back to the
   const engine = { ...motionEngine(true), getExercise: () => undefined };
   const t = tryItEngine(engine, squat)!;
   assert.equal(t.routed, false);
+  assert.equal(t.subjectAnchor, "torso");
   assert.ok(t.makeTracker({}) instanceof original.ExerciseTracker);
 });
 
@@ -79,4 +80,20 @@ test("practice receives the same reviewed peak refinement as prescribed sessions
     assert.equal(opts(true).sideContinuity, true);
     assert.equal(opts(true).suspectGraceMs, experimental.HOLD_MS);
   } finally { store.delete("kynex-camera-switches"); }
+});
+
+test("practice uses the approved head framing and subject anchor only on the two test-account neck exercises", () => {
+  for (const account of [false, undefined, true]) {
+    const engine = motionEngine(account);
+    for (const def of Object.values(original.EXERCISES)) {
+      const t = tryItEngine(engine, def)!;
+      const expected = account === true && ["neck-rotation", "neck-side-bend"].includes(def.id);
+      const tracker = t.makeTracker({});
+      const opts = (tracker as unknown as { opts: { placement?: boolean; framing?: string } }).opts;
+      assert.equal(t.subjectAnchor, expected ? "head-shoulders" : "torso", `${account}: ${def.id}`);
+      assert.equal(opts.placement, expected ? true : undefined, def.id);
+      assert.equal(opts.framing, expected ? "head" : undefined, def.id);
+      if (expected) assert.equal(engine.framingFor(t.def), "head");
+    }
+  }
 });

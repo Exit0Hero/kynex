@@ -22,9 +22,11 @@ export interface TryItEngine {
   makeCoach: () => original.VoiceCoach;
   /** Passed to useCamera; undefined keeps the original camera path unchanged. */
   camera: MotionEngine | undefined;
+  /** Match the prescribed-session placement and continuity policy for approved close-up neck practice. */
+  subjectAnchor: "torso" | "head-shoulders";
 }
 
-export function tryItEngine(engine: Pick<MotionEngine, "choice" | "ExerciseTracker" | "getExercise" | "switches"> | null, def: Def): TryItEngine | null {
+export function tryItEngine(engine: Pick<MotionEngine, "choice" | "ExerciseTracker" | "getExercise" | "switches" | "framingFor"> | null, def: Def): TryItEngine | null {
   if (!engine) return null;
   const routedDef = engine.choice === "experimental" ? engine.getExercise(def.id) : undefined;
   // Fail closed: an experimental engine without this exercise falls back to the original path.
@@ -35,14 +37,19 @@ export function tryItEngine(engine: Pick<MotionEngine, "choice" | "ExerciseTrack
       makeTracker: (o) => new original.ExerciseTracker(def, o),
       makeCoach: () => new original.VoiceCoach(),
       camera: undefined,
+      subjectAnchor: "torso",
     };
   }
   const Tracker = engine.ExerciseTracker;
+  const headFramed = engine.framingFor(routedDef) === "head";
   return {
     routed: true,
     def: routedDef,
-    makeTracker: (o) => new Tracker(routedDef, { ...o, ...trackerCameraOptions(engine.switches) }),
+    makeTracker: (o) => new Tracker(routedDef, { ...o, ...trackerCameraOptions(engine.switches),
+      ...(headFramed ? ({ placement: true, framing: "head" } as object) : {}),
+    }),
     makeCoach: () => new experimental.VoiceCoach() as unknown as original.VoiceCoach,
     camera: engine as MotionEngine,
+    subjectAnchor: headFramed ? "head-shoulders" : "torso",
   };
 }

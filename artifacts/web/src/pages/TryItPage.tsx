@@ -15,6 +15,7 @@ import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
 import { useMotionEngine } from "../lib/engine.ts";
 import { useLang } from "../lib/lang.ts";
+import { placementFor, placementLines } from "../lib/placement.ts";
 import { tryItEngine } from "../lib/try-it-engine.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, previewPose } from "../lib/skeleton-overlay.ts";
@@ -168,7 +169,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
     [def, target, say, parts?.routed],
   );
 
-  const camera = useCamera(onFrame, parts?.camera, def.laterality === "bilateral" ? [] : ["arms", "legs"], focus);
+  const camera = useCamera(onFrame, parts?.camera, def.laterality === "bilateral" ? [] : ["arms", "legs"], focus, false, false, parts?.subjectAnchor);
 
   // Keep the screen awake while the camera runs.
   useEffect(() => {
@@ -215,6 +216,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   }
 
   const x = explainExercise(def, lang);
+  const headPlacement = parts?.subjectAnchor === "head-shoulders" ? placementLines(placementFor(def, "head"), lang) : null;
 
   /* ------------------------------- Setup -------------------------------- */
   if (phase === "setup") {
@@ -229,8 +231,8 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           </div>
           <h1 className="text-2xl font-semibold">{lang === "en" ? "Try it with camera" : "कैमरे के साथ आज़माइए"}</h1>
           <ol className="list-decimal space-y-2 pl-5 text-[#DCE3E9]">
-            <li>{x.camera}</li>
-            <li>{x.inView}</li>
+            <li>{headPlacement ? `${headPlacement.mount}. ${headPlacement.distance}. ${headPlacement.facing}.` : x.camera}</li>
+            <li>{headPlacement ? headPlacement.regions : x.inView}</li>
             <li>{def.setup[lang]}</li>
             {x.baseline && <li>{x.baseline}</li>}
             <li>
