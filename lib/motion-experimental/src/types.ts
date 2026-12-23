@@ -179,6 +179,12 @@ export interface RepRule {
    */
   corroborate?: RepCorroboration;
   /**
+   * A quantity that must stay nearly constant through the whole rep (start to end), else the rep is not confirmed
+   * (recorded as uncertain, like a failed corroboration). Neck rotation (23 Dec 2026): the head's height above the
+   * shoulders, which swings in a head circle but not in a turn. Engineering rule, not a clinical threshold.
+   */
+  steady?: { label: string; value: (f: PoseFrame) => number | null; maxRange: number };
+  /**
    * FIX-15 (camera remediation): for an alternating exercise whose cycle can be measured without knowing which leg leads
    * (forward lunge: both knees bend), one cycle detector runs and each rep's side is attributed by this function, voted
    * over the frames at the top of the rep. Pose-model left/right label swaps then cost at most the side label of a rep,

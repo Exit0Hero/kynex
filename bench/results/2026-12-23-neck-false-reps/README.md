@@ -116,3 +116,39 @@ Seated, front camera, 3 s still at the start of each clip:
 2. chest-up, 6 side bends;
 3. chest-up, 3 head circles after the still start;
 4. phone at about 45° to the side (oblique), 6 turns.
+
+## Confirmation recordings and attempt 2 (23 Dec 2026, afternoon)
+The owner recorded four clips: chest-up turns, chest-up side bends, head circles after a still start, and oblique turns
+(phone to one side and rolled about 30°). They were labelled by eye and the rules were frozen (`CRITERIA.md` addendum)
+before any run.
+
+| clip | label | today's app | head-and-shoulders, fix A | head-and-shoulders, A + attempt 2 |
+|---|---|---|---|---|
+| own 14, chest-up turns | 6 | 0 (never starts) | **6** | **6** |
+| own 11, oblique turns | 6 | 0 (never starts) | **6** | **6** |
+| own 13, chest-up side bends | 6 | 0 (never starts) | 1 full + 5 partial | 1 full + 5 partial |
+| own 12, head circles | 0 | 1 full + 2 partial | **2 full** (fail) | **0** |
+
+**Attempt 2** (the last for approach A): a rotation rep is not confirmed if the head's height above the shoulders swings
+by more than 0.33 shoulder widths during it. This is a new optional engine rule (`steady`) for "a quantity that must stay
+nearly constant through the rep"; only neck rotation uses it. The cause it targets: a head circle contains a real turn,
+so the picture check passes, but the head drops and rises (swing 0.42-0.58), while every real turn and glance stays
+level (at most 0.25, on the oblique clip).
+
+| rule | result |
+|---|---|
+| head circles: no full rep under either rule in either mode | **pass** (rotation 2 -> 0 with the option, 1 -> 0 today; side bend: partials only) |
+| chest-up turns: at least 5 of 6 | **pass**, 6 |
+| side bends: at least 5 of 6 tilts detected | **pass**, 6 (1 full: the pose model under-reads large tilts) |
+| oblique: reported | 6 of 6, no false reps: **oblique view covered** |
+| all approach-A rules still hold | **pass**: wrong-movement clips 0, owner clips unchanged, 74 non-neck clips identical in both modes |
+| `pnpm check` | **pass**: engine 1231, web 527, API 221 |
+
+0.33 was set on these same clips (between 0.25 and 0.42), so it is development evidence. A new person's recording is the
+real check.
+
+### Where the head-and-shoulders option stands
+Every frozen rule now passes on the owner's recordings. **It is still off in the app.** Switching it on changes what a
+patient is told to do: the on-screen setup and Fola's line say "head to hips in view". Patient guidance and voice changes
+need the owner's approval, and any new Fola line has to be recorded and approved. So turning it on is an owner decision,
+not done here. Until then, today's app does count chest-up turns, but only when the hips are also in view.

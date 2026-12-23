@@ -44,6 +44,14 @@ export function noseBetweenEars(f: PoseFrame): number | null {
 const TURN_SEEN = 1.25;
 /** Side bend: the shoulder line must stay within this of level (seated upright, not lying on the side). */
 const SHOULDERS_LEVEL = 20;
+/** Nose height above the shoulder midpoint, in shoulder widths (drops and rises during a head circle). */
+export function headHeight(f: PoseFrame): number | null {
+  const l = img(f, LM.leftShoulder), r = img(f, LM.rightShoulder), n = img(f, LM.nose), w = Math.hypot(l.x - r.x, l.y - r.y);
+  const v = ((l.y + r.y) / 2 - n.y) / w;
+  return w > 0.01 && Number.isFinite(v) ? v : null;
+}
+/** Attempt 2: a turn keeps the head level; a circle does not (largest real-turn swing 0.25, circles 0.42-0.58). */
+const HEAD_LEVEL_RANGE = 0.33;
 
 export const neckRotation: ExerciseDefinition = {
   id: "neck-rotation",
@@ -84,6 +92,7 @@ export const neckRotation: ExerciseDefinition = {
       measure: (f, restWidth) => (headOnItsOwn(f, restWidth) ? noseBetweenEars(f) : 0),
       required: () => TURN_SEEN,
     },
+    steady: { label: "head height", value: headHeight, maxRange: HEAD_LEVEL_RANGE },
   },
   faults: [
     {

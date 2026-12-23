@@ -551,6 +551,8 @@ class SideMachine {
   corrRef: number[] = [];
   /** This rep's measures with the progress they were taken at (judged near the top of the movement). */
   corrS: { p: number; c: number }[] = [];
+  steadyLo = Infinity;
+  steadyHi = -Infinity;
   /** FIX-11 / FIX-12: this rep's per-frame observations (MetricDefinition.observe). */
   obs: FrameObservation[] = [];
   /** FIX-15: side votes with their progress (RepRule.attributeSide). */
@@ -581,6 +583,8 @@ class SideMachine {
     this.troughP = Infinity;
     this.troughT = 0;
     this.corrS = [];
+    this.steadyLo = Infinity;
+    this.steadyHi = -Infinity;
     this.obs = [];
     this.sideVotes = [];
   }
@@ -656,7 +660,7 @@ export class ExerciseTracker {
   private sideMode = false;
   private sideModeSince: number | null = null;
   private near: Side = "left";
-  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral">) | null;
+  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">) | null;
   readonly holdRule: HoldRule | null;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
   private machines: SideMachine[] = [];
@@ -1426,6 +1430,8 @@ export class ExerciseTracker {
         const c = r.corroborate.measure(f, ref);
         if (c !== null && Number.isFinite(c)) m.corrS.push({ p, c });
       }
+      const sv = r.steady?.value(f);
+      if (sv !== null && sv !== undefined && Number.isFinite(sv)) { m.steadyLo = Math.min(m.steadyLo, sv); m.steadyHi = Math.max(m.steadyHi, sv); }
       if (r.plantedFeet) {
         const ft = feetOf(f);
         if (ft) m.feetS.push({ t, ...ft });
@@ -1596,7 +1602,8 @@ export class ExerciseTracker {
         : undefined;
       if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
       const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
-      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : null;
+      const unsteady = r.steady && m.steadyHi - m.steadyLo > r.steady.maxRange;
+      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;

@@ -73,3 +73,31 @@ Separate item, frozen now, attempted only after A or B.
 
 The head-and-shoulders option is switched on in the app only if A or B passes AND a fresh owner recording confirms
 it (one new chest-up rotation clip and one side-bend clip, plus glancing). Until then it stays off.
+
+## Addendum, frozen before the confirmation clips were run (23 Dec 2026, after labelling them by eye)
+Owner's confirmation recordings: own 11 (oblique turns), 12 (head circles), 13 (chest-up side bends), 14 (chest-up turns).
+Labels in `../2026-12-23-neck-own-recordings/labels.tsv`, made from frame strips before any engine output.
+Engine as committed (`2a51b61`, approach A). The head-and-shoulders option is recommended for the app only if all pass:
+1. own 14 (chest-up turns), head-and-shoulders mode: at least 5 of 6 full turns.
+2. own 12 (head circles): no full rep under either rule in either mode.
+3. own 13 (chest-up side bends), head-and-shoulders mode: at least 5 of the 6 tilts detected (full or partial). Full
+   counts are not expected while the pose model under-reads large tilts (see README, B).
+4. own 11 (oblique turns): reported only. With the phone rolled 30 deg the shoulder line is slanted, which no rule here was
+   built for. If it counts at least 5 of 6 in head-and-shoulders mode with no false reps, the oblique view is covered.
+
+## Result of the confirmation clips, and attempt 2 of approach A (frozen before attempt 2 was run)
+With `2a51b61`: own 14 (chest-up turns) 6/6, own 11 (oblique) 6/6, own 13 (side bends) 6/6 detected (1 full, 5 partial),
+all in head-and-shoulders mode; today's mode counts 0 on all three (never placed or calibrated).
+**Rule 2 fails: own 12 (head circles) counts 2 full turns in head-and-shoulders mode, 1 full (+2 partial) today.**
+Cause: the circles contain a real turn, so the picture check passes. But the nose's height above the shoulders swings
+0.42-0.45 shoulder widths within the counted "turn" (from rep start to end), against at most 0.25 in every real turn or
+glance (own 8, 9, 10, 11, 14) and 0.58 in Drive rotation (1)'s circles.
+
+**Attempt 2 (the last for approach A):** a rotation rep is not confirmed when the nose's height above the shoulder
+midpoint, in shoulder widths, varies by more than **0.33** between the rep's start and end (a "head level during the
+turn" check over the whole rep, new optional rule in the engine). 0.33 lies between 0.25 and 0.42 on these same
+clips: development data.
+
+Pass (all): own 12: no full rotation in either mode; own 11 and 14 still 6/6 and own 9 still 5 (head-and-shoulders);
+every rule of approach A above still holds (wrong-movement clips 0 false, 74 non-neck identical in both modes, today's
+mode loses no real rep); `pnpm check` with a unit test.

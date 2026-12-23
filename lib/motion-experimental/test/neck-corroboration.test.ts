@@ -51,3 +51,14 @@ test("side bend: lying on the side, a hand holding the head, or the trunk turned
   assert.equal(sideBend.measure(frame({ hand: [0.56, 0.4] }), REST), 0, "hand on the head");
   assert.equal(sideBend.measure(frame({ shoulders: [[0.53, 0.7], [0.47, 0.7]] }), REST), 0, "trunk turned round");
 });
+
+test("rotation (attempt 2): the head must stay level through the rep; a head circle's drop exceeds the allowed swing", () => {
+  const steady = getExercise("neck-rotation")!.reps!.steady!;
+  const level = steady.value(frame())!; // nose 0.28 above the shoulders, shoulders 0.2 apart: 1.4 shoulder widths
+  assert.ok(Math.abs(level - 1.4) < 1e-9);
+  const dropped = frame(); dropped.image[0] = { ...dropped.image[0]!, y: 0.52 }; // head rolled forward and down
+  assert.ok(Math.abs(level - steady.value(dropped)!) > steady.maxRange, "circle");
+  const turned = frame({ nose: 0.58, ears: [0.54, 0.5] }); turned.image[0] = { ...turned.image[0]!, y: 0.44 }; // a turn, nose slightly lower
+  assert.ok(Math.abs(level - steady.value(turned)!) <= steady.maxRange, "turn");
+  assert.equal(getExercise("neck-side-bend")!.reps!.steady, undefined, "side bend unchanged");
+});
