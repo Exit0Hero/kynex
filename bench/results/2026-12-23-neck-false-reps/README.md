@@ -69,6 +69,16 @@ badly under-reads large head tilts**, so the owner's full side bends only ever c
 Fixing this needs a head-tilt source other than the pose ear and eye points. The face model's roll is the candidate,
 but it adds a second model to the phone. That is a measured trade-off for a later step, not done here.
 
+> **Correction (23 Dec 2026, evening): the "badly under-reads" finding above is withdrawn.** Three peak frames (own 4
+> at 2.5 s, own 13 at 7 s and 20 s) were re-checked with the pose points drawn on the picture. The points sit on the
+> eyes, ears and mouth, and the eye line measured on the picture is about 30-40° from the shoulder line. The pose
+> measures read 26-33° (ears, eyes, mouth all agree within a few degrees), while the face model's roll read 50-65°:
+> the face model, not the pose model, is off, probably because the head is also tipped back and its roll angle mixes
+> in that tip. The earlier single-frame "50-60°" judgement did not measure against the shoulder line. So the owner's
+> side bends really are about 30-35°, at the draft 35° target, and most count as partial for that reason. Whether
+> that range should count as full is a clinician's range-level decision (FIX-10), not a measurement fix; nothing was
+> changed. Evidence: RECORDED VIDEO, 3 frames checked by eye (Claude), not a reference instrument.
+
 ## C. Adaptive neutral (item 5): rejected
 The neutral was taken from any steady 0.7 s window within the 25° start limit, checked on every frame.
 
@@ -139,7 +149,7 @@ level (at most 0.25, on the oblique clip).
 |---|---|
 | head circles: no full rep under either rule in either mode | **pass** (rotation 2 -> 0 with the option, 1 -> 0 today; side bend: partials only) |
 | chest-up turns: at least 5 of 6 | **pass**, 6 |
-| side bends: at least 5 of 6 tilts detected | **pass**, 6 (1 full: the pose model under-reads large tilts) |
+| side bends: at least 5 of 6 tilts detected | **pass**, 6 (1 full; the tilts are about 30-35°, at the draft 35° target: see the correction in B) |
 | oblique: reported | 6 of 6, no false reps: **oblique view covered** |
 | all approach-A rules still hold | **pass**: wrong-movement clips 0, owner clips unchanged, 74 non-neck clips identical in both modes |
 | `pnpm check` | **pass**: engine 1231, web 527, API 221 |
