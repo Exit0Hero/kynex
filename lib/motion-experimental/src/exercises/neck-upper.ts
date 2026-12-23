@@ -10,6 +10,41 @@ const headTilt = (f: PoseFrame) =>
 
 const headReq = () => [LM.nose, LM.leftEar, LM.rightEar, LM.leftShoulder, LM.rightShoulder];
 
+// Neck false-rep fixes (23 Dec 2026, approach A, bench/results/2026-12-23-neck-false-reps): the head must be seen moving
+// on its own in the picture. Engineering rules, not clinical thresholds; set on development recordings.
+/** Shoulder width in the picture (aspect-corrected); the resting value is the corroboration reference. */
+export const shoulderWidth2d = (f: PoseFrame): number | null => {
+  const l = img(f, LM.leftShoulder), r = img(f, LM.rightShoulder), w = Math.hypot(l.x - r.x, l.y - r.y);
+  return Number.isFinite(w) && w > 0.01 ? w : null;
+};
+/** Trunk still facing the camera (not turned away, not turned round). */
+const TRUNK_MIN_WIDTH = 0.6;
+/** A hand (wrist or index finger) this close to the nose, in shoulder widths, is holding or touching the head. */
+const HAND_AT_HEAD = 0.6;
+function headOnItsOwn(f: PoseFrame, restWidth: number): boolean {
+  const w = shoulderWidth2d(f);
+  if (w === null || w < TRUNK_MIN_WIDTH * restWidth) return false;
+  const n = img(f, LM.nose);
+  for (const i of [LM.leftWrist, LM.rightWrist, LM.leftIndex, LM.rightIndex]) {
+    if ((f.image[i]?.visibility ?? 0) < 0.5) continue;
+    const p = img(f, i);
+    if (Math.hypot(p.x - n.x, p.y - n.y) < HAND_AT_HEAD * w) return false;
+  }
+  return true;
+}
+/** Nose offset from the midpoint between the ears in the picture, in half-ear-spans (grows as the head turns). */
+export function noseBetweenEars(f: PoseFrame): number | null {
+  const l = img(f, LM.leftEar), r = img(f, LM.rightEar), n = img(f, LM.nose);
+  const half = Math.hypot(l.x - r.x, l.y - r.y) / 2;
+  if (!(half > 0.002)) return null;
+  const v = Math.abs(n.x - (l.x + r.x) / 2) / half;
+  return Number.isFinite(v) ? v : null;
+}
+/** A turn the 3D ears report must show in the picture: the nose this far from between the ears at the top. */
+const TURN_SEEN = 1.25;
+/** Side bend: the shoulder line must stay within this of level (seated upright, not lying on the side). */
+const SHOULDERS_LEVEL = 20;
+
 export const neckRotation: ExerciseDefinition = {
   id: "neck-rotation",
   name: t("Neck rotation", "गर्दन घुमाना"),
@@ -39,7 +74,17 @@ export const neckRotation: ExerciseDefinition = {
     },
   },
   // 50 degrees until the lab sets it (M6): 60 was too strict on a real phone test (best 51).
-  reps: { rest: 0, target: 50, minRepMs: 700 },
+  reps: {
+    rest: 0,
+    target: 50,
+    minRepMs: 700,
+    corroborate: {
+      label: "head turn seen in the picture",
+      reference: shoulderWidth2d,
+      measure: (f, restWidth) => (headOnItsOwn(f, restWidth) ? noseBetweenEars(f) : 0),
+      required: () => TURN_SEEN,
+    },
+  },
   faults: [
     {
       id: "shoulders-turning",
@@ -85,7 +130,18 @@ export const neckSideBend: ExerciseDefinition = {
       return side === "left" ? Math.max(0, -d) : Math.max(0, d);
     },
   },
-  reps: { rest: 0, target: 35, minRepMs: 700 },
+  reps: {
+    rest: 0,
+    target: 35,
+    minRepMs: 700,
+    corroborate: {
+      label: "head tilting on its own",
+      reference: shoulderWidth2d,
+      measure: (f, restWidth) =>
+        headOnItsOwn(f, restWidth) && Math.abs(tilt(img(f, LM.leftShoulder), img(f, LM.rightShoulder))) <= SHOULDERS_LEVEL ? 1 : 0,
+      required: () => 1,
+    },
+  },
   faults: [
     {
       id: "shoulder-hike",

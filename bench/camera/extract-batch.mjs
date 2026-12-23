@@ -7,6 +7,9 @@
 // "--use-angle=swiftshader --enable-unsafe-swiftshader").
 //   LIST=list.tsv OUT=/dir FPS=15 NUM_POSES=1 MAX_S=60 PLAYWRIGHT_DIR=/dir/with/playwright-core CHROME=/path/chrome \
 //     node bench/camera/extract-batch.mjs
+// TASK=face (23 Dec 2026, neck investigation): runs MediaPipe Face Landmarker instead (MODEL = face_landmarker.task,
+// one face, facial transformation matrix on) and writes <OUT>/<id>.face.json.gz: per frame [t, yaw, pitch, roll,
+// eye distance in pixels] in degrees from the face's rotation matrix ([t] = no face), plus detectMs and meta.
 // list.tsv: one "<id>\t<video path>" per line. Writes <OUT>/<id>.pf.json.gz (format kynex-diag-pf/1, as extract.mjs,
 // plus `detectMs` per frame and `meta`) and prints one summary line per video.
 import { createRequire } from "node:module";
@@ -25,6 +28,7 @@ const WEB = join(ROOT, "artifacts/web");
 // CHROME_ARGS="--enable-gpu --use-angle=d3d11"). HEIGHT=480 resizes frames to that height (aspect kept) before inference.
 const DELEGATE = process.env.DELEGATE === "GPU" ? "GPU" : "CPU", HEIGHT = process.env.HEIGHT ? Number(process.env.HEIGHT) : null;
 const FPS = Number(process.env.FPS ?? 15), NUM_POSES = Number(process.env.NUM_POSES ?? 1), OUT = process.env.OUT ?? "bench/out/extract";
+const FACE = process.env.TASK === "face";
 const MODEL = process.env.MODEL ?? join(WEB, "public/models/pose_landmarker_full.task");
 const WASM = join(WEB, "public/mediapipe/wasm");
 const VISION = findVision();
@@ -56,12 +60,14 @@ await p.goto("http://kx.local/");
 // A fresh landmarker per video: VIDEO mode tracks from the previous frame's region, so one landmarker shared across
 // videos starts each new video from the last one's region and can stay locked on a wrong region for many seconds
 // (Drive lunges (1): hips placed outside the picture for 11 s; extracted alone, the whole body from frame 1).
-const newLandmarker = () => p.evaluate(async ([numPoses, delegate]) => {
+const newLandmarker = () => p.evaluate(async ([numPoses, delegate, face]) => {
   window.__lm?.close();
   const v = await import("/vision.mjs");
   const fileset = await v.FilesetResolver.forVisionTasks("/wasm");
-  window.__lm = await v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numPoses });
-}, [NUM_POSES, DELEGATE]);
+  window.__lm = face
+    ? await v.FaceLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numFaces: 1, outputFacialTransformationMatrixes: true })
+    : await v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numPoses });
+}, [NUM_POSES, DELEGATE, FACE]);
 const ua = await p.evaluate(() => {
   // Record the WebGL renderer so a GPU run can be confirmed (and a software fallback seen), not assumed.
   const gl = document.createElement("canvas").getContext("webgl2"), ext = gl?.getExtension("WEBGL_debug_renderer_info");
@@ -90,6 +96,15 @@ for (const [id, video] of list) {
         const ms = performance.now() - a;
         bmp.close();
         const r4 = (x) => Math.round((x ?? 0) * 1e4) / 1e4;
+        if (r.faceLandmarks) {
+          // Face: Euler angles from the rotation part of the column-major 4x4 matrix (R[i][j] = m[j*4+i]).
+          const m = r.facialTransformationMatrixes?.[0]?.data, lm = r.faceLandmarks[0];
+          if (!m || !lm) return { ms, n: 0, pf: null, extra: [] };
+          const R = (i, j) => m[j * 4 + i], D = 180 / Math.PI, r1 = (x) => Math.round(x * 10) / 10;
+          const yaw = Math.atan2(R(0, 2), R(2, 2)) * D, pitch = Math.atan2(-R(1, 2), Math.hypot(R(0, 2), R(2, 2))) * D, roll = Math.atan2(R(1, 0), R(1, 1)) * D;
+          const eye = Math.hypot((lm[33].x - lm[263].x) * img.naturalWidth, (lm[33].y - lm[263].y) * img.naturalHeight);
+          return { ms, n: 1, pf: [ts, r1(yaw), r1(pitch), r1(roll), r1(eye)], extra: [] };
+        }
         if (!r.landmarks?.[0]) return { ms, n: 0, pf: null, extra: [] };
         const pack = (k) => {
           const out = [ts, r4(img.naturalWidth / img.naturalHeight)];
@@ -107,7 +122,7 @@ for (const [id, video] of list) {
     tBase += Math.round((files.length * 1000) / FPS) + 1000;
     const sorted = [...detectMs].sort((x, y) => x - y), q = (f) => sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] ?? null;
     const meta = { video: video.split(/[\\/]/).pop(), fps: FPS, numPoses: NUM_POSES, model: MODEL.split(/[\\/]/).pop(), delegate: DELEGATE, height: HEIGHT, initMs, userAgent: ua, frames: frames.length, withPerson: people, multiPerson: multi, detectMsMedian: q(0.5), detectMsP95: q(0.95) };
-    writeFileSync(join(OUT, `${id}.pf.json.gz`), gzipSync(JSON.stringify({ format: "kynex-diag-pf/1", source: meta.video, fps: FPS, frames, ...(Object.keys(extra).length ? { extra } : {}), detectMs, meta })));
+    writeFileSync(join(OUT, `${id}.${FACE ? "face" : "pf"}.json.gz`), gzipSync(JSON.stringify({ format: FACE ? "kynex-face/1" : "kynex-diag-pf/1", source: meta.video, fps: FPS, frames, ...(Object.keys(extra).length ? { extra } : {}), detectMs, meta })));
     console.log([id, meta.frames, meta.withPerson, meta.multiPerson, meta.detectMsMedian, meta.detectMsP95].join("\t"));
   } finally { rmSync(frameDir, { recursive: true, force: true }); }
 }
