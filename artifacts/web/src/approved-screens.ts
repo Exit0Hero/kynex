@@ -23,28 +23,42 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Start-up again after a restart (test app)", in: { "App.tsx": ["introDue()", "<WelcomeIntro"], "pages/onboarding/WelcomeBack.tsx": ["replayIntro(true)"] } },
 
   // Sign-up questions
-  // Sign-up as a conversation (approved 23 Dec 2026, version 2 drawings). The questions are still the published ones.
-  { screen: "Conversation: one answer fills many things (\"You said\", \"Also understood, and put where it belongs\")", in: { "pages/patient/QuestionnairePage.tsx": ["<Conversation", "stepsFor("], "components/signup/Conversation.tsx": ["You said", "You typed", "Also understood, and put where it belongs", "Hey Kynex"], "lib/signup/api.ts": ["/questionnaire/understand"] } },
+  // The sign-up people see today (the new-sign-up switch is off): one question at a time.
+  { screen: "One switch chooses the sign-up, and it is off: people see the sign-up of today", in: { "pages/patient/QuestionnairePage.tsx": ["<QuestionnaireClassic", "<QuestionnaireConversation", "fetchMode"], "lib/signup/api.ts": ["/questionnaire/mode"] } },
+  { screen: "About you: gender (today's sign-up)", in: { "components/questionnaire/QuestionInput.tsx": ['options.includes("Male")', "nx-tiles"], "pages/patient/QuestionnaireClassic.tsx": ["Hey Kynex"] } },
+  { screen: "Sign-up questions in Hindi, D-100 (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["questionText(", "optionText("], "lib/questions-hi.ts": ["QUESTIONS_HI"] } },
+  { screen: "Age, height and weight (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<BodyPage", "Your age, height and weight", "<Ruler"] } },
+  { screen: "The QI Spine way (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ['info: "way"', "With QI Spine and Kynex"] } },
+  { screen: "You are not alone (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ['info: "stats"', "You are not alone"] } },
+  { screen: "Do not lose heart (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ['info: "tried"', "You have already tried. That takes effort."] } },
+  { screen: "Summary for the physio (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["This is what your physio will see"] } },
+  { screen: "Daily reminder (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Reminders", "A gentle reminder each day?"] } },
+  { screen: "Preparing your Kynex (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Preparing", "Preparing your Kynex"] } },
+  { screen: "Thank you for trusting us (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Ready", "Thank you for trusting us"] } },
+
+  // Behind the switch (off): sign-up as a conversation, built 23 Dec 2026 to the version 2 drawings. Version 3 is being drawn.
+
+  { screen: "Conversation: one answer fills many things (\"You said\", \"Also understood, and put where it belongs\")", in: { "pages/patient/QuestionnaireConversation.tsx": ["<Conversation", "stepsFor("], "components/signup/Conversation.tsx": ["You said", "You typed", "Also understood, and put where it belongs", "Hey Kynex"], "lib/signup/api.ts": ["/questionnaire/understand"] } },
   { screen: "Conversation: Kynex does not ask again", in: { "components/signup/Conversation.tsx": ["Already answered, so Kynex does not ask"] } },
   { screen: "Conversation: the sentence with blanks, voice and touch on the same screen", in: { "components/signup/parts.tsx": ["nx-sent", "nx-bl", "export function Picker", "export function TypeBox", "Or type it in your own words"], "lib/signup/moments.ts": ["My {2.1} has hurt for {2.3}.", "{2.1} में दर्द है। कब से: {2.3}।"] } },
   { screen: "Conversation: one follow-up (which leg)", in: { "lib/signup/moments.ts": ["Which leg?", "x.side"] } },
   { screen: "The profile Kynex builds (\"What Kynex knows so far\")", in: { "components/signup/Pages.tsx": ["What Kynex knows so far", "Kynex is not sure", "Still to ask", "Kynex will remember"] } },
   { screen: "How it is used", in: { "components/signup/Pages.tsx": ["What you told Kynex shapes what comes next", "Your physio decides the plan. Kynex only suggests.", "Coming soon"] } },
-  { screen: "Safety check: asked directly, one by one", in: { "pages/patient/QuestionnairePage.tsx": ["<SafetyCheck", "<ConfirmStop"], "components/signup/Pages.tsx": ["I ask everyone, and I ask each one directly.", "Kynex is asking", "None of these"] } },
-  { screen: "Here's what I understood", in: { "pages/patient/QuestionnairePage.tsx": ["<Understood"], "components/signup/Pages.tsx": ["Here’s what I understood", "Yes, that’s right", "Change something"] } },
-  { screen: "Here is your first picture", in: { "pages/patient/QuestionnairePage.tsx": ["<FirstPicture"], "components/signup/Pages.tsx": ["Here is your first picture.", "Do the short movement test", "Later"] } },
+  { screen: "Safety check: asked directly, one by one", in: { "pages/patient/QuestionnaireConversation.tsx": ["<SafetyCheck", "<ConfirmStop"], "components/signup/Pages.tsx": ["I ask everyone, and I ask each one directly.", "Kynex is asking", "None of these"] } },
+  { screen: "Here's what I understood", in: { "pages/patient/QuestionnaireConversation.tsx": ["<Understood"], "components/signup/Pages.tsx": ["Here’s what I understood", "Yes, that’s right", "Change something"] } },
+  { screen: "Here is your first picture", in: { "pages/patient/QuestionnaireConversation.tsx": ["<FirstPicture"], "components/signup/Pages.tsx": ["Here is your first picture.", "Do the short movement test", "Later"] } },
   { screen: "Movement test (a sample until the physio confirms the list)", in: { "App.tsx": ["<MovementTestsPage"], "pages/patient/MovementTests.tsx": ["Stop, it hurts", "How is your pain now?", "Sample test"], "lib/signup/tests.ts": ["NOT CONFIRMED BY A PHYSIO"] } },
   { screen: "After \"Stop, it hurts\"", in: { "pages/patient/MovementTests.tsx": ["We have stopped.", "Your physio has been told", "Tell your physio more", "call 112"] } },
   { screen: "The round Kynex button on the conversation screens, bottom right (as drawn)", in: { "components/signup/Conversation.tsx": ["<KynexAI"], "components/signup/Pages.tsx": ["<KynexAI"], "components/signup/parts.tsx": ["Or tap the button below and say it."] } },
   { screen: "About you: gender", in: { "components/questionnaire/QuestionInput.tsx": ['options.includes("Male")', "nx-tiles"] } },
   { screen: "Sign-up questions in Hindi (D-100)", in: { "components/signup/parts.tsx": ["hintOf(", "phrase("], "lib/signup/moments.ts": ["questionText(", "optionText("], "lib/questions-hi.ts": ["QUESTIONS_HI"] } },
   { screen: "Age, height and weight", in: { "components/signup/parts.tsx": ["<Scale", "<Ruler"] } },
-  { screen: "The QI Spine way", in: { "pages/patient/QuestionnairePage.tsx": ['info: "way"', "With QI Spine and Kynex"] } },
+  { screen: "The QI Spine way", in: { "pages/patient/QuestionnaireConversation.tsx": ['info: "way"', "With QI Spine and Kynex"] } },
   { screen: "Where it hurts (body picture)", in: { "components/questionnaire/QuestionInput.tsx": ['type === "Body map"', "<BodyFigure"], "components/next/BodyFigure.tsx": ["export function BodyMark"] } },
-  { screen: "You are not alone", in: { "pages/patient/QuestionnairePage.tsx": ['info: "stats"', "You are not alone"] } },
-  { screen: "Do not lose heart", in: { "pages/patient/QuestionnairePage.tsx": ['info: "tried"', "You have already tried. That takes effort."] } },
-  { screen: "Daily reminder", in: { "pages/patient/QuestionnairePage.tsx": ["<Reminders", "A gentle reminder each day?"] } },
-  { screen: "Preparing your Kynex", in: { "pages/patient/QuestionnairePage.tsx": ["<Preparing", "Preparing your Kynex"] } },
+  { screen: "You are not alone", in: { "pages/patient/QuestionnaireConversation.tsx": ['info: "stats"', "You are not alone"] } },
+  { screen: "Do not lose heart", in: { "pages/patient/QuestionnaireConversation.tsx": ['info: "tried"', "You have already tried. That takes effort."] } },
+  { screen: "Daily reminder", in: { "pages/patient/QuestionnaireConversation.tsx": ["<Reminders", "A gentle reminder each day?"] } },
+  { screen: "Preparing your Kynex", in: { "pages/patient/QuestionnaireConversation.tsx": ["<Preparing", "Preparing your Kynex"] } },
 
   // Home
   { screen: "Home: plan week, today's session, pain level", in: { "pages/PatientHome.tsx": ["Your recovery plan", "Start session", "Your pain level"] } },

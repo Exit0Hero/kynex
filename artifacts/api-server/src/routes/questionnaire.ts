@@ -5,6 +5,7 @@ import { Router } from "express";
 import { requireRole } from "../auth/sessions.ts";
 import { isTestAccount } from "../auth/reset-journey.ts";
 import { checkAnswer, isVisible, minutesLeft, progressFor, safetyFor, withResolvedOptions, type Answers, type Profile, type Question } from "../questionnaire/logic.ts";
+import { asToday, newSignup } from "../questionnaire/switch.ts";
 import { aiReady, understandByAI } from "../questionnaire/understand-ai.ts";
 import { ackFor, applyUnderstanding, askable, crossCheck, EXTRA_KEYS, understandByRules, validExtra, type Lang } from "../questionnaire/understand.ts";
 
@@ -25,7 +26,7 @@ async function loadState(userId: string) {
   if (!set) return { set: null, all: [] as Question[], profile, answers: {} as Answers, stop: null, done, visible: [] as Question[] };
 
   const rows = await db.select().from(questions).where(eq(questions.setId, set.id)).orderBy(questions.sortOrder);
-  const all: Question[] = rows.map((r) => ({
+  const sheet: Question[] = rows.map((r) => ({
     questionId: r.questionId,
     sortOrder: r.sortOrder,
     chapterNo: r.chapterNo,
@@ -44,6 +45,8 @@ async function loadState(userId: string) {
     note: r.note,
     active: r.active,
   }));
+  // With the new-sign-up switch off, the questions and choices are exactly those of the sign-up of today.
+  const all = asToday(sheet);
 
   const saved = await db
     .select({ questionId: questionnaireAnswers.questionId, value: questionnaireAnswers.value })
@@ -179,7 +182,19 @@ async function keep(who: { userId: string; clinicId: string }, row: { key: strin
     .onConflictDoUpdate({ target: [signupSaid.userId, signupSaid.key], set: { kind: row.kind, text: row.text, words: row.words, about: row.about ?? null, updatedAt: new Date() } });
 }
 
-questionnaireRouter.get("/questionnaire/profile", requireRole("patient"), async (req, res) => {
+/** Which sign-up is switched on (see questionnaire/switch.ts). The app shows the sign-up of today unless this says otherwise. */
+questionnaireRouter.get("/questionnaire/mode", requireRole("patient"), (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ conversation: newSignup() });
+});
+
+/** The conversation's own routes do not exist while the switch is off. */
+const conversationOnly: import("express").RequestHandler = (_req, res, next) => {
+  if (!newSignup()) return void res.status(404).json({ error: "The sign-up conversation is switched off." });
+  next();
+};
+
+questionnaireRouter.get("/questionnaire/profile", requireRole("patient"), conversationOnly, async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json(await profileFor(req.user!.id));
 });
@@ -192,7 +207,7 @@ const turns = new Map<string, number[]>();
  * The patient's own words, spoken or typed. Everything they answer is saved in one go, so none of it is asked again.
  * Safety questions are never filled from here: they are always asked directly.
  */
-questionnaireRouter.post("/questionnaire/understand", requireRole("patient"), async (req, res) => {
+questionnaireRouter.post("/questionnaire/understand", requireRole("patient"), conversationOnly, async (req, res) => {
   const body = (req.body ?? {}) as { text?: unknown; lang?: unknown; focus?: unknown; labels?: unknown };
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const lang: Lang = body.lang === "hi" ? "hi" : "en";
@@ -253,7 +268,7 @@ questionnaireRouter.post("/questionnaire/understand", requireRole("patient"), as
 });
 
 /** The patient's yes or no to something Kynex was not sure of. "No" takes the guess away. */
-questionnaireRouter.post("/questionnaire/profile/unsure/:id", requireRole("patient"), async (req, res) => {
+questionnaireRouter.post("/questionnaire/profile/unsure/:id", requireRole("patient"), conversationOnly, async (req, res) => {
   const { db } = await getDb();
   const userId = req.user!.id;
   const id = String(req.params.id);
@@ -278,7 +293,7 @@ questionnaireRouter.post("/questionnaire/profile/unsure/:id", requireRole("patie
 });
 
 /** The patient corrects, in their own words, something no question asks. Empty text removes it. */
-questionnaireRouter.put("/questionnaire/profile/extra/:key", requireRole("patient"), async (req, res) => {
+questionnaireRouter.put("/questionnaire/profile/extra/:key", requireRole("patient"), conversationOnly, async (req, res) => {
   const key = String(req.params.key);
   if (!(EXTRA_KEYS as readonly string[]).includes(key)) return void res.status(404).json({ error: "Kynex does not keep that." });
   const text = typeof (req.body as { text?: unknown } | undefined)?.text === "string" ? (req.body as { text: string }).text.trim().slice(0, 120) : "";

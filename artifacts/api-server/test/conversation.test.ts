@@ -9,6 +9,7 @@ delete process.env.DATABASE_URL;
 delete process.env.KYNEX_OPEN_TESTING;
 delete process.env.SMS_PROVIDER;
 delete process.env.GEMINI_API_KEY;
+process.env.KYNEX_NEW_SIGNUP = "on"; // these are the conversation's own tests; signup-switch.test.ts checks it off
 process.env.LOCAL_DB_DIR = "memory://";
 process.env.DEMO_PASSWORD = "test-password-123";
 process.env.SIGN_IN_LIMIT = "1000";
