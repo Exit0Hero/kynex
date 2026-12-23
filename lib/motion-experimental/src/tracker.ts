@@ -1979,6 +1979,19 @@ export class ExerciseTracker {
         m.holdStart = null;
       }
     }
+    return this.result();
+  }
+
+  /**
+   * What finish() would return so far, without ending anything: a rep or hold still in progress is not closed or
+   * included, and the tracker keeps counting. Used to checkpoint an unfinished exercise (criteria 2026-12-23 manual fallback).
+   */
+  peek(): SessionResult {
+    const r = this.result();
+    return { ...r, reps: [...r.reps], holds: [...r.holds], uncertain: [...r.uncertain] };
+  }
+
+  private result(): SessionResult {
     const best: Partial<Record<Side, number>> = {};
     const mean: Partial<Record<Side, number>> = {};
     for (const m of this.machines) {

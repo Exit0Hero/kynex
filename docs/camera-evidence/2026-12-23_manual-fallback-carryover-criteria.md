@@ -31,3 +31,18 @@ discarded, and tapping starts again at set 1, rep 0.
 8. No layout change. Patient report wording unchanged; the test-account capture line adds "Tapped after camera
    failed: N reps".
 9. `pnpm check` green; schema change is additive (optional fields).
+
+## Addendum: reps of an unfinished exercise survive a reload (frozen 23 Dec 2026, before implementation)
+Defect (SOURCE, SESSION-CHECK limit 1): `ExerciseRun` stores nothing before the exercise ends, so a reload or a killed
+tab mid-exercise loses every rep of that exercise.
+Change: after each accepted rep or hold (camera) and each tap (manual), the run writes its result so far to the existing
+same-tab checkpoint as a "stopped" result (no video, as today). The experimental tracker gets a read-only `peek()` that
+returns what `finish()` would, without closing a rep in progress or ending the tracker. On reload the existing recovery
+shows that result on the "how did it feel" step, and it is saved like any stopped exercise.
+Pass rules:
+10. `peek()` returns the counted reps and holds, leaves the tracker running (later reps still count), and never adds
+    the rep in progress; `finish()` output is unchanged (all engine tests pass).
+11. The draft is built by the same code as the final result (same rep fields), status "stopped", no video.
+12. Each accepted rep updates the draft; the finished result replaces it (one attempt id per save).
+13. Tapping (with or without a camera part) also updates the draft after each tap.
+14. No layout or wording change; `pnpm check` green.

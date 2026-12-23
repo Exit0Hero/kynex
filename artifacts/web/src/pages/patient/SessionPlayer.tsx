@@ -172,6 +172,8 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
   const [recovered] = useState(() => resumeId && items[0] ? recover(resumeId, items[0].id) : null);
   const attempt = useRef(recovered?.id ?? "");
   const sending = useRef(false);
+  /** One attempt id for an exercise's in-progress checkpoints (a reload sends it once); reset when the exercise changes. */
+  const progressId = useRef("");
   const [step, setStep] = useState<Step>(recovered ? {kind:"feeling", index:0, out:recovered.out}
     : resumeId && !items.length ? { kind: "after" } : { kind: "start" });
   useEffect(() => {
@@ -220,6 +222,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
   const openCamera = (index: number) => {
     if(sessionId) beginTimeline(sessionId);
     markPhase("setup",items[index]!.exercise.name.en);
+    progressId.current = "";
     unlockSounds();
     // An exercise shown by video: no camera; watch and count by tapping.
     if (getVideoExercise(items[index]!.exercise.slug)) return setStep({ kind: "run", index, mode: "manual" });
@@ -404,6 +407,11 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
               setError(en ? "Keep this tab open until saved." : "सेव होने तक यह टैब खुला रखें।");
             setStep({ kind: "feeling", index: step.index, out });
           }}
+          onProgress={(out) => {
+            // Reload safety: the exercise's result so far (stopped, no video) replaces the checkpoint after each rep.
+            if (!progressId.current) progressId.current = crypto.randomUUID();
+            checkpoint(sessionId!,item.id,{id:progressId.current,out,at:Date.now()});
+          }}
           onTimelinePhase={allowResearch ? (phase) => markPhase(phase,item.exercise.name.en) : undefined}
           onTimelineEvent={allowResearch ? (label) => timeline.current?.event(item.exercise.name.en,label) : undefined}
           onManual={(cameraError, carry) => {
@@ -411,9 +419,9 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
             // The camera's part is kept for the tapping run, and checkpointed so a reload during tapping still has it.
             const kept = carry && carryHasWork(carry.out) ? carry : null;
             if (kept) {
-              attempt.current = crypto.randomUUID();
+              if (!progressId.current) progressId.current = crypto.randomUUID();
               const fallback = cameraError ?? "Camera could not start";
-              checkpoint(sessionId!,item.id,{id:attempt.current,out:{...kept.out,result:{...kept.out.result,capture:kept.out.result.capture ? {...kept.out.result.capture,cameraFallback:fallback} : kept.out.result.capture}},at:Date.now()});
+              checkpoint(sessionId!,item.id,{id:progressId.current,out:{...kept.out,result:{...kept.out.result,capture:kept.out.result.capture ? {...kept.out.result.capture,cameraFallback:fallback} : kept.out.result.capture}},at:Date.now()});
               timeline.current?.event(item.exercise.name.en,"Camera failed; counting continues by tapping");
             }
             setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start", carry: kept });

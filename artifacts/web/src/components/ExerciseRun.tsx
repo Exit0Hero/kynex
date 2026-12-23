@@ -88,6 +88,8 @@ interface Props {
   cameraFallback?: string | null;
   /** Manual mode after a mid-exercise camera failure: what the camera already counted and recorded (kept, not redone). */
   carry?: CameraCarry | null;
+  /** The result so far, after each counted rep, hold or tap (stopped, no video): checkpointed so a reload keeps it. */
+  onProgress?: (out: RunOutput) => void;
   /** FIX-10: clinician-set movement range for this exercise (experimental engine; the original ignores it). */
   rangeLevel?: RangeLevel | null;
   /** The patient found this exercise hard last time: a little extra encouragement during the set. */
@@ -163,7 +165,7 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent, allowResearch }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onProgress, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent, allowResearch }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -413,20 +415,27 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   // Put the finished rounds together into one result.
   const finish = useCallback(
-    async (requested: "done" | "stopped", sink?: (out: RunOutput) => void) => {
+    async (requested: "done" | "stopped", sink?: (out: RunOutput) => void, peek = false) => {
+      // peek (criteria 2026-12-23, addendum): the result so far, for the reload checkpoint. Ends nothing: the tracker,
+      // recorder, voice and timeline carry on, and there is no video.
       if (finished.current) return;
-      finished.current = true;
+      if (!peek) finished.current = true;
       const { episodes, seconds:lostSeconds } = loss.current.snapshot();
-      onTimelinePhase?.("transition");
-      faceShadow.current?.stop();
+      if (!peek) {
+        onTimelinePhase?.("transition");
+        faceShadow.current?.stop();
+      }
       const status = savedStatusOf(requested, windows.current);
-      endedWell.current = status === "done";
-      if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
-      tracker.current = null;
+      if (!peek) endedWell.current = status === "done";
+      const running = tracker.current as unknown as { peek?: () => SessionResult } | null;
+      const liveResult = peek && running?.peek ? { r: running.peek(), side: rounds[live.current.round] ?? null, goT: goT.current } : null;
+      if (!peek && tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
+      if (!peek) tracker.current = null;
+      const sets = liveResult ? [...results.current, liveResult] : results.current;
       // Reps and holds done while the instruction was still playing are not part of the set (never shown or announced).
       // Each result is one set (a tracker per set): alternating exercises keep only the reps the counter accepted (not the
       // extra ones on a side that already had its share), so the saved result matches what was counted and announced.
-      const counted = results.current.map(({ r, side, goT }) => {
+      const counted = sets.map(({ r, side, goT }) => {
         const { kept, dropped } = acceptedRepsOf(def, afterStart(r.reps, goT), perSet);
         return {
         side,
@@ -485,9 +494,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // in a counted rep, no form score is claimed (the report shows "–").
       const unassessed = (def.id === "squat" && def.view === "side") || counted.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
       const vis = counted.map(({ r }) => r.visibleRatio);
-      const recorded = await recorder.current.stop();
+      const recorded = peek ? null : await recorder.current.stop();
       // Stopped early: silence. Finished: let the last number and "Well done" play out (upstream).
-      if (!endedWell.current) stopSpeaking();
+      if (!peek && !endedWell.current) stopSpeaking();
       // Section 19: the patient's summary (completed reps include form deviations; partial and unconfirmed apart).
       const summary = summarise({
         kind: def.kind,
@@ -518,7 +527,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           visibleRatio: vis.length ? Math.round((vis.reduce((a, b) => a + b, 0) / vis.length) * 100) / 100 : null,
           videoOnPhone: !!recorded,
           durationSeconds: Math.round((Date.now() - startedAt.current) / 1000),
-          track: track.current.encode(),
+          // The checkpoint never keeps the track (save-recovery.ts), so a peek does not encode it.
+          track: peek ? null : track.current.encode(),
           capture: {
             engine: engine.choice,
             engineVersion: engine.version,
@@ -526,7 +536,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             trackingLosses: episodes,
             lostSeconds: Math.round(lostSeconds * 10) / 10,
             cameraFallback: null,
-            uncertainAttempts: results.current.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
+            uncertainAttempts: sets.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
           },
         },
         // V1/V2: a camera restart leaves several segments; `blob` stays the first so older readers still play something.
@@ -535,6 +545,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     },
     [def, facing, onFinish, rounds, engine, perSet, item.sets, onTimelinePhase],
   );
+
+  // Reload safety (criteria 2026-12-23, addendum): after each accepted rep or hold, the result so far is checkpointed.
+  const progressSoon = useRef<() => void>(() => {});
+  progressSoon.current = () => {
+    if (onProgress) setTimeout(() => void finish("stopped", onProgress, true), 0);
+  };
 
   // Camera failed mid-exercise and the patient chose tapping: finish the camera's part first (counted reps with their
   // measurements, video pieces, motion track) and hand it over, so nothing already done is lost or redone.
@@ -752,6 +768,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           acceptedCount.current = counted;
           if (fb.accepted) {
             diagEvent("accepted", counted);
+            progressSoon.current();
             switchAsked.current = null;
           }
           if (fb.switchTo && fb.switchTo !== switchAsked.current) {
@@ -1421,7 +1438,7 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
-function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, carry = null, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
+function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onProgress, cameraFallback, carry = null, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
@@ -1445,10 +1462,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   const manualFinished=useRef(false);
   const manualPhase: Phase = paused ? "paused" : restLeft !== null ? "rest" : !counting ? "setup" : "exercise";
   useLayoutEffect(() => { if(!manualFinished.current) onTimelinePhase?.(manualPhase); },[manualPhase,onTimelinePhase]);
-  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) => {
-    if(manualFinished.current) return;
-    manualFinished.current=true;
-    onTimelinePhase?.("transition");
+  const outFor = (status: "done" | "stopped", r: number, h: number, sets: number): RunOutput => {
     const durationSeconds = Math.round((Date.now() - started.current) / 1000);
     const manualOut: RunOutput = {
       result: {
@@ -1471,8 +1485,16 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
       },
       video: null,
     };
-    onFinish(carry ? mergeCarry(carry, { status, repsTapped: r, holdsTapped: h, setsDone: Math.max(0, sets), durationSeconds, cameraFallback: cameraFallback ?? null, alternating: def.kind === "reps" && def.laterality === "alternating" }, manualOut) : manualOut);
+    return carry ? mergeCarry(carry, { status, repsTapped: r, holdsTapped: h, setsDone: Math.max(0, sets), durationSeconds, cameraFallback: cameraFallback ?? null, alternating: def.kind === "reps" && def.laterality === "alternating" }, manualOut) : manualOut;
   };
+  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) => {
+    if(manualFinished.current) return;
+    manualFinished.current=true;
+    onTimelinePhase?.("transition");
+    onFinish(outFor(status, r, h, sets));
+  };
+  // Reload safety: the result so far after each tap or timed hold (criteria 2026-12-23, addendum rule 13).
+  const progress = (r: number, h: number) => { if (!manualFinished.current) onProgress?.(outFor("stopped", r, h, setNo - 1)); };
 
   const clipFor = (l: Line) => hasClips(l, lang);
   const setComplete = (r: number, h: number) => {
@@ -1507,6 +1529,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
       onTimelineEvent?.(`Manual hold completed, set ${setNo}`);
       setHoldLeft(null);
       setHolds((h) => h + 1);
+      progress(reps, holds + 1);
       setComplete(reps, holds + 1);
       return;
     }
@@ -1524,6 +1547,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
     setCounting(true);
     setCount(c);
     setReps((r) => r + 1);
+    progress(reps + 1, holds);
     if (voiceOn) {
       const [first, ...after] = countLines(c, perSet, clipFor);
       speakNow(first!, lang);
