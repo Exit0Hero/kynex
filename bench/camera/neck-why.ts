@@ -1,4 +1,4 @@
-// DEVELOPMENT ONLY: why did a neck rep count? Runs one clip through the same patient path as eval-videos.ts and, for
+﻿// DEVELOPMENT ONLY: why did a neck rep count? Runs one clip through the same patient path as eval-videos.ts and, for
 // every counted rep (full or partial), prints head and trunk measurements at the start, peak and end, plus their
 // range during the rep. Used to find the cause of each false rep (23 Dec 2026, head-and-shoulders investigation).
 // usage: node bench/camera/neck-why.ts <exercise id> <clip.pf.json.gz>   (HEAD_FRAMING=1 for head-and-shoulders mode)
@@ -65,7 +65,12 @@ for (const [fi, a] of j.frames.entries()) {
   tr.update(fr);
   rows.push({ t: fr.t, f: feats(fr) });
 }
-const res = tr.finish() as { reps: { startMs: number; endMs: number; peakMs?: number; full: boolean; peak: number; side?: string }[] };
+// FACE_DIR: Face Landmarker angles (<id>.face.json.gz from extract-batch.mjs TASK=face), matched by time.
+const faceFile = process.env.FACE_DIR ? `${process.env.FACE_DIR}/${path.split(/[\\/]/).pop()!.replace(".pf.json.gz", ".face.json.gz")}` : null;
+const face = faceFile ? (JSON.parse(gunzipSync(readFileSync(faceFile)).toString()) as { frames: number[][] }).frames : [];
+const fin = tr.finish() as unknown as { reps: R[]; uncertain?: R[] };
+type R = { startMs: number; endMs: number; peakMs?: number; full: boolean; peak: number; side?: string; uncertainReason?: string };
+const res = { reps: [...fin.reps, ...(fin.uncertain ?? [])].sort((a, b) => a.startMs - b.startMs) };
 const at = (t: number) => rows.reduce((b, r) => (Math.abs(r.t - t) < Math.abs(b.t - t) ? r : b), rows[0]!).f;
 const r1 = (x: number) => (Number.isFinite(x) ? (Math.abs(x) < 10 ? x.toFixed(2) : x.toFixed(0)) : "-");
 const keys = ["earsYaw", "shYaw", "neckYaw", "nose2d", "earW", "tilt", "shTilt", "upright", "pitch", "visL", "visR", "hand", "shW"] as const;
@@ -74,7 +79,12 @@ console.log(["rep", "when", ...keys].join("\t"));
 for (const [i, r] of res.reps.entries()) {
   const pk = r.peakMs ?? (r.startMs + r.endMs) / 2;
   const win = rows.filter((x) => x.t >= r.startMs && x.t <= r.endMs);
-  const name = `${i + 1} ${r.full ? "full" : "part"} ${r.side ?? ""} peak ${Math.round(r.peak)}`;
+  const name = `${i + 1} ${r.uncertainReason ? "UNCONFIRMED" : r.full ? "full" : "part"} ${r.side ?? ""} peak ${Math.round(r.peak)}`;
+  if (face.length) {
+    const fw = face.filter((x) => x[0]! >= r.startMs && x[0]! <= r.endMs), got = fw.filter((x) => x.length > 1);
+    const yawAbs = got.map((x) => Math.abs(x[1]!)), roll = got.map((x) => Math.abs(x[3]!));
+    console.log([name, "face", `found ${Math.round((100 * got.length) / Math.max(1, fw.length))}%`, `max |yaw| ${yawAbs.length ? Math.max(...yawAbs).toFixed(0) : "-"}`, `max |roll| ${roll.length ? Math.max(...roll).toFixed(0) : "-"}`].join("\t"));
+  }
   for (const [w, f] of [["start", at(r.startMs)], ["peak", at(pk)], ["end", at(r.endMs)]] as const) console.log([name, `${w} ${(pk / 1000).toFixed(1)}s`, ...keys.map((k) => r1(f[k]))].join("\t"));
   console.log([name, "range", ...keys.map((k) => { const v = win.map((x) => x.f[k]).filter(Number.isFinite); return v.length ? `${r1(Math.min(...v))}..${r1(Math.max(...v))}` : "-"; })].join("\t"));
 }
