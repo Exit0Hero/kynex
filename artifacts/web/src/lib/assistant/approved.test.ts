@@ -227,7 +227,8 @@ describe("voice: what was approved stays", () => {
     const talk = SIGNUP_TALK.join("\n");
     for (const rule of [
       "You do not work out the answers and you do not press the answer blanks",
-      "say ONE short, warm line that shows you understood (never a list, never a diagnosis, never what a symptom might mean)",
+      // 23 Dec: for a pain of 7 out of 10 Kynex said "such severe pain". The warm line never grades the pain.
+      "say ONE short, warm line that shows you understood (never a list, never a diagnosis, never what a symptom might mean, and never your own grading or description of the pain: no words such as severe, bad, terrible or mild)",
       "Never ask about anything listed in understood or answered.",
       "If not_sure is set, ask that yes or no question first",
       "If next_question is empty, say only a few words.",
