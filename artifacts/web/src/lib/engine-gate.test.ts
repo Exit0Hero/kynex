@@ -63,3 +63,20 @@ test("worker device research setting cannot be activated by a real patient on a 
   assert.equal(motionEngine(true).workerInference, true);
   store.delete("kynex-pose-worker");
 });
+
+// Owner decision 23 Dec 2026 (bench/results/2026-12-23-neck-false-reps): head-and-shoulders framing for neck rotation and
+// side bend, test accounts only. Real patients keep the reviewed framing.
+test("neck head-and-shoulders framing: test accounts only, neck rotation and side bend only", () => {
+  const real = motionEngine(false), unknown = motionEngine(undefined), test1 = motionEngine(true);
+  for (const id of ["neck-rotation", "neck-side-bend"]) {
+    const def = experimental.getExercise(id)!;
+    assert.equal(test1.framingFor(def), "head", id);
+    assert.equal(real.framingFor(def), experimental.framingFor(def), `${id}: real patient unchanged`);
+    assert.equal(unknown.framingFor(def), experimental.framingFor(def), `${id}: account not known yet`);
+    assert.notEqual(real.framingFor(def), "head");
+  }
+  for (const id of ["chin-tuck", "shoulder-shrug", "squat", "shoulder-abduction"]) {
+    const def = experimental.getExercise(id)!;
+    assert.equal(test1.framingFor(def), experimental.framingFor(def), `${id}: unchanged for test accounts`);
+  }
+});

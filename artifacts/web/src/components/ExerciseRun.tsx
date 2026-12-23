@@ -382,7 +382,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       pattern.current = engine.choice === "experimental" ? new MovementPattern() : null;
       tracker.current = new ExerciseTracker(def, {
         placement: true,
-        framing: framingFor(def),
+        // The engine type is the original package's; the live engine (experimental) also takes "head" framing.
+        ...({ framing: framingFor(def) } as object),
         ...(side ? { side } : {}),
         // Start-only foot room (12 Dec 2026, experimental engine only): the feet must have room below them before the first start.
         ...(routed ? ({ startFootRoom: START_FOOT_ROOM } as object) : {}),
@@ -950,7 +951,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   );
   // Switch limbSwapGuard: only where left and right matter (one-sided or alternating exercises).
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
-  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus, phase2.adaptiveMeasurement, researchOn);
+  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus, phase2.adaptiveMeasurement, researchOn, framing === "head" ? "head-shoulders" : "torso");
 
   // V1/V3: an automatic camera restart (useCamera C2) keeps the video (a new segment on the new stream) and is written
   // into the session timeline as a disconnection and a recovery.

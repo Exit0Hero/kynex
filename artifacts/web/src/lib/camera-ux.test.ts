@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_TARGET, LevelGate, MoveWatch, platformOf, readingOf, screenUp, type Gravity, type LevelTarget } from "./level.ts";
 import { lossCause, TrackingGuide } from "./guidance.ts";
 import { assessQuality, qualityAdvice } from "./image-quality.ts";
-import { placementFor } from "./placement.ts";
+import { placementFor, placementLines } from "./placement.ts";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -237,4 +237,13 @@ test("Summary: reps without a fault are reported as 'no form problems seen', nev
   assert.match(en, /5 with no form problems seen/);
   assert.doesNotMatch(en, /good form/i);
   assert.doesNotMatch(summaryLines(s, "reps", "hi").join(" | "), /सही तरीके से/);
+});
+
+test("head-and-shoulders framing (test accounts, neck): phone close at table height, head and shoulders in view", () => {
+  const p = placementFor({ position: "seated", view: "front" }, "head");
+  assert.equal(p.mount, "table");
+  assert.equal(p.regions, "head-and-shoulders");
+  assert.ok(p.distanceM[1] <= 1.2);
+  assert.equal(placementLines(p, "en").regions, "Head and shoulders in view");
+  assert.equal(placementLines(p, "hi").regions, "सिर और कंधे दिखें");
 });

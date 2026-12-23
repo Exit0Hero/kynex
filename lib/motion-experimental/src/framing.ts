@@ -145,8 +145,9 @@ export function framingText(issue: FramingIssue): LocalisedText {
  * D-FB-2 (7 Dec 2026): what the set-up checklist asks for, named by the counting landmarks (the head is not needed for
  * upright exercises; experimental only, QI Spine sign-off pending). Floor exercises keep the whole body.
  */
-export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
+export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper" | "head"): LocalisedText {
   if (def.position !== "standing" && def.position !== "seated") return t("Whole body in view", "पूरा शरीर कैमरे में");
+  if (framing === "head") return t("Head and shoulders in view", "सिर और कंधे कैमरे में");
   if (framing === "upper") return t("Shoulders and hips in view", "कंधे और कूल्हे कैमरे में");
   return def.position === "seated"
     ? t("Shoulders to knees in view", "कंधों से घुटनों तक कैमरे में")
@@ -154,13 +155,15 @@ export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper")
 }
 
 /** D-FB-2: the "Remember" line about where to stand, matching framingLabel. */
-export function framingInstruction(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
+export function framingInstruction(def: ExerciseDefinition, framing: "full" | "upper" | "head"): LocalisedText {
   const end = t(" Counting starts when the edge of the screen turns green.", " स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।");
   if (def.position !== "standing" && def.position !== "seated")
     return t(`Lie where the camera sees all of you, head to feet.${end.en}`, `ऐसे लेटिए कि आप कैमरे में पूरे दिखें, सिर से पैर तक।${end.hi}`);
   const verb = def.position === "seated" ? t("Sit", "बैठिए") : t("Stand", "खड़े होइए");
   const parts =
-    framing === "upper"
+    framing === "head"
+      ? t("so it sees your head and shoulders", "ताकि आपका सिर और कंधे कैमरे में दिखें")
+      : framing === "upper"
       ? t("so it sees your shoulders and hips", "ताकि आपके कंधे और कूल्हे कैमरे में दिखें")
       : def.position === "seated"
         ? t("so it sees you from your shoulders to your knees", "ताकि कंधों से घुटनों तक आप कैमरे में दिखें")

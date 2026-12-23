@@ -52,13 +52,20 @@ export interface MotionEngine {
   perCameraFrame: boolean;
   /** Fix 2.5: model in a Web Worker where supported (experimental only). */
   workerInference: boolean;
-  framingFor: typeof original.framingFor;
+  /**
+   * Which body parts must be in the picture. Test accounts (owner decision 23 Dec 2026): neck rotation and side bend use
+   * head-and-shoulders framing (bench/results/2026-12-23-neck-false-reps); everyone else gets the reviewed framing.
+   */
+  framingFor: (def: Parameters<typeof experimental.framingFor>[0]) => experimental.Framing;
   /** Fix 2.2: specific repositioning guidance for a framing issue (experimental only; null = the original's generic lines). */
   framingText: typeof experimental.framingText | null;
   getExercise: typeof original.getExercise;
   /** Per-change camera switches for this session (camera-switches.ts); recorded in diagnostics and benchmarks. */
   switches: CameraSwitches;
 }
+
+/** Exercises the owner approved for head-and-shoulders framing on test accounts (23 Dec 2026). */
+const HEAD_FRAMED = new Set(["neck-rotation", "neck-side-bend"]);
 
 /** U1: every account gets the one engine. Camera-switch overrides (research) apply to test accounts only. */
 export function motionEngine(testAccount: boolean | undefined): MotionEngine {
@@ -75,7 +82,7 @@ export function motionEngine(testAccount: boolean | undefined): MotionEngine {
     perCameraFrame: switches.cameraFrameScheduling,
     // Worker remains an unaccepted device research option, not a patient default.
     workerInference: testAccount === true && switches.workerInference,
-    framingFor: m.framingFor,
+    framingFor: testAccount ? (def) => (HEAD_FRAMED.has(def.id) && experimental.headFramingEligible(def) ? "head" : experimental.framingFor(def)) : experimental.framingFor,
     framingText: experimental.framingText,
     getExercise: m.getExercise,
     switches,

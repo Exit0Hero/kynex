@@ -156,7 +156,11 @@ export function useCamera(
   measuredJoints?: readonly number[],
   adaptiveMeasurement = false,
   researchTracking = false,
+  /** Head-and-shoulders framing (test accounts, neck exercises): lock on to the head and shoulders instead of the torso. */
+  subjectAnchor: "torso" | "head-shoulders" = "torso",
 ) {
+  const anchorRef = useRef(subjectAnchor);
+  anchorRef.current = subjectAnchor;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +245,7 @@ export function useCamera(
         const research = experimental && researchTrackingRef.current;
         // Each experimental change follows its own switch (camera-switches.ts); defaults equal the previous bundle.
         const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
-        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold", strictRecovery: research }) : null;
+        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold", strictRecovery: research, anchor: anchorRef.current }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
