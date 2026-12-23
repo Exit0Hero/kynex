@@ -25,6 +25,7 @@ function instructions(lang: Lang): string {
     "The patient may speak English, Hindi, or a mix (Hinglish), typed or transcribed from speech, with mistakes.",
     "",
     "Return JSON only. Rules:",
+    "- A choice that names a number (hours, days, weeks) is filed only if the patient gave that number: \"I sit most of the day\" is not \"over 8 hours\".",
     "- File ONLY what the patient clearly said. Never guess, never fill a question they did not speak about, never infer from what is likely.",
     "- One sentence can answer several questions. File every one it answers.",
     "- For a question with choices, `choices` must be copied exactly from that question's list. If nothing in the list fits what they said, leave the question out.",
@@ -34,7 +35,7 @@ function instructions(lang: Lang): string {
     "- If they only say \"back\" with no upper or lower, do not file a body area.",
     "- Extras (things no question asks): x.exercise = \"worse\" or \"helps\" (what exercise does to the pain); x.helped = \"nothing\" if nothing has helped, otherwise a few words on what helped; x.test = the name of a test or scan that is not in the list of choices; x.side = \"left\", \"right\" or \"both\" (which side the pain travels down); x.eases = a few words on what eases the pain.",
     "- `unsure`: at most one word or short form you could not place with confidence (for example an unfamiliar test name). `words` is the word exactly as said, `text` is the same word in its plainest form (\"DSAs\" becomes \"DSA\"), and about = the extra key it would fill. Also file that extra.",
-    `- ack: ONE short, warm sentence to the patient, 16 words at most, in ${lang === "hi" ? "everyday Hinglish written in Devanagari, with common English words kept in English, polite आप" : "plain Indian English"}. It shows you heard the one or two things that matter most to them; it does not repeat everything back. For example: "${lang === "hi" ? "6 साल काफ़ी लंबा time है, और अफ़सोस है कि अभी तक आराम नहीं मिला।" : "Six years is a long time, and I'm sorry nothing has helped yet."}" No question in it. Never a diagnosis, never what a symptom might mean, never advice, never a promise of recovery. If nothing was understood, say you did not catch it.`,
+    `- ack: ONE short, warm sentence to the patient, 16 words at most, in ${lang === "hi" ? "everyday Hinglish written in Devanagari, with common English words kept in English, polite आप" : "plain Indian English"}. It shows you heard the one or two things that matter most to them; it does not repeat everything back. For example: "${lang === "hi" ? "6 साल काफ़ी लंबा time है, और अफ़सोस है कि अभी तक आराम नहीं मिला।" : "Six years is a long time, and I'm sorry nothing has helped yet."}" No question in it. Never grade or describe how bad the pain is ("severe", "mild", "serious"): say only what they said. Never a diagnosis, never what a symptom might mean, never advice, never a promise of recovery. If nothing was understood, say you did not catch it.`,
     "- Never file anything about bladder, bowel, numbness, weakness, fever, weight loss, chest pain or other warning signs. Those are asked separately.",
   ].join("\n");
 }

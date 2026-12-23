@@ -114,7 +114,11 @@ describe("understanding a patient's own words", async () => {
 
   test("a normal day, sleep, lifting, tobacco and alcohol", () => {
     const r = run("I have a desk job so I sit all day. I sleep about 6 hours and the pain wakes me sometimes. I never lift heavy things.");
-    assert.equal(r.answers["5.3"], "Mostly sitting, over 8 hours");
+    assert.equal(r.answers["5.3"], undefined, "no hours were said, so Kynex asks which (live check, 23 Dec 2026)");
+    assert.equal(run("I work at a desk and sit most of the day").answers["5.3"], undefined);
+    assert.equal(run("I sit at my desk for 10 hours a day").answers["5.3"], "Mostly sitting, over 8 hours");
+    assert.equal(run("I sit about 6 hours and walk a bit").answers["5.3"], "Sitting 4 to 8 hours, some walking");
+    assert.equal(run("I am on my feet all day in the shop").answers["5.3"], "On my feet a lot");
     assert.equal(r.answers["5.10"], "5 to 7");
     assert.equal(r.answers["4.7"], "Pain wakes me sometimes");
     assert.equal(r.answers["5.22"], "Never");

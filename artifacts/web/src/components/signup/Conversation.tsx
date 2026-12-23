@@ -156,7 +156,8 @@ export function Conversation({
       },
       now: () => ({
         moment: part.moment.name.en,
-        question: current ? askFor(current, questions, answers, lang) : null,
+        // What the screen itself is asking: a part opens on its open question ("Tell me what's troubling you.").
+        question: fresh ? part.moment.open[lang] : current ? askFor(current, questions, answers, lang) : null,
         answered: part.questions.filter((q) => answers[q.questionId] !== undefined).map((q) => topicOfKey(q.questionId, questions, "en") ?? q.prompt),
         still_to_ask: part.questions.filter((q) => answers[q.questionId] === undefined).map((q) => topicOfKey(q.questionId, questions, "en") ?? q.prompt),
         safety: false,

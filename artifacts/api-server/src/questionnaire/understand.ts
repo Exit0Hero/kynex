@@ -361,11 +361,15 @@ export function understandByRules(input: string, lang: Lang, questions: Question
       }
     }
 
-    // A normal day.
+    // A normal day. The two sitting choices differ by hours, so they are filed only when the hours are said:
+    // "I work at a desk and sit most of the day" does not say eight hours, and Kynex asks.
     if (can("5.3")) {
+      const sat = new RegExp(`\\b(?:sit\\w*|seated|desk|baith\\w*)\\b.{0,30}?\\b${NUM_PLAIN}\\s*(?:\\+|plus|or more)?\\s*(?:hours?|hrs?|ghante)\\b|\\b${NUM_PLAIN}\\s*(?:\\+|plus|or more)?\\s*(?:hours?|hrs?|ghante)\\b.{0,30}?\\b(?:sit\\w*|seated|desk|baith\\w*)\\b`, "i").exec(l);
+      const hours = sat ? toNumber(sat[1] ?? sat[2] ?? "") : NaN;
       if (/\b(heavy (physical )?work|labou?r\w*|manual work|construction|farm\w*)\b|मज़दूरी|मजदूरी/.test(l)) set("5.3", pickOption(byId.get("5.3"), "Heavy physical work"), c.text);
       else if (/\b(on my feet|standing (all|most)|stand all day|walk(ing)? (around )?all day)\b/.test(l)) set("5.3", pickOption(byId.get("5.3"), "On my feet a lot"), c.text);
-      else if (/\b(desk job|office job|sit(ting)? (all|the whole|most of the) day|at (a|the|my) (desk|computer) all day|computer (all|the whole) day)\b/.test(l)) set("5.3", pickOption(byId.get("5.3"), "Mostly sitting"), c.text);
+      else if (Number.isFinite(hours) && hours > 8) set("5.3", pickOption(byId.get("5.3"), "Mostly sitting"), c.text);
+      else if (Number.isFinite(hours) && hours >= 4) set("5.3", pickOption(byId.get("5.3"), "Sitting 4 to 8 hours"), c.text);
     }
 
     // Heavy lifting, tobacco and alcohol: only when the patient says how often, or says they do not.
