@@ -1,0 +1,9 @@
+# id	full reps	note (Claude, 23 Dec 2026, from 2-3 fps frame strips BEFORE any engine output on these clips; owner's own recordings, phone front camera, seated, sent through WhatsApp: 576x1024, 30 fps. Development reference, not human annotation; the owner's own counts, if given, replace these.)
+own-neck-1	6	neck rotation, head to hips (thighs in view): 6 turns, alternating sides
+own-neck-2	6	neck rotation, chest up: 6 turns, alternating sides
+own-neck-3	6	neck side bend, head to hips: 6 tilts
+own-neck-4	6	neck side bend, chest up: 6 tilts, alternating sides
+own-neck-5	0	wrong movement, chest up: head circles (about 3)
+own-neck-6	0	wrong movement, chest up: shoulder shrugs, head still
+own-neck-7	0	wrong movement, chest up: turns the whole body round in the chair, back to the camera, several times
+own-neck-8	0	sitting about 60 s, chest up, glancing around and up now and then
