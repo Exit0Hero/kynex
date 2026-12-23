@@ -96,7 +96,7 @@ function clauses(text: string): { text: string; lower: string }[] {
 /** "No", "not", "never" (and the Hindi for them) shortly before a word turns it round. */
 function negated(lower: string, at: number): boolean {
   const before = lower.slice(Math.max(0, at - 28), at);
-  return /\b(no|not|never|without|don't|dont|didn't|didnt|haven't|havent|nahi|nahin|na)\b[^.,;]*$/.test(before) || /(नहीं|कोई नहीं)[^.,;]*$/.test(before);
+  return /\b(no|not|never|nobody|no one|none|neither|nor|without|don't|dont|didn't|didnt|haven't|havent|hasn't|hasnt|nahi|nahin|na)\b[^.,;]*$/.test(before) || /(नहीं|कोई नहीं)[^.,;]*$/.test(before);
 }
 
 function pickOption(q: Question | undefined, wanted: string): string | undefined {
@@ -378,6 +378,10 @@ export function understandByRules(input: string, lang: Lang, questions: Question
       const how = not ? "Never" : /\b(often|daily|every ?day|regularly|a lot|all the time|roz)\b|रोज़|अक्सर/.test(l) ? "Often" : /\b(sometimes|occasionally|now and then|kabhi[- ]kabhi)\b|कभी-कभी/.test(l) ? "Sometimes" : "";
       if (how) set("5.22", pickOption(byId.get("5.22"), how), c.text);
     }
+    if (can("5.17")) {
+      const aid = /\b(walking (stick|aid|frame)|stick|cane|walker|chhadi)\b|छड़ी|वॉकर/.exec(l);
+      if (aid) set("5.17", pickOption(byId.get("5.17"), not ? "No" : /walker|frame|वॉकर/.test(aid[0]) ? "A walker" : /aid/.test(aid[0]) ? "" : "A stick"), c.text);
+    }
     if (can("5.11") && /\b(smok\w*|tobacco|vap(e|ing)|cigarettes?|bidi|gutk[ah]|tambaku)\b|तंबाकू|सिगरेट/.test(l)) {
       set("5.11", pickOption(byId.get("5.11"), /\b(quit|gave up|given up|stopped|used to|left|chhod)\b|छोड़/.test(l) ? "I quit" : not ? "No" : "Yes"), c.text);
     }
@@ -562,4 +566,33 @@ export function applyUnderstanding(u: Understanding, all: Question[], profile: P
     out.answers.push({ question: q, value: checked.value, found: { ...f, text: String(f.text ?? "").slice(0, 120), words: String(f.words ?? "").slice(0, 200) } });
   }
   return out;
+}
+
+const DENIAL = /\b(no|not|never|nobody|no one|none|neither|nor|without|cannot|nahi|nahin)\b|n't\b|नहीं/i;
+/** A choice that itself means "no": "No", "None of these", "Never", "Nothing yet", "Neither is hard". */
+const MEANS_NO = /^(no|none|never|neither|nothing)\b/i;
+const choicesOf = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [typeof value === "object" && value !== null ? (value as { choice?: unknown }).choice : value]).filter((v): v is string => typeof v === "string");
+
+/**
+ * A denial must never be saved as the thing denied. (Live check, 23 Dec 2026: the AI service filed "No surgery, and
+ * nobody has advised surgery" as "I have had surgery".) So where the words an AI answer came from hold a "no", "not",
+ * "never" or the like, a choice that says yes to something is kept only if the plain rules, which read the denial
+ * word by word, reach the same choice. Otherwise it is dropped and Kynex asks.
+ */
+export function crossCheck(ai: Understanding, rules: Understanding): Understanding {
+  const byRules = new Map(rules.found.map((f) => [f.key, choicesOf(f.value)]));
+  const found: Found[] = [];
+  for (const f of ai.found) {
+    const picked = choicesOf(f.value);
+    if (f.key.startsWith("x.") || picked.length === 0 || !DENIAL.test(f.words)) {
+      found.push(f);
+      continue;
+    }
+    const agreed = byRules.get(f.key) ?? [];
+    const kept = picked.filter((c) => MEANS_NO.test(c) || agreed.includes(c));
+    if (kept.length === picked.length) found.push(f);
+    else if (kept.length && Array.isArray(f.value)) found.push({ ...f, value: kept });
+  }
+  return { ...ai, found };
 }

@@ -6,7 +6,7 @@ import { requireRole } from "../auth/sessions.ts";
 import { isTestAccount } from "../auth/reset-journey.ts";
 import { checkAnswer, isVisible, minutesLeft, progressFor, safetyFor, withResolvedOptions, type Answers, type Profile, type Question } from "../questionnaire/logic.ts";
 import { aiReady, understandByAI } from "../questionnaire/understand-ai.ts";
-import { ackFor, applyUnderstanding, askable, EXTRA_KEYS, understandByRules, validExtra, type Lang } from "../questionnaire/understand.ts";
+import { ackFor, applyUnderstanding, askable, crossCheck, EXTRA_KEYS, understandByRules, validExtra, type Lang } from "../questionnaire/understand.ts";
 
 const { questionSets, questions, questionnaireAnswers, safetyFlags, signupSaid, users } = schema;
 
@@ -218,10 +218,13 @@ questionnaireRouter.post("/questionnaire/understand", requireRole("patient"), as
   const can = askable(state.all, state.profile, state.answers, today).map((q) => withResolvedOptions(q, state.answers));
   // Words go to the AI service only where voice is allowed: test accounts, until Legal clears it for patients.
   const useAI = isTestAccount(req.user!.mobile) && aiReady();
-  let understood = useAI ? await understandByAI(text, lang, can, state.answers, focus) : null;
+  const byRules = understandByRules(text, lang, can, state.answers, focus, labels);
+  const byAI = useAI ? await understandByAI(text, lang, can, state.answers, focus) : null;
+  // What the AI service proposes is checked against the rules wherever the patient said "no" or "not".
+  let understood = byAI ? crossCheck(byAI, byRules) : null;
   let applied = understood ? applyUnderstanding(understood, state.all, state.profile, state.answers, today) : null;
   if (!understood || !applied || applied.answers.length + applied.extras.length === 0) {
-    understood = understandByRules(text, lang, can, state.answers, focus, labels);
+    understood = byRules;
     applied = applyUnderstanding(understood, state.all, state.profile, state.answers, today);
   }
 

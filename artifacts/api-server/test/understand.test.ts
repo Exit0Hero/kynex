@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, test } from "node:test";
 import { checkSheet } from "../src/questions/sheet.ts";
-import { applyUnderstanding, askable, isSafety, understandByRules } from "../src/questionnaire/understand.ts";
+import { applyUnderstanding, askable, crossCheck, isSafety, understandByRules } from "../src/questionnaire/understand.ts";
 
 /**
  * The sign-up conversation (approved 23 Dec 2026): one answer fills many things, and none of them is asked again.
@@ -174,6 +174,41 @@ describe("understanding a patient's own words", async () => {
     const r = run("hmm, let me think");
     assert.equal(r.applied.answers.length + r.applied.extras.length, 0);
     assert.match(r.u.ack, /did not catch/);
+  });
+
+  test("a denial is never saved as the thing denied (live check, 23 Dec 2026)", () => {
+    const SAID4 = "I do not smoke and I do not drink. I do not use a walking stick. I had an X-ray last month, no MRI. No surgery, and nobody has advised surgery. I have high blood pressure. I have tried painkillers and some physiotherapy.";
+    const worst = { "2.6": 9 };
+    const r = run(SAID4, worst);
+    assert.equal(r.answers["6.7"], undefined, "the rules file nothing about surgery from a denial");
+    assert.equal(r.answers["5.17"], "No", "and the walking stick is not asked again");
+    assert.equal(r.answers["5.11"], "No");
+    assert.deepEqual(r.answers["6.1"], ["X-ray"]);
+    assert.deepEqual(r.answers["6.4"], ["High BP"]);
+    assert.deepEqual(r.answers["6.5"], ["Painkillers", "Physiotherapy"]);
+    assert.equal(run("I use a walker at home", worst).answers["5.17"], "A walker");
+
+    // What the AI service proposed in the live call, checked against the rules.
+    const can = askable(all, nobody, worst, now);
+    const rules = understandByRules(SAID4, "en", can, worst);
+    const ai = {
+      found: [
+        { key: "6.7", value: ["I have had surgery"], text: "", words: "No surgery, and nobody has advised surgery" },
+        { key: "6.1", value: ["X-ray", "MRI"], text: "", words: "I had an X-ray last month, no MRI" },
+        { key: "5.11", value: "No", text: "", words: "I do not smoke" },
+        { key: "6.4", value: ["High BP"], text: "", words: "I have high blood pressure" },
+        { key: "x.helped", text: "nothing", words: "nothing has helped" },
+      ],
+      unsure: [],
+      ack: "",
+      by: "ai" as const,
+    };
+    const checked = Object.fromEntries(crossCheck(ai, rules).found.map((f) => [f.key, f.value ?? f.text]));
+    assert.equal(checked["6.7"], undefined, "\"I have had surgery\" is dropped: Kynex asks");
+    assert.deepEqual(checked["6.1"], ["X-ray"], "the denied MRI is taken out, the X-ray stays");
+    assert.equal(checked["5.11"], "No", "a choice that itself means no is kept");
+    assert.deepEqual(checked["6.4"], ["High BP"], "words with no denial are left alone");
+    assert.equal(checked["x.helped"], "nothing");
   });
 
   test("nothing outside a question's own choices is ever saved", () => {

@@ -26,6 +26,8 @@ function instructions(lang: Lang): string {
     "",
     "Return JSON only. Rules:",
     "- A choice that names a number (hours, days, weeks) is filed only if the patient gave that number: \"I sit most of the day\" is not \"over 8 hours\".",
+    "- A DENIAL IS NEVER THE THING DENIED. \"No surgery, and nobody has advised surgery\" must never be filed as \"I have had surgery\" or \"A doctor suggested surgery\". When the patient denies everything a question asks about and the question has a choice that means none (No, None, None of these, Never, Nothing yet), file that choice; if it has no such choice, leave the question out.",
+    "- A denial still answers its own question: \"I do not use a walking stick\" answers the walking-aid question with its \"No\" choice; \"I do not smoke\" answers the tobacco question with \"No\".",
     "- File ONLY what the patient clearly said. Never guess, never fill a question they did not speak about, never infer from what is likely.",
     "- One sentence can answer several questions. File every one it answers.",
     "- For a question with choices, `choices` must be copied exactly from that question's list. If nothing in the list fits what they said, leave the question out.",
