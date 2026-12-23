@@ -527,6 +527,8 @@ function CaptureLine({ e }: { e: ReportExercise }) {
         `Mode: ${e.mode}`,
         c.trackingLosses !== null ? `Out of view: ${c.trackingLosses}× (${c.lostSeconds ?? 0} s)` : null,
         c.cameraFallback ? `Camera failed: ${c.cameraFallback}` : null,
+        // Counted by tapping after a mid-exercise camera failure: in the totals, never among the measured reps.
+        c.manualReps || c.manualHolds ? `Tapped after camera failed: ${c.manualReps ?? 0} rep${c.manualReps === 1 ? "" : "s"}${c.manualHolds ? `, ${c.manualHolds} hold${c.manualHolds === 1 ? "" : "s"}` : ""}` : null,
         `Build: ${c.appBuild}`,
       ]
         .filter(Boolean)

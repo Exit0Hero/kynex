@@ -3,6 +3,7 @@ import { boxFor, getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
+import { carryPosition, mergeCarry, type CameraCarry } from "../lib/manual-carry.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { TrackingLoss } from "../lib/tracking-loss.ts";
 import { squatView } from "../lib/squat-view.ts";
@@ -82,9 +83,11 @@ interface Props {
   onTimelinePhase?: (phase: Phase) => void;
   onTimelineEvent?: (label: string) => void;
   /** Only offered when the camera can't start: count by tapping instead (with the camera's error message). */
-  onManual?: (cameraError: string | null) => void;
+  onManual?: (cameraError: string | null, carry: CameraCarry | null) => void;
   /** Manual mode after a camera failure: the error, recorded with the result (Phase 1.8). */
   cameraFallback?: string | null;
+  /** Manual mode after a mid-exercise camera failure: what the camera already counted and recorded (kept, not redone). */
+  carry?: CameraCarry | null;
   /** FIX-10: clinician-set movement range for this exercise (experimental engine; the original ignores it). */
   rangeLevel?: RangeLevel | null;
   /** The patient found this exercise hard last time: a little extra encouragement during the set. */
@@ -410,7 +413,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   // Put the finished rounds together into one result.
   const finish = useCallback(
-    async (requested: "done" | "stopped") => {
+    async (requested: "done" | "stopped", sink?: (out: RunOutput) => void) => {
       if (finished.current) return;
       finished.current = true;
       const { episodes, seconds:lostSeconds } = loss.current.snapshot();
@@ -497,7 +500,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         visibleRatio: vis.length ? vis.reduce((a, b) => a + b, 0) / vis.length : null,
         faultText: (id) => def.faults.find((f) => f.id === id)?.message[live.current.lang] ?? id,
       });
-      onFinish({
+      (sink ?? onFinish)({
         timelineOriginMs: track.current.t0 === null ? null : Math.round(performance.timeOrigin + track.current.t0),
         summary: { kind: def.kind, data: summary },
         result: {
@@ -531,6 +534,20 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       });
     },
     [def, facing, onFinish, rounds, engine, perSet, item.sets, onTimelinePhase],
+  );
+
+  // Camera failed mid-exercise and the patient chose tapping: finish the camera's part first (counted reps with their
+  // measurements, video pieces, motion track) and hand it over, so nothing already done is lost or redone.
+  const toManual = useCallback(
+    (error: string | null) => {
+      if (!onManual) return;
+      if (finished.current) return onManual(error, null);
+      const { round: r, set: s } = live.current;
+      const gs = globalSet(r, s);
+      void finish("stopped", (out) => onManual(error, { out, ...carryPosition(out, gs, perSet, def.kind === "reps" && def.laterality === "alternating") }));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onManual, finish, perSet, def],
   );
 
   // A set is done: rest, move to the next side, or finish.
@@ -1239,7 +1256,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           <div>
             <p className="font-medium">{camera.errorCode ? cameraErrorText(camera.errorCode, lang) : camera.error}</p>
             {onManual && (
-              <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
+              <button type="button" onClick={() => toManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
                 {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}
               </button>
             )}
@@ -1404,13 +1421,14 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
-function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
+function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, carry = null, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
   const totalSets = item.sets * rounds.length;
-  const [setNo, setSetNo] = useState(1);
-  const [count, setCount] = useState(0);
+  // A mid-exercise camera failure: carry on from the camera's set and count (criteria 2026-12-23 manual fallback).
+  const [setNo, setSetNo] = useState(() => Math.min(totalSets, Math.max(1, carry?.setNo ?? 1)));
+  const [count, setCount] = useState(() => (carry && carry.setNo <= totalSets ? carry.count : 0));
   const [reps, setReps] = useState(0);
   const [holds, setHolds] = useState(0);
   const [holdLeft, setHoldLeft] = useState<number | null>(null);
@@ -1431,7 +1449,8 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
     if(manualFinished.current) return;
     manualFinished.current=true;
     onTimelinePhase?.("transition");
-    onFinish({
+    const durationSeconds = Math.round((Date.now() - started.current) / 1000);
+    const manualOut: RunOutput = {
       result: {
         mode: "manual",
         status,
@@ -1446,12 +1465,13 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
         faultCounts: {},
         visibleRatio: null,
         videoOnPhone: false,
-        durationSeconds: Math.round((Date.now() - started.current) / 1000),
+        durationSeconds,
         track: null,
         capture: { engine: null, engineVersion: null, appBuild: APP_BUILD, trackingLosses: null, lostSeconds: null, cameraFallback: cameraFallback ?? null },
       },
       video: null,
-    });
+    };
+    onFinish(carry ? mergeCarry(carry, { status, repsTapped: r, holdsTapped: h, setsDone: Math.max(0, sets), durationSeconds, cameraFallback: cameraFallback ?? null, alternating: def.kind === "reps" && def.laterality === "alternating" }, manualOut) : manualOut);
   };
 
   const clipFor = (l: Line) => hasClips(l, lang);

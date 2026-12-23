@@ -169,6 +169,10 @@ export interface CaptureInfo {
   cameraFallback: string | null;
   /** Camera remediation (optional): movements the engine could not confirm (not counted, not partial). */
   uncertainAttempts?: number;
+  /** Reps counted by tapping after the camera failed mid-exercise (included in repsFull; never in the measured reps). */
+  manualReps?: number;
+  /** Holds timed by tapping after the camera failed mid-exercise (included in holdsDone; never in the measured holds). */
+  manualHolds?: number;
 }
 
 /** The result of one exercise within a session. */

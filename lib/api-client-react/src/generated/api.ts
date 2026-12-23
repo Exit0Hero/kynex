@@ -1816,6 +1816,18 @@ export interface CaptureInfo {
      * @maximum 500
      */
   uncertainAttempts?: number;
+  /**
+     * Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).
+     * @minimum 0
+     * @maximum 1000
+     */
+  manualReps?: number;
+  /**
+     * Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).
+     * @minimum 0
+     * @maximum 100
+     */
+  manualHolds?: number;
 }
 
 export interface SessionExerciseInput {

@@ -35,6 +35,7 @@ import { streakDays } from "../../lib/progress.ts";
 import { unlockSounds } from "../../lib/sounds.ts";
 import { askMotionPermission } from "../../lib/tilt.ts";
 import { checkpoint, recover, sendResult } from "../../lib/save-recovery.ts";
+import { carryHasWork, type CameraCarry } from "../../lib/manual-carry.ts";
 import { saveVideo } from "../../lib/videos.ts";
 import { speak, stopSpeaking } from "../../lib/voice.ts";
 import { JUST_FINISHED_KEY, sessionMinutes } from "../PatientHome.tsx";
@@ -74,7 +75,7 @@ const FLAG_CHIP: Record<CheckInFlag, { en: string; hi: string }> = {
 type Step =
   | { kind: "start" }
   | { kind: "red-flag" }
-  | { kind: "run"; index: number; mode: "camera" | "manual"; cameraFallback?: string | null }
+  | { kind: "run"; index: number; mode: "camera" | "manual"; cameraFallback?: string | null; carry?: CameraCarry | null }
   | { kind: "feeling"; index: number; out: RunOutput }
   | { kind: "after" };
 
@@ -405,8 +406,20 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
           }}
           onTimelinePhase={allowResearch ? (phase) => markPhase(phase,item.exercise.name.en) : undefined}
           onTimelineEvent={allowResearch ? (label) => timeline.current?.event(item.exercise.name.en,label) : undefined}
-          onManual={(cameraError) => { markPhase("setup",item.exercise.name.en); setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" }); }}
+          onManual={(cameraError, carry) => {
+            markPhase("setup",item.exercise.name.en);
+            // The camera's part is kept for the tapping run, and checkpointed so a reload during tapping still has it.
+            const kept = carry && carryHasWork(carry.out) ? carry : null;
+            if (kept) {
+              attempt.current = crypto.randomUUID();
+              const fallback = cameraError ?? "Camera could not start";
+              checkpoint(sessionId!,item.id,{id:attempt.current,out:{...kept.out,result:{...kept.out.result,capture:kept.out.result.capture ? {...kept.out.result.capture,cameraFallback:fallback} : kept.out.result.capture}},at:Date.now()});
+              timeline.current?.event(item.exercise.name.en,"Camera failed; counting continues by tapping");
+            }
+            setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start", carry: kept });
+          }}
           cameraFallback={step.cameraFallback ?? null}
+          carry={step.kind === "run" ? (step.carry ?? null) : null}
           rangeLevel={item.rangeLevel}
         />
       );

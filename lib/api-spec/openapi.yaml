@@ -2539,6 +2539,8 @@ components:
         lostSeconds: {type: [number, "null"], minimum: 0, maximum: 7200}
         cameraFallback: {type: [string, "null"], maxLength: 300, description: Camera error that made the patient switch to tapping.}
         uncertainAttempts: {type: integer, minimum: 0, maximum: 500, description: "Camera remediation (optional): movements the engine could not confirm (not counted, not partial)."}
+        manualReps: {type: integer, minimum: 0, maximum: 1000, description: "Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps)."}
+        manualHolds: {type: integer, minimum: 0, maximum: 100, description: "Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds)."}
     SavedExercise:
       type: object
       additionalProperties: false

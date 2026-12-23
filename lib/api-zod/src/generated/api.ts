@@ -1400,6 +1400,12 @@ export const getSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300;
 export const getSessionResponseExercisesItemCaptureOneUncertainAttemptsMin = 0;
 export const getSessionResponseExercisesItemCaptureOneUncertainAttemptsMax = 500;
 
+export const getSessionResponseExercisesItemCaptureOneManualRepsMin = 0;
+export const getSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
+
+export const getSessionResponseExercisesItemCaptureOneManualHoldsMin = 0;
+export const getSessionResponseExercisesItemCaptureOneManualHoldsMax = 100;
+
 
 
 export const GetSessionResponse = zod.object({
@@ -1606,7 +1612,9 @@ export const GetSessionResponse = zod.object({
   "trackingLosses": zod.int().min(getSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(getSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
   "lostSeconds": zod.number().min(getSessionResponseExercisesItemCaptureOneLostSecondsMin).max(getSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
   "cameraFallback": zod.string().max(getSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
-  "uncertainAttempts": zod.int().min(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+  "uncertainAttempts": zod.int().min(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
+  "manualReps": zod.int().min(getSessionResponseExercisesItemCaptureOneManualRepsMin).max(getSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
+  "manualHolds": zod.int().min(getSessionResponseExercisesItemCaptureOneManualHoldsMin).max(getSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
@@ -1712,6 +1720,12 @@ export const saveSessionExerciseBodyCaptureCameraFallbackMax = 300;
 
 export const saveSessionExerciseBodyCaptureUncertainAttemptsMin = 0;
 export const saveSessionExerciseBodyCaptureUncertainAttemptsMax = 500;
+
+export const saveSessionExerciseBodyCaptureManualRepsMin = 0;
+export const saveSessionExerciseBodyCaptureManualRepsMax = 1000;
+
+export const saveSessionExerciseBodyCaptureManualHoldsMin = 0;
+export const saveSessionExerciseBodyCaptureManualHoldsMax = 100;
 
 
 
@@ -1858,7 +1872,9 @@ export const SaveSessionExerciseBody = zod.object({
   "trackingLosses": zod.int().min(saveSessionExerciseBodyCaptureTrackingLossesMin).max(saveSessionExerciseBodyCaptureTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
   "lostSeconds": zod.number().min(saveSessionExerciseBodyCaptureLostSecondsMin).max(saveSessionExerciseBodyCaptureLostSecondsMax).nullable(),
   "cameraFallback": zod.string().max(saveSessionExerciseBodyCaptureCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
-  "uncertainAttempts": zod.int().min(saveSessionExerciseBodyCaptureUncertainAttemptsMin).max(saveSessionExerciseBodyCaptureUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+  "uncertainAttempts": zod.int().min(saveSessionExerciseBodyCaptureUncertainAttemptsMin).max(saveSessionExerciseBodyCaptureUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
+  "manualReps": zod.int().min(saveSessionExerciseBodyCaptureManualRepsMin).max(saveSessionExerciseBodyCaptureManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
+  "manualHolds": zod.int().min(saveSessionExerciseBodyCaptureManualHoldsMin).max(saveSessionExerciseBodyCaptureManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).optional().describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.')
 })
 
@@ -1930,6 +1946,12 @@ export const finishSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300
 
 export const finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMin = 0;
 export const finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMax = 500;
+
+export const finishSessionResponseExercisesItemCaptureOneManualRepsMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
+
+export const finishSessionResponseExercisesItemCaptureOneManualHoldsMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneManualHoldsMax = 100;
 
 
 
@@ -2137,7 +2159,9 @@ export const FinishSessionResponse = zod.object({
   "trackingLosses": zod.int().min(finishSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(finishSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
   "lostSeconds": zod.number().min(finishSessionResponseExercisesItemCaptureOneLostSecondsMin).max(finishSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
   "cameraFallback": zod.string().max(finishSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
-  "uncertainAttempts": zod.int().min(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+  "uncertainAttempts": zod.int().min(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
+  "manualReps": zod.int().min(finishSessionResponseExercisesItemCaptureOneManualRepsMin).max(finishSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
+  "manualHolds": zod.int().min(finishSessionResponseExercisesItemCaptureOneManualHoldsMin).max(finishSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
@@ -2208,6 +2232,12 @@ export const reviewSessionResponseExercisesItemCaptureOneCameraFallbackMax = 300
 
 export const reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMin = 0;
 export const reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMax = 500;
+
+export const reviewSessionResponseExercisesItemCaptureOneManualRepsMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
+
+export const reviewSessionResponseExercisesItemCaptureOneManualHoldsMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneManualHoldsMax = 100;
 
 
 
@@ -2415,7 +2445,9 @@ export const ReviewSessionResponse = zod.object({
   "trackingLosses": zod.int().min(reviewSessionResponseExercisesItemCaptureOneTrackingLossesMin).max(reviewSessionResponseExercisesItemCaptureOneTrackingLossesMax).nullable().describe('Times the person was out of view for more than 1.5 s.'),
   "lostSeconds": zod.number().min(reviewSessionResponseExercisesItemCaptureOneLostSecondsMin).max(reviewSessionResponseExercisesItemCaptureOneLostSecondsMax).nullable(),
   "cameraFallback": zod.string().max(reviewSessionResponseExercisesItemCaptureOneCameraFallbackMax).nullable().describe('Camera error that made the patient switch to tapping.'),
-  "uncertainAttempts": zod.int().min(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).')
+  "uncertainAttempts": zod.int().min(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
+  "manualReps": zod.int().min(reviewSessionResponseExercisesItemCaptureOneManualRepsMin).max(reviewSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
+  "manualHolds": zod.int().min(reviewSessionResponseExercisesItemCaptureOneManualHoldsMin).max(reviewSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
 })),
   "totals": zod.object({
