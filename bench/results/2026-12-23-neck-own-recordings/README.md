@@ -75,3 +75,10 @@ What this adds:
 The decision stands: the option stays off. It still gave false counts on the Drive clips (head circles, lying, holds:
 rules 2 and 3 in `../2026-12-23-neck-head-framing/`). Glancing around counts the same with or without it (clip 8).
 Making it the default needs those false counts fixed first, then a check on more people.
+
+**Owner's count for clip 10: 6 turns.** That disagrees with the clip itself. The measured turn angle shows exactly four
+movements away from centre: left 3.7-10.5 s, right 13.6-19.5 s, left 21.3-27.3 s, right 29.3-35.7 s. Between them the
+angle stays within 6° of centre (still), and from 36 s to the end (getting up at about 38-40 s) it stays still. The
+frame strips also showed four. So the app most likely did not miss two turns. The owner may remember the intended
+count, or count each "out and back" differently. Until a frame-by-frame annotation is done with the annotation tool,
+this clip is recorded as **disputed (owner 6, video 4)**. It is not used as a miss.
