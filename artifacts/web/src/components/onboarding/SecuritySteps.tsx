@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useLocation } from "wouter";
 import { useLang } from "../../lib/lang.ts";
 import { biometricOn, canUseBiometrics, checkPin, clearPin, enableBiometric, hasPin, isPin, isUnlocked, markPinDecided, markUnlocked, pinDecided, setPin, unlockWithBiometric } from "../../lib/pin.ts";
 
@@ -6,10 +7,12 @@ import { biometricOn, canUseBiometrics, checkPin, clearPin, enableBiometric, has
 export function SecuritySteps({ children }: { children: ReactNode }) {
   const [, force] = useState(0);
   const again = () => force((n) => n + 1);
+  const [path] = useLocation();
 
   if (!pinDecided()) return <PinOffer onDone={again} />;
   if (hasPin() && !isUnlocked()) return <PinLock onDone={again} />;
-  if (!tourDone())
+  // The tour of Home waits while the movement test at the end of sign-up is on the camera.
+  if (!tourDone() && !path.startsWith("/movement-tests"))
     return (
       <>
         {children}

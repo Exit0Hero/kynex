@@ -38,6 +38,18 @@ Only a SHA-256 of the code is kept. One use, 7 days; a new code for the same pat
 Columns: `id`, `clinic_id`, `patient_id` (users, cascade), `code_hash` (unique), `expires_at`, `used_at`, `created_by` (users), `created_at`.
 `users.contact_email` holds the patient's optional email for invites (not a sign-in).
 
+### signup_said (sign-up conversation, 23 Dec 2026)
+
+What the patient told Kynex in their own words while signing up. One row per thing known, unique on (`user_id`, `key`):
+`id`, `clinic_id`, `user_id` (users, cascade), `key`, `kind`, `text`, `words`, `about`, `created_at`, `updated_at`.
+- `kind = said`: goes with a question (`key` is the question id, such as `2.3`). The answer itself stays in
+  `questionnaire_answers`; this row keeps how it reads in the patient's words (`text`, "6 years") and the words it came
+  from (`words`). It is removed when the patient picks that answer by touch.
+- `kind = extra`: something worth keeping that no question asks (`key` is one of `x.exercise`, `x.helped`, `x.test`,
+  `x.side`, `x.eases`).
+- `kind = unsure`: a word Kynex could not place, waiting for the patient's yes or no (`about` is the key a yes confirms).
+Wiped with the rest of the journey when a test patient starts again.
+
 ### family_links and family_cheers (Kin, 17 Dec 2026)
 
 Every patient has four fixed places in Kin: spouse (husband or wife), son, daughter, friend, with fixed first names (Rajesh, Sunita, Arjun, Ananya, Meera).
@@ -214,6 +226,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0009 | 3 Dec 2026 | Clinic invites | `0009_m3a_invite_codes.sql` | Creates `invite_codes` (8-digit clinic codes, hash only, one use, 7 days) and adds `users.contact_email`. Safe to re-run |
 | 0010 | 6 Dec 2026 | Camera Phase 1.8 | `0010_session_exercise_capture.sql` | Adds `session_exercises.capture` (nullable jsonb; old rows stay null). Safe to re-run (`ADD COLUMN IF NOT EXISTS`) |
 | 0011 | 17 Dec 2026 | Kin (family pages) | `0011_m6a_family.sql` | Creates `family_links` and `family_cheers`. The user role `family` needs no migration (text column). Safe to re-run |
+| 0012 | 23 Dec 2026 | Sign-up conversation | `0012_m7a_signup_said.sql` | Creates `signup_said`. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

@@ -12,6 +12,7 @@ const {
   questionnaireAnswers,
   safetyFlags,
   sessions,
+  signupSaid,
   symptomReports,
   users,
   waitlist,
@@ -35,7 +36,7 @@ export async function resetPatientJourney(patientId: string): Promise<void> {
   for (const table of [prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
     await db.delete(table).where(eq(table.patientId, patientId));
   }
-  for (const table of [questionnaireAnswers, safetyFlags, consents]) {
+  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, consents]) {
     await db.delete(table).where(eq(table.userId, patientId));
   }
   await db

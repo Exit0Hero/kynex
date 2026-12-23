@@ -8,95 +8,115 @@ import {
   type Me,
   type Question,
 } from "@kynex/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { useAssistant } from "../../components/next/Assistant.tsx";
 import { Flow, FlowFoot, RoundBack } from "../../components/next/Flow.tsx";
-import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
-import { Ruler, type RulerKind } from "../../components/next/Ruler.tsx";
-import { QuestionInput } from "../../components/questionnaire/QuestionInput.tsx";
+import { Conversation } from "../../components/signup/Conversation.tsx";
+import { FirstPicture, HowUsed, ProfileView, SafetyCheck, Understood } from "../../components/signup/Pages.tsx";
+import { CvBar, useCalm } from "../../components/signup/parts.tsx";
 import { SignOutButton } from "../../components/Shell.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { failed, ok } from "../../lib/api.ts";
-import { ageFromBirth, goalLabel } from "../../lib/goals.ts";
-import { chapterText, optionText, questionText } from "../../lib/questions-hi.ts";
+import { ageFromBirth } from "../../lib/goals.ts";
 import { useLang } from "../../lib/lang.ts";
 import { replayIntro } from "../../lib/prefs.ts";
+import { fetchProfile, NO_PROFILE, PROFILE_KEY } from "../../lib/signup/api.ts";
+import { finished, nextIn, partsFor, type MomentId, type Part } from "../../lib/signup/moments.ts";
+import { setTestsState } from "../../lib/signup/tests.ts";
 import { clearVideos } from "../../lib/videos.ts";
 import { askBrowser, savePermission } from "../../lib/permissions.ts";
 
 /** Answers that stop the questionnaire (call 112, or an urgent call from the physio) are checked once before saving. */
 const STOPPING = /^Yes: (stop|show call 112)/;
-/** Answer types where one tap is the whole answer, so the next question follows by itself. */
-const ONE_TAP = ["Single choice", "Time of day", "Single choice (5-point)", "Yes / No toggle", "Single choice (cards)"];
 
 type Info = "way" | "stats" | "tried";
-/** "body" is the one screen that holds the age, height and weight scales together. */
-type Page = { kind: "q"; question: Question } | { kind: "body"; questions: Question[] } | { kind: "info"; info: Info };
-
-const SCALES: Record<string, RulerKind> = { "Number: age": "age", "Number: height": "height", "Number: weight": "weight" };
-/** Where each scale starts before the patient moves it, and its range if the sheet gives none. */
-const START: Record<RulerKind, { at: number; min: number; max: number }> = {
-  age: { at: 40, min: 5, max: 100 },
-  height: { at: 162, min: 120, max: 220 },
-  weight: { at: 65, min: 30, max: 200 },
-};
-const holds = (p: Page, id: string) => (p.kind === "q" ? p.question.questionId === id : p.kind === "body" && p.questions.some((x) => x.questionId === id));
-type Stage = "questions" | "summary" | "reminders" | "preparing" | "ready";
+/** The conversation, step by step: its six parts, with the short pages in between. */
+type Step = { kind: "part"; id: MomentId } | { kind: "info"; info: Info };
+type Stage = "talk" | "summary" | "profile" | "use" | "reminders" | "preparing" | "picture";
 
 /**
- * The questions after sign-up, as approved on 11 Dec 2026 (next look): one question at a time with a progress
- * bar, short pages in between, a summary of what the physio will see, a look at the daily reminder, and
- * "Preparing your Kynex". The questions themselves are the published ones (Admin > Questions).
+ * Sign-up as a conversation (approved 23 Dec 2026, version 2 drawings). Six parts: what is troubling you, your day,
+ * the safety check, your health, about you, your goal. In each, Kynex asks one open question; whatever the patient
+ * says or types in one go is understood and put where it belongs, in that part and the others, and is never asked
+ * again. Every blank can also be filled by touch on the same screen. Then "Here's what I understood", the daily
+ * reminder, "Preparing your Kynex" and "Here is your first picture".
+ *
+ * The questions themselves are still the published ones (Admin > Questions). The round Kynex button is on the
+ * conversation screens, bottom right, as in the approved drawings.
  */
 export function QuestionnairePage({ me }: { me: Me }) {
+  useCalm();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const [lang] = useLang();
   const en = lang === "en";
   const q = useGetQuestionnaire({ query: { queryKey: getGetQuestionnaireQueryKey() } });
+  const known = useQuery({ queryKey: PROFILE_KEY, queryFn: fetchProfile });
   const answer = useAnswerQuestion();
   const finish = useFinishQuestionnaire();
-  const ai = useAssistant();
-  const [stage, setStage] = useState<Stage>("questions");
-  const [index, setIndex] = useState<number | null>(null);
+  const [stage, setStage] = useState<Stage>("talk");
+  /**
+   * Where the conversation is, by the step's own name ("part:health", "info:tried"), not its number: an answer can add
+   * or remove a step (the walking-aid question, "You have already tried"), and the screen must not jump when it does.
+   */
+  const [where, setWhere] = useState<string | null>(null);
+  const lastAt = useRef(0);
+  /** A part opened to change one thing goes back to where it was opened from. */
+  const [returnTo, setReturnTo] = useState<Stage | null>(null);
+  /** Where "What Kynex knows so far" was opened from. */
+  const [profileFrom, setProfileFrom] = useState<Stage>("talk");
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState<{ question: Question; value: unknown }>();
-  const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const state = ok(q);
+  const profile = known.data ?? NO_PROFILE;
   const firstName = me.displayName.split(/\s+/)[0] ?? "";
-  /** The question in the patient's language, with their first name put in. */
-  const ask = (q: Question) => questionText(q, lang).replace("{first_name}", firstName);
   const answers = (state?.answers ?? {}) as Record<string, unknown>;
-  const questions = [...(state?.questions ?? [])].sort((a, b) => a.screen - b.screen);
-  const pages = buildPages(questions, answers);
+  // Only the parts this patient has questions in are shown.
+  const parts = partsFor(state?.questions ?? [], answers, lang).filter((p) => p.questions.length > 0);
+  const steps = stepsFor(parts, answers);
+  const age = ageFromBirth(me.dateOfBirth) ?? (typeof answers["1.3"] === "number" ? answers["1.3"] : undefined);
 
-  // Come back where you left off: the first question without an answer.
+  /** The first part with something that must still be asked (a question that may be left out does not count). */
+  const unfinished = () =>
+    steps.findIndex((s) => {
+      if (s.kind !== "part") return false;
+      const p = parts.find((x) => x.moment.id === s.id)!;
+      return !finished(p, answers) || (s.id === "trouble" && nextIn(p, answers, profile) === "x.side");
+    });
+
+  // Come back where you left off, once both the answers and what Kynex was told have arrived.
   useEffect(() => {
-    if (index !== null || !state) return;
-    const first = pages.findIndex((p) =>
-      p.kind === "q" ? answers[p.question.questionId] === undefined : p.kind === "body" && p.questions.some((x) => answers[x.questionId] === undefined),
-    );
-    setIndex(first === -1 ? 0 : first);
-    if (first === -1 && questions.length) setStage("summary");
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => clearTimeout(advance.current), []);
+    if (where !== null || !state || known.isLoading) return;
+    if (state.done) {
+      setWhere(keyOf(steps[0]));
+      setStage("profile");
+      return;
+    }
+    setTestsState("none");
+    const first = unfinished();
+    setWhere(keyOf(steps[first === -1 ? 0 : first]));
+    if (first === -1 && parts.length) setStage("summary");
+  }, [state, known.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!state) return failed(q) ? <p className="p-6 text-bad">{failed(q)}</p> : <Loading />;
   if (state.stop) return <StopScreen kind={state.stop.kind} me={me} />;
 
   const go = (to: number) => {
-    clearTimeout(advance.current);
     setMessage(undefined);
     window.scrollTo({ top: 0 });
-    if (to >= pages.length) return setStage("summary");
-    setStage("questions");
-    setIndex(Math.max(0, to));
+    if (to >= steps.length) return setStage("summary");
+    setStage("talk");
+    setWhere(keyOf(steps[Math.max(0, to)]));
+  };
+  const show = (to: Stage) => {
+    setMessage(undefined);
+    window.scrollTo({ top: 0 });
+    setStage(to);
   };
 
   async function save(question: Question, value: unknown): Promise<boolean> {
@@ -106,22 +126,8 @@ export function QuestionnairePage({ me }: { me: Me }) {
       const res = await answer.mutateAsync({ questionId: question.questionId, data: { value } });
       if (res.status === 200) {
         queryClient.setQueryData(getGetQuestionnaireQueryKey(), res);
-        if (ONE_TAP.includes(question.answerType)) {
-          clearTimeout(advance.current);
-          advance.current = setTimeout(() => {
-            setIndex((i) => {
-              const next = (i ?? 0) + 1;
-              // The answer just given can add or remove later questions, so the pages are worked out afresh.
-              const fresh = res.data as { questions: Question[]; answers: Record<string, unknown> };
-              const total = buildPages([...fresh.questions].sort((a, b) => a.screen - b.screen), fresh.answers).length;
-              if (next >= total) {
-                setStage("summary");
-                return i;
-              }
-              return next;
-            });
-          }, 420);
-        }
+        // A choice picked by touch replaces the words an earlier spoken answer came from.
+        if (profile.said[question.questionId]) void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
         return true;
       }
       setMessage(res.data.error);
@@ -131,12 +137,6 @@ export function QuestionnairePage({ me }: { me: Me }) {
       setSaving(false);
     }
     return false;
-  }
-
-  /** The scales are saved together on "Next": what is shown is what is kept, moved or not. */
-  async function saveBody(values: [Question, number][]) {
-    for (const [question, value] of values) if (!(await save(question, value))) return;
-    go(at + 1);
   }
 
   /** A "Yes" that would stop Kynex gets one check first, so a wrong tap can be put right. */
@@ -160,27 +160,36 @@ export function QuestionnairePage({ me }: { me: Me }) {
     setStage("summary");
   }
 
-  if (stage === "preparing") return <Preparing en={en} done={!!state.done} onReady={() => setStage("ready")} />;
-  if (stage === "ready" || state.done) {
-    const leave = (to: string) => {
-      void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-      navigate(to);
-    };
-    return (
-      <Ready
-        en={en}
-        name={firstName}
-        onGo={() => leave("/")}
-      />
-    );
-  }
+  const leave = (to: string) => {
+    void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+    navigate(to);
+  };
+  // If the step the patient was on has gone (its question no longer applies), they stay at the same place in the order.
+  const here = steps.findIndex((s) => keyOf(s) === where);
+  const at = here >= 0 ? here : Math.min(lastAt.current, Math.max(0, steps.length - 1));
+  lastAt.current = at;
+  const step = steps[at];
+  /** Where the conversation was, to come back to from the profile. */
+  const back = (to: Stage | null) => {
+    setReturnTo(null);
+    show(to ?? (state.done ? "profile" : "talk"));
+  };
+  const openPart = (id: MomentId, from: Stage) => {
+    const to = steps.findIndex((s) => s.kind === "part" && s.id === id);
+    if (to < 0) return;
+    setReturnTo(from);
+    go(to);
+  };
+
+  if (stage === "preparing") return <Preparing en={en} done={!!state.done} onReady={() => setStage("picture")} />;
+  if (stage === "picture") return <FirstPicture lang={lang} name={firstName} state={state} profile={profile} onTests={() => leave("/movement-tests")} onLater={() => leave("/")} />;
 
   if (stage === "reminders") {
     return (
       <Reminders
         en={en}
         name={firstName}
-        onBack={() => setStage("summary")}
+        onBack={() => show("summary")}
         onChoose={async (on) => {
           savePermission("notifications", on ? await askBrowser("notifications") : "off");
           void prepare();
@@ -189,267 +198,137 @@ export function QuestionnairePage({ me }: { me: Me }) {
     );
   }
 
-  if (stage === "summary") {
-    const chapters = [...new Map(questions.map((x) => [x.chapterNo, x.chapter])).entries()].sort((a, b) => a[0] - b[0]);
+  if (stage === "use") return <HowUsed lang={lang} state={state} profile={profile} onBack={() => show("profile")} />;
+
+  if (stage === "profile") {
     return (
-      <Flow>
-        <div className="flex min-h-[46px] items-center gap-2.5">
-          <RoundBack label={en ? "Back" : "पीछे"} onClick={() => go(pages.length - 1)} />
-          <div className="nx-segs">
-            {chapters.map(([no]) => (
-              <i key={no}>
-                <b style={{ width: "100%" }} />
-              </i>
-            ))}
-          </div>
-        </div>
-        <h1 className="nx-h2 mt-4">{en ? `Thank you, ${firstName}. This is what your physio will see.` : `धन्यवाद, ${firstName}। आपके फ़िज़ियो यह देखेंगे।`}</h1>
-        <p className="nx-sub mt-1.5">{en ? "Tap any line to change it." : "बदलने के लिए किसी भी लाइन पर टैप करें।"}</p>
-        {chapters.map(([no, title]) => (
-          <div key={no}>
-            <p className="nx-lbl">{chapterText(title, lang)}</p>
-            <div className="nx-g px-4 py-1">
-              {questions
-                .filter((x) => x.chapterNo === no)
-                .map((x) => (
-                  <button key={x.questionId} type="button" className="flex w-full items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 text-left first:border-t-0" onClick={() => go(pages.findIndex((p) => holds(p, x.questionId)))}>
-                    <span className="min-w-0 flex-1 text-[14.5px]">{ask(x)}</span>
-                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en, SCALES[x.answerType], x)}</span>
-                  </button>
-                ))}
-            </div>
-          </div>
-        ))}
-        {message && (
-          <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
-            {message}
-          </p>
-        )}
-        <FlowFoot>
-          <button type="button" className="nx-pb" onClick={() => setStage("reminders")}>
-            {en ? "Send to my physio" : "मेरे फ़िज़ियो को भेजें"}
-          </button>
-        </FlowFoot>
-      </Flow>
+      <>
+        <ProfileView
+          lang={lang}
+          state={state}
+          profile={profile}
+          parts={parts}
+          age={age}
+          saving={saving}
+          message={message}
+          finishedAll={!!state.done}
+          onBack={() => (state.done ? navigate("/account") : show(profileFrom))}
+          onUse={() => show("use")}
+          onSafety={() => openPart("safety", "profile")}
+          onTests={() => leave("/movement-tests")}
+          save={save}
+        />
+      </>
     );
   }
 
-  const at = Math.min(index ?? 0, pages.length - 1);
-  const page = pages[at];
-  const chapterNos = [...new Set(questions.map((x) => x.chapterNo))].sort((a, b) => a - b);
-  const bar: ReactNode = (
-    <div className="flex min-h-[46px] items-center gap-2.5">
-      <RoundBack label={en ? "Back" : "पीछे"} onClick={() => (at === 0 ? navigate("/") : go(at - 1))} />
-      <div className="nx-segs" role="progressbar" aria-valuemin={0} aria-valuemax={state.progress.total} aria-valuenow={state.progress.answered}>
-        {chapterNos.map((no) => {
-          const mine = questions.filter((x) => x.chapterNo === no);
-          return (
-            <i key={no}>
-              <b style={{ width: `${(mine.filter((x) => answers[x.questionId] !== undefined).length / Math.max(1, mine.length)) * 100}%` }} />
-            </i>
-          );
-        })}
-      </div>
-      <span className="whitespace-nowrap text-[12.5px] text-ink-soft">
-        {state.progress.answered} {en ? "of" : "/"} {state.progress.total}
-      </span>
-    </div>
+  if (stage === "summary") {
+    return (
+      <>
+        <Understood
+          lang={lang}
+          state={state}
+          profile={profile}
+          parts={parts}
+          message={message}
+          onBack={() => go(steps.length - 1)}
+          onPart={(i) => openPart(parts[i]!.moment.id, "summary")}
+          onYes={() => {
+            // Changing an answer can bring a new question with it (the walking aid, for worst pain of 7 or more).
+            const open = unfinished();
+            const s = open >= 0 ? steps[open] : undefined;
+            if (s?.kind === "part") {
+              openPart(s.id, "summary");
+              setMessage(en ? "One more thing to ask before we go on." : "आगे बढ़ने से पहले एक बात और पूछनी है।");
+            } else show("reminders");
+          }}
+          onChange={() => (setProfileFrom("summary"), show("profile"))}
+        />
+      </>
+    );
+  }
+
+  if (!step) return <Loading />;
+  // A part opened to change one thing goes straight back; otherwise the conversation carries on.
+  const onNext = () => (returnTo ? back(returnTo) : state.done ? show("profile") : go(at + 1));
+  const onBack = () => (returnTo ? back(returnTo) : state.done ? show("profile") : at === 0 ? navigate("/") : go(at - 1));
+  const shown = parts;
+  const partIndex = (id: MomentId) => shown.findIndex((p) => p.moment.id === id);
+  const confirm = confirming && (
+    <ConfirmStop
+      prompt={confirming.question.prompt}
+      en={en}
+      onYes={() => {
+        const c = confirming;
+        setConfirming(undefined);
+        void save(c.question, c.value);
+      }}
+      onNo={() => setConfirming(undefined)}
+    />
   );
 
-  if (page?.kind === "info") {
+  if (step.kind === "info") {
+    // The bar stays on the part just finished.
+    const before = [...steps.slice(0, at)].reverse().find((s) => s.kind === "part") as { id: MomentId } | undefined;
     return (
       <Flow>
-        {bar}
-        <InfoPage info={page.info} en={en} name={firstName} />
+        <CvBar parts={shown} index={Math.max(0, before ? partIndex(before.id) : 0)} en={en} onBack={onBack} />
+        <InfoPage info={step.info} en={en} name={firstName} />
         <FlowFoot>
-          <button type="button" className="nx-pb" onClick={() => go(at + 1)}>
+          <button type="button" className="nx-pb" onClick={onNext}>
             {en ? "Continue" : "आगे बढ़ें"}
           </button>
         </FlowFoot>
       </Flow>
     );
   }
-  if (!page) return <Loading />;
 
-  if (page.kind === "body") {
+  if (step.id === "safety") {
     return (
-      <BodyPage
-        key={page.questions.map((x) => x.questionId).join()}
-        bar={bar}
-        questions={page.questions}
-        answers={answers}
-        age={ageFromBirth(me.dateOfBirth)}
-        en={en}
-        saving={saving}
-        message={message}
-        onNext={(values) => void saveBody(values)}
-      />
+      <>
+        <SafetyCheck key="safety" lang={lang} state={state} parts={shown} index={partIndex("safety")} saving={saving} message={message} onBack={onBack} onNext={onNext} save={save} answerFor={answerFor} />
+        {confirm}
+      </>
     );
   }
 
-  const question = page.question;
-  const value = answers[question.questionId];
-  const answered = value !== undefined && !(Array.isArray(value) && value.length === 0);
   return (
-    <Flow>
-      {bar}
-      <p className="nx-topic">{chapterText(question.chapter, lang)}</p>
-      <div className="flex items-start gap-2.5" aria-busy={saving}>
-        <VoiceMark className="mt-1 size-[30px] shrink-0" />
-        <h1 className="nx-q">
-          {ask(question)}
-          {question.required ? null : <span className="ml-2 text-xs text-ink-faint">{en ? "Optional" : "वैकल्पिक"}</span>}
-        </h1>
-      </div>
-      <div className="mt-[22px]">
-        <QuestionInput key={question.questionId} question={question} value={value} onSave={(v) => answerFor(question, v)} lang={lang} age={ageFromBirth(me.dateOfBirth) ?? (typeof answers["1.3"] === "number" ? answers["1.3"] : undefined)} />
-      </div>
-      {ai.available && (
-        <p className="mt-4 flex items-center gap-2 text-[13px] text-ink-soft">
-          <span className="text-[#f48020]">
-            <NIco name="wave" />
-          </span>
-          {ai.state === "off" ? (en ? "Or tap the button below and say it." : "या नीचे का बटन दबाकर बोलिए।") : en ? "Or just say it. Kynex is listening." : "या बस बोलिए। Kynex सुन रहा है।"}
-        </p>
-      )}
-      {at === 0 && (
-        <p className="mt-2 text-[13px] text-ink-soft">{en ? "You can also activate Kynex by just saying \u201cHey Kynex.\u201d" : "आप सिर्फ़ \u201cHey Kynex\u201d बोलकर भी Kynex को चालू कर सकते हैं।"}</p>
-      )}
-      {message && (
-        <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
-          {message}
-        </p>
-      )}
-      {confirming && (
-        <ConfirmStop
-          prompt={ask(confirming.question)}
-          en={en}
-          onYes={() => {
-            const c = confirming;
-            setConfirming(undefined);
-            void save(c.question, c.value);
-          }}
-          onNo={() => setConfirming(undefined)}
-        />
-      )}
-      <FlowFoot clear>
-        {(!ONE_TAP.includes(question.answerType) || answered) && (
-          <button type="button" className="nx-pb" disabled={saving || (question.required && !answered)} onClick={() => go(at + 1)}>
-            {en ? "Next" : "आगे"}
-          </button>
-        )}
-        <Link href="/" className="nx-txtb">
-          {en ? "Save and finish later" : "सेव करें, बाद में पूरा करें"}
-        </Link>
-      </FlowFoot>
-      <KynexAI lang={lang} />
-    </Flow>
+    <>
+      <Conversation
+        key={step.id}
+        lang={lang}
+        state={state}
+        profile={profile}
+        parts={shown}
+        index={partIndex(step.id)}
+        age={age}
+        saving={saving}
+        message={message}
+        first={at === 0}
+        onBack={onBack}
+        onNext={onNext}
+        onProfile={() => (setProfileFrom("talk"), show("profile"))}
+        save={save}
+      />
+      {confirm}
+    </>
   );
 }
 
-/** The questions in order, with the short pages in between. */
-function buildPages(questions: Question[], answers: Record<string, unknown>): Page[] {
-  const pages: Page[] = [];
-  for (const question of questions) {
-    const last = pages.at(-1);
-    if (!SCALES[question.answerType]) pages.push({ kind: "q", question });
-    else if (last?.kind === "body") last.questions.push(question);
-    else pages.push({ kind: "body", questions: [question] });
-  }
-  // "The QI Spine way" follows "About you" (gender, then age, height and weight), as drawn.
-  const body = pages.findIndex((p) => p.kind === "body");
-  if (pages.length >= 3) pages.splice(body >= 0 ? body + 1 : Math.ceil(pages.length / 3), 0, { kind: "info", info: "way" });
-  if (pages.length >= 7) pages.splice(Math.ceil((pages.length * 2) / 3) + 1, 0, { kind: "info", info: "stats" });
-  // "You have already tried": for someone who has tried anything for this before (6.5, "What have you already tried?").
+const keyOf = (s: Step | undefined): string | null => (!s ? null : s.kind === "part" ? `part:${s.id}` : `info:${s.info}`);
+
+/** The six parts in order, with the short pages in between ("The QI Spine way", "You have already tried", "You are not alone"). */
+function stepsFor(parts: Part[], answers: Record<string, unknown>): Step[] {
+  const steps: Step[] = [];
   const tried = answers["6.5"];
-  if (Array.isArray(tried) && tried.some((t) => t !== "Nothing yet")) {
-    const at = pages.findIndex((p) => holds(p, "6.5"));
-    if (at >= 0) pages.splice(at + 1, 0, { kind: "info", info: "tried" });
+  for (const p of parts) {
+    steps.push({ kind: "part", id: p.moment.id });
+    if (p.moment.id === "day") steps.push({ kind: "info", info: "way" });
+    // "You have already tried": for someone who has tried anything for this before (6.5, "What have you already tried?").
+    if (p.moment.id === "health" && Array.isArray(tried) && tried.some((t) => t !== "Nothing yet")) steps.push({ kind: "info", info: "tried" });
+    if (p.moment.id === "about") steps.push({ kind: "info", info: "stats" });
   }
-  return pages;
-}
-
-function show(value: unknown, en: boolean, scale?: RulerKind, question?: Question): string {
-  const word = (v: string) => (question ? optionText(question, v, en ? "en" : "hi") : v);
-  if (value === undefined || value === null || value === "") return en ? "Not answered" : "जवाब नहीं";
-  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" && v ? (v as { text?: string }).text : word(String(v)))).join(", ");
-  if (typeof value === "object") {
-    const o = value as { choice?: string; text?: string; steps?: number };
-    return o.text || (o.choice ? goalLabel(o.choice, en ? "en" : "hi") : "") || (o.steps !== undefined ? String(o.steps) : "");
-  }
-  if (scale) return `${value} ${scale === "age" ? (en ? "years" : "साल") : scale === "height" ? "cm" : "kg"}`;
-  return word(String(value));
-}
-
-/** "Your age, height and weight": touch only, so Kynex is not on this screen (D-083). */
-function BodyPage({
-  bar,
-  questions,
-  answers,
-  age,
-  en,
-  saving,
-  message,
-  onNext,
-}: {
-  bar: ReactNode;
-  questions: Question[];
-  answers: Record<string, unknown>;
-  age?: number;
-  en: boolean;
-  saving: boolean;
-  message?: string;
-  onNext: (values: [Question, number][]) => void;
-}) {
-  const [values, setValues] = useState<Record<string, number>>(() =>
-    Object.fromEntries(
-      questions.map((q) => {
-        const kind = SCALES[q.answerType]!;
-        const saved = answers[q.questionId];
-        return [q.questionId, typeof saved === "number" ? saved : kind === "age" && age !== undefined ? age : START[kind].at];
-      }),
-    ),
-  );
-  const words: Record<RulerKind, string> = en ? { age: "Age", height: "Height", weight: "Weight" } : { age: "उम्र", height: "कद", weight: "वज़न" };
-  const hasAge = questions.some((q) => SCALES[q.answerType] === "age");
-  return (
-    <Flow>
-      {bar}
-      <p className="nx-topic">{questions[0]!.chapter}</p>
-      <div className="flex items-start gap-2.5" aria-busy={saving}>
-        <VoiceMark className="mt-1 size-[30px] shrink-0" />
-        <h1 className="nx-q">{hasAge ? (en ? "Your age, height and weight" : "आपकी उम्र, कद और वज़न") : en ? "Your height and weight" : "आपका कद और वज़न"}</h1>
-      </div>
-      <div className="mt-4 flex flex-col gap-2.5">
-        {questions.map((q) => {
-          const kind = SCALES[q.answerType]!;
-          return (
-            <Ruler
-              key={q.questionId}
-              kind={kind}
-              caption={words[kind]}
-              min={q.minValue ?? START[kind].min}
-              max={q.maxValue ?? START[kind].max}
-              value={values[q.questionId]!}
-              onChange={(v) => setValues((all) => ({ ...all, [q.questionId]: v }))}
-              label={q.prompt}
-            />
-          );
-        })}
-      </div>
-      <p className="mt-2.5 text-[13px] text-ink-soft">{en ? "This helps your physio set the right plan for your body." : "इससे आपके फ़िज़ियो आपके शरीर के लिए सही योजना बनाते हैं।"}</p>
-      {message && (
-        <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
-          {message}
-        </p>
-      )}
-      <FlowFoot>
-        <button type="button" className="nx-pb" disabled={saving} onClick={() => onNext(questions.map((q) => [q, values[q.questionId]!]))}>
-          {en ? "Next" : "आगे"}
-        </button>
-      </FlowFoot>
-    </Flow>
-  );
+  return steps;
 }
 
 function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string }) {
@@ -583,50 +462,6 @@ function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady:
           ))}
         </div>
       </div>
-    </Flow>
-  );
-}
-
-function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void }) {
-  const rows = [
-    { icon: "user", t: en ? "Your own physio" : "आपके अपने फ़िज़ियो", d: en ? "Sets your plan and changes it as you improve" : "योजना बनाते और सुधार के साथ बदलते हैं" },
-    { icon: "cam", t: en ? "Camera-guided sessions" : "कैमरे के साथ सेशन", d: en ? "Counts and corrects, on your phone" : "आपके फ़ोन पर गिनती और सुधार" },
-    { icon: "wave", t: "Kynex", d: en ? "Talk to it. It runs the app for you" : "बोलिए, वह ऐप चलाता है" },
-    { icon: "users", t: en ? "Family with you" : "परिवार साथ", d: en ? "They see only what you allow" : "वे वही देखते हैं जो आप चाहें" },
-  ] as const;
-  return (
-    <Flow>
-      <div className="flex flex-1 flex-col items-center pt-2.5 text-center">
-        <span className="nx-ring mt-2 size-[112px]">
-          <svg viewBox="0 0 40 40">
-            <circle cx="20" cy="20" r="15.9" pathLength={100} />
-            <circle className="p" cx="20" cy="20" r="15.9" pathLength={100} />
-          </svg>
-          <b>
-            <NIco name="check" />
-          </b>
-        </span>
-        <h1 className="nx-h2 mt-[18px]">{en ? `Thank you for trusting us, ${name}` : `हम पर भरोसा करने के लिए धन्यवाद, ${name}`}</h1>
-        <p className="nx-sub mt-1.5 max-w-[320px]">{en ? "Your answers are with your physio. Your plan appears on your home page as soon as they set it." : "आपके जवाब आपके फ़िज़ियो के पास हैं। योजना बनते ही आपके होम पेज पर दिखेगी।"}</p>
-        <div className="nx-g mt-4 w-full px-4 py-1 text-left">
-          {rows.map((r) => (
-            <div key={r.t} className="flex items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 first:border-t-0">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[rgba(31,51,80,.06)]">
-                <NIco name={r.icon} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15.5px]">{r.t}</span>
-                <small className="block text-[13px] text-ink-soft">{r.d}</small>
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <FlowFoot>
-        <button type="button" className="nx-pb" onClick={onGo}>
-          {en ? "Go to my home" : "मेरे होम पर जाएँ"}
-        </button>
-      </FlowFoot>
     </Flow>
   );
 }

@@ -17,10 +17,10 @@ describe("about you", async () => {
     );
   });
 
-  test("the sheet asks the questions in the project head's order (17 Dec 2026)", () => {
+  test("the sheet asks the questions in the project head's order (17 Dec 2026; how it started and where the pain goes came back with the conversation, 23 Dec)", () => {
     assert.deepEqual(
       active.map((q) => q.questionId),
-      ["1.2", "1.3", "5.1", "5.2", "2.1", "2.3", "2.5", "2.6", "2.8", "2.9", "2.11", "5.15", "5.21", "5.20", "4.12", "4.7", "5.10", "5.3", "5.22", "5.11", "5.12", "5.17", "6.1", "6.7", "6.4", "6.5", "7.1", "7.3", "7.4"],
+      ["1.2", "1.3", "5.1", "5.2", "2.1", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.11", "5.15", "5.21", "5.20", "4.12", "4.7", "5.10", "5.3", "5.22", "5.11", "5.12", "5.17", "6.1", "6.7", "6.4", "6.5", "7.1", "7.3", "7.4"],
     );
     for (const gone of ["1.1", "3.1", "3.10"]) assert.ok(!active.some((q) => q.questionId === gone), `${gone} is switched off`);
   });

@@ -22,6 +22,7 @@ import { PermissionFlow } from "./components/permissions/PermissionFlow.tsx";
 import { SecuritySteps } from "./components/onboarding/SecuritySteps.tsx";
 import { permissionsDone } from "./lib/permissions.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
+import { MovementTestsPage } from "./pages/patient/MovementTests.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
 import { useEffect, useState, type ReactNode } from "react";
@@ -169,6 +170,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/account/security">{<SecurityPage me={user} />}</Route>}
       {patient && <Route path="/permissions">{<PermissionsStatus me={user} />}</Route>}
       {patient && <Route path="/questionnaire">{<QuestionnairePage me={user} />}</Route>}
+      {patient && <Route path="/movement-tests">{<MovementTestsPage me={user} />}</Route>}
       <Route>
         <Home me={user} />
       </Route>

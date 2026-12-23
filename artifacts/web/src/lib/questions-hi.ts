@@ -39,6 +39,28 @@ export const QUESTIONS_HI: Record<string, HiQuestion> = {
       "More than a year": "1 साल से ज़्यादा",
     },
   },
+  "2.4": {
+    en: "How did it start?",
+    hi: "यह कैसे शुरू हुआ?",
+    options: {
+      "Suddenly, after lifting or bending": "अचानक, कुछ उठाने या झुकने के बाद",
+      "After a fall or accident": "गिरने या accident के बाद",
+      "Slowly, by itself": "धीरे-धीरे, अपने आप",
+      "After surgery": "Surgery के बाद",
+      "During or after pregnancy": "Pregnancy में या उसके बाद",
+      "I'm not sure": "पता नहीं",
+    },
+  },
+  "2.7": {
+    en: "Does the pain travel anywhere?",
+    hi: "क्या दर्द कहीं और जाता है?",
+    options: {
+      "Stays in one place": "एक ही जगह रहता है",
+      "Goes down my leg": "पैर में जाता है",
+      "Goes down my arm": "हाथ में जाता है",
+      "Spreads across my back": "पूरी पीठ में फैलता है",
+    },
+  },
   "2.5": { en: "How much does it hurt right now?", hi: "अभी दर्द कितना है?", ends: ["दर्द नहीं", "सबसे ज़्यादा दर्द"] },
   "2.6": { en: "At its worst, how much does it hurt?", hi: "सबसे ज़्यादा दर्द कितना होता है?", ends: ["दर्द नहीं", "सबसे ज़्यादा दर्द"] },
   "2.8": {
@@ -142,7 +164,7 @@ export const QUESTIONS_HI: Record<string, HiQuestion> = {
   "6.1": {
     en: "Have you had any scans or tests for this?",
     hi: "क्या इसके लिए कोई स्कैन या टेस्ट हुआ है?",
-    options: { "Blood tests": "ब्लड टेस्ट", None: "कोई नहीं" },
+    options: { "Blood tests": "ब्लड टेस्ट", "Other test": "कोई और टेस्ट", None: "कोई नहीं" },
   },
   "6.7": {
     en: "Have you had surgery, or has a doctor suggested surgery, injections or another treatment plan?",
@@ -163,7 +185,7 @@ export const QUESTIONS_HI: Record<string, HiQuestion> = {
   "6.5": {
     en: "What have you already tried for this? Tap all that apply.",
     hi: "इसके लिए आप पहले क्या-क्या कर चुके हैं? जो लागू हो, सब चुनें।",
-    options: { Painkillers: "दर्द की दवा", Physiotherapy: "फ़िज़ियोथेरेपी", Yoga: "योग", Massage: "मसाज", Injections: "इंजेक्शन", Ayurveda: "आयुर्वेद", Rest: "आराम", "Nothing yet": "अभी तक कुछ नहीं" },
+    options: { Painkillers: "दर्द की दवा", Physiotherapy: "फ़िज़ियोथेरेपी", Yoga: "योग", Massage: "मसाज", Injections: "इंजेक्शन", Ayurveda: "आयुर्वेद", Rest: "आराम", "Other treatments": "दूसरे इलाज", "Nothing yet": "अभी तक कुछ नहीं" },
   },
   "7.1": {
     en: "Now the best part. What is your ultimate goal: one thing you want to do again without pain?",
