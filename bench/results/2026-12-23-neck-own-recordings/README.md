@@ -57,3 +57,21 @@ The clips:
 - The owner's own count for each clip.
 - For the targets, a physio's view of how far these turns and tilts went: a goniometer reading, or a judgement from the
   same videos.
+
+## Re-recorded rotation clips (clips 9 and 10, same day)
+Both start with about 3.5 s sitting still and facing the phone, as asked. Labels were made before any engine output.
+
+| clip | label | today | head-and-shoulders option |
+|---|---|---|---|
+| 9 rotation, chest and lap (hips at the frame edge) | 6 | **2** full: the app kept losing its place on the person (hips leave the frame), so calibration restarted 4 times | **5** full (peaks 57-64°); the 6th turn came as the person moved out of position at the end |
+| 10 rotation, head to knees | 6 (uncertain: 4 clear excursions seen) | 3 full + 1 partial (peaks 42-50°) | same |
+
+What this adds:
+1. **With a still start, rotation counts.** Calibration finished in both clips and every detected turn was a real one.
+2. **The first real benefit of the head-and-shoulders option on the prescribed movement**: on a chest-up framing, 5 of 6
+   turns instead of 2. This is one clip from one person.
+3. **Clip 10** found 4 turns. Either 2 turns were missed or only 4 were done. The owner's count decides.
+
+The decision stands: the option stays off. It still gave false counts on the Drive clips (head circles, lying, holds:
+rules 2 and 3 in `../2026-12-23-neck-head-framing/`). Glancing around counts the same with or without it (clip 8).
+Making it the default needs those false counts fixed first, then a check on more people.
