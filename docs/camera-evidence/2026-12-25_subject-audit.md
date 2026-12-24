@@ -1,0 +1,62 @@
+# Patient continuity audit, 25 December 2026
+
+## Frozen before changing selection, base ed8f3f9
+
+This checks the default two-person path. No further single-person scheduling,
+sentinel, smoothing, confidence or brief-resume trials. At most two attempts
+at a new selector change. Keep the 13 December RQ and BG tests unchanged.
+
+1. Rebuild all eight composite scenarios from repository videos at 15 Hz,
+   180 frames with entry at 60 and source offset 2 s. Development uses squat
+   with shoulder abduction. Reserve forward lunge with calf raise for one
+   evaluation after code freeze. Neither pair constitutes clinical validation.
+2. Remove the patient completely on explicit absence frames. Separate unknown
+   source labels, covered torso centres and unambiguous absences. Report nearest
+   torso as a proxy. A bystander cannot earn patient availability. Report full
+   rep intervals touching suspect selections and faults on those frames.
+3. Fix broken continuity invariants first. Require fresh, consecutive evidence
+   for a new lock. Rejected candidates must never relocate the patient's lock.
+   Preserve isolated-miss behaviour, readiness and refusal around ambiguity.
+   Require regressions that fail before the fix. No extra wrong selections
+   or suspect counts in any scenario. Require unchanged clean solo selections,
+   counts and coaching, and identical 288 engine replays. Report loss of
+   availability separately. Any confirmed substitute receiving measurements
+   blocks production even if the selector is improved.
+4. Keep display and clinical paths separate. For allocation or scheduling
+   changes require identical clinical output and no weakening of identity
+   checks. Reject any model, threshold or account changes without prior
+   evidence and approvals. Phone gates remain those already recorded.
+
+## Selection design frozen after reproduction, before implementation
+
+The first development substitution gave 116 selected frames with the patient
+absent. At frame 62 projected torso and shoulder span rose together by over 15%
+in 200 ms at nearly fixed centre. World estimates stayed similar. During
+overlap a single candidate jumped sideways more than 0.6 torso lengths with
+the same scale change. These are development observations.
+
+* Keep accepted position separate from tentative recovery. Discard tentative
+  evidence on misses, including a frame with only a known distractor. Require
+  every quick recovery point to match the accepted position and its immediate
+  predecessor. Preserve full reacquisition elsewhere.
+* Attempt 1 for projection discontinuities uses existing bounds. After a
+  stable lock, in at most SHORT_GAP_MS, both torso length and shoulder span
+  must change together by at least 15% in the same direction, with a loss
+  or centre jump of at least OVERLAP torso lengths. Reject this change and
+  keep the pre-interruption reference until matching evidence returns.
+  Inconclusive poses cannot clear a suspected substitution. Require readiness
+  on return. No image storage, appearance fingerprint or extra model.
+* A single span changing with a turn, a normal approach over several frames
+  and an ordinary short occlusion must still work. Require zero selected
+  frames during the masked development substitution and unchanged solo
+  delivery. Report ambiguity and limits even when the development case passes.
+
+Attempt 1 blocked all 116 absent-person deliveries and all 120 covered-centre
+deliveries in overlap. A larger entrant still reached the new-lock path at
+frame 75 because its first jump exceeded the spatial gate. All 105 subsequent
+selections were unscored by the covered-centre metric. Inspection of centre
+coordinates showed selection moved from 0.40 to the newcomer's 0.72.
+
+Attempt 2, frozen before changing that path, applies the same check before
+routing to the full new-lock path. Require no delivery on that abrupt
+replacement, retain RQ1–5 deliberate repositioning and the same other gates.

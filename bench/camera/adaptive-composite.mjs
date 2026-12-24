@@ -1,9 +1,10 @@
 // DEVELOPMENT ONLY (24 Dec 2026): adaptive single-person inference, composited two-person scenarios with REAL MediaPipe
 // inference. Rebuild of the 14 Dec Stage 3A bench (feat/adaptive-person-inference, composite.html) for this laptop: the
-// patient and newcomer come from local recordings with cached landmarks (truth by construction), and BOTH the two-person
+// patient and newcomer come from local recordings with cached landmarks (torso locations are estimates), and BOTH the two-person
 // and the one-person model analyse EVERY composed frame. Person selection is then replayed offline for any schedule
 // (bench/camera/adaptive-replay.ts), so selection logic can be changed and re-measured without re-running inference.
 // Approximation: the one-person model sees every frame here; in the live schedule it skips the two-person frames.
+// DELEGATE=CPU runs without a GPU. TWO_ONLY=1 skips the unused one-person model for V=0 audits.
 // Nothing leaves the machine.
 //
 //   PATIENT=dr-squat-1 NEWCOMER=dr-shoulder-abduction-1 SCENARIOS=alone,background,... KE=60 OUT=dir \
@@ -24,6 +25,7 @@ const MODEL = join(WEB, "public/models/pose_landmarker_full.task"), WASM = join(
 const pnpm = join(ROOT, "node_modules/.pnpm");
 const VISION = readdirSync(pnpm).filter((d) => d.startsWith("@mediapipe+tasks-vision@")).map((d) => join(pnpm, d, "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs")).find(existsSync);
 const FPS = 15, K = Number(process.env.K ?? 180), P0 = Number(process.env.P0 ?? 2), KE = Number(process.env.KE ?? 60);
+const delegate = process.env.DELEGATE === "CPU" ? "CPU" : "GPU", twoOnly = process.env.TWO_ONLY === "1";
 const OUT = process.env.OUT; mkdirSync(OUT, { recursive: true });
 const list = Object.fromEntries(readFileSync(process.env.LIST, "utf8").replace(/^\uFEFF/, "").split("\n").filter(Boolean).map((l) => l.trim().split("\t")));
 const cache = (id) => JSON.parse(gunzipSync(readFileSync(join(process.env.POSES, `${id}.pf.json.gz`))).toString());
@@ -50,7 +52,7 @@ await p.goto("http://kx.local/");
 try {
   for (const sc of (process.env.SCENARIOS ?? "alone,background,crossing,substitution,larger,overlap,disappear,reflection").split(",")) {
     const t0 = Date.now();
-    const res = await p.evaluate(async ([SC, KE, K, FPS, P0, pFrames, nFrames]) => {
+    const res = await p.evaluate(async ([SC, KE, K, FPS, P0, pFrames, nFrames, delegate, twoOnly]) => {
       const W = 810, H = 720, DT = 1000 / FPS;
       const c = document.getElementById("c"); c.width = W; c.height = H; const g = c.getContext("2d");
       const img = async (tag, i) => { const im = new Image(); im.src = `/${tag}/f${String(i + 1).padStart(5, "0")}.jpg`; await im.decode(); return im; };
@@ -70,8 +72,8 @@ try {
       if (geo === undefined) throw new Error("unknown scenario " + SC);
       const v = await import("/vision.mjs");
       const fileset = await v.FilesetResolver.forVisionTasks("/wasm");
-      const mk = (n) => v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: n, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
-      const m2 = await mk(2), m1 = await mk(1);
+      const mk = (n) => v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numPoses: n, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
+      const m2 = await mk(2), m1 = twoOnly ? null : await mk(1);
       const r4 = (x) => Math.round((x ?? 0) * 1e4) / 1e4;
       const packAll = (r, t) => r.landmarks.map((lm, k) => {
         const out = [t, W / H];
@@ -95,7 +97,12 @@ try {
         const pp = pts(pFrames[pi]); const tr = { patient: null, others: [] };
         if (pp) { const tc = torso(pp); tr.patient = toC(tc[0], tc[1]); lastPT = tr.patient; }
         const ppBox = pp ? bbox(pp) : null;
-        if (geo?.cover?.(k) && ppBox) { g.fillStyle = "#777"; g.fillRect(pX + ppBox[0] * pW, ppBox[1] * pH, (ppBox[2] - ppBox[0]) * pW, (ppBox[3] - ppBox[1]) * pH); tr.patient = null; }
+        // A below-threshold or missing source pose is not evidence of absence.
+        // Mask the whole source, including its limbs, even when bbox() is unavailable.
+        if (geo?.cover?.(k)) {
+          g.fillStyle = "#777"; g.fillRect(0, 0, W, H);
+          tr.patient = null; tr.absent = true;
+        }
         if (geo?.mirror && geo.on(k) && pp && ppBox) {
           const [x0, y0, x1, y1] = ppBox, sx = x0 * pv.naturalWidth, sy = y0 * pv.naturalHeight, sw = (x1 - x0) * pv.naturalWidth, sh = (y1 - y0) * pv.naturalHeight;
           const dw = (x1 - x0) * pW, dh = (y1 - y0) * pH, dx = pX + x1 * pW + dw * .15, dy = y0 * pH;
@@ -112,6 +119,10 @@ try {
             const anchorY = lastPT ? lastPT[1] * H : H / 2;
             const dx = cx - (ntc[0] * nW - sx) * s, dy = anchorY + (geo.s - 1) * .12 * H - (ntc[1] * nH - sy) * s;
             g.drawImage(nv, sx, sy, sw, sh, dx, dy, dw, dh);
+            if (tr.patient) {
+              const [x, y] = tr.patient;
+              tr.covered = x * W >= dx && x * W < dx + dw && y * H >= dy && y * H < dy + dh;
+            }
             tr.others.push([cx / W, (anchorY + (geo.s - 1) * .12 * H) / H]);
           }
         }
@@ -121,13 +132,16 @@ try {
         { const px = g72.getImageData(0, 0, 72, 64).data, y = new Uint8Array(72 * 64); for (let i = 0; i < y.length; i++) y[i] = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]); let bin = ""; for (const v of y) bin += String.fromCharCode(v); luma.push(btoa(bin)); }
         const bmp = await createImageBitmap(c);
         let a = performance.now(); const r2 = m2.detectForVideo(bmp, t + 1); ms2.push(Math.round((performance.now() - a) * 10) / 10);
-        a = performance.now(); const r1 = m1.detectForVideo(bmp, t + 1); ms1.push(Math.round((performance.now() - a) * 10) / 10);
+        if (m1) {
+          a = performance.now(); const r1 = m1.detectForVideo(bmp, t + 1); ms1.push(Math.round((performance.now() - a) * 10) / 10);
+          one.push(packAll(r1, t));
+        }
         bmp.close();
-        two.push(packAll(r2, t)); one.push(packAll(r1, t));
+        two.push(packAll(r2, t));
       }
-      m2.close(); m1.close();
-      return { truth, two, one, ms2, ms1, W, H, luma };
-    }, [sc, KE, K, FPS, P0, pc.frames, nc.frames]);
+      m2.close(); m1?.close();
+      return { truth, two, one, ms2, ms1, W, H, luma, delegate, twoOnly };
+    }, [sc, KE, K, FPS, P0, pc.frames, nc.frames, delegate, twoOnly]);
     writeFileSync(join(OUT, `${sc}.adaptive.json.gz`), gzipSync(JSON.stringify({ format: "kynex-adaptive-composite/1", scenario: sc, patient: process.env.PATIENT, newcomer: process.env.NEWCOMER, ke: KE, fps: FPS, k: K, ...res })));
     const two2 = res.two.filter((c) => c.length >= 2).length;
     console.log(`${sc}\t${((Date.now() - t0) / 1000).toFixed(0)} s\tframes with 2 people (2-person model): ${two2}`);
