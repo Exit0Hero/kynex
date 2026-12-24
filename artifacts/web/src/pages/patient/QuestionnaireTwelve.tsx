@@ -13,11 +13,12 @@ import { Bar12, Message, numberOf, OneTap, Page12, Row12, SwitchWay, TickAll } f
 import { Loading } from "../../components/ui.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { questionText } from "../../lib/questions-hi.ts";
-import { moveOnFrom } from "../../lib/signup-flow.ts";
+import { moveOnFrom, safetyButton } from "../../lib/signup-flow.ts";
 import { signupVoice, tellVoice, type SignupHeard } from "../../lib/signup/voice.ts";
 import { setTestsState, testsState } from "../../lib/signup/tests.ts";
 import { fetch12, finish12, KEY12, said12, save12, saveAbout, type Gender, type Hurt, type Id12, type Q12, type State12 } from "../../lib/signup12/api.ts";
 import { GENDER, hurtsOf, labelsOf, LEVELS, opt, pendingIn, pictureOf, promptOf, sayHint, SPINE, spokenFor, SPOTS, summaryOf, T, type Lang } from "../../lib/signup12/words.ts";
+import { useSeenLast } from "../../lib/use-seen-last.ts";
 import { useTapPause } from "../../lib/use-tap-pause.ts";
 import { Sheet } from "../PatientHome.tsx";
 import { BodyPage, InfoPage, QuestionnaireClassic } from "./QuestionnaireClassic.tsx";
@@ -783,6 +784,9 @@ function Places({ value, lang, busy, top, foot, message, onSave }: { value: Hurt
  * line is asked in turn and answered Yes or No. Either way the answer is given on the screen, a "no" can never be
  * saved as a "yes", and "None of these" is only ever pressed by hand. An answer that would stop the sign-up is
  * checked once first.
+ *
+ * NOTHING IS ANSWERED UNSEEN: while the last line has not yet been on the screen (nine lines do not fit a phone), the
+ * button reads "See the rest" and only scrolls. It becomes "None of these", or "Next", once the last line has shown.
  */
 function SafetyQuestion({ q, value, way, lang, busy, top, message, foot, voiceOn, onLine, onSave }: { q: Q12; value: unknown; way: Way; lang: Lang; busy: boolean; top: ReactNode; message?: string; foot: Foot; voiceOn: boolean; onLine: (line: string | null, first: boolean) => void; onSave: (v: unknown) => void }) {
   const en = lang === "en";
@@ -792,8 +796,19 @@ function SafetyQuestion({ q, value, way, lang, busy, top, message, foot, voiceOn
   /** The talk way: each line's yes or no so far. */
   const [yn, setYn] = useState<Record<string, boolean>>(Array.isArray(value) ? Object.fromEntries(lines.map((l) => [l, had.includes(l)])) : {});
   const [confirming, setConfirming] = useState<string[] | null>(null);
+  const { endRef, seen, showRest } = useSeenLast<HTMLSpanElement>();
+  const rest = (
+    <button type="button" className="nx-pb" onClick={showRest}>
+      {en ? "See the rest" : "बाकी देखें"}
+    </button>
+  );
   const asking = q.kind === "many" && way === "talk";
   const current = asking ? lines.find((l) => yn[l] === undefined) : undefined;
+  // On the talk way the line being asked is brought into sight, so it is never asked from below the edge of the screen.
+  const curRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    curRow.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [current]);
   // The voice is told each line as it comes up, and reads only that line.
   const line = q.kind === "one" ? promptOf(q, lang) : current ? opt(current, lang) : null;
   useEffect(() => {
@@ -846,7 +861,9 @@ function SafetyQuestion({ q, value, way, lang, busy, top, message, foot, voiceOn
       <Page12
         top={top}
         foot={foot(
-          current ? (
+          safetyButton(seen, 0) === "rest" ? (
+            rest
+          ) : current ? (
             <button type="button" className="nx-sb" disabled={busy} onClick={() => save(yes.length ? yes : [q.none!])}>
               {yes.length ? (en ? "None of the others" : "बाकी में से कुछ नहीं") : T.none[lang]}
             </button>
@@ -863,7 +880,7 @@ function SafetyQuestion({ q, value, way, lang, busy, top, message, foot, voiceOn
             const v = yn[l];
             const isCur = l === current;
             return (
-              <div key={l} className={`nx-srow ${isCur ? "cur" : v !== undefined ? "done" : ""}`}>
+              <div key={l} ref={isCur ? curRow : undefined} className={`nx-srow ${isCur ? "cur" : v !== undefined ? "done" : ""}`}>
                 <span className="rl">
                   {isCur && <small>{en ? "Kynex is asking" : "Kynex पूछ रहा है"}</small>}
                   {opt(l, lang)}
@@ -887,6 +904,7 @@ function SafetyQuestion({ q, value, way, lang, busy, top, message, foot, voiceOn
             );
           })}
         </div>
+        <span ref={endRef} aria-hidden className="block h-px" />
         <p className="nx-or">
           <NIco name="wave" />
           {en ? "Answer each one aloud: yes or no." : "हर एक का जवाब बोलकर दीजिए: हाँ या नहीं।"}
@@ -902,14 +920,19 @@ function SafetyQuestion({ q, value, way, lang, busy, top, message, foot, voiceOn
     <Page12
       top={top}
       foot={foot(
-        <button type="button" className="nx-pb" disabled={busy} onClick={() => save(picked.length ? picked : [q.none!])}>
-          {picked.length ? T.next[lang] : T.none[lang]}
-        </button>,
+        safetyButton(seen, picked.length) === "rest" ? (
+          rest
+        ) : (
+          <button type="button" className="nx-pb" disabled={busy} onClick={() => save(picked.length ? picked : [q.none!])}>
+            {safetyButton(seen, picked.length) === "next" ? T.next[lang] : T.none[lang]}
+          </button>
+        ),
       )}
     >
       {head}
       <div className="mt-4">
         <TickAll q={q} picked={picked} lang={lang} busy={busy} showNone={false} onChange={setPicked} />
+        <span ref={endRef} aria-hidden className="block h-px" />
       </div>
       <Message>{message}</Message>
       {confirm}

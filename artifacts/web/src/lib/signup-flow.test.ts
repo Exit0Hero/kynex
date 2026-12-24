@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
-import { moveOnFrom, TAP_PAUSE_MS, tapCounts } from "./signup-flow.ts";
+import { lastLineSeen, moveOnFrom, safetyButton, TAP_PAUSE_MS, tapCounts } from "./signup-flow.ts";
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -52,5 +52,37 @@ describe("a second tap never lands on the next page", () => {
       for (const foot of code.match(/<FlowFoot[\s\S]*?<\/FlowFoot>/g) ?? []) assert.doesNotMatch(foot, /finish later|T\.later|<FinishLater/, `${file}: finish later is in a foot`);
       assert.match(code, /<FinishLater/, `${file}: the link is on the page`);
     }
+  });
+});
+
+describe("a safety line is never answered unseen", () => {
+  test("the last line counts as seen only when its lower edge is inside what the screen shows", () => {
+    assert.equal(lastLineSeen(700, 520), false, "below the edge: not seen");
+    assert.equal(lastLineSeen(521, 520), true, "a hair over is still seen");
+    assert.equal(lastLineSeen(520, 520), true);
+    assert.equal(lastLineSeen(300, 520), true, "everything fits (a large screen): seen at once");
+  });
+
+  test("until then the button only shows the rest; after it, None of these, or Next when something is ticked", () => {
+    assert.equal(safetyButton(false, 0), "rest");
+    assert.equal(safetyButton(false, 2), "rest", "a tick does not unlock Next before the last line is seen");
+    assert.equal(safetyButton(true, 0), "none");
+    assert.equal(safetyButton(true, 1), "next");
+  });
+
+  test("the safety question uses this rule on both ways, and has no other way to reach None of these or Next", () => {
+    const page = read("../pages/patient/QuestionnaireTwelve.tsx");
+    const safety = page.slice(page.indexOf("function SafetyQuestion("));
+    assert.match(safety, /useSeenLast</);
+    assert.equal((safety.match(/safetyButton\(seen,/g) ?? []).length, 3, "the talk way once, the screen way for its button and its words");
+    assert.equal((safety.match(/ref=\{endRef\}/g) ?? []).length, 2, "the end of the list is marked on both ways");
+    assert.match(safety, /See the rest/);
+    assert.match(safety, /बाकी देखें/);
+    // Every button that saves a "none" sits behind the rule: each save of [q.none!] comes after a safetyButton check.
+    for (const m of safety.matchAll(/save\(yes\.length \? yes : \[q\.none!\]\)|save\(picked\.length \? picked : \[q\.none!\]\)/g)) {
+      const before = safety.slice(0, m.index);
+      assert.ok(before.lastIndexOf("safetyButton(seen,") > before.lastIndexOf("foot={foot("), "a none-saving button outside the rule");
+    }
+    assert.match(read("./use-seen-last.ts"), /lastLineSeen\(/);
   });
 });
