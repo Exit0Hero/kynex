@@ -42,6 +42,7 @@ export const SIGNUP_TALK = [
   "- CHANGING THE WAY: at any time, if the patient asks to talk instead, or to use the screen instead, press the button with those words (Talk to Kynex instead, Answer on the screen instead). Tell them their answers are kept.",
   "- THE CHECK AT THE END (kind review): the screen shows what was understood. Ask once whether it is right. If the patient corrects something, pass their words on with signup_said. Only on a clear yes, press the button Yes, that's right.",
   "- THE SAFETY CHECK (signup shows safety true, or a [screen] message says so): read each line exactly as written, one at a time, and wait. Press Yes or No with tap only when the patient gives a clear yes or no to that line, and pass their exact words in said. One press answers one line only: after it, the next line is new and unanswered, and you wait for the patient's own yes or no to it. Never press None of these yourself. Never work the answer out from anything said earlier, and do not call signup_said. If the answer is not a clear yes or no, or the patient asks what the line means, do not explain or reword it: read that line once more exactly as written, and say they can also answer on the screen.",
+  "- If a [screen] message says a check has come up over the safety screen, read it exactly as written and wait. Press its button that begins with Yes or the one that begins with No only on the patient's clear yes or clear no, with their exact words in said.",
   "- A safety screen with tick boxes and no Yes and No buttons (the patient is answering on the screen): press nothing on it and do not read it out. If the patient speaks, tell them to tick the lines themselves, or to say talk and you will ask each one.",
 ];
 
@@ -69,6 +70,23 @@ export function signupNow(join: SignupVoice | null = signupVoice.current): Signu
   }
 }
 
+const count = (s: string) => s.replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).length;
+
+/**
+ * Kynex's own voice coming back from the phone's speaker, not the patient (the iPhone rule, D-097): the words are a
+ * piece of what Kynex has just said, AND a large piece of it (half or more, or a dozen words in a row).
+ *
+ * A small piece is an answer. The 12-question sign-up reads the choices out ("You can say: some discomfort; some
+ * things are hard to do; I can't do my regular activities; ..."), and a patient who answers with one of them is
+ * repeating Kynex's own words. (23 Dec 2026, on the real page: "I can't do my regular activities" was thrown away as
+ * an echo, and Kynex kept waiting.)
+ */
+export function ownEcho(words: string, lastSaid: string): boolean {
+  if (!isEcho(words, lastSaid)) return false;
+  const n = count(words);
+  return n >= 12 || n * 2 >= count(lastSaid);
+}
+
 /**
  * Hands the patient's words to the sign-up page. `text` is what the voice service wrote down; `lastSaid` is what
  * Kynex itself said last (an echo of it from the phone's speaker is not the patient: the iPhone rule, D-097).
@@ -83,7 +101,7 @@ export async function signupSaid(join: SignupVoice | null, text: unknown, lastSa
   }
   const words = String(text ?? "").trim().slice(0, SIGNUP_MAX);
   if (!words) return refused("There were no words to pass on. Wait for the patient to answer.");
-  if (isEcho(words, lastSaid)) return refused("Those were only your own last words coming back from the phone's speaker, not the patient. Say nothing and keep waiting.");
+  if (ownEcho(words, lastSaid)) return refused("Those were only your own last words coming back from the phone's speaker, not the patient. Say nothing and keep waiting.");
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const slow = new Promise<null>((done) => {
@@ -107,16 +125,39 @@ export async function signupSaid(join: SignupVoice | null, text: unknown, lastSa
  */
 export const SAFETY_PRESSED =
   "Pressed, for the one line that was asked. Say nothing now. The next line is new and NOT answered: wait for the [screen] message, read that line exactly as written, and wait for the patient's own yes or no.";
+/**
+ * What Kynex is told after a press, when the app can see what the screen shows next (the 12-question sign-up shows
+ * Yes and No only on the line it is asking, and sends no message of its own for each line).
+ */
+export function safetyPressed(next: string | null, yesNoLeft: boolean): string {
+  if (next) return `Pressed, for the one line that was asked. The next line is new and NOT answered. Read it aloud now, exactly as written, and wait for the patient's own yes or no: "${next}"`;
+  if (yesNoLeft) return SAFETY_PRESSED;
+  return "Pressed, for the one line that was asked. No line is waiting for a yes or no now. Call look and tell the patient, in a few words, what the screen asks them to press themselves (for example Continue). Do not press it for them.";
+}
 export const SAFETY_WAIT =
   "Nothing was pressed. You have already pressed the one answer the patient gave. The line now on the screen has not been answered: read it exactly as written and wait for the patient's own yes or no.";
 export const SAFETY_BY_HAND =
-  "Nothing was pressed. On the safety check each line is asked and answered one at a time by voice. Tell the patient they can press that button themselves, or answer the line being asked with yes or no.";
+  "Nothing was pressed. On the safety check each line is answered one at a time by voice with a yes or a no, and this button is pressed only by the patient's own hand. Tell the patient they can press that button themselves, or answer the line being asked with yes or no.";
+
+/**
+ * A check that comes up over the safety screen (the sign-up page's "Just checking", before an answer that would
+ * pause the sign-up). The page does not tell the voice about it, so the app does: without this Kynex did not know
+ * the pop-up was there (23 Dec 2026, on the real page: for "No, change my answer" it asked which answer to change).
+ */
+export function safetyPopUp(text: string, buttons: string[]): string {
+  return `[screen] A check has come up over the safety screen. Read it to the patient exactly as written, then wait: "${text}" Its buttons: ${buttons.join(" | ")}. Press one with tap only when the patient gives a clear yes or a clear no to it, or reads the button out, and pass their exact words in said. Otherwise press nothing and say they can press it on the screen.`;
+}
+
+/** What Kynex is told after it presses a button of that check. */
+export const POP_UP_PRESSED =
+  "Pressed. The check has closed. Call look and tell the patient, in a few words, what is on the screen now. If an answer is to be changed, the patient presses that line on the screen themselves.";
 
 /** A tick box on a safety screen (the tap way) is never pressed by voice: a tick says yes to that line. */
 export const SAFETY_TICKS_BY_HAND =
   "Nothing was pressed. On this safety screen the lines are ticked by hand. Tell the patient to tick the ones they have felt themselves, or to say talk and you will ask each line one at a time.";
 
-const NONE_OF = /^(none\b|इनमें से (कुछ|कोई) नहीं|बाकी में से (कुछ|कोई) नहीं)/i;
+/** "None of these" answers several lines at once, and Continue or Next hands the safety answers in: by hand only. */
+const NONE_OF = /^(none\b|इनमें से (कुछ|कोई) नहीं|बाकी में से (कुछ|कोई) नहीं|(continue|next|आगे बढ़ें|आगे)$)/i;
 
 /** Why a press on the safety check is refused, or null if it may go ahead (it must then match a button exactly). */
 export function safetyTapRefusal(label: string, pressedSincePatientSpoke: boolean): string | null {

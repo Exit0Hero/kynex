@@ -3,8 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from "wouter";
 import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
 import { laterNow, laterOpening } from "../../lib/assistant/later.ts";
-import { CHOICE_PRESSED, kindOf, SAFETY_PRESSED, SAFETY_TICKS_BY_HAND, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
-import { answerOf, mayPress } from "../../lib/assistant/yes-no.ts";
+import { CHOICE_PRESSED, kindOf, POP_UP_PRESSED, safetyPopUp, SAFETY_TICKS_BY_HAND, safetyPressed as safetyPressedNote, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
+import { answerOf, leadOf, mayPress } from "../../lib/assistant/yes-no.ts";
 import { signupVoice } from "../../lib/signup/voice.ts";
 import { voiceBackLine, voiceDown } from "../../lib/assistant/down.ts";
 import { WakeListener } from "../../lib/assistant/wake.ts";
@@ -12,7 +12,7 @@ import { WakeMic } from "../../lib/assistant/wake-mic.ts";
 import { WAKE_EVENT, markMicAskedAgain, micAskedAgain, wakeOn } from "../../lib/prefs.ts";
 import { PermissionFlow } from "../permissions/PermissionFlow.tsx";
 import { savePermission, stateOf } from "../../lib/permissions.ts";
-import { exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
+import { askedLine, exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, popUp, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { allowSound, soundAllowed, TalkAudio } from "../../lib/talk/audio.ts";
@@ -165,6 +165,14 @@ const soundPlaying = () =>
   isSpeaking() || videoTalking() || Array.from(document.querySelectorAll<HTMLMediaElement>("video, audio")).some((m) => !m.paused && !m.ended && !m.muted);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Where the sign-up stands, for the voice. On a safety question the page may not say which line it is asking (the
+ * 12-question sign-up shows Yes and No on that one line only), so the line is read off the screen.
+ */
+const signupSeen = () => {
+  const now = signupNow();
+  return now?.safety && !now.question ? { ...now, question: askedLine() } : now;
+};
 const devCalls: { tool: string; args: Record<string, unknown>; result: unknown }[] = [];
 const isOffline = (): boolean => !navigator.onLine;
 
@@ -277,7 +285,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         case "look": {
           // On the sign-up conversation Kynex is also told where the conversation stands (what is being asked,
           // what is already known), so it knows to hand the patient's words over and not press answers itself.
-          const signup = signupNow();
+          const signup = signupSeen();
           // A question from Kynex on a Home card (asked after sign-up, one at a time): only on Home, never in an exercise.
           const later = signup ? null : laterNow(location.pathname, inExercise());
           return { ...look(), exercise_running: inExercise(), ...(signup ? { signup } : {}), ...(later ? { later_question: { ...later, already_asked: askedLater.current === later.question } } : {}) };
@@ -308,11 +316,11 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             // A "no" is never saved as a "yes" (project head, 23 Dec 2026): Yes or No is pressed only if the
             // patient's own words read as that plain answer, in the app's written record of their speech and in
             // the words the voice service quotes. Anything else presses nothing and the line is read again.
-            const want = answerOf(String(args.label ?? ""));
+            const want = answerOf(String(args.label ?? "")) ?? leadOf(String(args.label ?? ""));
             if (want) {
               // The written record can be a moment behind the voice.
               for (let i = 0; i < 7 && !patientWords().length; i++) await wait(100);
-              const why = mayPress(want, [...patientWords(), String(args.said ?? "")]);
+              const why = mayPress(want, [...patientWords(), String(args.said ?? "")], String(args.label ?? ""));
               if (why) return { done: false, error: why };
             }
           }
@@ -338,7 +346,12 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             safetyPressed.current = "pressed";
             // The words that answered this line are used up: they can never answer the next one.
             answer.current = { from: turn.current.fresh ? 0 : turn.current.heard.length, typed: "" };
-            return { done: true, pressed: r.pressed, note: SAFETY_PRESSED };
+            // The page shows the next line a moment later; Kynex is given it, exactly as written.
+            await wait(500);
+            if (!answerOf(r.pressed) && leadOf(r.pressed)) return { done: true, pressed: r.pressed, note: POP_UP_PRESSED };
+            const still = signupNow()?.safety === true;
+            const next = still ? askedLine() : null;
+            return { done: true, pressed: r.pressed, note: safetyPressedNote(next, still && look().buttons.some((b) => answerOf(b) === "yes")) };
           }
           // The first sign-up screen: the way is chosen, and the page itself says what comes next.
           if (signup && kindOf(signup) === "choice") return { done: true, pressed: r.pressed, note: CHOICE_PRESSED };
@@ -507,14 +520,19 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         openedAt.current = Date.now();
         a.onMicAudio = (b) => line.current?.sendMic(b);
         // While a recorded exercise line plays, the microphone is held back so Kynex does not answer itself.
+        let popUpTold = "";
         timers.current.tick = setInterval(() => {
           const busy = isSpeaking() || videoTalking();
           if (busy) audio.current?.hush();
           if (audio.current) audio.current.muted = busy;
+          // A check that comes up over the sign-up safety screen: Kynex is told once, so it can read it out.
+          const up = signupNow()?.safety ? popUp() : null;
+          if (up && up.text !== popUpTold) line.current?.say(safetyPopUp(up.text, up.buttons));
+          popUpTold = up?.text ?? "";
         }, 150);
         setState("listening");
         const seen = look();
-        const signup = signupNow();
+        const signup = signupSeen();
         // A question from Kynex on a Home card is asked aloud once, when the patient opens the line there.
         const later = first || signup ? null : laterNow(seen.page, inExercise());
         if (later) askedLater.current = later.question;

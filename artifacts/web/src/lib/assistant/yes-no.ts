@@ -64,6 +64,9 @@ const NO_LABEL = /^(no|नहीं|नही)$/iu;
 /** Which answer a button on the safety check gives, or null if it is not an answer button. */
 export const answerOf = (label: string): "yes" | "no" | null => (YES_LABEL.test(label.trim()) ? "yes" : NO_LABEL.test(label.trim()) ? "no" : null);
 
+/** A button that begins with a yes or a no ("Yes, that's right", "No, change my answer"): the same check applies. */
+export const leadOf = (label: string): "yes" | "no" | null => (/^(yes|हाँ|हां)(?![\p{L}\p{M}])/iu.test(label.trim()) ? "yes" : /^(no|नहीं|नही)(?![\p{L}\p{M}])/iu.test(label.trim()) ? "no" : null);
+
 export const NOT_A_PLAIN_ANSWER =
   "Nothing was pressed: the patient's words were not a plain yes or a plain no to this line. Do not explain or reword the line and do not guess. Read the line once more exactly as written, and say they can answer yes or no, or press the answer on the screen.";
 export const NO_WORDS_TO_CHECK =
@@ -73,11 +76,15 @@ export const NO_WORDS_TO_CHECK =
  * May this answer be pressed? `sources` are every account there is of what the patient just said: the app's own
  * written record of their speech, and the words the voice service quotes. The press goes ahead only if at least one
  * reads as that plain answer and NONE says otherwise: for a Yes, no source may hold any negative word; for a No, no
- * source may hold a yes word. Returns why not, or null to go ahead.
+ * source may hold a yes word. Returns why not, or null to go ahead. `label`: the words on the button; a patient who
+ * reads the button out ("No, change my answer") has given that answer.
  */
-export function mayPress(want: "yes" | "no", sources: string[]): string | null {
-  const said = sources.map((s) => s.trim()).filter(Boolean);
-  if (!said.length) return NO_WORDS_TO_CHECK;
+export function mayPress(want: "yes" | "no", sources: string[], label = ""): string | null {
+  const button = plain(label);
+  const all = sources.map((s) => s.trim()).filter(Boolean);
+  if (!all.length) return NO_WORDS_TO_CHECK;
+  const said = all.filter((s) => !button || plain(s) !== button);
+  if (said.length < all.length && !said.length) return null;
   if (want === "yes" ? said.some(hasNegative) : said.some((s) => hasYes(s) && yesOrNo(s) !== "no")) return NOT_A_PLAIN_ANSWER;
   if (said.some((s) => UNSURE.test(plain(s)))) return NOT_A_PLAIN_ANSWER;
   return said.some((s) => yesOrNo(s) === want) ? null : NOT_A_PLAIN_ANSWER;

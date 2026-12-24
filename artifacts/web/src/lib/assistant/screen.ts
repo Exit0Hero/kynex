@@ -167,6 +167,31 @@ export function matchLabel(labels: string[], wanted: string, exactOnly = false):
   return starts >= 0 ? starts : all.findIndex((l) => ` ${l} `.includes(` ${want} `));
 }
 
+/**
+ * The safety line being asked now: the words beside the Yes and No buttons, as the screen shows them. The sign-up
+ * page puts Yes and No only on the one line it is asking, so this is the line Kynex must read, exactly as written.
+ * Null if the screen has no Yes button, or the words beside it cannot be told apart from the rest of the page.
+ */
+export function askedLine(): string | null {
+  const yes = pressables().find((el) => answerOf(labelOf(el)) === "yes");
+  let row = yes?.parentElement ?? null;
+  for (let up = 0; row && up < 3; up++, row = row.parentElement) {
+    const copy = row.cloneNode(true) as HTMLElement;
+    // The buttons themselves and small labels over the line ("Kynex is asking") are not part of the line.
+    copy.querySelectorAll("button, [role='button'], small").forEach((x) => x.remove());
+    const line = words(copy.textContent ?? "");
+    if (line) return line.length <= 160 ? line : null;
+  }
+  return null;
+}
+
+/** The pop-up that is open over the page, if any: its words and its buttons. */
+export function popUp(): { text: string; buttons: string[] } | null {
+  if (scope() === document.body) return null;
+  const seen = look();
+  return { text: seen.text.slice(0, 600), buttons: seen.buttons };
+}
+
 /** A tick box, switch or choice that stays chosen: pressing it says something about the patient. */
 const isTick = (el: HTMLElement) => el.hasAttribute("aria-pressed") || el.hasAttribute("aria-checked") || /^(checkbox|switch|radio)$/.test(el.getAttribute("role") ?? "");
 

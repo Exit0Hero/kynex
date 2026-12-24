@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { closedWhy, voiceBackAt, voiceBackLine, voiceDown } from "./down.ts";
 import { kinButtonKind, kinQuestion, matchLabel } from "./screen.ts";
+import { leadOf, mayPress } from "./yes-no.ts";
 import { LATER_TALK, laterNow, laterOpening, NO_VERDICT, type LaterQuestion } from "./later.ts";
-import { CHOICE_PRESSED, kindOf, SAFETY_BY_HAND, SAFETY_PRESSED, SAFETY_TICKS_BY_HAND, SAFETY_WAIT, SIGNUP_MAX, SIGNUP_NOT_SAVED, SIGNUP_TALK, SIGNUP_WAIT_MS, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "./signup.ts";
+import { CHOICE_PRESSED, kindOf, ownEcho, POP_UP_PRESSED, safetyPopUp, SAFETY_BY_HAND, SAFETY_PRESSED, safetyPressed, SAFETY_TICKS_BY_HAND, SAFETY_WAIT, SIGNUP_MAX, SIGNUP_NOT_SAVED, SIGNUP_TALK, SIGNUP_WAIT_MS, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "./signup.ts";
 import type { SignupHeard, SignupNow, SignupVoice } from "../signup/voice.ts";
 
 /**
@@ -248,7 +249,7 @@ describe("voice: what was approved stays", () => {
 
     const assistant = read("components/next/Assistant.tsx");
     assert.match(assistant, /case "signup_said":[^}]*return \{ \.\.\.\(await signupSaid\(signupVoice\.current, args\.text, lastSaid\.current\)\) \};/);
-    assert.match(assistant, /const signup = signupNow\(\);[\s\S]{0,260}return \{ \.\.\.look\(\), exercise_running: inExercise\(\), \.\.\.\(signup \? \{ signup \} : \{\}\)/);
+    assert.match(assistant, /const signup = signupSeen\(\);[\s\S]{0,260}return \{ \.\.\.look\(\), exercise_running: inExercise\(\), \.\.\.\(signup \? \{ signup \} : \{\}\)/);
     assert.match(assistant, /\(signup\s+\? signupOpening\(signup\)/);
     // A message from the screen never opens the microphone by itself.
     assert.match(assistant, /tell: \(text\) => \{\s+line\.current\?\.say\(text\);\s+\},/);
@@ -308,7 +309,7 @@ describe("voice: what was approved stays", () => {
     // Refused before anything is pressed, while the patient has not spoken since the last press.
     assert.ok(press.indexOf('safetyTapRefusal(String(args.label ?? ""), safetyPressed.current !== "no")') < press.indexOf("tap(String(args.label"));
     assert.match(press, /const r = tap\(String\(args\.label \?\? ""\), safety, safety \? SAFETY_TICKS_BY_HAND : ""\);/);
-    assert.match(press, /if \(safety\) \{\s+safetyPressed\.current = "pressed";[\s\S]{0,260}return \{ done: true, pressed: r\.pressed, note: SAFETY_PRESSED \};/);
+    assert.match(press, /if \(safety\) \{\s+safetyPressed\.current = "pressed";[\s\S]{0,600}return \{ done: true, pressed: r\.pressed, note: safetyPressedNote\(next, /);
     // Open again only after Kynex has spoken (the next line) AND the patient has then spoken.
     assert.match(assistant, /if \(safetyPressed\.current === "pressed"\) safetyPressed\.current = "asked";/);
     assert.match(assistant, /if \(isEcho\(turn\.current\.heard, lastSaid\.current\)\) return;\s+\/\/[^\n]*\n\s+if \(safetyPressed\.current === "asked"\) safetyPressed\.current = "no";/);
@@ -316,7 +317,7 @@ describe("voice: what was approved stays", () => {
     assert.equal(safetyTapRefusal("No", true), SAFETY_WAIT);
     assert.equal(safetyTapRefusal("Yes", true), SAFETY_WAIT);
     // "None of these" answers several lines at once: left to the patient's own hand.
-    for (const label of ["None of these", "None of the others", "इनमें से कुछ नहीं", "बाकी में से कुछ नहीं", "इनमें से कोई नहीं"]) assert.equal(safetyTapRefusal(label, false), SAFETY_BY_HAND, label);
+    for (const label of ["None of these", "None of the others", "इनमें से कुछ नहीं", "बाकी में से कुछ नहीं", "इनमें से कोई नहीं", "बाकी में से कोई नहीं", "Continue", "आगे बढ़ें", "Next", "आगे"]) assert.equal(safetyTapRefusal(label, false), SAFETY_BY_HAND, label);
     assert.match(SAFETY_PRESSED, /The next line is new and NOT answered/);
     // Exactly those words: with no Yes button for the line being asked, "yes" must not land on a line already
     // answered (its button reads "In my leg or foot: Yes. Change" and pressing it changes that answer).
@@ -387,7 +388,7 @@ describe("voice: what was approved stays", () => {
     // A "no" is never saved as a "yes": the press is checked in code against the patient's own words (the
     // sentences are in yes-no.test.ts), after the one-press check and before anything is pressed.
     const press = assistant.slice(assistant.indexOf('case "tap": {'), assistant.indexOf('case "set_slider"'));
-    assert.match(press, /const want = answerOf\(String\(args\.label \?\? ""\)\);\s+if \(want\) \{[\s\S]{0,260}const why = mayPress\(want, \[\.\.\.patientWords\(\), String\(args\.said \?\? ""\)\]\);\s+if \(why\) return \{ done: false, error: why \};/);
+    assert.match(press, /const want = answerOf\(String\(args\.label \?\? ""\)\) \?\? leadOf\(String\(args\.label \?\? ""\)\);\s+if \(want\) \{[\s\S]{0,260}const why = mayPress\(want, \[\.\.\.patientWords\(\), String\(args\.said \?\? ""\)\], String\(args\.label \?\? ""\)\);\s+if \(why\) return \{ done: false, error: why \};/);
     assert.ok(press.indexOf("safetyTapRefusal(") < press.indexOf("mayPress(") && press.indexOf("mayPress(") < press.indexOf("tap(String(args.label"));
     // The words that answered one line are used up by the press, and Kynex's own voice coming back is never an answer.
     assert.match(press, /answer\.current = \{ from: turn\.current\.fresh \? 0 : turn\.current\.heard\.length, typed: "" \};/);
@@ -403,6 +404,58 @@ describe("voice: what was approved stays", () => {
     // Kynex never gives a verdict: the algorithm is on hold.
     assert.match(line, /"LIMITS",\s+"- Never diagnose[^\n]+\n\s+NO_VERDICT,/);
     for (const part of ["Never name a condition", "never give a percentage or a score of how serious something is", "never grade it (mild, moderate, severe and the like)", "never say how many weeks treatment or recovery will take, even if the patient asks", "Never work any of these out from what the patient tells you"]) assert.ok(NO_VERDICT.includes(part), part);
+  });
+
+  test("12-question sign-up, the real safety screens: the line is read off the screen, and what hands the answers in is by hand (23 Dec)", () => {
+    // The page shows Yes and No only on the one line it is asking, does not name that line to the voice, and sends
+    // no message for each new line. So the app reads the line off the screen and gives it to Kynex, as written.
+    const screen = read("lib/assistant/screen.ts");
+    const assistant = read("components/next/Assistant.tsx");
+    assert.match(screen, /export function askedLine\(\): string \| null \{\s+const yes = pressables\(\)\.find\(\(el\) => answerOf\(labelOf\(el\)\) === "yes"\);/);
+    assert.match(screen, /copy\.querySelectorAll\("button, \[role='button'\], small"\)\.forEach\(\(x\) => x\.remove\(\)\);/);
+    assert.match(assistant, /return now\?\.safety && !now\.question \? \{ \.\.\.now, question: askedLine\(\) \} : now;/);
+    // After a press Kynex is given the next line; with none left, it tells the patient what to press themselves.
+    assert.equal(safetyPressed("Fever, chills or night sweats", true), 'Pressed, for the one line that was asked. The next line is new and NOT answered. Read it aloud now, exactly as written, and wait for the patient\'s own yes or no: "Fever, chills or night sweats"');
+    assert.equal(safetyPressed(null, true), SAFETY_PRESSED);
+    assert.match(safetyPressed(null, false), /No line is waiting for a yes or no now\..*Do not press it for them\.$/);
+    // The check before a stop ("Just checking"): its buttons begin with a yes or a no, so the same check applies,
+    // and reading the button out is that answer.
+    assert.equal(leadOf("Yes, that's right"), "yes");
+    assert.equal(leadOf("हाँ, यह सही है"), "yes");
+    assert.equal(leadOf("No, change my answer"), "no");
+    assert.equal(leadOf("नहीं, जवाब बदलें"), "no");
+    for (const label of ["None of these", "Not now", "Next", "Loss of balance: Yes. Change", "Yesterday", "Nothing"]) assert.equal(leadOf(label), null, label);
+    assert.equal(mayPress("no", ["No, change my answer."], "No, change my answer"), null);
+    assert.equal(mayPress("yes", ["yes that's right"], "Yes, that's right"), null);
+    assert.equal(mayPress("yes", ["Yes"], "Yes, that's right"), null);
+    assert.notEqual(mayPress("yes", ["No, change my answer"], "Yes, that's right"), null);
+    assert.notEqual(mayPress("yes", ["Yes, that's right", "no it is not right"], "Yes, that's right"), null);
+    assert.notEqual(mayPress("no", ["I am not sure"], "No, change my answer"), null);
+    // Kynex is told when that check comes up (on the real page it did not know, and asked which answer to change).
+    assert.match(safetyPopUp("Just checking You answered Yes to: A change in bladder or bowel control", ["Yes, that's right", "No, change my answer"]), /^\[screen\] A check has come up over the safety screen\. Read it to the patient exactly as written, then wait: "Just checking You answered Yes to: A change in bladder or bowel control" Its buttons: Yes, that's right \| No, change my answer\. Press one with tap only when the patient gives a clear yes or a clear no to it/);
+    assert.match(assistant, /const up = signupNow\(\)\?\.safety \? popUp\(\) : null;\s+if \(up && up\.text !== popUpTold\) line\.current\?\.say\(safetyPopUp\(up\.text, up\.buttons\)\);/);
+    assert.match(assistant, /if \(!answerOf\(r\.pressed\) && leadOf\(r\.pressed\)\) return \{ done: true, pressed: r\.pressed, note: POP_UP_PRESSED \};/);
+    assert.match(POP_UP_PRESSED, /The check has closed\..*the patient presses that line on the screen themselves\.$/);
+    assert.match(screen, /export function popUp\(\): \{ text: string; buttons: string\[\] \} \| null \{\s+if \(scope\(\) === document\.body\) return null;/);
+  });
+
+  test("sign-up by voice: an answer that repeats one of the choices Kynex read out is an answer, not an echo (23 Dec)", async () => {
+    // Found on the real 12-question page, 23 Dec 2026: the question reads the choices out, the patient answered with
+    // one of them word for word, and it was thrown away as Kynex's own voice coming back. Kynex then waited for ever.
+    const asked = "Thank you. How bad is it in your lower back? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move.";
+    for (const answer of ["I can't do my regular activities", "some things are hard to do", "I am in bed and can't move", "some discomfort"]) assert.equal(ownEcho(answer, asked), false, answer);
+    assert.equal(ownEcho("come and go", "Does your pain come and go, or is it always there?"), false);
+    assert.equal(ownEcho("spreads to the buttock", "Where exactly is it in your lower back? You can say: Centre, or the whole lower back; One side; Spreads to the buttock; Spreads below the knee."), false);
+    // Still an echo: most of what Kynex said, or a long run of it.
+    assert.equal(ownEcho("what is troubling you", "Hello. What is troubling you today?"), true);
+    assert.equal(ownEcho("How old are you", "How old are you?"), true);
+    assert.equal(ownEcho("How bad is it in your lower back? You can say some discomfort some things are hard", asked), true);
+    assert.equal(ownEcho("you can say some discomfort some things are hard to do I can't do my regular activities", asked), true);
+    // And the answer reaches the sign-up page.
+    const got: string[] = [];
+    const join: SignupVoice = { said: async (text) => (got.push(text), { ok: true, understood: ["question 1"], not_sure: null, next_question: null, note: "" }), now: () => ({ moment: "Question 1 of 12", question: asked, answered: [], still_to_ask: [], safety: false }) };
+    assert.equal((await signupSaid(join, "I can't do my regular activities", asked)).ok, true);
+    assert.deepEqual(got, ["I can't do my regular activities"]);
   });
 
   test("a question from Kynex on Home: asked aloud once, answered by voice, with not now (23 Dec)", () => {
