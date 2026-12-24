@@ -194,6 +194,17 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   cameraFps30: false,
 });
 
+/**
+ * Stage 1 (owner approval 24 Dec 2026, docs/camera-evidence/2026-12-24_leg-identity-activation-plan.md): defaults for
+ * test and clinic-demo accounts only, applied under any saved device override. Real patients keep EXPERIMENTAL_SWITCHES.
+ */
+export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true });
+
+/** Overrides for a test account's session: the stage 1 defaults, then any saved device override. */
+export function testAccountOverrides(saved: Partial<CameraSwitches> = savedOverrides()): Partial<CameraSwitches> {
+  return { ...TEST_ACCOUNT_DEFAULTS, ...saved };
+}
+
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
 
 /** Parses an override string. Anything malformed gives {} (no override), never an exception. */
@@ -220,11 +231,12 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
   return { ...EXPERIMENTAL_SWITCHES, ...overrides };
 }
 
-/** Test accounts: turn one research switch override on or off, keeping any other saved override. */
+/** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
+ * test-account default such as leg identity), keeping any other saved override. */
 export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
-    if (on) o[key] = true; else delete o[key];
+    o[key] = on;
     if (Object.keys(o).length) localStorage.setItem(SWITCHES_STORAGE_KEY, JSON.stringify(o)); else localStorage.removeItem(SWITCHES_STORAGE_KEY);
   } catch {
     // Storage unavailable: the shipped drawing stays.

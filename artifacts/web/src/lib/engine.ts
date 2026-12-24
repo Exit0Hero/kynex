@@ -2,7 +2,7 @@ import { getGetMeQueryKey, useGetMe } from "@kynex/api-client-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as original from "@kynex/motion";
 import * as experimental from "@kynex/motion-experimental";
-import { type CameraSwitches, resolveSwitches, savedOverrides } from "./camera-switches.ts";
+import { type CameraSwitches, resolveSwitches, testAccountOverrides } from "./camera-switches.ts";
 
 /**
  * ONE camera engine (owner decision 19 Dec 2026, docs/camera-evidence/2026-12-19_unified-engine-criteria.md): every
@@ -72,7 +72,7 @@ export function motionEngine(testAccount: boolean | undefined): MotionEngine {
   const choice: EngineChoice = "experimental";
   const m = experimental as unknown as typeof original;
   const version = __KYNEX_ENGINE_VERSION_EXPERIMENTAL__;
-  const switches = resolveSwitches(choice, testAccount ? savedOverrides() : {});
+  const switches = resolveSwitches(choice, testAccount ? testAccountOverrides() : {});
   return {
     choice,
     version,

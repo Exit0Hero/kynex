@@ -34,3 +34,14 @@ test("label is stable and complete", () => {
   assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0 CS1 PR1 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30");
   assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30");
 });
+
+test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts only; a device 'off' still wins", async () => {
+  const { TEST_ACCOUNT_DEFAULTS, testAccountOverrides } = await import("./camera-switches.ts");
+  assert.equal(EXPERIMENTAL_SWITCHES.displayLegIdentity, false, "real patients unchanged");
+  assert.equal(TEST_ACCOUNT_DEFAULTS.displayLegIdentity, true);
+  assert.equal(resolveSwitches("experimental", testAccountOverrides({})).displayLegIdentity, true);
+  assert.equal(resolveSwitches("experimental", testAccountOverrides({ displayLegIdentity: false })).displayLegIdentity, false);
+  // Only leg identity differs from the patient defaults.
+  const t = resolveSwitches("experimental", testAccountOverrides({}));
+  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
+});

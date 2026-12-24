@@ -209,6 +209,7 @@ export function useCamera(
     raf.current = null;
     if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
     vfc.current = null;
+    if (displayStabiliser.current) { diagEvent("leg-identity-summary", { ...displayStabiliser.current.legStats, drawnExchangedFrames: displayStabiliser.current.stats.swaps }); displayStabiliser.current = null; }
     if (slotRef.current) { diagEvent("worker-slot-summary", { ...slotRef.current.stats }); slotRef.current.clear(); slotRef.current = null; }
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;

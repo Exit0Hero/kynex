@@ -40,6 +40,8 @@ test("engine gate (U1/U3): camera-switch overrides apply to test accounts only; 
   assert.equal(test1.switches.secondaryVerification, true);
   assert.equal(test1.switches.twoPersonDetection, false);
   assert.deepEqual(real.switches, EXPERIMENTAL_SWITCHES);
+  assert.equal(real.switches.displayLegIdentity, false, "stage 1: real patients unchanged");
+  assert.equal(test1.switches.displayLegIdentity, true, "stage 1: leg identity on by default for test accounts");
   assert.deepEqual(motionEngine(undefined).switches, EXPERIMENTAL_SWITCHES);
   store.delete("kynex-camera-switches");
 });

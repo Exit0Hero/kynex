@@ -52,3 +52,62 @@ Every account already runs the one engine (U1). Patients get `EXPERIMENTAL_SWITC
 1. Approve stage 1 (test accounts by default) now.
 2. Who reviews it at stage 1 exit (owner, physiotherapist, or both).
 3. Later: approval to merge PR #60 into main, which carries stage 2 and the other changes on this branch.
+
+## Stage 1: done (24 Dec 2026, owner approval "I approve Stage 1")
+
+**What changed (SOURCE).**
+- `camera-switches.ts`: `TEST_ACCOUNT_DEFAULTS = { displayLegIdentity: true }`, applied only through
+  `testAccountOverrides()`, which `engine.ts` uses for test accounts (`isTestAccount`: the listed demo and clinic-demo
+  numbers). `EXPERIMENTAL_SWITCHES.displayLegIdentity` stays `false`, so real patients are unchanged.
+- `?camlegs=0` now stores an explicit "off", so it still turns the default off on one device. `?camlegs=1` turns it on.
+- New diagnostics event, `leg-identity-summary`, written once when a run stops. Fields: frames, jumps, anchored,
+  withheld, expired, and drawnExchangedFrames.
+
+**Red fault joints (SOURCE + UNIT).**
+- The patient's skeleton draws both legs in the same colour. Only red fault joints and green focus joints are coloured.
+- Green focus joints are the exercise's joints on both sides (`required("left") ∪ required("right")`), so an exchange
+  cannot move them.
+- Red joints come from the tracker, which measures the model's own points. On the live drawing they are mapped through
+  `drawnJoint`. In the correction popup they are drawn on the tracker's own frames, which leg identity never touches.
+- New unit tests: for every leg joint, with and without an exchange, the red joint is painted where the tracker's
+  measured point physically is. Joints that are not leg joints are never remapped. The tracker's input frame is never
+  changed.
+- So leg identity cannot put a red mark on a different place from the one the tracker judged. Whether the tracker's
+  point is on the right leg is a model-accuracy question, unchanged by this work.
+
+**Counting, measurement, reports (INTEGRATION).**
+- Setup: real built app, test account, fake camera playing the same recorded squat video, run twice: leg identity on
+  (the new default) and forced off.
+- Both runs: 7 of 10 counted, and every rep had the same classification and the same form result (knee-valgus).
+- Depth matched to within 0.005: the browser's frame timing, not the drawing.
+- Reports are built from these rep results, so they match.
+- After Stop, the summary event appeared: 971 frames, 0 exchanges on this clean front-view clip.
+- Full check: 41 + 1250 + 587 + 222 tests pass.
+
+**Other people, rooms, lighting and camera angles (RECORDED VIDEO).**
+- Clips: the 95 web clips of the drive library (Physitrack, physio channels, stock), covering many different people,
+  indoor and outdoor rooms, daylight and studio light, front and side views, and 640p to 1080p. Bench:
+  `display-bench.ts`, candidate frozen.
+- **86 clips identical to the current drawing.** The other 9 (lunges and calf raises) had drawn swaps cut from 19 to 5.
+  Every error measure moved by no more than 2 %, and lag was +0 ms on every clip.
+- The largest error change was on dr-lunges-1, a clip with swaps: moving error p95 9.9 → 10.1 px.
+- Many of these clips were used while developing earlier camera work. None was used to choose leg identity's settings,
+  which were frozen on 24 Dec before this run.
+- **Video check of the exchanges, by eye:**
+  - dr-lunges-6 is a see-through animated figure, so near and far legs cannot be told apart. Not judgeable.
+  - dr-lunges-13 (real person, outdoors, side view): the first exchange correctly undid a model swap at 6.93 s. But leg
+    identity then **kept the exchange about 0.6 s too long** (7.0–7.67 s), after the model's labels were right again.
+  - On the patient's screen this looks like a brief sweep of the legs, the same kind of glitch the model makes on its
+    own. It cannot move a red joint (see above).
+  - This is the first wrong hold seen on the development, fresh-phone or library checks. It goes on the stage 1
+    review list.
+
+**Not covered yet (needs people and phones, not code).**
+- Other phones (only the iQOO Neo 9 so far) and the back camera.
+- Live low light, and other patients on a real phone.
+- The owner and a physiotherapist reviewing the visual results (agreed as the stage 1 exit).
+
+Suggested review set:
+- The private side-by-side `data/diag-2026-12-24-fresh/lunge-fresh-exchanges-side-by-side.mp4`.
+- A lunge, a step and a calf raise recorded on the test app by each reviewer, with `?camdiag=1`, so the summary counts
+  come with the video.

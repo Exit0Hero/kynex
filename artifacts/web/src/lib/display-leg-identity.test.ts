@@ -89,3 +89,40 @@ test("the input frame is never changed", () => {
   li.apply(f);
   assert.deepEqual(f, before);
 });
+
+test("red fault joints land on the physical leg the tracker measured, whether or not the drawing exchanged the legs", () => {
+  // The tracker measures the model's points (never the display). A fault on model joint j must be painted where that
+  // point physically is. Drawn index drawnJoint(j) must therefore hold the model's point j, for every leg joint, both
+  // when the drawing keeps the model's labels and when it exchanges them.
+  const li = new LegIdentity();
+  for (let t = 0; t < 600; t += 70) {
+    const f = sideApart(t), out = li.apply(f);
+    for (const j of [23, 24, 25, 26, 27, 28, 29, 30, 31, 32]) assert.ok(near(out.image[li.drawnJoint(j)]!, f.image[j]!), `kept, joint ${j}`);
+  }
+  const f = exchange(sideApart(630)), out = li.apply(f);
+  assert.ok(li.exchanged);
+  for (const j of [25, 26, 27, 28, 29, 30, 31, 32]) {
+    assert.notEqual(li.drawnJoint(j), j, `exchanged: joint ${j} is drawn on the other label`);
+    assert.ok(near(out.image[li.drawnJoint(j)]!, f.image[j]!), `exchanged, joint ${j}`);
+  }
+  for (const j of [0, 11, 12, 13, 14, 15, 16, 23, 24]) assert.equal(li.drawnJoint(j), j, `non-leg joint ${j} never remapped`);
+});
+
+test("the same holds through the patient camera's display stabiliser (leg identity setting)", async () => {
+  const { DisplayStabiliser } = await import("./display-stabiliser.ts");
+  const st = new DisplayStabiliser({ gate: false, stretch: false, hipAnchored: true });
+  for (let t = 0; t < 600; t += 70) st.apply(sideApart(t));
+  const f = exchange(sideApart(630)), out = st.apply(f);
+  for (const j of [25, 26, 27, 28]) assert.ok(near(out.image[st.drawnJoint(j)]!, f.image[j]!), `joint ${j}`);
+  assert.ok(st.legStats.jumps >= 1);
+});
+
+test("counting and measurement are untouched: the display stabiliser never changes the frame the tracker also receives", async () => {
+  const { DisplayStabiliser } = await import("./display-stabiliser.ts");
+  const st = new DisplayStabiliser({ gate: false, stretch: false, hipAnchored: true });
+  for (let t = 0; t < 600; t += 70) { const f = sideApart(t), copy = structuredClone(f); st.apply(f); assert.deepEqual(f, copy); }
+  const f = exchange(sideApart(630)), copy = structuredClone(f);
+  const out = st.apply(f);
+  assert.notDeepEqual(out.image, f.image, "the drawing was exchanged");
+  assert.deepEqual(f, copy, "the input (pose.ts `checked`, also handed to onFrame) is unchanged");
+});

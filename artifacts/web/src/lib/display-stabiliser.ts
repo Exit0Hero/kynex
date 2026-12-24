@@ -59,6 +59,8 @@ export class DisplayStabiliser {
   swapped: { legs: boolean; arms: boolean } = { legs: false, arms: false };
 
   private legId = new LegIdentity();
+  /** Leg identity's own counters for this run (diagnostics summary). */
+  get legStats(): { frames: number; jumps: number; anchored: number; withheld: number; expired: number } { return { ...this.legId.stats }; }
   reset(): void {
     this.legId.reset();
     this.s = [];
