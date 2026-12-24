@@ -79,7 +79,9 @@ try {
         for (const q of r.worldLandmarks[k]) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility));
         return out;
       });
-      const truth = [], two = [], one = [], ms2 = [], ms1 = [];
+      const truth = [], two = [], one = [], ms2 = [], ms1 = [], luma = [];
+      // 24 Dec 2026 scene sentinel: a 72 x 64 greyscale copy of every composed frame (base64), for offline replay.
+      const sc72 = document.createElement("canvas"); sc72.width = 72; sc72.height = 64; const g72 = sc72.getContext("2d", { willReadFrequently: true });
       let lastPT = null;
       // Place the patient's median torso at 40 % of the width (wide clips would otherwise push them off the canvas).
       const pv0 = await img("p", 0), pH = H, pW = pH * pv0.naturalWidth / pv0.naturalHeight;
@@ -115,6 +117,8 @@ try {
         }
         truth.push(tr);
         const t = Math.round(k * DT);
+        g72.drawImage(c, 0, 0, 72, 64);
+        { const px = g72.getImageData(0, 0, 72, 64).data, y = new Uint8Array(72 * 64); for (let i = 0; i < y.length; i++) y[i] = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]); let bin = ""; for (const v of y) bin += String.fromCharCode(v); luma.push(btoa(bin)); }
         const bmp = await createImageBitmap(c);
         let a = performance.now(); const r2 = m2.detectForVideo(bmp, t + 1); ms2.push(Math.round((performance.now() - a) * 10) / 10);
         a = performance.now(); const r1 = m1.detectForVideo(bmp, t + 1); ms1.push(Math.round((performance.now() - a) * 10) / 10);
@@ -122,7 +126,7 @@ try {
         two.push(packAll(r2, t)); one.push(packAll(r1, t));
       }
       m2.close(); m1.close();
-      return { truth, two, one, ms2, ms1, W, H };
+      return { truth, two, one, ms2, ms1, W, H, luma };
     }, [sc, KE, K, FPS, P0, pc.frames, nc.frames]);
     writeFileSync(join(OUT, `${sc}.adaptive.json.gz`), gzipSync(JSON.stringify({ format: "kynex-adaptive-composite/1", scenario: sc, patient: process.env.PATIENT, newcomer: process.env.NEWCOMER, ke: KE, fps: FPS, k: K, ...res })));
     const two2 = res.two.filter((c) => c.length >= 2).length;

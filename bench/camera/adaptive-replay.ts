@@ -5,6 +5,8 @@
  * availability, blind time after the newcomer enters, interruptions, two-person share, an estimated phone model cost
  * (31 ms one-person, 54 ms two-person, +11 ms for the first one-person frame after a two-person one: 14 Dec phone
  * measurements), and full reps.
+ * V = -1 (24 Dec 2026): the scene sentinel schedule (scene-sentinel.ts; needs composites with `luma`, see
+ * docs/camera-evidence/2026-12-24_scene-sentinel-criteria.md).
  *
  *   node bench/camera/adaptive-replay.ts <dir with *.adaptive.json.gz> <patient exercise> [V,V,...]
  */
@@ -18,6 +20,7 @@ import { getExercise } from "../../lib/motion-experimental/src/exercises/index.t
 import { START_FOOT_ROOM } from "../../lib/motion-experimental/src/framing.ts";
 import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
 import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
+import { SceneSentinel, SentinelSchedule, poseRegion, type Region } from "../../artifacts/web/src/lib/scene-sentinel.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import { ReacquisitionReadiness } from "../../artifacts/web/src/lib/camera-continuity.ts";
 
@@ -31,7 +34,10 @@ const torso = (f: PoseFrame): Pt => { const i = f.image; return [(i[11]!.x + i[1
 
 export interface Row { scenario: string; V: number; wrong: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number }
 export interface Trace { k: number; one: boolean; n: number; reason: string; who: "patient" | "other" | "none" | "-" }
-export function replay(doc: { truth: { patient: Pt | null; others: Pt[] }[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string }, V: number, trace?: Trace[]): Row {
+export function replay(doc: { truth: { patient: Pt | null; others: Pt[] }[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[] }, V: number, trace?: Trace[]): Row {
+  const sentinel = V < 0 ? new SceneSentinel() : null, schedule = V < 0 ? new SentinelSchedule() : null;
+  if (sentinel && !doc.luma) throw new Error("composite has no luma: rebuild it with the current adaptive-composite.mjs");
+  let region: Region | null = null;
   const DT = 1000 / doc.fps;
   const sc = new SubjectContinuity({ multiple: "continuity" });
   const readiness = new ReacquisitionReadiness(false), integrity = new PoseIntegrity(), smoother = new PoseSmoother();
@@ -40,11 +46,15 @@ export function replay(doc: { truth: { patient: Pt | null; others: Pt[] }[]; two
   let gap = 0, interruptions = 0;
   for (let k = 0; k < doc.k; k++) {
     const t = Math.round(k * DT);
-    const one = V > 0 && !sc.needsVerification && t - last2 < V;
+    const one = sentinel
+      ? schedule!.decide(t, sentinel.update(Uint8Array.from(atob(doc.luma![k]!), (ch) => ch.charCodeAt(0)), region), region !== null && !sc.needsVerification) === "one"
+      : V > 0 && !sc.needsVerification && t - last2 < V;
     const cand = (one ? doc.one[k]! : doc.two[k]!).map((a) => unpackDiagFrame(a));
     if (!one) { last2 = t; two++; est += 54; if (k >= doc.ke && firstTwoAfter === null) firstTwoAfter = (k - doc.ke) * DT; } else est += prevOne ? 31 : 42;
     prevOne = one;
     const sel = one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
+    if (schedule && !one && cand.length > 1) schedule.doubt();
+    region = sel ? poseRegion(sel.image) : null;
     const tr = doc.truth[k]!;
     if (tr.patient) present++;
     if (trace) {
