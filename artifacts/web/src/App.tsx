@@ -21,12 +21,12 @@ import { ConsentPage } from "./pages/onboarding/ConsentPage.tsx";
 import { PermissionFlow } from "./components/permissions/PermissionFlow.tsx";
 import { SecuritySteps } from "./components/onboarding/SecuritySteps.tsx";
 import { permissionsDone } from "./lib/permissions.ts";
-import { setDiag } from "./lib/camera-diag.ts";
-import { setSwitchOverride } from "./lib/camera-switches.ts";
+import { bindDiagnostics } from "./lib/camera-diag.ts";
+import { cameraTestLink } from "./lib/camera-test-link.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { applyLook, useSavedLook } from "./lib/look.ts";
 import { Aura } from "./components/next/Aura.tsx";
 import { AssistantProvider } from "./components/next/Assistant.tsx";
@@ -59,6 +59,12 @@ function SignedInArea() {
   // The next look (version 3.2, approved 11 Dec 2026) is the patient app and the sign-in page.
   // Doctor and admin screens have not been redrawn and keep the earlier look.
   const signedIn = me.data?.status === 200 ? me.data.data : null;
+  const account = me.isError ? null : signedIn;
+  const accountId = account?.id, role = account?.role, testAccount = account?.testAccount;
+  useLayoutEffect(() => {
+    bindDiagnostics(accountId && role ? { id: accountId, role, testAccount: testAccount === true } : null);
+    return () => bindDiagnostics(null);
+  }, [accountId, role, testAccount]);
   const nextLook = !me.isPending && (!signedIn || signedIn.role === "patient" || signedIn.role === "family");
   useEffect(() => applyLook(nextLook ? "next" : "current"), [nextLook]);
 
@@ -68,7 +74,7 @@ function SignedInArea() {
   return (
     <>
       {nextLook && <Aura />}
-      <Screens />
+      <Screens key={signedIn?.id} />
     </>
   );
 }
@@ -136,23 +142,8 @@ function PatientRoutes({ me }: { me: Me }) {
   // Skeleton-stability side-by-side (24 Dec 2026): ?camstab=1 draws through the display stabiliser, ?camstab=0 the
   // shipped drawing. Test accounts only; drawing only.
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const q = params.get("camdiag"), st = params.get("camstab"), wk = params.get("camworker"), lg = params.get("camlegs"), fp = params.get("camfps"), aq = params.get("camaq");
-    if ((q === null && st === null && wk === null && lg === null && fp === null && aq === null) || !(patient && user.testAccount)) return;
-    if (q !== null) setDiag(q === "1");
-    if (st !== null) setSwitchOverride("displayStabiliser", st === "1");
-    if (lg !== null) setSwitchOverride("displayLegIdentity", lg === "1");
-    if (fp !== null) setSwitchOverride("cameraFps30", fp === "30");
-    if (aq !== null) setSwitchOverride("asyncQuality", aq === "1");
-    // Worker inference A/B (24 Dec 2026): the existing test switch (pose-worker.ts), from a link.
-    if (wk !== null) { try { if (wk === "1") localStorage.setItem("kynex-pose-worker", "on"); else localStorage.removeItem("kynex-pose-worker"); } catch { /* storage unavailable */ } }
-    const url = new URL(location.href);
-    url.searchParams.delete("camdiag");
-    url.searchParams.delete("camstab");
-    url.searchParams.delete("camworker");
-    url.searchParams.delete("camlegs");
-    url.searchParams.delete("camfps");
-    location.replace(url.toString());
+    const next = cameraTestLink(location.href, patient && user.testAccount);
+    if (next) location.replace(next);
   }, [patient, user.testAccount]);
   return (
     <Switch>

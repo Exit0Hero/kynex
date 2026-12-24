@@ -453,7 +453,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
           </p>
           <Stats3 lang={lang} tallies={[t]} streak={streak} holds={def.kind !== "reps"} />
           {/* Opt-in diagnostics (test accounts, ?camdiag=1): this exercise's camera data as a file on the phone only. */}
-          {diagOn && <button type="button" className="mt-3 rounded-full border px-3 py-1.5 text-sm" data-testid="diag-save-done" onClick={() => void diagDownload(def.id)}>Save camera diagnostics</button>}
+          {allowResearch && diagOn && <button type="button" className="mt-3 rounded-full border px-3 py-1.5 text-sm" data-testid="diag-save-done" onClick={() => void diagDownload(def.id)}>Save camera diagnostics</button>}
           {step.out.summary && (
             // Camera remediation section 19 (kept through the upstream sync): completed reps (form notes by rep number),
             // partial and unconfirmed apart, possible support use, camera interruptions. No score.

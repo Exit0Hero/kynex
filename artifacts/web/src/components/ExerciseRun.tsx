@@ -1243,7 +1243,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           <div className="w-[34%] text-right">
             {researchIntelligence && !researchOn && <span className="text-xs">Original fallback</span>}
             {/* Opt-in diagnostics (test accounts, ?camdiag=1): saves this page's camera runs as a file on the phone only. */}
-            {diagOn && <button type="button" className="mb-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] text-white" data-testid="diag-save" onClick={() => void diagDownload(def.id)}>Save camera diagnostics</button>}
+            {allowResearch && diagOn && <button type="button" className="mb-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] text-white" data-testid="diag-save" onClick={() => void diagDownload(def.id)}>Save camera diagnostics</button>}
             {diagOn && researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
               <p>Camera intelligence</p>
               {overlayStats && <p data-testid="overlay-latency">Preview processing p95: {overlayStats.age} ms · inference: {overlayStats.inference} ms{overlayStats.stale > 0 ? ` · ${overlayStats.stale}/${overlayStats.samples} old frames withheld` : ""}</p>}

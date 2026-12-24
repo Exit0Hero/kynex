@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bindDiagnostics, diagOn, diagStart, diagDownload, diagRunCount, DIAG_KEY, watchVideoFrames } from "./camera-diag.ts";
+import { cameraTestLink } from "./camera-test-link.ts";
+import { savedOverrides } from "./camera-switches.ts";
+
+const storage = new Map<string, string>();
+const tester = { id: "one", role: "patient", testAccount: true };
+Object.assign(globalThis, {
+  window: {},
+  localStorage: {
+    setItem: (k: string, v: string) => storage.set(k,v),
+    getItem: (k: string) => storage.get(k) ?? null,
+    removeItem: (k: string) => storage.delete(k),
+  },
+});
+
+test("camera links consume every recognised key once, including camaq, without changing other routing", () => {
+  const url = "https://localhost/session?camdiag=1&camlegs=1&camworker=0&camfps=30&camaq=0&camstab=0&lang=hi#start";
+  assert.equal(cameraTestLink(url, false), null);
+  assert.equal(storage.size, 0);
+  const next = cameraTestLink(url, true);
+  assert.equal(next, "https://localhost/session?lang=hi#start");
+  assert.equal(cameraTestLink(next!, true), null);
+  assert.equal(savedOverrides().asyncQuality, false);
+  assert.equal(savedOverrides().displayLegIdentity, true);
+  assert.equal(storage.get(DIAG_KEY), "1");
+  assert.equal(diagOn, false);
+});
+
+test("local opt-in alone cannot record, expose or export another account's landmarks", async () => {
+  storage.set(DIAG_KEY, "1");
+  for (const user of [null, { ...tester, testAccount:false }, { ...tester, role:"clinician" }]) {
+    bindDiagnostics(user);
+    diagStart("experimental");
+    assert.equal(diagOn, false);
+    assert.equal(diagRunCount(), 0);
+    assert.equal("__kynexDiag" in window, false);
+    assert.equal(await diagDownload("blocked"), false);
+  }
+  bindDiagnostics(tester);
+  diagStart("experimental");
+  assert.equal(diagRunCount(), 1);
+  let queued: VideoFrameRequestCallback | undefined;
+  const video = { requestVideoFrameCallback(fn: VideoFrameRequestCallback) { queued = fn; } };
+  watchVideoFrames(video as unknown as HTMLVideoElement, () => true);
+  bindDiagnostics({ ...tester, id: "two" });
+  assert.equal("__kynexDiag" in window, false);
+  diagStart("experimental");
+  const old = queued!;
+  queued = undefined;
+  old(100, { mediaTime: 0, presentedFrames: 1 } as VideoFrameCallbackMetadata);
+  assert.equal(queued, undefined, "old account callback stops");
+  assert.equal(diagRunCount(), 1, "only the new run");
+  bindDiagnostics(null);
+  assert.equal("__kynexDiag" in window, false);
+  assert.equal(await diagDownload("signed-out"), false);
+});
+
+test("storage denial leaves diagnostics off and still cleans the URL", () => {
+  Object.assign(globalThis, { localStorage: { getItem() { throw new Error("denied"); } } });
+  bindDiagnostics(tester);
+  assert.equal(diagOn, false);
+  assert.equal(cameraTestLink("https://localhost/?camaq=1", true), "https://localhost/");
+});
