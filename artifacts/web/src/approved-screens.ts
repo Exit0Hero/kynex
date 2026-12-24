@@ -25,7 +25,7 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   // Sign-up questions
   // THE SIGN-UP PEOPLE SEE (approved and switched on 23 Dec 2026, version 4 drawings): the project head's 12 questions,
   // by talking or by tapping. KYNEX_NEW_SIGNUP=off on the server brings back the sign-up of before.
-  { screen: "The 12: the first screen, talk or tap", in: { "pages/patient/QuestionnaireTwelve.tsx": ["How would you like to answer my questions?", "Talk to Kynex", "Answer on the screen", "You can change at any time. Your answers are kept.", "voiceOnly: true"] } },
+  { screen: "The 12: the first screen, talk or tap", in: { "pages/patient/QuestionnaireTwelve.tsx": ["How would you like to take the assessment?", "Talk to Kynex", "Answer on the screen", "You can change at any time. Your answers are kept.", "voiceOnly: true"] } },
   // Kept from the sign-up of before at the project head's word (screen recording, 23 Dec 2026), and not counted.
   { screen: "The 12: gender, before question 1, not counted", in: { "pages/patient/QuestionnaireTwelve.tsx": ['at === "gender"', "GENDER_Q", "Before we begin"], "lib/signup12/words.ts": ["Prefer not to say"] } },
   { screen: "The 12: age, height and weight on the rulers (\"same thing, we keep this\")", in: { "pages/patient/QuestionnaireTwelve.tsx": ["<BodyPage", "Number: age", "Number: height", "Number: weight"], "pages/patient/QuestionnaireClassic.tsx": ["export function BodyPage", "<Ruler"] } },

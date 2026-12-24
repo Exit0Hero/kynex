@@ -333,9 +333,9 @@ describe("voice: what was approved stays", () => {
     assert.equal(kindOf(now), "talk");
 
     // The first screen: Kynex asks aloud; "talk" or "screen" presses that button; nothing is pressed before the choice.
-    const choice = at({ kind: "choice", moment: "First screen", question: "How would you like to answer my questions?" });
+    const choice = at({ kind: "choice", moment: "First screen", question: "How would you like to take the assessment?" });
     assert.equal(kindOf(choice), "choice");
-    assert.match(signupOpening(choice), /^\[screen\] The first sign-up screen is up\. Ask this aloud, as it is written: "How would you like to answer my questions\?".*press the button that begins "Talk to Kynex" or the button that begins "Answer on the screen" with tap\. Press nothing until they have chosen\.$/);
+    assert.match(signupOpening(choice), /^\[screen\] The first sign-up screen is up\. Ask this aloud, as it is written: "How would you like to take the assessment\?".*press the button that begins "Talk to Kynex" or the button that begins "Answer on the screen" with tap\. Press nothing until they have chosen\.$/);
     assert.ok(talk.includes("THE FIRST SCREEN (kind choice)"));
     assert.ok(talk.includes("Press nothing until they have chosen, do not choose for them, and do not start the questions yourself. After the press say only a few words"));
     const buttons = ["Back", "Talk to Kynex I ask, you answer in your own words", "Answer on the screen One question at a time. Tap your answer"];

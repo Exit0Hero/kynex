@@ -125,7 +125,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   const cur = state && at && /^s\d+$/.test(at) ? state.questions.find((x) => x.id === at) : undefined;
   const voiceOn = ai.state === "listening" || ai.state === "waiting" || ai.state === "speaking" || ai.state === "connecting";
   const live = !!state && !state.stop && !picture && at !== null && !(state.done && Object.keys(state.answers).length === 0);
-  const firstAsk = en ? "How would you like to answer my questions?" : "आप मेरे सवालों के जवाब कैसे देना चाहेंगे?";
+  const firstAsk = en ? "How would you like to take the assessment?" : "आप ये assessment कैसे लेना चाहेंगे?";
 
   /** What is being asked before question 1, as the voice asks it. */
   const aboutAsk = (s: State12, where: At): { id: string; text: string } | null => {
@@ -410,7 +410,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
 
   // The first screen: talk, or tap.
   if (way === null) {
-    const sub = en ? "I can talk with you, or you can read the questions and tap your answers. Both ask the same 12 things." : "मैं आपसे बात कर सकता हूँ, या आप सवाल पढ़कर जवाब टैप कर सकते हैं। दोनों में वही 12 सवाल हैं।";
+    const sub = en ? "You can talk to me, or tap your answers on the screen. It is the same assessment either way." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब चुन सकते हैं। दोनों में assessment एक ही है।";
     return (
       <Page12
         top={
@@ -468,7 +468,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
           </p>
         )}
         <p className="nx-sub mt-3.5 text-[14.5px]">{en ? "You can change at any time. Your answers are kept." : "आप कभी भी बदल सकते हैं। आपके जवाब सेव रहेंगे।"}</p>
-        <KynexAI lang={lang} prompt={{ key: "signup-way", text: firstAsk, aloud: `${firstAsk} ${en ? "You can talk with me, or answer on the screen." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब दे सकते हैं।"}`, choices: [], voiceOnly: true, recorded: true }} />
+        <KynexAI lang={lang} prompt={{ key: "signup-way", text: firstAsk, aloud: `${firstAsk} ${en ? "You can talk to me, or tap your answers on the screen." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब चुन सकते हैं।"}`, choices: [], voiceOnly: true, recorded: true }} />
       </Page12>
     );
   }

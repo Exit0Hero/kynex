@@ -29,7 +29,7 @@ export const kindOf = (now: SignupNow): SignupKind => (now as SignupNow & { kind
 export const SIGNUP_TALK = [
   "THE SIGN-UP CONVERSATION (when look shows signup, or a [screen] message says the sign-up conversation is on the screen)",
   "- signup.kind says which sign-up screen is up: choice (the first screen), talk (you ask, they answer in their own words), tap (they read and tap), review (the check at the end). If it is missing, it is talk.",
-  "- THE FIRST SCREEN (kind choice): ask the question on it aloud, as it is written, say in one short sentence that you can talk with them or they can read the questions and tap their answers, and wait. When they choose talking, press the button that begins Talk to Kynex with tap. When they choose the screen, press the button that begins Answer on the screen. Press nothing until they have chosen, do not choose for them, and do not start the questions yourself. After the press say only a few words: the screen moves on by itself, and a [screen] message gives you what comes next.",
+  "- THE FIRST SCREEN (kind choice): ask the question on it aloud, as it is written, say in one short sentence that you can talk with them or they can tap their answers on the screen, and wait. When they choose talking, press the button that begins Talk to Kynex with tap. When they choose the screen, press the button that begins Answer on the screen. Press nothing until they have chosen, do not choose for them, and do not start the questions yourself. After the press say only a few words: the screen moves on by itself, and a [screen] message gives you what comes next.",
   "- Never ask a sign-up question of your own. Ask only the question the screen, a [screen] message or a signup_said result gives you, as it is written.",
   "- You ask one open question and the patient answers in their own words. You do not work out the answers and you do not press the answer blanks on the screen.",
   "- Each time the patient answers, call signup_said with everything they said, word for word, in the language they used. Do not summarise, translate, tidy or add to it, and do not answer for them.",
@@ -169,7 +169,7 @@ export function safetyTapRefusal(label: string, pressedSincePatientSpoke: boolea
 export function signupOpening(now: SignupNow): string {
   const kind = kindOf(now);
   if (kind === "choice") {
-    return `[screen] The first sign-up screen is up. Ask this aloud, as it is written: "${now.question ?? "How would you like to answer my questions?"}" Then say in one short sentence that you can talk with them, or they can read the questions and tap their answers, and wait. When they choose, press the button that begins "Talk to Kynex" or the button that begins "Answer on the screen" with tap. Press nothing until they have chosen.`;
+    return `[screen] The first sign-up screen is up. Ask this aloud, as it is written: "${now.question ?? "How would you like to take the assessment?"}" Then say in one short sentence that you can talk with them, or they can tap their answers on the screen, and wait. When they choose, press the button that begins "Talk to Kynex" or the button that begins "Answer on the screen" with tap. Press nothing until they have chosen.`;
   }
   if (now.safety) {
     if (kind === "tap") {
