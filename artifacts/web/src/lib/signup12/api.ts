@@ -67,8 +67,8 @@ async function call<T>(path: string, method: "GET" | "POST" | "PUT", body?: unkn
   } catch {
     throw new Error("Can't reach Kynex. Check your connection and try again.");
   }
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; missing?: string };
+  if (!res.ok) throw Object.assign(new Error(data.error ?? "Something went wrong. Please try again."), { missing: data.missing });
   return data;
 }
 

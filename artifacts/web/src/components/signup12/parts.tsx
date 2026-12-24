@@ -9,6 +9,23 @@ import { NIco, type NIcoName } from "../next/NIco.tsx";
  * twelve marks, the rows to tap or tick, and the button that changes from talking to tapping and back.
  */
 
+/**
+ * A page of the sign-up that never needs scrolling to reach its main button (project head, 23 Dec 2026: "This needs to
+ * be within one screen... I don't want to scroll"). The top and the foot stay where they are; only the middle moves,
+ * and only when its content cannot fit (question 2's nine lines on a small phone).
+ */
+export function Page12({ top, children, foot }: { top: ReactNode; children: ReactNode; foot?: ReactNode }) {
+  return (
+    <main className="nx-s12-page">
+      <div className="nx-page nx-s12-in">
+        <div className="nx-s12-top">{top}</div>
+        <div className="nx-s12-mid">{children}</div>
+        {foot && <div className="nx-s12-foot">{foot}</div>}
+      </div>
+    </main>
+  );
+}
+
 /** Back, twelve short marks (one for each question: answered, or the one on the screen) and "n of 12". */
 export function Bar12({ at, done, label, en, onBack }: { at: number | null; done: number[]; label: string; en: boolean; onBack: () => void }) {
   return (
@@ -56,7 +73,8 @@ export function TickAll({ q, picked, lang, busy, showNone, onChange }: { q: Q12;
   return (
     <div className="nx-s12-col">
       {groups.map((g) => (
-        <div key={g.title} className="nx-s12-col">
+        // Six or more short choices sit two to a row on a small phone, so the question and Next fit without scrolling.
+        <div key={g.title} className={`nx-s12-col ${g.options.length >= 6 && g.options.every((o) => opt(o, lang).length <= 16) ? "short" : ""}`}>
           {q.groups.length > 1 && <p className="nx-s12-grp">{g.title.split(", ").map((p) => opt(p, lang)).join(", ")}</p>}
           {g.options.map(row)}
         </div>

@@ -32,6 +32,12 @@ export interface SignupNow {
   still_to_ask: string[];
   /** True on the safety check: each line is read as written and answered only by a clear yes or no. */
   safety: boolean;
+  /**
+   * Which sign-up screen is up (the 12-question sign-up). "choice": the first screen, talk or tap. "talk": Kynex asks
+   * and the patient answers in their own words. "tap": the patient reads and taps, so Kynex does not read the
+   * questions out; a spoken answer still goes through `said`. "review": "Here's what I understood". Missing: "talk".
+   */
+  kind?: "choice" | "talk" | "tap" | "review";
 }
 
 export interface SignupVoice {

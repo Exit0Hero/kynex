@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { questionText, optionText } from "../../lib/questions-hi.ts";
-import { tellVoice } from "../../lib/signup/voice.ts";
+import { laterQuestion } from "../../lib/assistant/later.ts";
 import { answerLater, fetchLater, LATER_KEY, laterNotNow, type LaterCard } from "../../lib/signup12/api.ts";
 import { useAssistant } from "../next/Assistant.tsx";
 import { NIco } from "../next/NIco.tsx";
@@ -10,8 +10,8 @@ import { VoiceMark } from "../VoiceMark.tsx";
 /**
  * "A question from Kynex", on Home (approved 23 Dec 2026, version 4 drawings, pages 23 to 26). The sign-up asks only
  * the 12; the other questions are asked here, one small card at a time, at most one a day. One tap answers it, and
- * "Not now" puts it off to another day. If Kynex's microphone is already on, Kynex asks the same question aloud and
- * the patient can say the answer. The server decides whether there is a card today (routes/signup12.ts): never before
+ * "Not now" puts it off to another day. If Kynex's microphone is on, Kynex asks the same question aloud and the
+ * patient can say the answer. The server decides whether there is a card today (routes/signup12.ts): never before
  * the sign-up is finished, never while a safety stop is open, and never a question that already has an answer.
  */
 function tourSeen(): boolean {
@@ -44,13 +44,17 @@ export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
   }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const voiceOn = ai.state === "listening" || ai.state === "waiting" || ai.state === "speaking";
-  const told = useRef(false);
+  // The join with Kynex's voice (lib/assistant/later.ts): while the card asks, the voice knows the question, the words
+  // on each choice and on "Not now". It asks once when the line is open on Home and presses what the patient says.
+  const showing = !!card && toured && stage === "ask";
   useEffect(() => {
-    if (!card || stage !== "ask" || !voiceOn || told.current) return;
-    told.current = true;
+    if (!showing || !card) return;
     const about = { questionId: card.id, prompt: card.prompt };
-    tellVoice(ai, `[screen] Home shows one question from Kynex on a small card. Ask it once, in a friendly way, then wait: "${questionText(about, lang)}" The choices on the card are: ${card.options.map((o) => optionText(about, o, lang)).join("; ")}. If the patient answers, press the matching choice on the card. If they say not now, press "${en ? "Not now" : "अभी नहीं"}". Do not ask it again.`);
-  }, [card, stage, voiceOn]); // eslint-disable-line react-hooks/exhaustive-deps
+    laterQuestion.current = { question: questionText(about, lang), choices: card.options.map((o) => optionText(about, o, lang)), not_now: en ? "Not now" : "अभी नहीं" };
+    return () => {
+      laterQuestion.current = null;
+    };
+  }, [showing, card, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!card || !toured) return null;
   const about = { questionId: card.id, prompt: card.prompt };

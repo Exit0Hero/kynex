@@ -267,9 +267,11 @@ export function asQuestion(q: Q12): Question {
 /**
  * THE QUESTIONS ASKED LATER, INSIDE THE APP (the head, 23 Dec 2026: "once we have the patient in the app, we can start
  * pushing for more questions while they navigate the app"). These are questions of the published sheet, by id, in the
- * order they are asked: exercise days and time, the goal, sleep, a normal day, scans and what a doctor advised,
- * smoking and alcohol, and for women children and menopause. One small card on Home, at most one a day.
+ * order they are asked: scans or tests first (the head, from the screen recording of 23 Dec: "a small little pop-up
+ * that comes up asking, have you got any scans or tests done"), then exercise days and time, the goal, sleep, a normal
+ * day, what a doctor advised, smoking and alcohol, and for women children and menopause. One small card on Home, at
+ * most one a day.
  */
-export const LATER = ["7.3", "7.4", "7.1", "4.7", "5.10", "5.3", "5.22", "6.1", "6.7", "5.11", "5.12", "5.21", "5.15"];
+export const LATER = ["6.1", "7.3", "7.4", "7.1", "4.7", "5.10", "5.3", "5.22", "6.7", "5.11", "5.12", "5.21", "5.15"];
 /** About you, also questions of the published sheet: age, height and weight. Gender is kept on the account. */
 export const ABOUT = { age: "1.3", height: "5.1", weight: "5.2", gender: "1.2" } as const;

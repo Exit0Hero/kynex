@@ -25,7 +25,9 @@ const AREAS: Record<string, { f?: Dot[]; b?: Dot[] }> = {
   "Ankle or foot": { f: both(60, 226, 7), b: both(60, 226, 7) },
 };
 
-export function BodyFigure({ picked, onToggle, front, back }: { picked: string[]; onToggle: (area: string) => void; front: string; back: string }) {
+/** `only`: the places that can be picked (the 12-question sign-up offers nine). Left out, every area is offered. */
+export function BodyFigure({ picked, onToggle, front, back, only }: { picked: string[]; onToggle: (area: string) => void; front: string; back: string; only?: string[] }) {
+  const areas = Object.entries(AREAS).filter(([name]) => !only || only.includes(name));
   const shape = (
     <>
       <ellipse cx="50" cy="15" rx="9.8" ry="12.6" />
@@ -52,13 +54,13 @@ export function BodyFigure({ picked, onToggle, front, back }: { picked: string[]
             </defs>
             <g fill={`url(#nxb${view})`}>{shape}</g>
             <g clipPath={`url(#nxc${view})`}>
-              {Object.entries(AREAS).flatMap(([name, a]) =>
+              {areas.flatMap(([name, a]) =>
                 picked.includes(name) ? (a[view] ?? []).map((d, i) => <circle key={`${name}${i}`} cx={d[0]} cy={d[1]} r={d[2] * 1.8} fill={`url(#nxg${view})`} />) : [],
               )}
             </g>
-            {Object.entries(AREAS).flatMap(([name, a]) =>
+            {areas.flatMap(([name, a]) =>
               (a[view] ?? []).map((d, i) => (
-                <g key={`${name}${i}`} onClick={() => onToggle(name)} style={{ cursor: "pointer" }}>
+                <g key={`${name}${i}`} {...(only ? { role: "button", "aria-label": name, "aria-pressed": picked.includes(name) } : {})} onClick={() => onToggle(name)} style={{ cursor: "pointer" }}>
                   <circle cx={d[0]} cy={d[1]} r={picked.includes(name) ? 2.5 : 1.8} fill="#fff" stroke={picked.includes(name) ? "#f48020" : "rgba(40,64,93,.5)"} strokeWidth={picked.includes(name) ? 1.3 : 0.7} />
                   <circle cx={d[0]} cy={d[1]} r={d[2]} fill="transparent" />
                 </g>

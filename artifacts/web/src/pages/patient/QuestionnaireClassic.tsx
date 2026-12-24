@@ -23,6 +23,10 @@ import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { failed, ok } from "../../lib/api.ts";
 import { ageFromBirth, goalLabel } from "../../lib/goals.ts";
 import { chapterText, optionText, questionText } from "../../lib/questions-hi.ts";
+import { FinishLater } from "../../components/FinishLater.tsx";
+import { Page12 } from "../../components/signup12/parts.tsx";
+import { moveOnFrom } from "../../lib/signup-flow.ts";
+import { useTapPause } from "../../lib/use-tap-pause.ts";
 import { useLang } from "../../lib/lang.ts";
 import { replayIntro } from "../../lib/prefs.ts";
 import { clearVideos } from "../../lib/videos.ts";
@@ -88,6 +92,8 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
     if (first === -1 && questions.length) setStage("summary");
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearTimeout(advance.current), []);
+  // A second tap must never land on the page that comes next (lib/signup-flow.ts).
+  useTapPause(`${stage}:${index}`);
 
   if (!state) return failed(q) ? <p className="p-6 text-bad">{failed(q)}</p> : <Loading />;
   if (state.stop) return <StopScreen kind={state.stop.kind} me={me} />;
@@ -104,6 +110,10 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
   async function save(question: Question, value: unknown): Promise<boolean> {
     setMessage(undefined);
     setSaving(true);
+    // A QUESTION IS NEVER SKIPPED (lib/signup-flow.ts). The screen moves on only from the page of the question that
+    // was answered, and only once: an answer tapped and then changed used to move on twice.
+    clearTimeout(advance.current);
+    const answeredAt = pages.findIndex((p) => p.kind === "q" && p.question.questionId === question.questionId);
     try {
       const res = await answer.mutateAsync({ questionId: question.questionId, data: { value } });
       if (res.status === 200) {
@@ -112,7 +122,8 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
           clearTimeout(advance.current);
           advance.current = setTimeout(() => {
             setIndex((i) => {
-              const next = (i ?? 0) + 1;
+              const next = moveOnFrom(i ?? 0, answeredAt, answeredAt + 1);
+              if (next === (i ?? 0)) return i;
               // The answer just given can add or remove later questions, so the pages are worked out afresh.
               const fresh = res.data as { questions: Question[]; answers: Record<string, unknown> };
               const total = buildPages([...fresh.questions].sort((a, b) => a.screen - b.screen), fresh.answers).length;
@@ -156,6 +167,14 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
     const res = await finish.mutateAsync().catch(() => undefined);
     if (res?.status === 200) {
       queryClient.setQueryData(getGetQuestionnaireQueryKey(), res);
+      return;
+    }
+    // A question still without an answer is opened straight away, named in its own words, never by a code.
+    const missing = res && "error" in res.data ? (res.data as { missing?: string }).missing : undefined;
+    const open = missing ? pages.findIndex((p) => (p.kind === "q" ? p.question.questionId === missing : p.kind === "body" && p.questions.some((x) => x.questionId === missing))) : -1;
+    if (open >= 0) {
+      go(open);
+      setMessage(en ? "This question still needs an answer." : "इस सवाल का जवाब अभी बाकी है।");
       return;
     }
     setMessage(res && "error" in res.data ? res.data.error : en ? "The questionnaire didn't finish. Please try again." : "प्रश्नावली पूरी नहीं हुई। फिर कोशिश करें।");
@@ -295,6 +314,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
   return (
     <Flow>
       {bar}
+      <FinishLater en={en} />
       <p className="nx-topic">{chapterText(question.chapter, lang)}</p>
       <div className="flex items-start gap-2.5" aria-busy={saving}>
         <VoiceMark className="mt-1 size-[30px] shrink-0" />
@@ -340,9 +360,6 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
             {en ? "Next" : "आगे"}
           </button>
         )}
-        <Link href="/" className="nx-txtb">
-          {en ? "Save and finish later" : "सेव करें, बाद में पूरा करें"}
-        </Link>
       </FlowFoot>
       <KynexAI lang={lang} />
     </Flow>
@@ -384,7 +401,7 @@ function show(value: unknown, en: boolean, scale?: RulerKind, question?: Questio
 }
 
 /** "Your age, height and weight": touch only, so Kynex is not on this screen (D-083). */
-function BodyPage({
+export function BodyPage({
   bar,
   questions,
   answers,
@@ -415,14 +432,20 @@ function BodyPage({
   const words: Record<RulerKind, string> = en ? { age: "Age", height: "Height", weight: "Weight" } : { age: "उम्र", height: "कद", weight: "वज़न" };
   const hasAge = questions.some((q) => SCALES[q.answerType] === "age");
   return (
-    <Flow>
-      {bar}
+    <Page12
+      top={bar}
+      foot={
+        <button type="button" className="nx-pb" disabled={saving} onClick={() => onNext(questions.map((q) => [q, values[q.questionId]!]))}>
+          {en ? "Next" : "आगे"}
+        </button>
+      }
+    >
       <p className="nx-topic">{questions[0]!.chapter}</p>
       <div className="flex items-start gap-2.5" aria-busy={saving}>
         <VoiceMark className="mt-1 size-[30px] shrink-0" />
         <h1 className="nx-q">{hasAge ? (en ? "Your age, height and weight" : "आपकी उम्र, कद और वज़न") : en ? "Your height and weight" : "आपका कद और वज़न"}</h1>
       </div>
-      <div className="mt-4 flex flex-col gap-2.5">
+      <div className="nx-s12-rulers mt-4 flex flex-col gap-2.5">
         {questions.map((q) => {
           const kind = SCALES[q.answerType]!;
           return (
@@ -445,16 +468,11 @@ function BodyPage({
           {message}
         </p>
       )}
-      <FlowFoot>
-        <button type="button" className="nx-pb" disabled={saving} onClick={() => onNext(questions.map((q) => [q, values[q.questionId]!]))}>
-          {en ? "Next" : "आगे"}
-        </button>
-      </FlowFoot>
-    </Flow>
+    </Page12>
   );
 }
 
-function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string }) {
+export function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string }) {
   const list = (items: string[], icon: "close" | "check") =>
     items.map((x) => (
       <p key={x}>

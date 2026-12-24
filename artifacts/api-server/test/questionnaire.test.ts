@@ -118,7 +118,11 @@ describe("the questionnaire", () => {
   test("finishing is refused while a needed answer is missing", async () => {
     const res = await call("POST", "/questionnaire/finish", patient);
     assert.equal(res.status, 400);
-    assert.match(((await res.json()) as { error: string }).error, /2\.1/);
+    // The question is named in its own words, never by its code; the code travels beside it so the app can open it.
+    const body = (await res.json()) as { error: string; missing: string };
+    assert.equal(body.missing, "2.1");
+    assert.match(body.error, /^One question still needs an answer: “Show me where it hurts/);
+    assert.doesNotMatch(body.error, /2\.1/);
   });
 
   test("2.2 offers only the areas picked on 2.1, and the answer to 2.2 decides whether 2.7 is asked", async () => {

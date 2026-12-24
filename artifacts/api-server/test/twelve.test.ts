@@ -318,19 +318,39 @@ describe("the questions asked later, on Home", () => {
     assert.equal(await later(cookie), null);
   });
 
-  test("the first card is the exercise days; once answered, nothing more is asked that day", async () => {
+  test("the first card asks about scans or tests; once answered, nothing more is asked that day", async () => {
     const cookie = await finished("+919811300022");
     const card = await later(cookie);
-    assert.equal(card?.id, "7.3");
-    assert.equal(card?.prompt, "How many days a week can you exercise?");
-    assert.deepEqual(card?.options, ["2 days", "3 days (recommended)", "4 days", "5 days", "Every day"]);
-    assert.equal((await call("PUT", "/questionnaire/answers/7.3", cookie, { value: "4 days" })).status, 200);
+    assert.equal(card?.id, "6.1");
+    assert.equal(card?.prompt, "Have you had any scans or tests for this?");
+    assert.deepEqual(card?.options, ["X-ray", "MRI", "CT", "Blood tests", "None"]);
+    assert.equal((await call("PUT", "/questionnaire/answers/6.1", cookie, { value: ["MRI", "X-ray"] })).status, 200);
     assert.equal(await later(cookie), null, "at most one a day");
+  });
+
+  test("a finish that cannot go through names the question in plain words, never by a code", async () => {
+    const cookie = await patient("+919811300025");
+    await call("PUT", "/signup12/about", cookie, { gender: "male", age: 40, heightCm: 170, weightKg: 75 });
+    await put(cookie, "s1", [{ place: "Knee", level: LOW }]);
+    for (const [id, value] of REST.filter(([id]) => id !== "s9")) await put(cookie, id, value);
+    const res = await call("POST", "/signup12/finish", cookie);
+    assert.equal(res.status, 400);
+    const body = (await res.json()) as { error: string; missing: string };
+    assert.equal(body.missing, "s9");
+    assert.match(body.error, /^One question still needs an answer: “Does your pain come and go, or is it always there\?”$/);
+    assert.doesNotMatch(body.error, /\bs9\b|Question \d/);
+    // The earlier sign-up says it the same way.
+    const old = await call("POST", "/questionnaire/finish", cookie);
+    const oldBody = (await old.json()) as { error: string; missing: string };
+    assert.equal(old.status, 400);
+    assert.match(oldBody.error, /^One question still needs an answer: “.+”$/);
+    assert.doesNotMatch(oldBody.error, /\d\.\d/);
+    assert.match(oldBody.missing, /^\d+\.\d+$/);
   });
 
   test("Not now puts the question off, and it is not asked again that day", async () => {
     const cookie = await finished("+919811300023");
-    assert.equal((await later(cookie))?.id, "7.3");
+    assert.equal((await later(cookie))?.id, "6.1");
     assert.equal((await call("POST", "/signup12/later/not-now", cookie)).status, 200);
     assert.equal(await later(cookie), null);
   });

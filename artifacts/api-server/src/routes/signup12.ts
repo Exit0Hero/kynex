@@ -205,7 +205,7 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
 
   // Beyond the 12: About you, and the questions the app asks later. The same rules as before, on those questions only.
   const today = new Date();
-  const beyond = new Set<string>([...LATER, ABOUT.age, ABOUT.height, ABOUT.weight]);
+  const beyond = new Set<string>([...LATER, ABOUT.age, ABOUT.height, ABOUT.weight, ABOUT.gender]);
   const can = s.sheet.all.filter((q) => beyond.has(q.questionId) && isVisible(q, s.sheet.profile, s.sheet.answers, today) && q.safetyAction === "").map((q) => withResolvedOptions(q, s.sheet.answers));
   const extra = understandByRules(text, lang, can, s.sheet.answers as Answers, focus && beyond.has(focus) ? focus : undefined, labels);
   const more = applyUnderstanding(extra, s.sheet.all, s.sheet.profile, s.sheet.answers as Answers, today);
@@ -227,9 +227,10 @@ signup12Router.post("/signup12/finish", requireRole("patient"), async (req, res)
   const userId = req.user!.id;
   const s = await load(userId);
   if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
-  if (!aboutDone(aboutOf(s))) return void res.status(400).json({ error: "About you still needs an answer." });
+  if (!aboutDone(aboutOf(s))) return void res.status(400).json({ error: "One thing still needs an answer: about you.", missing: "about" });
   const missing = twelveFor(s.answers).find((q) => !complete(q, s.answers[q.id]));
-  if (missing) return void res.status(400).json({ error: `Question ${missing.n} still needs an answer.` });
+  // Named in its own words, with its id so the app can open it with one tap. Never a code.
+  if (missing) return void res.status(400).json({ error: `One question still needs an answer: “${missing.prompt}”`, missing: missing.id });
   const { db } = await getDb();
   await db.update(users).set({ questionnaireDoneAt: new Date(), updatedAt: new Date() }).where(eq(users.id, userId));
   res.json(view(await load(userId)));

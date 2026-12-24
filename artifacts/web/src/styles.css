@@ -1207,12 +1207,9 @@ button.nx-or { min-height: 48px; padding: 0 16px; border-radius: 999px; backgrou
 .nx-s12-grp { font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-ink-soft); font-weight: 700; margin: 6px 4px 0; }
 .nx-s12-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .nx-s12-yn .nx-s12-opt { min-height: 76px; justify-content: center; font-size: 21px; }
-.nx-chips button.nx-s12-open { box-shadow: 0 0 0 2px #f48020; }
+.nx-sheet .nx-s12-opt { background: #fff; min-height: 54px; font-size: 16.5px; }
+.nx-sheet .nx-s12-opt[aria-pressed="true"] { background: #28405d; }
 .nx-chips button svg { width: 16px; height: 16px; stroke-width: 2.6; }
-.nx-s12-lv { padding: 14px; margin-top: 14px; display: flex; flex-direction: column; gap: 9px; border-radius: 28px; }
-.nx-s12-lv .pt { font-size: 16.5px; font-weight: 600; padding: 2px 4px; }
-.nx-s12-lv .nx-s12-opt { min-height: 54px; background: #fff; font-size: 16.5px; }
-.nx-s12-lv .nx-s12-opt[aria-pressed="true"] { background: #28405d; }
 .nx-s12-sw { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 52px; margin-top: 10px; border-radius: 999px; font-size: 15.5px; font-weight: 600; color: #28405d; background: rgb(31 51 80 / 0.06); border: 1.5px solid rgb(31 51 80 / 0.16); }
 .nx-s12-sw svg { width: 20px; height: 20px; color: #f48020; }
 .nx-s12-kept { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: rgb(74 157 106 / 0.12); color: #2f7a4d; font-size: 14.5px; font-weight: 600; }
@@ -1232,6 +1229,53 @@ button.nx-or { min-height: 48px; padding: 0 16px; border-radius: 999px; backgrou
 .nx-s12-chip { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(31 51 80 / 0.07); color: #28405d; flex: none; }
 .nx-s12-chip svg { width: 20px; height: 20px; }
 .nx-s12-sum .nx-sgrp b { color: var(--color-ink); font-weight: 600; text-decoration: underline; text-decoration-color: #f48020; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* A page whose main button never needs scrolling to reach: the top and the foot stay put, only the middle moves. */
+.nx-s12-page { height: 100dvh; overflow: hidden; }
+.nx-s12-in { height: 100%; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding: 14px 16px 0; }
+.nx-s12-top { flex: none; }
+.nx-s12-mid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px 14px; }
+.nx-s12-foot { flex: none; display: flex; flex-direction: column; padding: 10px 76px max(14px, env(safe-area-inset-bottom)) 0; }
+.nx-s12-foot .nx-txtb { padding: 10px 14px 2px; }
+@media (min-width: 1024px) { .nx-s12-in { padding-top: 30px; } .nx-s12-foot { width: 100%; max-width: 420px; align-self: center; padding-right: 0; padding-bottom: 30px; } }
+.nx-s12-mid .nx-topic { margin: 10px 0 6px; }
+.nx-s12-mid .nx-topic:empty { margin: 6px 0 0; }
+.nx-later { display: flex; justify-content: flex-end; margin: -2px 0 -6px; }
+.nx-later a { font-size: 13px; color: var(--color-ink-soft); text-decoration: underline; padding: 8px 2px; }
+.nx-s12-body { margin-top: 8px; }
+.nx-s12-body .nx-bodies svg { height: clamp(150px, calc(100dvh - 404px), 318px); }
+.nx-s12-body .nx-bodies figcaption { margin-top: 3px; }
+.nx-s12-picked { justify-content: center; margin-top: 8px; }
+.nx-s12-picked button { min-height: 40px; }
+.nx-s12-picked button small { font-size: 12px; color: #b3540d; font-weight: 600; }
+.nx-s12-picked + .nx-or, .nx-s12-body + .nx-or { margin-top: 8px; }
+/* A small phone (the project head's is 360 by 640): everything a little tighter, so the question and Next fit. */
+@media (max-height: 720px) {
+  .nx-s12-in { padding-top: 10px; }
+  .nx-s12-mid .nx-q { font-size: 22px; line-height: 1.2; }
+  .nx-s12-mid .nx-q.qs { font-size: 19px; }
+  .nx-s12-mid .nx-sub { font-size: 14px; }
+  .nx-s12-col { gap: 6px; }
+  .nx-s12-mid .nx-s12-opt { min-height: 44px; font-size: 16px; padding-top: 5px; padding-bottom: 5px; }
+  .nx-s12-col.short { display: grid; grid-template-columns: 1fr 1fr; }
+  .nx-s12-col.short .nx-s12-opt { min-height: 48px; padding-left: 10px; padding-right: 8px; gap: 8px; }
+  .nx-s12-mid .nx-s12-opt.none { margin-top: 2px; }
+  .nx-s12-mid .mt-4 { margin-top: 12px; }
+  .nx-s12-rulers { gap: 7px; }
+  .nx-s12-rulers .nx-rul { padding: 7px 14px 6px; }
+  .nx-s12-rulers .nx-rulv { font-size: 30px; }
+  .nx-s12-rulers input.nx-tick { height: 40px; }
+  .nx-s12-mid h1.nx-q.mt-4 { margin-top: 8px; }
+  .nx-s12-mid .nx-cmp h4 { margin-bottom: 2px; font-size: 13px; }
+  .nx-s12-mid .nx-s12-yn .nx-s12-opt { min-height: 64px; font-size: 19px; }
+  .nx-s12-ways { gap: 10px; margin-top: 16px; }
+  .nx-s12-way { min-height: 88px; padding: 14px 16px; }
+  .nx-s12-foot .nx-pb { min-height: 50px; }
+  .nx-s12-foot .nx-sb { min-height: 46px; }
+  .nx-s12-sw { min-height: 44px; margin-top: 8px; font-size: 14.5px; }
+  .nx-s12-mid .nx-srow { min-height: 50px; padding: 7px 0; font-size: 14.5px; }
+  .nx-s12-mid .nx-cmp { padding: 10px 14px 6px; margin-top: 8px; }
+  .nx-s12-mid .nx-cmp p { font-size: 14px; padding: 3px 0; line-height: 1.25; }
+}
 /* One question from Kynex, on Home */
 .nx-s12-ask { padding: 16px 16px 10px; border-radius: 28px; }
 .nx-s12-ask.voice { box-shadow: 0 0 0 2px #f48020, 0 18px 40px -22px rgb(31 51 80 / 0.3); }

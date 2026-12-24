@@ -153,7 +153,9 @@ questionnaireRouter.post("/questionnaire/finish", requireRole("patient"), async 
   if (!state.set) return void res.status(409).json({ error: "The questionnaire isn't ready yet." });
   if (state.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
   const missing = state.visible.find((q) => q.required && state.answers[q.questionId] === undefined);
-  if (missing) return void res.status(400).json({ error: `Question ${missing.questionId} still needs an answer.` });
+  // Never a code on the screen (project head, 23 Dec 2026: "I don't know what question is pending"): the question is
+  // named in its own words, and its id goes with it so the app can open it with one tap.
+  if (missing) return void res.status(400).json({ error: `One question still needs an answer: “${missing.prompt.replace("{first_name}", "").trim()}”`, missing: missing.questionId });
   const { db } = await getDb();
   await db.update(users).set({ questionnaireDoneAt: new Date(), updatedAt: new Date() }).where(eq(users.id, req.user!.id));
   res.json(toResponse(await loadState(req.user!.id)));

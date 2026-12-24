@@ -64,6 +64,26 @@ const SPOT_WORDS: Record<string, [RegExp, string][]> = {
   ],
 };
 
+/** The exact spot said in the same breath as the place: only wordings that cannot be about anything else. */
+const SAME_BREATH_SPOT: Record<string, [RegExp, string][]> = {
+  Neck: [
+    [/\b(down|into|to|till) (my |the )?(hand|fingers)\b|\bbelow (the |my )?elbow\b/, "Spreads to the hand, below the elbow"],
+    [/\b(down|into|to|till) (my |the )?(arm|upper arm)\b|\babove (the |my )?elbow\b/, "Spreads to the arm, above the elbow"],
+    [/\b(in|at|right in) the (cent(re|er)|middle)\b/, "Centre of the neck"],
+    [/\b(on|only) (one|the left|the right|my left|my right) side\b/, "One side"],
+  ],
+  "Upper back": [
+    [/\bbetween (my |the )?shoulder blades\b/, "Between the shoulder blades"],
+    [/\b(the )?(whole|entire) upper back\b/, "The whole upper back"],
+  ],
+  "Lower back": [
+    [/\bbelow (the |my )?knees?\b|ghutne (ke |se )?neeche|घुटने (के |से )?नीचे/, "Spreads below the knee"],
+    [/\b(to|into|down to) (my |the )?buttocks?\b/, "Spreads to the buttock"],
+    [/\b(in|at|right in) the (cent(re|er)|middle)\b|\b(the )?(whole|entire) lower back\b/, "Centre, or the whole lower back"],
+    [/\b(on|only) (one|the left|the right|my left|my right) side\b/, "One side"],
+  ],
+};
+
 const MED_WORD = "(?:medicines?|medication|tablets?|pills?|drugs?|dawa\\w*|goli\\w*|दवा\\w*|गोली\\w*)";
 const END = "(?=$|[\\s,.!?।])";
 
@@ -296,6 +316,29 @@ export function understand12(input: string, lang: Lang, answers: Answers12, focu
     }
   }
 
+  // "My lower back, right in the centre, I can't do my regular activities": when one place is named and the same words
+  // also give its exact spot or how bad it is, those are taken too, so Kynex does not ask for what it was just told.
+  // Only the plain, unmistakable wordings count here; anything less clear is asked.
+  const fresh = focus === "s1" && !asked && touched1 ? hurts.filter((h) => !h.level && !h.spot) : [];
+  if (fresh.length === 1 && hurts.length === 1) {
+    const h = fresh[0]!;
+    for (const c of clauses(text)) {
+      if (c.other || c.unsure || c.tangled) continue;
+      const l = c.lower;
+      if (!h.spot && !c.denied && SAME_BREATH_SPOT[h.place]) {
+        const hit = SAME_BREATH_SPOT[h.place]!.find(([re]) => {
+          const m = re.exec(l);
+          return m && !negated(l, m.index);
+        });
+        if (hit) h.spot = hit[1];
+      }
+      if (!h.level) {
+        const level = levelIn(c);
+        // "A little" and "low" are too loose to take unasked ("lower back", "I sleep a little").
+        if (level && (level !== LEVELS[0] || /\b(some|slight|mild) discomfort\b|थोड़ी तकलीफ़/.test(l))) h.level = level;
+      }
+    }
+  }
   if (touched1) found.set("s1", { id: "s1", value: hurts, words: text.slice(0, 160), text: "" });
 
   // The question being asked right now: a short answer in the words of a choice is its answer. Never a safety question.
