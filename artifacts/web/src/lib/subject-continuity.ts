@@ -20,6 +20,9 @@ export const AMBIGUITY_MARGIN = 0.35;
  */
 export const PROFILE_MIN = 0.75;
 export const PROFILE_MAX = 1.33;
+/** Adaptive attempt 2 (frozen 24 Dec): a one-person frame's picture torso length may change by < 15 % and its picture
+ * shoulder width by < 0.25 torso lengths since the last delivered frame. */
+const SHAPE_TORSO_CHANGE = 0.15, SHAPE_SHOULDER_CHANGE = 0.25;
 const PROFILE_N = 90; // accepted frames kept for the patient's size profile
 const PROFILE_MIN_SAMPLES = 15;
 const MAX_DISTRACTORS = 6;
@@ -94,6 +97,76 @@ export class SubjectContinuity {
   private streak = 0;
   /** BG-M/BG13: a returning person failed the body-size check; their eventual resumption needs readiness. */
   private sizeDoubt = false;
+  /** Adaptive person inference (24 Dec 2026 port of 14 Dec Stage 2): a one-person frame could not confirm the patient. */
+  private verifyNext = true;
+  /** Adaptive (attempt 2): picture torso length and shoulder width of the last delivered frame. */
+  private lastShape: { to: number; sh: number } | null = null;
+  private static shape(f: PoseFrame): { to: number; sh: number } | null {
+    const i = f.image, ok = (k: number) => !!i[k] && Number.isFinite(i[k]!.x + i[k]!.y);
+    if (![11, 12, 23, 24].every(ok)) return null;
+    const mx = (a: number, b: number) => [(i[a]!.x + i[b]!.x) / 2, (i[a]!.y + i[b]!.y) / 2] as const;
+    const s = mx(11, 12), h = mx(23, 24);
+    const to = Math.hypot(s[0] - h[0], s[1] - h[1]), sh = Math.hypot(i[11]!.x - i[12]!.x, i[11]!.y - i[12]!.y);
+    return to > 0 ? { to, sh } : null;
+  }
+
+  /**
+   * Adaptive person inference: true when the next frame must come from two-person inference. A one-person result can
+   * only confirm an already-strong lock; it never shows that nobody else is there, so any loss, interruption, recovery,
+   * re-acquisition, readiness doubt or rejected one-person frame forces a two-person check.
+   */
+  get needsVerification(): boolean {
+    return this.verifyNext || !this.anchor || this.interrupted || this.softMiss || this.reacq !== null || this.streak < 3 || this.sizeDoubt;
+  }
+
+  /**
+   * Adaptive person inference: a frame from ONE-person inference. Primary-only evidence: it may continue a strong lock
+   * (continuous, brief since the last delivered frame, plausible body size, not a known background figure) but never
+   * acquires, recovers, re-acquires, learns body size, or learns or expires background figures. Only "nobody at all"
+   * counts as a miss (the patient is not there); everything else that is doubtful counts as nothing.
+   * Anything doubtful is withheld WITHOUT changing the lock, and the next frame is two-person (needsVerification).
+   */
+  selectPrimaryOnly(frames: readonly PoseFrame[]): PoseFrame | null {
+    this.lastCandidates = frames.map((f) => this.summary(f));
+    this.lastRatios = null;
+    this.needsReadiness = false;
+    this.briefResumed = false;
+    this.lastDecision = "single";
+    const doubt = (why: string): null => { this.verifyNext = true; this.lastReason = `verify:${why}`; return null; };
+    // Attempt 2: a single body that fails position, shape or size is a different body, and is rejected exactly as the
+    // two-person path rejects one body outside the gate (the lock is interrupted); then a two-person check.
+    const different = (why: string): null => { this.reject(why); this.verifyNext = true; this.lastReason = `verify:${why}`; return null; };
+    if (this.needsVerification) return doubt("required");
+    if (frames.length === 0) {
+      // Nobody at all: the one-person model would have found the patient, so this IS a miss for the patient (it says
+      // nothing about anyone else). Counted like a two-person miss, so a vanishing patient is interrupted as quickly as
+      // in the two-person path (14 Dec substitution excess), then the next frame is two-person.
+      this.reject("missing");
+      this.verifyNext = true;
+      this.lastReason = "verify:missing";
+      return null;
+    }
+    if (frames.length > 1) return doubt("several");
+    const frame = frames[0]!;
+    const next = this.describe(frame);
+    const prev = this.anchor;
+    if (!next || !prev) return doubt("malformed");
+    if (next.t <= prev.t) return doubt("stale");
+    if (this.lastAcceptedT === null || next.t - this.lastAcceptedT > SHORT_GAP_MS) return doubt("gap");
+    if (this.isDistractor(next)) return doubt("known-distractor");
+    if (this.continuity(prev, next) === null) return different("outside-gate");
+    const shape = SubjectContinuity.shape(frame), last = this.lastShape;
+    if (!shape) return doubt("malformed");
+    if (last && (Math.abs(shape.to / last.to - 1) >= SHAPE_TORSO_CHANGE || Math.abs(shape.sh - last.sh) >= SHAPE_SHOULDER_CHANGE * last.to)) return different("shape");
+    const d = this.dims(frame);
+    if (!this.plausible(d ? [d] : [])) return different("size");
+    this.lastShape = shape;
+    this.anchor = next;
+    this.lastReason = "continuous-single";
+    this.lastAcceptedT = frame.t; // not accepted(): one-person frames never teach the body-size profile
+    this.streak++;
+    return frame;
+  }
 
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
@@ -151,6 +224,12 @@ export class SubjectContinuity {
   }
 
   select(frames: readonly PoseFrame[]): PoseFrame | null {
+    this.verifyNext = false;
+    const out = this.selectTwo(frames);
+    this.lastShape = out ? SubjectContinuity.shape(out) : null;
+    return out;
+  }
+  private selectTwo(frames: readonly PoseFrame[]): PoseFrame | null {
     this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
     this.needsReadiness = false;

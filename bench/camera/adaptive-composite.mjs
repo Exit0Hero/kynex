@@ -1,0 +1,134 @@
+// DEVELOPMENT ONLY (24 Dec 2026): adaptive single-person inference, composited two-person scenarios with REAL MediaPipe
+// inference. Rebuild of the 14 Dec Stage 3A bench (feat/adaptive-person-inference, composite.html) for this laptop: the
+// patient and newcomer come from local recordings with cached landmarks (truth by construction), and BOTH the two-person
+// and the one-person model analyse EVERY composed frame. Person selection is then replayed offline for any schedule
+// (bench/camera/adaptive-replay.ts), so selection logic can be changed and re-measured without re-running inference.
+// Approximation: the one-person model sees every frame here; in the live schedule it skips the two-person frames.
+// Nothing leaves the machine.
+//
+//   PATIENT=dr-squat-1 NEWCOMER=dr-shoulder-abduction-1 SCENARIOS=alone,background,... KE=60 OUT=dir \
+//   LIST=list-all.tsv POSES=poses-gpu-full PLAYWRIGHT_DIR=... CHROME=... CHROME_ARGS="--enable-gpu --use-angle=d3d11" \
+//     node bench/camera/adaptive-composite.mjs
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { fileURLToPath } from "node:url";
+const require = createRequire(join(process.env.PLAYWRIGHT_DIR ?? process.cwd(), "x.js"));
+const { chromium } = require("playwright-core");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const WEB = join(ROOT, "artifacts/web");
+const MODEL = join(WEB, "public/models/pose_landmarker_full.task"), WASM = join(WEB, "public/mediapipe/wasm");
+const pnpm = join(ROOT, "node_modules/.pnpm");
+const VISION = readdirSync(pnpm).filter((d) => d.startsWith("@mediapipe+tasks-vision@")).map((d) => join(pnpm, d, "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs")).find(existsSync);
+const FPS = 15, K = Number(process.env.K ?? 180), P0 = Number(process.env.P0 ?? 2), KE = Number(process.env.KE ?? 60);
+const OUT = process.env.OUT; mkdirSync(OUT, { recursive: true });
+const list = Object.fromEntries(readFileSync(process.env.LIST, "utf8").replace(/^\uFEFF/, "").split("\n").filter(Boolean).map((l) => l.trim().split("\t")));
+const cache = (id) => JSON.parse(gunzipSync(readFileSync(join(process.env.POSES, `${id}.pf.json.gz`))).toString());
+const dirs = {};
+for (const [tag, id] of [["p", process.env.PATIENT], ["n", process.env.NEWCOMER]]) {
+  dirs[tag] = mkdtempSync(join(tmpdir(), `kx-ad-${tag}-`));
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", list[id], "-vf", `fps=${FPS}`, "-q:v", "3", join(dirs[tag], "f%05d.jpg")]);
+}
+const pc = cache(process.env.PATIENT), nc = cache(process.env.NEWCOMER);
+const b = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: (process.env.CHROME_ARGS ?? "").split(" ").filter(Boolean) });
+const p = await (await b.newContext()).newPage();
+await p.route("http://kx.local/**", (r) => {
+  const u = new URL(r.request().url());
+  const send = (path, type) => r.fulfill({ body: readFileSync(path), contentType: type });
+  if (u.pathname === "/") return r.fulfill({ body: "<!doctype html><title>kx</title><canvas id=c></canvas>", contentType: "text/html" });
+  if (u.pathname === "/vision.mjs") return send(VISION, "text/javascript");
+  if (u.pathname === "/model.task") return send(MODEL, "application/octet-stream");
+  if (u.pathname.startsWith("/wasm/")) return send(join(WASM, u.pathname.slice(6)), u.pathname.endsWith(".wasm") ? "application/wasm" : "text/javascript");
+  const m = u.pathname.match(/^\/([pn])\/(f\d+\.jpg)$/);
+  if (m) return send(join(dirs[m[1]], m[2]), "image/jpeg");
+  return r.fulfill({ status: 404, body: "" });
+});
+await p.goto("http://kx.local/");
+try {
+  for (const sc of (process.env.SCENARIOS ?? "alone,background,crossing,substitution,larger,overlap,disappear,reflection").split(",")) {
+    const t0 = Date.now();
+    const res = await p.evaluate(async ([SC, KE, K, FPS, P0, pFrames, nFrames]) => {
+      const W = 810, H = 720, DT = 1000 / FPS;
+      const c = document.getElementById("c"); c.width = W; c.height = H; const g = c.getContext("2d");
+      const img = async (tag, i) => { const im = new Image(); im.src = `/${tag}/f${String(i + 1).padStart(5, "0")}.jpg`; await im.decode(); return im; };
+      const pts = (pf) => { if (!pf || pf.length < 10) return null; const a = []; for (let i = 0; i < 33; i++) a.push([pf[2 + i * 5], pf[3 + i * 5], pf[5 + i * 5]]); return a; };
+      const torso = (q) => [(q[11][0] + q[12][0] + q[23][0] + q[24][0]) / 4, (q[11][1] + q[12][1] + q[23][1] + q[24][1]) / 4];
+      const bbox = (q) => { const v = q.filter((x) => x[2] > .3); const xs = v.map((x) => x[0]), ys = v.map((x) => x[1]); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); const px = (x1 - x0) * .08, py = (y1 - y0) * .06; return [Math.max(0, x0 - px), Math.max(0, y0 - py), Math.min(1, x1 + px), Math.min(1, y1 + py)]; };
+      const geo = {
+        alone: null,
+        background: { s: .55, x: () => .82, on: (k) => k >= KE },
+        crossing: { s: 1.25, x: (k) => 1.1 - (k - KE) / 45, on: (k) => k >= KE && k < KE + 60 },
+        substitution: { s: 1.0, x: null, on: (k) => k >= KE + 2, cover: (k) => k >= KE },
+        larger: { s: 1.5, x: () => .72, on: (k) => k >= KE },
+        overlap: { s: 1.0, x: () => .58, on: (k) => k >= KE },
+        disappear: { cover: (k) => k >= KE && k < KE + 22 },
+        reflection: { mirror: true, on: (k) => k >= KE },
+      }[SC];
+      if (geo === undefined) throw new Error("unknown scenario " + SC);
+      const v = await import("/vision.mjs");
+      const fileset = await v.FilesetResolver.forVisionTasks("/wasm");
+      const mk = (n) => v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: n, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
+      const m2 = await mk(2), m1 = await mk(1);
+      const r4 = (x) => Math.round((x ?? 0) * 1e4) / 1e4;
+      const packAll = (r, t) => r.landmarks.map((lm, k) => {
+        const out = [t, W / H];
+        for (const q of lm) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility), typeof q.presence === "number" ? r4(q.presence) : -1);
+        for (const q of r.worldLandmarks[k]) out.push(r4(q.x), r4(q.y), r4(q.z), r4(q.visibility));
+        return out;
+      });
+      const truth = [], two = [], one = [], ms2 = [], ms1 = [];
+      let lastPT = null;
+      // Place the patient's median torso at 40 % of the width (wide clips would otherwise push them off the canvas).
+      const pv0 = await img("p", 0), pH = H, pW = pH * pv0.naturalWidth / pv0.naturalHeight;
+      const txs = pFrames.slice(Math.round(P0 * FPS), Math.round(P0 * FPS) + K).map(pts).filter(Boolean).map((q) => torso(q)[0]).sort((x, y) => x - y);
+      const pX = 0.4 * W - (txs.length ? txs[txs.length >> 1] : 0.5) * pW;
+      const toC = (x, y) => [(pX + x * pW) / W, y];
+      for (let k = 0; k < K; k++) {
+        const pi = Math.round(P0 * FPS) + k;
+        const pv = await img("p", pi);
+        g.fillStyle = "#555"; g.fillRect(0, 0, W, H); g.drawImage(pv, pX, 0, pW, pH);
+        const pp = pts(pFrames[pi]); const tr = { patient: null, others: [] };
+        if (pp) { const tc = torso(pp); tr.patient = toC(tc[0], tc[1]); lastPT = tr.patient; }
+        const ppBox = pp ? bbox(pp) : null;
+        if (geo?.cover?.(k) && ppBox) { g.fillStyle = "#777"; g.fillRect(pX + ppBox[0] * pW, ppBox[1] * pH, (ppBox[2] - ppBox[0]) * pW, (ppBox[3] - ppBox[1]) * pH); tr.patient = null; }
+        if (geo?.mirror && geo.on(k) && pp && ppBox) {
+          const [x0, y0, x1, y1] = ppBox, sx = x0 * pv.naturalWidth, sy = y0 * pv.naturalHeight, sw = (x1 - x0) * pv.naturalWidth, sh = (y1 - y0) * pv.naturalHeight;
+          const dw = (x1 - x0) * pW, dh = (y1 - y0) * pH, dx = pX + x1 * pW + dw * .15, dy = y0 * pH;
+          g.save(); g.globalAlpha = .55; g.translate(dx + dw, dy); g.scale(-1, 1); g.drawImage(pv, sx, sy, sw, sh, 0, 0, dw, dh); g.restore();
+          const tc = torso(pp); tr.others.push([(dx + dw - (tc[0] - x0) / (x1 - x0) * dw) / W, (dy + (tc[1] - y0) / (y1 - y0) * dh) / H]);
+        }
+        if (geo?.on && !geo.mirror && geo.on(k)) {
+          const ni = Math.round(P0 * FPS) + (k - KE); const np = pts(nFrames[ni]);
+          if (np && ni >= 0) {
+            const nv = await img("n", ni);
+            const [x0, y0, x1, y1] = bbox(np), nW = nv.naturalWidth, nH = nv.naturalHeight, s = geo.s * pH / nH;
+            const sx = x0 * nW, sy = y0 * nH, sw = (x1 - x0) * nW, sh = (y1 - y0) * nH, dw = sw * s, dh = sh * s;
+            const ntc = torso(np), cx = geo.x ? geo.x(k) * W : (lastPT ? lastPT[0] * W : W / 2);
+            const anchorY = lastPT ? lastPT[1] * H : H / 2;
+            const dx = cx - (ntc[0] * nW - sx) * s, dy = anchorY + (geo.s - 1) * .12 * H - (ntc[1] * nH - sy) * s;
+            g.drawImage(nv, sx, sy, sw, sh, dx, dy, dw, dh);
+            tr.others.push([cx / W, (anchorY + (geo.s - 1) * .12 * H) / H]);
+          }
+        }
+        truth.push(tr);
+        const t = Math.round(k * DT);
+        const bmp = await createImageBitmap(c);
+        let a = performance.now(); const r2 = m2.detectForVideo(bmp, t + 1); ms2.push(Math.round((performance.now() - a) * 10) / 10);
+        a = performance.now(); const r1 = m1.detectForVideo(bmp, t + 1); ms1.push(Math.round((performance.now() - a) * 10) / 10);
+        bmp.close();
+        two.push(packAll(r2, t)); one.push(packAll(r1, t));
+      }
+      m2.close(); m1.close();
+      return { truth, two, one, ms2, ms1, W, H };
+    }, [sc, KE, K, FPS, P0, pc.frames, nc.frames]);
+    writeFileSync(join(OUT, `${sc}.adaptive.json.gz`), gzipSync(JSON.stringify({ format: "kynex-adaptive-composite/1", scenario: sc, patient: process.env.PATIENT, newcomer: process.env.NEWCOMER, ke: KE, fps: FPS, k: K, ...res })));
+    const two2 = res.two.filter((c) => c.length >= 2).length;
+    console.log(`${sc}\t${((Date.now() - t0) / 1000).toFixed(0)} s\tframes with 2 people (2-person model): ${two2}`);
+  }
+} finally {
+  await b.close();
+  for (const d of Object.values(dirs)) rmSync(d, { recursive: true, force: true });
+}
