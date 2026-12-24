@@ -224,3 +224,36 @@ export function diagCamera(track: MediaStreamTrack | undefined, video: HTMLVideo
     }
   }, 1000);
 }
+
+/**
+ * Opt-in patient-camera diagnostics (owner request, 24 Dec 2026): a test account turns this on from a link
+ * (`?camdiag=1`, off with `?camdiag=0`), then saves the runs as a file on the phone. Nothing is uploaded; the file holds
+ * pose points (no picture) and stays on the device until the tester shares it.
+ */
+export const DIAG_KEY = "kynex-camera-diag";
+export function setDiag(on: boolean): void {
+  try { if (on) localStorage.setItem(DIAG_KEY, "1"); else localStorage.removeItem(DIAG_KEY); } catch { /* storage refused */ }
+}
+export const diagRunCount = (): number => (diagOn ? store().runs.length : 0);
+
+/** Download every run of this page as gzip JSON (bench/src/diag.ts reads each run). */
+export async function diagDownload(label: string): Promise<boolean> {
+  if (!diagOn || !store().runs.length) return false;
+  const body = JSON.stringify({ format: "kynex-camera-diag-runs/1", exportedAt: new Date().toISOString(), label, runs: store().runs });
+  let blob = new Blob([body], { type: "application/json" });
+  let ext = "json";
+  try {
+    if (typeof CompressionStream !== "undefined") {
+      blob = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+      ext = "json.gz";
+    }
+  } catch { /* keep plain JSON */ }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `kynex-camera-diag-${label.replace(/[^a-z0-9-]/gi, "-")}-${new Date().toISOString().replace(/[:.]/g, "-")}.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return true;
+}

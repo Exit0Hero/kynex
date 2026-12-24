@@ -21,6 +21,7 @@ import { ConsentPage } from "./pages/onboarding/ConsentPage.tsx";
 import { PermissionFlow } from "./components/permissions/PermissionFlow.tsx";
 import { SecuritySteps } from "./components/onboarding/SecuritySteps.tsx";
 import { permissionsDone } from "./lib/permissions.ts";
+import { setDiag } from "./lib/camera-diag.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
@@ -130,6 +131,15 @@ function PatientRoutes({ me }: { me: Me }) {
   const user = me;
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
+  // Opt-in patient-camera diagnostics (24 Dec 2026): test accounts only, from a link (?camdiag=1 on, ?camdiag=0 off).
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("camdiag");
+    if (q === null || !(patient && user.testAccount)) return;
+    setDiag(q === "1");
+    const url = new URL(location.href);
+    url.searchParams.delete("camdiag");
+    location.replace(url.toString());
+  }, [patient, user.testAccount]);
   return (
     <Switch>
       {/* "Talk to Kynex" voice trial: open to every signed-in tester while the app is in internal testing. */}
