@@ -313,3 +313,56 @@ worker run `worker-gpu`, a camera time on 950 of 950 frames (W1 100 %, was 10 %)
 median 12 ms (max 24), 1 picture thrown away as too old, no fallback, no stall; reps equal to the main-thread run (5 and 5
 in the same 45 s). The laptop is far faster than the phone (25 ms model time), so its speeds say nothing about P1/P2.
 Unit tests WS1-WS5 (worker-slot.test.ts). The phone A/B and the 5-minute run decide.
+
+## Worker attempt 2 and leg identity: phone result (24 Dec 2026, 10:36–10:39 pm; PHYSICAL)
+
+What was recorded: one page session on the new worker (link `?camworker=1&camlegs=1&camdiag=1`): calf raises (136 s,
+stopped at 6 of 15) then forward lunges (87 s, stopped at 20; the plan said 30 per side, my error), screen-recorded.
+**No main-thread run was recorded in this round**, so the comparison below uses the main-thread squat runs from the
+same spot and evening, about an hour earlier. That is not the controlled same-movement A/B the criteria ask for.
+
+### Worker attempt 2: FAILS; the worker stays off
+
+| | Main thread (squats, 16:02) | Worker attempt 1 (squats, 16:22) | **Worker attempt 2 (calf raise / lunge)** |
+|---|---|---|---|
+| Analysed frames / s | 13.9 | 15.4 | **13.4 / 12.9** |
+| Model time p50 / p90 | 54 / 61 ms | 59 / 69 ms | 62 / 73, 63 / 74 ms |
+| Camera time recorded (W1) | 100 % | 10 % | **100 % (pass)** |
+| Camera → skeleton drawn p50 / p95 | 84 / 121 ms | ≈ 96 / 149 ms (estimated) | **87 / 127, 89 / 127 ms (measured)** |
+| Long main-thread tasks | 14.1 / s | 0.1 / s | 0.1 / s, 0.0 / s |
+| Waiting pictures sent / thrown away as too old | – | – | 908 / 761, 546 / 522 |
+
+- **P1 fail:** fewer frames analysed than the main thread (13.4 and 12.9 against 13.9), and the delay is not lower.
+- **P2 fail (narrowly):** median 3–5 ms later (allowed), p95 6 ms later (5 allowed).
+- **P3 partial:** 247 s of continuous worker use (not 5 minutes). No fallback, crash or stall (largest gap 210 ms).
+- **P4 partial pass:** model time +3.7 % from the first minute to the last (allowed 15 %), over 4.1 minutes.
+- **W1 pass:** every frame now carries its camera time, so the delay is measured.
+- Freshness worked as designed: about half of the waiting pictures were too old and were thrown away. The trade-off
+  turned out worse than the simulation predicted, partly because the model ran slower this round (62–63 ms against
+  59 ms earlier, after hours of testing). The simulation assumed 59 ms.
+
+Decision: the one authorised attempt fails P1 and P2, so the worker stays off. The fresh-frame scheduling, camera times
+and slot diagnostics stay in the code (worker path only, test switch only). Clear, repeatable benefit: the main thread is
+almost never blocked (14 → 0.1 long tasks a second).
+
+### Leg identity, fresh validation: PASSES the frozen attempt 3 gate
+
+Fresh physical files recorded after its criteria: lunges (20 reps, artefact clip) and calf raises plus 8 squat runs
+(clean clips), all from 24 Dec evening. Bench: `display-bench.ts`, candidate `{gate:false, stretch:false,
+hipAnchored:true}` exactly as frozen.
+
+| Check | Result |
+|---|---|
+| A1 moving error (median per-clip ratio) | p95 1.000, median 1.000: pass |
+| A2 still error and step | 1.000: pass |
+| A3 lag | +0 ms median, +0 ms p90: pass |
+| A4 gain on the artefact clip (fresh lunges) | drawn leg swaps 15 → 3 (0.20; required ≤ 0.25): **pass** |
+| A5 no harm on clean clips, clip by clip | all 9 clean clips identical to the current drawing (every ratio 1.000): **pass** |
+| A6 synthetic | unchanged code, passed in development: pass |
+| A7 video check | 7 exchange moments on the fresh lunge recording, 3 frames each (21 frames): no leg drawn away from the real legs. Same standard as the development check. The recording's resolution does not allow every left/right colour to be confirmed independently. |
+| A8 counting, measurement, coaching | display only; the tracker never sees it: pass |
+
+Private side-by-side: `data/diag-2026-12-24-fresh/lunge-fresh-exchanges-side-by-side.mp4` (not committed).
+
+**Leg identity meets its frozen gate on development and fresh data.** It may be proposed for activation. Turning it on
+for patients is the owner's decision (P6) and has not been done.
