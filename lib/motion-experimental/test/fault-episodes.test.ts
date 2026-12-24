@@ -53,3 +53,20 @@ test("no episode when the hips are off-screen, and none for upright shrugs", () 
   assert.equal(feed(shrugs(1.1, () => 0.2)).result.faultEpisodes.filter((e) => e.faultId === "trunk-side-lean").length, 0);
   assert.equal(feed(shrugs(0.55, () => 0)).result.faultEpisodes.length, 0);
 });
+
+test("red joints are the affected segment only (24 Dec physical test: knee-past-toes coloured the head and trunk)", () => {
+  const rule = (ex: string, id: string) => getExercise(ex)!.faults.find((f) => f.id === id)!;
+  assert.deepEqual(rule("forward-lunge", "knee-past-toes").highlight!("left"), [LM.leftKnee, LM.leftAnkle, LM.leftFootIndex]);
+  const lean = rule("forward-lunge", "leaning-forward").highlight!("left");
+  assert.ok(!lean.includes(LM.nose) && !lean.includes(LM.leftEar), "the head is only a reference for trunk lean");
+  // Every highlight joint is one the rule already relies on (so it is never a joint the reliability gate ignored).
+  for (const ex of ["forward-lunge", "squat", "shoulder-flexion", "calf-raise", "sit-to-stand"]) {
+    const def = getExercise(ex);
+    if (!def) continue;
+    for (const f of def.faults) for (const s of ["left", "right"] as const) {
+      if (!f.highlight) continue;
+      const uses = new Set(f.uses?.(s) ?? def.required(s));
+      for (const j of f.highlight(s)) assert.ok(uses.has(j), `${ex} ${f.id} highlights ${j} which it does not use`);
+    }
+  }
+});

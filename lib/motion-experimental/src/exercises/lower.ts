@@ -291,6 +291,7 @@ export const forwardLunge: ExerciseDefinition = {
     {
       id: "knee-past-toes",
       uses: (s) => [LM.nose, LM.leftEar, LM.rightEar, ...reqBoth("Shoulder", "Hip", "Ankle")(), ...req("Knee", "FootIndex")(s)],
+      highlight: (s) => req("Knee", "Ankle", "FootIndex")(s),
       message: t("Front knee is far past the toes", "आगे का घुटना उँगलियों से बहुत आगे है"),
       cue: t("Keep your front knee above your ankle", "आगे का घुटना टखने के ऊपर रखिए"),
       severity: "minor",
@@ -453,6 +454,7 @@ export const hamstringCurl: ExerciseDefinition = {
     {
       id: "thigh-swinging",
       uses: (s) => [LM.nose, LM.leftEar, LM.rightEar, ...req("Shoulder", "Hip", "Knee")(s)],
+      highlight: (s) => req("Hip", "Knee")(s),
       message: t("Thigh is moving forward", "जाँघ आगे जा रही है"),
       cue: t("Keep your thigh pointing down", "जाँघ नीचे की ओर सीधी रखिए"),
       severity: "minor",

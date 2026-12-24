@@ -248,6 +248,11 @@ export interface FaultRule {
    */
   uses?: (side: Side) => number[];
   /**
+   * Coaching (24 Dec 2026): the joints to colour red when this fault is confirmed, where they are fewer than `uses`
+   * (the head and trunk are often only a reference for the test). Default: `uses`, else the exercise's required joints.
+   */
+  highlight?: (side: Side) => number[];
+  /**
    * D-FORM-1: whether this frame's camera view allows the check at all (e.g. a picture-plane measure seen from an angle).
    * A frame where it does not is treated like one where the landmarks are hidden: not judged, and counted toward
    * "unassessed" (FA1). Absent = always assessable.

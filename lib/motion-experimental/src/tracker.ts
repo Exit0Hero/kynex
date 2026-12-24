@@ -1219,7 +1219,7 @@ export class ExerciseTracker {
           st.episode = {
             faultId: rule.id, side: this.def.laterality === "bilateral" ? null : m.side,
             attempt: this.reps.length + this.holds.length + 1, startMs: st.since, endMs: null,
-            joints: [...ids], severity: rule.severity,
+            joints: [...(rule.highlight?.(side) ?? ids)], severity: rule.severity,
           };
           this.faultEpisodes.push(st.episode);
         }

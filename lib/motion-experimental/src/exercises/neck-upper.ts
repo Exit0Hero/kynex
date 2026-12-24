@@ -305,6 +305,7 @@ export const elbowFlexion: ExerciseDefinition = {
     {
       id: "elbow-drifting",
       uses: (s) => [LM.leftHip, LM.rightHip, LM.leftShoulder, LM.rightShoulder, LM[`${s}Elbow`]],
+      highlight: (s) => [LM[`${s}Shoulder`], LM[`${s}Elbow`]],
       message: t("Upper arm is swinging", "ऊपरी बाँह हिल रही है"),
       cue: t("Keep your elbow by your side", "कोहनी बगल में रखिए"),
       severity: "minor",
