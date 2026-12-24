@@ -38,6 +38,7 @@ import { checkpoint, recover, sendResult } from "../../lib/save-recovery.ts";
 import { carryHasWork, type CameraCarry } from "../../lib/manual-carry.ts";
 import { saveVideo } from "../../lib/videos.ts";
 import { speak, stopSpeaking } from "../../lib/voice.ts";
+import { diagDownload, diagOn } from "../../lib/camera-diag.ts";
 import { JUST_FINISHED_KEY, sessionMinutes } from "../PatientHome.tsx";
 
 type Lang = "en" | "hi";
@@ -451,6 +452,8 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
               : en ? `Nice work, ${name}. ${def.name.en} is done.` : `बहुत बढ़िया, ${name}। ${def.name.hi} पूरा हुआ।`}
           </p>
           <Stats3 lang={lang} tallies={[t]} streak={streak} holds={def.kind !== "reps"} />
+          {/* Opt-in diagnostics (test accounts, ?camdiag=1): this exercise's camera data as a file on the phone only. */}
+          {diagOn && <button type="button" className="mt-3 rounded-full border px-3 py-1.5 text-sm" data-testid="diag-save-done" onClick={() => void diagDownload(def.id)}>Save camera diagnostics</button>}
           {step.out.summary && (
             // Camera remediation section 19 (kept through the upstream sync): completed reps (form notes by rep number),
             // partial and unconfirmed apart, possible support use, camera interruptions. No score.
