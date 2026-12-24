@@ -19,6 +19,11 @@ export interface StoredVideo {
    * Segment start times are on the outline's clock.
    */
   segments?: VideoSegment[];
+  /**
+   * Approved recap (24 Dec 2026): the saved reps' and form faults' clock (ms from the track start) plus this offset gives
+   * the exercise clock above. Absent in older videos, which then show no recap markers.
+   */
+  trackOffsetMs?: number;
   savedAt: number;
 }
 
@@ -108,6 +113,8 @@ export class CameraRecorder {
   outline: number[][] = [];
   private t0 = 0;
   private begun = false;
+  /** performance.now() when recording began (the exercise clock's zero); null before it starts. */
+  get startedAt(): number | null { return this.t0 > 0 ? this.t0 : null; }
 
   start(stream: MediaStream | null) {
     if (!stream?.active || this.rec || this.stopping || typeof MediaRecorder === "undefined") return;

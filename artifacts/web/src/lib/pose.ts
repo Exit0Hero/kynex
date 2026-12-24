@@ -627,6 +627,8 @@ export function drawPose(
     fit?: "contain" | "cover";
     /** Upstream (next look): true = the picture fills the screen; the same as fit "cover". */
     fill?: boolean;
+    /** Approved coaching (24 Dec 2026): joints of the confirmed form fault, painted red. */
+    faultJoints?: readonly number[];
   },
 ) {
   const rect = canvas.getBoundingClientRect();
@@ -666,6 +668,7 @@ export function drawPose(
       state: o.state,
       fit: o.fit,
       fill: o.fill,
+      faultJoints: o.faultJoints?.filter((i) => !nativeFallback.has(i)),
     },
     w,
     h,

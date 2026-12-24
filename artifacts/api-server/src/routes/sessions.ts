@@ -232,6 +232,8 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
         durationSeconds: input.durationSeconds,
         // Phase 1.8: how it was captured (engine, build, tracking losses). Older app builds don't send it: stored as null.
         capture: input.capture ?? null,
+        // Approved 24 Dec 2026: confirmed form faults for the recap (camera results only).
+        formEvents: input.mode === "camera" ? input.formEvents ?? null : null,
       })
       .onConflictDoNothing()
       .returning({ id: sessionExercises.id });

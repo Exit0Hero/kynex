@@ -1830,6 +1830,43 @@ export interface CaptureInfo {
   manualHolds?: number;
 }
 
+/**
+ * @nullable
+ */
+export type FormEventSide = typeof FormEventSide[keyof typeof FormEventSide] | null;
+
+
+export const FormEventSide = {
+  left: 'left',
+  right: 'right',
+} as const;
+
+/**
+ * A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.
+ */
+export interface FormEvent {
+  /** @pattern ^[a-z0-9-]{1,60}$ */
+  fault: string;
+  /** @nullable */
+  side: FormEventSide;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  startMs: number;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  endMs: number;
+  /**
+     * @maxItems 33
+     * @items.minimum 0
+     * @items.maximum 32
+     */
+  joints: number[];
+}
+
 export interface SessionExerciseInput {
   /** @nullable */
   itemId: string | null;
@@ -1892,6 +1929,11 @@ export interface SessionExerciseInput {
   durationSeconds: number;
   track: MotionTrack | null;
   capture?: CaptureInfo;
+  /**
+     * Optional (24 Dec 2026): each confirmed form fault, for the video recap. Camera only.
+     * @maxItems 300
+     */
+  formEvents?: FormEvent[];
 }
 
 export interface SavedExercise {
@@ -2085,6 +2127,7 @@ export interface ReportExercise {
   hasTrack: boolean;
   durationSeconds: number;
   capture: CaptureInfo | null;
+  formEvents?: FormEvent[];
 }
 
 export type SessionReportCheckIn = {

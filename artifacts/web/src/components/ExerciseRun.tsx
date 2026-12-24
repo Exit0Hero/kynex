@@ -49,6 +49,7 @@ import { RoomHint, roomIssueOf } from "../lib/step-room.ts";
 import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
 import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
 import { FaceShadow, faceShadowWanted } from "../lib/face-shadow.ts";
+import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
 const SWAP_GROUPS = ["arms", "legs"] as const;
@@ -64,7 +65,7 @@ export interface RunOutput {
   /** UTC epoch mapped from the movement track monotonic first-frame clock. */
   timelineOriginMs?: number | null;
   result: Omit<SessionExerciseInput, "itemId" | "exerciseSlug" | "feeling">;
-  video: { blob: Blob; outline: number[][]; mirrored: boolean; segments?: VideoSegment[] } | null;
+  video: { blob: Blob; outline: number[][]; mirrored: boolean; segments?: VideoSegment[]; trackOffsetMs?: number } | null;
   /** Camera remediation section 19: the end-of-exercise summary shown to the patient (not sent to the server as such). */
   summary?: { kind: ExerciseDefinition["kind"]; data: ExerciseSummary } | null;
 }
@@ -267,6 +268,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const lastPopupAt = useRef(-Infinity);
   const [popup, setPopup] = useState<{ cue: string; joints: number[]; frames: ReplayFrame[] } | null>(null);
   const popupOn = useRef(false);
+  // Approved coaching (24 Dec 2026): red joints of the confirmed fault and its correction, shown while it lasts.
+  const highlight = useRef(new FaultHighlight());
+  const [liveFault, setLiveFault] = useState<LiveFault | null>(null);
+  const liveFaultId = useRef<string | null>(null);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
   const floorPattern = useRef<FloorPattern | null>(null);
@@ -482,6 +487,18 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           quality: Math.round(h.quality),
         })),
       );
+      // Approved recap (24 Dec 2026): each confirmed form fault in the counted part of each set, on the reps' clock.
+      const formEvents = sets.flatMap(({ r, goT }) =>
+        ((r as { faultEpisodes?: { faultId: string; side: "left" | "right" | null; startMs: number; endMs: number | null; joints: number[] }[] }).faultEpisodes ?? [])
+          .filter((e) => (e.endMs ?? e.startMs) >= goT)
+          .map((e) => ({
+            fault: e.faultId,
+            side: e.side,
+            startMs: Math.max(0, Math.round(track.current.rel(Math.max(e.startMs, goT)))),
+            endMs: Math.max(0, Math.round(track.current.rel(e.endMs ?? e.startMs))),
+            joints: e.joints.filter((j) => j >= 0 && j <= 32).slice(0, 33),
+          })),
+      ).slice(0, 300);
       const faultCounts: Record<string, number> = {};
       for (const { r } of counted) for (const [k, n] of Object.entries(r.faultCounts)) faultCounts[k] = (faultCounts[k] ?? 0) + n;
       // Best range across both sides: the one furthest toward the target.
@@ -529,6 +546,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           durationSeconds: Math.round((Date.now() - startedAt.current) / 1000),
           // The checkpoint never keeps the track (save-recovery.ts), so a peek does not encode it.
           track: peek ? null : track.current.encode(),
+          ...(formEvents.length ? { formEvents } : {}),
           capture: {
             engine: engine.choice,
             engineVersion: engine.version,
@@ -540,7 +558,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           },
         },
         // V1/V2: a camera restart leaves several segments; `blob` stays the first so older readers still play something.
-        video: recorded ? { blob: recorded.segments[0]!.blob, outline: recorder.current.outline, mirrored: facing === "user", ...(recorded.segments.length > 1 ? { segments: recorded.segments } : {}) } : null,
+        video: recorded ? { blob: recorded.segments[0]!.blob, outline: recorder.current.outline, mirrored: facing === "user", ...(recorded.segments.length > 1 ? { segments: recorded.segments } : {}), ...(track.current.t0 !== null && recorder.current.startedAt !== null ? { trackOffsetMs: Math.round(track.current.t0 - recorder.current.startedAt) } : {}) } : null,
       });
     },
     [def, facing, onFinish, rounds, engine, perSet, item.sets, onTimelinePhase],
@@ -703,6 +721,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       }
       faceShadow.current?.tick(now, !!frame && [11, 12].every((i) => ((frame.image[i] as { presence?: number; visibility?: number } | undefined)?.presence ?? frame.image[i]?.visibility ?? 0) >= 0.5));
       let state: "good" | "fault" | "idle" = "idle";
+      let faultJointsNow: number[] = [];
+      let highlighted = false;
       let snapshotForFrame: TrackerSnapshot | null = null;
       let snapshotTracker: typeof tracker.current = null;
       // FIX-02: picture quality once a second from a 160 x 120 grey copy (advice only).
@@ -915,7 +935,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             goT.current = now;
             diagEvent("start", "go");
           }
-          state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
+          {
+            // Experimental engine: only the fault's own joints turn red, the rest stays green. Original engine: whole-colour.
+            const perJoint = "faultJoints" in s;
+            const hl = highlight.current.update(now, perJoint && startGate.current.counting ? liveFaults(s as unknown as Parameters<typeof liveFaults>[0]) : []);
+            highlighted = true;
+            faultJointsNow = hl.joints;
+            if ((hl.fault?.id ?? null) !== liveFaultId.current) { liveFaultId.current = hl.fault?.id ?? null; setLiveFault(hl.fault); }
+            state = !perJoint && s.activeFaults.length ? "fault" : hl.fault || s.status === "active" || s.status === "holding" ? "good" : "idle";
+          }
           if (inSet() >= setTargetOf(def, perSet)) {
             setSnap(s);
             endSet(now);
@@ -950,6 +978,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
+      if (!highlighted && liveFaultId.current !== null) { highlight.current.reset(); liveFaultId.current = null; setLiveFault(null); }
       if (canvas.current) {
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         // FIX-05: no framing box; the edge glow shows the state.
@@ -959,7 +988,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // Never let a lagging drawing follow the live preview for half a second.
         // Scoring above is intentionally untouched; only the preview is withheld.
         overlayLifetime.current.mark(source, !!drawing);
-        drawPose(canvas.current, video, drawing, { mirror: facing === "user", focus, state, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
+        drawPose(canvas.current, video, drawing, { mirror: facing === "user", focus, state, faultJoints: faultJointsNow, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
         if (diagOn && routed && timing) {
           const end = performance.now();
           const stats = overlayPerformance.current.sample(source, end, timing.inferMs);
@@ -1227,7 +1256,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         {!hint && placed && s?.status === "calibrating" && <p className="mx-auto mt-2 w-fit rounded-full bg-black/50 px-3 py-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
       </div>
       {/* One short line at a time, in a slim strip above the controls. */}
-      {showTip && !popup && <p role="status" className="absolute inset-x-6 bottom-24 z-20 mx-auto w-fit max-w-md truncate rounded-full bg-accent-500/95 px-4 py-2 text-center text-sm font-semibold">{showTip}</p>}
+      {liveFault && !popup && <p role="status" className="absolute inset-x-6 bottom-24 z-20 mx-auto w-fit max-w-md truncate rounded-full bg-[#b42323]/95 px-4 py-2 text-center text-sm font-semibold text-white" data-testid="live-correction">{liveFault.cue[lang]}</p>}
+      {showTip && !popup && !liveFault && <p role="status" className="absolute inset-x-6 bottom-24 z-20 mx-auto w-fit max-w-md truncate rounded-full bg-accent-500/95 px-4 py-2 text-center text-sm font-semibold">{showTip}</p>}
       {popup && (
         <CorrectionPopup
           frames={popup.frames}

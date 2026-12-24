@@ -1406,6 +1406,18 @@ export const getSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
 export const getSessionResponseExercisesItemCaptureOneManualHoldsMin = 0;
 export const getSessionResponseExercisesItemCaptureOneManualHoldsMax = 100;
 
+export const getSessionResponseExercisesItemFormEventsItemFaultRegExp = new RegExp('^[a-z0-9-]{1,60}$');
+export const getSessionResponseExercisesItemFormEventsItemStartMsMin = 0;
+export const getSessionResponseExercisesItemFormEventsItemStartMsMax = 7200000;
+
+export const getSessionResponseExercisesItemFormEventsItemEndMsMin = 0;
+export const getSessionResponseExercisesItemFormEventsItemEndMsMax = 7200000;
+
+export const getSessionResponseExercisesItemFormEventsItemJointsItemMin = 0;
+export const getSessionResponseExercisesItemFormEventsItemJointsItemMax = 32;
+
+export const getSessionResponseExercisesItemFormEventsItemJointsMax = 33;
+
 
 
 export const GetSessionResponse = zod.object({
@@ -1615,7 +1627,14 @@ export const GetSessionResponse = zod.object({
   "uncertainAttempts": zod.int().min(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(getSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
   "manualReps": zod.int().min(getSessionResponseExercisesItemCaptureOneManualRepsMin).max(getSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(getSessionResponseExercisesItemCaptureOneManualHoldsMin).max(getSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
-}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()]),
+  "formEvents": zod.array(zod.object({
+  "fault": zod.string().regex(getSessionResponseExercisesItemFormEventsItemFaultRegExp),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "startMs": zod.int().min(getSessionResponseExercisesItemFormEventsItemStartMsMin).max(getSessionResponseExercisesItemFormEventsItemStartMsMax),
+  "endMs": zod.int().min(getSessionResponseExercisesItemFormEventsItemEndMsMin).max(getSessionResponseExercisesItemFormEventsItemEndMsMax),
+  "joints": zod.array(zod.int().min(getSessionResponseExercisesItemFormEventsItemJointsItemMin).max(getSessionResponseExercisesItemFormEventsItemJointsItemMax)).max(getSessionResponseExercisesItemFormEventsItemJointsMax)
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional()
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -1726,6 +1745,20 @@ export const saveSessionExerciseBodyCaptureManualRepsMax = 1000;
 
 export const saveSessionExerciseBodyCaptureManualHoldsMin = 0;
 export const saveSessionExerciseBodyCaptureManualHoldsMax = 100;
+
+export const saveSessionExerciseBodyFormEventsItemFaultRegExp = new RegExp('^[a-z0-9-]{1,60}$');
+export const saveSessionExerciseBodyFormEventsItemStartMsMin = 0;
+export const saveSessionExerciseBodyFormEventsItemStartMsMax = 7200000;
+
+export const saveSessionExerciseBodyFormEventsItemEndMsMin = 0;
+export const saveSessionExerciseBodyFormEventsItemEndMsMax = 7200000;
+
+export const saveSessionExerciseBodyFormEventsItemJointsItemMin = 0;
+export const saveSessionExerciseBodyFormEventsItemJointsItemMax = 32;
+
+export const saveSessionExerciseBodyFormEventsItemJointsMax = 33;
+
+export const saveSessionExerciseBodyFormEventsMax = 300;
 
 
 
@@ -1875,7 +1908,14 @@ export const SaveSessionExerciseBody = zod.object({
   "uncertainAttempts": zod.int().min(saveSessionExerciseBodyCaptureUncertainAttemptsMin).max(saveSessionExerciseBodyCaptureUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
   "manualReps": zod.int().min(saveSessionExerciseBodyCaptureManualRepsMin).max(saveSessionExerciseBodyCaptureManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(saveSessionExerciseBodyCaptureManualHoldsMin).max(saveSessionExerciseBodyCaptureManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
-}).optional().describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.')
+}).optional().describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),
+  "formEvents": zod.array(zod.object({
+  "fault": zod.string().regex(saveSessionExerciseBodyFormEventsItemFaultRegExp),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "startMs": zod.int().min(saveSessionExerciseBodyFormEventsItemStartMsMin).max(saveSessionExerciseBodyFormEventsItemStartMsMax),
+  "endMs": zod.int().min(saveSessionExerciseBodyFormEventsItemEndMsMin).max(saveSessionExerciseBodyFormEventsItemEndMsMax),
+  "joints": zod.array(zod.int().min(saveSessionExerciseBodyFormEventsItemJointsItemMin).max(saveSessionExerciseBodyFormEventsItemJointsItemMax)).max(saveSessionExerciseBodyFormEventsItemJointsMax)
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).max(saveSessionExerciseBodyFormEventsMax).optional().describe('Optional (24 Dec 2026): each confirmed form fault, for the video recap. Camera only.')
 })
 
 export const SaveSessionExerciseResponse = zod.object({
@@ -1952,6 +1992,18 @@ export const finishSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
 
 export const finishSessionResponseExercisesItemCaptureOneManualHoldsMin = 0;
 export const finishSessionResponseExercisesItemCaptureOneManualHoldsMax = 100;
+
+export const finishSessionResponseExercisesItemFormEventsItemFaultRegExp = new RegExp('^[a-z0-9-]{1,60}$');
+export const finishSessionResponseExercisesItemFormEventsItemStartMsMin = 0;
+export const finishSessionResponseExercisesItemFormEventsItemStartMsMax = 7200000;
+
+export const finishSessionResponseExercisesItemFormEventsItemEndMsMin = 0;
+export const finishSessionResponseExercisesItemFormEventsItemEndMsMax = 7200000;
+
+export const finishSessionResponseExercisesItemFormEventsItemJointsItemMin = 0;
+export const finishSessionResponseExercisesItemFormEventsItemJointsItemMax = 32;
+
+export const finishSessionResponseExercisesItemFormEventsItemJointsMax = 33;
 
 
 
@@ -2162,7 +2214,14 @@ export const FinishSessionResponse = zod.object({
   "uncertainAttempts": zod.int().min(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(finishSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
   "manualReps": zod.int().min(finishSessionResponseExercisesItemCaptureOneManualRepsMin).max(finishSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(finishSessionResponseExercisesItemCaptureOneManualHoldsMin).max(finishSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
-}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()]),
+  "formEvents": zod.array(zod.object({
+  "fault": zod.string().regex(finishSessionResponseExercisesItemFormEventsItemFaultRegExp),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "startMs": zod.int().min(finishSessionResponseExercisesItemFormEventsItemStartMsMin).max(finishSessionResponseExercisesItemFormEventsItemStartMsMax),
+  "endMs": zod.int().min(finishSessionResponseExercisesItemFormEventsItemEndMsMin).max(finishSessionResponseExercisesItemFormEventsItemEndMsMax),
+  "joints": zod.array(zod.int().min(finishSessionResponseExercisesItemFormEventsItemJointsItemMin).max(finishSessionResponseExercisesItemFormEventsItemJointsItemMax)).max(finishSessionResponseExercisesItemFormEventsItemJointsMax)
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional()
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -2238,6 +2297,18 @@ export const reviewSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
 
 export const reviewSessionResponseExercisesItemCaptureOneManualHoldsMin = 0;
 export const reviewSessionResponseExercisesItemCaptureOneManualHoldsMax = 100;
+
+export const reviewSessionResponseExercisesItemFormEventsItemFaultRegExp = new RegExp('^[a-z0-9-]{1,60}$');
+export const reviewSessionResponseExercisesItemFormEventsItemStartMsMin = 0;
+export const reviewSessionResponseExercisesItemFormEventsItemStartMsMax = 7200000;
+
+export const reviewSessionResponseExercisesItemFormEventsItemEndMsMin = 0;
+export const reviewSessionResponseExercisesItemFormEventsItemEndMsMax = 7200000;
+
+export const reviewSessionResponseExercisesItemFormEventsItemJointsItemMin = 0;
+export const reviewSessionResponseExercisesItemFormEventsItemJointsItemMax = 32;
+
+export const reviewSessionResponseExercisesItemFormEventsItemJointsMax = 33;
 
 
 
@@ -2448,7 +2519,14 @@ export const ReviewSessionResponse = zod.object({
   "uncertainAttempts": zod.int().min(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMin).max(reviewSessionResponseExercisesItemCaptureOneUncertainAttemptsMax).optional().describe('Camera remediation (optional): movements the engine could not confirm (not counted, not partial).'),
   "manualReps": zod.int().min(reviewSessionResponseExercisesItemCaptureOneManualRepsMin).max(reviewSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(reviewSessionResponseExercisesItemCaptureOneManualHoldsMin).max(reviewSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
-}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()])
+}).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()]),
+  "formEvents": zod.array(zod.object({
+  "fault": zod.string().regex(reviewSessionResponseExercisesItemFormEventsItemFaultRegExp),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "startMs": zod.int().min(reviewSessionResponseExercisesItemFormEventsItemStartMsMin).max(reviewSessionResponseExercisesItemFormEventsItemStartMsMax),
+  "endMs": zod.int().min(reviewSessionResponseExercisesItemFormEventsItemEndMsMin).max(reviewSessionResponseExercisesItemFormEventsItemEndMsMax),
+  "joints": zod.array(zod.int().min(reviewSessionResponseExercisesItemFormEventsItemJointsItemMin).max(reviewSessionResponseExercisesItemFormEventsItemJointsItemMax)).max(reviewSessionResponseExercisesItemFormEventsItemJointsMax)
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional()
 })),
   "totals": zod.object({
   "repsFull": zod.int(),

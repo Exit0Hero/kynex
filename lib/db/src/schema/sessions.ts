@@ -47,6 +47,15 @@ export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
 
 export type Feeling = (typeof FEELINGS)[number];
 
+/** A confirmed form fault: times are ms from the track start (like reps); joints are the landmarks the rule uses. */
+export interface FormEvent {
+  fault: string;
+  side: "left" | "right" | null;
+  startMs: number;
+  endMs: number;
+  joints: number[];
+}
+
 /** A rep as saved: the camera engine's record, plus which set it belongs to. Times are ms from the track start. */
 export interface SavedRep {
   set: number;
@@ -213,6 +222,8 @@ export const sessionExercises = pgTable(
     videoOnPhone: boolean("video_on_phone").notNull().default(false),
     durationSeconds: integer("duration_seconds").notNull().default(0),
     capture: jsonb("capture").$type<CaptureInfo>(),
+    /** Confirmed form faults for the video recap (24 Dec 2026); null for older results and manual mode. */
+    formEvents: jsonb("form_events").$type<FormEvent[]>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("session_exercises_session_idx").on(t.sessionId)],

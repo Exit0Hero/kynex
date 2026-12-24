@@ -2526,6 +2526,18 @@ components:
         durationSeconds: {type: integer, minimum: 0, maximum: 7200}
         track: {oneOf: [{$ref: "#/components/schemas/MotionTrack"}, {type: "null"}]}
         capture: {$ref: "#/components/schemas/CaptureInfo"}
+        formEvents: {type: array, maxItems: 300, items: {$ref: "#/components/schemas/FormEvent"}, description: "Optional (24 Dec 2026): each confirmed form fault, for the video recap. Camera only."}
+    FormEvent:
+      type: object
+      additionalProperties: false
+      description: A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.
+      required: [fault, side, startMs, endMs, joints]
+      properties:
+        fault: {type: string, pattern: "^[a-z0-9-]{1,60}$"}
+        side: {type: [string, "null"], enum: [left, right, null]}
+        startMs: {type: integer, minimum: 0, maximum: 7200000}
+        endMs: {type: integer, minimum: 0, maximum: 7200000}
+        joints: {type: array, maxItems: 33, items: {type: integer, minimum: 0, maximum: 32}}
     CaptureInfo:
       type: object
       additionalProperties: false
@@ -2617,6 +2629,7 @@ components:
         hasTrack: {type: boolean}
         durationSeconds: {type: integer}
         capture: {oneOf: [{$ref: "#/components/schemas/CaptureInfo"}, {type: "null"}]}
+        formEvents: {type: array, items: {$ref: "#/components/schemas/FormEvent"}}
     SessionReport:
       type: object
       additionalProperties: false

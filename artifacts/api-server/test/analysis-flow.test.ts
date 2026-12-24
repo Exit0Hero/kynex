@@ -105,3 +105,21 @@ test("E2E1: experimental analysis saved and read back unchanged; Original reps c
   const r2 = api.FinishSessionResponse.parse(await json(await call("POST", `/sessions/${s2.id}/finish`, "patient1", { painAfter: 2, status: "completed" })));
   assert.deepEqual(r2.exercises[0]!.reps.map((r) => r.analysis), old.map((r) => r.analysis));
 });
+
+test("Recap (24 Dec 2026): confirmed form faults are saved with a camera result and read back; manual results never keep them", async () => {
+  const today = api.GetTodayResponse.parse(await json(await call("GET", "/me/today", "patient1")));
+  const formEvents = [{ fault: "knee-valgus", side: null, startMs: 1200, endMs: 1900, joints: [23, 25, 27] }];
+  const base = { itemId: today.plan!.items[0]!.id, exerciseSlug: "squat", status: "done", setsDone: 1, repsFull: 0, repsPartial: 0, holdsDone: 0, best: null, quality: null, feeling: "ok", reps: [], holds: [], faultCounts: {}, visibleRatio: null, videoOnPhone: false, durationSeconds: 10, track: null, formEvents };
+  const s = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+  await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", { ...base, mode: "camera" }));
+  const r = api.FinishSessionResponse.parse(await json(await call("POST", `/sessions/${s.id}/finish`, "patient1", { painAfter: 2, status: "completed" })));
+  assert.deepEqual((r.exercises[0] as { formEvents?: unknown }).formEvents, formEvents);
+  const s2 = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+  await json(await call("POST", `/sessions/${s2.id}/exercises`, "patient1", { ...base, mode: "manual" }));
+  const r2 = api.FinishSessionResponse.parse(await json(await call("POST", `/sessions/${s2.id}/finish`, "patient1", { painAfter: 2, status: "completed" })));
+  assert.equal((r2.exercises[0] as { formEvents?: unknown }).formEvents, undefined);
+  // Out-of-range input is refused by the schema.
+  const s3 = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+  const bad = await call("POST", `/sessions/${s3.id}/exercises`, "patient1", { ...base, mode: "camera", formEvents: [{ ...formEvents[0], joints: [40] }] });
+  assert.equal(bad.status, 400);
+});

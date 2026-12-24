@@ -8,6 +8,7 @@ import { ok } from "../lib/api.ts";
 import { dateText, timeText, valueText } from "../lib/format.ts";
 import { decodeTrack } from "../lib/track.ts";
 import { getVideo, outlineAt, playbackSegments, type StoredVideo } from "../lib/videos.ts";
+import { clock, momentAt, momentsOf, seekFor, type Moment } from "../lib/recap.ts";
 import { RepChart } from "./Charts.tsx";
 import { FigurePlayer, type Mark } from "./Figure.tsx";
 import { Badge, Button, feelingWord } from "./ui.tsx";
@@ -370,7 +371,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
           <Button tone="plain" onClick={() => setShowVideo((v) => !v)}>
             {showVideo ? T.hide[lang] : T.video[lang]}
           </Button>
-          {showVideo && <PhoneVideo id={e.id} lang={lang} />}
+          {showVideo && <PhoneVideo id={e.id} lang={lang} e={e} />}
         </div>
       )}
     </section>
@@ -387,8 +388,19 @@ function Def({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Plays the exercise video kept on this phone, with the body outline drawn on top. */
-function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
+function PhoneVideo({ id, lang, e }: { id: string; lang: Lang; e?: ReportExercise }) {
   const [v, setV] = useState<StoredVideo | null | undefined>(undefined);
+  // Approved recap (24 Dec 2026): the saved form faults on this video's clock; red joints and the correction at that moment.
+  const def = e ? findExercise(e.exercise.slug) : undefined;
+  const rule = (id: string) => def?.faults.find((f) => f.id === id);
+  const formEvents = (e as { formEvents?: Parameters<typeof momentsOf>[0] } | undefined)?.formEvents;
+  const moments = useMemo(() => (v && e ? momentsOf(formEvents, e.reps, v.trackOffsetMs) : []), [v, e, formEvents]);
+  const momentsRef = useRef<Moment[]>([]);
+  momentsRef.current = moments;
+  const [shown, setShown] = useState<Moment | null>(null);
+  const shownRef = useRef<Moment | null>(null);
+  const durations = useRef<(number | null)[]>([]);
+  const pendingTime = useRef<number | null>(null);
   // V2: one object URL per segment (one unless the camera was restarted during the exercise); `seg` is the one shown.
   const [urls, setUrls] = useState<string[]>([]);
   const [seg, setSeg] = useState(0);
@@ -439,6 +451,9 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
         g.clearRect(0, 0, w, h);
         const ms = (starts.current[seg] ?? 0) + el.currentTime * 1000;
         const sample = outlineAt(v.outline, ms);
+        const now = momentAt(momentsRef.current, ms);
+        if (now !== shownRef.current) { shownRef.current = now; setShown(now); }
+        const red = new Set(now?.joints ?? []);
         if (sample && el.videoWidth) {
           // Fit like object-contain.
           const k = Math.min(w / el.videoWidth, h / el.videoHeight);
@@ -454,6 +469,8 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
             if (sample.length <= 2 + Math.max(a, b) * 2) continue;
             const A = pt(a);
             const B = pt(b);
+            g.strokeStyle = red.has(a) && red.has(b) ? "#ff5757" : "rgba(255,255,255,0.9)";
+            g.lineWidth = red.has(a) && red.has(b) ? 5 : 3;
             g.beginPath();
             g.moveTo(A.x, A.y);
             g.lineTo(B.x, B.y);
@@ -476,6 +493,11 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
           ref={video}
           src={url}
           playsInline
+          onLoadedMetadata={(ev) => {
+            const el = ev.currentTarget;
+            durations.current[seg] = Number.isFinite(el.duration) ? el.duration * 1000 : null;
+            if (pendingTime.current !== null) { el.currentTime = pendingTime.current; pendingTime.current = null; void el.play(); }
+          }}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => {
@@ -487,6 +509,11 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
           className={`aspect-[3/4] w-full object-contain sm:aspect-video ${v.mirrored ? "-scale-x-100" : ""}`}
         />
         <canvas ref={canvas} className={`pointer-events-none absolute inset-0 size-full ${v.mirrored ? "-scale-x-100" : ""}`} aria-hidden />
+        {shown && (
+          <p role="status" className="absolute inset-x-3 bottom-3 mx-auto w-fit max-w-[90%] truncate rounded-full bg-[#b42323]/95 px-3 py-1 text-center text-xs font-semibold text-white" data-testid="recap-correction">
+            {shown.rep !== null ? (lang === "en" ? `Rep ${shown.rep} · ` : `रेप ${shown.rep} · `) : ""}{rule(shown.fault)?.cue[lang] ?? rule(shown.fault)?.message[lang] ?? shown.fault}
+          </p>
+        )}
       </div>
       <div className="flex gap-2">
         <Button
@@ -513,6 +540,33 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
           ⟲
         </Button>
       </div>
+      {moments.length > 0 && (
+        <div className="flex flex-col gap-1" data-testid="moments-to-improve">
+          <p className="text-sm font-semibold">{lang === "en" ? "Moments to improve" : "सुधारने वाले पल"}</p>
+          <ul className="flex flex-col gap-1">
+            {moments.map((m, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  aria-pressed={shown === m}
+                  className={`w-full rounded-lg border px-2 py-1.5 text-left text-sm ${shown === m ? "border-[#b42323] bg-red-50 text-[#791f1f]" : "border-line bg-white"}`}
+                  onClick={() => {
+                    const target = seekFor(starts.current, urls.map((_, k) => durations.current[k] ?? null), m.atMs);
+                    if (!target) return;
+                    if (target.seg !== seg) { pendingTime.current = target.time; autoplayNext.current = false; setSeg(target.seg); }
+                    else if (video.current) { video.current.currentTime = target.time; void video.current.play(); }
+                  }}
+                >
+                  <span className="font-semibold tabular-nums">{clock(m.atMs)}</span>
+                  {m.rep !== null ? (lang === "en" ? ` · Rep ${m.rep}` : ` · रेप ${m.rep}`) : ""}
+                  {m.side ? (lang === "en" ? ` · ${m.side}` : ` · ${m.side === "left" ? "बायाँ" : "दायाँ"}`) : ""}
+                  {" · "}{rule(m.fault)?.message[lang] ?? m.fault}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

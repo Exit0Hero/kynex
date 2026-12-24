@@ -157,6 +157,8 @@ export interface TrackerSnapshot {
   holdTarget: number;
   holdsCompleted: number;
   activeFaults: FaultRule[];
+  /** Joints of each confirmed fault right now (24 Dec 2026, live red joints). Only reliably seen joints ever confirm a fault. */
+  faultJoints: Record<string, number[]>;
   visibility: number;
   /** Required landmarks currently off-screen or undetected (for "I can't see your knees"). */
   missing: number[];
@@ -1245,6 +1247,12 @@ export class ExerciseTracker {
     st.episode = undefined;
   }
 
+  private openFaultJoints(): Record<string, number[]> {
+    const out: Record<string, number[]> = {};
+    for (const e of this.faultEpisodes) if (e.endMs === null) out[e.faultId] = [...new Set([...(out[e.faultId] ?? []), ...e.joints])];
+    return out;
+  }
+
   /** Form faults confirmed right now (open episodes): the joints a live screen may highlight. */
   activeFaults(): FaultEpisode[] {
     return this.faultEpisodes.filter((e) => e.endMs === null).map((e) => ({ ...e, joints: [...e.joints] }));
@@ -1968,6 +1976,7 @@ export class ExerciseTracker {
       holdTarget: this.holdRule?.targetSeconds ?? 0,
       holdsCompleted: this.holds.filter((h) => h.completed).length,
       activeFaults: [...active.values()],
+      faultJoints: this.openFaultJoints(),
       visibility: this.lastVisibility,
       missing: this.missing,
       turn: this.turn,

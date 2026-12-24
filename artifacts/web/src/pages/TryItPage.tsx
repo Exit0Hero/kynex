@@ -20,6 +20,7 @@ import { tryItEngine } from "../lib/try-it-engine.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, previewPose } from "../lib/skeleton-overlay.ts";
 import { cameraErrorText } from "../lib/camera-errors.ts";
+import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
 import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from "../lib/voice.ts";
 
 type Phase = "setup" | "live" | "done";
@@ -70,6 +71,10 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   const [side, setSide] = useState<Side | "auto">("auto");
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
   const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
+  // Approved coaching (24 Dec 2026): same red joints and live correction as patient sessions.
+  const highlight = useRef(new FaultHighlight());
+  const [liveFault, setLiveFault] = useState<LiveFault | null>(null);
+  const liveFaultId = useRef<string | null>(null);
   const [noPersonSince, setNoPersonSince] = useState<number | null>(null);
   const [result, setResult] = useState<SessionResult | null>(null);
 
@@ -117,6 +122,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
       if (!tr || !video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
+      let faultJointsNow: number[] = [];
 
       if (frame) {
         lastSeen.current = now;
@@ -134,7 +140,11 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           }
         }
         const s = tr.snapshot();
-        state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
+        const perJoint = "faultJoints" in s;
+        const hl = highlight.current.update(now, perJoint ? liveFaults(s as unknown as Parameters<typeof liveFaults>[0]) : []);
+        faultJointsNow = hl.joints;
+        if ((hl.fault?.id ?? null) !== liveFaultId.current) { liveFaultId.current = hl.fault?.id ?? null; setLiveFault(hl.fault); }
+        state = !perJoint && s.activeFaults.length ? "fault" : hl.fault || s.status === "active" || s.status === "holding" ? "good" : "idle";
         if (countOf(def, s) >= target) {
           finished.current = true;
           const n = countOf(def, s);
@@ -155,13 +165,14 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
         setNoPersonSince((v) => v ?? now);
       }
 
+      if (!frame && liveFaultId.current !== null) { highlight.current.reset(); liveFaultId.current = null; setLiveFault(null); }
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
       if (cue && live.current.voiceOn) speak(cue.text, live.current.lang);
       if (canvas.current) {
         const routed = parts?.routed ?? false;
         const { frame: drawing, source, fresh } = previewPose(frame, display, timing, performance.now(), routed);
         overlayLifetime.current.mark(source, !!drawing);
-        drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state,
+        drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state, faultJoints: faultJointsNow,
           raw: fresh ? raw : null, observedOnly: routed, fit: "contain" });
       }
     },
@@ -401,7 +412,12 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           </div>
         </div>
 
-        {showTip && (
+        {liveFault && (
+          <p role="status" className="absolute inset-x-4 bottom-24 rounded-2xl bg-[#b42323]/95 px-4 py-3 text-center text-lg font-semibold text-white" data-testid="live-correction">
+            {liveFault.cue[lang]}
+          </p>
+        )}
+        {showTip && !liveFault && (
           <p role="status" className="absolute inset-x-4 bottom-24 rounded-2xl bg-accent-500/95 px-4 py-3 text-center text-lg font-semibold">
             {showTip}
           </p>
