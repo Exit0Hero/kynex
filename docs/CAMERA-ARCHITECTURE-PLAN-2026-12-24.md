@@ -63,3 +63,10 @@ the repo.
   the owner's approval of where they are stored.
 - Area 7b touches counting. It needs frozen criteria, the at-most-two-attempts rule, and must not count a rep that
   did not happen.
+
+## Owner decision (24 Dec 2026)
+
+The owner approved the priority order above ("Approve priorities"). Next steps:
+- Priority 1: `docs/TRUTH-SET-KIT-2026-12-24.md` (what the owner and physio need to do).
+- Priority 2: diagnosis and frozen criteria in `docs/camera-evidence/2026-12-24_missed-reps-dropouts-criteria.md`.
+- The research items listed under "Research to close now" are closed.
