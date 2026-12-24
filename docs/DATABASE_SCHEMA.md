@@ -212,6 +212,13 @@ Leave (with a doctor) or clinic holiday (no doctor), from/to dates and a reason.
 A patient waiting for a slot between two dates (any time, morning or afternoon). When a visit is cancelled or moved, the
 first matching entry is `offered` that time (held up to 12 hours); declined or expired offers move on to the next person.
 
+### scan_reports, scan_report_files (24 Dec 2026)
+A scan or test report the patient added (`type`: xray, mri, ct, blood or other) and its files in order: a photo of each
+page, or a PDF (`mime` is worked out from the file itself; `content` holds the file). Only the patient can open or remove
+it; the care team's view is not built yet. Removing a report, or starting again, deletes its files. The patient's
+agreement is a row in `consents` (`purpose` = `scan_reports`). Limits: 10 MB a file, 20 pages a report, 20 reports, 60 MB in all.
+The files sit in the database for the test build; a separate private file store is better before launch.
+
 ## Migrations
 
 Files are in `lib/db/migrations/`, made with `pnpm --filter @kynex/db generate --name <name>` after changing the
@@ -229,6 +236,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0010 | 6 Dec 2026 | Camera Phase 1.8 | `0010_session_exercise_capture.sql` | Adds `session_exercises.capture` (nullable jsonb; old rows stay null). Safe to re-run (`ADD COLUMN IF NOT EXISTS`) |
 | 0011 | 17 Dec 2026 | Kin (family pages) | `0011_m6a_family.sql` | Creates `family_links` and `family_cheers`. The user role `family` needs no migration (text column). Safe to re-run |
 | 0012 | 23 Dec 2026 | Sign-up conversation | `0012_m7a_signup_said.sql` | Creates `signup_said`. Safe to re-run |
+| 0013 | 24 Dec 2026 | Scan reports | `0013_m8a_scan_reports.sql` | Creates `scan_reports` and `scan_report_files`. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

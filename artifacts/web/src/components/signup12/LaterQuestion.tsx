@@ -1,8 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { questionText, optionText } from "../../lib/questions-hi.ts";
 import { laterQuestion } from "../../lib/assistant/later.ts";
 import { answerLater, fetchLater, LATER_KEY, laterNotNow, type LaterCard } from "../../lib/signup12/api.ts";
+import { SCANS_KEY } from "../../lib/scans.ts";
+import { useToured } from "../../lib/use-toured.ts";
 import { useAssistant } from "../next/Assistant.tsx";
 import { NIco } from "../next/NIco.tsx";
 import { VoiceMark } from "../VoiceMark.tsx";
@@ -14,24 +16,11 @@ import { VoiceMark } from "../VoiceMark.tsx";
  * patient can say the answer. The server decides whether there is a card today (routes/signup12.ts): never before
  * the sign-up is finished, never while a safety stop is open, and never a question that already has an answer.
  */
-function tourSeen(): boolean {
-  try {
-    return localStorage.getItem("kynex.tour.v2.done") === "1";
-  } catch {
-    return true;
-  }
-}
-
 export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
   const en = lang === "en";
   const ai = useAssistant();
-  // One thing at a time: nothing is asked while the first tour of Home is still showing (its own key, SecuritySteps.tsx).
-  const [toured, setToured] = useState(tourSeen);
-  useEffect(() => {
-    if (toured) return;
-    const t = setInterval(() => tourSeen() && setToured(true), 1500);
-    return () => clearInterval(t);
-  }, [toured]);
+  const qc = useQueryClient();
+  const toured = useToured();
   const q = useQuery({ queryKey: LATER_KEY, queryFn: fetchLater, staleTime: 5 * 60_000, retry: 0, enabled: toured });
   /** The card stays as it was asked while it says thank you, even after the server has nothing more for today. */
   const [card, setCard] = useState<LaterCard | null>(null);
@@ -65,6 +54,9 @@ export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
     try {
       await work();
       setStage(then);
+      // Answered or put off: coming back to Home must not show it again, and a scan just named may be offered to add.
+      void qc.invalidateQueries({ queryKey: LATER_KEY });
+      if (then === "done") void qc.invalidateQueries({ queryKey: SCANS_KEY });
     } catch {
       setError(true);
     } finally {

@@ -16,7 +16,7 @@ export const consents = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    /** terms, health_details or improve_kynex. */
+    /** terms, health_details, improve_kynex or scan_reports. */
     purpose: text("purpose").notNull(),
     /** Which wording they agreed to, for example 2026-12-02. */
     version: text("version").notNull(),

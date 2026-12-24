@@ -14,6 +14,7 @@ import { healthRouter } from "./routes/health.ts";
 import { libraryRouter } from "./routes/library.ts";
 import { overviewRouter } from "./routes/overview.ts";
 import { placesRouter } from "./routes/places.ts";
+import { scansRouter } from "./routes/scans.ts";
 import { sessionsRouter } from "./routes/sessions.ts";
 import { voiceRouter } from "./routes/voice.ts";
 import { applySecurity, sameSiteOnly } from "./security.ts";
@@ -36,6 +37,7 @@ export function createApp(): Express {
   api.use(questionsRouter);
   api.use(questionnaireRouter);
   api.use(signup12Router);
+  api.use(scansRouter);
   api.use(clinicRouter);
   api.use(adminRouter);
   api.use(libraryRouter);

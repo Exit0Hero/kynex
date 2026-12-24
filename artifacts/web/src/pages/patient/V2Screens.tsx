@@ -34,6 +34,7 @@ import { dateTimeText } from "../../lib/format.ts";
 import { goalLabel } from "../../lib/goals.ts";
 import { CallSheet } from "../../components/next/CallSheet.tsx";
 import { useLang } from "../../lib/lang.ts";
+import { CareScans, useScans } from "../../components/Scans.tsx";
 import { clearVideos } from "../../lib/videos.ts";
 import { biometricOn, hasPin } from "../../lib/pin.ts";
 import { bodyArt, doneSessions, goalStages, painSeries, STAGE_HI, streakDays } from "../../lib/progress.ts";
@@ -358,6 +359,8 @@ export function CarePage({ me }: { me: Me }) {
   const today = ok(todayQ);
   const [sheet, setSheet] = useState<null | "physio" | "sos" | "call">(null);
   const [symptom, setSymptom] = useState(false);
+  const [reports, setReports] = useState(false);
+  const scans = useScans().data;
   const physio = today?.plan?.updatedByName;
   const next = today?.nextAppointment;
   const firstName = me.displayName.split(/\s+/)[0] ?? me.displayName;
@@ -393,6 +396,14 @@ export function CarePage({ me }: { me: Me }) {
           <section className="card nx-list">
             <NRow icon="alert" red onClick={() => setSheet("sos")} title={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"} note={en ? "Alert your physio now" : "फ़िज़ियो को अभी बताएँ"} />
             <NRow icon="file" onClick={() => setSymptom(true)} title={en ? "Report a symptom" : "लक्षण बताएँ"} note={en ? "Tell your physio what changed" : "क्या बदला, फ़िज़ियो को बताएँ"} />
+            {scans && (
+              <NRow
+                icon="lens"
+                onClick={() => setReports(true)}
+                title={en ? "Scan reports" : "स्कैन रिपोर्ट"}
+                note={scans.reports.length === 0 ? (en ? "Add an X-ray, an MRI or another report" : "X-ray, MRI या कोई और रिपोर्ट जोड़ें") : en ? `${scans.reports.length} added` : `${scans.reports.length} जोड़ी गई`}
+              />
+            )}
             <NRow icon="users" title={en ? `${me.clinic.name} care team` : `${me.clinic.name} देखभाल टीम`} note={en ? "Reviews your sessions and symptoms" : "आपके सेशन और लक्षण देखती है"} />
           </section>
           {symptom && <SymptomForm lang={lang} sessionId={null} onClose={() => setSymptom(false)} />}
@@ -423,6 +434,7 @@ export function CarePage({ me }: { me: Me }) {
           </div>
         </div>
       </div>
+      {reports && scans && <CareScans lang={lang} scans={scans} onClose={() => setReports(false)} />}
       {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
       {sheet === "call" && <CallSheet en={en} clinic={me.clinic.name} onClose={() => setSheet(null)} onMessage={() => navigate("/care/chat")} />}
       {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}

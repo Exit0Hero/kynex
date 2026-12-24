@@ -43,7 +43,7 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "The 12: Here's what I understood", in: { "pages/patient/QuestionnaireTwelve.tsx": ["Here’s what I understood", "Yes, that’s right", "Change something", "What Kynex knows so far"], "lib/signup12/words.ts": ["export function summaryOf"] } },
   { screen: "The 12: the first picture, only what the patient said", in: { "pages/patient/QuestionnaireTwelve.tsx": ["Here is your first picture.", "Do the short movement test", "Later"], "lib/signup12/words.ts": ["export function pictureOf"] } },
   { screen: "The 12 in everyday Hinglish (D-100)", in: { "lib/signup12/words.ts": ["export const HI", "दर्द कहाँ है, और वहाँ कितना है?", "इनमें से कोई नहीं"] } },
-  { screen: "Later, on Home: one question from Kynex, at most one a day", in: { "pages/PatientHome.tsx": ["<LaterQuestion"], "components/signup12/LaterQuestion.tsx": ["A question from Kynex", "Kynex is asking", "Not now", "Thank you. That is saved.", "I will ask again another day.", "laterQuestion.current ="] } },
+  { screen: "Later, on Home: one question from Kynex, at most one a day", in: { "pages/PatientHome.tsx": ["<KynexAsks"], "components/Scans.tsx": ["<LaterQuestion"], "components/signup12/LaterQuestion.tsx": ["A question from Kynex", "Kynex is asking", "Not now", "Thank you. That is saved.", "I will ask again another day.", "laterQuestion.current ="] } },
 
   // The sign-up of before (KYNEX_NEW_SIGNUP=off): one question at a time from the published sheet.
   { screen: "One switch chooses the sign-up: the 12 unless it is off", in: { "pages/patient/QuestionnairePage.tsx": ["<QuestionnaireTwelve", "<QuestionnaireClassic", "<QuestionnaireConversation", "fetchMode"], "lib/signup/api.ts": ["/questionnaire/mode"] } },
@@ -86,6 +86,11 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   // Home
   { screen: "Home: plan week, today's session, pain level", in: { "pages/PatientHome.tsx": ["Your recovery plan", "Start session", "Your pain level"] } },
   { screen: "Home: after the session", in: { "pages/PatientHome.tsx": ["See result", "book a session with your physio"] } },
+  // Adding scan reports (drawings approved by the project head on 24 Dec 2026).
+  { screen: "Scan reports: the offer on Home, and Not now", in: { "pages/PatientHome.tsx": ["<KynexAsks"], "components/Scans.tsx": ["Add a report", "Your physio can then read them before your next session.", "You can add a report at any time from Care."], "lib/scans.ts": ["Would you like to add your"] } },
+  { screen: "Scan reports: before the first one", in: { "components/Scans.tsx": ["Before you add a report", "Only you and your care team can see it.", "You can remove it at any time.", "I agree. Continue"] } },
+  { screen: "Scan reports: which report, photo or file, added", in: { "components/Scans.tsx": ["Which report is this?", "Take a photo", "Choose a file", "Add another report", "Done"] } },
+  { screen: "Scan reports: the list, removing and opening one", in: { "components/Scans.tsx": ["Your reports", "Add another", "It will be taken away for you and for your care team.", "Keep it", "Open the PDF"], "pages/patient/V2Screens.tsx": ["<CareScans", "Scan reports"] } },
   { screen: "Talk to your physio", in: { "pages/PatientHome.tsx": ["<PhysioSheet", "How would you like to reach your physio?"] } },
   { screen: "Pick a day, pick a time, Booked", in: { "pages/PatientHome.tsx": ["<QuickBook"], "components/next/QuickBook.tsx": ["Which day suits you?", "What time suits you?", "Booked"] } },
   { screen: "Report extreme pain, and Sent", in: { "pages/PatientHome.tsx": ["<ExtremePainSheet", "Shall I send this alert to your physio now?", "Sent to your physio"] } },

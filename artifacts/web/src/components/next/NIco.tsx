@@ -18,6 +18,7 @@ const PATHS = {
     </>
   ),
   file: <path d="M7 3.500h7l4 4V20.500H7zM14 3.500v4h4M10 12.500h5M10 16h5" />,
+  bin: <path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10 10.500v6M14 10.500v6" />,
   lock: (
     <>
       <rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500" />

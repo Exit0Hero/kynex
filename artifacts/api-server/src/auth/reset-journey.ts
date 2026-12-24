@@ -11,6 +11,7 @@ const {
   prescriptions,
   questionnaireAnswers,
   safetyFlags,
+  scanReports,
   sessions,
   signupSaid,
   symptomReports,
@@ -27,7 +28,7 @@ export function isTestAccount(mobile: string | null | undefined): boolean {
 
 /**
  * Clears a patient's journey so it can be tried again from the first step: consents, profile step,
- * questionnaire answers and safety stops, plan, sessions and results, symptom reports, notes, visits,
+ * questionnaire answers and safety stops, scan reports, plan, sessions and results, symptom reports, notes, visits,
  * waiting list, activity and their own details (name, birthday, gender, city). Only the mobile number and the
  * assigned doctor stay.
  */
@@ -36,7 +37,7 @@ export async function resetPatientJourney(patientId: string): Promise<void> {
   for (const table of [prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
     await db.delete(table).where(eq(table.patientId, patientId));
   }
-  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, consents]) {
+  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, scanReports, consents]) {
     await db.delete(table).where(eq(table.userId, patientId));
   }
   await db
