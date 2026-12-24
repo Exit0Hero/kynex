@@ -183,6 +183,8 @@ export interface SessionResult {
   mean: Partial<Record<Side, number>>;
   quality: number;
   faultCounts: Record<string, number>;
+  /** Each confirmed form fault from start to end (24 Dec 2026): for the live red joints and the video recap. */
+  faultEpisodes: FaultEpisode[];
   visibleRatio: number;
   activeSeconds: number;
   secondaryBest: Record<string, number>;
@@ -438,12 +440,28 @@ const FEET_END_MS = 300;
 const LIVE_RISE = 0.02;
 const LIVE_PEAK_MS = 200;
 
+/** One confirmed form fault: the existing debounced rule, from its first frame to the last frame it was confirmed. */
+export interface FaultEpisode {
+  faultId: string;
+  side: Side | null;
+  /** Attempt number when it started: reps and holds already recorded, plus one. */
+  attempt: number;
+  startMs: number;
+  /** Last frame it was confirmed; null while still open. */
+  endMs: number | null;
+  /** Landmark indices the rule uses: the joints to highlight. */
+  joints: number[];
+  severity: "minor" | "major";
+}
+
 interface FaultState {
   since: number | null;
   /** Frames in a row the fault has been seen. */
   frames: number;
   active: boolean;
   lastCue: number;
+  episode?: FaultEpisode;
+  lastHit?: number;
 }
 
 interface SecondaryAcc {
@@ -682,6 +700,7 @@ export class ExerciseTracker {
   private lastRejection: string | null = null;
   private holds: HoldRecord[] = [];
   private faultCounts: Record<string, number> = {};
+  private faultEpisodes: FaultEpisode[] = [];
   private firstT: number | null = null;
   private lastT = 0;
   private frames = 0;
@@ -1153,6 +1172,7 @@ export class ExerciseTracker {
     for (const rule of this.def.faults) {
       const st = m.faults.get(rule.id) ?? { since: null, frames: 0, active: false, lastCue: -Infinity };
       if (!consecutive) {
+        this.closeEpisode(st);
         st.active = false;
         st.frames = 0;
         st.since = null;
@@ -1194,7 +1214,14 @@ export class ExerciseTracker {
         if (!st.active && f.t - st.since >= FAULT_DEBOUNCE_MS && st.frames >= FAULT_MIN_FRAMES) {
           st.active = true;
           this.faultCounts[rule.id] = (this.faultCounts[rule.id] ?? 0) + 1;
+          st.episode = {
+            faultId: rule.id, side: this.def.laterality === "bilateral" ? null : m.side,
+            attempt: this.reps.length + this.holds.length + 1, startMs: st.since, endMs: null,
+            joints: [...ids], severity: rule.severity,
+          };
+          this.faultEpisodes.push(st.episode);
         }
+        st.lastHit = f.t;
         if (st.active) {
           m.faultsInRep.add(rule.id);
           if (m.phase === "active") m.faultMs.set(rule.id, (m.faultMs.get(rule.id) ?? 0) + dt);
@@ -1204,12 +1231,23 @@ export class ExerciseTracker {
           }
         }
       } else {
+        this.closeEpisode(st);
         st.since = null;
         st.frames = 0;
         st.active = false;
       }
       m.faults.set(rule.id, st);
     }
+  }
+
+  private closeEpisode(st: FaultState): void {
+    if (st.episode && st.episode.endMs === null) st.episode.endMs = st.lastHit ?? st.episode.startMs;
+    st.episode = undefined;
+  }
+
+  /** Form faults confirmed right now (open episodes): the joints a live screen may highlight. */
+  activeFaults(): FaultEpisode[] {
+    return this.faultEpisodes.filter((e) => e.endMs === null).map((e) => ({ ...e, joints: [...e.joints] }));
   }
 
   private progressOf(v: number): number {
@@ -1983,6 +2021,7 @@ export class ExerciseTracker {
         this.closeHold(m, false);
         m.holdStart = null;
       }
+      for (const st of m.faults.values()) this.closeEpisode(st);
     }
     return this.result();
   }
@@ -2020,7 +2059,7 @@ export class ExerciseTracker {
    */
   peek(): SessionResult {
     const r = this.result();
-    return { ...r, reps: [...r.reps], holds: [...r.holds], uncertain: [...r.uncertain] };
+    return { ...r, reps: [...r.reps], holds: [...r.holds], uncertain: [...r.uncertain], faultEpisodes: r.faultEpisodes.map((e) => ({ ...e, joints: [...e.joints] })) };
   }
 
   private result(): SessionResult {
@@ -2050,6 +2089,7 @@ export class ExerciseTracker {
       mean,
       quality,
       faultCounts: { ...this.faultCounts },
+      faultEpisodes: this.faultEpisodes,
       visibleRatio: this.frames ? this.visibleFrames / this.frames : 0,
       activeSeconds: Math.round(this.activeMs / 100) / 10,
       secondaryBest,
