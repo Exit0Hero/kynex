@@ -237,3 +237,37 @@ fps, with the exposure fixed at 50 ms (ISO 50). One run looked better (14.8 fps,
 normal run, so that is run-to-run variation. P1 not met (no reliable gain). No harm: camera started every time, reps
 10/10. It stays off. The camera's own exposure choice, not the app's request, sets the 20 fps limit; a manual exposure
 limit would be a separate experiment with its own criteria.
+
+## Performance A/B, second round: worker on the built app (24 Dec 2026, 9:51–9:53 pm; PHYSICAL)
+
+Same phone, spot, light and plan; laptop serving the built app. Both runs report `worker-gpu`, no fallback, no
+`worker-unavailable`. First 15 frames of each run (start-up) left out of every figure.
+
+| | Normal (16:02) | Worker (16:22) | Worker + 30 fps (16:23) |
+|---|---|---|---|
+| Analysed frames / s | 13.9 | **15.4** | 15.3 |
+| Camera delivered | 19.6 fps | 20.0 fps | 20.0 fps (30 asked, granted) |
+| Model time p50 / p90 | 54 / 61 ms | 59 / 69 ms | 59 / 69 ms |
+| Long main-thread tasks | 14.1 / s | **0.1 / s** | 0.1 / s |
+| Camera → skeleton drawn p50 / p95 | 84 / 121 ms (measured) | **≈ 96 / 149 ms (estimated)** | ≈ 102 / 153 ms (estimated) |
+| Reps | 10/10 | 10/10 | 10/10 |
+| Length | 33 s | 61 s | 42 s |
+
+How the worker delay was estimated: the worker records the camera time only for frames it takes straight from the camera
+(10 % of frames). The other 90 % come from the newest-frame slot and carry no camera time. For those, the age is taken
+from the last camera callback before the frame was sent, plus the measured camera-to-callback time of the direct
+frames (11–15 ms). This is an estimate, not a measurement.
+
+**Against the frozen criteria:**
+- **P1 pass:** 11 % more frames analysed.
+- **P2 fail (estimated):** the skeleton is about 12 ms later at the median and about 28 ms later at p95, more than the
+  5 ms allowed. Cause: when the worker becomes free between camera frames, the slot frame it picks up has already
+  waited up to one camera interval (50 ms). The main thread analyses a frame the moment it arrives or skips it.
+- **P3, P4: not measured.** Runs were 42–61 s, not 5 minutes. No fallback or crash was seen.
+- **P5 pass:** counting unchanged.
+- **30 fps on top of the worker adds nothing:** the camera still gives 20 fps.
+
+**Decision: the worker stays off.** It clearly frees the main thread (screen and touch stay responsive), but the skeleton
+lags slightly more. A candidate for a later attempt: send the slot frame only if it is still fresh (for example, less
+than 20 ms old), otherwise wait for the next camera frame. That needs its own frozen criteria and a phone test. Separate
+small follow-up: record the camera time for slot frames too, so the worker delay can be measured instead of estimated.

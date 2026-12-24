@@ -113,7 +113,7 @@ the original engine in PS and TI. Test accounts default to experimental (Account
 | Capability | Real patient (PS, TI) | Test account PS | Test account TI (after R5) | ML |
 |---|---|---|---|---|
 | MediaPipe Pose Full, main thread | yes | yes | yes | yes (primary) |
-| Pose in a Web Worker | no | no: switch on, but also needs device switch `kynex-pose-worker` (off; PHYSICAL rejection 14 Dec). 24 Dec: keeps the newest frame (d6ef3d7); link `?camworker=1`; phone A/B not received | same | – |
+| Pose in a Web Worker | no | no: switch on, but also needs device switch `kynex-pose-worker` (off; PHYSICAL rejection 14 Dec). 24 Dec: keeps the newest frame (d6ef3d7); link `?camworker=1`. Phone A/B 24 Dec (built app): +11 % frames analysed and the main thread freed (long tasks 14/s → 0.1/s), but skeleton delay estimated ~12 ms (p50) / ~28 ms (p95) longer, so P2 fails; 5-minute run not done. Stays off. The worker only loads in the built app, never in the development server. | same | – |
 | MediaPipe Heavy / RTMPose / RTMW / RTMW3D | no | no | no | RTMW3D listed as unavailable |
 | MoveNet Lightning/Thunder secondary | no | off (`secondary*` switches) | off | yes (research) |
 | Hand / face specialists | no | face shadow for neck exercises (diagnostic) | no | yes (regional worker) |
@@ -136,8 +136,8 @@ for real patients):
 |---|---|---|---|---|
 | Display stabiliser, full candidate (DT) | no | off | `?camstab=1` | Failed the frozen gate twice (RECORDED VIDEO). Stays off. |
 | Hip-anchored leg identity, drawing only (LI) | no | off | `?camlegs=1` | Passes on development clips (lunge1: 41 → 8 drawn leg swaps, no clean clip worse). Fresh phone session 24 Dec evening: squats untouched (0 changes, 10/10 reps), lunges 20/20 with no wrong leg seen on video. The same-rep swap count could not be repeated (no lunge diagnostics). Off until the owner decides. |
-| Camera asks for 30 fps (F3) | no | off | `?camfps=30` | A refusal falls back to the normal request (df525ae, UNIT). The phone's 20 fps comes with a 50 ms exposure (seen again in the evening session). **Phone A/B not received.** |
-| Worker + 30 fps together | no | off | both links | Only tried once each has passed on its own. Not run. |
+| Camera asks for 30 fps (F3) | no | off | `?camfps=30` | A refusal falls back to the normal request (df525ae, UNIT). Phone A/B 24 Dec: request granted but the camera still gives 20 fps (50 ms exposure), alone or with the worker. No gain, no harm. Stays off. |
+| Worker + 30 fps together | no | off | both links | Phone 24 Dec: same as the worker alone (15.3 fps analysed); 30 fps adds nothing. Stays off. |
 | Adaptive single-person inference | no | not wired in | – | Ported and tried twice on composites (RECORDED VIDEO, real inference). Wrong-person problem fixed, but availability, one rep and the speed target fail. **Stays off** (docs/camera-evidence/2026-12-24_adaptive-inference-port.md). |
 | Patient-camera diagnostics | no | off | `?camdiag=1` | Opt-in, test accounts; nothing is uploaded. |
 | Red fault joints follow a drawn leg exchange | no | follows LI | – | UNIT only. |
