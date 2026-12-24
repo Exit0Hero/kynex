@@ -109,6 +109,9 @@ export interface CameraSwitches {
    * the exposure to 50 ms, which caps it at 20). Falls back to the normal request if the camera refuses. Test only.
    */
   cameraFps30: boolean;
+  /** 25 Dec 2026 (docs/camera-evidence/2026-12-25_quality-check-stall-criteria.md): the once-a-second picture-quality
+   * copy is shrunk asynchronously off the frame path instead of a synchronous full-frame GPU read-back. Advice only. */
+  asyncQuality: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -136,6 +139,7 @@ export const SWITCH_KEYS = [
   "displayStabiliser",
   "displayLegIdentity",
   "cameraFps30",
+  "asyncQuality",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -163,6 +167,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   displayStabiliser: false,
   displayLegIdentity: false,
   cameraFps30: false,
+  asyncQuality: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -192,13 +197,14 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   displayStabiliser: false,
   displayLegIdentity: false,
   cameraFps30: false,
+  asyncQuality: false,
 });
 
 /**
  * Stage 1 (owner approval 24 Dec 2026, docs/camera-evidence/2026-12-24_leg-identity-activation-plan.md): defaults for
  * test and clinic-demo accounts only, applied under any saved device override. Real patients keep EXPERIMENTAL_SWITCHES.
  */
-export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true });
+export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true });
 
 /** Overrides for a test account's session: the stage 1 defaults, then any saved device override. */
 export function testAccountOverrides(saved: Partial<CameraSwitches> = savedOverrides()): Partial<CameraSwitches> {
@@ -233,7 +239,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
@@ -278,6 +284,7 @@ export function switchesLabel(s: CameraSwitches): string {
     displayStabiliser: "DT",
     displayLegIdentity: "LI",
     cameraFps30: "F3",
+    asyncQuality: "AQ",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

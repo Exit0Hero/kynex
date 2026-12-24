@@ -38,6 +38,7 @@ import { MoveWatch } from "../lib/level.ts";
 import { buzz, useLevel } from "../lib/use-level.ts";
 import { placementFor, placementLines } from "../lib/placement.ts";
 import { assessQuality, greyOf, qualityAdvice, QUALITY_H, QUALITY_W, type QualityReport } from "../lib/image-quality.ts";
+import { AsyncQualitySampler } from "../lib/quality-sampler.ts";
 import { currentLossLine, lossCause, TrackingGuide } from "../lib/guidance.ts";
 
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
@@ -304,6 +305,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const qualityRef = useRef<QualityReport | null>(null);
   const qualityAt = useRef(-Infinity);
   const qualityCanvas = useRef<HTMLCanvasElement | null>(null);
+  // 25 Dec 2026 (switch asyncQuality, test accounts): the quality copy is made off the frame path.
+  const qualitySampler = useRef<AsyncQualitySampler | null>(null);
+  const asyncQualityRef = useRef(false);
+  asyncQualityRef.current = !!engine?.switches.asyncQuality;
+  useEffect(() => () => { qualitySampler.current?.stop(); qualitySampler.current = null; }, []);
   // FIX-08: tracking-loss episodes (one controller for all "can't see you" guidance).
   const guideCtl = useRef(new TrackingGuide({ briefMs: 6000, repeatAfterMs: 30000 }));
   const [lossLine, setLossLine] = useState<{ en: string; hi: string } | null>(null);
@@ -726,7 +732,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       let snapshotForFrame: TrackerSnapshot | null = null;
       let snapshotTracker: typeof tracker.current = null;
       // FIX-02: picture quality once a second from a 160 x 120 grey copy (advice only).
-      if (now - qualityAt.current > 1000 && video.videoWidth) {
+      if (asyncQualityRef.current) {
+        (qualitySampler.current ??= new AsyncQualitySampler((q) => { qualityRef.current = q; setQuality(q); })).tick(now, video);
+      } else if (now - qualityAt.current > 1000 && video.videoWidth) {
         qualityAt.current = now;
         let q: QualityReport | null = null;
         try { q = qualityOf(video, (qualityCanvas.current ??= document.createElement("canvas"))); }
