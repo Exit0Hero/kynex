@@ -186,3 +186,29 @@ labels must move) was tried and dropped (it cost corrections on the phone file a
 
 Open: on two artefact clips (Drive lunges 6 and 12) limb-length variation rises 10-20 % while swaps fall; the phone lunge
 file's moving-error p95 rises 2 %. Fresh physical validation decides; until then the switch stays off.
+
+## Attempt 3 fresh phone session (24 Dec 2026, 8:58–9:02 pm; PHYSICAL)
+
+Owner's phone, test account, leg identity ON (`?camlegs=1`), worker off, 30 fps off, diagnostics on. Session: forward
+lunge 20, calf raise 10, squat 10, screen-recorded. Only the squat diagnostics file was saved, so the lunge and calf
+raise parts can only be checked against the screen recording.
+
+| Check | Result |
+|---|---|
+| Clean movement preserved (squat, front view, 345 frames) | Leg identity never changed which leg was drawn (0 frames). 10/10 reps counted. **Pass.** |
+| Lunge, video check (every half second, ~100 frames while lunging) | No frame shows a leg drawn on the wrong leg. 20/20 reps counted (10 left, 10 right), no false form flags. A single-frame flip between samples cannot be ruled out at this rate. |
+| Lunge swap count before vs after on the same reps | **Not measurable**: no lunge diagnostics file. The same-rep comparison remains the development one (lunge1: 41 → 8 drawn swaps). |
+| Calf raise | 10/10 counted, one "knee bending" flag, camera lost the patient once (4 s). |
+| Timing (squat, main thread) | Camera 20.0 fps (exposure 50 ms again), model 56 ms median, 13.4 fps analysed, camera-to-skeleton 89 ms median (p95 125). Same as the morning lunge file: the morning figures are reproducible. |
+
+Physical comparison with the production drawing: `data/diag-2026-12-24/lunge-before-after-production-vs-legidentity.mp4`
+(private, not committed). Left is the morning session (production drawing), right is this session (leg identity), both
+mid-lunge, 30 s each. They are different reps, so this is a visual impression, not a measurement. The measured same-rep
+comparison is `lunge1-attempt3-side-by-side.mp4`.
+
+**Status:** leg identity stays a test-account switch (off by default). The fresh evidence shows no harm and no visible
+wrong-leg drawing, but the frozen per-clip swap measure (A5) could not be repeated on fresh lunges. Turning it on for
+everyone needs the owner's decision.
+
+Not received: worker phone test, 30 fps phone test, the combined test and the five-minute sustained run. P1–P6 remain
+unmeasured on the phone, so the worker and 30 fps switches stay off.
