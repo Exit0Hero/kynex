@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { soundSettings } from "../../lib/sounds.ts";
+import { speak, stopSpeaking } from "../../lib/voice.ts";
 import { VoiceMark, type VoiceMood } from "../VoiceMark.tsx";
 import { useAssistant } from "./Assistant.tsx";
 import { NIco } from "./NIco.tsx";
@@ -17,6 +18,11 @@ export interface KynexPrompt {
   aloud?: string;
   /** Without a voice this greeting would only repeat the page, so it is not shown as a silent box. */
   voiceOnly?: boolean;
+  /**
+   * `aloud` has a recorded Fola clip (lib/voice.ts). It is played whenever the live voice cannot ask, that is, when the
+   * microphone has not been allowed yet: the question is heard without the phone asking for anything.
+   */
+  recorded?: boolean;
 }
 
 let ctx: AudioContext | null = null;
@@ -95,15 +101,21 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   const on = ai.state !== "off" && ai.state !== "nomic" && ai.state !== "offline" && ai.state !== "error";
 
   useEffect(() => {
-    if (!prompt || compact || seenToday(prompt.key)) return;
+    if (!prompt || compact) return;
     const key = prompt.key;
+    const seen = seenToday(key);
+    // A recorded question is asked every time its screen opens; everything else once a day.
+    if (seen && !prompt.recorded) return;
     let gone = false;
+    const playClip = () => soundSettings().on && speak(prompt.aloud ?? prompt.text, lang);
     const later: ReturnType<typeof setTimeout>[] = [];
     later.push(
       setTimeout(() => {
+        if (seen) return void playClip();
         markSeen(key);
         void ai.greet(prompt.aloud ?? prompt.text).then((spoken) => {
           if (gone || (spoken && prompt.voiceOnly)) return;
+          if (prompt.recorded) playClip();
           if (prompt.voiceOnly) {
             setHint(true);
             later.push(setTimeout(() => setHint(false), 8000));
@@ -117,6 +129,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
     return () => {
       gone = true;
       later.forEach(clearTimeout);
+      if (prompt.recorded) stopSpeaking();
     };
   }, [prompt?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -196,6 +209,8 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   };
   const press = () => {
     tapSound();
+    // The recorded question gives way: the live voice must not start on top of it.
+    if (prompt?.recorded) stopSpeaking();
     if (on) return close();
     if (!ai.available) return setOpen((o) => (o ? null : "menu"));
     setHint(false);

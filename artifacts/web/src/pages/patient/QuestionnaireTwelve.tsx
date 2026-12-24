@@ -11,6 +11,7 @@ import { NIco } from "../../components/next/NIco.tsx";
 import { KynexLine, useCalm } from "../../components/signup/parts.tsx";
 import { Bar12, Message, numberOf, OneTap, Page12, Row12, SwitchWay, TickAll } from "../../components/signup12/parts.tsx";
 import { Loading } from "../../components/ui.tsx";
+import { putMicOff } from "../../lib/assistant/mic-ask.ts";
 import { useLang } from "../../lib/lang.ts";
 import { questionText } from "../../lib/questions-hi.ts";
 import { moveOnFrom, safetyButton } from "../../lib/signup-flow.ts";
@@ -440,7 +441,16 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
             </span>
             <NIco name="chev" />
           </button>
-          <button type="button" className="nx-g nx-s12-way" onClick={() => setWay("tap")}>
+          <button
+            type="button"
+            className="nx-g nx-s12-way"
+            onClick={() => {
+              // They have chosen not to talk: like "Not now", the microphone pop-up does not come up by itself today.
+              // Pressing the Kynex button, or changing to talking, asks for the microphone then (project head, 24 Dec 2026).
+              putMicOff(me.id);
+              setWay("tap");
+            }}
+          >
             <span className="wi">
               <NIco name="list" />
             </span>
@@ -458,7 +468,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
           </p>
         )}
         <p className="nx-sub mt-3.5 text-[14.5px]">{en ? "You can change at any time. Your answers are kept." : "आप कभी भी बदल सकते हैं। आपके जवाब सेव रहेंगे।"}</p>
-        <KynexAI lang={lang} prompt={{ key: "signup-way", text: firstAsk, aloud: `${firstAsk} ${en ? "You can talk with me, or answer on the screen." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब दे सकते हैं।"}`, choices: [], voiceOnly: true }} />
+        <KynexAI lang={lang} prompt={{ key: "signup-way", text: firstAsk, aloud: `${firstAsk} ${en ? "You can talk with me, or answer on the screen." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब दे सकते हैं।"}`, choices: [], voiceOnly: true, recorded: true }} />
       </Page12>
     );
   }
