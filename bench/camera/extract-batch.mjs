@@ -32,6 +32,8 @@ const FACE = process.env.TASK === "face";
 // CONF=0.4 (24 Dec 2026, missed-reps candidate A): sets minPoseDetectionConfidence, minPosePresenceConfidence and
 // minTrackingConfidence together. Unset = MediaPipe's defaults (0.5), as the app ships.
 const CONF = process.env.CONF ? Number(process.env.CONF) : null;
+// CONF_DET / CONF_PRES / CONF_TRACK (attempt 2): set each threshold on its own (unset ones fall back to CONF, then 0.5).
+const CONFS = { det: Number(process.env.CONF_DET ?? CONF ?? 0.5), pres: Number(process.env.CONF_PRES ?? CONF ?? 0.5), track: Number(process.env.CONF_TRACK ?? CONF ?? 0.5) };
 const MODEL = process.env.MODEL ?? join(WEB, "public/models/pose_landmarker_full.task");
 const WASM = join(WEB, "public/mediapipe/wasm");
 const VISION = findVision();
@@ -69,8 +71,8 @@ const newLandmarker = () => p.evaluate(async ([numPoses, delegate, face, conf]) 
   const fileset = await v.FilesetResolver.forVisionTasks("/wasm");
   window.__lm = face
     ? await v.FaceLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numFaces: 1, outputFacialTransformationMatrixes: true })
-    : await v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numPoses, ...(conf === null ? {} : { minPoseDetectionConfidence: conf, minPosePresenceConfidence: conf, minTrackingConfidence: conf }) });
-}, [NUM_POSES, DELEGATE, FACE, CONF]);
+    : await v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numPoses, minPoseDetectionConfidence: conf.det, minPosePresenceConfidence: conf.pres, minTrackingConfidence: conf.track });
+}, [NUM_POSES, DELEGATE, FACE, CONFS]);
 const ua = await p.evaluate(() => {
   // Record the WebGL renderer so a GPU run can be confirmed (and a software fallback seen), not assumed.
   const gl = document.createElement("canvas").getContext("webgl2"), ext = gl?.getExtension("WEBGL_debug_renderer_info");
@@ -124,7 +126,7 @@ for (const [id, video] of list) {
     }
     tBase += Math.round((files.length * 1000) / FPS) + 1000;
     const sorted = [...detectMs].sort((x, y) => x - y), q = (f) => sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] ?? null;
-    const meta = { video: video.split(/[\\/]/).pop(), fps: FPS, numPoses: NUM_POSES, model: MODEL.split(/[\\/]/).pop(), delegate: DELEGATE, height: HEIGHT, conf: CONF, initMs, userAgent: ua, frames: frames.length, withPerson: people, multiPerson: multi, detectMsMedian: q(0.5), detectMsP95: q(0.95) };
+    const meta = { video: video.split(/[\\/]/).pop(), fps: FPS, numPoses: NUM_POSES, model: MODEL.split(/[\\/]/).pop(), delegate: DELEGATE, height: HEIGHT, conf: CONFS, initMs, userAgent: ua, frames: frames.length, withPerson: people, multiPerson: multi, detectMsMedian: q(0.5), detectMsP95: q(0.95) };
     writeFileSync(join(OUT, `${id}.${FACE ? "face" : "pf"}.json.gz`), gzipSync(JSON.stringify({ format: FACE ? "kynex-face/1" : "kynex-diag-pf/1", source: meta.video, fps: FPS, frames, ...(Object.keys(extra).length ? { extra } : {}), detectMs, meta })));
     console.log([id, meta.frames, meta.withPerson, meta.multiPerson, meta.detectMsMedian, meta.detectMsP95].join("\t"));
   } finally { rmSync(frameDir, { recursive: true, force: true }); }

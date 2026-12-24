@@ -83,3 +83,33 @@ confirms the morning count before acceptance.
 
 A first (no counting rule changes). B is measured on top of whichever A setting passes, or on the current setting if
 A fails. Results, pass or fail, go in this file.
+
+## Candidate A, attempt 1 result (25 Dec 2026): FAILS A-2 and A-3
+
+All three settings were extracted fresh: the same 101 recordings, two-person mode as the app runs, laptop GPU,
+running in parallel so the load was equal. Files: `data/poses-conf-{0.5,0.4,0.3}`. The three settings change
+`minPoseDetectionConfidence`, `minPosePresenceConfidence` and `minTrackingConfidence` together.
+
+| | 0.5 (shipped) | 0.4 | 0.3 |
+|---|---|---|---|
+| **A-1** frames with no skeleton inside 0.5's in-view gaps (1 992) | 1 992 | 1 160 (**−42 %**) | 868 (**−56 %**) |
+| New empty frames where 0.5 had a person | – | 564 | 604 |
+| **A-2** frames with two candidates | 807 | 913 (**+13 %**) | 929 (**+15 %**) |
+| A-2 person reported in the second before the first 0.5 detection | 0 | 55 | 91 |
+| **A-3** labelled clips exact / total count error (36 clips, 82 reps) | **29 / 23** | 27 / 27 | 28 / 27 |
+| False full reps, 13 negative clips | 0 | 0 | 0 |
+| **A-4** model ms median / p95 (laptop GPU) | 41.8 / 83.6 | 42.5 / 87.3 (+1.7 %) | 42.7 / 88.0 (+2.2 %) |
+
+- A-1 pass, **A-2 fail, A-3 fail**, A-4 pass. A-5 was not run because the candidate already fails.
+- Lower settings return more frames, but worse ones: counting gets worse, more extra candidates, and some people are
+  "seen" before they are in the picture. More detected frames is not more accuracy.
+
+## Candidate A, attempt 2 (frozen 25 Dec 2026, before running)
+
+The extra candidates come from the person **detection** threshold. Dropouts are the model withdrawing a tracked person
+(**presence** and **tracking** thresholds). Attempt 2 separates them:
+- `minPoseDetectionConfidence` stays at **0.5**;
+- `minPosePresenceConfidence` and `minTrackingConfidence` become **0.3**.
+
+Same recordings, same frozen A-1 to A-5, compared with the same fresh 0.5 extraction. If attempt 2 fails, candidate A
+closes and the setting stays at 0.5.
