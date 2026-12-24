@@ -9,6 +9,7 @@ import { limitDisplayTrail } from "./display-trailing.ts";
 import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
 import { DisplayStabiliser } from "./display-stabiliser.ts";
 import { openCamera } from "./camera-open.ts";
+import { FreshSlot } from "./worker-slot.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
@@ -181,6 +182,8 @@ export function useCamera(
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef<number | null>(null);
   const vfc = useRef<{ video: HTMLVideoElement; handle: number } | null>(null);
+  /** Worker attempt 2: the pose worker's one-picture slot, closed on stop. */
+  const slotRef = useRef<FreshSlot<VideoFrame> | null>(null);
   const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
   const displaySmoother = useRef<CameraDisplaySmoother | null>(null);
   const displayStabiliser = useRef<DisplayStabiliser | null>(null);
@@ -206,6 +209,7 @@ export function useCamera(
     raf.current = null;
     if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
     vfc.current = null;
+    if (slotRef.current) { diagEvent("worker-slot-summary", { ...slotRef.current.stats }); slotRef.current.clear(); slotRef.current = null; }
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     if (verifierRef.current) diagEvent("secondary-summary", verifierRef.current.summary());
@@ -497,8 +501,14 @@ export function useCamera(
           // One slot (pose-worker.ts contract): a camera frame that arrives while the worker is busy is not dropped for
           // good; the worker analyses the newest image as soon as it is free. That image is the one the video shows at
           // that moment, so it is sent without the older callback's capture metadata (stamped at send time).
-          let pending = false;
-          const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null) => {
+          // Worker attempt 2 (24 Dec 2026): the waiting picture is a frame handle taken in its own camera callback, with that
+          // callback's camera time and metadata, and is used only if still fresh (worker-slot.ts); else the worker waits for
+          // the next camera picture. Where VideoFrame is missing, the previous behaviour (newest video image) remains.
+          const slot = new FreshSlot<VideoFrame>();
+          slotRef.current = slot;
+          let pending: { capture: number | null; source: Source; frameMeta: FrameMeta } | null = null;
+          let pendingLegacy = false;
+          const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null, held?: VideoFrame | null) => {
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
@@ -511,6 +521,9 @@ export function useCamera(
               if (id !== run.current || worker !== w) return;
               // W7: carry on with the model on this thread; the session is not interrupted.
               worker = null;
+              slot.clear();
+              pending = null;
+              pendingLegacy = false;
               discardPoseWorker(w);
               diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
               readiness.require();
@@ -529,7 +542,7 @@ export function useCamera(
             };
             const complete = inference.begin(t0, () => fallback(new Error("Pose worker timed out")), release,
               Math.max(CAMERA_STALL_MS, w.nextFrameTimeoutMs));
-            w.infer(video, stamp.t).then(
+            w.infer(video, stamp.t, held).then(
               ({ frames, inferMs }) => {
                 if (!complete()) return;
                 if (id !== run.current || worker !== w || epoch !== watch?.visibleEpoch()) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
@@ -545,10 +558,20 @@ export function useCamera(
                   fail(e);
                   return;
                 }
-                if (pending && id === run.current && worker === w && !w.busy && watch?.visibleEpoch() !== null) {
-                  pending = false;
-                  if (diagOn) diagEvent("worker-slot", null);
-                  send(w, null, null, null);
+                if (id === run.current && worker === w && !w.busy && watch?.visibleEpoch() !== null) {
+                  if (slot.waiting) {
+                    const meta = pending;
+                    pending = null;
+                    const got = slot.take(performance.now());
+                    if (got && meta) {
+                      if (diagOn) diagEvent("worker-slot", Math.round(got.age));
+                      send(w, meta.capture, meta.source, meta.frameMeta, got.entry.frame);
+                    } else if (diagOn) diagEvent("worker-slot-old", null);
+                  } else if (pendingLegacy) {
+                    pendingLegacy = false;
+                    if (diagOn) diagEvent("worker-slot", null);
+                    send(w, null, null, null);
+                  }
                 }
 
               },
@@ -569,8 +592,13 @@ export function useCamera(
             const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime, presentedFrames: m.presentedFrames };
             const w = worker;
             if (w) {
-              if (w.busy) { pending = true; if (diagOn) diagEvent("stale", null); }
-              else { pending = false; send(w, capture, source, frameMeta); }
+              if (w.busy) {
+                if (diagOn) diagEvent("stale", null);
+                let held: VideoFrame | null = null;
+                try { held = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(performance.now() * 1000) }) : null; } catch { held = null; }
+                if (held) { slot.offer({ frame: held, capture: source === "captureTime" ? capture : null, arrived: performance.now() }); pending = { capture, source, frameMeta }; }
+                else pendingLegacy = true;
+              } else { slot.clear(); pending = null; pendingLegacy = false; send(w, capture, source, frameMeta); }
             } else if (!process(capture, source, frameMeta)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };

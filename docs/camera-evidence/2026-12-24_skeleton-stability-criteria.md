@@ -271,3 +271,45 @@ frames (11–15 ms). This is an estimate, not a measurement.
 lags slightly more. A candidate for a later attempt: send the slot frame only if it is still fresh (for example, less
 than 20 ms old), otherwise wait for the next camera frame. That needs its own frozen criteria and a phone test. Separate
 small follow-up: record the camera time for slot frames too, so the worker delay can be measured instead of estimated.
+
+## Worker attempt 2: freshness-aware scheduling (authorised by the owner 24 Dec 2026; frozen before building)
+
+Problem (phone A/B above): the worker's one-frame slot sends a picture that may already be up to one camera interval old,
+and 90 % of worker frames carry no camera time, so the delay could only be estimated.
+
+Changes, all on the worker path only (the main-thread path and the fallback to it are unchanged):
+1. **Every frame keeps its own camera time.** The camera picture is taken as a frame handle in the camera callback, with
+   that callback's capture time, and that exact handle is what the worker analyses. Before, the slot frame was taken from
+   the video at send time, with no time.
+2. **Freshness limit, frozen at 40 ms.** When the worker becomes free and a picture is waiting, it is sent only if it is
+   at most 40 ms old (camera time to now). Otherwise it is thrown away and the worker takes the next camera picture.
+   A replaced or thrown-away picture is closed at once, so no stale frame ever queues.
+3. Transfer stays zero-copy (frame handle transferred to the worker, not an image copy). The time from handing a frame to
+   the worker until its result comes back, minus the model time, is recorded per frame, so transfer overhead is measured.
+4. Diagnostics record, for every frame: camera time, send time, model time and drawn time; slot frames sent and slot
+   frames thrown away as too old.
+
+Why 40 ms: a simulation driven by the phone's own measured camera callback times and worker service times (24 Dec
+worker file, development data) reproduced the measured slot result (15.7 fps, 98 / 143 ms against 15.4, ~96 / ~149
+measured). In that simulation: slot 15.7 fps, 98 / 143 ms; never using the slot 10.8 fps, 75 / 112 ms; 40 ms limit
+14.0 fps, 82 / 116 ms; 30 ms 13.2 fps, 78 / 112 ms; 50 ms 14.7 fps, 87 / 121 ms. The main thread measured 13.9 fps,
+84 / 121 ms. Only limits of about 40 ms are predicted to meet both P1 and P2. The value is fixed now and not changed
+after the phone test.
+
+Gate: P1-P5 unchanged (P1 analysed frames per second up, or equal with lower latency; P2 capture-to-drawn median and p95
+not worse than the main thread by more than 5 ms; P3 no fallback, crash or stall over 5 minutes; P4 last-minute model
+time within 15 % of the first minute; P5 counting unchanged). Added, not loosened: **W1** a camera time on at least 95 %
+of worker frames, so P2 is measured, not estimated. Phone data: a main-thread run and a worker run, back to back, same
+spot and light, plus a 5-minute worker run on the patient camera. One attempt; if it fails, the worker stays off.
+
+Leg identity: remaining fresh validation uses the attempt 3 gate unchanged (A1-A8, A5 clip by clip), on physical
+diagnostics recorded after its criteria: the 24 Dec evening squat files (clean) and a fresh lunge and calf raise file
+with diagnostics saved (lunges for swaps, A4; calf raises clean, A5), plus a screen-recording check of its exchanges (A7).
+
+### Worker attempt 2: built and checked on the laptop (INTEGRATION, not phone evidence)
+
+Real app (built web, separate test copy and database), recorded squat video as the camera, laptop GPU, 45 s each:
+worker run `worker-gpu`, a camera time on 950 of 950 frames (W1 100 %, was 10 %), slot used 51 times with picture age
+median 12 ms (max 24), 1 picture thrown away as too old, no fallback, no stall; reps equal to the main-thread run (5 and 5
+in the same 45 s). The laptop is far faster than the phone (25 ms model time), so its speeds say nothing about P1/P2.
+Unit tests WS1-WS5 (worker-slot.test.ts). The phone A/B and the 5-minute run decide.
