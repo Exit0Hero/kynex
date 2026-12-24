@@ -283,6 +283,13 @@ export function useCamera(
         // Where inference actually runs: the workerInference switch alone does not start the worker (pose-worker.ts also
         // needs its test switch, off by the owner's 7 Dec decision). Recorded so diagnostics never imply off-main-thread work.
         diagEvent("inference", worker ? worker.backend : "main-thread");
+        // 24 Dec 2026: the worker was asked for on this device but did not start (e.g. a development build, where the classic
+        // worker cannot load): recorded so a phone A/B can never mistake a main-thread run for a worker run.
+        if (!worker && experimental && engine?.workerInference && sw.workerInference) {
+          let asked = false;
+          try { asked = localStorage.getItem("kynex-pose-worker") === "on"; } catch { /* storage unavailable */ }
+          if (asked) diagEvent("worker-unavailable", null);
+        }
         // Frame clock (frame-clock.ts): capture time where the browser gives one, else as before.
         const clockOn = experimental && sw.captureTimestamps;
         const clock = new FrameClock(clockOn);

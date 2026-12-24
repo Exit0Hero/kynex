@@ -212,3 +212,28 @@ everyone needs the owner's decision.
 
 Not received: worker phone test, 30 fps phone test, the combined test and the five-minute sustained run. P1–P6 remain
 unmeasured on the phone, so the worker and 30 fps switches stay off.
+
+## Performance A/B, first round (24 Dec 2026, 9:32–9:39 pm; PHYSICAL): the worker never ran
+
+Owner's phone, test account, plan = 10 squats only, diagnostics on, leg identity on, same spot and light. Four files.
+
+| File (UTC) | Asked | Ran on | Camera | Analysed fps | Model ms (p50/p90) | Capture → drawn ms (p50/p95) | Reps |
+|---|---|---|---|---|---|---|---|
+| 16:02:55 | normal | main thread | 19.6 fps | 13.6 | 54 / 61 | 88 / 121 | 10/10 |
+| 16:04:44 | 30 fps request (granted) | main thread | 19.6 fps | 13.7 | 54 / 60 | 86 / 125 | 10/10 |
+| 16:06:53 | 30 fps request (granted) | main thread | 19.6 fps | 13.5 | 55 / 62 | 88 / 122 | 10/10 |
+| 16:09:35 run 1 | 30 fps request (granted) | main thread | 19.7 fps | 14.8 | 52 / 61 | 77 / 116 | 10/10 |
+| 16:09:35 run 2 | 30 fps request (granted) | main thread | 20.0 fps | 13.8 | 54 / 60 | 85 / 122 | 10/10 |
+
+**Worker: no result.** No file ran on the worker. Cause found: the laptop served the app in development mode, where the
+pose worker cannot load (it must be a classic script, which only the built app makes; vite.config.ts `worker.format`).
+The worker failed to start and the camera quietly used the main thread. Patients get the built app, so this is a test-setup
+fault, not a production fault. Fixes: the laptop now serves the built app (`KYNEX_WEB=built`), where the worker starts
+in about 0.3 s (GPU and CPU, headless Chrome, INTEGRATION). A new diagnostics event, `worker-unavailable`, records any
+run where the worker was requested but did not start.
+
+**30 fps request: no effect on this phone.** The phone accepted the request ("granted") but still delivered 19.6–20.0
+fps, with the exposure fixed at 50 ms (ISO 50). One run looked better (14.8 fps, 77 ms), the other three matched the
+normal run, so that is run-to-run variation. P1 not met (no reliable gain). No harm: camera started every time, reps
+10/10. It stays off. The camera's own exposure choice, not the app's request, sets the 20 fps limit; a manual exposure
+limit would be a separate experiment with its own criteria.
