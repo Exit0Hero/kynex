@@ -67,3 +67,20 @@ test("strict mode keeps clearly separated continuous subject and rejects overlap
  const b=frame(33);assert.equal(g.select([frame(33,.35),b]),b);
  assert.equal(g.select([frame(66,.02),frame(66)]),null);
 });
+test("brief resume (24 Dec 2026 criteria): same lock back within 1.5 s needs no readiness; longer, elsewhere or off still does",()=>{
+  const lockThenLose=(g:SubjectContinuity,gapMs:number,dx=0)=>{
+    for(let t=0;t<=330;t+=33)g.select([frame(t)]);
+    for(let t=363;t<330+gapMs;t+=33)g.select([]);
+    const t1=330+gapMs;let out=null;
+    for(let k=0;k<3;k++){out=g.select([frame(t1+k*33,dx)]);}
+    return out;
+  };
+  let g=new SubjectContinuity({briefResume:true});
+  assert.ok(lockThenLose(g,1100));assert.equal(g.needsReadiness,false);assert.equal(g.briefResumed,true);
+  g=new SubjectContinuity({briefResume:true});
+  assert.ok(lockThenLose(g,1600));assert.equal(g.needsReadiness,true);assert.equal(g.briefResumed,false);
+  g=new SubjectContinuity();
+  assert.ok(lockThenLose(g,1100));assert.equal(g.needsReadiness,true,"off by default: unchanged");
+  g=new SubjectContinuity({briefResume:true});
+  lockThenLose(g,1100,.35);assert.equal(g.briefResumed,false,"a person elsewhere is never a brief resume");
+});

@@ -1,0 +1,58 @@
+/**
+ * Replays a patient-camera diagnostics file (artifacts/web/src/lib/camera-diag.ts, saved with `?camdiag=1`) through the
+ * app's own frame pipeline: subject continuity guard -> readiness -> integrity check -> measurement smoother -> tracker
+ * with the app's options (placement, framing, start foot room, peak refinement, reset on re-acquisition).
+ *
+ *   node bench/camera/replay-diag.ts <diag.json.gz> <exercise> [--brief]
+ *
+ * Limits: the file keeps only the frames the live guard delivered (withheld frames are null here), so the guard's
+ * recovery runs a few frames later than live. Compare the baseline with the live count before trusting a difference.
+ * Private recordings stay outside the repository; this prints counts and times only.
+ */
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
+import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
+import { ExerciseTracker, framingFor } from "../../lib/motion-experimental/src/tracker.ts";
+import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
+import { START_FOOT_ROOM } from "../../lib/motion-experimental/src/framing.ts";
+import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
+import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
+import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
+import { ReacquisitionReadiness } from "../../artifacts/web/src/lib/camera-continuity.ts";
+
+const [file, exercise, ...flags] = process.argv.slice(2);
+if (!file || !exercise) throw new Error("usage: replay-diag.ts <diag.json.gz> <exercise> [--brief]");
+const brief = flags.includes("--brief");
+const doc = JSON.parse(gunzipSync(readFileSync(file)).toString());
+const run = (doc.runs as { frames: { start: number; pf?: number[] | null }[]; events: { t: number; kind: string; value: unknown }[] }[]).find((r) => r.frames.length)!;
+const t0 = run.frames[0]!.start;
+const def = getExercise(exercise)!;
+const tracker = new ExerciseTracker(def, {
+  placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true,
+  ...(brief ? { briefGapResume: true } : {}),
+} as never);
+const subject = new SubjectContinuity({ multiple: "continuity", ...(brief ? { briefResume: true } : {}) } as never);
+const integrity = new PoseIntegrity();
+const smoother = new PoseSmoother();
+const readiness = new ReacquisitionReadiness(false);
+const reps: string[] = [];
+let briefResumes = 0;
+for (const fr of run.frames) {
+  const cand = fr.pf ? [unpackDiagFrame(fr.pf)] : [];
+  const sel = subject.select(cand);
+  if (!sel) { tracker.miss(); continue; }
+  if (subject.needsReadiness) readiness.require();
+  if ((subject as unknown as { briefResumed?: boolean }).briefResumed) briefResumes++;
+  if (readiness.pending) { integrity.reset(); smoother.reset(); }
+  const checked = integrity.apply(sel);
+  const smoothed = smoother.apply(checked);
+  const f = readiness.deliver(smoothed) as PoseFrame & { briefGap?: boolean };
+  if ((subject as unknown as { briefResumed?: boolean }).briefResumed) f.briefGap = true;
+  for (const e of tracker.update(f)) {
+    if (e.type === "rep") reps.push(`${((e.rep.startMs - t0) / 1000).toFixed(1)}${e.rep.side ? e.rep.side[0] : ""}${e.rep.full ? "" : "p"}`);
+  }
+}
+const live = run.events.filter((e) => e.kind === "rep-analysis").map((e) => (((e.value as { start: number }).start - t0) / 1000).toFixed(1));
+console.log(`live ${live.length}: ${live.join(" ")}`);
+console.log(`replay${brief ? " (brief resume on)" : ""} ${reps.length}: ${reps.join(" ")}${brief ? `  [brief resumes ${briefResumes}]` : ""}`);

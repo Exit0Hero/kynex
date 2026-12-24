@@ -208,6 +208,12 @@ export interface TrackerOptions {
   placement?: boolean;
   /** Live practice has no placement pause. Explicit identity breaks must drop an open rep. */
   resetCycleOnReacquisition?: boolean;
+  /**
+   * 24 Dec 2026 (owner-approved, docs/camera-evidence/2026-12-24_brief-loss-criteria.md): on a frame marked briefGap, a
+   * rep under way that had already reached full depth is kept and can finish through the normal return seen after the
+   * loss; any other rep under way is dropped as before. Off: unchanged.
+   */
+  briefGapResume?: boolean;
   /** Start-only foot room (framing.ts START_FOOT_ROOM): first placement needs the counting ankles at or above this image y. */
   startFootRoom?: number;
   /**
@@ -427,6 +433,8 @@ const HIDDEN_GRACE_MS = 350;
  * 1.5 s "lost" line. Engineering timing, not a clinical threshold.
  */
 export const TRACKING_GAP_MS = 1000;
+/** Brief pose loss (24 Dec 2026 criteria): a rep under way that had reached full depth may finish across a loss under this. */
+export const BRIEF_GAP_MAX_MS = 1500;
 const HIDDEN_GRACE_FRAMES = 3;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
@@ -841,6 +849,10 @@ export class ExerciseTracker {
   /** Measurement-side continuity (TrackerOptions.sideContinuity). Called once per machine per frame. */
   private measured: Side | null = null;
   private otherSince: number | null = null;
+  /** Brief pose losses handled by briefGapResume (diagnostics). */
+  briefGapsKept = 0;
+  /** Frame time of the last kept brief loss: the unseen-cycle rule below does not drop that rep again. */
+  private briefKeptAt: number | null = null;
   /** Side changes made by the continuity rule (diagnostics). */
   sideSwitches = 0;
   private continuousSide(m: SideMachine, f: PoseFrame): Side {
@@ -874,7 +886,14 @@ export class ExerciseTracker {
     if (this.frames > 0 && (f.reacquired || f.t - this.lastT >= TRACKING_GAP_MS)) {
       // A new subject epoch can begin sooner than the normal gap timeout.
       // Practice has no placement pause to discard a half-finished cycle.
-      if (this.repRule && (f.t - this.lastT >= TRACKING_GAP_MS || this.opts.resetCycleOnReacquisition)) this.abandonAfterGap(events);
+      const gap = f.t - this.lastT;
+      const brief = !!this.opts.briefGapResume && !!f.briefGap && !f.reacquired && gap < BRIEF_GAP_MAX_MS;
+      if (this.repRule && brief) {
+        // Keep only a rep that already went deep enough; it still needs the return to rest, seen after the loss.
+        for (const m of this.machines) if (!(m.phase === "active" && m.peakP >= this.repRule.full)) this.abandonRep(m, events);
+        this.briefGapsKept++;
+        this.briefKeptAt = f.t;
+      } else if (this.repRule && (gap >= TRACKING_GAP_MS || this.opts.resetCycleOnReacquisition)) this.abandonAfterGap(events);
       if (this.holdRule) for (const m of this.machines) this.breakHold(m, events);
     }
     this.lastT = f.t;
@@ -1381,7 +1400,7 @@ export class ExerciseTracker {
   private stepReps(m: SideMachine, t: number, events: TrackerEvent[], f: PoseFrame): void {
     const r = this.repRule!;
     // Defect E attempt 4: a rep whose cycle went unseen for TRACKING_GAP_MS has no evidence it happened.
-    if (r.trackedCycle && m.phase === "active" && m.lastStepT !== null && t - m.lastStepT >= TRACKING_GAP_MS) this.abandonRep(m, events);
+    if (r.trackedCycle && m.phase === "active" && m.lastStepT !== null && t - m.lastStepT >= TRACKING_GAP_MS && this.briefKeptAt !== f.t) this.abandonRep(m, events);
     m.lastStepT = t;
     const v = m.value!;
     const p = this.progressOf(v);

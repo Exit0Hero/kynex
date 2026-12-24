@@ -29,6 +29,8 @@ const MAX_DISTRACTORS = 6;
  * body size and captured at most this long after the last delivered frame (timestamps, not frame counts).
  */
 export const SHORT_GAP_MS = 250;
+/** 24 Dec 2026 brief-loss criteria: a same-lock recovery after a loss under this needs no new readiness (briefResume). */
+export const BRIEF_GAP_MAX_MS = 1500;
 type Dims = { sh: number | null; to: number | null };
 export type CandidateSummary = { x: number; y: number; scale: number; vis: number };
 
@@ -41,6 +43,8 @@ export interface SubjectOptions {
    *   otherwise withhold. Never used to acquire a subject: locking still needs exactly one person.
    */
   multiple?: "withhold" | "continuity";
+  /** 24 Dec 2026 brief-loss criteria: a same-lock recovery after a loss under BRIEF_GAP_MAX_MS needs no new readiness. */
+  briefResume?: boolean;
   /** Test opt-in: reacquisition must be consecutive, multi-person age uses last accepted frame. */
   strictRecovery?: boolean;
   /**
@@ -95,7 +99,11 @@ export class SubjectContinuity {
     this.multiple = opts.multiple ?? "withhold";
     this.strictRecovery = opts.strictRecovery === true;
     this.anchorOn = opts.anchor ?? "torso";
+    this.briefResume = opts.briefResume === true;
   }
+  private readonly briefResume: boolean;
+  /** True when the frame just delivered was a brief resume (24 Dec 2026 criteria): the same lock, no readiness needed. */
+  briefResumed = false;
 
   /**
    * Association with a remembered background figure (BG1): the continuity gate plus a stable image size. A poster, TV,
@@ -146,6 +154,7 @@ export class SubjectContinuity {
     this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
     this.needsReadiness = false;
+    this.briefResumed = false;
     // Candidates must describe the same camera exposure. Do not expire
     // tracked distractors or move the anchor using an inconsistent batch.
     const first = frames[0];
@@ -164,7 +173,12 @@ export class SubjectContinuity {
     const r = this.selectContinuous(frames);
     if (r) {
       this.reacq = null;
-      if (this.lastReason === "recovered" && ((gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) || this.sizeDoubt)) this.needsReadiness = true;
+      if (this.lastReason === "recovered" && ((gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) || this.sizeDoubt)) {
+        // Brief resume: the same lock (continuity gate, three consecutive frames, plausible size) back within 1.5 s, with a
+        // single candidate in view. Anything else (size doubt, longer loss) needs readiness as before.
+        const brief = this.briefResume && !this.sizeDoubt && frames.length === 1 && gapBefore !== null && r.t - gapBefore < BRIEF_GAP_MAX_MS;
+        if (brief) this.briefResumed = true; else this.needsReadiness = true;
+      }
       if (this.lastReason === "recovered" || this.lastReason === "resumed-after-miss") this.sizeDoubt = false;
       this.accepted(r); return r;
     }

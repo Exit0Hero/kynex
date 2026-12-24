@@ -38,6 +38,12 @@ export interface PoseFrame {
    * tracker pauses and needs a fresh placement (start position) and rest before counting again. Never set otherwise.
    */
   reacquired?: boolean;
+  /**
+   * 24 Dec 2026 (docs/camera-evidence/2026-12-24_brief-loss-criteria.md): set by the web person-tracking layer on the
+   * first frame after the SAME lock was recovered (continuity gate, plausible size, no other person involved) following a
+   * loss of at least 1 s and under BRIEF_GAP_MAX_MS. Never set together with `reacquired`.
+   */
+  briefGap?: boolean;
 }
 
 export type Region =
