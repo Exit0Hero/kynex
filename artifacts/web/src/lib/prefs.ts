@@ -1,3 +1,5 @@
+import { forgetMicAnswers } from "./assistant/mic-ask.ts";
+
 /** Two choices on the Account page, kept on this phone. */
 const GREET = "kynex-greet";
 const TEXT = "kynex-text";
@@ -37,15 +39,6 @@ export function setWake(on: boolean): void {
   }
 }
 
-/**
- * The microphone question for "Hey Kynex" (project head, 22 Dec 2026: "the app is not asking me for microphone
- * permission, so that needs to be corrected"). The approved microphone pop-up comes by itself once per phone for
- * anyone who has not said yes (components/next/Assistant.tsx); this remembers that it has, so it never comes twice.
- */
-const MIC_ASKED = "kynex-mic-asked";
-export const micAskedAgain = () => read(MIC_ASKED) === "1";
-export const markMicAskedAgain = () => write(MIC_ASKED, "1");
-
 export const largeText = () => read(TEXT) === "large";
 export function applyTextSize(large: boolean = largeText()): void {
   if (large) document.documentElement.dataset.text = "large";
@@ -56,8 +49,13 @@ export function setLargeText(on: boolean): void {
   applyTextSize(on);
 }
 
-/** Test app: after "Restart assessment" the welcome screens play again, so the whole start can be seen. */
+/**
+ * Test app: after "Restart assessment" the welcome screens play again, so the whole start can be seen. It also
+ * forgets what Kynex has kept about the microphone on this phone, so the person is asked afresh (24 Dec 2026: a
+ * phone used for testing never saw the question again).
+ */
 export function replayIntro(on: boolean): void {
+  if (on) forgetMicAnswers();
   try {
     if (on) sessionStorage.setItem("kynex-intro", "1");
     else sessionStorage.removeItem("kynex-intro");

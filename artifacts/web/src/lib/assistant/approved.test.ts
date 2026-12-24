@@ -122,13 +122,14 @@ describe("voice: what was approved stays", () => {
     const rule = assistant.slice(assistant.indexOf("const sync = () => {"), assistant.indexOf("w.mic.onLost = sync"));
     // The phone is asked by itself only for someone who has already said yes to the microphone for Kynex, and only
     // after a touch; someone who has not said yes is never asked by this.
-    assert.match(rule, /const saidYes = stateOf\("microphone"\) === "on"/);
-    assert.match(rule, /if \(!\(micUsed \|\| phone === "granted" \|\| \(saidYes && soundAllowed\(\)\)\)\) return;/);
+    // (24 Dec: "said yes" is now kept for each account, and the phone's own state decides; see mic-ask.test.ts.)
+    assert.match(rule, /const step = micStep\(phone, \{ saidYes: micUsed \|\| micSaidYes\(me\.id\), putOffToday: micPutOffToday\(me\.id\) \}\);/);
+    assert.match(rule, /if \(!\(step === "listen" \|\| \(step === "phone" && \(micUsed \|\| soundAllowed\(\)\)\)\)\) return;/);
     // A no is told once, plainly (the approved "I cannot hear you" bubble), saved, and not asked again by itself.
     assert.match(assistant, /micRefused = true;[^}]*savePermission\("microphone", "off"\);\s+setState\(\(s\) => \(s === "off" \? "nomic" : s\)\)/);
     assert.match(rule, /if \(w\.mic\.running \|\| micRefused\) return;/);
     // Using the Kynex button counts as saying yes.
-    assert.match(assistant, /if \(!typedTest\) savePermission\("microphone", "on"\)/);
+    assert.match(assistant, /if \(!typedTest\) \{\s+savePermission\("microphone", "on"\);\s+saveMicYes\(me\.id, true\);/);
     // It comes back by itself: checked every few seconds, on coming back to the app, and when the phone takes the
     // microphone away; the listener restarts itself if it breaks.
     assert.match(assistant, /if \(\+\+ticks % 15 === 0\) sync\(\)/);
@@ -146,26 +147,14 @@ describe("voice: what was approved stays", () => {
     for (const file of writers) assert.doesNotMatch(read(file), /setWake\(/, file);
   });
 
-  test("everyone is asked for the microphone by the approved pop-up, and a no is not asked again (22 Dec)", () => {
+  test("everyone is asked for the microphone by the approved pop-up (22 Dec; the rule for when is in mic-ask.test.ts, 24 Dec)", () => {
     // Project head, 22 Dec 2026: "the app is not asking me for microphone permission, so that needs to be corrected."
+    // 24 Dec 2026: "Its not asking me for the mic permission". The once-per-phone rule of 22 Dec was the cause and
+    // is gone; who is asked, and when, is now checked in mic-ask.test.ts.
     assert.match(read("lib/permissions.ts"), /id: "microphone",\s+title: "Kynex needs your microphone",\s+why: "So you can talk to Kynex, answer by voice and join video visits with your physio\."/);
     const assistant = read("components/next/Assistant.tsx");
-    // Anyone whose saved answer is not yes (never asked, or an old no) gets the approved pop-up by itself, once per
-    // phone: it is remembered before the pop-up shows, so closing it counts.
-    assert.match(assistant, /const micAtOpen = stateOf\("microphone"\);\s+let askOnce = micAtOpen !== "on" && !micAskedAgain\(\);/);
-    assert.match(assistant, /askOnce = false;\s+markMicAskedAgain\(\);\s+clearInterval\(id\);\s+\/\/ Answered during this visit[^\n]*\n\s+if \(stateOf\("microphone"\) !== micAtOpen \|\| phone === "granted"\) return;/);
-    // A phone that has the microphone blocked will not ask, so no pop-up that leads nowhere: the approved
-    // "I cannot hear you" message with "How to turn it on" comes instead, once.
-    assert.match(assistant, /if \(phone === "denied"\) \{[^}]*micRefused = true;\s+savePermission\("microphone", "off"\);\s+setState\(\(s\) => \(s === "off" \? "nomic" : s\)\);\s+return;\s+\}\s+setAskMic\(true\);/);
-    // Someone who switched "Hey Kynex" off in Account is not asked.
-    assert.match(assistant, /if \(!wakeAllowed \|\| !askOnce \|\| askMic \|\| state !== "off" \|\| noAskPage\(path\)\) return;/);
     assert.match(assistant, /const wakeAllowed = available && wakeEnabled && path !== "\/talk";/);
     assert.match(assistant, /<PermissionFlow\s+only="microphone"/);
-    // Never during questions (the safety checks are among them), an exercise, or with something else open.
-    for (const page of ["/questionnaire", "/session", "/talk"]) assert.ok(assistant.includes(`"${page}"`), page);
-    assert.match(assistant, /if \(gone \|\| !askOnce \|\| inExercise\(\) \|\| soundPlaying\(\) \|\| line\.current \|\| audio\.current/);
-    assert.match(assistant, /path\.endsWith\("\/try"\)/);
-    assert.match(assistant, /querySelector\('\[role="dialog"\], \[aria-modal="true"\]'\)/);
     // The pop-up alone is the approved one: same words and buttons, only the progress dots are left out. The four
     // pop-ups after the first questions are untouched (no `only`: every step, the dots, the same layer).
     const flow = read("components/permissions/PermissionFlow.tsx");
