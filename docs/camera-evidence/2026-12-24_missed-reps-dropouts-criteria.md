@@ -113,3 +113,19 @@ The extra candidates come from the person **detection** threshold. Dropouts are 
 
 Same recordings, same frozen A-1 to A-5, compared with the same fresh 0.5 extraction. If attempt 2 fails, candidate A
 closes and the setting stays at 0.5.
+
+## Correction (25 Dec 2026): candidate B is not a new experiment, and is withdrawn
+
+Candidate B above duplicates the **brief pose loss rule**, already tried on 24 Dec
+(`2026-12-24_brief-loss-criteria.md`, commit ad7d644): it is the same rule (keep a rep across a 1–1.5 s same-lock gap
+when it had reached depth).
+- That attempt recovered 1 of the 3 missed morning lunges (62.1 s), and failed its gate.
+- At 79.1 s the person returned standing, outside the identity gate.
+- At 174.4 s the loss began before the bottom of the rep.
+
+A further attempt could only pass by loosening the identity gate or inventing the unseen part. Neither is approved.
+Re-running it here would be the same experiment under a new name, so **candidate B is withdrawn**. The brief-loss rule
+stays off (code kept, `briefResume` / `briefGapResume`). Switching it on for the one case it recovers remains the
+owner's decision.
+
+The remaining lever for these misses is fewer model dropouts (candidate A, attempt 2 running).
