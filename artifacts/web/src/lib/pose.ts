@@ -8,6 +8,7 @@ import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
 import { limitDisplayTrail } from "./display-trailing.ts";
 import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
 import { DisplayStabiliser } from "./display-stabiliser.ts";
+import { openCamera } from "./camera-open.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
@@ -293,21 +294,7 @@ export function useCamera(
         };
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
-        // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
-        const videoRequest = { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } };
-        let media: MediaStream;
-        if (sw.cameraFps30) {
-          // Test switch: at least 30 fps (shorter exposure); the normal request if the camera refuses.
-          try {
-            media = await navigator.mediaDevices.getUserMedia({ video: { ...videoRequest, frameRate: { min: 30, ideal: 30 } }, audio: false });
-            diagEvent("camera-fps30", "granted");
-          } catch (e) {
-            diagEvent("camera-fps30", e instanceof Error ? e.name : "refused");
-            media = await navigator.mediaDevices.getUserMedia({ video: videoRequest, audio: false });
-          }
-        } else {
-          media = await navigator.mediaDevices.getUserMedia({ video: videoRequest, audio: false });
-        }
+        const media = await openCamera((c) => navigator.mediaDevices.getUserMedia(c), facingMode, sw.cameraFps30, (o) => diagEvent("camera-fps30", o));
         if (id !== run.current || !videoRef.current) {
           media.getTracks().forEach((t) => t.stop());
           return;
