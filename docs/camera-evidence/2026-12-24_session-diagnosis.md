@@ -67,3 +67,33 @@ Not measured from this session: the saved track is the measurement pose at 10 fr
 still (lunge 3 to 8 s) the 3D thigh length varies by 3 to 4 cm; during movement 10 to 30 cm (sit-to-stand up to 34 cm),
 which is pose-model point jumping, not drawing. Display jitter needs the Movement Lab recording (raw 2D points per frame)
 or the new opt-in diagnostics. The display-scale smoother rejected on 22 Dec is not being retried.
+
+## Physical test 1 (24 Dec, afternoon): lunges in the real patient camera with diagnostics
+
+Source: opt-in diagnostics from the session camera (201 s, 2842 frames, 960x1280, GPU, about 14 frames a second) plus
+the owner's screen recording. Tier: **PHYSICAL**. Owner's own count not yet received; the hip-dip count below is a proxy
+from the same camera.
+
+- Counted 15 lunges, 2 marked uncertain ("no forward step seen"). Proxy hip dips while counting: 20.
+- The three left-leg-only lunges at the end were all counted (left 13 to 15): the stall of the morning session did not
+  recur.
+- **All three missed lunges (62.3, 79.1, 174.4 s) and one uncertain (138 s) fall on no-pose gaps of 0.9 to 1.2 s**: the pose
+  model returned no person at all, mostly while rising from the bottom, with a bright doorway behind. On return the
+  subject guard requires a fresh readiness check after any gap of 1 s or more (13 Dec re-acquisition criteria), the tracker
+  drops the rep under way and asks for the start position again ("not yet in the starting position").
+- Side attribution in the first block read R, L, R, R, R, L against an intended L, R, L, R, L, R (owner to confirm what
+  was done); the second block read L, R, L, R, L, R.
+- Live coaching worked on the phone ("Keep your front knee above your ankle", red skeleton) but coloured the head, trunk
+  and whole leg. Fixed in 316ed51 (red on the affected segment only).
+
+Stationary and moving jitter (same file; pixels in the 960x1280 camera image, frame to frame):
+
+| Window | Joint group | Median | 95th percentile |
+|---|---|---|---|
+| Standing still, 9.5 s | near side (shoulder, hip, knee, ankle) | 1 to 2 px drawn | 4 to 12 px |
+| Standing still | far side (hidden) | 2 to 5 px drawn | 13 to 19 px |
+| Lunging | ankles | 5 to 8 px | 100 to 148 px |
+
+The lunging spikes are left/right leg label swaps by the pose model (left ankle x 0.70 -> 0.30 -> 0.75 in three frames at
+62.2 s). The drawing smoother passes them through (drawn about equal to raw at the 95th percentile). The existing limb-swap
+guard is off in the app.
