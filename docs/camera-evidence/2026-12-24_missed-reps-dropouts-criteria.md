@@ -129,3 +129,27 @@ stays off (code kept, `briefResume` / `briefGapResume`). Switching it on for the
 owner's decision.
 
 The remaining lever for these misses is fewer model dropouts (candidate A, attempt 2 running).
+
+## Candidate A, attempt 2 result (25 Dec 2026): FAILS A-1 and A-2. Candidate A is closed.
+
+Detection 0.5, presence and tracking 0.3 (`data/poses-conf-d5p3t3`). It was extracted alongside a second copy of the
+shipped setting (`data/poses-conf-0.5b`), so both ran under the same machine load; that copy is the fair baseline.
+
+| | 0.5 (first run) | 0.5 (twin, same load) | Attempt 2 |
+|---|---|---|---|
+| **A-1** empty frames inside the in-view gaps (1 992) | 1 992 | 1 988 | 1 589 (**−20 %** against the twin; needs −30 %) |
+| New empty frames where the first 0.5 run had a person | – | 111 | 291 |
+| **A-2** frames with two candidates | 807 | 807 | 249 (−69 %) |
+| A-2 person reported in the second before entry | 0 | 0 | **14** (needs 0) |
+| **A-3** exact / count error (36 clips) | 29 / 23 | 30 / 22 | 29 / 23 |
+| **A-4** model ms median / p95 | 41.8 / 83.6 | 27.3 / 47.7 | 27.4 / 47.4 |
+
+- **A-1 fail, A-2 fail** (14 frames show a person before they appear), A-3 within limits, A-4 pass.
+- **Noise floor**: the two runs of the *same* setting differ by 1 exact clip and 111 frames. Model time depends on
+  machine load (41.8 ms with three runs in parallel, 27.3 ms with two). Differences of that size are not results.
+- Side observation, not adopted: lower tracking thresholds cut two-candidate frames by about two thirds. MediaPipe keeps
+  tracking instead of re-detecting. This is untested on the phone and is not a frozen criterion.
+
+**Decision:** both attempts used, so candidate A closes. The confidence setting stays at 0.5. The missed lunges remain an
+open limit of the model: the only remaining routes are better camera placement and lighting, or owner approval to
+relax the identity gate. Neither is a code change made here.
