@@ -1236,6 +1236,7 @@ button.nx-or { min-height: 48px; padding: 0 16px; border-radius: 999px; backgrou
 .nx-s12-mid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px 14px; }
 .nx-s12-foot { flex: none; display: flex; flex-direction: column; padding: 10px 76px max(14px, env(safe-area-inset-bottom)) 0; }
 .nx-s12-foot .nx-txtb { padding: 10px 14px 2px; }
+.nx-s12-foot:has(.nx-sb.mt-2\.5) { padding-right: 0; }
 @media (min-width: 1024px) { .nx-s12-in { padding-top: 30px; } .nx-s12-foot { width: 100%; max-width: 420px; align-self: center; padding-right: 0; padding-bottom: 30px; } }
 .nx-s12-mid .nx-topic { margin: 10px 0 6px; }
 .nx-s12-mid .nx-topic:empty { margin: 6px 0 0; }

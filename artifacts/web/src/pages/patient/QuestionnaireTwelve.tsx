@@ -5,7 +5,7 @@ import { Link, useLocation } from "wouter";
 import { FinishLater } from "../../components/FinishLater.tsx";
 import { useAssistant } from "../../components/next/Assistant.tsx";
 import { BodyFigure, BodyMark } from "../../components/next/BodyFigure.tsx";
-import { Flow, FlowFoot, RoundBack } from "../../components/next/Flow.tsx";
+import { RoundBack } from "../../components/next/Flow.tsx";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { KynexLine, useCalm } from "../../components/signup/parts.tsx";
@@ -303,8 +303,28 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
       navigate(to);
     };
     return (
-      <Flow>
-        <div className="mt-[22px] flex items-center gap-4">
+      <Page12
+        top={null}
+        foot={
+          tests === "none" ? (
+            <>
+              <button type="button" className="nx-pb" onClick={() => leave("/movement-tests")}>
+                <NIco name="cam" />
+                {en ? "Do the short movement test" : "छोटा movement test कीजिए"}
+              </button>
+              <button type="button" className="nx-sb mt-2.5" onClick={() => leave("/")}>
+                {en ? "Later" : "बाद में"}
+              </button>
+              <p className="mt-2 text-center text-[13px] text-ink-soft">{en ? "About 2 minutes. You can stop at any time." : "लगभग 2 मिनट। जब चाहें, रोक दीजिए।"}</p>
+            </>
+          ) : (
+            <button type="button" className="nx-pb" onClick={() => leave("/")}>
+              {en ? "Go to my home" : "मेरे होम पर जाएँ"}
+            </button>
+          )
+        }
+      >
+        <div className="mt-[14px] flex items-center gap-4">
           <BodyMark picked={hurtsOf(state.answers.s1).map((h) => AREA[h.place] ?? h.place)} label={en ? "Where it hurts" : "कहाँ दर्द है"} height={170} />
           <h1 className="nx-q">
             {en ? `Thank you, ${firstName}.` : `शुक्रिया, ${firstName}।`}
@@ -318,25 +338,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
           {p.worse && <Row12 icon="chart" title={en ? "What makes it worse" : "किससे बढ़ता है"} note={p.worse} />}
         </div>
         <p className="nx-sub mt-4 text-[15.5px] leading-normal">{en ? "Your physio reads all of this and confirms your plan." : "आपके फ़िज़ियो यह सब पढ़कर आपका plan पक्का करेंगे।"}</p>
-        <FlowFoot>
-          {tests === "none" ? (
-            <>
-              <button type="button" className="nx-pb" onClick={() => leave("/movement-tests")}>
-                <NIco name="cam" />
-                {en ? "Do the short movement test" : "छोटा movement test कीजिए"}
-              </button>
-              <button type="button" className="nx-sb mt-2.5" onClick={() => leave("/")}>
-                {en ? "Later" : "बाद में"}
-              </button>
-              <p className="mt-2.5 text-center text-[13px] text-ink-soft">{en ? "About 2 minutes. You can stop at any time." : "लगभग 2 मिनट। जब चाहें, रोक दीजिए।"}</p>
-            </>
-          ) : (
-            <button type="button" className="nx-pb" onClick={() => leave("/")}>
-              {en ? "Go to my home" : "मेरे होम पर जाएँ"}
-            </button>
-          )}
-        </FlowFoot>
-      </Flow>
+      </Page12>
     );
   }
 
@@ -749,7 +751,7 @@ function Places({ value, lang, busy, top, foot, message, onSave }: { value: Hurt
           <button type="button" onClick={close} aria-label={en ? "Close" : "बंद करें"} className="absolute right-3.5 top-3.5 grid size-10 place-items-center rounded-full bg-[rgba(31,51,80,.06)]">
             <NIco name="close" />
           </button>
-          <h3>{askSpot ? (en ? `${opt(h.place, lang)}: where exactly?` : `${opt(h.place, lang)}: ठीक कहाँ?`) : en ? `${opt(h.place, lang)}: how bad is it?` : `${opt(h.place, lang)}: दर्द कितना है?`}</h3>
+          <h3 className="pr-11">{askSpot ? (en ? `${opt(h.place, lang)}: where exactly?` : `${opt(h.place, lang)}: ठीक कहाँ?`) : en ? `${opt(h.place, lang)}: how bad is it?` : `${opt(h.place, lang)}: दर्द कितना है?`}</h3>
           <div className="nx-s12-col mt-4">
             {(askSpot ? (SPOTS[h.place] ?? []) : LEVELS).map((o) => (
               <button key={o} type="button" className="nx-s12-opt" aria-pressed={(askSpot ? h.spot : h.level) === o} onClick={() => set(h.place, askSpot ? { spot: o } : { level: o })}>
