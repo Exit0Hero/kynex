@@ -7,6 +7,7 @@ import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, ReacquisitionReadine
 import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
 import { limitDisplayTrail } from "./display-trailing.ts";
 import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
+import { DisplayStabiliser } from "./display-stabiliser.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
@@ -118,6 +119,8 @@ export type CameraStatus = "idle" | "loading" | "running" | "error";
 /** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 /** Phase 7: per-frame timing handed to onFrame (optional 4th argument; existing callers ignore it). */
 export interface FrameTiming {
+  /** Display stabiliser only: the drawn label of an engine joint (a left/right exchange in the drawing), for red joints. */
+  drawnJoint?: (joint: number) => number;
   presented?: number | null;
   /** Inference start (performance clock). */
   t0: number;
@@ -179,6 +182,7 @@ export function useCamera(
   const vfc = useRef<{ video: HTMLVideoElement; handle: number } | null>(null);
   const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
   const displaySmoother = useRef<CameraDisplaySmoother | null>(null);
+  const displayStabiliser = useRef<DisplayStabiliser | null>(null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
   const monitorCleanup = useRef<(() => void) | null>(null);
@@ -230,6 +234,7 @@ export function useCamera(
       const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
       // The account may have resolved after mount; each run (including reconnect) owns fresh drawing history.
       displaySmoother.current = sessionDisplaySmoother(engine, sw);
+      displayStabiliser.current = sw.displayStabiliser && displaySmoother.current ? new DisplayStabiliser() : null;
       diagStart(engine?.choice ?? "original", sw);
       setError(null);
       setErrorCode(null);
@@ -308,6 +313,7 @@ export function useCamera(
         if (id !== run.current) return;
         smoother.current.reset();
         displaySmoother.current?.reset();
+        displayStabiliser.current?.reset();
         setStatus("running");
         setStreamEpoch((n) => n + 1);
         diagEvent("running", null);
@@ -394,15 +400,19 @@ export function useCamera(
           // Display only: do not blend coordinates from before a dropout or geometry change.
           if (experimental) {
             const displaySource = research ? checked : raw;
-            if (!displaySource || readiness.pending || resetDisplay(previousDisplay, displaySource)) displaySmoother.current?.reset();
+            if (!displaySource || readiness.pending || resetDisplay(previousDisplay, displaySource)) { displaySmoother.current?.reset(); displayStabiliser.current?.reset(); }
             previousDisplay = displaySource ? { t: displaySource.t, aspect: displaySource.aspect } : null;
           }
+          // Display only (switch displayStabiliser): the stabilised points are the drawing's own targets, so the trailing
+          // limit cannot bring back a spike or swap the stabiliser removed.
+          const stab = checked && raw && displaySmoother.current ? displayStabiliser.current : null;
+          const cleaned = stab && checked ? stab.apply(checked) : null;
           const display = checked && raw && displaySmoother.current
-            ? limitDisplayTrail(displaySmoother.current.apply(checked), checked, raw)
+            ? cleaned ? limitDisplayTrail(displaySmoother.current.apply(cleaned), cleaned, cleaned) : limitDisplayTrail(displaySmoother.current.apply(checked), checked, raw)
             : experimental ? checked : null;
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
-          const timing: FrameTiming = { presented: stamp?.presentedFrames ?? null, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
+          const timing: FrameTiming = { presented: stamp?.presentedFrames ?? null, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject, ...(stab ? { drawnJoint: (j: number) => stab.drawnJoint(j) } : {}) };
           onFrameRef.current(readiness.deliver(smoothed), display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({

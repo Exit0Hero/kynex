@@ -172,7 +172,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
         const routed = parts?.routed ?? false;
         const { frame: drawing, source, fresh } = previewPose(frame, display, timing, performance.now(), routed);
         overlayLifetime.current.mark(source, !!drawing);
-        drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state, faultJoints: faultJointsNow,
+        drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state, faultJoints: timing?.drawnJoint ? faultJointsNow.map(timing.drawnJoint) : faultJointsNow,
           raw: fresh ? raw : null, observedOnly: routed, fit: "contain" });
       }
     },

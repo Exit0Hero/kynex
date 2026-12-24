@@ -91,6 +91,13 @@ export interface CameraSwitches {
    * preloads the model. Off by default.
    */
   jointJumpSecondaryAssisted: boolean;
+  /**
+   * 24 Dec 2026 skeleton-stability sprint: display-only stabiliser (limb label continuity, spike gate, stretch limit)
+   * before the display smoother. Drawing only; counting, measurements and coaching never see it. Off: attempt 1 failed
+   * two frozen gates (docs/camera-evidence/2026-12-24_skeleton-stability-criteria.md). Test accounts may turn it on for
+   * the phone side-by-side.
+   */
+  displayStabiliser: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -115,6 +122,7 @@ export const SWITCH_KEYS = [
   "secondaryRelativeBudgets",
   "secondaryRobustIdentity",
   "jointJumpSecondaryAssisted",
+  "displayStabiliser",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -139,6 +147,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryRelativeBudgets: false,
   secondaryRobustIdentity: false,
   jointJumpSecondaryAssisted: false,
+  displayStabiliser: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -165,6 +174,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryRelativeBudgets: false,
   secondaryRobustIdentity: false,
   jointJumpSecondaryAssisted: false,
+  displayStabiliser: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -191,6 +201,17 @@ export function parseOverrides(text: string | null | undefined): Partial<CameraS
 export function resolveSwitches(choice: "original" | "experimental", overrides: Partial<CameraSwitches> = {}): CameraSwitches {
   if (choice !== "experimental") return { ...ORIGINAL_SWITCHES };
   return { ...EXPERIMENTAL_SWITCHES, ...overrides };
+}
+
+/** Test accounts: turn the display stabiliser override on or off, keeping any other saved override. */
+export function setStabiliserOverride(on: boolean): void {
+  try {
+    const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
+    if (on) o.displayStabiliser = true; else delete o.displayStabiliser;
+    if (Object.keys(o).length) localStorage.setItem(SWITCHES_STORAGE_KEY, JSON.stringify(o)); else localStorage.removeItem(SWITCHES_STORAGE_KEY);
+  } catch {
+    // Storage unavailable: the shipped drawing stays.
+  }
 }
 
 export function savedOverrides(): Partial<CameraSwitches> {
@@ -225,6 +246,7 @@ export function switchesLabel(s: CameraSwitches): string {
     secondaryRelativeBudgets: "SR",
     secondaryRobustIdentity: "SI",
     jointJumpSecondaryAssisted: "JS",
+    displayStabiliser: "DT",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

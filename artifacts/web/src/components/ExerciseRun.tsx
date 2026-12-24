@@ -988,7 +988,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         // Never let a lagging drawing follow the live preview for half a second.
         // Scoring above is intentionally untouched; only the preview is withheld.
         overlayLifetime.current.mark(source, !!drawing);
-        drawPose(canvas.current, video, drawing, { mirror: facing === "user", focus, state, faultJoints: faultJointsNow, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
+        drawPose(canvas.current, video, drawing, { mirror: facing === "user", focus, state, faultJoints: timing?.drawnJoint ? faultJointsNow.map(timing.drawnJoint) : faultJointsNow, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
         if (diagOn && routed && timing) {
           const end = performance.now();
           const stats = overlayPerformance.current.sample(source, end, timing.inferMs);

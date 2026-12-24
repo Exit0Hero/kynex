@@ -157,11 +157,18 @@ export const DISPLAY_SMOOTHING = { minCutoff: 1.2, beta: 12 } as const;
  */
 export class DisplaySmoother {
   private filters: (OneEuro | undefined)[] = [];
+  private readonly minCutoff: number;
+  private readonly beta: number;
+  /** Defaults are the shipped DISPLAY_SMOOTHING; other values are for display experiments (24 Dec 2026 criteria). */
+  constructor(opts: { minCutoff?: number; beta?: number } = {}) {
+    this.minCutoff = opts.minCutoff ?? DISPLAY_SMOOTHING.minCutoff;
+    this.beta = opts.beta ?? DISPLAY_SMOOTHING.beta;
+  }
 
   private f(key: number): OneEuro {
     let v = this.filters[key];
     if (!v) {
-      v = new OneEuro(DISPLAY_SMOOTHING.minCutoff, DISPLAY_SMOOTHING.beta, 1, false, true);
+      v = new OneEuro(this.minCutoff, this.beta, 1, false, true);
       this.filters[key] = v;
     }
     return v;

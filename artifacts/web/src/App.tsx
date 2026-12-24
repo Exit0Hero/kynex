@@ -22,6 +22,7 @@ import { PermissionFlow } from "./components/permissions/PermissionFlow.tsx";
 import { SecuritySteps } from "./components/onboarding/SecuritySteps.tsx";
 import { permissionsDone } from "./lib/permissions.ts";
 import { setDiag } from "./lib/camera-diag.ts";
+import { setStabiliserOverride } from "./lib/camera-switches.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
@@ -132,12 +133,17 @@ function PatientRoutes({ me }: { me: Me }) {
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
   // Opt-in patient-camera diagnostics (24 Dec 2026): test accounts only, from a link (?camdiag=1 on, ?camdiag=0 off).
+  // Skeleton-stability side-by-side (24 Dec 2026): ?camstab=1 draws through the display stabiliser, ?camstab=0 the
+  // shipped drawing. Test accounts only; drawing only.
   useEffect(() => {
-    const q = new URLSearchParams(location.search).get("camdiag");
-    if (q === null || !(patient && user.testAccount)) return;
-    setDiag(q === "1");
+    const params = new URLSearchParams(location.search);
+    const q = params.get("camdiag"), st = params.get("camstab");
+    if ((q === null && st === null) || !(patient && user.testAccount)) return;
+    if (q !== null) setDiag(q === "1");
+    if (st !== null) setStabiliserOverride(st === "1");
     const url = new URL(location.href);
     url.searchParams.delete("camdiag");
+    url.searchParams.delete("camstab");
     location.replace(url.toString());
   }, [patient, user.testAccount]);
   return (
