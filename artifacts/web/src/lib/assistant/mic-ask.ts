@@ -112,12 +112,13 @@ export function forgetMicAnswers(account?: string, s = store()): void {
 
 /**
  * May the pop-up (or the "I cannot hear you" message) come up on this page right now? Never on an exercise, the
- * voice trial or the permissions page. On the sign-up questions only where a question is being asked that is not a
- * safety question: never over a safety question, the stop page, the check at the end, or the first screen (where
- * choosing "Talk to Kynex" asks the phone itself).
+ * voice trial or the permissions page. On the sign-up only for someone answering by talking, on a question that is
+ * not a safety question. Never over a safety question, the stop page, the check at the end, or the first screen
+ * (where choosing "Talk to Kynex" asks the phone itself). And not for someone who has just chosen to read and tap
+ * ("Answer on the screen"): they are asked on Home after the sign-up, or the moment they choose to talk.
  */
 export function mayAskHere(path: string, signup: { safety: boolean; kind?: string } | null): boolean {
   if (["/session", "/talk", "/permissions"].some((p) => path.startsWith(p)) || path.endsWith("/try")) return false;
-  if (path.startsWith("/questionnaire")) return signup !== null && !signup.safety && signup.kind !== "choice" && signup.kind !== "review";
+  if (path.startsWith("/questionnaire")) return signup !== null && !signup.safety && (signup.kind ?? "talk") === "talk";
   return true;
 }

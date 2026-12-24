@@ -298,7 +298,7 @@ describe("voice: what was approved stays", () => {
     // Refused before anything is pressed, while the patient has not spoken since the last press.
     assert.ok(press.indexOf('safetyTapRefusal(String(args.label ?? ""), safetyPressed.current !== "no")') < press.indexOf("tap(String(args.label"));
     assert.match(press, /const r = tap\(String\(args\.label \?\? ""\), safety, safety \? SAFETY_TICKS_BY_HAND : ""\);/);
-    assert.match(press, /if \(safety\) \{\s+safetyPressed\.current = "pressed";[\s\S]{0,600}return \{ done: true, pressed: r\.pressed, note: safetyPressedNote\(next, /);
+    assert.match(press, /if \(safety\) \{\s+safetyPressed\.current = "pressed";[\s\S]{0,1200}return \{ done: true, pressed: r\.pressed, note: safetyPressedNote\(next, /);
     // Open again only after Kynex has spoken (the next line) AND the patient has then spoken.
     assert.match(assistant, /if \(safetyPressed\.current === "pressed"\) safetyPressed\.current = "asked";/);
     assert.match(assistant, /if \(isEcho\(turn\.current\.heard, lastSaid\.current\)\) return;\s+\/\/[^\n]*\n\s+if \(safetyPressed\.current === "asked"\) safetyPressed\.current = "no";/);
@@ -384,6 +384,8 @@ describe("voice: what was approved stays", () => {
     assert.match(assistant, /return \[heard && !isEcho\(heard, lastSaid\.current\) \? heard : "", answer\.current\.typed\]\.filter\(Boolean\);/);
     assert.match(line, /said: str\("Only on the sign-up safety check: the patient's own words, word for word, that this press answers\."\)/);
     assert.ok(talk.includes("and pass their exact words in said"));
+    // 24 Dec, on the real page: "Yes, sometimes" was treated as unclear and the line was read again.
+    assert.ok(talk.includes("A yes with a detail is still a clear yes (yes, sometimes; yes, in my left leg; haan, thoda), and a plain no is a clear no"));
     // A tick box on a safety screen says yes to a line: never pressed by voice. Only a Yes or No button is.
     assert.match(screen, /if \(ticksByHand && isTick\(found\.el\) && !answerOf\(found\.label\)\) return \{ done: false, error: ticksByHand \};/);
     assert.match(screen, /const isTick = \(el: HTMLElement\) => el\.hasAttribute\("aria-pressed"\) \|\| el\.hasAttribute\("aria-checked"\)/);
@@ -406,6 +408,9 @@ describe("voice: what was approved stays", () => {
     // After a press Kynex is given the next line; with none left, it tells the patient what to press themselves.
     assert.equal(safetyPressed("Fever, chills or night sweats", true), 'Pressed, for the one line that was asked. The next line is new and NOT answered. Read it aloud now, exactly as written, and wait for the patient\'s own yes or no: "Fever, chills or night sweats"');
     assert.equal(safetyPressed(null, true), SAFETY_PRESSED);
+    // A page that names the line it is asking sends each new line itself, so Kynex waits and no line is read twice.
+    assert.match(assistant, /if \(still && after\.question\) return \{ done: true, pressed: r\.pressed, note: safetyPressedNote\(null, true\) \};/);
+    assert.match(SAFETY_PRESSED, /Say nothing now\..*wait for the \[screen\] message/);
     assert.match(safetyPressed(null, false), /No line is waiting for a yes or no now\..*Do not press it for them\.$/);
     // The check before a stop ("Just checking"): its buttons begin with a yes or a no, so the same check applies,
     // and reading the button out is that answer.
@@ -462,6 +467,8 @@ describe("voice: what was approved stays", () => {
     assert.match(laterOpening(card), /ask it once, as it is written, and wait: "How many days a week can you exercise\?" The choices on the card: 2 days \| 3 days \(recommended\) \| 4 days \| 5 days \| Every day\. Press the one the patient says with tap\. If they say not now or later, press "Not now"\./);
     const rules = LATER_TALK.join("\n");
     for (const rule of ["Ask it once, as it is written, and wait.", "Never ask it a second time in the same conversation, and never during an exercise.", "Never choose for them, and never press a choice because it is marked recommended.", "press the not_now button",
+      // A card that takes several answers (scans or tests) has a Save button.
+      "press each choice they say, then press Save once they have finished",
       // 23 Dec, local test: asked what it suggests, Kynex said "your physio has marked 3 days as recommended". The card does not say who.
       "Do not say who recommends it or why, and do not add advice of your own."]) assert.ok(rules.includes(rule), rule);
     const line = read("lib/assistant/line.ts");

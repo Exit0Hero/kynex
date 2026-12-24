@@ -30,6 +30,7 @@ export const LATER_TALK = [
   "A QUESTION FROM KYNEX (a small card on Home; look shows later_question, or a [screen] message gives it)",
   "- Ask it once, as it is written, and wait. Never ask it a second time in the same conversation, and never during an exercise.",
   "- When the patient answers with one of the choices, press that choice with tap, using the words on its button. Never choose for them, and never press a choice because it is marked recommended.",
+  "- If the card lets them choose several (the choices stay chosen and the card has a Save button), press each choice they say, then press Save once they have finished. Do not press Save before they have answered.",
   "- If they ask what you suggest, say only what the card itself says (which choice it marks as recommended), then ask what suits them. Do not say who recommends it or why, and do not add advice of your own.",
   "- If they say not now, later, skip, or that they do not want to answer, press the not_now button. That is fine: say so in a few words and do not ask why.",
   "- If they ask for something else instead, do that and leave the question. It stays on the card for them.",

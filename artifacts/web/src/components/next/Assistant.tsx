@@ -346,7 +346,11 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             // The page shows the next line a moment later; Kynex is given it, exactly as written.
             await wait(500);
             if (!answerOf(r.pressed) && leadOf(r.pressed)) return { done: true, pressed: r.pressed, note: POP_UP_PRESSED };
-            const still = signupNow()?.safety === true;
+            // A page that names the line it is asking sends each new line itself: Kynex waits for that message, so
+            // no line is read twice. Otherwise the next line is read off the screen and given here.
+            const after = signupNow();
+            const still = after?.safety === true;
+            if (still && after.question) return { done: true, pressed: r.pressed, note: safetyPressedNote(null, true) };
             const next = still ? askedLine() : null;
             return { done: true, pressed: r.pressed, note: safetyPressedNote(next, still && look().buttons.some((b) => answerOf(b) === "yes")) };
           }

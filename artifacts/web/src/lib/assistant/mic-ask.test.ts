@@ -130,13 +130,15 @@ describe("who is asked for the microphone, and when (24 Dec 2026)", () => {
     for (const path of ["/", "/account", "/progress", "/care", "/kin", "/settings"]) assert.equal(mayAskHere(path, null), true, path);
     // Never on an exercise, the voice trial, the permissions page or a "try it" page.
     for (const path of ["/session", "/session/abc", "/talk", "/permissions", "/learn/wall-push-up/try"]) assert.equal(mayAskHere(path, null), false, path);
-    // The sign-up questions: only where an ordinary question is being asked, so a new person is not left unheard
-    // through the whole sign-up. Never over a safety question, the stop page or the first screen.
+    // The sign-up questions: only for someone answering by talking, on an ordinary question. Never over a safety
+    // question, the stop page or the first screen.
     assert.equal(mayAskHere("/questionnaire", { safety: false }), true);
     assert.equal(mayAskHere("/questionnaire", { safety: true }), false);
     assert.equal(mayAskHere("/questionnaire", null), false);
     assert.equal(mayAskHere("/questionnaire", { safety: false, kind: "talk" }), true);
-    assert.equal(mayAskHere("/questionnaire", { safety: false, kind: "tap" }), true);
+    // Someone who has just chosen "Answer on the screen" is not asked for the microphone during the questions: they
+    // are asked on Home afterwards, or the moment they choose to talk.
+    assert.equal(mayAskHere("/questionnaire", { safety: false, kind: "tap" }), false);
     assert.equal(mayAskHere("/questionnaire", { safety: true, kind: "tap" }), false);
     // Not over the first screen (choosing "Talk to Kynex" there asks the phone itself), nor the check at the end.
     assert.equal(mayAskHere("/questionnaire", { safety: false, kind: "choice" }), false);
