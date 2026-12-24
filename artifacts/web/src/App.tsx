@@ -137,13 +137,16 @@ function PatientRoutes({ me }: { me: Me }) {
   // shipped drawing. Test accounts only; drawing only.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const q = params.get("camdiag"), st = params.get("camstab");
-    if ((q === null && st === null) || !(patient && user.testAccount)) return;
+    const q = params.get("camdiag"), st = params.get("camstab"), wk = params.get("camworker");
+    if ((q === null && st === null && wk === null) || !(patient && user.testAccount)) return;
     if (q !== null) setDiag(q === "1");
     if (st !== null) setStabiliserOverride(st === "1");
+    // Worker inference A/B (24 Dec 2026): the existing test switch (pose-worker.ts), from a link.
+    if (wk !== null) { try { if (wk === "1") localStorage.setItem("kynex-pose-worker", "on"); else localStorage.removeItem("kynex-pose-worker"); } catch { /* storage unavailable */ } }
     const url = new URL(location.href);
     url.searchParams.delete("camdiag");
     url.searchParams.delete("camstab");
+    url.searchParams.delete("camworker");
     location.replace(url.toString());
   }, [patient, user.testAccount]);
   return (

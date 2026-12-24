@@ -75,3 +75,67 @@ the proxy reference. The proxy is itself built from the raw points, so it is not
 
 Decision: the stabiliser ships OFF (switch `displayStabiliser`, label DT). Test accounts can turn it on with `?camstab=1`
 for the phone side-by-side (`?camstab=0` back). One attempt remains.
+
+## Attempt 2 criteria: parts without the spike gate (frozen 24 Dec 2026, before running anything for attempt 2)
+
+The owner did not approve the full candidate because of its fast-motion error, and asked for the parts to be judged
+separately. The candidates are the attempt 1 settings with no new tuning: (a) leg/arm label continuity alone, (b) the
+stretch limit alone, (c) both. The spike gate is not part of attempt 2.
+
+Data: development as before. Held-out for attempt 2: every physical diagnostics file recorded after this section (the
+phone A/B). The Drive "fresh" clips were exposed in attempt 1; they are reported once for the chosen candidate and never
+used to choose or tune anything.
+
+Ship gate for a part (all required):
+
+| | Required (candidate / shipped) |
+|---|---|
+| A1 moving error p95 and median | <= 1.00 and <= 1.02 |
+| A2 still error and still step, median | <= 1.02 |
+| A3 lag | +0 ms median, at most +10 ms p90 |
+| A4 meaningful gain on files with artefacts (shipped has >= 3 leg swaps) | swaps <= 0.25, or limb-length jump p95 <= 0.90 |
+| A5 no harm on clean files | every ratio above, and limb-length jump p95, <= 1.02 |
+| A6 synthetic ground truth | RMS and p95 not worse than shipped by more than 5 % in any motion |
+| A7 swaps checked against video | of the label exchanges the part makes on the phone lunge file, a sample checked on the screen recording: no more than 1 in 10 wrong |
+| A8 counting, measurement, coaching | replay identity 288/288 (display only) |
+
+## Inference scheduling criteria (frozen 24 Dec 2026)
+
+Worker inference already exists behind a test switch (off by the owner's 7 Dec decision). A phone A/B (same exercise,
+same place, worker vs main thread) passes if: fps >= main-thread fps; capture-to-drawn median and p95 not worse by more
+than 10 ms; long tasks per minute lower; no fallback to the main thread; rep counts and detected faults identical in
+kind (same reps counted on the same movements). Only then is a default change proposed to the owner; the decision is
+theirs.
+
+## Attempt 2 result (24 Dec 2026): no part passes; nothing enters the patient camera
+
+| Part | A1 moving error | A3 lag | A4 gain (phone lunge file) | A5 no harm on clean clips | A6 synthetic truth | Verdict |
+|---|---|---|---|---|---|---|
+| (a) label continuity | 1.000 (lunge file 1.021) | +0 / p90 +0 | leg swaps 41 -> 1 | FAIL: 8 clips worse by > 2 %, limb-length variation up 10-22 % | pass | fail |
+| (b) stretch limit | 1.000 | +0 / p90 +10 | limb jump p95 0.80 | not reached | FAIL: p95 +14 to +29 % | fail |
+| (c) both | 1.000 | +0 / p90 +10 | swaps 41 -> 1, limb jump 0.80 | not reached | FAIL: p95 +6 to +9 % (side squats) | fail |
+
+A7, label exchanges checked against the phone's screen recording (`bench/camera/overlay-video.ts`, offset 34.5 s found
+from the rep counter, mapping checked on hip and knee positions): 11 moments, 0 where (a) drew a leg where there was none;
+at each one the shipped drawing flipped leg colours between frames and in several drew the shins crossed. The side view
+cannot show which leg is anatomically left, so (a) is shown to be consistent, not shown to be anatomically right.
+
+Why (a) harms clean clips: it compares the new points only with the previous drawing's motion. Once it exchanges the legs
+it can stay exchanged (calf raises: one exchange held for 26 % of the clip), drawing each thigh from one hip to the other
+leg's knee. It never checks that a knee stays attached to its own hip. A hip-attachment check is the obvious repair, but
+it would be a third attempt and needs the owner's approval first.
+
+## Inference and frame timing (phone lunge file, 24 Dec 2026; PHYSICAL)
+
+- The phone camera delivered 20.5 frames a second; pose detection ran 14.1 times a second and skipped 1,282 of 4,123
+  camera frames (31 %).
+- Detection on the page's main thread takes 54 ms (median; p90 61) with the GPU. 2,538 of the 2,842 detection runs sit
+  inside a browser "long task": the 2,575 long tasks are the detection itself, not other work. Everything after detection
+  (guards, smoothing, tracker, drawing) takes 1.6 ms median, 4 ms p90.
+- So the skeleton moves 14 times a second over a video moving 20 times a second, and trails it by about 90 ms
+  (capture to drawn 86 ms median, 121 ms p95, browser clock).
+- Worker inference (test switch) had a defect: a camera frame that arrived while the worker was busy was dropped, not kept
+  in the one-frame slot the worker's own contract describes, so with 54 ms detection and a 49 ms camera period it could
+  fall to about every other frame. Fixed: the worker now analyses the newest image as soon as it is free (diagnostics event
+  `worker-slot`). Main-thread behaviour is unchanged. The phone A/B under the frozen inference criteria decides whether the
+  owner is asked to change the default.

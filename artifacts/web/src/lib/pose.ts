@@ -488,6 +488,10 @@ export function useCamera(
         };
         if ((worker || (experimental && sw.cameraFrameScheduling)) && "requestVideoFrameCallback" in video) {
           // Never pair a current video image with metadata from a previously queued callback.
+          // One slot (pose-worker.ts contract): a camera frame that arrives while the worker is busy is not dropped for
+          // good; the worker analyses the newest image as soon as it is free. That image is the one the video shows at
+          // that moment, so it is sent without the older callback's capture metadata (stamped at send time).
+          let pending = false;
           const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null) => {
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
@@ -535,6 +539,11 @@ export function useCamera(
                   fail(e);
                   return;
                 }
+                if (pending && id === run.current && worker === w && !w.busy && watch?.visibleEpoch() !== null) {
+                  pending = false;
+                  if (diagOn) diagEvent("worker-slot", null);
+                  send(w, null, null, null);
+                }
 
               },
               (err: unknown) => { if (complete()) fallback(err); },
@@ -554,8 +563,8 @@ export function useCamera(
             const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime, presentedFrames: m.presentedFrames };
             const w = worker;
             if (w) {
-              if (w.busy) { if (diagOn) diagEvent("stale", null); }
-              else send(w, capture, source, frameMeta);
+              if (w.busy) { pending = true; if (diagOn) diagEvent("stale", null); }
+              else { pending = false; send(w, capture, source, frameMeta); }
             } else if (!process(capture, source, frameMeta)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
