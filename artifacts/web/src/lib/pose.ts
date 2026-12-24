@@ -234,7 +234,9 @@ export function useCamera(
       const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
       // The account may have resolved after mount; each run (including reconnect) owns fresh drawing history.
       displaySmoother.current = sessionDisplaySmoother(engine, sw);
-      displayStabiliser.current = sw.displayStabiliser && displaySmoother.current ? new DisplayStabiliser() : null;
+      displayStabiliser.current = !displaySmoother.current ? null
+        : sw.displayLegIdentity ? new DisplayStabiliser({ gate: false, stretch: false, hipAnchored: true })
+        : sw.displayStabiliser ? new DisplayStabiliser() : null;
       diagStart(engine?.choice ?? "original", sw);
       setError(null);
       setErrorCode(null);
@@ -291,11 +293,21 @@ export function useCamera(
         };
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
-        const media = await navigator.mediaDevices.getUserMedia({
-            // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
-            video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
-            audio: false,
-        });
+        // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
+        const videoRequest = { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } };
+        let media: MediaStream;
+        if (sw.cameraFps30) {
+          // Test switch: at least 30 fps (shorter exposure); the normal request if the camera refuses.
+          try {
+            media = await navigator.mediaDevices.getUserMedia({ video: { ...videoRequest, frameRate: { min: 30, ideal: 30 } }, audio: false });
+            diagEvent("camera-fps30", "granted");
+          } catch (e) {
+            diagEvent("camera-fps30", e instanceof Error ? e.name : "refused");
+            media = await navigator.mediaDevices.getUserMedia({ video: videoRequest, audio: false });
+          }
+        } else {
+          media = await navigator.mediaDevices.getUserMedia({ video: videoRequest, audio: false });
+        }
         if (id !== run.current || !videoRef.current) {
           media.getTracks().forEach((t) => t.stop());
           return;

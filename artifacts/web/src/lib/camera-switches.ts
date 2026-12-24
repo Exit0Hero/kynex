@@ -98,6 +98,17 @@ export interface CameraSwitches {
    * the phone side-by-side.
    */
   displayStabiliser: boolean;
+  /**
+   * 24 Dec 2026, skeleton-stability attempt 3: display-only hip-anchored leg identity (display-leg-identity.ts), without
+   * the spike gate or stretch limit. Off until fresh validation recordings pass the frozen criteria. Takes the place of
+   * displayStabiliser when both are on.
+   */
+  displayLegIdentity: boolean;
+  /**
+   * 24 Dec 2026 performance sprint: ask the camera for at least 30 frames a second (auto exposure may otherwise lengthen
+   * the exposure to 50 ms, which caps it at 20). Falls back to the normal request if the camera refuses. Test only.
+   */
+  cameraFps30: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -123,6 +134,8 @@ export const SWITCH_KEYS = [
   "secondaryRobustIdentity",
   "jointJumpSecondaryAssisted",
   "displayStabiliser",
+  "displayLegIdentity",
+  "cameraFps30",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -148,6 +161,8 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryRobustIdentity: false,
   jointJumpSecondaryAssisted: false,
   displayStabiliser: false,
+  displayLegIdentity: false,
+  cameraFps30: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -175,6 +190,8 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   secondaryRobustIdentity: false,
   jointJumpSecondaryAssisted: false,
   displayStabiliser: false,
+  displayLegIdentity: false,
+  cameraFps30: false,
 });
 
 export const SWITCHES_STORAGE_KEY = "kynex-camera-switches";
@@ -203,11 +220,11 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
   return { ...EXPERIMENTAL_SWITCHES, ...overrides };
 }
 
-/** Test accounts: turn the display stabiliser override on or off, keeping any other saved override. */
-export function setStabiliserOverride(on: boolean): void {
+/** Test accounts: turn one research switch override on or off, keeping any other saved override. */
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
-    if (on) o.displayStabiliser = true; else delete o.displayStabiliser;
+    if (on) o[key] = true; else delete o[key];
     if (Object.keys(o).length) localStorage.setItem(SWITCHES_STORAGE_KEY, JSON.stringify(o)); else localStorage.removeItem(SWITCHES_STORAGE_KEY);
   } catch {
     // Storage unavailable: the shipped drawing stays.
@@ -247,6 +264,8 @@ export function switchesLabel(s: CameraSwitches): string {
     secondaryRobustIdentity: "SI",
     jointJumpSecondaryAssisted: "JS",
     displayStabiliser: "DT",
+    displayLegIdentity: "LI",
+    cameraFps30: "F3",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

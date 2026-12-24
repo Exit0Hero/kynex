@@ -1,4 +1,5 @@
 import type { PoseFrame } from "@kynex/motion-experimental";
+import { LegIdentity } from "./display-leg-identity.ts";
 
 /**
  * Display-only skeleton stabiliser (24 Dec 2026, skeleton-stability sprint; criteria in
@@ -43,7 +44,7 @@ export const MAX_STRETCH = 0.15;
 
 interface JointState { x: number; y: number; vx: number; vy: number; t: number; out: number; px: number | null; py: number | null }
 
-export interface StabiliserSteps { swap?: boolean; gate?: boolean; stretch?: boolean; coherent?: number; holdFrames?: number; gateMotion?: number; gateTorso?: number; maxStretch?: number; relocate?: boolean; relocateShare?: number }
+export interface StabiliserSteps { swap?: boolean; gate?: boolean; stretch?: boolean; coherent?: number; holdFrames?: number; gateMotion?: number; gateTorso?: number; maxStretch?: number; relocate?: boolean; relocateShare?: number; hipAnchored?: boolean }
 
 export class DisplayStabiliser {
   private readonly steps: StabiliserSteps;
@@ -57,7 +58,9 @@ export class DisplayStabiliser {
   /** Limb groups whose labels were exchanged in the last frame (for mapping engine joint ids onto the drawing). */
   swapped: { legs: boolean; arms: boolean } = { legs: false, arms: false };
 
+  private legId = new LegIdentity();
   reset(): void {
+    this.legId.reset();
     this.s = [];
     this.torso = null;
     this.lastT = null;
@@ -98,8 +101,14 @@ export class DisplayStabiliser {
       return { x: s.x + mx, y: s.y + my };
     };
 
-    // 1. Limb label continuity.
-    for (const [group, pairs] of [["legs", LEG_PAIRS], ["arms", ARM_PAIRS]] as const) {
+    // 1. Limb label continuity. Attempt 3: hip-anchored leg identity instead (legs only; arms untouched).
+    if (this.steps.hipAnchored) {
+      const f2 = this.legId.apply({ ...frame, image: img });
+      if (f2.image !== img) { for (let i = 0; i < img.length; i++) img[i] = { ...f2.image[i]! }; this.stats.swaps++; }
+      this.swapped.legs = this.legId.exchanged;
+      this.swapped.arms = false;
+    }
+    for (const [group, pairs] of (this.steps.hipAnchored ? [] : [["legs", LEG_PAIRS], ["arms", ARM_PAIRS]]) as [string, [number, number][]][]) {
       let id = 0, sw = 0, n = 0;
       for (const [l, r] of pairs) {
         const pl = pred(l), pr = pred(r);
@@ -109,7 +118,7 @@ export class DisplayStabiliser {
         n++;
       }
       const swap = this.on("swap") && n >= 2 && id > SWAP_MIN_TORSO * torso * n && sw < SWAP_RATIO * id;
-      this.swapped[group] = swap;
+      this.swapped[group as "legs" | "arms"] = swap;
       if (swap) {
         this.stats.swaps++;
         for (const [l, r] of pairs) { const t = img[l]!; img[l] = img[r]!; img[r] = t; }

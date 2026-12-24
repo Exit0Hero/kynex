@@ -22,7 +22,7 @@ import { PermissionFlow } from "./components/permissions/PermissionFlow.tsx";
 import { SecuritySteps } from "./components/onboarding/SecuritySteps.tsx";
 import { permissionsDone } from "./lib/permissions.ts";
 import { setDiag } from "./lib/camera-diag.ts";
-import { setStabiliserOverride } from "./lib/camera-switches.ts";
+import { setSwitchOverride } from "./lib/camera-switches.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
@@ -137,16 +137,20 @@ function PatientRoutes({ me }: { me: Me }) {
   // shipped drawing. Test accounts only; drawing only.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const q = params.get("camdiag"), st = params.get("camstab"), wk = params.get("camworker");
-    if ((q === null && st === null && wk === null) || !(patient && user.testAccount)) return;
+    const q = params.get("camdiag"), st = params.get("camstab"), wk = params.get("camworker"), lg = params.get("camlegs"), fp = params.get("camfps");
+    if ((q === null && st === null && wk === null && lg === null && fp === null) || !(patient && user.testAccount)) return;
     if (q !== null) setDiag(q === "1");
-    if (st !== null) setStabiliserOverride(st === "1");
+    if (st !== null) setSwitchOverride("displayStabiliser", st === "1");
+    if (lg !== null) setSwitchOverride("displayLegIdentity", lg === "1");
+    if (fp !== null) setSwitchOverride("cameraFps30", fp === "30");
     // Worker inference A/B (24 Dec 2026): the existing test switch (pose-worker.ts), from a link.
     if (wk !== null) { try { if (wk === "1") localStorage.setItem("kynex-pose-worker", "on"); else localStorage.removeItem("kynex-pose-worker"); } catch { /* storage unavailable */ } }
     const url = new URL(location.href);
     url.searchParams.delete("camdiag");
     url.searchParams.delete("camstab");
     url.searchParams.delete("camworker");
+    url.searchParams.delete("camlegs");
+    url.searchParams.delete("camfps");
     location.replace(url.toString());
   }, [patient, user.testAccount]);
   return (

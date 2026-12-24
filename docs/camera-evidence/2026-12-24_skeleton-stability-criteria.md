@@ -139,3 +139,50 @@ it would be a third attempt and needs the owner's approval first.
   fall to about every other frame. Fixed: the worker now analyses the newest image as soon as it is free (diagnostics event
   `worker-slot`). Main-thread behaviour is unchanged. The phone A/B under the frozen inference criteria decides whether the
   owner is asked to change the default.
+
+## Attempt 3 criteria: hip-anchored leg identity (authorised by the owner 24 Dec 2026; frozen before building)
+
+Scope: leg label identity only, display only (no spike gate, no stretch limit, arms untouched). The flaw to correct:
+label continuity compared the new points with the previous drawing, so one exchange was carried forward indefinitely and
+could join a hip to the other leg's knee. Design: an exchange follows only a sudden exchange in the model's own labels
+between consecutive frames; whenever identity cannot be told (legs overlapping, a leg joint below confidence, a gap or
+re-acquisition) the drawing falls back to the model's labels; where the hips are apart (not side-on), each knee must stay
+on its own hip's side, which overrides continuity; an exchange is never held longer than 2 s without fresh evidence.
+
+Gate: A1-A8 exactly as for attempt 2, with A5 strengthened: on every clean clip (shipped has no leg swaps), no ratio may
+exceed 1.02, clip by clip, not only by median. Fresh validation: physical diagnostics recorded after this section
+(lunges for swaps; squats and calf raises as clean movements), plus the phone lunge file, which keeps its development
+role. The Drive held-out clips are not used. Measurement: the tracker never sees display identity; if the engine's own
+leg identity is in doubt, that is for the engine's existing guards, not this display change.
+
+## Performance sprint criteria (frozen 24 Dec 2026)
+
+Every change below is judged by a phone A/B with diagnostics, same place and light, and is proposed for patients only if:
+P1 analysed frames per second up, or equal with lower latency; P2 capture-to-drawn median and p95 not worse by more than
+5 ms; P3 no fallback, no crash, no stall over a 5-minute session; P4 inference time in the last minute of a 5-minute
+session within 15 % of the first minute (sustained, thermal); P5 counting and fault detection the same on the same
+movements (replayed diagnostics where the change is upstream of the tracker); P6 the owner's decision for any default.
+Browsers cannot read the phone's temperature; P4 is the proxy.
+
+## Attempt 3 development result (24 Dec 2026): passes on development data; awaiting fresh validation
+
+`artifacts/web/src/lib/display-leg-identity.ts`, behind the test switch `displayLegIdentity` (LI, off; `?camlegs=1`).
+Development changes inside attempt 3, each from a development-clip failure: (1) the hip rule first decided labels
+outright and wrongly overrode correct labels in two angled lunges, where a front knee crosses the hip line on screen; it is
+now a veto only (it can refuse an exchange that would cross the thighs, never create one). (2) A label jump was counted
+while the knees overlapped; evidence now counts only when knees and ankles are apart in both frames. A stricter test (both
+labels must move) was tried and dropped (it cost corrections on the phone file and helped no clean clip).
+
+| | Result (development, 60 clips) | Gate |
+|---|---|---|
+| A1 moving error p95 / median (median of per-clip ratios) | 1.000 / 1.000 (phone lunge file 1.021 / 1.00) | pass |
+| A2 still error / still step | 1.000 / 1.000 | pass |
+| A3 lag | +0 ms, p90 +0 | pass |
+| A4 phone lunge file | leg swaps 41 -> 8 (0.20) | pass |
+| A5 clean clips, clip by clip | 53 clean clips, none worse than 1.02 on any measure | pass |
+| A6 synthetic ground truth | never worse; with artefacts p95 8.0 -> 7.5 px (front squat), 5.5 -> 4.6 (still) | pass |
+| A7 video check | 14 exchange moments on the screen recording: no leg drawn where there was none; 1 single-frame colour flip | pass |
+| A8 counting | display only; replay identity unchanged (tracker never sees it) | pass |
+
+Open: on two artefact clips (Drive lunges 6 and 12) limb-length variation rises 10-20 % while swaps fall; the phone lunge
+file's moving-error p95 rises 2 %. Fresh physical validation decides; until then the switch stays off.
