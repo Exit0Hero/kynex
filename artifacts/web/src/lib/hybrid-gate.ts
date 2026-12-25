@@ -21,7 +21,10 @@ export const HY_SCORE = 0.3; // G3: a faint second person still counts as doubt
 export const HY_IOU = 0.4; // G4
 export const HY_BACKSTOP_MS = 2000; // G5
 export const HY_QUIET_MS = 1000; // G6
-export const HY_DEAD_MS = 2000; // permanent fallback when the detector goes silent
+export const HY_DEAD_MS = 2000; // permanent fallback when the detector goes silent (counted from when it is ready)
+export const HY_LOAD_MS = 20000; // permanent fallback when the detector is not ready this long after the first frame
+export const HY_MATCH_MS = 150; // attempt 2: a box is compared with the accepted pose within 150 ms of its own frame
+export const HY_HISTORY_MS = 2000; // attempt 2: accepted poses kept
 
 export type HybridDecision = "one" | "two";
 
@@ -48,8 +51,12 @@ export function patientRegion(f: PoseFrame | null): { box: [number, number, numb
 export class HybridGate {
   private results: DetectorResult[] = [];
   private started: number | null = null;
+  /** 25 Dec 2026 fix (integration test): frame time when the detector became ready; silence counts from here. */
+  private readyAt: number | null = null;
   private lastTwo = -Infinity;
   private lastDoubt = -Infinity;
+  /** Attempt 2: the patient's accepted poses of the last 2 s (frame time, region). */
+  private poses: { t: number; region: NonNullable<ReturnType<typeof patientRegion>> }[] = [];
   /** True once the detector failed or went silent: two-person every frame for the rest of the session. */
   fallen = false;
   fallenWhy: string | null = null;
@@ -64,8 +71,28 @@ export class HybridGate {
     while (this.results.length && this.results[0]!.t < r.t - HY_WINDOW_MS - HY_MAX_AGE_MS) this.results.shift();
   }
 
+  /** The detector finished loading (pass the current frame time, or null to use the next frame's). */
+  ready(t: number | null = null): void { if (this.readyAt === null) this.readyAt = t ?? -1; }
+
   /** The detector failed to load, crashed or timed out: existing architecture for the rest of the session. */
   fail(why: string): void { if (!this.fallen) { this.fallen = true; this.fallenWhy = why; this.results = []; } }
+
+  /** The identity guard accepted this frame as the patient (either model). */
+  accepted(f: PoseFrame): void {
+    const region = patientRegion(f);
+    if (!region) return;
+    const newest = this.poses.at(-1);
+    if (newest && f.t <= newest.t) return;
+    this.poses.push({ t: f.t, region });
+    while (this.poses.length && this.poses[0]!.t < f.t - HY_HISTORY_MS) this.poses.shift();
+  }
+
+  /** Attempt 2: the accepted pose nearest in time to frame time t, if within HY_MATCH_MS. */
+  private poseAt(t: number) {
+    let best: (typeof this.poses)[number] | null = null;
+    for (const p of this.poses) if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+    return best && Math.abs(best.t - t) <= HY_MATCH_MS ? best.region : null;
+  }
 
   /** A two-person frame ran at time t (whatever the reason). */
   ranTwo(t: number): void { this.lastTwo = Math.max(this.lastTwo, t); }
@@ -73,19 +100,24 @@ export class HybridGate {
   /** A one-person frame was refused by selectPrimaryOnly: doubt, so two-person and a new quiet time. */
   refused(t: number): void { this.lastDoubt = Math.max(this.lastDoubt, t); this.lastReason = "refused"; }
 
-  decide(t: number, ctx: { needsVerification: boolean; patient: PoseFrame | null }): HybridDecision {
+  decide(t: number, ctx: { needsVerification: boolean }): HybridDecision {
     if (this.started === null) this.started = t;
     const two = (why: string, doubt = true): HybridDecision => { this.lastReason = why; if (doubt) this.lastDoubt = t; return "two"; };
     if (this.fallen) return two(`fallen:${this.fallenWhy}`, false);
     const newest = this.results.at(-1);
-    if ((newest ? t - newest.t : t - this.started) > HY_DEAD_MS) { this.fail("silent"); return two("fallen:silent", false); }
+    if (this.readyAt === null) {
+      if (t - this.started > HY_LOAD_MS) { this.fail("load-timeout"); return two("fallen:load-timeout", false); }
+      return two("loading", false);
+    }
+    if (this.readyAt < 0) this.readyAt = t;
+    if ((newest ? t - newest.t : t - this.readyAt) > HY_DEAD_MS) { this.fail("silent"); return two("fallen:silent", false); }
     if (ctx.needsVerification) return two("guard"); // G1
     if (!newest || t - newest.t > HY_MAX_AGE_MS) return two("stale"); // G2
     const recent = this.results.filter((r) => r.t > t - HY_WINDOW_MS && r.t <= t);
     if (recent.length < HY_MIN_RESULTS) return two("few-results"); // G3
-    const region = patientRegion(ctx.patient);
-    if (!region) return two("no-patient");
     for (const r of recent) {
+      const region = this.poseAt(r.t); // attempt 2: like with like
+      if (!region) return two("no-patient");
       const people = r.boxes.filter((b) => b[4] >= HY_SCORE);
       if (people.length === 0) return two("no-box");
       if (people.length > 1) return two("several"); // G3

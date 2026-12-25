@@ -43,10 +43,9 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   if (V !== 0 && doc.one.length !== doc.k) throw new Error("One-person replay needs both model outputs");
   const sentinel = V < 0 ? new SceneSentinel() : null, schedule = V < 0 ? new SentinelSchedule() : null;
   if (sentinel && !doc.luma) throw new Error("composite has no luma: rebuild it with the current adaptive-composite.mjs");
-  const gate = V === -2 ? new HybridGate() : null;
+  const gate = V === -2 ? new HybridGate() : null; gate?.ready(); // replays have detections from the first frame
   if (gate && !doc.det) throw new Error("composite has no det: rebuild it with DETECTOR= (adaptive-composite.mjs)");
   const HY_D = Number(process.env.HY_D ?? 3), HY_EVERY = Number(process.env.HY_EVERY ?? 1);
-  let lastSel: PoseFrame | null = null;
   const hyReasons: Record<string, number> = {};
   let region: Region | null = null;
   const DT = 1000 / doc.fps;
@@ -60,14 +59,14 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   for (let k = 0; k < doc.k; k++) {
     const t = Math.round(k * DT);
     if (gate) { const j = k - HY_D; if (j >= 0 && j % HY_EVERY === 0) gate.detector({ t: Math.round(j * DT), boxes: doc.det![j]! }); }
-    const one = gate ? gate.decide(t, { needsVerification: sc.needsVerification, patient: lastSel }) === "one" : sentinel
+    const one = gate ? gate.decide(t, { needsVerification: sc.needsVerification }) === "one" : sentinel
       ? schedule!.decide(t, sentinel.update(Uint8Array.from(atob(doc.luma![k]!), (ch) => ch.charCodeAt(0)), region), region !== null && !sc.needsVerification) === "one"
       : V > 0 && !sc.needsVerification && t - last2 < V;
     const cand = (one ? doc.one[k]! : doc.two[k]!).map((a) => unpackDiagFrame(a));
     if (!one) { last2 = t; two++; est += 54; if (k >= doc.ke && firstTwoAfter === null) firstTwoAfter = (k - doc.ke) * DT; } else est += prevOne ? 31 : 42;
     prevOne = one;
     const sel = one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
-    if (gate) { if (!one) gate.ranTwo(t); else if (!sel) gate.refused(t); if (sel) lastSel = sel; }
+    if (gate) { if (!one) gate.ranTwo(t); else if (!sel) gate.refused(t); if (sel) gate.accepted(sel); }
     if (gate && process.env.HY_TRACE) hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] = (hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] ?? 0) + 1;
     if (schedule && !one && cand.length > 1) schedule.doubt();
     region = sel ? poseRegion(sel.image) : null;

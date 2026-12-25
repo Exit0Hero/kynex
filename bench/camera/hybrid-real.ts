@@ -60,18 +60,18 @@ function replay(poses: string, dets: string, exclude: Set<string>) {
     const det = JSON.parse(gunzipSync(readFileSync(join(dets, f))).toString()).boxes as PersonBox[][];
     const pf = JSON.parse(gunzipSync(readFileSync(join(poses, `${id}.pf.json.gz`))).toString());
     const n = Math.min(det.length, pf.frames.length);
-    const sc = new SubjectContinuity({ multiple: "continuity" }), gate = new HybridGate();
-    let est = 0, one = 0, prevOne = false, last = null as ReturnType<SubjectContinuity["select"]>;
+    const sc = new SubjectContinuity({ multiple: "continuity" }), gate = new HybridGate(); gate.ready();
+    let est = 0, one = 0, prevOne = false;
     for (let k = 0; k < n; k++) {
       const t = Math.round(k * DT), j = k - D;
       if (j >= 0) gate.detector({ t: Math.round(j * DT), boxes: det[j]! });
       const raw = pf.frames[k] as number[];
       const cand = raw && raw.length > 10 ? [unpackDiagFrame([t, ...raw.slice(1)])] : [];
-      const isOne = gate.decide(t, { needsVerification: sc.needsVerification, patient: last }) === "one";
+      const isOne = gate.decide(t, { needsVerification: sc.needsVerification }) === "one";
       // Cached poses are single-person: the same body stands in for both models' output (an approximation; see header).
       const sel = isOne ? sc.selectPrimaryOnly(cand) : sc.select(cand);
       if (!isOne) gate.ranTwo(t); else if (!sel) gate.refused(t);
-      if (sel) last = sel;
+      if (sel) gate.accepted(sel);
       est += isOne ? (prevOne ? 31 : 42) : 54; if (isOne) one++; prevOne = isOne;
     }
     if (!n) continue;

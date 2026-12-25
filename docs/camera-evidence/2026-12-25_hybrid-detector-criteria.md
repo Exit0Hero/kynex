@@ -150,3 +150,54 @@ One change; every constant and every other condition is unchanged.
 - **If no accepted pose lies within 150 ms of a result**, that result counts as doubt ("no-patient").
 
 Same tests (HY-1 to HY-5), same scenarios, same D values. If attempt 2 fails, the hybrid closes.
+
+## Attempt 2 result (25 Dec 2026): FAILS HY-2 in one scenario. The hybrid closes as a shipping candidate.
+
+Evidence tier: RECORDED VIDEO (composites built from real development recordings; the only ground truth is which
+person is the patient, known by construction). Raw rows: `bench/results/2026-12-25-hybrid/attempt2-composites.txt`
+(columns as for attempt 1; V = 0 is shipped, V = −2 is the hybrid).
+
+- **HY-1:** pass (18 unit tests).
+- **HY-3 composites:** now pass. Alone, the one-person share is 87 % on both pairings, and the estimated model time is
+  34.3 ms against 54 ms (**−36 %**) on both. Attempt 2 fixed exactly what failed in attempt 1.
+- **HY-2 at the frozen D = 3: fails on pairing B, reflection.**
+
+| | Shipped | Hybrid (D = 3) |
+|---|---|---|
+| Availability | 83 % | **72 %** (limit: 81 %) |
+| Full reps | 4 | **2** |
+
+- **Every other scenario and pairing at D = 3** passes all four marks: wrong-person frames equal, availability equal,
+  reps equal, and newcomer seen within 200–267 ms.
+- **D = 1 and D = 6 pass reflection** (83 % and 84 %, 4 reps), so the failure depends on timing, not on a clear
+  pattern. That is a reason for more caution, not less.
+- **Mechanism (frame trace):** around frames 97–117, while the reflected second person was in view, the identity guard
+  was re-checking who the patient was. Shipped confirmed the patient again at frame 97. The hybrid arrived at that
+  stretch in a different guard state, after one-person frames, and the guard kept withholding frames until frame 118
+  (all two-person frames, as the gate required). The roughly 20 withheld frames held two squats. No wrong person was ever shown (0 wrong-person frames). It is a loss of availability, not a safety failure.
+- **Verdict:** under the two-attempt rule, **the hybrid is closed as a shipping candidate.** The switch stays off and
+  is not offered to patients. It is not re-designed under another name.
+- **What stays:**
+  - the code, behind a switch that is off;
+  - the phone measurement the owner asked for. The consolidated phone session measures it as research (true speed,
+    heat and battery on a real phone), so the decision is backed by phone evidence. A third design attempt would need
+    the owner's explicit approval.
+
+### Integration fix found while testing (not a design change)
+
+- **What happened:** in the full app (built bundle, headless Chrome, fake camera), one of two runs fell back to the
+  normal camera for the whole session within its first 2 s ("fallen: silent"), although the detector was working
+  (71+ checks).
+- **Cause:** the 2-second silence clock started at the first camera frame, before the detector had finished loading.
+  A slow load (likely on a phone) therefore switched the hybrid off for good.
+- **Fix:**
+  - silence now counts from the moment the detector reports ready;
+  - a separate 20-second load limit still falls back if it never loads;
+  - unit tests HY-u17 and HY-u18 cover both.
+- **Effect on the results above:** none. Replays have detector results from the first frame.
+- **Safety:** before the detector is ready, every frame runs two-person, as today.
+
+### Real-recording replay (HY-3b)
+
+Pending: the detector pass over the 104 local recordings is still running. It is reported as a record only; it cannot
+change the verdict above.

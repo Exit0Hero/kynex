@@ -324,11 +324,11 @@ export function useCamera(
         if (experimental && sw.hybridDetector && !hybridOn) diagEvent("hybrid", { unavailable: worker ? "worker path" : numPoses !== 2 ? "one-person mode" : "no subject continuity" });
         const hybrid = hybridOn ? (() => {
           const h = {
-            gate: new HybridGate(), m1: null as PoseLandmarker | null, last: null as PoseFrame | null,
+            gate: new HybridGate(), m1: null as PoseLandmarker | null,
             stats: { one: 0, two: 0, refused: 0, reasons: {} as Record<string, number> }, lastReport: 0,
             detector: null as unknown as PersonDetector,
           };
-          h.detector = new PersonDetector((r) => h.gate.detector(r), (why) => { h.gate.fail(why); diagEvent("hybrid-fallback", why); });
+          h.detector = new PersonDetector((r) => h.gate.detector(r), (why) => { h.gate.fail(why); diagEvent("hybrid-fallback", why); }, () => h.gate.ready());
           h.detector.start();
           loadLandmarker(1).then((m) => { h.m1 = m; diagEvent("hybrid", { oneModel: "ready" }); }, (e) => { h.gate.fail("one-person model"); diagEvent("hybrid-fallback", `one-person model: ${e instanceof Error ? e.message : String(e)}`); });
           hybridRef.current = { detector: h.detector, summary: () => ({ ...h.stats, reasons: { ...h.stats.reasons }, checks: h.detector.checks, threads: h.detector.threads, detMs: h.detector.lastMs, fallen: h.gate.fallenWhy }) };
@@ -517,13 +517,13 @@ export function useCamera(
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
-            const one = !!(hybrid?.m1 && subject) && hybrid!.gate.decide(stamp.t, { needsVerification: subject!.needsVerification, patient: hybrid!.last }) === "one";
+            const one = !!(hybrid?.m1 && subject) && hybrid!.gate.decide(stamp.t, { needsVerification: subject!.needsVerification }) === "one";
             const candidates = detect(one ? hybrid!.m1! : model, video, stamp.t, clockOn ? stamp.t : undefined);
             const raw = one ? subject!.selectPrimaryOnly(candidates) : selectSubject(candidates);
             if (hybrid) {
               const st = hybrid.stats;
               if (!one) { hybrid.gate.ranTwo(stamp.t); st.two++; } else { st.one++; if (!raw) { hybrid.gate.refused(stamp.t); st.refused++; } }
-              if (raw) hybrid.last = raw;
+              if (raw) hybrid.gate.accepted(raw);
               st.reasons[hybrid.gate.lastReason] = (st.reasons[hybrid.gate.lastReason] ?? 0) + 1;
               if (diagOn && t0 - hybrid.lastReport >= 2000) { hybrid.lastReport = t0; diagEvent("hybrid", hybridRef.current?.summary() ?? null); }
               hybrid.detector.offer(video, stamp.t);

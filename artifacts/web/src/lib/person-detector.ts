@@ -13,7 +13,7 @@ export class PersonDetector {
   threads = 0;
   checks = 0;
   lastMs = 0;
-  constructor(private readonly onResult: (r: DetectorResult) => void, private readonly onFail: (why: string) => void) {}
+  constructor(private readonly onResult: (r: DetectorResult) => void, private readonly onFail: (why: string) => void, private readonly onReady: () => void = () => {}) {}
 
   start(): void {
     try {
@@ -21,7 +21,7 @@ export class PersonDetector {
     } catch (e) { this.die(`worker: ${e instanceof Error ? e.message : String(e)}`); return; }
     this.worker.onmessage = (e: MessageEvent) => {
       const m = e.data as { type: string; threads?: number; t?: number; boxes?: DetectorResult["boxes"]; ms?: number; message?: string };
-      if (m.type === "ready") { this.threads = m.threads ?? 1; this.busy = false; }
+      if (m.type === "ready") { this.threads = m.threads ?? 1; this.busy = false; this.onReady(); }
       else if (m.type === "result") { this.busy = false; this.checks++; this.lastMs = m.ms ?? 0; this.onResult({ t: m.t!, boxes: m.boxes ?? [] }); }
       else if (m.type === "error") this.die(m.message ?? "error");
     };
