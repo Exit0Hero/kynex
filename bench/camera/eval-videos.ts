@@ -14,6 +14,7 @@ import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
 import { ExerciseTracker, framingFor, headFramingEligible, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
 // HEAD_FRAMING=1 (23 Dec 2026 investigation): neck exercises use head-and-shoulders framing and anchoring.
 const HEAD = process.env.HEAD_FRAMING === "1";
+const TRACE = process.env.TRACE;
 import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
 import { hiddenLandmarks } from "../../lib/motion-experimental/src/geometry.ts";
 import { START_FOOT_ROOM } from "../../lib/motion-experimental/src/framing.ts";
@@ -60,7 +61,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const swap = GUARDS.has("swap") && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups] }) : null;
   const jump = GUARDS.has("jump") ? new JointJumpGuard({ adaptive: GUARDS.has("adaptive") }) : null;
   let clipFlagged = 0;
-  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true } as never);
+  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1" } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
@@ -89,7 +90,14 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     const fr = sm.apply(raw);
     const seen = def.laterality === "bilateral" ? !hiddenLandmarks(fr, need, 0.5).length : !hiddenLandmarks(fr, def.required("left"), 0.5).length || !hiddenLandmarks(fr, def.required("right"), 0.5).length;
     if (seen) required++;
-    events.push(...tr.update(fr));
+    const evs = tr.update(fr);
+    events.push(...evs);
+    // TRACE=<clip id>: per-clip diagnosis (status twice a second, every event).
+    if (TRACE === id) {
+      const sn = tr.snapshot(), t = (fi / j.fps).toFixed(2);
+      if (fi % Math.max(1, Math.round(j.fps / 2)) === 0) console.error(`${t}s status=${sn.status} placed=${sn.placed} vis=${sn.visibility} notCounting=${JSON.stringify(sn.notCounting)} rej=${JSON.stringify(sn.lastRejection)} framing=${JSON.stringify(sn.framing)} turn=${JSON.stringify(sn.turn)} values=${JSON.stringify(Object.fromEntries(Object.entries(sn.values).map(([k, v]) => [k, v == null ? v : Math.round(v)])))} prog=${sn.progress.toFixed(2)} phase=${sn.phase} reps=${sn.reps.full}/${sn.reps.total} missing=${JSON.stringify(sn.missing)}`);
+      for (const e of evs) console.error(`${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
+    }
   }
   const res = tr.finish();
   const faults: Record<string, number> = {};

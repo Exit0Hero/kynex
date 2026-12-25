@@ -209,6 +209,17 @@ export interface TrackerOptions {
   /** Live practice has no placement pause. Explicit identity breaks must drop an open rep. */
   resetCycleOnReacquisition?: boolean;
   /**
+   * 25 Dec 2026 candidate FP (docs/camera-evidence/2026-12-25_failing-clips-and-first-placement-criteria.md): apply the
+   * re-placement guard at the first placement too, so a placement accepted mid-movement cannot let the rest of that
+   * movement count as a rep (dr-lunges-7). Default off.
+   */
+  restBeforeFirstRep?: boolean;
+  /**
+   * 25 Dec 2026 candidate FP attempt 2: the first movement cycle after the first placement is not counted when its
+   * deepest point lies within UNSEEN_PEAK_MS of the cycle's first observed frame (only its way back was seen). Default off.
+   */
+  unseenPeakFirstRep?: boolean;
+  /**
    * 24 Dec 2026 (owner-approved, docs/camera-evidence/2026-12-24_brief-loss-criteria.md): on a frame marked briefGap, a
    * rep under way that had already reached full depth is kept and can finish through the normal return seen after the
    * loss; any other rep under way is dropped as before. Off: unchanged.
@@ -316,6 +327,8 @@ export function boxFor(position: Position): PlacementBox {
 }
 
 /** The body points that must be inside the box: head to feet (seated: head to knees). */
+/** FP attempt 2 (frozen 25 Dec 2026). */
+const UNSEEN_PEAK_MS = 150;
 const BOX_POINTS: Record<Position, number[]> = {
   standing: [0, 11, 12, 23, 24, 25, 26, 27, 28],
   seated: [0, 11, 12, 23, 24, 25, 26],
@@ -694,6 +707,8 @@ export class ExerciseTracker {
   private near: Side = "left";
   readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">) | null;
   readonly holdRule: HoldRule | null;
+  /** FP attempt 2: the first cycle after the first placement is still to be judged. */
+  private firstCycleWatch = false;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
   private machines: SideMachine[] = [];
   private lockedSide: Side | null;
@@ -1106,7 +1121,8 @@ export class ExerciseTracker {
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= (this.everPlaced ? REPLACE_IN_MS : PLACE_IN_MS)) {
           // Camera sprint C (attempt 2): back in place, a rep starts only once the rest zone has been seen.
-          if (this.everPlaced) for (const m of this.machines) { m.rearm = true; m.rearmHold = null; }
+          if (!this.everPlaced && this.opts.unseenPeakFirstRep) this.firstCycleWatch = true;
+          if (this.everPlaced || this.opts.restBeforeFirstRep) for (const m of this.machines) { m.rearm = true; m.rearmHold = null; }
           this.placed = true;
           this.everPlaced = true;
           this.outSince = null;
@@ -1630,6 +1646,12 @@ export class ExerciseTracker {
   /** Ends the current rep at `t`: records it (full / partial) if it was long and deep enough. */
   private closeRep(m: SideMachine, t: number, events: TrackerEvent[], forceUncertain?: string): void {
     const r = this.repRule!;
+    if (this.firstCycleWatch) {
+      this.firstCycleWatch = false;
+      const first = m.samples[0];
+      const deepest = m.samples.reduce<RepSample | undefined>((a, b) => (!a || b.p > a.p ? b : a), undefined);
+      if (forceUncertain === undefined && first && deepest && deepest.t - first.t <= UNSEEN_PEAK_MS) forceUncertain = "deepest point was before tracking started";
+    }
     const dur = t - m.startT;
     // Fast reps attempt 3: the minimum duration is checked on the whole movement; a brisk one counts only if both sides
     // moved together (fastBilateral).
