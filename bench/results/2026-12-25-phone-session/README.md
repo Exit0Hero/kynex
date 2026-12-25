@@ -77,6 +77,17 @@ round in which it hung was restarted without it.
   - **Possible causes:** the owner moving off the mark; the reference spot being set while the helper was already
     in view; or the hybrid following the helper.
   - **These summary numbers cannot tell which**, and no frames were saved, by design.
+- **Owner's account (asked after the run, 25 Dec 2026):** the helper walked in round 3, and the owner stayed on the
+  mark. That rules out the owner moving.
+  - **The likeliest reading:** while the helper crossed, **both set-ups reported the helper's body as the patient**
+    for a while: today's camera in about 44 frames (about 3 s), the hybrid in about 160 (about 8 s).
+  - **The hybrid's 160 frames cannot all have come from the walk behind**, where it delivered only 65 frames. Most
+    must be from the walk in front, where the helper blocks the camera's view of the patient.
+  - **This is a possible identity failure in today's shipped camera too**, not only in the hybrid. It is unconfirmed:
+    the reference spot may also have been taken while the helper was already in view (9 two-person frames in the
+    hybrid's "come back" stretch).
+  - **Next:** the page now splits these counts by stretch. The planned two-person recordings (crossing in front,
+    `docs/TWO-PERSON-RECORDING-CHECKLIST.md`) will show frame by frame whether the wrong person was followed.
 
 ## Verdict against the frozen marks
 

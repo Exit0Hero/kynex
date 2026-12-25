@@ -113,7 +113,7 @@ go.onclick = async () => {
             if (kind === "squat" && p) { const k = knee(w); seg.knees.push(k); minK = Math.min(minK, k); if (!down && k < 120) down = true; else if (down && k > 160) { seg.reps++; seg.repDepths.push(Math.round(minK)); down = false; minK = 180; } }
             if (kind === "out" && sel) seg.ghostOut++;
             if (kind === "back") { if (backAt === null) backAt = a; if (p) homeC = homeC ? { x: homeC.x * 0.9 + centre(p).x * 0.1, y: homeC.y * 0.9 + centre(p).y * 0.1 } : centre(p); if (seg.returnMs === null && p && p[25].visibility > 0.5 && p[26].visibility > 0.5) seg.returnMs = Math.round(a - backAt); }
-            if ((kind === "behind" || kind === "front") && p && homeC && Math.hypot(centre(p).x - homeC.x, centre(p).y - homeC.y) > torso(p)) seg.offPatient++; // the patient stands still on the mark
+            if ((kind === "behind" || kind === "front") && p && homeC && Math.hypot(centre(p).x - homeC.x, centre(p).y - homeC.y) > torso(p)) { seg.offPatient++; P2.off = (P2.off ?? 0) + 1; } // the patient stands still on the mark
             if (p && prevDel && a - prevDel.t < 200 && Math.hypot(centre(p).x - prevDel.c.x, centre(p).y - prevDel.c.y) > torso(p)) seg.swaps++;
             if (p) prevDel = { t: a, c: centre(p) };
             if (sustained) { const b = Math.floor(el / 30); if (!bucket || bucket.b !== b) { bucket = { b, ms: [], n: 0 }; seg.buckets.push(bucket); } bucket.ms.push(ms); bucket.n++; }
