@@ -45,7 +45,7 @@ test("a real patient's camera ignores every planted test switch", () => {
 
 test("test links do nothing for a real patient and leave the device untouched", () => {
   local.clear();
-  const href = "https://app.example/session?camdiag=1&camstab=1&camlegs=1&camfps=30&camaq=1&camworker=1&x=2";
+  const href = "https://app.example/session?camdiag=1&camstab=1&camlegs=1&camfps=30&camaq=1&camhr=1&camworker=1&x=2";
   assert.equal(cameraTestLink(href, false), null);
   assert.equal(local.size, 0, "nothing was written");
 });

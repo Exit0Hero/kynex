@@ -41,11 +41,11 @@ test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts onl
   assert.equal(TEST_ACCOUNT_DEFAULTS.displayLegIdentity, true);
   assert.equal(resolveSwitches("experimental", testAccountOverrides({})).displayLegIdentity, true);
   assert.equal(resolveSwitches("experimental", testAccountOverrides({ displayLegIdentity: false })).displayLegIdentity, false);
-  // Only leg identity and the async quality check differ from the patient defaults.
+  // Only leg identity and the async quality check differ from the patient defaults (stricter re-acquisition: opt-in only).
   const t = resolveSwitches("experimental", testAccountOverrides({}));
-  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality" && k !== "hardenedReacquisition") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
+  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
   assert.equal(EXPERIMENTAL_SWITCHES.asyncQuality, false, "25 Dec: async quality check, patients unchanged");
   assert.equal(t.asyncQuality, true, "25 Dec: async quality check on for test accounts");
   assert.equal(EXPERIMENTAL_SWITCHES.hardenedReacquisition, false, "25 Dec: stricter re-acquisition failed its release gate, patients unchanged");
-  assert.equal(t.hardenedReacquisition, true, "25 Dec: stricter re-acquisition on for test accounts");
+  assert.equal(t.hardenedReacquisition, false, "25 Dec owner decision: stricter re-acquisition off for every account, research opt-in only");
 });

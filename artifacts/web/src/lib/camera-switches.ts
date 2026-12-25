@@ -113,7 +113,9 @@ export interface CameraSwitches {
    * copy is shrunk asynchronously off the frame path instead of a synchronous full-frame GPU read-back. Advice only. */
   asyncQuality: boolean;
   /** 25 Dec 2026 (72837eb, docs/camera-evidence/2026-12-25_subject-audit.md): stricter re-acquisition of the person after a
-   * loss (provisional recovery, abrupt size-break quarantine). Its reserved-replay release gate failed: test accounts only. */
+   * loss (provisional recovery, abrupt size-break quarantine). Its reserved-replay release gate failed, and on real clips it
+   * mostly refused the only person in view (2026-12-25_hardened-reacquisition-impact.md). Owner decision 25 Dec 2026: off
+   * for every account; research only, switched on explicitly on a test device (?camhr=1). */
   hardenedReacquisition: boolean;
 }
 
@@ -210,7 +212,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
  * Stage 1 (owner approval 24 Dec 2026, docs/camera-evidence/2026-12-24_leg-identity-activation-plan.md): defaults for
  * test and clinic-demo accounts only, applied under any saved device override. Real patients keep EXPERIMENTAL_SWITCHES.
  */
-export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, hardenedReacquisition: true });
+export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true });
 
 /** Overrides for a test account's session: the stage 1 defaults, then any saved device override. */
 export function testAccountOverrides(saved: Partial<CameraSwitches> = savedOverrides()): Partial<CameraSwitches> {

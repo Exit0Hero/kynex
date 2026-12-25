@@ -56,3 +56,9 @@ The stricter check fixes synthetic substitution and large-entrant cases. On real
 person in view, slows recovery (p95 +4.8 s) and loses one labelled clip's count. It stays off for patients. Whether to
 keep it on for test and clinic-demo accounts is the owner's decision. Its two attempts are used, so it is not tuned
 further here.
+
+## Owner decision (25 Dec 2026)
+
+The switch is now off for every account, including test and clinic-demo accounts. The code is kept as a research flag,
+switched on only on a test device with `?camhr=1` (and off again with `?camhr=0`). Its effect on patients is unchanged:
+it was already off for them.
