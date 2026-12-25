@@ -69,3 +69,56 @@ measured before-and-after on identical recordings. Identity remains a documented
 **If it passes:**
 - the switch goes on for test accounts with a test link;
 - turning it on for patients is the owner's decision, after a short phone look.
+
+## Result (25 Dec 2026)
+
+### Root cause confirmed (RECORDED VIDEO; 93 clips with a still or moving body, identical frames, same GPU)
+
+What the patient camera draws today (two-person mode) against the same recordings in one-person mode, both through
+the shipped drawing path. Median of per-clip ratios, torso lengths. Raw rows: `bench/results/2026-12-25-jitter/attempt1.txt`.
+
+| | Development (45) | Held-out (48) |
+|---|---|---|
+| Still jitter | **1.74×** | **2.27×** |
+| Still jitter, worst 5 % | 1.27× | 1.70× |
+| Moving shake (jerk) | **1.94×** | **2.28×** |
+| Moving shake, worst 5 % | 1.41× | 1.82× |
+| Distance from the one-person points | 2.3× | 3.1× |
+| Limb-length variation | 1.00× | 1.04× |
+
+- **The extra jitter comes from the model's input crop**, not from our filtering, drawing or measurement code: the
+  same frames give a steadier skeleton when the model is allowed to follow the body.
+- **The shipped drawing smoother does not remove it.**
+- **Rep counts:** first 40 s of each clip, paired. One-person mode gives exact 27 / 36 with total error 23;
+  two-person mode gives 27 / 36 with total error 26. Two clips differ: squat-12 (2 against 0, label 3) and squat-3
+  (5 against 4, label 6). Indicative only (truncated clips).
+
+### Attempt 1 (MediaPipe's own smoothing settings, drawing only): FAILS. Switch not added; nothing wired
+
+| | Development | Held-out | Required |
+|---|---|---|---|
+| J1 still jitter | 1.15 | 1.16 | ≤ 0.50 FAIL |
+| J2 moving jerk | 1.12 | 1.02 | ≤ 0.70 FAIL |
+| J3 lag | +0 / p90 +0 ms | +0 / p90 +5 ms | pass |
+| J4 accuracy | 1.02 / 1.00 | 1.01 / 1.00 | median FAIL (dev), p95 pass |
+| J5 synthetic truth | still +20 % RMS | | FAIL |
+| J6 counting | display only, unchanged | | pass |
+
+- **Why it fails:** MediaPipe's settings assume its own steadier crop at a higher frame rate. At two-person noise
+  levels (~14 fps) the filter reads the noise as movement and opens up.
+- **What no drawing filter can fix:** the two-person points sit 2–3× further from the one-person points on average,
+  a slow offset that smoothing cannot remove. This is consistent with every earlier filter attempt failing.
+- **Note on exposure:** the held-out clips were exposed by this run (and by one partial preview run of the same
+  frozen candidate).
+
+### Decision needed from the owner before attempt 2
+
+- **Every remaining fix that keeps two-person detection is outside what was allowed today:**
+  - a second detector (NanoDet: paused by the owner);
+  - periodic two-person checks (closed family P8–P10, failed on blind time);
+  - more filtering (shown above not to reach the target).
+- **The fix that removes the cause is one-person mode** (the original app's setting): skeleton about 2× steadier,
+  and 10 ms faster per frame on the laptop (22 ms on the phone).
+- **But it removes the two-person check.** In the identity composites that check prevents 6–16 wrong-person frames
+  during a fast walk-past. It does not help, and is worse, when someone stands close.
+- **The identity issue remains an open safety blocker either way.**

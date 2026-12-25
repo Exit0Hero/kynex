@@ -195,3 +195,70 @@ export class DisplaySmoother {
   }
 }
 
+
+/**
+ * 25 Dec 2026 skeleton-jitter attempt 1 (docs/camera-evidence/2026-12-25_skeleton-jitter-root-cause-criteria.md).
+ * MediaPipe smooths pose landmarks itself only in one-person mode; with numPoses 2 (the identity safeguard) that
+ * smoothing is off and the body is re-cropped by the detector every frame. These are MediaPipe's own published settings
+ * (pose_landmark_filtering: one-euro, min cutoff 0.05 Hz, beta 80, derivative cutoff 1 Hz, speed in object-scale units),
+ * not tuned on Kynex data.
+ */
+export const BODY_SCALE_SMOOTHING = { minCutoff: 0.05, beta: 80, dCutoff: 1 } as const;
+
+/** One-euro as MediaPipe implements it: the value is filtered as is; its speed is scaled by valueScale (1 / object scale). */
+class ScaledOneEuro {
+  private x: number | null = null;
+  private dx = 0;
+  private t = 0;
+  private readonly minCutoff: number;
+  private readonly beta: number;
+  private readonly dCutoff: number;
+  constructor(minCutoff: number, beta: number, dCutoff: number) { this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff; }
+  private static alpha(cutoff: number, dt: number): number { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
+  filter(v: number, tMs: number, valueScale: number): number {
+    if (!Number.isFinite(v)) return v;
+    if (this.x === null || tMs <= this.t) { this.x = v; this.t = tMs; this.dx = 0; return v; }
+    const dt = Math.max((tMs - this.t) / 1000, 1e-3);
+    const dv = ((v - this.x) * valueScale) / dt;
+    const aD = ScaledOneEuro.alpha(this.dCutoff, dt);
+    this.dx = aD * dv + (1 - aD) * this.dx;
+    const a = ScaledOneEuro.alpha(this.minCutoff + this.beta * Math.abs(this.dx), dt);
+    this.x = a * v + (1 - a) * this.x;
+    this.t = tMs;
+    return this.x;
+  }
+}
+
+/**
+ * Drawing only, same contract as DisplaySmoother: never feed its output to ExerciseTracker or any movement evaluation.
+ * Visibility is not smoothed, so a hidden joint is never drawn for longer than with DisplaySmoother.
+ */
+export class BodyScaleDisplaySmoother {
+  private filters: (ScaledOneEuro | undefined)[] = [];
+  private f(key: number): ScaledOneEuro {
+    return (this.filters[key] ??= new ScaledOneEuro(BODY_SCALE_SMOOTHING.minCutoff, BODY_SCALE_SMOOTHING.beta, BODY_SCALE_SMOOTHING.dCutoff));
+  }
+
+  apply(frame: PoseFrame): PoseFrame {
+    if (frame.reacquired) this.reset();
+    const aspect = frame.aspect ?? 1;
+    // Object scale as MediaPipe: mean of the landmark box's width and height, in pixels (height = 1, width = aspect).
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of frame.image) if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    const scale = Math.max(1e-6, ((x1 - x0) * aspect + (y1 - y0)) / 2);
+    return {
+      ...frame,
+      image: frame.image.map((p, i) => {
+        if (!usable(p) || (p.visibility ?? 1) < .3 || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 || frame.suspect?.includes(i)) {
+          this.filters[i * 2] = this.filters[i * 2 + 1] = undefined;
+          return { ...p, visibility: 0 };
+        }
+        return { ...p, x: this.f(i * 2).filter(p.x * aspect, frame.t, 1 / scale) / aspect, y: this.f(i * 2 + 1).filter(p.y, frame.t, 1 / scale) };
+      }),
+    };
+  }
+
+  reset(): void {
+    this.filters.length = 0;
+  }
+}

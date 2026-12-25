@@ -5,8 +5,10 @@
  * single-frame spikes on limb joints, and left/right leg label swaps lasting 1-3 frames. Error is against the TRUE point.
  *
  *   node bench/camera/display-synthetic.ts [variantsJSON]
+ * NOISE_TORSO=0.018 sets the per-axis noise as a share of the torso length instead of 2.5 px (25 Dec 2026: the measured
+ * two-person still jitter). BODYSCALE=1 adds the candidate BodyScaleDisplaySmoother as "bodyscale" (jitter criteria J5).
  */
-import { DisplaySmoother } from "../../lib/motion-experimental/src/filters.ts";
+import { DisplaySmoother, BodyScaleDisplaySmoother } from "../../lib/motion-experimental/src/filters.ts";
 import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
 import { makeFrame, type PoseParams } from "../../lib/motion-experimental/test/synthetic.ts";
 import { limitDisplayTrail } from "../../artifacts/web/src/lib/display-trailing.ts";
@@ -33,7 +35,9 @@ function sequence(motion: (t: number) => PoseParams, artefacts: boolean): { trut
     const f = makeFrame(t, motion(t));
     const tf = { ...f, aspect: W / H };
     truth.push(tf);
-    const img = tf.image.map((p) => ({ ...p, x: p.x + (gauss() * 2.5) / W, y: p.y + (gauss() * 2.5) / H }));
+    const torsoPx = Math.hypot(((tf.image[11]!.x + tf.image[12]!.x - tf.image[23]!.x - tf.image[24]!.x) / 2) * W, ((tf.image[11]!.y + tf.image[12]!.y - tf.image[23]!.y - tf.image[24]!.y) / 2) * H);
+    const sd = process.env.NOISE_TORSO ? Number(process.env.NOISE_TORSO) * torsoPx : 2.5;
+    const img = tf.image.map((p) => ({ ...p, x: p.x + (gauss() * sd) / W, y: p.y + (gauss() * sd) / H }));
     if (artefacts) {
       if (swapLeft === 0 && rnd() < 0.012) swapLeft = 1 + Math.floor(rnd() * 3);
       if (swapLeft > 0) { for (const [l, r] of [[25, 26], [27, 28], [29, 30], [31, 32]]) { const x = img[l!]!; img[l!] = img[r!]!; img[r!] = x; } swapLeft--; }
@@ -44,13 +48,14 @@ function sequence(motion: (t: number) => PoseParams, artefacts: boolean): { trut
   return { truth, noisy };
 }
 
-function run(noisy: PoseFrame[], opts: StabiliserSteps | null): PoseFrame[] {
+function run(noisy: PoseFrame[], opts: StabiliserSteps | null | "bodyscale"): PoseFrame[] {
+  if (opts === "bodyscale") { const bs = new BodyScaleDisplaySmoother(); return noisy.map((f) => limitDisplayTrail(bs.apply(f), f, f)); }
   const ds = new DisplaySmoother(), st = opts ? new DisplayStabiliser(opts) : null;
   return noisy.map((f) => { if (!st) return limitDisplayTrail(ds.apply(f), f, f); const s = st.apply(f); return limitDisplayTrail(ds.apply(s), s, s); });
 }
 
 const q = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]!; };
-const variants: Record<string, StabiliserSteps | null> = { shipped: null, ...(process.argv[2] ? JSON.parse(process.argv[2]) : { stable: {} }) };
+const variants: Record<string, StabiliserSteps | null | "bodyscale"> = { shipped: null, ...(process.argv[2] ? JSON.parse(process.argv[2]) : process.env.BODYSCALE ? {} : { stable: {} }), ...(process.env.BODYSCALE ? { bodyscale: "bodyscale" as const } : {}) };
 for (const artefacts of [false, true]) {
   console.log(`\n=== ${artefacts ? "with phone artefacts (noise, spikes 2 %, leg swaps)" : "noise only"} === error to the TRUE point, px: rms | p95 | max ; step p95`);
   for (const [m, fn] of Object.entries(MOTIONS)) {
