@@ -37,7 +37,7 @@ const def = getExercise(process.env.EXERCISE ?? exercise!)!;
 type Pt = [number, number];
 const torso = (f: PoseFrame): Pt => { const i = f.image; return [(i[11]!.x + i[12]!.x + i[23]!.x + i[24]!.x) / 4, (i[11]!.y + i[12]!.y + i[23]!.y + i[24]!.y) / 4]; };
 
-export interface Row { scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number }
+export interface Row { scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number }
 export interface Trace { k: number; one: boolean; n: number; reason: string; who: ReturnType<typeof scoreSelection>["who"] }
 export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[]; det?: PersonBox[][] }, V: number, trace?: Trace[]): Row {
   if (V !== 0 && doc.one.length !== doc.k) throw new Error("One-person replay needs both model outputs");
@@ -56,16 +56,21 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   let last2 = -Infinity, wrong = 0, present = 0, delivered = 0, two = 0, est = 0, prevOne = false, reps = 0, firstTwoAfter: number | null = null;
   let gap = 0, interruptions = 0;
   let absent = 0, unknown = 0, suspectReps = 0, suspectFaults = 0, lastSuspect = -Infinity;
+  // P0 identity investigation (25 Dec 2026): reps whose span holds ANY wrong-person frame, faults on wrong frames, and
+  // wrong frames that reached the tracker as a measured (non-held) frame.
+  const wrongTimes: number[] = []; let wrongReps = 0, wrongFaults = 0, wrongAngles = 0;
   for (let k = 0; k < doc.k; k++) {
     const t = Math.round(k * DT);
     if (gate) { const j = k - HY_D; if (j >= 0 && j % HY_EVERY === 0) gate.detector({ t: Math.round(j * DT), boxes: doc.det![j]! }); }
-    const one = gate ? gate.decide(t, { needsVerification: sc.needsVerification }) === "one" : sentinel
+    // V = -3 (P0 identity investigation, 25 Dec 2026): the original upstream camera for patients: one-person model, no
+    // identity guard; whatever MediaPipe returns is measured.
+    const one = V === -3 ? true : gate ? gate.decide(t, { needsVerification: sc.needsVerification }) === "one" : sentinel
       ? schedule!.decide(t, sentinel.update(Uint8Array.from(atob(doc.luma![k]!), (ch) => ch.charCodeAt(0)), region), region !== null && !sc.needsVerification) === "one"
       : V > 0 && !sc.needsVerification && t - last2 < V;
     const cand = (one ? doc.one[k]! : doc.two[k]!).map((a) => unpackDiagFrame(a));
     if (!one) { last2 = t; two++; est += 54; if (k >= doc.ke && firstTwoAfter === null) firstTwoAfter = (k - doc.ke) * DT; } else est += prevOne ? 31 : 42;
     prevOne = one;
-    const sel = one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
+    const sel = V === -3 ? (cand[0] ?? null) : one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
     if (gate) { if (!one) gate.ranTwo(t); else if (!sel) gate.refused(t); if (sel) gate.accepted(sel); }
     if (gate && process.env.HY_TRACE) hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] = (hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] ?? 0) + 1;
     if (schedule && !one && cand.length > 1) schedule.doubt();
@@ -77,34 +82,38 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       if (who === "patient") delivered++;
       if (who === "unknown") unknown++;
       if (who === "absent") absent++;
-      if (who === "other" || who === "absent") { wrong++; lastSuspect = sel.t; }
+      if (who === "other" || who === "absent") { wrong++; lastSuspect = sel.t; wrongTimes.push(sel.t); }
       if (gap && k > gap) interruptions++;
       gap = 0;
-      if (sc.needsReadiness) readiness.require();
+      if (V !== -3 && sc.needsReadiness) readiness.require();
       if (readiness.pending) integrity.reset();
       if (resetDisplay(previous, sel, readiness.pending)) smoother.reset();
       previous = sel;
       const f = readiness.deliver(smoother.apply(integrity.apply(sel)));
+      const isWrong = who === "other" || who === "absent";
+      if (isWrong && f) wrongAngles++;
       for (const e of tracker.update(f)) {
         if (e.type === "rep" && e.rep.full) {
           reps++;
           if (lastSuspect >= e.rep.startMs && lastSuspect <= e.rep.endMs) suspectReps++;
+          if (wrongTimes.some((w) => w >= e.rep.startMs && w <= e.rep.endMs)) wrongReps++;
         }
         if (e.type === "fault" && sel.t === lastSuspect) suspectFaults++;
+        if (e.type === "fault" && isWrong) wrongFaults++;
       }
     } else { gap++; tracker.miss(); }
   }
   if (gate && process.env.HY_TRACE) console.error(doc.scenario, JSON.stringify(hyReasons), "reason of the last guard doubt:", sc.lastReason);
-  return { scenario: doc.scenario, V, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults };
+  return { scenario: doc.scenario, V, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles };
 }
 
 if (!process.env.NO_MAIN && (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || process.argv[1]?.endsWith("adaptive-replay.ts"))) {
-  console.log("scenario        V    wrong  avail%  blind ms  interrupt  two%  est ms  reps  absent  unknown  suspectReps  suspectFaults");
+  console.log("scenario        V    wrong  avail%  blind ms  interrupt  two%  est ms  reps  absent  unknown  suspectReps  suspectFaults  wrongReps  wrongFaults  wrongMeasd");
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".adaptive.json.gz")).sort()) {
     const doc = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString());
     for (const V of VS) {
       const r = replay(doc, V);
-      console.log(`${r.scenario.padEnd(14)} ${[V, r.wrong, r.avail ?? "-", r.blindMs ?? "-", r.interruptions, r.twoShare, r.estMs, r.reps, r.absent, r.unknown, r.suspectReps, r.suspectFaults].map((v, i) => String(v).padStart([4, 7, 7, 9, 10, 5, 7, 5, 7, 8, 12, 14][i]!)).join(" ")}`);
+      console.log(`${r.scenario.padEnd(14)} ${[V, r.wrong, r.avail ?? "-", r.blindMs ?? "-", r.interruptions, r.twoShare, r.estMs, r.reps, r.absent, r.unknown, r.suspectReps, r.suspectFaults, r.wrongReps ?? 0, r.wrongFaults ?? 0, r.wrongAngles ?? 0].map((v, i) => String(v).padStart([4, 7, 7, 9, 10, 5, 7, 5, 7, 8, 12, 14, 10, 11, 11][i]!)).join(" ")}`);
     }
   }
 }

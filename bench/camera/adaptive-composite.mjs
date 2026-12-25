@@ -73,6 +73,10 @@ try {
         overlap: { s: 1.0, x: () => .58, on: (k) => k >= KE },
         disappear: { cover: (k) => k >= KE && k < KE + 22 },
         reflection: { mirror: true, on: (k) => k >= KE },
+        // P0 identity investigation (25 Dec 2026): the phone-test helper walked SLOWLY in front of a still patient, taking
+        // about 8-10 s to cross. Newcomer frames loop so a short clip can cover the whole walk.
+        "crossing-slow": { s: 1.25, x: (k) => 1.1 - (k - KE) / 130, on: (k) => k >= KE && k < KE + 140, loop: true },
+        "crossing-slow-same": { s: 1.0, x: (k) => 1.1 - (k - KE) / 130, on: (k) => k >= KE && k < KE + 140, loop: true },
       }[SC];
       if (geo === undefined) throw new Error("unknown scenario " + SC);
       const v = await import("/vision.mjs");
@@ -123,7 +127,7 @@ try {
           const tc = torso(pp); tr.others.push([(dx + dw - (tc[0] - x0) / (x1 - x0) * dw) / W, (dy + (tc[1] - y0) / (y1 - y0) * dh) / H]);
         }
         if (geo?.on && !geo.mirror && geo.on(k)) {
-          const ni = Math.round(P0 * FPS) + (k - KE); const np = pts(nFrames[ni]);
+          const base = Math.round(P0 * FPS), ni = geo.loop ? base + ((k - KE) % Math.max(1, nFrames.length - base)) : base + (k - KE); const np = pts(nFrames[ni]);
           if (np && ni >= 0) {
             const nv = await img("n", ni);
             const [x0, y0, x1, y1] = bbox(np), nW = nv.naturalWidth, nH = nv.naturalHeight, s = geo.s * pH / nH;

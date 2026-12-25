@@ -1,0 +1,160 @@
+# P0: suspected wrong-person tracking (opened 25 Dec 2026)
+
+**Owner instruction:** treat the suspected wrong-person tracking as P0; identity integrity comes before FPS. Do not
+describe it as a confirmed production defect until the evidence establishes it.
+
+**Status:**
+- **Mechanism shown** in code (SOURCE) and in composited clips (RECORDED VIDEO, synthetic composites).
+- **Not established on real two-person footage.** The phone signal (PHYSICAL) is consistent with it but unconfirmed.
+- **Not a confirmed production defect.**
+
+## 1. Evidence preserved
+
+- **Phone session (PHYSICAL), raw summaries outside the repository** in `C:\Users\kanch\kynex-lab\data\phone-session`
+  (11 files). SHA-256 of the final file (rounds 3 + heat): `b470d9d1…6d6bd99`. The repository summary is
+  `bench/results/2026-12-25-phone-session/README.md`.
+- **The signal:**
+  - in round 3, while the helper walked, today's camera reported a body more than a torso length from the owner's
+    spot in 44 frames, and the hybrid in 160;
+  - the owner confirms the helper walked and the owner stayed on the mark;
+  - no frames exist, by design, so this cannot be checked frame by frame.
+- **Reproducible baseline:** composited clips and the replay below. Commands:
+  - `node bench/camera/adaptive-replay.ts <dir> squat -3,0,-2`, where V = −3 is the upstream camera, 0 the current
+    camera and −2 the hybrid;
+  - output: `bench/results/2026-12-25-identity-p0/`.
+
+## 2. How another person can inherit the patient's tracking (SOURCE)
+
+**The guard** (`artifacts/web/src/lib/subject-continuity.ts`, used by every account) is **spatial continuity only**.
+Its own header says it "does not recognise who anyone is".
+
+1. **One body, close enough, is accepted as the patient.**
+   - When the model returns a single body, `selectContinuous` accepts it if `continuity()` passes: centre within 0.95
+     torso lengths of the last position, and size between 0.45× and 2.2× (lines 226–233).
+   - Then it **moves the remembered position to that body** (line 408: `this.anchor = next`).
+   - Nothing in this path compares body build. The size profile is checked only after a loss (`recovering`,
+     `tryReacquire`, `resumed-after-miss`).
+2. **The model itself switches bodies.** In two-person mode MediaPipe often returns **one** body when two people are
+   close or one occludes the other.
+   - On the phone it reported a second person in at most 17 frames of any helper stretch, while the NanoDet detector
+     saw two or more far more often.
+   - On composites it returned a single body that alternated between patient and newcomer frame by frame (trace,
+     B overlap: frames 82–129).
+   - So the guard is fed one body whose identity silently changes.
+3. **Dragging.** Because the position moves with each accepted frame, a person who takes over for one frame can pull
+   the lock away as they walk on. Slow crossing, frames 140–176: "recovered", then "continuous: other", then
+   "kept-continuous: other" with two people in view.
+4. **Recovery can land on the other person.**
+   - "Recovered" needs three continuous frames and a plausible size (0.75–1.33× by world shoulder and torso). That is
+     a gross check, which another adult usually passes.
+   - Traces show `recovered:other` and `resumed-after-miss:other`.
+5. **Swaps at the same spot** (the patient leaves, someone else steps in) defeat every rule, as the header already
+   says.
+
+**Original upstream camera for patients:** one-person model and **no guard at all**. Whatever MediaPipe tracks is
+measured (`upstream/main` 7c42779, `pose.ts`: `numPoses = experimental ? 2 : 1`, `subject = experimental ? … : null`).
+
+## 3. Do reps, angles and feedback continue during a switch? (SOURCE + RECORDED VIDEO)
+
+- **SOURCE:** every frame the guard delivers goes through PoseIntegrity, then the smoother, then readiness, and on to
+  `onFrame` and the tracker (`pose.ts` 372–455). No identity confidence travels with it. The only pause is readiness
+  after a re-acquisition or a recovery from a gap of 1 s or more (`needsReadiness`). A switch inside continuous
+  tracking pauses nothing.
+- **RECORDED VIDEO (composites):**
+  - **every** wrong-person frame reached measurement (`wrongMeasd` = `wrong` in every row);
+  - in the same-exercise overlap, **all 3 counted reps included wrong-person frames**;
+  - in B substitution, 1 rep did, in all three cameras;
+  - no form-fault feedback fired on a wrong frame in these clips (`wrongFaults` 0). Feedback follows the same path, so
+    it would fire if the other person's form triggered it.
+
+## 4. Same clips, three cameras (RECORDED VIDEO; real MediaPipe on composited frames)
+
+Truth is known by construction: where each person was placed. Wrong = a delivered body nearer someone other than the
+patient, or a body delivered while the patient was hidden.
+
+| Clip | Wrong frames: upstream / current / hybrid | Reps involving the wrong person |
+|---|---|---|
+| A crossing (fast, in front) | 6 / 0 / 0 | 0 |
+| B crossing | 16 / 0 / 0 | 0 |
+| **Slow walk in front (new)** | **29 / 29 / 29** (about 2 s) | 0 |
+| Slow walk in front, same size (new) | 33 / 0 / 0 | 0 |
+| Same exercise, slow walk (new) | 29 / 0 / 0 | 0 |
+| A larger person beside | 34 / 19 / 19 | 0 |
+| A same-size person close beside | 27 / 51 / 51 | 0 |
+| B same-size person close beside | 47 / 76 / 76 | 0 |
+| **Same exercise, close beside (new)** | **0 / 73 / 73** | **0 / 3 / 3** |
+| A swap at the same spot | 109 / 105 / 105 | 0 |
+| B swap at the same spot | 107 / 103 / 103 | 1 / 1 / 1 |
+
+**Reading:**
+- **The current camera is not uniformly better than upstream.**
+  - It is better for fast crossings and for a larger person nearby.
+  - It is equal for a slow walk in front.
+  - It is **worse for someone close beside**, because "kept-continuous" and "recovered" confidently accept a body
+    the model has swapped.
+- **The hybrid shares the current camera's identity behaviour** (same guard).
+- **The slow walk in front gives about 2 s of wrong-person frames,** similar in kind to the phone's 3 s (today's
+  camera) and 8 s (hybrid). That is consistent with the phone signal, but composites paste a rectangular patch, so
+  the real-footage size of the effect is unknown.
+
+Raw rows: `bench/results/2026-12-25-identity-p0/composites-three-cameras.txt`. Traces:
+`current-camera-traces.txt`. New composites: `adaptive-composite.mjs` scenarios `crossing-slow` and
+`crossing-slow-same`, patient dr-squat-4, newcomer dr-shoulder-abduction-2 or dr-squat-8, KE 40, K 180.
+
+## 5. Reacquisition after partial and complete occlusion (SOURCE, design input)
+
+- **Partial occlusion:** the model may keep tracking the patient or switch to the occluder. Today, any single body
+  inside the gate is accepted.
+- **Complete occlusion:**
+  - with nothing returned, the lock is interrupted after two misses;
+  - recovery needs three continuous frames plus the gross size check, then readiness;
+  - with the occluder as the only body, it can be "recovered" onto the occluder if it sits within the gate.
+- **The rule needed:** after any occlusion or close approach, the returning body must **not** be accepted because it
+  is nearest or most visible. It must match the patient's **build** (as measured while alone), be the **only** person
+  near, and show readiness before counting resumes.
+
+## 6. Frozen acceptance criteria for an identity lock (IL), before any implementation
+
+Frozen 25 Dec 2026. Switch `identityLock`, off for every account. At most two attempts. The owner's new recordings
+are held out: never used to tune.
+
+**Design, attempt 1:**
+- **States.** The guard keeps a lock state, CONFIRMED or HOLD. In HOLD the frame still draws, but goes to the tracker
+  as a miss: no reps, no angles, no feedback. No new screen element in attempt 1; any patient-facing prompt is a
+  later layout decision needing mockups (D-055).
+- **Enter HOLD on any of these:**
+  - **T1 Someone near:** two candidates within 1.5 torso lengths of each other, or (if the person detector is
+    running) a second box with score ≥ 0.30 that intersects the patient's region enlarged by 25 %.
+  - **T2 Occlusion:** within the last 1 s, the candidate count fell from two to one while the two were within 1.5
+    torso lengths.
+  - **T3 Size step:** picture torso length and shoulder width both change by ≥ 15 % in the same direction within
+    200 ms, with the centre moving ≥ 0.3 torso lengths (the PI size-break test, applied to every frame).
+  - **T4 Build drift:** the median world torso length or shoulder width over the last 0.5 s leaves ± 10 % / ± 15 %
+    of the patient's build profile. The profile is learnt only while CONFIRMED with one person in view.
+- **Leave HOLD only when, continuously for 1.5 s:**
+  - exactly one candidate in view, and at most one detector box near the patient (if the detector runs);
+  - build within ± 8 % / ± 12 % of the profile (PI constants);
+  - then the existing readiness confirmation before counting.
+  - Proximity or visibility alone never releases a HOLD.
+- **Detector use.** Using NanoDet as an identity sensor is a **separate question from the closed hybrid speed
+  design**. The detector is COCO-trained (licence caveat in `2026-12-25_rtmpose-licence-and-technical.md`), so IL
+  must pass with T1 computed **without** the detector. The detector-assisted result is reported separately.
+
+**Criteria:**
+
+| ID | Criterion | Mark |
+|---|---|---|
+| IL-1 | Unit tests | each trigger, each release condition, and "nearest body is not accepted" |
+| IL-2 | Safety, composites (all sets above) | wrong-person frames reaching measurement ≤ 10 % of the current camera's total, swaps excluded (current: 248, so ≤ 24); **0 reps** involving the wrong person outside swaps; swaps no worse than current |
+| IL-3 | No unnecessary rejection (instruction 9), the 101 single-person real recordings | 29 / 36 and 16 / 18 benchmark results unchanged, total count error not higher; rep count identical to current on ≥ 97 % of clips; measured-frame share down ≤ 2 points median and ≤ 10 points on any clip; composites alone / background / reflection: reps equal, availability ≥ current − 2 |
+| IL-4 | Recovery | after a crossing, measurement resumes within 3 s of the other person leaving (median over crossing clips); 0 wrong frames after any release |
+| IL-5 | Held-out validation, owner's recordings (protocol below) | wrong frames reaching measurement ≤ 10 % of current; 0 wrong-person reps outside swaps; patient-alone clips counted the same as current |
+| IL-6 | Phone | phone session with per-stretch counts: off-patient frames during helper stretches ≤ 10 % of current's, squats not lower |
+
+A pass on IL-1 to IL-4 allows the owner's recordings (IL-5) to be run. Nothing reaches patients without IL-5, IL-6
+and the owner's approval.
+
+## 7. Next
+
+- Targeted recordings: `docs/IDENTITY-P0-RECORDING-PROTOCOL.md`.
+- IL attempt 1 implementation, behind the off switch, only after this document is pushed.
