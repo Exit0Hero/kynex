@@ -20,6 +20,7 @@ import { tryItEngine } from "../lib/try-it-engine.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, previewPose } from "../lib/skeleton-overlay.ts";
 import { cameraErrorText } from "../lib/camera-errors.ts";
+import { interruptObservation } from "../lib/observation-gap.ts";
 import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
 import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from "../lib/voice.ts";
 
@@ -160,9 +161,13 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           setSnap(s);
           setNoPersonSince(null);
         }
-      } else if (now - lastSeen.current > 1500) {
-        coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
-        setNoPersonSince((v) => v ?? now);
+      } else {
+        interruptObservation(tr, coach.current);
+        setTip(null);
+        if (now - lastSeen.current > 1500) {
+          coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
+          setNoPersonSince((v) => v ?? now);
+        }
       }
 
       if (!frame && liveFaultId.current !== null) { highlight.current.reset(); liveFaultId.current = null; setLiveFault(null); }

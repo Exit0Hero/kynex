@@ -170,6 +170,14 @@ export class VoiceCoach {
     return n;
   }
 
+  /** A correction queued behind speech may refer to someone no longer in view. */
+  discardTechnique(): void {
+    const cue = this.pending;
+    if (!cue?.technique) return;
+    this.log("suppressed", cue.kind, cue.text, "observation interrupted");
+    this.pending = null;
+  }
+
   /** Forget everything waiting (e.g. when the camera stops). */
   clear(): void {
     if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, "cleared");
@@ -210,7 +218,7 @@ export class VoiceCoach {
           this.offer("milestone", t("Hold complete. Well done.", "होल्ड पूरा। बहुत बढ़िया।"), now);
           break;
         case "hold-broken":
-          this.offer("count", t("Foot down. Lift again, the timer starts again.", "पैर नीचे आ गया। फिर उठाइए, टाइमर फिर से शुरू।"), now);
+          this.offer("count", t("Foot down. Lift again, the timer starts again.", "पैर नीचे आ गया। फिर उठाइए, टाइमर फिर से शुरू।"), now, true);
           break;
         case "placement":
           if (e.ok) {

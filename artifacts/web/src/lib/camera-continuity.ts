@@ -98,3 +98,9 @@ export function optionalSnapshot<T>(capture: () => T, onFailure: () => void): T 
   try { return capture(); }
   catch { onFailure(); return null; }
 }
+
+/** Use the exact input of the primary worker. A failed clone must skip verification,
+ * never substitute the newer live picture under the older frame's timestamp. */
+export function verificationFrame<T>(held: { clone(): T } | null | undefined, live: () => T, failed: () => void): T | null {
+  return optionalSnapshot(held ? () => held.clone() : live, failed);
+}

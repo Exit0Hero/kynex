@@ -51,3 +51,13 @@ test("WS5: clear closes the waiting picture", () => {
   assert.equal(f.closed, true);
   assert.equal(s.take(2), null);
 });
+
+test("a future callback or a broken clock cannot make a waiting frame fresh", () => {
+  for (const arrived of [Infinity, NaN, 1001]) {
+    const slot = new FreshSlot();
+    const f = frame();
+    slot.offer({frame:f, capture:null, arrived});
+    assert.equal(slot.take(1000), null);
+    assert.equal(f.closed, true);
+  }
+});

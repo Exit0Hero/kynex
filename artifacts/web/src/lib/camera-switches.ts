@@ -9,7 +9,7 @@
  *
  * Overrides: test accounts on the experimental engine only, localStorage "kynex-camera-switches" = a JSON object with
  * any of the keys below, e.g. {"twoPersonDetection": false}. Unknown keys and non-boolean values are ignored.
- * Real patients always get the original engine (engine.ts), so they can never receive an override.
+ * Real patients use the same engine with fixed defaults. They cannot receive test overrides.
  */
 export interface CameraSwitches {
   /** SubjectContinuity: withhold frames that are not spatially continuous with the tracked person. */
@@ -30,7 +30,7 @@ export interface CameraSwitches {
   captureTimestamps: boolean;
   /**
    * With two-person detection and subject continuity on: when a second person appears, keep the spatially continuous
-   * subject instead of withholding the frame (subject-continuity.ts, multiple: "continuity"). Off by default.
+   * subject instead of withholding the frame (subject-continuity.ts, multiple: "continuity"). Enabled in the patient engine.
    */
   continuitySelection: boolean;
   /**

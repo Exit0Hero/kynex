@@ -16,6 +16,7 @@ import { trackerCameraOptions } from "../lib/tracker-camera-options.ts";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, previewPose } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { cameraErrorText } from "../lib/camera-errors.ts";
+import { interruptObservation } from "../lib/observation-gap.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
 import { AnalysisBudget, unifiedCameraIntelligence } from "../lib/models/unified-camera-intelligence.ts";
@@ -205,7 +206,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [restLeft, setRestLeft] = useState(0);
   const restTimer = useRef(new RestTimer());
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
-  const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; at: number; technique?: boolean } | null>(null);
   const [seen, setSeen] = useState(true);
   const [everPlaced, setEverPlaced] = useState(false);
   // The 3D guide (approved 5 Dec): one rep full screen first ("intro"), then a small window in a corner
@@ -250,8 +251,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [routed]);
   const lastUi = useRef(0);
   const interruptEvidence = useCallback(() => {
-    // The original engine has no missing-frame hook.
-    (tracker.current as {miss?: () => void} | null)?.miss?.();
+    interruptObservation(tracker.current, coach.current);
+    setTip(previous => previous?.technique ? null : previous);
   }, []);
   const loss = useRef(new TrackingLoss());
   const noPoseSince = useRef<number | null>(null);
@@ -895,7 +896,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             }
             if (text && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
               tipShownAt.current.set(text, now);
-              setTip({ text, at: now });
+              setTip({ text, at: now, technique: true });
             }
           }
           diagTrack(s.status, s.progress, s.reps.total);
@@ -1387,7 +1388,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
       ref={box}
       className={
         small
-          ? `absolute z-30 aspect-[3/4] w-[min(17vw,18vh)] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[14%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
+          ? `absolute z-[25] aspect-[3/4] w-[min(17vw,18vh)] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[14%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
           : "absolute inset-0 z-30 flex flex-col bg-brand-900"
       }
       style={small && drag ? { left: drag.x, top: drag.y } : undefined}

@@ -3,7 +3,7 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
-import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, ReacquisitionReadiness, optionalSnapshot, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, ReacquisitionReadiness, verificationFrame, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
 import { limitDisplayTrail } from "./display-trailing.ts";
 import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
@@ -444,12 +444,14 @@ export function useCamera(
         };
         const watch = experimental ? new CameraContinuity(performance.now(), document.visibilityState === "visible") : null;
         const inference = new InferenceWatch();
+        let clearWaiting: (() => void) | undefined;
         if (watch) {
           const track = media.getVideoTracks()[0];
           const onVisibility = () => {
             const now = performance.now(), visible = document.visibilityState === "visible";
             watch.visibility(now, visible);
             inference.visibility(now, visible);
+            if (!visible) clearWaiting?.();
           };
           // C2: the first drop restarts the camera by itself (same facing mode, model already loaded); frames stop
           // meanwhile, so the trackers see an ordinary tracking gap. A second drop within 30 s shows the error.
@@ -480,8 +482,8 @@ export function useCamera(
           };
           if (!track || track.readyState === "ended") { onEnded(); return; }
         }
-        const snapshot = (t: number) => verifier && canGrab && verifier.armed(t)
-          ? optionalSnapshot(() => new VideoFrame(video), () => diagEvent("secondary-snapshot-failed", null))
+        const snapshot = (t: number, held?: VideoFrame | null) => verifier && canGrab && verifier.armed(t)
+          ? verificationFrame(held, () => new VideoFrame(video), () => diagEvent("secondary-snapshot-failed", null))
           : null;
         /** Model on this thread -> deliver. False if tracking had to stop. */
         const process = (capture: number | null, captureSource: Source, frameMeta: FrameMeta | null): boolean => {
@@ -512,12 +514,13 @@ export function useCamera(
           slotRef.current = slot;
           let pending: { capture: number | null; source: Source; frameMeta: FrameMeta } | null = null;
           let pendingLegacy = false;
+          clearWaiting = () => { slot.clear(); pending = null; pendingLegacy = false; };
           const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null, held?: VideoFrame | null) => {
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
             // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
-            let image: VideoFrame | null = snapshot(stamp.t);
+            let image: VideoFrame | null = snapshot(stamp.t, held);
             const epoch = watch?.visibleEpoch();
             const release = () => { image?.close(); image = null; };
             const fallback = (err: unknown) => {
@@ -600,8 +603,8 @@ export function useCamera(
                 if (diagOn) diagEvent("stale", null);
                 let held: VideoFrame | null = null;
                 try { held = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(performance.now() * 1000) }) : null; } catch { held = null; }
-                if (held) { slot.offer({ frame: held, capture: source === "captureTime" ? capture : null, arrived: performance.now() }); pending = { capture, source, frameMeta }; }
-                else pendingLegacy = true;
+                if (held) { pendingLegacy = false; slot.offer({ frame: held, capture: source === "captureTime" ? capture : null, arrived: performance.now() }); pending = { capture, source, frameMeta }; }
+                else { slot.clear(); pending = null; pendingLegacy = true; }
               } else { slot.clear(); pending = null; pendingLegacy = false; send(w, capture, source, frameMeta); }
             } else if (!process(capture, source, frameMeta)) return;
             if (id !== run.current) return;

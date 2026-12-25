@@ -38,7 +38,7 @@ export class FreshSlot<F extends { close(): void }> {
     if (!e) return null;
     this.entry = null;
     const age = now - (e.capture !== null && e.capture <= now ? e.capture : e.arrived);
-    if (!(age <= this.freshMs)) { this.stats.tooOld++; e.frame.close(); return null; }
+    if (!(age >= 0 && age <= this.freshMs)) { this.stats.tooOld++; e.frame.close(); return null; }
     this.stats.sent++;
     return { entry: e, age };
   }

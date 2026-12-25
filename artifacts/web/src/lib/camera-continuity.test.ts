@@ -74,3 +74,15 @@ test("an unavailable optional snapshot does not abort or retry primary tracking"
   assert.equal(optionalSnapshot(() => next, () => faults++), next);
   assert.equal(faults, 1);
 });
+
+test("verification clones the held worker image even if the preview has advanced", async () => {
+  const { verificationFrame } = await import("./camera-continuity.ts");
+  let live = 0, failures = 0;
+  const current = () => { live++; return 2; };
+  const failed = () => { failures++; };
+  assert.equal(verificationFrame({clone: () => 1}, current, failed), 1);
+  assert.equal(verificationFrame({clone() { throw Error("closed"); }}, current, failed), null);
+  assert.equal(live, 0);
+  assert.equal(failures, 1);
+  assert.equal(verificationFrame(null, current, failed), 2);
+});
