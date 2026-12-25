@@ -258,7 +258,10 @@ export function useCamera(
         const research = experimental && researchTrackingRef.current;
         // Each experimental change follows its own switch (camera-switches.ts); defaults equal the previous bundle.
         const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
-        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold", strictRecovery: research, anchor: anchorRef.current }) : null;
+        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({
+          multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold",
+          collectDiagnostics: diagOn, anchor: anchorRef.current,
+        }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).

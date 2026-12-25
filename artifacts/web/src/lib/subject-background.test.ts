@@ -32,6 +32,72 @@ function runSeq(g: SubjectContinuity, seq: (t: number) => F[], from: number, to:
 const lockPatient = (g: SubjectContinuity, until = 3000) => runSeq(g, (t) => [person(t, 0.5, 0.5, 0.3, "patient")], 0, until);
 const firstAt = (o: { t: number; who: string | null }[], who: string) => o.find((x) => x.who === who)?.t ?? null;
 const cont = () => new SubjectContinuity({ multiple: "continuity" });
+
+test("a missing or distractor-only observation breaks the patient camera's one-second reacquisition", () => {
+  for (const poster of [false, true]) {
+    const g = cont();
+    const background = (t: number) => person(t, .09, .5, .15, "poster");
+    const here = (t: number) => person(t, .88, .5, .3, "patient");
+    lockPatient(g);
+    g.select([person(3000, .5, .5, .3, "patient"), background(3000)]);
+    for (const t of [3100, 3500]) assert.equal(g.select([here(t)]), null);
+    assert.equal(g.select(poster ? [background(3600)] : []), null);
+    for (const t of [4100, 4500, 5000]) assert.equal(g.select([here(t)]), null);
+    const returned = here(5100);
+    assert.equal(g.select([returned]), returned);
+    assert.ok(g.needsReadiness);
+  }
+});
+
+test("withheld candidates cannot walk the quick recovery lock onto a stranger", () => {
+  const g = cont(); lockPatient(g);
+  g.select([]); g.select([]);
+  for (const [t, x] of [[3100, .64], [3166, .78], [3232, .92]] as const) {
+    assert.equal(g.select([person(t, x, .5, .3, "other")]), null);
+  }
+  const back = runSeq(g, t => [person(t, .5, .5, .3, "patient")], 3300, 3600);
+  assert.equal(firstAt(back, "patient"), 3432);
+});
+
+test("a sudden scale break during a loss or centre jump keeps the original patient reference", () => {
+  // .86 puts the centre outside the continuity gate with both shoulders still visible.
+  for (const x of [.5, .73, .86]) {
+    const loss = x === .5;
+    const g = cont(); lockPatient(g);
+    if (loss) { g.select([]); g.select([]); }
+    const start = loss ? 3170 : 3010;
+    const other = (t: number) => person(t, x, .5, .36, "other");
+    for (let t = start; t < 5700; t += STEP) assert.equal(g.select([other(t)]), null);
+    for (const t of [5800, 5866]) assert.equal(g.select([person(t,.5,.5,.3,"patient")]), null);
+    const back = person(5932,.5,.5,.3,"patient");
+    assert.equal(g.select([back]), back);
+    assert.ok(g.needsReadiness);
+  }
+});
+
+test("turning off candidate diagnostics preserves selection and does not retain summaries", () => {
+  const g = new SubjectContinuity({ multiple: "continuity", collectDiagnostics: false });
+  const normal = cont();
+  for (let t = 0; t <= 3000; t += STEP) {
+    const frames = [person(t, .4, .5, .3, "patient")];
+    if (t > 1500) frames.push(person(t, .9, .5, .15, "poster"));
+    assert.equal(g.select(frames), normal.select(frames));
+    assert.deepEqual(g.lastCandidates, []);
+    assert.equal(normal.lastCandidates.length, frames.length);
+  }
+});
+
+test("a shoulder turn after a missing frame and a gradual approach are still continuous", () => {
+  const g = cont(); lockPatient(g);
+  g.select([]);
+  const turn = person(3100, .5, .5, .3, "patient");
+  for (const i of [11,12]) turn.image[i]!.x = .5 + (turn.image[i]!.x - .5) / 2;
+  assert.equal(g.select([turn]), turn);
+  for (let i = 1; i <= 8; i++) {
+    const f = person(3100 + i * STEP, .5, .5, .3 + i * .01, "patient");
+    assert.equal(g.select([f]), f);
+  }
+});
 const needs = (g: SubjectContinuity) => (g as unknown as { needsReadiness?: boolean }).needsReadiness === true;
 /** Longest run (ms) of frames containing the patient in which the patient was not delivered. */
 function longestWithheld(o: { t: number; who: string | null; present: boolean }[]) {

@@ -1,6 +1,6 @@
 import type { PoseFrame } from "@kynex/motion";
 
-type Anchor = { x: number; y: number; scale: number; aspect: number; t: number };
+type Anchor = { x: number; y: number; scale: number; aspect: number; t: number; span?: number };
 const TORSO = [[11,23],[12,24]] as const;
 const MAX_GAP_MS = 1000;
 
@@ -48,8 +48,10 @@ export interface SubjectOptions {
   multiple?: "withhold" | "continuity";
   /** 24 Dec 2026 brief-loss criteria: a same-lock recovery after a loss under BRIEF_GAP_MAX_MS needs no new readiness. */
   briefResume?: boolean;
-  /** Test opt-in: reacquisition must be consecutive, multi-person age uses last accepted frame. */
+  /** Compatibility with older research callers. Recovery now always requires consecutive evidence. */
   strictRecovery?: boolean;
+  /** Live callers without a diagnostic consumer can skip candidate summary allocations. */
+  collectDiagnostics?: boolean;
   /**
    * What the person is anchored on (23 Dec 2026, investigation, off by default; bench/results/2026-12-23-neck-head-framing):
    * - "torso" (default): a shoulder and the hip below it, as before.
@@ -67,7 +69,10 @@ export class SubjectContinuity {
   private recovery = 0;
   private interrupted = false;
   private readonly multiple: "withhold" | "continuity";
-  private readonly strictRecovery: boolean;
+  private readonly collectDiagnostics: boolean;
+  // A rejected observation can support the next recovery check but can never move the accepted lock.
+  private tentative: Anchor | null = null;
+  private projectionDoubt = false;
   private readonly anchorOn: "torso" | "head-shoulders";
   /** Diagnostics: why the last multi-person frame was decided as it was. */
   lastDecision: "single" | "kept-continuous" | "ambiguous" | "overlap" | "none-continuous" | "acquire-multiple" | null = null;
@@ -127,7 +132,7 @@ export class SubjectContinuity {
    * Anything doubtful is withheld WITHOUT changing the lock, and the next frame is two-person (needsVerification).
    */
   selectPrimaryOnly(frames: readonly PoseFrame[]): PoseFrame | null {
-    this.lastCandidates = frames.map((f) => this.summary(f));
+    if (this.collectDiagnostics) this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
     this.needsReadiness = false;
     this.briefResumed = false;
@@ -170,7 +175,7 @@ export class SubjectContinuity {
 
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
-    this.strictRecovery = opts.strictRecovery === true;
+    this.collectDiagnostics = opts.collectDiagnostics !== false;
     this.anchorOn = opts.anchor ?? "torso";
     this.briefResume = opts.briefResume === true;
   }
@@ -219,7 +224,6 @@ export class SubjectContinuity {
       if (sep < OVERLAP) { this.lastDecision = "overlap"; return null; }
     }
     this.lastDecision = "kept-continuous";
-    for (const o of scored.slice(1)) this.learnDistractor(o.a!);
     return best.f;
   }
 
@@ -230,7 +234,7 @@ export class SubjectContinuity {
     return out;
   }
   private selectTwo(frames: readonly PoseFrame[]): PoseFrame | null {
-    this.lastCandidates = frames.map((f) => this.summary(f));
+    if (this.collectDiagnostics) this.lastCandidates = frames.map((f) => this.summary(f));
     this.lastRatios = null;
     this.needsReadiness = false;
     this.briefResumed = false;
@@ -243,7 +247,7 @@ export class SubjectContinuity {
       return this.reject("inconsistent-batch");
     }
     // A delayed batch must never start an alternative lock in the past.
-    if (first && this.anchor && first.t <= this.anchor.t) {
+    if (first && this.anchor && first.t <= Math.max(this.anchor.t, this.tentative?.t ?? -Infinity, this.reacq?.anchor.t ?? -Infinity)) {
       this.reacq = null;
       return this.reject("stale-batch");
     }
@@ -252,6 +256,8 @@ export class SubjectContinuity {
     const r = this.selectContinuous(frames);
     if (r) {
       this.reacq = null;
+      // Never teach the lock about bystanders using a merely provisional selection.
+      for (const other of frames) if (other !== r) this.learnDistractor(this.describe(other)!);
       if (this.lastReason === "recovered" && ((gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) || this.sizeDoubt)) {
         // Brief resume: the same lock (continuity gate, three consecutive frames, plausible size) back within 1.5 s, with a
         // single candidate in view. Anything else (size doubt, longer loss) needs readiness as before.
@@ -265,8 +271,31 @@ export class SubjectContinuity {
     if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple" || this.lastReason === "lock-ambiguous")) {
       const re = this.tryReacquire(frames);
       if (re) { this.needsReadiness = true; this.accepted(re); return re; }
-    } else if (this.strictRecovery || this.lastReason !== "missing") this.reacq = null;
+    } else this.reacq = null;
     return null;
+  }
+
+  /**
+   * Two-person inference can return only the occluder. A replacement at the same depth in the
+   * model's world coordinates can still have a very different projected scale. Require a sudden
+   * break in both image dimensions plus independent evidence of interruption or displacement.
+   * Compare to the accepted lock, never to a rolling sequence of rejected candidates.
+   */
+  private projectionConflict(prev: Anchor, next: Anchor): boolean {
+    if (!this.projectionDoubt) {
+      if (this.profile.length < PROFILE_MIN_SAMPLES || next.t - prev.t > SHORT_GAP_MS) return false;
+      if (!this.interrupted && !this.softMiss &&
+          Math.hypot(next.x - prev.x, next.y - prev.y) < OVERLAP * Math.max(prev.scale, next.scale)) return false;
+    }
+    if (!prev.span || !next.span) return this.projectionDoubt;
+    const torso = next.scale / prev.scale - 1, shoulders = next.span / prev.span - 1;
+    if (this.projectionDoubt) {
+      // A turn or a single uncertain measurement cannot release the guard.
+      return Math.abs(torso) >= SHAPE_TORSO_CHANGE || Math.abs(shoulders) >= SHAPE_TORSO_CHANGE;
+    }
+    if (torso * shoulders <= 0 || Math.min(Math.abs(torso), Math.abs(shoulders)) < SHAPE_TORSO_CHANGE) return false;
+    this.projectionDoubt = this.sizeDoubt = true;
+    return true;
   }
 
   private selectContinuous(frames: readonly PoseFrame[]): PoseFrame | null {
@@ -287,11 +316,13 @@ export class SubjectContinuity {
     const prev = this.anchor;
     if (!prev) { this.anchor = next; this.lastReason = "acquired"; return frame; }
     if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
+    if (this.projectionConflict(prev, next)) return this.reject("projection-discontinuity");
     if (this.continuity(prev, next) === null) return this.reject("outside-gate");
-    if (next.t-prev.t >= MAX_GAP_MS) {
+    if (next.t - (this.tentative ?? prev).t >= MAX_GAP_MS) {
       // A new gap invalidates observations accumulated before it.
       this.interrupted = true;
       this.recovery = 0;
+      this.tentative = null;
       this.recDims = [];
       this.softMiss = false;
     }
@@ -307,8 +338,12 @@ export class SubjectContinuity {
     }
     if (this.interrupted) {
       // Require three successive accepted observations before resuming measurement.
+      if (this.tentative && this.continuity(this.tentative, next) === null) {
+        this.recovery = 0;
+        this.recDims = [];
+      }
       this.recovery++;
-      this.anchor = next;
+      this.tentative = next;
       const d = this.dims(frame); if (d) this.recDims.push(d);
       if (this.recovery < 3) { this.lastReason = "recovering"; return null; }
       // Check the recent observations even after brief interruptions. A
@@ -318,6 +353,7 @@ export class SubjectContinuity {
         this.recovery = 2; this.recDims = this.recDims.slice(-2); this.lastReason = "size-mismatch"; return null;
       }
       this.interrupted = false;
+      this.anchor = next;
       this.recovery = 0;
       this.recDims = [];
       this.lastReason = "recovered";
@@ -346,6 +382,7 @@ export class SubjectContinuity {
     this.softMiss = false;
     this.streak = 0;
     this.interrupted = this.anchor !== null;
+    this.tentative = null;
     this.recovery = 0;
     this.recDims = [];
     this.lastReason = reason;
@@ -363,8 +400,11 @@ export class SubjectContinuity {
     const ignoreLock = this.lockAmbiguous();
     const matched = this.matchDistractors(desc.map((d) => d.a!), ignoreLock);
     const rest = desc.filter((_, i) => !matched[i]);
-    if (rest.length !== 1) { if (this.strictRecovery || rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
+    if (rest.length !== 1) { this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
     const { f } = rest[0]!; const a = rest[0]!.a!;
+    if (this.projectionDoubt && this.anchor && this.projectionConflict(this.anchor, a)) {
+      this.reacq = null; this.lastReason = "projection-discontinuity"; return null;
+    }
     // Never decide around an overlapping person (the existing OVERLAP protection): a swap could have happened.
     if (desc.some((o) => o.a !== a && Math.hypot(o.a!.x - a.x, o.a!.y - a.y) / Math.max(o.a!.scale, a.scale) < OVERLAP)) {
       this.reacq = null; this.lastReason = "reacq-overlap"; return null;
@@ -395,6 +435,8 @@ export class SubjectContinuity {
   }
 
   private accepted(f: PoseFrame): void {
+    this.tentative = null;
+    this.projectionDoubt = false;
     this.lastAcceptedT = f.t;
     // A fresh lock (acquired, recovered, re-acquired) starts a new streak: it is not yet strong continuity.
     this.streak = this.lastReason === "acquired" || this.lastReason === "recovered" || this.lastReason === "reacquired" ? 1 : this.streak + 1;
@@ -511,8 +553,11 @@ export class SubjectContinuity {
     if (!Number.isFinite(f.t) || !Number.isFinite(f.aspect) || f.aspect <= 0 ||
         f.image.length !== 33 || f.world.length !== 33) return null;
     // Nonfinite geometry must not enter smoothing, metric or drawing state.
-    if (![...f.image,...f.world].every(p => p && Number.isFinite(p.x) &&
-        Number.isFinite(p.y) && Number.isFinite(p.z))) return null;
+    for (let i = 0; i < 33; i++) {
+      const p = f.image[i], w = f.world[i];
+      if (!p || !w || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z) ||
+          !Number.isFinite(w.x) || !Number.isFinite(w.y) || !Number.isFinite(w.z)) return null;
+    }
     const visible = (i: number) => {
       const p = f.image[i] as (typeof f.image[number] & { presence?: number }) | undefined;
       return p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 &&
@@ -538,7 +583,9 @@ export class SubjectContinuity {
     const sx=mean("sx"), sy=mean("sy"), hx=mean("hx"), hy=mean("hy");
     const scale=Math.hypot(sx-hx,sy-hy);
     if (!Number.isFinite(scale) || scale < .025) return null;
-    return {x:(sx+hx)/2,y:(sy+hy)/2,scale,aspect:f.aspect,t:f.t};
+    const span = pairs.length === 2 ? Math.hypot(pairs[0]!.sx - pairs[1]!.sx, pairs[0]!.sy - pairs[1]!.sy) : 0;
+    return {x:(sx+hx)/2,y:(sy+hy)/2,scale,aspect:f.aspect,t:f.t,
+      ...(span >= SHAPE_SHOULDER_CHANGE * scale ? {span} : {})};
   }
 }
 

@@ -60,3 +60,42 @@ coordinates showed selection moved from 0.40 to the newcomer's 0.72.
 Attempt 2, frozen before changing that path, applies the same check before
 routing to the full new-lock path. Require no delivery on that abrupt
 replacement, retain RQ1–5 deliberate repositioning and the same other gates.
+
+## Decision after freezing attempt 2
+
+Compare ed8f3f9 and the guarded selector on the same cached two-pose outputs.
+These are deterministic composite replays of demo videos with MediaPipe Full
+on a cloud CPU, not multi-person patient recordings. Rounding is to whole
+percent. Entries show incorrect selections before → after, followed by
+patient availability on scorable frames (unchanged). All eight scenarios
+ran on both pairs, 180 frames each. No parameter changes after opening
+the reserve.
+
+| Scenario | Development | Reserved |
+| --- | --- | --- |
+| Alone | 0 → 0, 100% | 0 → 0, 100% |
+| Background | 0 → 0, 100% | 0 → 0, 100% |
+| Crossing | 0 → 0, 99% | 12 → 12, 52% |
+| Disappear and return | 0 → 0, 99% | 0 → 0, 99% |
+| Larger entrant | 0 → 0, 100% | 0 → 0, 98% |
+| Overlap | 0 → 0, 100% | 27 → 27, 81% |
+| Reflection | 83 → 83, 46% | 0 → 0, 99% |
+| Substitution | 116 → 0, 100% | 116 → 116, 100% |
+
+Availability in substitution describes only the visible segment before the
+patient disappears. The counts of *selected* frames of unknown identity
+in development were 105 → 0 (larger), 120 → 0 (overlap), 3 → 3 (crossing).
+The reserve had 10 → 10 in crossing. All other unknown counts were zero.
+Only explicit absences prove that the selected pose cannot be the patient.
+The other errors use proximity to an estimated source centre, not manual
+labels or proof of anatomical identity.
+
+Full reps remained 0 in development and 6 in reserve in both versions.
+No completed full-rep interval touched a flagged selection and no fault
+was emitted on one. Those small totals cannot establish safety. The
+substitute still reached the reserved replay's downstream tracker. The
+guard helps when scale breaks abruptly and measurably. It cannot identify
+a person across ambiguous geometry or a mirror. It can also keep withholding
+a patient who changes distance abruptly until the original scale returns.
+The clinical release gate **fails**. Keep the PR in draft. Do not change
+the rejection thresholds or use this reserve to tune another attempt.
