@@ -197,3 +197,26 @@ not a regression: checked with the guard and tracker from four earlier commits.
   2. **A mirror beside the patient** pauses counting (T2).
 - **The owner is asked whether a pause while another person is within 1.5 torso lengths counts as a correct safety
   refusal**, as in the protocol benchmark, rather than an error. The criteria are not changed without that answer.
+
+## 9. Owner decision and IL attempt 2 (frozen 25 Dec 2026, before building)
+
+**The question put to the owner:** should a pause while someone is close beside the patient count as a correct safety
+refusal? **Owner's answer (25 Dec 2026): "Yes, count as correct".**
+
+**Amendment to IL-3 (owner-approved; only this changes):**
+- On a labelled clip that the protocol benchmark lists as having a second person (`dr-squat-2`, `dr-squat-3`), a
+  lower count is a **correct safety refusal** when the lost reps fall in frames held by T1 or T2 (someone within
+  1.5 torso lengths, or two people becoming one). This is shown by the evaluator's hold log.
+- Those clips are then scored as handled, like the protocol benchmark's refusals. They are left out of the 97 %
+  same-count denominator.
+- **Everything else in IL-3 stands:**
+  - every single-person clip must count as today;
+  - a mirror is not "someone close beside": composite reflection must keep its reps and availability ≥ current − 2.
+
+**Attempt 2 design (the last allowed attempt):**
+- **T4 build drift is removed as a trigger.**
+- **Release:** 1.5 s of exactly one person whose 0.5 s median build passes the existing gross check against the
+  patient's alone profile (0.75–1.33×, the re-acquisition range), then readiness.
+- **T1, T2, T3, the hold behaviour and every constant other than these two are unchanged.**
+- **Same criteria IL-1 to IL-6** (IL-3 as amended), same clips. If attempt 2 fails, IL closes, and the next step needs
+  the owner's approval.
