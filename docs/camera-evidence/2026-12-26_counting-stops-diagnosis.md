@@ -113,3 +113,34 @@ None of it is repeated here.
 | CR-7 | unit test for the stuck case, and `pnpm check` |
 
 **At most two attempts.** If both fail, calf raises keep today's rule and this file says why.
+
+### CR attempt 1 result (26 Dec 2026): FAILS CR-1 and CR-3. Reverted
+
+| | Result |
+|---|---|
+| CR-1 phone calf file | **FAIL:** stuck cycles 3 → 2 (longest 27 s); uncertain refusals 6 → 16 |
+| CR-2 own-ex-2 | 5 → 5, pass |
+| CR-3 own-ex-3 (wrong form) | **FAIL:** 2 → 3 full |
+| CR-4, CR-5 | calf raises (11) 0 → 0; negatives all 0: pass |
+| CR-6 | every other clip identical; labelled benchmark 28 / 36, error 24: pass |
+
+**What the raw points show (development file, 15–30 s):** during what the tracker reads as 4–21 cm "raises", the
+**toe point rises by the same amount as the ankle**, and so do the knee and the hip; the torso length jumps (0.21–0.28).
+- **The whole skeleton is jumping up and down in the picture.** In a heel raise the toes stay on the floor.
+- This file was recorded in two-person mode, whose crop jitter is the skeleton-jitter root cause.
+- **The calf-raise reading (the ankle's height in the picture) reads whole-body jumps as heel raises.** Rest-level
+  rules cannot fix a reading that is wrong. The stage is the measurement, fed by the pose model's jumps.
+
+## CR attempt 2 (frozen 26 Dec 2026, before building; the last allowed attempt)
+
+- **Change (calf raise only):** measure the heel raise as the rise of the ankle **above the toe of the same foot**
+  (toe y − ankle y in the picture, against its standing value, converted to cm as today), instead of the ankle's
+  absolute height.
+  - In a heel raise the foot pivots about the toes, so this distance grows.
+  - A whole-body jump, sway or camera movement moves both points together and cancels out.
+- **Unchanged:** every other part of the calf-raise rule (rest floor, target 3.5 cm, hold, corroboration by the knee,
+  10 cm limit, knee-bent fault) and every other exercise.
+- **No tuned value:** `restAdapt` is not used.
+- **Same criteria CR-1 to CR-7, same data, same baseline.**
+- **If attempt 2 fails,** calf raises keep today's rule. One-person mode (now the default) should still reduce the
+  whole-body jumps at their source. That stays unmeasured on the phone until new diagnostics exist.
