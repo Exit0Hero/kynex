@@ -26,7 +26,9 @@ owner-confirmed annotation, and each episode is judged on one frame.
 | Inconclusive: two real people exercising together (dr-squat-3) | 3 | 16 |
 | **Total** | **88** | **1 260**: 1 125 regression (89 %), 119 improvement, 16 inconclusive |
 
-Most of the false rejections are shoulder exercises, where raising the arms trips the size-break rule.
+Most of the false rejections are in shoulder clips. **Correction (same day,
+2026-12-25_pose-aware-identity-criteria.md):** the cause is edit cuts in those stock videos (a wide shot jumps to a
+close-up of the same person) and torso points that are not reliably visible. Raising the arms is not the cause.
 
 ## 2. Measures
 

@@ -55,3 +55,35 @@ used. It starts from the patient behaviour (HR off) and adds one check:
   different person is newly made to re-confirm readiness.
 
 At most two attempts. If both fail, PI stays off and this file records why.
+
+## Attempt 1 result (25 Dec 2026): FAILS PI-4. Candidate closed.
+
+| Criterion | Baseline (PI off) | PI on | Result |
+|---|---|---|---|
+| PI-1 built videos, wrong/unknown frames (3 520) | 637 | 632 (no scenario worse) | pass |
+| PI-1 reps by a non-patient | 0 | 0 | pass |
+| PI-2 real clips, accepted share | 77.2 % | 77.1 % | pass |
+| PI-3 recovery p95 | 2 333 ms | 2 333 ms | pass |
+| **PI-4** labelled reps exact / error | 29 / 23 | **28 / 28** | **fail** |
+| PI-6 off identical (70 106 frames) | – | 0 differences | pass |
+| PI-7 identity gain | – | 5 frames (larger 39→37, overlap 108→106, substitution 105→104) | marginal |
+
+PI-5 was not run because the attempt had already failed. PI changes 52 real-clip frames (23 episodes) against HR's 1 260.
+
+Failure detail:
+- **dr-squat-3** (two people squatting together, hand count 6): baseline 6, PI 1. PI rightly rejects the jumps to the
+  other person, but the re-acquisition and readiness that follow lose the reps.
+- **dr-shoulder-abduction-3** (unlabelled): 3 reps become 0. After the edit cut the same-build path asks for readiness
+  again, which a stock video never gives.
+
+**Why there is no attempt 2:**
+- Both failures are in the held-out and test splits. An attempt designed after seeing them would be tuning on held-out
+  data.
+- The gain is 5 frames of 637.
+- The world-landmark build is too weakly person-specific (torso within about 3 % between two people) to carry identity.
+
+PI stays off. Its code is kept as an option in `subject-continuity.ts`, not wired to any camera switch.
+
+**What would make identity progress possible:** real multi-person recordings with an annotated patient, using the
+truth-set kit (TRUTH-SET-KIT-2026-12-24.md). The demo clips contain edit cuts, which a patient's static phone never
+produces, and the built composites contain no real second person.

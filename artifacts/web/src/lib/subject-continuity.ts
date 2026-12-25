@@ -1,6 +1,8 @@
 import type { PoseFrame } from "@kynex/motion";
 
-type Anchor = { x: number; y: number; scale: number; aspect: number; t: number; span?: number };
+type Anchor = { x: number; y: number; scale: number; aspect: number; t: number; span?: number;
+  /** poseAwareIdentity: all four torso points clearly in view, and the model's world (metre) torso length and shoulder width. */
+  reliable?: boolean; worldTorso?: number; worldShoulders?: number };
 const TORSO = [[11,23],[12,24]] as const;
 const MAX_GAP_MS = 1000;
 
@@ -23,6 +25,8 @@ export const PROFILE_MAX = 1.33;
 /** Adaptive attempt 2 (frozen 24 Dec): a one-person frame's picture torso length may change by < 15 % and its picture
  * shoulder width by < 0.25 torso lengths since the last delivered frame. */
 const SHAPE_TORSO_CHANGE = 0.15, SHAPE_SHOULDER_CHANGE = 0.25;
+/** PI (frozen 25 Dec 2026): same build = world torso within 8 %, world shoulder width within 12 %; reliable = visibility 0.8, 2 % margin. */
+const WORLD_TORSO_SAME = 0.08, WORLD_SHOULDERS_SAME = 0.12, RELIABLE_VIS = 0.8, RELIABLE_MARGIN = 0.02;
 const PROFILE_N = 90; // accepted frames kept for the patient's size profile
 const PROFILE_MIN_SAMPLES = 15;
 const MAX_DISTRACTORS = 6;
@@ -57,6 +61,12 @@ export interface SubjectOptions {
    * for patients: off reproduces the previous behaviour exactly.
    */
   hardenedRecovery?: boolean;
+  /**
+   * 25 Dec 2026 candidate PI (docs/camera-evidence/2026-12-25_pose-aware-identity-criteria.md), switch poseAwareIdentity,
+   * off for every account: a sudden size break judged only on clearly visible torso points; a break with the same world
+   * build (camera moved or zoomed) is accepted but must show readiness again, a different build is re-acquired. No latch.
+   */
+  poseAwareIdentity?: boolean;
   /** Live callers without a diagnostic consumer can skip candidate summary allocations. */
   collectDiagnostics?: boolean;
   /**
@@ -79,6 +89,9 @@ export class SubjectContinuity {
   private readonly collectDiagnostics: boolean;
   private readonly strictRecovery: boolean;
   private readonly hardened: boolean;
+  private readonly poseAware: boolean;
+  /** PI: the next accepted frame must show readiness again (same build after a size break). */
+  private shapeReady = false;
   // A rejected observation can support the next recovery check but can never move the accepted lock.
   private tentative: Anchor | null = null;
   private projectionDoubt = false;
@@ -186,6 +199,7 @@ export class SubjectContinuity {
     this.multiple = opts.multiple ?? "withhold";
     this.collectDiagnostics = opts.collectDiagnostics !== false;
     this.hardened = opts.hardenedRecovery === true;
+    this.poseAware = opts.poseAwareIdentity === true;
     this.strictRecovery = this.hardened || opts.strictRecovery === true;
     this.anchorOn = opts.anchor ?? "torso";
     this.briefResume = opts.briefResume === true;
@@ -276,6 +290,7 @@ export class SubjectContinuity {
         const brief = this.briefResume && !this.sizeDoubt && frames.length === 1 && gapBefore !== null && r.t - gapBefore < BRIEF_GAP_MAX_MS;
         if (brief) this.briefResumed = true; else this.needsReadiness = true;
       }
+      if (this.shapeReady) { this.needsReadiness = true; this.shapeReady = false; }
       if (this.lastReason === "recovered" || this.lastReason === "resumed-after-miss") this.sizeDoubt = false;
       this.accepted(r); return r;
     }
@@ -293,6 +308,23 @@ export class SubjectContinuity {
    * break in both image dimensions plus independent evidence of interruption or displacement.
    * Compare to the accepted lock, never to a rolling sequence of rejected candidates.
    */
+  /** PI diagnostics: the outcome of the last size break. */
+  lastShapeCheck: "same-build" | "different-build" | null = null;
+  /** PI: HR's size-break test, on clearly visible torso points only. */
+  private shapeBreak(prev: Anchor, next: Anchor): boolean {
+    if (!prev.reliable || !next.reliable || !prev.span || !next.span || next.t - prev.t > SHORT_GAP_MS) return false;
+    if (!this.interrupted && !this.softMiss &&
+        Math.hypot(next.x - prev.x, next.y - prev.y) < OVERLAP * Math.max(prev.scale, next.scale)) return false;
+    const torso = next.scale / prev.scale - 1, shoulders = next.span / prev.span - 1;
+    return torso * shoulders > 0 && Math.min(Math.abs(torso), Math.abs(shoulders)) >= SHAPE_TORSO_CHANGE;
+  }
+  /** PI: the model's metre-scale build is zoom-invariant (1-2.5 % across edit cuts) but only weakly person-specific. */
+  private sameBuild(prev: Anchor, next: Anchor): boolean {
+    if (!prev.worldTorso || !next.worldTorso || !prev.worldShoulders || !next.worldShoulders) return false;
+    return Math.abs(next.worldTorso / prev.worldTorso - 1) <= WORLD_TORSO_SAME &&
+      Math.abs(next.worldShoulders / prev.worldShoulders - 1) <= WORLD_SHOULDERS_SAME;
+  }
+
   private projectionConflict(prev: Anchor, next: Anchor): boolean {
     if (!this.projectionDoubt) {
       if (this.profile.length < PROFILE_MIN_SAMPLES || next.t - prev.t > SHORT_GAP_MS) return false;
@@ -329,6 +361,10 @@ export class SubjectContinuity {
     if (!prev) { this.anchor = next; this.lastReason = "acquired"; return frame; }
     if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
     if (this.hardened && this.projectionConflict(prev, next)) return this.reject("projection-discontinuity");
+    if (this.poseAware && this.shapeBreak(prev, next)) {
+      if (this.sameBuild(prev, next)) { this.shapeReady = true; this.lastShapeCheck = "same-build"; }
+      else { this.lastShapeCheck = "different-build"; return this.reject("shape-discontinuity"); }
+    }
     if (this.continuity(prev, next) === null) return this.reject("outside-gate");
     if (next.t - (this.tentative ?? prev).t >= MAX_GAP_MS) {
       // A new gap invalidates observations accumulated before it.
@@ -596,8 +632,15 @@ export class SubjectContinuity {
     const scale=Math.hypot(sx-hx,sy-hy);
     if (!Number.isFinite(scale) || scale < .025) return null;
     const span = pairs.length === 2 ? Math.hypot(pairs[0]!.sx - pairs[1]!.sx, pairs[0]!.sy - pairs[1]!.sy) : 0;
-    return {x:(sx+hx)/2,y:(sy+hy)/2,scale,aspect:f.aspect,t:f.t,
+    const base = {x:(sx+hx)/2,y:(sy+hy)/2,scale,aspect:f.aspect,t:f.t,
       ...(span >= SHAPE_SHOULDER_CHANGE * scale ? {span} : {})};
+    if (!this.poseAware) return base;
+    const clear = (i: number) => { const p = f.image[i]!; return p.x >= RELIABLE_MARGIN && p.x <= 1 - RELIABLE_MARGIN &&
+      p.y >= RELIABLE_MARGIN && p.y <= 1 - RELIABLE_MARGIN && (p.visibility ?? 0) >= RELIABLE_VIS; };
+    const w = f.world, mid = (a: number, b: number) => ({ x: (w[a]!.x + w[b]!.x) / 2, y: (w[a]!.y + w[b]!.y) / 2, z: (w[a]!.z + w[b]!.z) / 2 });
+    const ws = mid(11, 12), wh = mid(23, 24);
+    return { ...base, reliable: [11, 12, 23, 24].every(clear),
+      worldTorso: Math.hypot(ws.x - wh.x, ws.y - wh.y, ws.z - wh.z), worldShoulders: Math.hypot(w[11]!.x - w[12]!.x, w[11]!.y - w[12]!.y, w[11]!.z - w[12]!.z) };
   }
 }
 
