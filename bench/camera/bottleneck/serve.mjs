@@ -2,7 +2,7 @@
 // page, the MediaPipe runtime module, its wasm and the pose model; nothing is uploaded or logged, except that
 // heavy-phone.html POSTs its timing summary (no images, no landmarks) to RESULT_DIR on this machine when that is set.
 // node serve.mjs <repoRoot> <certDir>   ->  https://<lan-ip>:3444/bench.html
-import https from "node:https"; import { readFileSync, existsSync, writeFileSync } from "node:fs"; import { join, normalize, extname } from "node:path";
+import https from "node:https"; import { stripTypeScriptTypes } from "node:module"; import { readFileSync, existsSync, writeFileSync } from "node:fs"; import { join, normalize, extname } from "node:path";
 const [root, certDir] = process.argv.slice(2);
 const pub = join(root, "artifacts/web/public");
 const tv = join(root, "node_modules/.pnpm/@mediapipe+tasks-vision@1.2.3/node_modules/@mediapipe/tasks-vision");
@@ -19,6 +19,10 @@ const map = (u) => {
   { const d = /^\/detector\/(det-core|det-worker)\.js$/.exec(u); if (d) return join(root, `bench/camera/detector/${d[1]}.js`); }
   { const o = /^\/ort\/(ort[\w.-]*\.(mjs|wasm))$/.exec(u); if (o && process.env.ORT_DIST) return join(process.env.ORT_DIST, o[1]); }
   { const m = /^\/detmodels\/((picodet_(xs|s)_320_coco_lcnet|nanodet-plus-m_320)\.onnx)$/.exec(u); if (m && process.env.DET_DIR) return join(process.env.DET_DIR, m[1]); }
+  // Consolidated phone session (25 Dec 2026): page, detector worker, and three app modules served type-stripped from source.
+  if (u === "/phone-session.html") return join(root, "bench/camera/bottleneck/phone-session.html");
+  if (u === "/phone-det-worker.js") return join(root, "bench/camera/bottleneck/phone-det-worker.js");
+  { const a = /^\/applib\/(subject-continuity|hybrid-gate|person-detector-core)\.js$/.exec(u); if (a) return { ts: join(root, `artifacts/web/src/lib/${a[1]}.ts`) }; }
   if (u === "/lite-phone.html") return join(root, "bench/camera/bottleneck/lite-phone.html");
   if (u === "/models/pose_landmarker_lite.task") return process.env.LITE_MODEL ?? null;
   if (u === "/vision_bundle.mjs") return join(tv, "vision_bundle.mjs");
@@ -39,10 +43,15 @@ https.createServer({ key: readFileSync(join(certDir, "key.pem")), cert: readFile
   }
   if (req.method === "POST" && req.url === "/result" && process.env.RESULT_DIR) { // timings only (heavy-phone.html), capped at 4 MB
     let body = ""; req.on("data", (d) => { body += d; if (body.length > 4e6) req.destroy(); });
-    req.on("end", () => { try { JSON.parse(body); const f = join(process.env.RESULT_DIR, `${(req.headers.referer ?? '').includes('lite-phone') ? 'lite' : 'heavy'}-phone-${Date.now()}.json`); writeFileSync(f, body); console.log("saved", f); res.writeHead(200); } catch { res.writeHead(400); } res.end(); });
+    req.on("end", () => { try { JSON.parse(body); const f = join(process.env.RESULT_DIR, `${(req.headers.referer ?? '').includes('phone-session') ? 'session' : (req.headers.referer ?? '').includes('lite-phone') ? 'lite' : 'heavy'}-phone-${Date.now()}.json`); writeFileSync(f, body); console.log("saved", f); res.writeHead(200); } catch { res.writeHead(400); } res.end(); });
     return;
   }
-  const p = map(new URL(req.url, "https://x").pathname);
+  let p = map(new URL(req.url, "https://x").pathname);
+  if (p && typeof p === "object") { // app TypeScript module: strip types, point its imports at the served .js names
+    if (!existsSync(p.ts)) { res.writeHead(404); res.end(); return; }
+    const js = stripTypeScriptTypes(readFileSync(p.ts, "utf8")).replace(/from "\.\/([\w-]+)\.ts"/g, 'from "/applib/$1.js"');
+    res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store", ...(process.env.ISOLATE === "1" ? { "cross-origin-resource-policy": "same-origin" } : {}) }); res.end(js); return;
+  }
   if (process.env.LOG_REQUESTS) console.log(new Date().toISOString().slice(11, 19), req.socket.remoteAddress, req.method, req.url, p && existsSync(p) ? 200 : 404);
   if (!p || !existsSync(p)) { res.writeHead(404); res.end(); return; }
   const buf = readFileSync(p), type = types[extname(p)] ?? "application/octet-stream";
