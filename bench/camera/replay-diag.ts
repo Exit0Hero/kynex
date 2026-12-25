@@ -38,6 +38,7 @@ const smoother = new PoseSmoother();
 const readiness = new ReacquisitionReadiness(false);
 const reps: string[] = [];
 let briefResumes = 0;
+let lastTrace = -1;
 for (const fr of run.frames) {
   const cand = fr.pf ? [unpackDiagFrame(fr.pf)] : [];
   const sel = subject.select(cand);
@@ -49,7 +50,14 @@ for (const fr of run.frames) {
   const smoothed = smoother.apply(checked);
   const f = readiness.deliver(smoothed) as PoseFrame & { briefGap?: boolean };
   if ((subject as unknown as { briefResumed?: boolean }).briefResumed) f.briefGap = true;
-  for (const e of tracker.update(f)) {
+  const evs = tracker.update(f);
+  // TRACE=1 (26 Dec 2026, counting-stops investigation): tracker status twice a second and every event, to stderr.
+  if (process.env.TRACE) {
+    const tt = (fr.start - t0) / 1000;
+    if (Math.floor(tt * 2) !== lastTrace) { lastTrace = Math.floor(tt * 2); const sn = tracker.snapshot(); console.error(`${tt.toFixed(1)}s ${sn.status} phase=${sn.phase} prog=${sn.progress.toFixed(2)} values=${JSON.stringify(Object.fromEntries(Object.entries(sn.values).map(([k, v]) => [k, v == null ? v : Math.round(v as number)])))} notCounting=${JSON.stringify(sn.notCounting)} rej=${JSON.stringify(sn.lastRejection)} reps=${sn.reps.full}/${sn.reps.total}`); }
+    for (const e of evs) console.error(`${tt.toFixed(1)}s EVENT ${JSON.stringify(e).slice(0, 200)}`);
+  }
+  for (const e of evs) {
     if (e.type === "rep") reps.push(`${((e.rep.startMs - t0) / 1000).toFixed(1)}${e.rep.side ? e.rep.side[0] : ""}${e.rep.full ? "" : "p"}`);
   }
 }
