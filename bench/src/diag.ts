@@ -14,7 +14,8 @@ export interface DiagRunJson {
   switches?: Record<string, boolean> | null;
   ua: string;
   videoSize: [number, number] | null;
-  frames: { start: number; drawn: number; inferMs: number; capture: number | null; captureSource: string | null; pose: boolean; pf?: number[] | null }[];
+  videoFrames?: [number, number | null, number][];
+  frames: { overlayPainted?: boolean; onFrameMs?: number; start: number; drawn: number; inferMs: number; capture: number | null; captureSource: string | null; pose: boolean; pf?: number[] | null }[];
   events: { t: number; kind: string; value: unknown }[];
   longTasks?: [number, number][];
 }
@@ -73,4 +74,46 @@ export function summariseDiag(run: DiagRunJson): DiagSummary {
 /** Model frames in order (null = no pose), for runPipeline(..., { placement: true }). Needs MR5 `pf` frames. */
 export function diagFrames(run: DiagRunJson): (PoseFrame | null)[] {
   return run.frames.map((f) => (f.pf ? unpackDiagFrame(f.pf) : null));
+}
+
+/**
+ * Camera presentation, model work, accepted patients and canvas updates have different rates.
+ * A received frame or a withheld overlay is never evidence of a visible capture-to-canvas latency.
+ * The screen compositor, exposure and readout are outside this measurement.
+ */
+export function phoneTiming(run: DiagRunJson) {
+  const fr = run.frames;
+  const first = fr.at(0)?.start, last = fr.at(-1)?.drawn;
+  if (first == null || last == null || !Number.isFinite(last - first) || last <= first || fr.length < 2) return null;
+  const seconds = (last - first) / 1000;
+  const measured = fr.filter(f => Number.isFinite(f.inferMs) && f.inferMs > 0);
+  const painted = measured.filter(f => f.overlayPainted === true);
+  const paintKnown = measured.length > 0 && measured.every(f => typeof f.overlayPainted === "boolean");
+  const video = (run.videoFrames ?? []).filter(v => v[0] >= first && v[0] <= last);
+  const frameSpan = video.length > 1 ? video.at(-1)![2] - video[0]![2] : 0;
+  const videoSpan = video.length > 1 ? video.at(-1)![0] - video[0]![0] : 0;
+  const stats = (values: number[]) => {
+    const xs = values.filter(x => Number.isFinite(x) && x >= 0);
+    return xs.length ? { n: xs.length, median: median(xs), p95: p95(xs) } : null;
+  };
+  const delays = (frames: typeof fr) => stats(frames.flatMap(f =>
+    f.captureSource === "captureTime" && f.capture !== null && f.capture >= 0 &&
+    f.capture <= f.start && f.start <= f.drawn ? [f.drawn - f.capture] : []));
+  return {
+    seconds,
+    videoPresentedFps: frameSpan > 0 && videoSpan > 0 ? 1000 * frameSpan / videoSpan : null,
+    modelCompletionsFps: measured.length / seconds,
+    acceptedPoseFps: measured.filter(f => f.pose).length / seconds,
+    skeletonPaintFps: paintKnown ? painted.length / seconds : null,
+    completions: measured.length,
+    paintings: paintKnown ? painted.length : null,
+    captureToCallbackEndMs: delays(measured),
+    paintedCaptureToCallbackEndMs: paintKnown ? delays(painted) : null,
+    inferenceMs: stats(measured.map(f => f.inferMs)),
+    onFrameMs: stats(measured.map(f => f.onFrameMs ?? NaN)),
+    backendChanges: run.events.filter(e => e.kind === "delegate").map(e => e.value),
+    failedWorkers: run.events.filter(e => e.kind === "worker-failed").length,
+    asyncQuality: run.switches?.asyncQuality ?? null,
+    legIdentity: run.switches?.displayLegIdentity ?? null,
+  };
 }

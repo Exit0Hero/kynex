@@ -118,11 +118,12 @@ function devFault(): { fault?: string } {
 
 export type CameraStatus = "idle" | "loading" | "running" | "error";
 
-/** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 /** Phase 7: per-frame timing handed to onFrame (optional 4th argument; existing callers ignore it). */
 export interface FrameTiming {
   /** Display stabiliser only: the drawn label of an engine joint (a left/right exchange in the drawing), for red joints. */
   drawnJoint?: (joint: number) => number;
+  /** Set by the live consumer only after an observed skeleton segment or marker was painted. */
+  overlayPainted?: boolean;
   presented?: number | null;
   /** Inference start (performance clock). */
   t0: number;
@@ -430,7 +431,7 @@ export function useCamera(
           onFrameRef.current(readiness.deliver(smoothed), display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
-              full: raw, start: t0, inferMs, capture, captureSource, stamp, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+              full: raw, start: t0, inferMs, capture, captureSource, stamp, overlayPainted: timing.overlayPainted, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
               smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
             });
           }
@@ -439,7 +440,8 @@ export function useCamera(
           if (id !== run.current) return;
           stop();
           setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
-          setErrorCode(e instanceof CameraFailure ? e.code : null);
+          const code = cameraErrorCode(e);
+          setErrorCode(code === "other" ? null : code);
           setStatus("error");
         };
         const watch = experimental ? new CameraContinuity(performance.now(), document.visibilityState === "visible") : null;
@@ -700,17 +702,16 @@ export function drawPose(
     canvas.height = h;
   }
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return false;
   ctx.clearRect(0, 0, w, h);
   const vw = video.videoWidth;
   const vh = video.videoHeight;
-  if (!vw || !vh || !w || !h) return;
+  if (!vw || !vh || !w || !h) return false;
   if (o.researchNative === undefined) {
-    if (frame) paintSkeleton(ctx, frame, SKELETON, o, w, h, vw, vh, dpr);
-    return;
+    return !!frame && paintSkeleton(ctx, frame, SKELETON, o, w, h, vw, vh, dpr);
   }
   const source = o.raw ?? frame;
-  if (!source) return;
+  if (!source) return false;
   const nativeFallback = new Set<number>();
   const image = Array.from({ length: 33 }, (_, i) => {
     const joint = researchDrawJoint(frame, o.raw, o.researchNative, i);
@@ -718,7 +719,7 @@ export function drawPose(
     if (joint.nativeFallback) nativeFallback.add(i);
     return joint.point;
   });
-  paintSkeleton(
+  return paintSkeleton(
     ctx,
     { ...source, image },
     SKELETON,

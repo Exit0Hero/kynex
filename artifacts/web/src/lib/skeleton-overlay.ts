@@ -21,9 +21,9 @@ type Options={
 export function paintSkeleton(
   ctx:CanvasRenderingContext2D, frame:Frame, edges:ReadonlyArray<readonly [number,number]>,
   o:Options,w:number,h:number,vw:number,vh:number,dpr:number,
-){
-  if(![w,h,vw,vh,dpr].every(x=>Number.isFinite(x)&&x>0))return;
-  if(frame.aspect!==undefined && (!Number.isFinite(frame.aspect)||Math.abs(frame.aspect-vw/vh)>.01))return;
+): boolean {
+  if(![w,h,vw,vh,dpr].every(x=>Number.isFinite(x)&&x>0))return false;
+  if(frame.aspect!==undefined && (!Number.isFinite(frame.aspect)||Math.abs(frame.aspect-vw/vh)>.01))return false;
   const scale=o.fit==="cover"||o.fill?Math.max(w/vw,h/vh):Math.min(w/vw,h/vh);
   const dw=vw*scale,dh=vh*scale,ox=(w-dw)/2,oy=(h-dh)/2;
   const focus=new Set(o.focus);
@@ -45,6 +45,7 @@ export function paintSkeleton(
   for(const i of feet)project(i);
   for(const i of head)if(focus.has(i)||fault.has(i))project(i);
 
+  let painted = false;
   ctx.save();
   ctx.lineCap="round";
   ctx.lineJoin="round";
@@ -62,6 +63,7 @@ export function paintSkeleton(
   }
   for(const [level,segments] of groups.entries()){
     if(!segments.length)continue;
+    painted = true;
     ctx.beginPath();
     for(const [a,b] of segments){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}
     ctx.globalAlpha=level===0 ? .38 : level===1 ? .76 : 1;
@@ -79,6 +81,7 @@ export function paintSkeleton(
     if(!p.strong && (i===29||i===30))continue;
     const ankle=i>=29?nodes[i%2?27:28]:null;
     if(ankle&&!p.strong&&Math.hypot(ankle.x-p.x,ankle.y-p.y)<unit*7)continue;
+    painted = true;
     const r=unit*(p.strong?5:3.1)*(i<11||i>=29 ? .78 : 1);
     ctx.globalAlpha=p.dim ? .43 : 1;
     ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
@@ -90,6 +93,7 @@ export function paintSkeleton(
     }
   }
   ctx.restore();
+  return painted;
 }
 
 // Test-engine overlay freshness is deliberately independent of rep/hold timing.

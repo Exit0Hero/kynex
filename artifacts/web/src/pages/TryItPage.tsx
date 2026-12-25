@@ -118,6 +118,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
 
   const onFrame = useCallback(
     (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null, timing?: FrameTiming) => {
+      if (timing) timing.overlayPainted = false;
       const tr = tracker.current;
       const video = camera.videoRef.current;
       if (!tr || !video || finished.current) return;
@@ -177,8 +178,9 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
         const routed = parts?.routed ?? false;
         const { frame: drawing, source, fresh } = previewPose(frame, display, timing, performance.now(), routed);
         overlayLifetime.current.mark(source, !!drawing);
-        drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state, faultJoints: timing?.drawnJoint ? faultJointsNow.map(timing.drawnJoint) : faultJointsNow,
+        const painted = drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state, faultJoints: timing?.drawnJoint ? faultJointsNow.map(timing.drawnJoint) : faultJointsNow,
           raw: fresh ? raw : null, observedOnly: routed, fit: "contain" });
+        if (timing) timing.overlayPainted = painted;
       }
     },
     // `camera` is created just below; only its stable video ref is read here.

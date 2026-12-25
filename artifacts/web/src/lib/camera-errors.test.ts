@@ -27,6 +27,8 @@ test("C1-1: every browser camera failure maps to one code", () => {
     [new CameraFailure("unsupported"), "unsupported"],
     [new CameraFailure("disconnected"), "disconnected"],
     [new CameraFailure("stalled"), "stalled"],
+    [new TypeError("Cannot read properties of undefined (reading 'activeTexture')"), "graphics"],
+    [new Error("WebGL context lost"), "graphics"],
     [new Error("model download failed"), "other"],
     ["text", "other"],
     [null, "other"],

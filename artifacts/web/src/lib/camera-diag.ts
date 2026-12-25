@@ -14,6 +14,8 @@ export interface DiagFrame {
   capture: number | null;
   captureSource: "captureTime" | "receiveTime" | null;
   pose: boolean;
+  /** Canvas work actually submitted. Unknown on older exports and consumers without an overlay. */
+  overlayPainted?: boolean;
   /** [x, y] per KEYS landmark, normalised image coordinates: raw model output and the smoothed (drawn) values. */
   raw: number[] | null;
   drawnPts: number[] | null;
@@ -133,7 +135,7 @@ export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) 
     }
     meta.presented = m.presentedFrames;
     const r = current();
-    if (r && r.videoFrames.length < MAX_FRAMES * 2) r.videoFrames.push([_now, meta.capture, m.presentedFrames]);
+    if (r && r.videoFrames.length < MAX_FRAMES * 2) r.videoFrames.push([_now, meta.source === "captureTime" ? meta.capture : null, m.presentedFrames]);
     video.requestVideoFrameCallback(cb);
   };
   video.requestVideoFrameCallback(cb);
@@ -162,6 +164,7 @@ type FullFrame = { t: number; aspect?: number; image: FullPoint[]; world: FullPo
 export function diagFrame(f: {
   /** MR5: the raw model output (before smoothing). */
   full?: FullFrame | null;
+  overlayPainted?: boolean;
   start: number;
   inferMs: number;
   capture: number | null;
@@ -186,6 +189,7 @@ export function diagFrame(f: {
     capture: f.capture,
     captureSource: f.captureSource,
     pose: !!f.raw,
+    overlayPainted: f.overlayPainted,
     raw: pick(f.raw),
     drawnPts: pick(f.drawn),
     pf: packFrame(f.full),

@@ -5,7 +5,7 @@
  * The English texts of permission, unsupported, disconnected and stalled are the ones the app showed before (C1-3).
  * The error string kept for diagnostics and "Count by tapping instead" stays English (C1-5); screens show `cameraErrorText`.
  */
-export type CameraErrorCode = "permission" | "in-use" | "not-found" | "unsupported" | "disconnected" | "stalled" | "other";
+export type CameraErrorCode = "permission" | "in-use" | "not-found" | "unsupported" | "disconnected" | "stalled" | "graphics" | "other";
 
 /** Errors the camera hook raises itself (not from the browser). */
 export class CameraFailure extends Error {
@@ -33,6 +33,8 @@ const BY_NAME: Record<string, CameraErrorCode> = {
 /** C1-1: one code for every failure. */
 export function cameraErrorCode(e: unknown): CameraErrorCode {
   if (e instanceof CameraFailure) return e.code;
+  // Even CPU inference may need a browser graphics context to import video frames.
+  if (e instanceof Error && /\bactiveTexture\b|\bWebGL(?:2)? context (?:lost|unavailable)\b/i.test(e.message)) return "graphics";
   const name = typeof e === "object" && e !== null && "name" in e ? String((e as { name: unknown }).name) : "";
   return BY_NAME[name] ?? "other";
 }
@@ -61,6 +63,10 @@ export const CAMERA_ERROR_TEXT: Record<CameraErrorCode, { en: string; hi: string
   stalled: {
     en: "Camera stopped supplying frames. Use manual counting or finish the exercise.",
     hi: "कैमरे से तस्वीर आनी बंद हो गई। टैप करके गिनें या एक्सरसाइज़ पूरी करें।",
+  },
+  graphics: {
+    en: "This browser couldn't process the camera picture. Try a different browser or device.",
+    hi: "यह ब्राउज़र कैमरे की तस्वीर नहीं पढ़ सका। दूसरे ब्राउज़र या डिवाइस पर कोशिश करें।",
   },
   other: {
     en: "Couldn't start the camera.",
