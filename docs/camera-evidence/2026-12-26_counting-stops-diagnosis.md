@@ -144,3 +144,21 @@ None of it is repeated here.
 - **Same criteria CR-1 to CR-7, same data, same baseline.**
 - **If attempt 2 fails,** calf raises keep today's rule. One-person mode (now the default) should still reduce the
   whole-body jumps at their source. That stays unmeasured on the phone until new diagnostics exist.
+
+### CR attempt 2 result (26 Dec 2026): FAILS CR-1 and CR-3. Reverted; CR is closed
+
+| | Result |
+|---|---|
+| CR-1 phone calf file | **FAIL:** stuck cycles 3 → 2 (longest 24 s → 9.5 s); refusals 6 → 1 (pass) |
+| CR-2 own-ex-2 | 5 → 5, pass |
+| CR-3 own-ex-3 (wrong form) | **FAIL:** 2 → 3 full |
+| CR-4, CR-5 | calf raises (11) 0 → 0; 13 negatives all 0: pass |
+| CR-6 | every other clip identical; labelled benchmark 28 / 36, error 24; phone lunge and squat replays identical: pass |
+
+- **Calf raises keep today's rule.**
+- **What attempt 2 showed:** measuring against the toe removed most of the false "raises" (refusals 6 → 1, longest
+  stuck stretch 24 → 9.5 s). This supports whole-skeleton jumps as the main cause in that file.
+- **What remains:** the jumps themselves, which one-person mode (patient default since 51b5864) reduced 7× on the
+  owner's phone when standing still.
+- **Not validated:** whether calf-raise counting now works in practice. That needs one new calf-raise diagnostics file
+  from the phone, which the owner chose not to record now.
