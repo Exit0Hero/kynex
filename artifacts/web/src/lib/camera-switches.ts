@@ -261,7 +261,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
