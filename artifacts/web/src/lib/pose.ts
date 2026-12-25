@@ -262,6 +262,8 @@ export function useCamera(
         const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({
           multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold",
           collectDiagnostics: diagOn, anchor: anchorRef.current,
+          // 25 Dec 2026: the stricter re-acquisition (72837eb) only behind its test-account switch; off = previous behaviour.
+          hardenedRecovery: sw.hardenedReacquisition, strictRecovery: research,
         }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;

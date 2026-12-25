@@ -99,3 +99,15 @@ a person across ambiguous geometry or a mirror. It can also keep withholding
 a patient who changes distance abruptly until the original scale returns.
 The clinical release gate **fails**. Keep the PR in draft. Do not change
 the rejection thresholds or use this reserve to tune another attempt.
+
+## Moved behind a test-account switch (25 Dec 2026, owner decision)
+
+The stricter re-acquisition from 72837eb failed its own release gate above, yet it applied to every account. On the
+owner's instruction it is now behind the switch `hardenedReacquisition` ("HR"): on for test accounts, off for
+patients. Off reproduces the previous behaviour exactly:
+- Replay: the guard from ed8f3f9 against the switched-off guard, on every recorded two-person frame of the 101 clips,
+  at confidence 0.5 and at detection 0.5 / presence 0.3 / tracking 0.3, in both normal and research modes.
+  **0 differences in 140 212 frames**, comparing the selected person, reason, readiness, decision and diagnostics.
+- Switched on, the selection differs on 2 606 frames (normal mode).
+- The three tests written for the new behaviour now build the guard with the switch on. Every older test passes
+  with it off.

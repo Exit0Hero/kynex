@@ -5,11 +5,11 @@ import { EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES, parseOverrides, resolveSwitch
 test("defaults reproduce the previous bundles exactly", () => {
   assert.deepEqual(resolveSwitches("original"), {
     subjectContinuity: false, twoPersonDetection: false, outlierRejection: false, measurementSmoothing: true,
-    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false,
+    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false,
   });
   assert.deepEqual(resolveSwitches("experimental"), {
     subjectContinuity: true, twoPersonDetection: true, outlierRejection: true, measurementSmoothing: true,
-    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: true, repPeakRefinement: true, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false,
+    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: true, repPeakRefinement: true, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false,
   });
 });
 
@@ -31,8 +31,8 @@ test("malformed overrides are ignored, never thrown", () => {
 });
 
 test("label is stable and complete", () => {
-  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0 CS1 PR1 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0");
-  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0");
+  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P1 OR1 MS1 DS1 CF1 WI1 CT0 CS1 PR1 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0");
+  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0");
 });
 
 test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts only; a device 'off' still wins", async () => {
@@ -43,7 +43,9 @@ test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts onl
   assert.equal(resolveSwitches("experimental", testAccountOverrides({ displayLegIdentity: false })).displayLegIdentity, false);
   // Only leg identity and the async quality check differ from the patient defaults.
   const t = resolveSwitches("experimental", testAccountOverrides({}));
-  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
+  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality" && k !== "hardenedReacquisition") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
   assert.equal(EXPERIMENTAL_SWITCHES.asyncQuality, false, "25 Dec: async quality check, patients unchanged");
   assert.equal(t.asyncQuality, true, "25 Dec: async quality check on for test accounts");
+  assert.equal(EXPERIMENTAL_SWITCHES.hardenedReacquisition, false, "25 Dec: stricter re-acquisition failed its release gate, patients unchanged");
+  assert.equal(t.hardenedReacquisition, true, "25 Dec: stricter re-acquisition on for test accounts");
 });

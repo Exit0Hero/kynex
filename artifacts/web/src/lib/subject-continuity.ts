@@ -48,8 +48,15 @@ export interface SubjectOptions {
   multiple?: "withhold" | "continuity";
   /** 24 Dec 2026 brief-loss criteria: a same-lock recovery after a loss under BRIEF_GAP_MAX_MS needs no new readiness. */
   briefResume?: boolean;
-  /** Compatibility with older research callers. Recovery now always requires consecutive evidence. */
+  /** Test opt-in: reacquisition must be consecutive, multi-person age uses last accepted frame (implied by hardenedRecovery). */
   strictRecovery?: boolean;
+  /**
+   * 25 Dec 2026 (72837eb, docs/camera-evidence/2026-12-25_subject-audit.md), switch hardenedReacquisition, test accounts
+   * only: recovery observations stay provisional until three agree, abrupt projected-size breaks are quarantined, bystanders
+   * are learnt only from accepted selections, and strict recovery. Its own reserved-replay release gate failed, so it is off
+   * for patients: off reproduces the previous behaviour exactly.
+   */
+  hardenedRecovery?: boolean;
   /** Live callers without a diagnostic consumer can skip candidate summary allocations. */
   collectDiagnostics?: boolean;
   /**
@@ -70,6 +77,8 @@ export class SubjectContinuity {
   private interrupted = false;
   private readonly multiple: "withhold" | "continuity";
   private readonly collectDiagnostics: boolean;
+  private readonly strictRecovery: boolean;
+  private readonly hardened: boolean;
   // A rejected observation can support the next recovery check but can never move the accepted lock.
   private tentative: Anchor | null = null;
   private projectionDoubt = false;
@@ -176,6 +185,8 @@ export class SubjectContinuity {
   constructor(opts: SubjectOptions = {}) {
     this.multiple = opts.multiple ?? "withhold";
     this.collectDiagnostics = opts.collectDiagnostics !== false;
+    this.hardened = opts.hardenedRecovery === true;
+    this.strictRecovery = this.hardened || opts.strictRecovery === true;
     this.anchorOn = opts.anchor ?? "torso";
     this.briefResume = opts.briefResume === true;
   }
@@ -224,6 +235,7 @@ export class SubjectContinuity {
       if (sep < OVERLAP) { this.lastDecision = "overlap"; return null; }
     }
     this.lastDecision = "kept-continuous";
+    if (!this.hardened) for (const o of scored.slice(1)) this.learnDistractor(o.a!);
     return best.f;
   }
 
@@ -247,7 +259,7 @@ export class SubjectContinuity {
       return this.reject("inconsistent-batch");
     }
     // A delayed batch must never start an alternative lock in the past.
-    if (first && this.anchor && first.t <= Math.max(this.anchor.t, this.tentative?.t ?? -Infinity, this.reacq?.anchor.t ?? -Infinity)) {
+    if (first && this.anchor && first.t <= (this.hardened ? Math.max(this.anchor.t, this.tentative?.t ?? -Infinity, this.reacq?.anchor.t ?? -Infinity) : this.anchor.t)) {
       this.reacq = null;
       return this.reject("stale-batch");
     }
@@ -257,7 +269,7 @@ export class SubjectContinuity {
     if (r) {
       this.reacq = null;
       // Never teach the lock about bystanders using a merely provisional selection.
-      for (const other of frames) if (other !== r) this.learnDistractor(this.describe(other)!);
+      if (this.hardened) for (const other of frames) if (other !== r) this.learnDistractor(this.describe(other)!);
       if (this.lastReason === "recovered" && ((gapBefore !== null && r.t - gapBefore >= MAX_GAP_MS) || this.sizeDoubt)) {
         // Brief resume: the same lock (continuity gate, three consecutive frames, plausible size) back within 1.5 s, with a
         // single candidate in view. Anything else (size doubt, longer loss) needs readiness as before.
@@ -271,7 +283,7 @@ export class SubjectContinuity {
     if (this.anchor && (this.lastReason === "outside-gate" || this.lastReason === "known-distractor" || this.lastReason === "multiple" || this.lastReason === "lock-ambiguous")) {
       const re = this.tryReacquire(frames);
       if (re) { this.needsReadiness = true; this.accepted(re); return re; }
-    } else this.reacq = null;
+    } else if (this.strictRecovery || this.lastReason !== "missing") this.reacq = null;
     return null;
   }
 
@@ -316,7 +328,7 @@ export class SubjectContinuity {
     const prev = this.anchor;
     if (!prev) { this.anchor = next; this.lastReason = "acquired"; return frame; }
     if (frames.length === 1 && this.isDistractor(next)) return this.reject("known-distractor");
-    if (this.projectionConflict(prev, next)) return this.reject("projection-discontinuity");
+    if (this.hardened && this.projectionConflict(prev, next)) return this.reject("projection-discontinuity");
     if (this.continuity(prev, next) === null) return this.reject("outside-gate");
     if (next.t - (this.tentative ?? prev).t >= MAX_GAP_MS) {
       // A new gap invalidates observations accumulated before it.
@@ -338,12 +350,12 @@ export class SubjectContinuity {
     }
     if (this.interrupted) {
       // Require three successive accepted observations before resuming measurement.
-      if (this.tentative && this.continuity(this.tentative, next) === null) {
+      if (this.hardened && this.tentative && this.continuity(this.tentative, next) === null) {
         this.recovery = 0;
         this.recDims = [];
       }
       this.recovery++;
-      this.tentative = next;
+      if (this.hardened) this.tentative = next; else this.anchor = next;
       const d = this.dims(frame); if (d) this.recDims.push(d);
       if (this.recovery < 3) { this.lastReason = "recovering"; return null; }
       // Check the recent observations even after brief interruptions. A
@@ -400,9 +412,9 @@ export class SubjectContinuity {
     const ignoreLock = this.lockAmbiguous();
     const matched = this.matchDistractors(desc.map((d) => d.a!), ignoreLock);
     const rest = desc.filter((_, i) => !matched[i]);
-    if (rest.length !== 1) { this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
+    if (rest.length !== 1) { if (this.strictRecovery || rest.length > 1) this.reacq = null; this.lastReason = rest.length ? "reacq-several" : "reacq-only-distractors"; return null; }
     const { f } = rest[0]!; const a = rest[0]!.a!;
-    if (this.projectionDoubt && this.anchor && this.projectionConflict(this.anchor, a)) {
+    if (this.hardened && this.projectionDoubt && this.anchor && this.projectionConflict(this.anchor, a)) {
       this.reacq = null; this.lastReason = "projection-discontinuity"; return null;
     }
     // Never decide around an overlapping person (the existing OVERLAP protection): a swap could have happened.
