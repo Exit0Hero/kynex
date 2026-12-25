@@ -29,6 +29,7 @@ Tiers: PHYS = real phone, REC = recorded video, INT = app on laptop, SIM = synth
 | P10 | Adaptive attempt 3: EfficientDet-Lite0 (25 Dec) | desk | not feasible | 29 ms per check (dearer than the built-in detector); Apache 2.0 | detector too slow | SRC |
 | P11 | SSD-MobileNet detector + one-person pose (14 Dec) | 1 | failed | detector 51–53 ms on the phone GPU; total 83–88 ms vs 53–56 | detector as dear as two-person mode | PHYS |
 | P12 | Scene sentinel, pixel change outside the patient (24–25 Dec) | 2 | closed | overlap took 1 133 ms to switch back (limit 200) | cannot see a person stepping in right beside the patient | REC |
+| J1 | **One-person mode for patients** (jitter root cause, 25–26 Dec) | phone + 104 recordings | **adopted 26 Dec (owner)** | phone: still jitter 0.14×, moving shake 0.27×, 33 vs 56 ms; counts 28/36 both | trades the walk-past check for steadier landmarks; identity blocker stays open | PHYS |
 | P13 | Eager frame scheduling (25 Dec) | 1 | **closed** | −1 % / −4 %; phone gap between runs 0–11 ms | the phone is model-bound | INT + PHYS |
 | P15 | Asynchronous quality check (25 Dec) | 1 | passed, test accounts; phone check pending | 40 ms stall once a second removed | – | INT |
 | P17 | Smaller input picture (22 Dec) | 1 | rejected | people found on negatives 63 → 47 % | the models take a fixed input size anyway | REC |

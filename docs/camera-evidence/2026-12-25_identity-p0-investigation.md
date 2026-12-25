@@ -251,3 +251,14 @@ identity sensor (when a second person is near the patient, pause measurement), n
 licence caveat, and it would be judged on the same IL criteria with the owner's new recordings as the held-out test.
 Until then, today's camera is unchanged for everyone, and the wrong-person risk stays an **unconfirmed** finding,
 pending the targeted recordings.
+
+## 11. Change to the baseline (26 Dec 2026)
+
+- **Patients now run one-person mode** (owner decision, for skeleton stability; see
+  `2026-12-25_skeleton-jitter-root-cause-criteria.md`).
+- **Identity composites, one-person with the guard (replay V = −4) against the former two-person camera:**
+  - wrong frames outside substitution: 196 against 248;
+  - reps involving the wrong person: 1 against 4;
+  - the fast walk-past protection is lost: 6 / 16 wrong frames against 0.
+- **The identity issue stays an open safety blocker.** The targeted recordings (`IDENTITY-P0-RECORDING-PROTOCOL.md`)
+  are now to be judged against one-person mode.

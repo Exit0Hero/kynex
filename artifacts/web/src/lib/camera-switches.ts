@@ -14,7 +14,7 @@
 export interface CameraSwitches {
   /** SubjectContinuity: withhold frames that are not spatially continuous with the tracked person. */
   subjectContinuity: boolean;
-  /** Ask the model for up to two people (needed to notice a second person). Off = one person. */
+  /** Ask the model for up to two people (needed to notice a second person). Off = one person (patient default since 26 Dec 2026). */
   twoPersonDetection: boolean;
   /** PoseIntegrity: mark isolated, extreme limb distortions as not observed (never moves a joint). */
   outlierRejection: boolean;
@@ -191,7 +191,12 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   subjectContinuity: true,
-  twoPersonDetection: true,
+  // 26 Dec 2026 (owner-approved; docs/camera-evidence/2026-12-25_skeleton-jitter-root-cause-criteria.md): one-person
+  // mode for every patient. Two-person mode stopped MediaPipe following the body and smoothing it: on the owner's phone
+  // the skeleton was 7x shakier still and 4x while moving, and 23 ms slower per frame. Counting unchanged (full-length
+  // clips 28/36 both). Trade-off accepted by the owner: no instant check for a person walking past (identity remains an
+  // open safety blocker). The identity guard stays on (SubjectContinuity, multiple "withhold"). Test accounts: ?cam1p=0.
+  twoPersonDetection: false,
   outlierRejection: true,
   measurementSmoothing: true,
   displaySmoothing: true,

@@ -182,3 +182,11 @@ the shipped drawing path. Median of per-clip ratios, torso lengths. Raw rows: `b
 - One-person mode is validated for skeleton stability and speed, with no loss in rep counting.
 - **Patient default is the owner's decision.** It trades today's walk-past protection for better behaviour when
   someone stands close, and the identity blocker stays open either way.
+
+## Owner decision (26 Dec 2026): "Yes, switch patients"
+
+- **Change:** `EXPERIMENTAL_SWITCHES.twoPersonDetection` is now false, so every patient runs MediaPipe in one-person
+  mode. Test accounts can restore two-person mode with `?cam1p=0`.
+- **Unchanged:** the identity guard, PoseIntegrity, the smoothers, counting and drawing.
+- **Known trade-off, accepted by the owner:** no instant check for a person walking past.
+- **Identity remains an open safety blocker** (`2026-12-25_identity-p0-investigation.md`).
