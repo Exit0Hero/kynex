@@ -40,7 +40,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   if (sentinel && !doc.luma) throw new Error("composite has no luma: rebuild it with the current adaptive-composite.mjs");
   let region: Region | null = null;
   const DT = 1000 / doc.fps;
-  const sc = new SubjectContinuity({ multiple: "continuity" });
+  const sc = new SubjectContinuity({ multiple: "continuity", hardenedRecovery: process.env.HARDENED === "1" });
   const readiness = new ReacquisitionReadiness(false), integrity = new PoseIntegrity(), smoother = new PoseSmoother({ keepUnsmoothed: true });
   let previous: Stamp | null = null;
   const tracker = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true });

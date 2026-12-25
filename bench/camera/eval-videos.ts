@@ -51,7 +51,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   if (!def) { console.error(`${id}: unknown exercise ${m.ex}`); continue; }
   const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; extra?: Record<string, number[][]>; meta?: Record<string, unknown> };
   const head = HEAD && headFramingEligible(def);
-  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso" }) : null;
+  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso", hardenedRecovery: process.env.HARDENED === "1" }) : null;
   let withheld = 0, reacquisitions = 0;
   let previous: Stamp | null = null;
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
