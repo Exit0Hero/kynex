@@ -11,6 +11,8 @@ import { DisplayStabiliser } from "./display-stabiliser.ts";
 import { openCamera } from "./camera-open.ts";
 import { FreshSlot } from "./worker-slot.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
+import { HybridGate } from "./hybrid-gate.ts";
+import { PersonDetector } from "./person-detector.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
 import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
@@ -193,6 +195,8 @@ export function useCamera(
   const monitorCleanup = useRef<(() => void) | null>(null);
   /** P3.4: live secondary verification of the current session (switch secondaryVerification). */
   const verifierRef = useRef<secondary.SecondaryVerifier | null>(null);
+  /** 25 Dec 2026 (switch hybridDetector): the person-detector worker of the current session and its summary. */
+  const hybridRef = useRef<{ detector: PersonDetector; summary: () => Record<string, unknown> } | null>(null);
   const researchTrackingRef = useRef(researchTracking);
   researchTrackingRef.current = researchTracking;
   const measuredRef = useRef(measuredJoints);
@@ -217,6 +221,7 @@ export function useCamera(
     if (verifierRef.current) diagEvent("secondary-summary", verifierRef.current.summary());
     verifierRef.current?.end(); // terminates the secondary worker and releases its models
     verifierRef.current = null;
+    if (hybridRef.current) { diagEvent("hybrid-summary", hybridRef.current.summary()); hybridRef.current.detector.stop(); hybridRef.current = null; }
     if (videoRef.current) videoRef.current.srcObject = null;
     releasePoseWorkerSoon();
     setStatus("idle");
@@ -312,6 +317,23 @@ export function useCamera(
         };
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
+        // 25 Dec 2026 (switch hybridDetector, docs/camera-evidence/2026-12-25_hybrid-detector-criteria.md): a NanoDet worker
+        // says when the one-person model is safe (hybrid-gate.ts). Two-person every frame stays the default and fallback;
+        // the detector never chooses the patient. Main-thread path with two-person detection and continuity only.
+        const hybridOn = experimental && sw.hybridDetector && numPoses === 2 && !!subject && !worker;
+        if (experimental && sw.hybridDetector && !hybridOn) diagEvent("hybrid", { unavailable: worker ? "worker path" : numPoses !== 2 ? "one-person mode" : "no subject continuity" });
+        const hybrid = hybridOn ? (() => {
+          const h = {
+            gate: new HybridGate(), m1: null as PoseLandmarker | null, last: null as PoseFrame | null,
+            stats: { one: 0, two: 0, refused: 0, reasons: {} as Record<string, number> }, lastReport: 0,
+            detector: null as unknown as PersonDetector,
+          };
+          h.detector = new PersonDetector((r) => h.gate.detector(r), (why) => { h.gate.fail(why); diagEvent("hybrid-fallback", why); });
+          h.detector.start();
+          loadLandmarker(1).then((m) => { h.m1 = m; diagEvent("hybrid", { oneModel: "ready" }); }, (e) => { h.gate.fail("one-person model"); diagEvent("hybrid-fallback", `one-person model: ${e instanceof Error ? e.message : String(e)}`); });
+          hybridRef.current = { detector: h.detector, summary: () => ({ ...h.stats, reasons: { ...h.stats.reasons }, checks: h.detector.checks, threads: h.detector.threads, detMs: h.detector.lastMs, fallen: h.gate.fallenWhy }) };
+          return h;
+        })() : null;
         const media = await openCamera((c) => navigator.mediaDevices.getUserMedia(c), facingMode, sw.cameraFps30, (o) => diagEvent("camera-fps30", o));
         if (id !== run.current || !videoRef.current) {
           media.getTracks().forEach((t) => t.stop());
@@ -495,8 +517,17 @@ export function useCamera(
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
-            const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
-            const raw = selectSubject(candidates);
+            const one = !!(hybrid?.m1 && subject) && hybrid!.gate.decide(stamp.t, { needsVerification: subject!.needsVerification, patient: hybrid!.last }) === "one";
+            const candidates = detect(one ? hybrid!.m1! : model, video, stamp.t, clockOn ? stamp.t : undefined);
+            const raw = one ? subject!.selectPrimaryOnly(candidates) : selectSubject(candidates);
+            if (hybrid) {
+              const st = hybrid.stats;
+              if (!one) { hybrid.gate.ranTwo(stamp.t); st.two++; } else { st.one++; if (!raw) { hybrid.gate.refused(stamp.t); st.refused++; } }
+              if (raw) hybrid.last = raw;
+              st.reasons[hybrid.gate.lastReason] = (st.reasons[hybrid.gate.lastReason] ?? 0) + 1;
+              if (diagOn && t0 - hybrid.lastReport >= 2000) { hybrid.lastReport = t0; diagEvent("hybrid", hybridRef.current?.summary() ?? null); }
+              hybrid.detector.offer(video, stamp.t);
+            }
             // Main-thread path: the video still shows the frame just analysed.
             const image = snapshot(stamp.t);
             deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image);

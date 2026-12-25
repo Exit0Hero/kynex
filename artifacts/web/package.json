@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "secondary-assets": "node scripts/secondary-assets.mjs",
+    "detector-assets": "node scripts/detector-assets.mjs",
     "check-dist": "node scripts/check-dist.mjs"
   },
   "dependencies": {

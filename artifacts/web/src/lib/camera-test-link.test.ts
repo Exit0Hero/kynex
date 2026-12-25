@@ -16,7 +16,7 @@ Object.assign(globalThis, {
 });
 
 test("camera links consume every recognised key once, including camaq, without changing other routing", () => {
-  const url = "https://localhost/session?camdiag=1&camlegs=1&camworker=0&camfps=30&camaq=0&camstab=0&camhr=1&camef=1&lang=hi#start";
+  const url = "https://localhost/session?camdiag=1&camlegs=1&camworker=0&camfps=30&camaq=0&camstab=0&camhr=1&camef=1&camhy=1&lang=hi#start";
   assert.equal(cameraTestLink(url, false), null);
   assert.equal(storage.size, 0);
   const next = cameraTestLink(url, true);
@@ -25,6 +25,7 @@ test("camera links consume every recognised key once, including camaq, without c
   assert.equal(savedOverrides().asyncQuality, false);
   assert.equal(savedOverrides().hardenedReacquisition, true, "camhr=1 is the explicit research opt-in");
   assert.equal(savedOverrides().eagerFrames, true, "camef=1 turns eager frames on");
+  assert.equal(savedOverrides().hybridDetector, true, "camhy=1 turns the hybrid detector on");
   assert.equal(savedOverrides().displayLegIdentity, true);
   assert.equal(storage.get(DIAG_KEY), "1");
   assert.equal(diagOn, false);

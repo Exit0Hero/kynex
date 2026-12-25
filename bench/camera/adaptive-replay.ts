@@ -8,6 +8,10 @@
  * V = -1 (24 Dec 2026): the scene sentinel schedule (scene-sentinel.ts; needs composites with `luma`, see
  * docs/camera-evidence/2026-12-24_scene-sentinel-criteria.md).
  *
+ * V = -2 (25 Dec 2026): the NanoDet + MediaPipe hybrid gate (artifacts/web/src/lib/hybrid-gate.ts; needs composites with
+ * `det`, see docs/camera-evidence/2026-12-25_hybrid-detector-criteria.md). HY_D = detector delay in frames (default 3),
+ * HY_EVERY = the detector analyses every n-th frame (default 1).
+ *
  *   node bench/camera/adaptive-replay.ts <dir with *.adaptive.json.gz> <patient exercise> [V,V,...]
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -22,6 +26,7 @@ import type { PoseFrame } from "../../lib/motion-experimental/src/types.ts";
 import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
 import { SceneSentinel, SentinelSchedule, poseRegion, type Region } from "../../artifacts/web/src/lib/scene-sentinel.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
+import { HybridGate, type PersonBox } from "../../artifacts/web/src/lib/hybrid-gate.ts";
 import { ReacquisitionReadiness, resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { scoreSelection, type SourceFrame } from "../src/subject-score.ts";
 
@@ -34,10 +39,14 @@ const torso = (f: PoseFrame): Pt => { const i = f.image; return [(i[11]!.x + i[1
 
 export interface Row { scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number }
 export interface Trace { k: number; one: boolean; n: number; reason: string; who: ReturnType<typeof scoreSelection>["who"] }
-export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[] }, V: number, trace?: Trace[]): Row {
+export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[]; det?: PersonBox[][] }, V: number, trace?: Trace[]): Row {
   if (V !== 0 && doc.one.length !== doc.k) throw new Error("One-person replay needs both model outputs");
   const sentinel = V < 0 ? new SceneSentinel() : null, schedule = V < 0 ? new SentinelSchedule() : null;
   if (sentinel && !doc.luma) throw new Error("composite has no luma: rebuild it with the current adaptive-composite.mjs");
+  const gate = V === -2 ? new HybridGate() : null;
+  if (gate && !doc.det) throw new Error("composite has no det: rebuild it with DETECTOR= (adaptive-composite.mjs)");
+  const HY_D = Number(process.env.HY_D ?? 3), HY_EVERY = Number(process.env.HY_EVERY ?? 1);
+  let lastSel: PoseFrame | null = null;
   let region: Region | null = null;
   const DT = 1000 / doc.fps;
   const sc = new SubjectContinuity({ multiple: "continuity", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1" });
@@ -49,13 +58,15 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   let absent = 0, unknown = 0, suspectReps = 0, suspectFaults = 0, lastSuspect = -Infinity;
   for (let k = 0; k < doc.k; k++) {
     const t = Math.round(k * DT);
-    const one = sentinel
+    if (gate) { const j = k - HY_D; if (j >= 0 && j % HY_EVERY === 0) gate.detector({ t: Math.round(j * DT), boxes: doc.det![j]! }); }
+    const one = gate ? gate.decide(t, { needsVerification: sc.needsVerification, patient: lastSel }) === "one" : sentinel
       ? schedule!.decide(t, sentinel.update(Uint8Array.from(atob(doc.luma![k]!), (ch) => ch.charCodeAt(0)), region), region !== null && !sc.needsVerification) === "one"
       : V > 0 && !sc.needsVerification && t - last2 < V;
     const cand = (one ? doc.one[k]! : doc.two[k]!).map((a) => unpackDiagFrame(a));
     if (!one) { last2 = t; two++; est += 54; if (k >= doc.ke && firstTwoAfter === null) firstTwoAfter = (k - doc.ke) * DT; } else est += prevOne ? 31 : 42;
     prevOne = one;
     const sel = one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
+    if (gate) { if (!one) gate.ranTwo(t); else if (!sel) gate.refused(t); if (sel) lastSel = sel; }
     if (schedule && !one && cand.length > 1) schedule.doubt();
     region = sel ? poseRegion(sel.image) : null;
     const { visible, who } = scoreSelection(doc.truth[k]!, sel ? torso(sel) : null, sel?.aspect ?? 1);

@@ -121,6 +121,10 @@ export interface CameraSwitches {
    * is registered before the model runs, so a picture that arrived during the run is analysed straight after instead of
    * waiting for the following one. Test only (?camef=1). */
   eagerFrames: boolean;
+  /** 25 Dec 2026 (docs/camera-evidence/2026-12-25_hybrid-detector-criteria.md): NanoDet-Plus person detector in a processor
+   * worker decides, frame by frame, whether the cheaper one-person model is safe (hybrid-gate.ts). It never chooses the
+   * patient. Main-thread path with two-person detection only; needs `pnpm detector-assets`. Test only (?camhy=1). */
+  hybridDetector: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -151,6 +155,7 @@ export const SWITCH_KEYS = [
   "asyncQuality",
   "hardenedReacquisition",
   "eagerFrames",
+  "hybridDetector",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -181,6 +186,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   asyncQuality: false,
   hardenedReacquisition: false,
   eagerFrames: false,
+  hybridDetector: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -213,6 +219,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   asyncQuality: false,
   hardenedReacquisition: false,
   eagerFrames: false,
+  hybridDetector: false,
 });
 
 /**
@@ -254,7 +261,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
@@ -302,6 +309,7 @@ export function switchesLabel(s: CameraSwitches): string {
     asyncQuality: "AQ",
     hardenedReacquisition: "HR",
     eagerFrames: "EF",
+    hybridDetector: "HY",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

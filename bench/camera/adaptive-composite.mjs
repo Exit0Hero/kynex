@@ -6,6 +6,8 @@
 // Approximation: the one-person model sees every frame here; in the live schedule it skips the two-person frames.
 // DELEGATE=CPU runs without a GPU. TWO_ONLY=1 skips the unused one-person model for V=0 audits.
 // Nothing leaves the machine.
+// 25 Dec 2026 (hybrid detector, docs/camera-evidence/2026-12-25_hybrid-detector-criteria.md): DETECTOR=<nanodet onnx>
+// ORT_DIST=<onnxruntime-web dist> also runs NanoDet-Plus on every composed frame and stores its person boxes (`det`).
 //
 //   PATIENT=dr-squat-1 NEWCOMER=dr-shoulder-abduction-1 SCENARIOS=alone,background,... KE=60 OUT=dir \
 //   LIST=list-all.tsv POSES=poses-gpu-full PLAYWRIGHT_DIR=... CHROME=... CHROME_ARGS="--enable-gpu --use-angle=d3d11" \
@@ -43,6 +45,9 @@ await p.route("http://kx.local/**", (r) => {
   if (u.pathname === "/") return r.fulfill({ body: "<!doctype html><title>kx</title><canvas id=c></canvas>", contentType: "text/html" });
   if (u.pathname === "/vision.mjs") return send(VISION, "text/javascript");
   if (u.pathname === "/model.task") return send(MODEL, "application/octet-stream");
+  if (u.pathname === "/det.onnx" && process.env.DETECTOR) return send(process.env.DETECTOR, "application/octet-stream");
+  if (u.pathname === "/det-core.js") return send(join(ROOT, "bench/camera/detector/det-core.js"), "text/javascript");
+  if (u.pathname.startsWith("/ort/") && process.env.ORT_DIST) return send(join(process.env.ORT_DIST, u.pathname.slice(5)), u.pathname.endsWith(".wasm") ? "application/wasm" : "text/javascript");
   if (u.pathname.startsWith("/wasm/")) return send(join(WASM, u.pathname.slice(6)), u.pathname.endsWith(".wasm") ? "application/wasm" : "text/javascript");
   const m = u.pathname.match(/^\/([pn])\/(f\d+\.jpg)$/);
   if (m) return send(join(dirs[m[1]], m[2]), "image/jpeg");
@@ -52,7 +57,7 @@ await p.goto("http://kx.local/");
 try {
   for (const sc of (process.env.SCENARIOS ?? "alone,background,crossing,substitution,larger,overlap,disappear,reflection").split(",")) {
     const t0 = Date.now();
-    const res = await p.evaluate(async ([SC, KE, K, FPS, P0, pFrames, nFrames, delegate, twoOnly]) => {
+    const res = await p.evaluate(async ([SC, KE, K, FPS, P0, pFrames, nFrames, delegate, twoOnly, withDet]) => {
       const W = 810, H = 720, DT = 1000 / FPS;
       const c = document.getElementById("c"); c.width = W; c.height = H; const g = c.getContext("2d");
       const img = async (tag, i) => { const im = new Image(); im.src = `/${tag}/f${String(i + 1).padStart(5, "0")}.jpg`; await im.decode(); return im; };
@@ -74,6 +79,14 @@ try {
       const fileset = await v.FilesetResolver.forVisionTasks("/wasm");
       const mk = (n) => v.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: "/model.task", delegate }, runningMode: "VIDEO", numPoses: n, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
       const m2 = await mk(2), m1 = twoOnly ? null : await mk(1);
+      let det = null, detSession = null, ort = null, core = null, dctx = null;
+      if (withDet) {
+        ort = await import("/ort/ort.wasm.min.mjs"); ort.env.wasm.wasmPaths = "/ort/"; ort.env.wasm.numThreads = 1;
+        core = await import("/det-core.js");
+        detSession = await ort.InferenceSession.create("/det.onnx", { executionProviders: ["wasm"] });
+        dctx = new OffscreenCanvas(core.SIZE, core.SIZE).getContext("2d", { willReadFrequently: true });
+        det = [];
+      }
       const r4 = (x) => Math.round((x ?? 0) * 1e4) / 1e4;
       const packAll = (r, t) => r.landmarks.map((lm, k) => {
         const out = [t, W / H];
@@ -138,10 +151,16 @@ try {
         }
         bmp.close();
         two.push(packAll(r2, t));
+        if (det) {
+          dctx.drawImage(c, 0, 0, core.SIZE, core.SIZE);
+          const out = await detSession.run({ [detSession.inputNames[0]]: new ort.Tensor("float32", core.preprocess(dctx.getImageData(0, 0, core.SIZE, core.SIZE).data, "nanodet"), [1, 3, core.SIZE, core.SIZE]) });
+          // Threshold 0.25 here (below the gate's 0.30) so the replay can apply the gate's own threshold.
+          det.push(core.decode(out, "nanodet", detSession.outputNames, 0.25).map((b) => b.map((v) => Math.round(v * 1e4) / 1e4)));
+        }
       }
       m2.close(); m1?.close();
-      return { truth, two, one, ms2, ms1, W, H, luma, delegate, twoOnly };
-    }, [sc, KE, K, FPS, P0, pc.frames, nc.frames, delegate, twoOnly]);
+      return { truth, two, one, ms2, ms1, W, H, luma, delegate, twoOnly, ...(det ? { det, detector: "nanodet-plus-m_320" } : {}) };
+    }, [sc, KE, K, FPS, P0, pc.frames, nc.frames, delegate, twoOnly, !!process.env.DETECTOR]);
     writeFileSync(join(OUT, `${sc}.adaptive.json.gz`), gzipSync(JSON.stringify({ format: "kynex-adaptive-composite/1", scenario: sc, patient: process.env.PATIENT, newcomer: process.env.NEWCOMER, ke: KE, fps: FPS, k: K, ...res })));
     const two2 = res.two.filter((c) => c.length >= 2).length;
     console.log(`${sc}\t${((Date.now() - t0) / 1000).toFixed(0)} s\tframes with 2 people (2-person model): ${two2}`);
