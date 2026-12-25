@@ -170,3 +170,15 @@ the shipped drawing path. Median of per-clip ratios, torso lengths. Raw rows: `b
 - **O4 phone:** waiting for the owner's run (`?order=full1,full2,full1,full2&script=jitter&sustain=0`). The dry run on
   the laptop with a fake camera works.
 - **O5:** `pnpm check` passes.
+- **O4 phone (PHYSICAL), owner's run 25 Dec 2026: PASS.**
+  - Like-for-like GPU parts: still jitter **0.14×**, moving shake **0.27×**.
+  - Squats 9 and 10 against 8.
+  - Frame time 33 against 56 ms; capture-to-result 39 against 82 ms.
+  - Part 4 fell back to the processor and is excluded from the comparison.
+  - Details: `bench/results/2026-12-25-jitter/phone-one-person.md`.
+
+**Trial verdict:**
+- O2, O4 and O5 pass; O1 and O3 are reported.
+- One-person mode is validated for skeleton stability and speed, with no loss in rep counting.
+- **Patient default is the owner's decision.** It trades today's walk-past protection for better behaviour when
+  someone stands close, and the identity blocker stays open either way.
