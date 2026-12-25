@@ -88,6 +88,9 @@ would count 6. **It is therefore scored as a genuine counting error (−1), not 
 - **Protocol-compliant result: 34 / 36 handled correctly. 16 / 18 valid exercise recordings counted exactly. Total
   count error on valid recordings 2.**
 - **Original result, still reported: 29 / 36 exact, total error 23.**
+- **34 / 36 (94.4 %) is a handling rate, not a rep-count accuracy.** It counts correct safety refusals and correct
+  zeros as "handled". The rep-count figures are **29 / 36 exact** (all clips) and **16 / 18 exact** (valid exercise
+  recordings only). Never quote 94.4 % as rep accuracy.
 
 ### What this does and does not show
 
@@ -102,3 +105,26 @@ would count 6. **It is therefore scored as a genuine counting error (−1), not 
 - **The two genuine errors are the targets.** First-placement fixes for squat-7 were tried twice and failed, and are
   closed (`docs/camera-evidence/2026-12-25_failing-clips-and-first-placement-criteria.md`). lunges-7 is a starting-in-a-
   lunge case with a ±1 label.
+
+## 5. Investigation of the two genuine errors (25 Dec 2026, no engine change)
+
+Both clips are development clips, and each is a single case. Changing the engine to fix one clip would be
+overfitting. A fix is only acceptable as a general rule, frozen first and then tested on every clip of that exercise,
+under the two-attempt rule.
+
+- **dr-squat-7, −1:**
+  - **Cause:** the first squat starts before the whole body is placed, so the engine never sees its start.
+  - **Status:** closed. Two frozen first-placement attempts failed
+    (`docs/camera-evidence/2026-12-25_failing-clips-and-first-placement-criteria.md`).
+  - **Under the app's setup rule** ("stand still before starting"), a real patient would be stopped at placement
+    before starting. The clip stays classified as valid; reclassifying it now would only flatter the number.
+- **dr-lunges-7, +1 (label 4 ± 1):**
+  - **Cause:** the clip opens with the person already in a lunge. The rise out of that opening lunge completes a
+    movement the engine reads as a rep.
+  - **Possible general rule, not built:** a rep may only count after the start position (standing) has been seen
+    after placement.
+  - **Why not built:**
+    - the label itself is ± 1, so the "error" may be a labelling ambiguity;
+    - it would be a single-clip motivated change;
+    - lunges need their own frozen criteria and more lunge recordings than this dataset holds.
+  - **Next step:** include lunges that start from a lunge in the owner's new recordings, then decide.

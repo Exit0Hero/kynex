@@ -178,3 +178,28 @@ Two people were run through as a fake camera: dr-squat-3 (two people squatting s
 
 **Status:** nothing is wired into the app; no switch has been added yet. Next: a phone timing run for NanoDet-Plus
 in a worker, then the frozen design.
+
+## Deviation from the pre-registered selection rule (recorded 25 Dec 2026, owner instruction "Document the deviation")
+
+- **Pre-registered rule:** among detectors passing DT-1 to DT-5, choose the lowest detector time. That picks
+  **PicoDet-XS** (20.0 ms against 20.6 ms).
+- **What was done instead:** NanoDet-Plus was selected.
+- **Why:** on the real two-person clip, PicoDet-XS reported 3–4 people in about half the frames. The 0.6 ms gap is
+  inside XS's own run-to-run spread.
+- **Why this is a deviation, not a pass:**
+  - the real-clip check was named in advance as a follow-up, but not written as a selection criterion;
+  - the choice was made after seeing the results;
+  - it was made on **one** fully two-person clip (dr-squat-3), with no frame-level truth for the second clip.
+- **Status:** NanoDet's advantage is a **laptop, single-clip finding, not an established superiority.**
+- **Independent validation, frozen now, before any data:**
+  - Data: the owner's new two-person recordings (`docs/TWO-PERSON-RECORDING-CHECKLIST.md`). None of them existed at
+    selection time.
+  - Truth: the number of people in view, annotated per second from the video **before** any detector is run.
+  - Both detectors run on every recording.
+  - **NanoDet counts as better only if:**
+    - its seconds with the wrong number of people are fewer than PicoDet-XS's on at least two-thirds of the
+      recordings;
+    - and it misses no newcomer that XS finds.
+  - If not, the selection is reopened.
+- **Licence note:** both detectors are trained on COCO (`2026-12-25_rtmpose-licence-and-technical.md`, consistency
+  note).

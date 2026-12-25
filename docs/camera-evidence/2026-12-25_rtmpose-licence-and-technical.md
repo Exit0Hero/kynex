@@ -60,3 +60,48 @@ Evidence tier: SOURCE (official READMEs, dataset pages and issue threads, read 2
    it ahead.
 
 **Status:** integration blocked by licence. Research comparison not started; it needs the owner's approval.
+
+---
+
+## Commercially usable alternatives (owner instruction 25 Dec 2026: "Continue investigating commercially usable alternatives")
+
+SOURCE only (model cards, licence files and dataset pages, read 25 Dec 2026). Nothing was downloaded.
+
+| Model | Weights / code licence | Training data | Verdict |
+|---|---|---|---|
+| **MediaPipe Pose Lite / Full / Heavy (current family)** | Apache-2.0 (model card) | Google's own consented smartphone images (30 000 AR + 85 000 fitness); depth from Google's own GHUM body model, not SMPL | **Clear** |
+| MoveNet Lightning / Thunder | Apache-2.0 | COCO + "Active" frames sampled from YouTube fitness videos | Unclear |
+| YOLO-pose (Ultralytics) | AGPL-3.0 or a paid Enterprise licence | COCO | Restricted |
+| YOLO-NAS-Pose | Deci licence (no production use) | COCO | Restricted |
+| PP-TinyPose | Apache code | COCO + AI Challenger | Restricted |
+| Lightweight OpenPose | Apache code; weights licence not stated | COCO | Unclear |
+| ViTPose / ViTPose++ | Apache code; no weights licence | COCO only, or COCO + AIC + MPII | Unclear / restricted; too heavy for a phone browser anyway |
+| DWPose | Apache code | COCO + UBody | Restricted / unclear |
+| Sapiens (Meta) | CC BY-NC 4.0 | 300 M web images | Restricted |
+| NVIDIA BodyPoseNet | NGC terms; tied to the TAO toolkit | Open Images | Unclear; not a web target |
+| SynthMoCap, BEDLAM (synthetic data) | Non-commercial dataset licences | Synthetic, built on SMPL / AMASS | Restricted |
+| PeopleSansPeople (Unity) | Generator Apache; no weights released | Synthetic | Unclear |
+
+**Findings:**
+- **No model family outside MediaPipe passes the owner's rule.** Every COCO-trained model inherits COCO's mixed
+  Flickr image licences, some of which are NonCommercial. That is "unverifiable" under the rule, unless the owner
+  accepts COCO as a known industry risk.
+- **The current model has the cleanest provenance of anything reviewed:** consented, in-house data and an Apache
+  licence.
+- **One caution from Google's own card:** it lists multiple people, people over 4 m away and identity recognition as
+  out of scope, and says the primary intended application is entertainment. That reads as a description, not a
+  restriction, but it should be known for a medical-adjacent use.
+- **Clear comparisons available without new licence risk:**
+  - **Heavy** (accuracy ceiling): card score 94.2 % against Full's 91.8 %, at about half the frame rate. On 25 Dec it
+    counted no better than Full and read an overhead arm 20° low (`bench/results/2026-12-25-primary-model`).
+  - **Lite** (speed): it is in the phone session.
+- **MoveNet** is already an optional verifier behind test switches. It would only become a candidate if the owner
+  accepted the COCO and YouTube data risk.
+
+**Decision needed from the owner only if a non-Google model is wanted:** whether COCO-trained weights are
+acceptable. Until then, MediaPipe stays the only family used.
+
+**Consistency note:** NanoDet-Plus, the person detector the owner approved on 25 Dec, is also trained on COCO only,
+so it carries the same image-licence caveat (recorded in `2026-12-25_light-detector-criteria.md`). If COCO-trained
+weights are judged unacceptable for shipping, that applies to the detector too. The detector is test-only today, and
+the hybrid that uses it failed its gates (`2026-12-25_hybrid-detector-criteria.md`).

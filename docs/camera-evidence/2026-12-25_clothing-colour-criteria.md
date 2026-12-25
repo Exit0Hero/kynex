@@ -91,3 +91,23 @@ nothing goes near the app.
   signal cannot help when the second person is never detected. The person detector addresses that first.
 - **Privacy:** the summary is 32 numbers of colour proportions. It holds no image, face or shape, and cannot
   recognise a person on another day. The design document will set this out for the owner before any app use.
+
+## Lower-cost sampling options for attempt 2 (design notes, 25 Dec 2026; no reliability conclusion before the recordings)
+
+Attempt 1 cost 1.8–5.0 ms per frame (CC-4 failed) because it read the whole torso and legs from the full camera
+picture on every frame. Ways to cut that, cheapest first. Every option keeps the privacy rules: colours stay in
+memory for the session only, nothing is uploaded or saved, and there is no face, no identity database, and colour is
+never the sole identity decision.
+
+| Option | Idea | Expected cost |
+|---|---|---|
+| A. Reuse the detector's picture | read colours from the 320×320 picture already made for NanoDet, inside the worker, off the main thread | ≈ 0 ms on the main thread |
+| B. Few points, not regions | sample a 5×5 grid of single pixels in the torso and thigh boxes instead of every pixel | < 0.1 ms |
+| C. Sample only when needed | refresh at 2–3 per second while one person is in view, and on every frame only while a second person is in view or the identity guard is re-checking | 10× fewer reads |
+| D. Coarse colour | 8×8×8 colour bins, compared by histogram distance | negligible |
+
+- **Proposed attempt 2:** A + B + C, frozen against the same CC-1 to CC-4 marks.
+- **Not before the owner's two-person recordings exist.** They give the clothing contrasts (similar vs different
+  clothes, lighting changes) that one composite clip cannot.
+- **Main risk to test:** similar clothing. Colour then adds nothing, and must not lower the guard's confidence in the
+  real patient.
