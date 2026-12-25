@@ -12,6 +12,9 @@ const map = (u) => {
   // Full vs Heavy phone timing (22 Dec 2026). Heavy is not in the app's public folder: HEAVY_MODEL = path to the official file.
   if (u === "/heavy-phone.html") return join(root, "bench/camera/bottleneck/heavy-phone.html");
   if (u === "/models/pose_landmarker_heavy.task") return process.env.HEAVY_MODEL ?? null;
+  // Lite vs Full phone test (25 Dec 2026). Lite is not in the app's public folder: LITE_MODEL = path to the official file.
+  if (u === "/lite-phone.html") return join(root, "bench/camera/bottleneck/lite-phone.html");
+  if (u === "/models/pose_landmarker_lite.task") return process.env.LITE_MODEL ?? null;
   if (u === "/vision_bundle.mjs") return join(tv, "vision_bundle.mjs");
   // Adaptive-person Stage 3A (development subjects only): harness, bundled SubjectContinuity, Multi-View videos + caches.
   if (u === "/adaptive/composite.html") return join(root, "bench/camera/adaptive/composite.html");
@@ -30,7 +33,7 @@ https.createServer({ key: readFileSync(join(certDir, "key.pem")), cert: readFile
   }
   if (req.method === "POST" && req.url === "/result" && process.env.RESULT_DIR) { // timings only (heavy-phone.html), capped at 4 MB
     let body = ""; req.on("data", (d) => { body += d; if (body.length > 4e6) req.destroy(); });
-    req.on("end", () => { try { JSON.parse(body); const f = join(process.env.RESULT_DIR, `heavy-phone-${Date.now()}.json`); writeFileSync(f, body); console.log("saved", f); res.writeHead(200); } catch { res.writeHead(400); } res.end(); });
+    req.on("end", () => { try { JSON.parse(body); const f = join(process.env.RESULT_DIR, `${(req.headers.referer ?? '').includes('lite-phone') ? 'lite' : 'heavy'}-phone-${Date.now()}.json`); writeFileSync(f, body); console.log("saved", f); res.writeHead(200); } catch { res.writeHead(400); } res.end(); });
     return;
   }
   const p = map(new URL(req.url, "https://x").pathname);
