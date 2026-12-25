@@ -97,7 +97,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     if (TRACE === id || TRACE === "*") {
       const sn = tr.snapshot(), t = (fi / j.fps).toFixed(2);
       if (fi % Math.max(1, Math.round(j.fps / 2)) === 0) console.error(`${TRACE === "*" ? id + " " : ""}${t}s status=${sn.status} placed=${sn.placed} vis=${sn.visibility} notCounting=${JSON.stringify(sn.notCounting)} rej=${JSON.stringify(sn.lastRejection)} framing=${JSON.stringify(sn.framing)} turn=${JSON.stringify(sn.turn)} values=${JSON.stringify(Object.fromEntries(Object.entries(sn.values).map(([k, v]) => [k, v == null ? v : Math.round(v)])))} prog=${sn.progress.toFixed(2)} phase=${sn.phase} reps=${sn.reps.full}/${sn.reps.total} missing=${JSON.stringify(sn.missing)}`);
-      for (const e of evs) console.error(`${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
+      for (const e of evs) console.error(`${TRACE === "*" ? id + " " : ""}${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
     }
   }
   if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
