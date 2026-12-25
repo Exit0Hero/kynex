@@ -117,6 +117,10 @@ export interface CameraSwitches {
    * mostly refused the only person in view (2026-12-25_hardened-reacquisition-impact.md). Owner decision 25 Dec 2026: off
    * for every account; research only, switched on explicitly on a test device (?camhr=1). */
   hardenedReacquisition: boolean;
+  /** 25 Dec 2026 (docs/camera-evidence/2026-12-25_eager-frame-criteria.md): on the main-thread path the next camera callback
+   * is registered before the model runs, so a picture that arrived during the run is analysed straight after instead of
+   * waiting for the following one. Test only (?camef=1). */
+  eagerFrames: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -146,6 +150,7 @@ export const SWITCH_KEYS = [
   "cameraFps30",
   "asyncQuality",
   "hardenedReacquisition",
+  "eagerFrames",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -175,6 +180,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   cameraFps30: false,
   asyncQuality: false,
   hardenedReacquisition: false,
+  eagerFrames: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -206,6 +212,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   cameraFps30: false,
   asyncQuality: false,
   hardenedReacquisition: false,
+  eagerFrames: false,
 });
 
 /**
@@ -247,7 +254,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
@@ -294,6 +301,7 @@ export function switchesLabel(s: CameraSwitches): string {
     cameraFps30: "F3",
     asyncQuality: "AQ",
     hardenedReacquisition: "HR",
+    eagerFrames: "EF",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

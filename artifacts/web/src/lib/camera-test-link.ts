@@ -17,6 +17,7 @@ export function cameraTestLink(href: string, allowed: boolean): string | null {
   consume("camfps", v => setSwitchOverride("cameraFps30", v === "30"));
   consume("camaq", v => setSwitchOverride("asyncQuality", v === "1"));
   consume("camhr", v => setSwitchOverride("hardenedReacquisition", v === "1"));
+  consume("camef", v => setSwitchOverride("eagerFrames", v === "1"));
   consume("camworker", v => {
     try {
       if (v === "1") localStorage.setItem("kynex-pose-worker", "on");

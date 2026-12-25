@@ -514,6 +514,7 @@ export function useCamera(
           // Worker attempt 2 (24 Dec 2026): the waiting picture is a frame handle taken in its own camera callback, with that
           // callback's camera time and metadata, and is used only if still fresh (worker-slot.ts); else the worker waits for
           // the next camera picture. Where VideoFrame is missing, the previous behaviour (newest video image) remains.
+          const eager = experimental && sw.eagerFrames === true;
           const slot = new FreshSlot<VideoFrame>();
           slotRef.current = slot;
           let pending: { capture: number | null; source: Source; frameMeta: FrameMeta } | null = null;
@@ -610,6 +611,15 @@ export function useCamera(
                 if (held) { pendingLegacy = false; slot.offer({ frame: held, capture: source === "captureTime" ? capture : null, arrived: performance.now() }); pending = { capture, source, frameMeta }; }
                 else { slot.clear(); pending = null; pendingLegacy = true; }
               } else { slot.clear(); pending = null; pendingLegacy = false; send(w, capture, source, frameMeta); }
+            } else if (eager) {
+              // eagerFrames: register before the (blocking) model run, so a picture shown during it is analysed next.
+              const handle = video.requestVideoFrameCallback(onVideoFrame);
+              vfc.current = { video, handle };
+              if (!process(capture, source, frameMeta)) {
+                video.cancelVideoFrameCallback(handle);
+                if (vfc.current?.handle === handle) vfc.current = null;
+              }
+              return;
             } else if (!process(capture, source, frameMeta)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };

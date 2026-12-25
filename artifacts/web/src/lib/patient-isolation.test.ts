@@ -37,7 +37,7 @@ test("a real patient's camera ignores every planted test switch", () => {
   }
   // The test-account defaults (leg identity, async quality, stricter re-acquisition) stay off for patients.
   const p = motionEngine(false).switches;
-  for (const k of ["displayLegIdentity", "asyncQuality", "hardenedReacquisition", "cameraFps30", "displayStabiliser"] as const) assert.equal(p[k], false, k);
+  for (const k of ["displayLegIdentity", "asyncQuality", "hardenedReacquisition", "eagerFrames", "cameraFps30", "displayStabiliser"] as const) assert.equal(p[k], false, k);
   // The workerInference switch is on in the shared set; the worker starts only if engine.workerInference (test accounts) is
   // also on (pose.ts useCamera), which is asserted false above.
   assert.equal(p.workerInference, EXPERIMENTAL_SWITCHES.workerInference);
@@ -45,7 +45,7 @@ test("a real patient's camera ignores every planted test switch", () => {
 
 test("test links do nothing for a real patient and leave the device untouched", () => {
   local.clear();
-  const href = "https://app.example/session?camdiag=1&camstab=1&camlegs=1&camfps=30&camaq=1&camhr=1&camworker=1&x=2";
+  const href = "https://app.example/session?camdiag=1&camstab=1&camlegs=1&camfps=30&camaq=1&camhr=1&camef=1&camworker=1&x=2";
   assert.equal(cameraTestLink(href, false), null);
   assert.equal(local.size, 0, "nothing was written");
 });
