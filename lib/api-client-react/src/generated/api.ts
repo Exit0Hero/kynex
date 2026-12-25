@@ -1776,6 +1776,38 @@ export const CaptureInfoEngine = {
 } as const;
 
 /**
+ * @nullable
+ */
+export type CaptureInfoUnconfirmedItemSide = typeof CaptureInfoUnconfirmedItemSide[keyof typeof CaptureInfoUnconfirmedItemSide] | null;
+
+
+export const CaptureInfoUnconfirmedItemSide = {
+  left: 'left',
+  right: 'right',
+} as const;
+
+export type CaptureInfoUnconfirmedItem = {
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  startMs: number;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  endMs: number;
+  /** @nullable */
+  side: CaptureInfoUnconfirmedItemSide;
+  /** Extreme camera value reached (the exercise's unit). */
+  peak: number;
+  /** Fraction of the movement to goal reached. */
+  progress: number;
+  /** @maxLength 160 */
+  reason: string;
+};
+
+/**
  * How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.
  */
 export interface CaptureInfo {
@@ -1816,6 +1848,60 @@ export interface CaptureInfo {
      * @maximum 500
      */
   uncertainAttempts?: number;
+  /**
+     * 26 Dec 2026 (optional): each movement the engine could not confirm, with when, how far it went and why (uncertainAttempts is their count). Times are ms from the track start, like reps. Engineering values, never clinical findings.
+     * @maxItems 100
+     */
+  unconfirmed?: CaptureInfoUnconfirmedItem[];
+  /**
+     * Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).
+     * @minimum 0
+     * @maximum 1000
+     */
+  manualReps?: number;
+  /**
+     * Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).
+     * @minimum 0
+     * @maximum 100
+     */
+  manualHolds?: number;
+}
+
+/**
+ * @nullable
+ */
+export type FormEventSide = typeof FormEventSide[keyof typeof FormEventSide] | null;
+
+
+export const FormEventSide = {
+  left: 'left',
+  right: 'right',
+} as const;
+
+/**
+ * A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.
+ */
+export interface FormEvent {
+  /** @pattern ^[a-z0-9-]{1,60}$ */
+  fault: string;
+  /** @nullable */
+  side: FormEventSide;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  startMs: number;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  endMs: number;
+  /**
+     * @maxItems 33
+     * @items.minimum 0
+     * @items.maximum 32
+     */
+  joints: number[];
 }
 
 export interface SessionExerciseInput {
@@ -1880,6 +1966,11 @@ export interface SessionExerciseInput {
   durationSeconds: number;
   track: MotionTrack | null;
   capture?: CaptureInfo;
+  /**
+     * Optional (24 Dec 2026): each confirmed form fault, for the video recap. Camera only.
+     * @maxItems 300
+     */
+  formEvents?: FormEvent[];
 }
 
 export interface SavedExercise {
@@ -2073,6 +2164,7 @@ export interface ReportExercise {
   hasTrack: boolean;
   durationSeconds: number;
   capture: CaptureInfo | null;
+  formEvents?: FormEvent[];
 }
 
 export type SessionReportCheckIn = {

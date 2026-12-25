@@ -2,31 +2,28 @@ import { getGetMeQueryKey, useGetMe } from "@kynex/api-client-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as original from "@kynex/motion";
 import * as experimental from "@kynex/motion-experimental";
-import { type CameraSwitches, resolveSwitches, savedOverrides } from "./camera-switches.ts";
+import { type CameraSwitches, resolveSwitches, testAccountOverrides } from "./camera-switches.ts";
 
 /**
- * The unified camera defaults on for test accounts using the experimental motion engine
- * (@kynex/motion-experimental) instead of the original one (@kynex/motion), chosen in Account.
- * Kept on this device; real patients always get the original. A session keeps the engine it started with.
- * The experimental engine receives changes one at a time, each only after it has been evaluated on its own.
+ * ONE camera engine (owner decision 19 Dec 2026, docs/camera-evidence/2026-12-19_unified-engine-criteria.md): every
+ * account counts with @kynex/motion-experimental. There is no Original/Experimental choice any more. @kynex/motion stays in
+ * the repository unchanged as a frozen offline baseline (replays and benchmarks only).
+ * Research controls stay test-account only: camera-switch overrides apply to test accounts; real patients always get the
+ * reviewed defaults. "original" remains a type value only so results saved by older app builds can still be read.
  */
 export type EngineChoice = "original" | "experimental";
 
 const KEY = "kynex-motion-engine";
 const listeners = new Set<() => void>();
 
+/** Unified engine: always "experimental". A choice saved by an older build is ignored (and cleared by setSavedEngine). */
 export function savedEngine(): EngineChoice {
-  try {
-    const choice=localStorage.getItem(KEY);
-    return choice === null || choice === "experimental" ? "experimental" : "original";
-  } catch {
-    return "original";
-  }
+  return "experimental";
 }
 
-export function setSavedEngine(choice: EngineChoice): void {
+export function setSavedEngine(_choice: EngineChoice): void {
   try {
-    localStorage.setItem(KEY, choice);
+    localStorage.removeItem(KEY);
   } catch {
     /* private mode: just this page */
   }
@@ -37,7 +34,7 @@ export function useSavedEngine(): [EngineChoice, (c: EngineChoice) => void] {
   const choice = useSyncExternalStore(
     (cb) => (listeners.add(cb), () => listeners.delete(cb)),
     savedEngine,
-    () => "original" as EngineChoice,
+    () => "experimental" as EngineChoice,
   );
   return [choice, setSavedEngine];
 }
@@ -55,7 +52,11 @@ export interface MotionEngine {
   perCameraFrame: boolean;
   /** Fix 2.5: model in a Web Worker where supported (experimental only). */
   workerInference: boolean;
-  framingFor: typeof original.framingFor;
+  /**
+   * Which body parts must be in the picture. Test accounts (owner decision 23 Dec 2026): neck rotation and side bend use
+   * head-and-shoulders framing (bench/results/2026-12-23-neck-false-reps); everyone else gets the reviewed framing.
+   */
+  framingFor: (def: Parameters<typeof experimental.framingFor>[0]) => experimental.Framing;
   /** Fix 2.2: specific repositioning guidance for a framing issue (experimental only; null = the original's generic lines). */
   framingText: typeof experimental.framingText | null;
   getExercise: typeof original.getExercise;
@@ -63,22 +64,26 @@ export interface MotionEngine {
   switches: CameraSwitches;
 }
 
-/** Only test accounts may use the experimental engine; everyone else always gets the original. */
+/** Exercises the owner approved for head-and-shoulders framing on test accounts (23 Dec 2026). */
+const HEAD_FRAMED = new Set(["neck-rotation", "neck-side-bend"]);
+
+/** U1: every account gets the one engine. Camera-switch overrides (research) apply to test accounts only. */
 export function motionEngine(testAccount: boolean | undefined): MotionEngine {
-  const choice: EngineChoice = testAccount ? savedEngine() : "original";
-  const m = (choice === "experimental" ? experimental : original) as unknown as typeof original;
-  const version = choice === "experimental" ? __KYNEX_ENGINE_VERSION_EXPERIMENTAL__ : __KYNEX_ENGINE_VERSION_ORIGINAL__;
-  const switches = resolveSwitches(choice, choice === "experimental" ? savedOverrides() : {});
+  const choice: EngineChoice = "experimental";
+  const m = experimental as unknown as typeof original;
+  const version = __KYNEX_ENGINE_VERSION_EXPERIMENTAL__;
+  const switches = resolveSwitches(choice, testAccount ? testAccountOverrides() : {});
   return {
     choice,
     version,
     ExerciseTracker: m.ExerciseTracker,
     PoseSmoother: m.PoseSmoother,
-    DisplaySmoother: choice === "experimental" && switches.displaySmoothing ? experimental.DisplaySmoother : null,
+    DisplaySmoother: switches.displaySmoothing ? experimental.DisplaySmoother : null,
     perCameraFrame: switches.cameraFrameScheduling,
-    workerInference: switches.workerInference,
-    framingFor: m.framingFor,
-    framingText: choice === "experimental" ? experimental.framingText : null,
+    // Worker remains an unaccepted device research option, not a patient default.
+    workerInference: testAccount === true && switches.workerInference,
+    framingFor: testAccount ? (def) => (HEAD_FRAMED.has(def.id) && experimental.headFramingEligible(def) ? "head" : experimental.framingFor(def)) : experimental.framingFor,
+    framingText: experimental.framingText,
     getExercise: m.getExercise,
     switches,
   };
@@ -88,8 +93,7 @@ export function motionEngine(testAccount: boolean | undefined): MotionEngine {
 export function useMotionEngine(): MotionEngine | null {
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false, staleTime: 60_000 } });
   const test = me.data?.status === 200 && me.data.data.role === "patient" && me.data.data.testAccount;
-  // A cold user query must not permanently lock a test session to Original.
-  // Fail closed if the resolved account is not an authorized test patient.
+  // The engine is the same for everyone; the account only decides whether research overrides apply.
   const [engine, setEngine] = useState<MotionEngine | null>(() => me.isPending ? null : motionEngine(test));
   useEffect(() => {
     if (!me.isPending) setEngine(previous => previous ?? motionEngine(test));

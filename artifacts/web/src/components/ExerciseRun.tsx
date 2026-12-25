@@ -1,18 +1,22 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { HOLD_MS as JUMP_HOLD_MS, START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
+import { carryPosition, mergeCarry, type CameraCarry } from "../lib/manual-carry.ts";
 import { keyPoints } from "../lib/keypoints.ts";
 import { TrackingLoss } from "../lib/tracking-loss.ts";
 import { squatView } from "../lib/squat-view.ts";
 import { FloorPattern } from "../lib/floor-pattern.ts";
 import { HeadPattern } from "../lib/head-pattern.ts";
 import { MovementPattern } from "../lib/movement-pattern.ts";
-import { diagOn, diagEvent, diagTrack } from "../lib/camera-diag.ts";
+import { diagOn, diagEvent, diagTrack, diagDownload } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
-import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, overlayFresh, overlaySourceTime } from "../lib/skeleton-overlay.ts";
+import { trackerCameraOptions } from "../lib/tracker-camera-options.ts";
+import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, previewPose } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
+import { cameraErrorText } from "../lib/camera-errors.ts";
+import { interruptObservation } from "../lib/observation-gap.ts";
 import { orchestration } from "@kynex/motion-experimental";
 import { SessionEvidenceWindow, type ResearchView } from "../lib/models/session-intelligence.ts";
 import { AnalysisBudget, unifiedCameraIntelligence } from "../lib/models/unified-camera-intelligence.ts";
@@ -26,7 +30,8 @@ import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
 import type { Phase } from "../lib/session-timeline.ts";
 import { TrackRecorder } from "../lib/track.ts";
-import { CameraRecorder } from "../lib/videos.ts";
+import { CameraRecorder, type VideoSegment } from "../lib/videos.ts";
+import { CAMERA_DISCONNECTED, CAMERA_RECONNECTED, RecoveryFollower } from "../lib/camera-recovery.ts";
 import { countLines, encouragement, setEndLines, SetTally, type Line } from "../lib/commentary.ts";
 import { hasClips, isSpeaking, speak, speakCount, speakNow, stopSpeaking } from "../lib/voice.ts";
 import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
@@ -34,6 +39,7 @@ import { MoveWatch } from "../lib/level.ts";
 import { buzz, useLevel } from "../lib/use-level.ts";
 import { placementFor, placementLines } from "../lib/placement.ts";
 import { assessQuality, greyOf, qualityAdvice, QUALITY_H, QUALITY_W, type QualityReport } from "../lib/image-quality.ts";
+import { AsyncQualitySampler } from "../lib/quality-sampler.ts";
 import { currentLossLine, lossCause, TrackingGuide } from "../lib/guidance.ts";
 
 import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
@@ -45,6 +51,8 @@ import { RoomHint, roomIssueOf } from "../lib/step-room.ts";
 import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
 import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
 import { FaceShadow, faceShadowWanted } from "../lib/face-shadow.ts";
+import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
+import { unconfirmedOf, type UnconfirmedRep } from "../lib/unconfirmed.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
 const SWAP_GROUPS = ["arms", "legs"] as const;
@@ -60,7 +68,7 @@ export interface RunOutput {
   /** UTC epoch mapped from the movement track monotonic first-frame clock. */
   timelineOriginMs?: number | null;
   result: Omit<SessionExerciseInput, "itemId" | "exerciseSlug" | "feeling">;
-  video: { blob: Blob; outline: number[][]; mirrored: boolean } | null;
+  video: { blob: Blob; outline: number[][]; mirrored: boolean; segments?: VideoSegment[]; trackOffsetMs?: number } | null;
   /** Camera remediation section 19: the end-of-exercise summary shown to the patient (not sent to the server as such). */
   summary?: { kind: ExerciseDefinition["kind"]; data: ExerciseSummary } | null;
 }
@@ -79,9 +87,13 @@ interface Props {
   onTimelinePhase?: (phase: Phase) => void;
   onTimelineEvent?: (label: string) => void;
   /** Only offered when the camera can't start: count by tapping instead (with the camera's error message). */
-  onManual?: (cameraError: string | null) => void;
+  onManual?: (cameraError: string | null, carry: CameraCarry | null) => void;
   /** Manual mode after a camera failure: the error, recorded with the result (Phase 1.8). */
   cameraFallback?: string | null;
+  /** Manual mode after a mid-exercise camera failure: what the camera already counted and recorded (kept, not redone). */
+  carry?: CameraCarry | null;
+  /** The result so far, after each counted rep, hold or tap (stopped, no video): checkpointed so a reload keeps it. */
+  onProgress?: (out: RunOutput) => void;
   /** FIX-10: clinician-set movement range for this exercise (experimental engine; the original ignores it). */
   rangeLevel?: RangeLevel | null;
   /** The patient found this exercise hard last time: a little extra encouragement during the set. */
@@ -157,13 +169,13 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onProgress, onManual, engine, rangeLevel, researchIntelligence, onTimelinePhase, onTimelineEvent, allowResearch }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
   const routed = engine.choice === "experimental";
-  const phase2 = useMemo(() => phase2Motion(routed, def.id, engine.switches.measurementSmoothing),
-    [routed, def.id, engine.switches.measurementSmoothing]);
+  const phase2 = useMemo(() => phase2Motion(routed && !!allowResearch, def.id, engine.switches.measurementSmoothing),
+    [routed, allowResearch, def.id, engine.switches.measurementSmoothing]);
   const researchOn = researchIntelligence === true && routed;
   const [researchView, setResearchView] = useState<ResearchView>(def.view);
   const researchWindow = useRef<SessionEvidenceWindow | null>(null);
@@ -195,7 +207,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [restLeft, setRestLeft] = useState(0);
   const restTimer = useRef(new RestTimer());
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
-  const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; at: number; technique?: boolean } | null>(null);
   const [seen, setSeen] = useState(true);
   const [everPlaced, setEverPlaced] = useState(false);
   // The 3D guide (approved 5 Dec): one rep full screen first ("intro"), then a small window in a corner
@@ -240,8 +252,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [routed]);
   const lastUi = useRef(0);
   const interruptEvidence = useCallback(() => {
-    // The original engine has no missing-frame hook.
-    (tracker.current as {miss?: () => void} | null)?.miss?.();
+    interruptObservation(tracker.current, coach.current);
+    setTip(previous => previous?.technique ? null : previous);
   }, []);
   const loss = useRef(new TrackingLoss());
   const noPoseSince = useRef<number | null>(null);
@@ -259,6 +271,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const lastPopupAt = useRef(-Infinity);
   const [popup, setPopup] = useState<{ cue: string; joints: number[]; frames: ReplayFrame[] } | null>(null);
   const popupOn = useRef(false);
+  // Approved coaching (24 Dec 2026): red joints of the confirmed fault and its correction, shown while it lasts.
+  const highlight = useRef(new FaultHighlight());
+  const [liveFault, setLiveFault] = useState<LiveFault | null>(null);
+  const liveFaultId = useRef<string | null>(null);
   const tipShownAt = useRef(new Map<string, number>());
   const everPlacedRef = useRef(false);
   const floorPattern = useRef<FloorPattern | null>(null);
@@ -291,6 +307,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const qualityRef = useRef<QualityReport | null>(null);
   const qualityAt = useRef(-Infinity);
   const qualityCanvas = useRef<HTMLCanvasElement | null>(null);
+  // 25 Dec 2026 (switch asyncQuality, test accounts): the quality copy is made off the frame path.
+  const qualitySampler = useRef<AsyncQualitySampler | null>(null);
+  const asyncQualityRef = useRef(false);
+  asyncQualityRef.current = !!engine?.switches.asyncQuality;
+  useEffect(() => () => { qualitySampler.current?.stop(); qualitySampler.current = null; }, []);
   // FIX-08: tracking-loss episodes (one controller for all "can't see you" guidance).
   const guideCtl = useRef(new TrackingGuide({ briefMs: 6000, repeatAfterMs: 30000 }));
   const [lossLine, setLossLine] = useState<{ en: string; hi: string } | null>(null);
@@ -379,7 +400,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       pattern.current = engine.choice === "experimental" ? new MovementPattern() : null;
       tracker.current = new ExerciseTracker(def, {
         placement: true,
-        framing: framingFor(def),
+        // The engine type is the original package's; the live engine (experimental) also takes "head" framing.
+        ...({ framing: framingFor(def) } as object),
         ...(side ? { side } : {}),
         // Start-only foot room (12 Dec 2026, experimental engine only): the feet must have room below them before the first start.
         ...(routed ? ({ startFootRoom: START_FOOT_ROOM } as object) : {}),
@@ -388,14 +410,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
         // D-MR-1 attempt 2 (failed SR1): squat stepping rule only behind a test switch, experimental engine only.
         // (The options are typed by the Original engine, which has no plantedFeet.)
-        ...(routed && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
+        // U3: test switches stay test-account only now that every patient runs this engine.
+        ...(routed && allowResearch && def.id === "squat" && steppingTestSwitch() ? ({ overrides: { reps: { plantedFeet: STEPPING_TEST_LIMIT } } } as object) : {}),
         ...(phase2.squatOnset ? ({ squatOnset: true } as object) : {}),
-        // Camera switch repPeakRefinement (test accounts, experimental engine only; off by default).
-        ...(routed && engine.switches.repPeakRefinement ? ({ peakRefinement: true } as object) : {}),
-        // Camera switch measurementSideContinuity (test accounts, experimental engine only; off by default).
-        ...(routed && engine.switches.measurementSideContinuity ? ({ sideContinuity: true } as object) : {}),
-        // P3.1 jointJumpAdaptive: bridge guard-suspect joints for up to the guard's hold time (no measurement meanwhile).
-        ...(routed && engine.switches.jointJumpAdaptive ? ({ suspectGraceMs: JUMP_HOLD_MS } as object) : {}),
+        ...(routed ? trackerCameraOptions(engine.switches) : {}),
       });
       fullTolerance.current = (tracker.current as unknown as { repRule?: { full: number } | null }).repRule?.full ?? null;
       coach.current = makeCoach();
@@ -410,20 +428,27 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   // Put the finished rounds together into one result.
   const finish = useCallback(
-    async (requested: "done" | "stopped") => {
+    async (requested: "done" | "stopped", sink?: (out: RunOutput) => void, peek = false) => {
+      // peek (criteria 2026-12-23, addendum): the result so far, for the reload checkpoint. Ends nothing: the tracker,
+      // recorder, voice and timeline carry on, and there is no video.
       if (finished.current) return;
-      finished.current = true;
+      if (!peek) finished.current = true;
       const { episodes, seconds:lostSeconds } = loss.current.snapshot();
-      onTimelinePhase?.("transition");
-      faceShadow.current?.stop();
+      if (!peek) {
+        onTimelinePhase?.("transition");
+        faceShadow.current?.stop();
+      }
       const status = savedStatusOf(requested, windows.current);
-      endedWell.current = status === "done";
-      if (tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
-      tracker.current = null;
+      if (!peek) endedWell.current = status === "done";
+      const running = tracker.current as unknown as { peek?: () => SessionResult } | null;
+      const liveResult = peek && running?.peek ? { r: running.peek(), side: rounds[live.current.round] ?? null, goT: goT.current } : null;
+      if (!peek && tracker.current) results.current.push({ r: tracker.current.finish(), side: rounds[live.current.round] ?? null, goT: goT.current });
+      if (!peek) tracker.current = null;
+      const sets = liveResult ? [...results.current, liveResult] : results.current;
       // Reps and holds done while the instruction was still playing are not part of the set (never shown or announced).
       // Each result is one set (a tracker per set): alternating exercises keep only the reps the counter accepted (not the
       // extra ones on a side that already had its share), so the saved result matches what was counted and announced.
-      const counted = results.current.map(({ r, side, goT }) => {
+      const counted = sets.map(({ r, side, goT }) => {
         const { kept, dropped } = acceptedRepsOf(def, afterStart(r.reps, goT), perSet);
         return {
         side,
@@ -470,6 +495,18 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           quality: Math.round(h.quality),
         })),
       );
+      // Approved recap (24 Dec 2026): each confirmed form fault in the counted part of each set, on the reps' clock.
+      const formEvents = sets.flatMap(({ r, goT }) =>
+        ((r as { faultEpisodes?: { faultId: string; side: "left" | "right" | null; startMs: number; endMs: number | null; joints: number[] }[] }).faultEpisodes ?? [])
+          .filter((e) => (e.endMs ?? e.startMs) >= goT)
+          .map((e) => ({
+            fault: e.faultId,
+            side: e.side,
+            startMs: Math.max(0, Math.round(track.current.rel(Math.max(e.startMs, goT)))),
+            endMs: Math.max(0, Math.round(track.current.rel(e.endMs ?? e.startMs))),
+            joints: e.joints.filter((j) => j >= 0 && j <= 32).slice(0, 33),
+          })),
+      ).slice(0, 300);
       const faultCounts: Record<string, number> = {};
       for (const { r } of counted) for (const [k, n] of Object.entries(r.faultCounts)) faultCounts[k] = (faultCounts[k] ?? 0) + n;
       // Best range across both sides: the one furthest toward the target.
@@ -482,9 +519,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // in a counted rep, no form score is claimed (the report shows "–").
       const unassessed = (def.id === "squat" && def.view === "side") || counted.some(({ r }) => r.reps.some((x) => ((x as { unassessed?: string[] }).unassessed ?? []).length > 0));
       const vis = counted.map(({ r }) => r.visibleRatio);
-      const blob = await recorder.current.stop();
+      const recorded = peek ? null : await recorder.current.stop();
       // Stopped early: silence. Finished: let the last number and "Well done" play out (upstream).
-      if (!endedWell.current) stopSpeaking();
+      if (!peek && !endedWell.current) stopSpeaking();
       // Section 19: the patient's summary (completed reps include form deviations; partial and unconfirmed apart).
       const summary = summarise({
         kind: def.kind,
@@ -497,7 +534,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         visibleRatio: vis.length ? vis.reduce((a, b) => a + b, 0) / vis.length : null,
         faultText: (id) => def.faults.find((f) => f.id === id)?.message[live.current.lang] ?? id,
       });
-      onFinish({
+      (sink ?? onFinish)({
         timelineOriginMs: track.current.t0 === null ? null : Math.round(performance.timeOrigin + track.current.t0),
         summary: { kind: def.kind, data: summary },
         result: {
@@ -513,9 +550,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           holds,
           faultCounts,
           visibleRatio: vis.length ? Math.round((vis.reduce((a, b) => a + b, 0) / vis.length) * 100) / 100 : null,
-          videoOnPhone: !!blob,
+          videoOnPhone: !!recorded,
           durationSeconds: Math.round((Date.now() - startedAt.current) / 1000),
-          track: track.current.encode(),
+          // The checkpoint never keeps the track (save-recovery.ts), so a peek does not encode it.
+          track: peek ? null : track.current.encode(),
+          ...(formEvents.length ? { formEvents } : {}),
           capture: {
             engine: engine.choice,
             engineVersion: engine.version,
@@ -523,13 +562,36 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             trackingLosses: episodes,
             lostSeconds: Math.round(lostSeconds * 10) / 10,
             cameraFallback: null,
-            uncertainAttempts: results.current.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
+            uncertainAttempts: sets.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
+            // 26 Dec 2026 (owner: attempted, detected, range and tracking confidence kept apart): each unconfirmed movement.
+            ...unconfirmedOf(sets.flatMap(({ r }) => (r as { uncertain?: UnconfirmedRep[] }).uncertain ?? []), (t) => track.current.rel(t)),
           },
         },
-        video: blob ? { blob, outline: recorder.current.outline, mirrored: facing === "user" } : null,
+        // V1/V2: a camera restart leaves several segments; `blob` stays the first so older readers still play something.
+        video: recorded ? { blob: recorded.segments[0]!.blob, outline: recorder.current.outline, mirrored: facing === "user", ...(recorded.segments.length > 1 ? { segments: recorded.segments } : {}), ...(track.current.t0 !== null && recorder.current.startedAt !== null ? { trackOffsetMs: Math.round(track.current.t0 - recorder.current.startedAt) } : {}) } : null,
       });
     },
     [def, facing, onFinish, rounds, engine, perSet, item.sets, onTimelinePhase],
+  );
+
+  // Reload safety (criteria 2026-12-23, addendum): after each accepted rep or hold, the result so far is checkpointed.
+  const progressSoon = useRef<() => void>(() => {});
+  progressSoon.current = () => {
+    if (onProgress) setTimeout(() => void finish("stopped", onProgress, true), 0);
+  };
+
+  // Camera failed mid-exercise and the patient chose tapping: finish the camera's part first (counted reps with their
+  // measurements, video pieces, motion track) and hand it over, so nothing already done is lost or redone.
+  const toManual = useCallback(
+    (error: string | null) => {
+      if (!onManual) return;
+      if (finished.current) return onManual(error, null);
+      const { round: r, set: s } = live.current;
+      const gs = globalSet(r, s);
+      void finish("stopped", (out) => onManual(error, { out, ...carryPosition(out, gs, perSet, def.kind === "reps" && def.laterality === "alternating") }));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onManual, finish, perSet, def],
   );
 
   // A set is done: rest, move to the next side, or finish.
@@ -645,6 +707,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   const onFrame = useCallback(
     (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null, timing?: FrameTiming) => {
+      if (timing) timing.overlayPainted = false;
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
@@ -669,10 +732,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       }
       faceShadow.current?.tick(now, !!frame && [11, 12].every((i) => ((frame.image[i] as { presence?: number; visibility?: number } | undefined)?.presence ?? frame.image[i]?.visibility ?? 0) >= 0.5));
       let state: "good" | "fault" | "idle" = "idle";
+      let faultJointsNow: number[] = [];
+      let highlighted = false;
       let snapshotForFrame: TrackerSnapshot | null = null;
       let snapshotTracker: typeof tracker.current = null;
       // FIX-02: picture quality once a second from a 160 x 120 grey copy (advice only).
-      if (now - qualityAt.current > 1000 && video.videoWidth) {
+      if (asyncQualityRef.current) {
+        (qualitySampler.current ??= new AsyncQualitySampler((q) => { qualityRef.current = q; setQuality(q); })).tick(now, video);
+      } else if (now - qualityAt.current > 1000 && video.videoWidth) {
         qualityAt.current = now;
         let q: QualityReport | null = null;
         try { q = qualityOf(video, (qualityCanvas.current ??= document.createElement("canvas"))); }
@@ -734,6 +801,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           acceptedCount.current = counted;
           if (fb.accepted) {
             diagEvent("accepted", counted);
+            progressSoon.current();
             switchAsked.current = null;
           }
           if (fb.switchTo && fb.switchTo !== switchAsked.current) {
@@ -832,7 +900,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             }
             if (text && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
               tipShownAt.current.set(text, now);
-              setTip({ text, at: now });
+              setTip({ text, at: now, technique: true });
             }
           }
           diagTrack(s.status, s.progress, s.reps.total);
@@ -880,7 +948,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             goT.current = now;
             diagEvent("start", "go");
           }
-          state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
+          {
+            // Experimental engine: only the fault's own joints turn red, the rest stays green. Original engine: whole-colour.
+            const perJoint = "faultJoints" in s;
+            const hl = highlight.current.update(now, perJoint && startGate.current.counting ? liveFaults(s as unknown as Parameters<typeof liveFaults>[0]) : []);
+            highlighted = true;
+            faultJointsNow = hl.joints;
+            if ((hl.fault?.id ?? null) !== liveFaultId.current) { liveFaultId.current = hl.fault?.id ?? null; setLiveFault(hl.fault); }
+            state = !perJoint && s.activeFaults.length ? "fault" : hl.fault || s.status === "active" || s.status === "holding" ? "good" : "idle";
+          }
           if (inSet() >= setTargetOf(def, perSet)) {
             setSnap(s);
             endSet(now);
@@ -915,17 +991,18 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // Camera sprint D (experimental coach only): a rep count is not held back by the voice gap (reps 2-4 s apart lost every
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
+      if (!highlighted && liveFaultId.current !== null) { highlight.current.reset(); liveFaultId.current = null; setLiveFault(null); }
       if (canvas.current) {
         // Drawn: the display pose when the engine has one (fix 2.1); everything above evaluates `frame` only.
         // FIX-05: no framing box; the edge glow shows the state.
         const drawAt = performance.now();
-        const source = routed && timing ? overlaySourceTime(timing, drawAt) : now;
-        const fresh = !routed || overlayFresh(source, drawAt);
+        const { source, fresh, frame: drawing } = previewPose(frame, display, timing, drawAt, routed);
 
         // Never let a lagging drawing follow the live preview for half a second.
         // Scoring above is intentionally untouched; only the preview is withheld.
-        overlayLifetime.current.mark(source, fresh && !!frame);
-        drawPose(canvas.current, video, fresh ? display ?? frame : null, { mirror: facing === "user", focus, state, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
+        overlayLifetime.current.mark(source, !!drawing);
+        const painted = drawPose(canvas.current, video, drawing, { mirror: facing === "user", focus, state, faultJoints: timing?.drawnJoint ? faultJointsNow.map(timing.drawnJoint) : faultJointsNow, raw: fresh ? raw : null, observedOnly: routed, fit, ...(researchRef.current.enabled ? {researchNative:fresh ? timing?.primaryObservation ?? null : null} : {}) });
+        if (timing) timing.overlayPainted = painted;
         if (diagOn && routed && timing) {
           const end = performance.now();
           const stats = overlayPerformance.current.sample(source, end, timing.inferMs);
@@ -951,7 +1028,22 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   );
   // Switch limbSwapGuard: only where left and right matter (one-sided or alternating exercises).
   const focus = [...new Set(def.required("left").concat(def.required("right")))];
-  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus, phase2.adaptiveMeasurement, researchOn);
+  const camera = useCamera(onFrame, engine, def.laterality === "bilateral" ? [] : SWAP_GROUPS, focus, phase2.adaptiveMeasurement, researchOn, framing === "head" ? "head-shoulders" : "torso");
+
+  // V1/V3: an automatic camera restart (useCamera C2) keeps the video (a new segment on the new stream) and is written
+  // into the session timeline as a disconnection and a recovery.
+  const recovery = useRef(new RecoveryFollower());
+  useEffect(() => {
+    if (recovery.current.reconnects(camera.reconnects) && !finished.current) onTimelineEvent?.(CAMERA_DISCONNECTED);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.reconnects]);
+  useEffect(() => {
+    if (!recovery.current.stream() || finished.current) return;
+    const stream = camera.videoRef.current?.srcObject;
+    recorder.current.resume(stream instanceof MediaStream ? stream : null);
+    onTimelineEvent?.(CAMERA_RECONNECTED);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.streamEpoch]);
 
   // Start: camera on, recording, first set.
   useEffect(() => {
@@ -962,7 +1054,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
       recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
-      if (faceShadowWanted(def.id, routed)) {
+      // U3: face-shadow diagnostics (a second model in a worker) stay test-account only.
+      if (faceShadowWanted(def.id, routed && !!allowResearch)) {
         const v = camera.videoRef.current;
         faceShadow.current = new FaceShadow({
           base: location.origin,
@@ -1155,6 +1248,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
           <div className="w-[34%] text-right">
             {researchIntelligence && !researchOn && <span className="text-xs">Original fallback</span>}
+            {/* Opt-in diagnostics (test accounts, ?camdiag=1): saves this page's camera runs as a file on the phone only. */}
+            {allowResearch && diagOn && <button type="button" className="mb-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] text-white" data-testid="diag-save" onClick={() => void diagDownload(def.id)}>Save camera diagnostics</button>}
             {diagOn && researchOn && <div className="rounded-lg bg-black/75 p-1.5 text-[10px]" data-testid="session-research">
               <p>Camera intelligence</p>
               {overlayStats && <p data-testid="overlay-latency">Preview processing p95: {overlayStats.age} ms · inference: {overlayStats.inference} ms{overlayStats.stale > 0 ? ` · ${overlayStats.stale}/${overlayStats.samples} old frames withheld` : ""}</p>}
@@ -1177,7 +1272,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         {!hint && placed && s?.status === "calibrating" && <p className="mx-auto mt-2 w-fit rounded-full bg-black/50 px-3 py-1 text-sm">{lang === "en" ? "Hold still…" : "स्थिर रहिए…"}</p>}
       </div>
       {/* One short line at a time, in a slim strip above the controls. */}
-      {showTip && !popup && <p role="status" className="absolute inset-x-6 bottom-24 z-20 mx-auto w-fit max-w-md truncate rounded-full bg-accent-500/95 px-4 py-2 text-center text-sm font-semibold">{showTip}</p>}
+      {liveFault && !popup && <p role="status" className="absolute inset-x-6 bottom-24 z-20 mx-auto w-fit max-w-md truncate rounded-full bg-[#b42323]/95 px-4 py-2 text-center text-sm font-semibold text-white" data-testid="live-correction">{liveFault.cue[lang]}</p>}
+      {showTip && !popup && !liveFault && <p role="status" className="absolute inset-x-6 bottom-24 z-20 mx-auto w-fit max-w-md truncate rounded-full bg-accent-500/95 px-4 py-2 text-center text-sm font-semibold">{showTip}</p>}
       {popup && (
         <CorrectionPopup
           frames={popup.frames}
@@ -1221,9 +1317,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       {camera.error && (
         <div className="absolute inset-0 z-30 grid place-items-center p-6 text-center">
           <div>
-            <p className="font-medium">{camera.error}</p>
+            <p className="font-medium">{camera.errorCode ? cameraErrorText(camera.errorCode, lang) : camera.error}</p>
             {onManual && (
-              <button type="button" onClick={() => onManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
+              <button type="button" onClick={() => toManual(camera.error)} className="mt-3 rounded-xl bg-white px-4 py-2 font-semibold text-brand-900">
                 {lang === "en" ? "Count by tapping instead" : "इसके बजाय टैप करके गिनें"}
               </button>
             )}
@@ -1297,7 +1393,7 @@ function GuideWindow({ exerciseId, lang, mode, onOpen, onClose, side }: { exerci
       ref={box}
       className={
         small
-          ? `absolute z-30 aspect-[3/4] w-[min(17vw,18vh)] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[14%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
+          ? `absolute z-[25] aspect-[3/4] w-[min(17vw,18vh)] max-w-[180px] touch-none select-none overflow-hidden rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.55)] ring-2 ring-white/85 md:w-[14%] ${drag ? "" : `transition-all duration-300 ${CORNER_CLS[corner]}`}`
           : "absolute inset-0 z-30 flex flex-col bg-brand-900"
       }
       style={small && drag ? { left: drag.x, top: drag.y } : undefined}
@@ -1388,13 +1484,14 @@ function PhoneMoved({ lang }: { lang: Lang }) {
 /* ================================================================ manual */
 
 /** Counting by tapping (or a timer for holds): exercises shown by video, and when the camera isn't used. */
-function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cameraFallback, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
+function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onProgress, cameraFallback, carry = null, encourage = false, onTimelinePhase, onTimelineEvent }: Props) {
   const rounds = roundsOf(def, item);
   const perSet = def.kind === "reps" ? (item.reps ?? def.dose.reps ?? 10) : 1;
   const holdSeconds = item.holdSeconds ?? def.dose.holdSeconds ?? 20;
   const totalSets = item.sets * rounds.length;
-  const [setNo, setSetNo] = useState(1);
-  const [count, setCount] = useState(0);
+  // A mid-exercise camera failure: carry on from the camera's set and count (criteria 2026-12-23 manual fallback).
+  const [setNo, setSetNo] = useState(() => Math.min(totalSets, Math.max(1, carry?.setNo ?? 1)));
+  const [count, setCount] = useState(() => (carry && carry.setNo <= totalSets ? carry.count : 0));
   const [reps, setReps] = useState(0);
   const [holds, setHolds] = useState(0);
   const [holdLeft, setHoldLeft] = useState<number | null>(null);
@@ -1411,11 +1508,9 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
   const manualFinished=useRef(false);
   const manualPhase: Phase = paused ? "paused" : restLeft !== null ? "rest" : !counting ? "setup" : "exercise";
   useLayoutEffect(() => { if(!manualFinished.current) onTimelinePhase?.(manualPhase); },[manualPhase,onTimelinePhase]);
-  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) => {
-    if(manualFinished.current) return;
-    manualFinished.current=true;
-    onTimelinePhase?.("transition");
-    onFinish({
+  const outFor = (status: "done" | "stopped", r: number, h: number, sets: number): RunOutput => {
+    const durationSeconds = Math.round((Date.now() - started.current) / 1000);
+    const manualOut: RunOutput = {
       result: {
         mode: "manual",
         status,
@@ -1430,13 +1525,22 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
         faultCounts: {},
         visibleRatio: null,
         videoOnPhone: false,
-        durationSeconds: Math.round((Date.now() - started.current) / 1000),
+        durationSeconds,
         track: null,
         capture: { engine: null, engineVersion: null, appBuild: APP_BUILD, trackingLosses: null, lostSeconds: null, cameraFallback: cameraFallback ?? null },
       },
       video: null,
-    });
+    };
+    return carry ? mergeCarry(carry, { status, repsTapped: r, holdsTapped: h, setsDone: Math.max(0, sets), durationSeconds, cameraFallback: cameraFallback ?? null, alternating: def.kind === "reps" && def.laterality === "alternating" }, manualOut) : manualOut;
   };
+  const done = (status: "done" | "stopped", r = reps, h = holds, sets = setNo - (status === "done" ? 0 : 1)) => {
+    if(manualFinished.current) return;
+    manualFinished.current=true;
+    onTimelinePhase?.("transition");
+    onFinish(outFor(status, r, h, sets));
+  };
+  // Reload safety: the result so far after each tap or timed hold (criteria 2026-12-23, addendum rule 13).
+  const progress = (r: number, h: number) => { if (!manualFinished.current) onProgress?.(outFor("stopped", r, h, setNo - 1)); };
 
   const clipFor = (l: Line) => hasClips(l, lang);
   const setComplete = (r: number, h: number) => {
@@ -1471,6 +1575,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
       onTimelineEvent?.(`Manual hold completed, set ${setNo}`);
       setHoldLeft(null);
       setHolds((h) => h + 1);
+      progress(reps, holds + 1);
       setComplete(reps, holds + 1);
       return;
     }
@@ -1488,6 +1593,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
     setCounting(true);
     setCount(c);
     setReps((r) => r + 1);
+    progress(reps + 1, holds);
     if (voiceOn) {
       const [first, ...after] = countLines(c, perSet, clipFor);
       speakNow(first!, lang);

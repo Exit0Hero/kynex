@@ -47,6 +47,15 @@ export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
 
 export type Feeling = (typeof FEELINGS)[number];
 
+/** A confirmed form fault: times are ms from the track start (like reps); joints are the landmarks the rule uses. */
+export interface FormEvent {
+  fault: string;
+  side: "left" | "right" | null;
+  startMs: number;
+  endMs: number;
+  joints: number[];
+}
+
 /** A rep as saved: the camera engine's record, plus which set it belongs to. Times are ms from the track start. */
 export interface SavedRep {
   set: number;
@@ -169,6 +178,12 @@ export interface CaptureInfo {
   cameraFallback: string | null;
   /** Camera remediation (optional): movements the engine could not confirm (not counted, not partial). */
   uncertainAttempts?: number;
+  /** 26 Dec 2026 (optional): each of those movements, with when, how far it went and why it was not confirmed. */
+  unconfirmed?: { startMs: number; endMs: number; side: "left" | "right" | null; peak: number; progress: number; reason: string }[];
+  /** Reps counted by tapping after the camera failed mid-exercise (included in repsFull; never in the measured reps). */
+  manualReps?: number;
+  /** Holds timed by tapping after the camera failed mid-exercise (included in holdsDone; never in the measured holds). */
+  manualHolds?: number;
 }
 
 /** The result of one exercise within a session. */
@@ -209,6 +224,8 @@ export const sessionExercises = pgTable(
     videoOnPhone: boolean("video_on_phone").notNull().default(false),
     durationSeconds: integer("duration_seconds").notNull().default(0),
     capture: jsonb("capture").$type<CaptureInfo>(),
+    /** Confirmed form faults for the video recap (24 Dec 2026); null for older results and manual mode. */
+    formEvents: jsonb("form_events").$type<FormEvent[]>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("session_exercises_session_idx").on(t.sessionId)],

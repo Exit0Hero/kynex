@@ -37,6 +37,19 @@ export const EXERCISE_MEASUREMENT_PROFILES:readonly Profile[]=Object.freeze([
   profile('hamstring-curl',[knee()],'Projected knee flexion only; thigh stability is not assessed.'),
   profile('single-leg-stance',[],'Balance duration, support foot and sway need dedicated validation.'),
   profile('plank',[],'Hold duration and whole-body alignment need dedicated validation.'),
+  // 18 Dec 2026: the eleven exercises moved from tap counting to the camera. No research measurement yet for any of them
+  // (they are counted by the camera's rep rule only), so none claims a channel.
+  profile('squats-foam-pad',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('ball-squats',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('wall-push-ups',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('glutes-all-fours-foam-pads',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('lower-traps-wall-band',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('lower-traps-ball',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('lats-light-band',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('rows-medium-band',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('side-walking',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('corner-stretch',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
+  profile('hamstring-stretch-belt',[],'No dedicated research measurement yet; counted by the camera\'s rep rule only.'),
 ]);
 const byId=new Map(EXERCISE_MEASUREMENT_PROFILES.map(p=>[p.id,p]));
 export function exerciseMeasurementProfile(id:string):Profile|undefined {return byId.get(id);}

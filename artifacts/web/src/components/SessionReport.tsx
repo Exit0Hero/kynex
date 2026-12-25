@@ -7,10 +7,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ok } from "../lib/api.ts";
 import { dateText, timeText, valueText } from "../lib/format.ts";
 import { decodeTrack } from "../lib/track.ts";
-import { getVideo, type StoredVideo } from "../lib/videos.ts";
+import { getVideo, outlineAt, playbackSegments, type StoredVideo } from "../lib/videos.ts";
+import { clock, momentAt, momentsOf, seekFor, type Moment } from "../lib/recap.ts";
 import { RepChart } from "./Charts.tsx";
 import { FigurePlayer, type Mark } from "./Figure.tsx";
 import { Badge, Button, feelingWord } from "./ui.tsx";
+import { unconfirmedLines } from "../lib/unconfirmed.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -370,7 +372,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
           <Button tone="plain" onClick={() => setShowVideo((v) => !v)}>
             {showVideo ? T.hide[lang] : T.video[lang]}
           </Button>
-          {showVideo && <PhoneVideo id={e.id} lang={lang} />}
+          {showVideo && <PhoneVideo id={e.id} lang={lang} e={e} />}
         </div>
       )}
     </section>
@@ -387,26 +389,52 @@ function Def({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Plays the exercise video kept on this phone, with the body outline drawn on top. */
-function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
+function PhoneVideo({ id, lang, e }: { id: string; lang: Lang; e?: ReportExercise }) {
   const [v, setV] = useState<StoredVideo | null | undefined>(undefined);
-  const [url, setUrl] = useState<string | null>(null);
+  // Approved recap (24 Dec 2026): the saved form faults on this video's clock; red joints and the correction at that moment.
+  const def = e ? findExercise(e.exercise.slug) : undefined;
+  const rule = (id: string) => def?.faults.find((f) => f.id === id);
+  const formEvents = (e as { formEvents?: Parameters<typeof momentsOf>[0] } | undefined)?.formEvents;
+  const moments = useMemo(() => (v && e ? momentsOf(formEvents, e.reps, v.trackOffsetMs) : []), [v, e, formEvents]);
+  const momentsRef = useRef<Moment[]>([]);
+  momentsRef.current = moments;
+  const [shown, setShown] = useState<Moment | null>(null);
+  const shownRef = useRef<Moment | null>(null);
+  const durations = useRef<(number | null)[]>([]);
+  const pendingTime = useRef<number | null>(null);
+  // V2: one object URL per segment (one unless the camera was restarted during the exercise); `seg` is the one shown.
+  const [urls, setUrls] = useState<string[]>([]);
+  const [seg, setSeg] = useState(0);
+  const autoplayNext = useRef(false);
   const [playing, setPlaying] = useState(false);
   const video = useRef<HTMLVideoElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const url = urls[seg] ?? null;
+  const starts = useRef<number[]>([]);
 
   useEffect(() => {
-    let u: string | null = null;
+    let made: string[] = [];
     void getVideo(id).then((found) => {
       setV(found);
       if (found) {
-        u = URL.createObjectURL(found.blob);
-        setUrl(u);
+        const parts = playbackSegments(found);
+        starts.current = parts.map((p) => p.startMs);
+        made = parts.map((p) => URL.createObjectURL(p.blob));
+        setUrls(made);
+        setSeg(0);
       }
     });
     return () => {
-      if (u) URL.revokeObjectURL(u);
+      made.forEach((u) => URL.revokeObjectURL(u));
     };
   }, [id]);
+
+  // V2: when a segment ends during playback, the next one starts by itself.
+  useEffect(() => {
+    if (!autoplayNext.current) return;
+    autoplayNext.current = false;
+    void video.current?.play();
+  }, [seg]);
 
   // Draw the outline for the current playback time.
   useEffect(() => {
@@ -422,12 +450,11 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
         c.height = h;
         const g = c.getContext("2d")!;
         g.clearRect(0, 0, w, h);
-        const ms = el.currentTime * 1000;
-        let sample = v.outline[0];
-        for (const s of v.outline) {
-          if (s[0]! > ms) break;
-          sample = s;
-        }
+        const ms = (starts.current[seg] ?? 0) + el.currentTime * 1000;
+        const sample = outlineAt(v.outline, ms);
+        const now = momentAt(momentsRef.current, ms);
+        if (now !== shownRef.current) { shownRef.current = now; setShown(now); }
+        const red = new Set(now?.joints ?? []);
         if (sample && el.videoWidth) {
           // Fit like object-contain.
           const k = Math.min(w / el.videoWidth, h / el.videoHeight);
@@ -443,6 +470,8 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
             if (sample.length <= 2 + Math.max(a, b) * 2) continue;
             const A = pt(a);
             const B = pt(b);
+            g.strokeStyle = red.has(a) && red.has(b) ? "#ff5757" : "rgba(255,255,255,0.9)";
+            g.lineWidth = red.has(a) && red.has(b) ? 5 : 3;
             g.beginPath();
             g.moveTo(A.x, A.y);
             g.lineTo(B.x, B.y);
@@ -454,7 +483,7 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [v, url]);
+  }, [v, url, seg]);
 
   if (v === undefined) return <p className="text-sm text-ink-faint">…</p>;
   if (!v || !url) return <p className="text-sm text-ink-soft">{T.noVideo[lang]}</p>;
@@ -465,12 +494,27 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
           ref={video}
           src={url}
           playsInline
+          onLoadedMetadata={(ev) => {
+            const el = ev.currentTarget;
+            durations.current[seg] = Number.isFinite(el.duration) ? el.duration * 1000 : null;
+            if (pendingTime.current !== null) { el.currentTime = pendingTime.current; pendingTime.current = null; void el.play(); }
+          }}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
+          onEnded={() => {
+            if (seg + 1 < urls.length) {
+              autoplayNext.current = true;
+              setSeg(seg + 1);
+            } else setPlaying(false);
+          }}
           className={`aspect-[3/4] w-full object-contain sm:aspect-video ${v.mirrored ? "-scale-x-100" : ""}`}
         />
         <canvas ref={canvas} className={`pointer-events-none absolute inset-0 size-full ${v.mirrored ? "-scale-x-100" : ""}`} aria-hidden />
+        {shown && (
+          <p role="status" className="absolute inset-x-3 bottom-3 mx-auto w-fit max-w-[90%] truncate rounded-full bg-[#b42323]/95 px-3 py-1 text-center text-xs font-semibold text-white" data-testid="recap-correction">
+            {shown.rep !== null ? (lang === "en" ? `Rep ${shown.rep} · ` : `रेप ${shown.rep} · `) : ""}{rule(shown.fault)?.cue[lang] ?? rule(shown.fault)?.message[lang] ?? shown.fault}
+          </p>
+        )}
       </div>
       <div className="flex gap-2">
         <Button
@@ -485,10 +529,45 @@ function PhoneVideo({ id, lang }: { id: string; lang: Lang }) {
         >
           {playing ? "❚❚" : "▶"}
         </Button>
-        <Button tone="plain" onClick={() => video.current && (video.current.currentTime = 0)}>
+        <Button
+          tone="plain"
+          onClick={() => {
+            if (seg !== 0) {
+              autoplayNext.current = false;
+              setSeg(0);
+            } else if (video.current) video.current.currentTime = 0;
+          }}
+        >
           ⟲
         </Button>
       </div>
+      {moments.length > 0 && (
+        <div className="flex flex-col gap-1" data-testid="moments-to-improve">
+          <p className="text-sm font-semibold">{lang === "en" ? "Moments to improve" : "सुधारने वाले पल"}</p>
+          <ul className="flex flex-col gap-1">
+            {moments.map((m, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  aria-pressed={shown === m}
+                  className={`w-full rounded-lg border px-2 py-1.5 text-left text-sm ${shown === m ? "border-[#b42323] bg-red-50 text-[#791f1f]" : "border-line bg-white"}`}
+                  onClick={() => {
+                    const target = seekFor(starts.current, urls.map((_, k) => durations.current[k] ?? null), m.atMs);
+                    if (!target) return;
+                    if (target.seg !== seg) { pendingTime.current = target.time; autoplayNext.current = false; setSeg(target.seg); }
+                    else if (video.current) { video.current.currentTime = target.time; void video.current.play(); }
+                  }}
+                >
+                  <span className="font-semibold tabular-nums">{clock(m.atMs)}</span>
+                  {m.rep !== null ? (lang === "en" ? ` · Rep ${m.rep}` : ` · रेप ${m.rep}`) : ""}
+                  {m.side ? (lang === "en" ? ` · ${m.side}` : ` · ${m.side === "left" ? "बायाँ" : "दायाँ"}`) : ""}
+                  {" · "}{rule(m.fault)?.message[lang] ?? m.fault}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -503,6 +582,10 @@ function CaptureLine({ e }: { e: ReportExercise }) {
         `Mode: ${e.mode}`,
         c.trackingLosses !== null ? `Out of view: ${c.trackingLosses}× (${c.lostSeconds ?? 0} s)` : null,
         c.cameraFallback ? `Camera failed: ${c.cameraFallback}` : null,
+        // 26 Dec 2026: each movement the camera could not confirm (never counted), with when and why.
+        c.unconfirmed?.length ? `Not confirmed by the camera: ${unconfirmedLines(c.unconfirmed).join("; ")}` : null,
+        // Counted by tapping after a mid-exercise camera failure: in the totals, never among the measured reps.
+        c.manualReps || c.manualHolds ? `Tapped after camera failed: ${c.manualReps ?? 0} rep${c.manualReps === 1 ? "" : "s"}${c.manualHolds ? `, ${c.manualHolds} hold${c.manualHolds === 1 ? "" : "s"}` : ""}` : null,
         `Build: ${c.appBuild}`,
       ]
         .filter(Boolean)

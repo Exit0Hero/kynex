@@ -69,14 +69,17 @@ export class PoseWorker {
     }
   }
 
-  /** Analyses the frame the video shows now. `t` is the frame time used for smoothing (performance.now() clock). */
-  async infer(video: HTMLVideoElement, t: number): Promise<{ frames: PoseFrame[]; inferMs: number }> {
-    if (this.dead) throw this.dead;
-    if (this.busy) throw new Error("pose worker already busy");
+  /**
+   * Analyses the frame the video shows now, or `held`: a frame handle taken earlier in its own camera callback (worker
+   * attempt 2), transferred to the worker as is. `t` is the frame time used for smoothing (performance.now() clock).
+   */
+  async infer(video: HTMLVideoElement, t: number, held?: VideoFrame | null): Promise<{ frames: PoseFrame[]; inferMs: number }> {
+    if (this.dead) { held?.close(); throw this.dead; }
+    if (this.busy) { held?.close(); throw new Error("pose worker already busy"); }
     this.busy = true;
     try {
       const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0;
-      const image = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(t * 1000) }) : await createImageBitmap(video);
+      const image = held ?? (typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(t * 1000) }) : await createImageBitmap(video));
       if (this.dead) { image.close(); throw this.dead; }
       const id = ++this.seq;
       const ts = Math.max(t, this.lastTs + 1); // MediaPipe needs strictly increasing times

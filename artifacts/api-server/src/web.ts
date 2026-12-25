@@ -21,7 +21,9 @@ export async function attachWebApp(app: Express) {
   if (!fs.existsSync(path.join(dist, "index.html"))) throw new Error(`Web app not built: ${dist} is missing. Run pnpm build.`);
   app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }), (_req, res) => void res.status(404).end());
   // Body-tracking model and runtime (about 30 MB) and the 3D demo body: cache for a week so phones download them once.
-  for (const dir of ["models", "mediapipe", "avatar", "exercise-videos"]) {
+  // P0 (19 Dec 2026): every asset folder answers 404 for a missing file, never index.html. "tfjs" (TF.js WASM runtime)
+  // and "regional" (hand/face worker) were missing here. Keep in step with artifacts/web/asset-guard.ts ASSET_DIRS.
+  for (const dir of ["models", "mediapipe", "tfjs", "regional", "avatar", "exercise-videos"]) {
     app.use(`/${dir}`, express.static(path.join(dist, dir), { maxAge: "7d" }), (_req, res) => void res.status(404).end());
   }
   app.use(express.static(dist, { index: false, maxAge: 0 }));

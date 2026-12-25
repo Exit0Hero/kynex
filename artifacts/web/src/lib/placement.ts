@@ -1,4 +1,5 @@
-import type { ExerciseDefinition, Framing } from "@kynex/motion";
+import type { ExerciseDefinition } from "@kynex/motion";
+import type { Framing } from "@kynex/motion-experimental";
 
 /**
  * FIX-01 (camera remediation): where to put the phone for each exercise, from its starting position, camera view and what
@@ -22,7 +23,7 @@ export interface Placement {
   /** Which way the person faces the phone. */
   facing: "front" | "side";
   /** Body regions that must stay in the picture. */
-  regions: "head-to-feet" | "head-to-hips" | "head-to-knees";
+  regions: "head-to-feet" | "head-to-hips" | "head-to-knees" | "head-and-shoulders";
   /**
    * Phone pitch the level check accepts (degrees; + = screen tilted back / camera looking up). A phone on the floor
    * leans back against something; a phone on a table stands upright.
@@ -34,6 +35,10 @@ export function placementFor(def: Pick<ExerciseDefinition, "position" | "view">,
   const facing = def.view === "side" ? "side" : "front";
   if (def.position === "supine" || def.position === "prone" || def.position === "quadruped") {
     return { mount: "floor", alternatives: ["low"], heightCm: [0, 30], distanceM: [2, 3], orientation: "landscape", facing, regions: "head-to-feet", pitchDeg: [-5, 25] };
+  }
+  // Head-and-shoulders framing (neck rotation and side bend, test accounts, 23 Dec 2026): a closer phone at table height.
+  if (framing === "head") {
+    return { mount: "table", alternatives: ["low"], heightCm: [60, 110], distanceM: [0.6, 1.2], orientation: "portrait", facing, regions: "head-and-shoulders", pitchDeg: [-8, 15] };
   }
   if (def.position === "seated") {
     return framing === "upper"
@@ -56,6 +61,7 @@ const REGIONS: Record<Placement["regions"], L> = {
   "head-to-feet": { en: "Head to feet in view", hi: "सिर से पैर तक दिखें" },
   "head-to-hips": { en: "Head to hips in view", hi: "सिर से कमर तक दिखें" },
   "head-to-knees": { en: "Head to knees in view", hi: "सिर से घुटनों तक दिखें" },
+  "head-and-shoulders": { en: "Head and shoulders in view", hi: "सिर और कंधे दिखें" },
 };
 
 /** Short lines for the setup cards (one line each; details are behind "More"). */

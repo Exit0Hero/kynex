@@ -1,5 +1,5 @@
-import { dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2 } from "../geometry.ts";
-import { LM, otherSide } from "../landmarks.ts";
+import { angle2, dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2 } from "../geometry.ts";
+import { idx, LM, otherSide, type Side } from "../landmarks.ts";
 import type { ExerciseDefinition, PoseFrame } from "../types.ts";
 import {
   joint,
@@ -13,6 +13,12 @@ import {
   t,
   trunkSideLean,
 } from "./helpers.ts";
+
+/** Knee angle (hip-knee-ankle) in the image plane on one side, for side-on views (degrees, 180 = straight). */
+function knee2D(f: PoseFrame, side: Side): number | null {
+  const v = angle2(img(f, idx(side, "Hip")), img(f, idx(side, "Knee")), img(f, idx(side, "Ankle")));
+  return Number.isFinite(v) ? v : null;
+}
 
 export const sitToStand: ExerciseDefinition = {
   id: "sit-to-stand",
@@ -90,6 +96,9 @@ export const squat: ExerciseDefinition = {
   ],
   precautions: [t("Only go as low as is pain-free.", "केवल उतना नीचे जाइए जितना बिना दर्द हो।")],
   required: reqBoth("Shoulder", "Hip", "Knee", "Ankle"),
+  // Phase 3: side-on, the near knee's bend lies in the picture plane, so it is measured in 2D (no monocular depth);
+  // the far leg is hidden behind it. Knee-valgus and side-lean need the front view and are not judged side-on.
+  sideView: { joints: ["Shoulder", "Hip", "Knee", "Ankle"], measure: (f, s) => knee2D(f, s), faults: [] },
   metric: {
     label: "Knee flexion",
     unit: "deg",
@@ -100,7 +109,11 @@ export const squat: ExerciseDefinition = {
   // (Mendeley CC BY 4.0, CDC public domain), so without it reps stopped being counted (see RepRule).
   // No stepping rule by default (owner's decision, 7 Dec 2026): D-MR-1 attempt 2 failed SR1 and is available only through
   // the test switch (STEPPING_TEST_LIMIT, tracker.ts; CAMERA_ROADMAP.md).
-  reps: { rest: 168, target: 100, minRepMs: 900, restAdapt: 20, trackedCycle: true, corroborate: legShortening },
+  reps: {
+    rest: 168, target: 100, minRepMs: 900, restAdapt: 20, trackedCycle: true, corroborate: legShortening,
+    // Fast reps attempt 3: brisk squats (whole movement 0.6-0.9 s) count when both knees bent and the feet stayed put.
+    fastBilateral: { minMs: 600, ratio: 0.5, maxTravel: 0.15, perSide: (f) => [joint(f, "left", "Hip", "Knee", "Ankle"), joint(f, "right", "Hip", "Knee", "Ankle")] },
+  },
   faults: [
     {
       id: "knee-valgus",
@@ -247,6 +260,10 @@ export const forwardLunge: ExerciseDefinition = {
   region: "knee",
   tags: ["strength", "knee", "hip", "balance"],
   view: "side",
+  // 22 Dec 2026: the split stance rotates the pelvis with every lunge (hip turn 23-44 deg on a fixed ~45 deg camera in
+  // Drive lunges (7)) while the trunk stays square to the direction of travel (shoulders 37-51 deg). Reading the hips
+  // alone dropped the side-view check at the top of each lunge and lost the reps that straddled it.
+  viewTurn: "trunk",
   position: "standing",
   kind: "reps",
   laterality: "alternating",
@@ -269,11 +286,12 @@ export const forwardLunge: ExerciseDefinition = {
     unit: "deg",
     compute: (f) => mostBentKnee(f),
   },
-  reps: { rest: 165, target: 100, minRepMs: 700, corroborate: legShortening, attributeSide: leadSide },
+  reps: { rest: 165, target: 100, minRepMs: 700, restAdapt: 20, corroborate: legShortening, attributeSide: leadSide },
   faults: [
     {
       id: "knee-past-toes",
       uses: (s) => [LM.nose, LM.leftEar, LM.rightEar, ...reqBoth("Shoulder", "Hip", "Ankle")(), ...req("Knee", "FootIndex")(s)],
+      highlight: (s) => req("Knee", "Ankle", "FootIndex")(s),
       message: t("Front knee is far past the toes", "आगे का घुटना उँगलियों से बहुत आगे है"),
       cue: t("Keep your front knee above your ankle", "आगे का घुटना टखने के ऊपर रखिए"),
       severity: "minor",
@@ -317,6 +335,9 @@ function supportSeen(f: PoseFrame): boolean | null {
   return seen ? false : null;
 }
 
+/** Calf raise: largest ankle rise that can still be a heel raise (the foot stays on the floor). */
+const MAX_HEEL_RISE_CM = 10;
+
 export const calfRaise: ExerciseDefinition = {
   id: "calf-raise",
   name: t("Calf raise", "एड़ी उठाना"),
@@ -339,6 +360,12 @@ export const calfRaise: ExerciseDefinition = {
     label: "Ankle rise (heel-lift proxy)",
     unit: "cm",
     baselineOf: (f, s) => ankleY(f, s),
+    // baselineOf is an image coordinate: without this the 3 cm stillness check compared image fractions with 3 and
+    // accepted a baseline taken mid-raise (Drive calf raises (11), already raising when the clip starts).
+    baselineDelta: (f, d) => imgToCm(f, d),
+    // Owner's calf raises (23 Dec 2026): a raise held during the start became the reference, so every later raise read
+    // zero. Heels cannot go below the floor: a steady lower standing level replaces it (bench/results/2026-12-23-own-exercises).
+    restFloor: { below: 1.5, holdMs: 600, steady: 1.0 },
     compute: (f, s, { baseline }) => {
       if (baseline === null) return null;
       const v = imgToCm(f, baseline - ankleY(f, s));
@@ -366,8 +393,10 @@ export const calfRaise: ExerciseDefinition = {
       // as a share of the ankle's rise in the same frame, is checked through the knee's own height.
       reference: (f) => { const s = nearSide(f); const d = ankleY(f, s) - kneeY(f, s); return d > 0.02 ? kneeY(f, s) : null; },
       measure: (f, standingKneeY) => { const s = nearSide(f); return imgToCm(f, standingKneeY - kneeY(f, s)); },
-      // The knee must rise at least half as much as the ankle rise that counts (shin length stays the same).
-      required: (peakRise) => Math.max(1.2, 0.5 * peakRise),
+      // The knee must rise at least half as much as the ankle rise that counts (shin length stays the same). An ankle
+      // rise beyond 10 cm is the foot leaving the floor (a step or a lunge, Drive calf raises (12): 12 cm), not a heel
+      // raise (4-6 cm): never confirmed.
+      required: (peakRise) => (peakRise > MAX_HEEL_RISE_CM ? Infinity : Math.max(1.2, 0.5 * peakRise)),
     },
   },
   faults: [kneeBent(160)],
@@ -425,6 +454,7 @@ export const hamstringCurl: ExerciseDefinition = {
     {
       id: "thigh-swinging",
       uses: (s) => [LM.nose, LM.leftEar, LM.rightEar, ...req("Shoulder", "Hip", "Knee")(s)],
+      highlight: (s) => req("Hip", "Knee")(s),
       message: t("Thigh is moving forward", "जाँघ आगे जा रही है"),
       cue: t("Keep your thigh pointing down", "जाँघ नीचे की ओर सीधी रखिए"),
       severity: "minor",

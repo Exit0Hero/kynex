@@ -45,3 +45,32 @@ test("camera switch measurementSmoothing off: raw coordinates, same hidden-joint
     assert.equal(a.image[0]!.presence, 0.9); // presence passed through
   }
 });
+
+test("explicit suspect flags block measurement, drawing and peak refinement even if visibility stayed high", () => {
+  for (const passThrough of [false, true]) {
+    const m = new PoseSmoother({ keepUnsmoothed: true, passThrough });
+    const d = new DisplaySmoother();
+    const bad = frame(33, .8);
+    bad.suspect = [25];
+    const output = m.apply(bad);
+    for (const points of [output.image, output.world, output.unsmoothed!.image, output.unsmoothed!.world, d.apply(bad).image]) {
+      assert.equal(points[25]!.visibility, 0);
+      assert.equal(points[26]!.visibility, .9);
+    }
+    assert.equal(bad.image[25]!.visibility, .9);
+    assert.equal(m.apply(frame(66)).image[25]!.x, .4);
+  }
+});
+
+test("reacquisition preserves the tracker readiness signal and starts both filters clean", () => {
+  for (const smoother of [new PoseSmoother(), new DisplaySmoother()]) {
+    smoother.apply(frame(0));
+    const f = frame(33, .65);
+    f.reacquired = true;
+    const out = smoother.apply(f);
+    assert.equal(out.reacquired, true);
+    assert.equal(out.image[15]!.x, .65);
+    assert.equal(out.world[15]!.x, .65);
+    assert.equal(smoother.apply(frame(66)).reacquired, undefined);
+  }
+});

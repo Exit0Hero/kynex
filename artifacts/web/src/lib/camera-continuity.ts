@@ -26,6 +26,21 @@ export function workerFrameFresh(start: number, now: number, originalAspect: num
     Number.isFinite(originalAspect) && originalAspect > 0 && Number.isFinite(currentAspect) && currentAspect > 0 &&
     Math.abs(originalAspect - currentAspect) <= .01;
 }
+/** A new camera stream or subject lock cannot inherit the previous readiness.
+ * Keep the marker armed through missing/withheld poses; consume it once on
+ * the first measurement frame delivered to the existing tracker. */
+export class ReacquisitionReadiness {
+  private required: boolean;
+  constructor(reconnecting = false) { this.required = reconnecting; }
+  get pending(): boolean { return this.required; }
+  require(): void { this.required = true; }
+  deliver<T extends object>(frame: T | null): (T & { reacquired?: boolean }) | null {
+    if (!frame || !this.required) return frame;
+    this.required = false;
+    return { ...frame, reacquired: true };
+  }
+}
+
 /** Foreground-only watchdog: absence of a body is not a stalled camera. */
 export class CameraContinuity {
   private last: number;
@@ -74,4 +89,18 @@ export class InferenceWatch {
     this.active=null;
     pending?.release();
   }
+}
+
+/** A secondary-model snapshot can fail even on browsers exposing VideoFrame
+ * (e.g. an unreadable frame during a track change). Never retry on a later
+ * image for the current observation. The primary result remains valid. */
+export function optionalSnapshot<T>(capture: () => T, onFailure: () => void): T | null {
+  try { return capture(); }
+  catch { onFailure(); return null; }
+}
+
+/** Use the exact input of the primary worker. A failed clone must skip verification,
+ * never substitute the newer live picture under the older frame's timestamp. */
+export function verificationFrame<T>(held: { clone(): T } | null | undefined, live: () => T, failed: () => void): T | null {
+  return optionalSnapshot(held ? () => held.clone() : live, failed);
 }

@@ -11,7 +11,8 @@ function render(entries,opts={},dims=[400,400,400,400,1],meta={}){
   const ctx={save(){},restore(){},beginPath(){},fill(){},stroke(){},
     moveTo(x,y){bones.push([x,y]);},lineTo(x,y){bones.push([x,y]);},
     arc(x,y,r){dots.push([x,y,r]);}};
-  paintSkeleton(ctx,{image:entries,...meta},SKELETON,{mirror:false,state:'good',focus:[],...opts},...dims);
+  const painted=paintSkeleton(ctx,{image:entries,...meta},SKELETON,{mirror:false,state:'good',focus:[],...opts},...dims);
+  assert.equal(painted,dots.length>0||bones.length>0);
   return {dots,bones};
 }
 test('mirroring, contain, cover, cropping and pixel ratio follow the preview',()=>{

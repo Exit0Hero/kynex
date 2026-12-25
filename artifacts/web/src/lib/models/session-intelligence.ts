@@ -27,10 +27,11 @@ export function sessionEvidence(frameId: number, generation: number, exerciseId:
     !Number.isFinite(native.aspect) || checked.aspect!==native.aspect || Math.abs(native.aspect-width/height)>0.01 ||
     native.image.length!==33 || checked.image.length!==33) return base;
   const modelId = "mp-pose-full";
+  const suspect = new Set([...(native as PoseFrame & {suspect?:number[]}).suspect??[], ...(checked as PoseFrame & {suspect?:number[]}).suspect??[]]);
   const points=POSE_IDS.flatMap((id,i)=>{
     const p=native.image[i], q=checked.image[i];
     if (!p || !q) return [];
-    const ok=observed(p)&&observed(q)&&p.x===q.x&&p.y===q.y;
+    const ok=!suspect.has(i)&&observed(p)&&observed(q)&&p.x===q.x&&p.y===q.y;
     const image={id,x:p.x,y:p.y,z:p.z,modelId,space:"image-normalized",status:ok?"observed":"uncertain"};
     const w=native.world[i],v=checked.world[i];
     if(!w||!v)return [image];

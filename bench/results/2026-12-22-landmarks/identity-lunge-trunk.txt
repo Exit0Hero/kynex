@@ -1,0 +1,6 @@
+﻿replays 288 (inputs 4 x exercises 36 x modes 2)
+identical 284 / 288; changed 4
+  dance|forward-lunge|app: full 0->0, partial 0->0, uncertain 0->0, events 2->2
+  dance|forward-lunge|plain: full 0->0, partial 0->0, uncertain 0->0, events 1->1
+  squats|forward-lunge|app: full 5->5, partial 0->0, uncertain 0->0, events 21->22
+  squats|forward-lunge|plain: full 5->5, partial 0->0, uncertain 0->0, events 22->23

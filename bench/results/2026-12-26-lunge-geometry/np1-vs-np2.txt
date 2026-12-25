@@ -1,0 +1,30 @@
+Lunge bottoms: 90 in 15 clips (primary C:/Users/kanch/kynex-lab/data/jitter-2026-12-25/np1, retest C:/Users/kanch/kynex-lab/data/jitter-2026-12-25/np2)
+| measure | unit | seen | value median (10-90 %) | retest median / 90 % | hold median / 90 % |
+|---|---|---|---|---|---|
+| spacing | torso | 98 % | 1.09 (0.45 to 1.68) | 0.03 / 0.20 | 0.03 / 0.47 |
+| spacing3d | m | 98 % | 0.61 (0.26 to 0.79) | 0.04 / 0.13 | 0.04 / 0.19 |
+| backKneeHeight | torso | 92 % | 0.21 (-0.02 to 0.86) | 0.03 / 0.20 | 0.06 / 0.16 |
+| backKneeHeight3d | m | 92 % | 0.02 (-0.07 to 0.33) | 0.02 / 0.10 | 0.03 / 0.11 |
+| frontKnee | deg | 93 % | 76 (57 to 131) | 3 / 13 | 5 / 29 |
+| frontKnee3d | deg | 93 % | 75 (59 to 123) | 4 / 13 | 6 / 20 |
+| backKnee | deg | 93 % | 83 (65 to 118) | 3 / 14 | 5 / 23 |
+| backKnee3d | deg | 93 % | 85 (66 to 134) | 4 / 13 | 6 / 21 |
+| trunkLean | deg | 98 % | 8 (-1 to 21) | 1 / 3 | 1 / 3 |
+| kneePastToes | torso | 92 % | 0.05 (-0.20 to 0.28) | 0.03 / 0.14 | 0.04 / 0.36 |
+
+Per clip (medians at the bottoms):
+dr-lunges-1   n=9 spacing=0.66 spacing3d=0.40 backKneeHeight=0.85 backKneeHeight3d=0.42 frontKnee=131 frontKnee3d=142 backKnee=104 backKnee3d=114 trunkLean=11 kneePastToes=0.19
+dr-lunges-2   n=6 spacing=1.48 spacing3d=0.77 backKneeHeight=0.78 backKneeHeight3d=0.21 frontKnee=99 frontKnee3d=104 backKnee=149 backKnee3d=149 trunkLean=8 kneePastToes=0.16
+dr-lunges-3   n=3 spacing=1.78 spacing3d=0.62 backKneeHeight=– backKneeHeight3d=– frontKnee=116 frontKnee3d=122 backKnee=110 backKnee3d=108 trunkLean=-1 kneePastToes=–
+dr-lunges-4   n=4 spacing=0.87 spacing3d=0.67 backKneeHeight=0.23 backKneeHeight3d=0.06 frontKnee=86 frontKnee3d=86 backKnee=81 backKnee3d=85 trunkLean=22 kneePastToes=-0.02
+dr-lunges-5   n=5 spacing=0.83 spacing3d=0.56 backKneeHeight=0.24 backKneeHeight3d=0.06 frontKnee=83 frontKnee3d=81 backKnee=78 backKnee3d=87 trunkLean=16 kneePastToes=-0.07
+dr-lunges-6   n=4 spacing=1.07 spacing3d=0.55 backKneeHeight=0.53 backKneeHeight3d=0.12 frontKnee=72 frontKnee3d=84 backKnee=87 backKnee3d=91 trunkLean=1 kneePastToes=0.26
+dr-lunges-7   n=5 spacing=1.23 spacing3d=0.64 backKneeHeight=0.24 backKneeHeight3d=0.01 frontKnee=80 frontKnee3d=71 backKnee=79 backKnee3d=78 trunkLean=15 kneePastToes=0.15
+dr-lunges-8   n=7 spacing=0.59 spacing3d=0.34 backKneeHeight=0.24 backKneeHeight3d=0.06 frontKnee=103 frontKnee3d=89 backKnee=81 backKnee3d=82 trunkLean=6 kneePastToes=0.08
+dr-lunges-9   n=2 spacing=0.76 spacing3d=0.76 backKneeHeight=0.41 backKneeHeight3d=0.06 frontKnee=106 frontKnee3d=73 backKnee=65 backKnee3d=89 trunkLean=10 kneePastToes=0.03
+dr-lunges-10  n=4 spacing=1.20 spacing3d=0.39 backKneeHeight=-0.33 backKneeHeight3d=-0.10 frontKnee=24 frontKnee3d=32 backKnee=101 backKnee3d=106 trunkLean=93 kneePastToes=0.88
+dr-lunges-11  n=6 spacing=0.71 spacing3d=0.35 backKneeHeight=0.87 backKneeHeight3d=0.38 frontKnee=152 frontKnee3d=141 backKnee=108 backKnee3d=113 trunkLean=9 kneePastToes=-0.03
+dr-lunges-12  n=7 spacing=1.86 spacing3d=0.80 backKneeHeight=0.06 backKneeHeight3d=0.02 frontKnee=76 frontKnee3d=87 backKnee=103 backKnee3d=101 trunkLean=2 kneePastToes=-0.20
+dr-lunges-13  n=13 spacing=1.41 spacing3d=0.73 backKneeHeight=0.22 backKneeHeight3d=0.03 frontKnee=73 frontKnee3d=73 backKnee=83 backKnee3d=76 trunkLean=1 kneePastToes=-0.01
+own-ex-9      n=7 spacing=1.11 spacing3d=0.62 backKneeHeight=-0.03 backKneeHeight3d=-0.05 frontKnee=66 frontKnee3d=68 backKnee=72 backKnee3d=70 trunkLean=-1 kneePastToes=0.15
+own-ex-1      n=8 spacing=1.03 spacing3d=0.60 backKneeHeight=0.13 backKneeHeight3d=0.04 frontKnee=75 frontKnee3d=86 backKnee=72 backKnee3d=69 trunkLean=10 kneePastToes=0.22

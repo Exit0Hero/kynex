@@ -35,8 +35,10 @@ import { streakDays } from "../../lib/progress.ts";
 import { unlockSounds } from "../../lib/sounds.ts";
 import { askMotionPermission } from "../../lib/tilt.ts";
 import { checkpoint, recover, sendResult } from "../../lib/save-recovery.ts";
+import { carryHasWork, type CameraCarry } from "../../lib/manual-carry.ts";
 import { saveVideo } from "../../lib/videos.ts";
 import { speak, stopSpeaking } from "../../lib/voice.ts";
+import { diagDownload, diagOn } from "../../lib/camera-diag.ts";
 import { JUST_FINISHED_KEY, sessionMinutes } from "../PatientHome.tsx";
 
 type Lang = "en" | "hi";
@@ -74,7 +76,7 @@ const FLAG_CHIP: Record<CheckInFlag, { en: string; hi: string }> = {
 type Step =
   | { kind: "start" }
   | { kind: "red-flag" }
-  | { kind: "run"; index: number; mode: "camera" | "manual"; cameraFallback?: string | null }
+  | { kind: "run"; index: number; mode: "camera" | "manual"; cameraFallback?: string | null; carry?: CameraCarry | null }
   | { kind: "feeling"; index: number; out: RunOutput }
   | { kind: "after" };
 
@@ -171,6 +173,8 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
   const [recovered] = useState(() => resumeId && items[0] ? recover(resumeId, items[0].id) : null);
   const attempt = useRef(recovered?.id ?? "");
   const sending = useRef(false);
+  /** One attempt id for an exercise's in-progress checkpoints (a reload sends it once); reset when the exercise changes. */
+  const progressId = useRef("");
   const [step, setStep] = useState<Step>(recovered ? {kind:"feeling", index:0, out:recovered.out}
     : resumeId && !items.length ? { kind: "after" } : { kind: "start" });
   useEffect(() => {
@@ -219,6 +223,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
   const openCamera = (index: number) => {
     if(sessionId) beginTimeline(sessionId);
     markPhase("setup",items[index]!.exercise.name.en);
+    progressId.current = "";
     unlockSounds();
     // An exercise shown by video: no camera; watch and count by tapping.
     if (getVideoExercise(items[index]!.exercise.slug)) return setStep({ kind: "run", index, mode: "manual" });
@@ -403,10 +408,27 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
               setError(en ? "Keep this tab open until saved." : "सेव होने तक यह टैब खुला रखें।");
             setStep({ kind: "feeling", index: step.index, out });
           }}
+          onProgress={(out) => {
+            // Reload safety: the exercise's result so far (stopped, no video) replaces the checkpoint after each rep.
+            if (!progressId.current) progressId.current = crypto.randomUUID();
+            checkpoint(sessionId!,item.id,{id:progressId.current,out,at:Date.now()});
+          }}
           onTimelinePhase={allowResearch ? (phase) => markPhase(phase,item.exercise.name.en) : undefined}
           onTimelineEvent={allowResearch ? (label) => timeline.current?.event(item.exercise.name.en,label) : undefined}
-          onManual={(cameraError) => { markPhase("setup",item.exercise.name.en); setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start" }); }}
+          onManual={(cameraError, carry) => {
+            markPhase("setup",item.exercise.name.en);
+            // The camera's part is kept for the tapping run, and checkpointed so a reload during tapping still has it.
+            const kept = carry && carryHasWork(carry.out) ? carry : null;
+            if (kept) {
+              if (!progressId.current) progressId.current = crypto.randomUUID();
+              const fallback = cameraError ?? "Camera could not start";
+              checkpoint(sessionId!,item.id,{id:progressId.current,out:{...kept.out,result:{...kept.out.result,capture:kept.out.result.capture ? {...kept.out.result.capture,cameraFallback:fallback} : kept.out.result.capture}},at:Date.now()});
+              timeline.current?.event(item.exercise.name.en,"Camera failed; counting continues by tapping");
+            }
+            setStep({ kind: "run", index: step.index, mode: "manual", cameraFallback: cameraError ?? "Camera could not start", carry: kept });
+          }}
           cameraFallback={step.cameraFallback ?? null}
+          carry={step.kind === "run" ? (step.carry ?? null) : null}
           rangeLevel={item.rangeLevel}
         />
       );
@@ -430,6 +452,8 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
               : en ? `Nice work, ${name}. ${def.name.en} is done.` : `बहुत बढ़िया, ${name}। ${def.name.hi} पूरा हुआ।`}
           </p>
           <Stats3 lang={lang} tallies={[t]} streak={streak} holds={def.kind !== "reps"} />
+          {/* Opt-in diagnostics (test accounts, ?camdiag=1): this exercise's camera data as a file on the phone only. */}
+          {allowResearch && diagOn && <button type="button" className="mt-3 rounded-full border px-3 py-1.5 text-sm" data-testid="diag-save-done" onClick={() => void diagDownload(def.id)}>Save camera diagnostics</button>}
           {step.out.summary && (
             // Camera remediation section 19 (kept through the upstream sync): completed reps (form notes by rep number),
             // partial and unconfirmed apart, possible support use, camera interruptions. No score.

@@ -1,0 +1,131 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kynex: Lite vs Full phone test</title>
+<style>body{margin:0;background:#000;color:#fff;font:16px sans-serif}video,canvas{position:absolute;top:0;left:0;width:100vw;height:100vh;object-fit:contain}
+#cue{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:34px;font-weight:bold;text-shadow:0 0 6px #000}
+#s{position:absolute;bottom:0;left:0;right:0;background:#000c;padding:10px;white-space:pre-wrap}#go{position:absolute;top:40%;left:10%;width:80%;font-size:24px;padding:20px;border-radius:12px}
+table{border-collapse:collapse;font-size:13px}td,th{border:1px solid #666;padding:3px 5px}</style></head>
+<body><video id="v" playsinline muted></video><canvas id="c"></canvas><div id="cue"></div><button id="go">Start (phone on the floor, stand on your mark)</button><div id="s">Tap Start. Takes about 7 minutes. Follow the big words at the top.</div>
+<script type="module">
+// DEVELOPMENT DIAGNOSTIC ONLY. Not part of the app. Criteria: docs/camera-evidence/2026-12-25_lite-vs-full-criteria.md.
+// MediaPipe Pose Full vs Lite with the app's settings (front camera 1280x960@30 ideal, GPU, VIDEO mode, numPoses 2),
+// alternating full, lite, full, lite. Each segment runs the same scripted routine (still, 10 squats, step out and back,
+// second person walks behind). Only summary numbers are sent to the laptop (POST /result): no image, no landmark.
+// URL options: ?order=full,lite,full,lite&warm=4
+const P = new URLSearchParams(location.search);
+const ORDER = (P.get("order") ?? "full,lite,full,lite").split(","), WARM = +(P.get("warm") ?? 4), GPU_WAIT = 20;
+// Script (seconds after warm-up). Both models get exactly the same routine.
+const SCRIPT = [[0, 10, "still", "STAND STILL"], [10, 42, "squat", "10 SLOW SQUATS"], [42, 50, "out", "STEP OUT OF VIEW (RIGHT)"],
+  [50, 58, "back", "COME BACK, STAND STILL"], [58, 72, "walker", "HELPER: WALK BEHIND YOU (or stand still)"]];
+const SEG = SCRIPT.at(-1)[1];
+const s = document.getElementById("s"), v = document.getElementById("v"), c = document.getElementById("c"), g = c.getContext("2d"), go = document.getElementById("go"), cue = document.getElementById("cue");
+const R = window.__lite = { ua: navigator.userAgent, renderer: null, settings: null, segments: [], error: null, startedAt: new Date().toISOString() };
+try { const gl = document.createElement("canvas").getContext("webgl2"); const e = gl.getExtension("WEBGL_debug_renderer_info"); R.renderer = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch {}
+const q = (a, p) => { const x = a.filter(Number.isFinite).sort((m, n) => m - n); return x.length ? x[Math.min(x.length - 1, Math.floor(p * x.length))] : null; };
+const r1 = (x) => (x === null || x === undefined ? null : Math.round(x * 10) / 10);
+let step = "start";
+const report = (e) => {
+  R.error = `${e?.name ?? "Error"}: ${e?.message ?? e}`; R.errorStep = step; R.errorStack = String(e?.stack ?? "").slice(0, 1500);
+  s.textContent = `Stopped at step "${step}".\n${R.error}`;
+  fetch("/result", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(R) }).catch(() => {});
+};
+window.addEventListener("error", (ev) => report(ev.error ?? ev.message));
+window.addEventListener("unhandledrejection", (ev) => report(ev.reason));
+const beat = () => fetch("/progress", { method: "POST", body: `${step} | ${cue.textContent}` }).catch(() => {});
+// Geometry helpers (image landmarks in pixels; world landmarks in metres).
+const ang = (a, b, c2) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], w = [c2.x - b.x, c2.y - b.y, c2.z - b.z]; const d = u[0] * w[0] + u[1] * w[1] + u[2] * w[2]; return Math.acos(Math.max(-1, Math.min(1, d / (Math.hypot(...u) * Math.hypot(...w) || 1)))) * 180 / Math.PI; };
+const knee = (wl) => (ang(wl[23], wl[25], wl[27]) + ang(wl[24], wl[26], wl[28])) / 2; // mean knee angle, world landmarks
+const centre = (p) => ({ x: (p[11].x + p[12].x + p[23].x + p[24].x) / 4, y: (p[11].y + p[12].y + p[23].y + p[24].y) / 4 });
+const torso = (p) => Math.hypot((p[11].x + p[12].x - p[23].x - p[24].x) / 2, (p[11].y + p[12].y - p[23].y - p[24].y) / 2);
+go.onclick = async () => {
+  go.remove();
+  const hb = setInterval(beat, 3000); beat();
+  let wake = null; try { wake = await navigator.wakeLock?.request("screen"); } catch {}
+  try {
+    step = "camera";
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error(`camera API unavailable (secure context: ${window.isSecureContext})`);
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } }, audio: false });
+    const track = stream.getVideoTracks()[0];
+    v.srcObject = stream; await v.play();
+    R.settings = track.getSettings?.() ?? {};
+    step = "load MediaPipe runtime";
+    const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs");
+    const fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    let lastTs = 0;
+    for (let i = 0; i < ORDER.length; i++) {
+      const name = ORDER[i];
+      const seg = { model: name, n: i + 1, delegate: "GPU", loadMs: null, ms: [], lat: [], gaps: [], frames: 0, seconds: null,
+        still: [], knees: [], reps: 0, repDepths: [], outFrames: 0, ghostOut: 0, returnMs: null, twoFrames: 0, swaps: 0, walkerFrames: 0, lostInSquat: 0 };
+      R.segments.push(seg);
+      cue.textContent = `Loading ${name}…`; s.textContent = `Model ${i + 1} of ${ORDER.length}. Go back to your mark.`;
+      step = `load ${name}`;
+      const make = (delegate) => PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: `/models/pose_landmarker_${name}.task`, delegate }, runningMode: "VIDEO", numPoses: 2, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+      const t = performance.now(); let model;
+      const within = (p, sec) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`GPU set-up did not finish in ${sec} s`)), sec * 1000))]);
+      try { model = await within(make("GPU"), GPU_WAIT); } catch (e) { seg.delegate = "CPU"; seg.gpuError = String(e); model = await make("CPU"); }
+      seg.loadMs = Math.round(performance.now() - t);
+      step = `run ${name}`;
+      await new Promise((done, fail) => {
+        const t0 = performance.now(); let prevC = null, prevStill = null, lastStart = null, down = false, minK = 180, backAt = null, prevPair = null;
+        const onFrame = (now, meta) => { try { frame(now, meta); } catch (e) { fail(e); } };
+        const frame = (now, meta) => {
+          const el = (performance.now() - t0) / 1000 - WARM;
+          const phase = el < 0 ? null : SCRIPT.find(([a, b]) => el >= a && el < b);
+          cue.textContent = el < 0 ? `GET READY (${name})` : phase ? phase[3] : "";
+          const ts = Math.max(now, lastTs + 1); lastTs = ts;
+          const a = performance.now(); let res = null;
+          model.detectForVideo(v, ts, (r) => { res = { lm: r.landmarks.map((p) => p.map((k) => ({ x: k.x, y: k.y, z: k.z, v: k.visibility ?? 0 }))), wl: r.worldLandmarks.map((p) => p.map((k) => ({ x: k.x, y: k.y, z: k.z }))) }; });
+          const end = performance.now(), ms = end - a;
+          if (phase) {
+            seg.ms.push(ms); seg.frames++;
+            if (lastStart !== null) seg.gaps.push(a - lastStart);
+            if (typeof meta?.captureTime === "number" && meta.captureTime <= a) seg.lat.push(end - meta.captureTime);
+            const n = res?.lm.length ?? 0, kind = phase[2];
+            // Primary person = the one nearest the previous primary (centre continuity), else the larger torso.
+            let pi = -1;
+            if (n) { const cs = res.lm.map(centre); pi = prevC ? cs.reduce((b, cc, j) => Math.hypot(cc.x - prevC.x, cc.y - prevC.y) < Math.hypot(cs[b].x - prevC.x, cs[b].y - prevC.y) ? j : b, 0) : res.lm.reduce((b, p, j) => torso(p) > torso(res.lm[b]) ? j : b, 0); }
+            const p = pi >= 0 ? res.lm[pi] : null, w = pi >= 0 ? res.wl[pi] : null;
+            if (kind === "still" && p) { // landmark stability: frame-to-frame movement of hips/knees/ankles, in torso lengths
+              const ids = [23, 24, 25, 26, 27, 28];
+              if (prevStill) seg.still.push(ids.reduce((sum, k) => sum + Math.hypot(p[k].x - prevStill[k].x, p[k].y - prevStill[k].y), 0) / ids.length / torso(p));
+              prevStill = p;
+            } else prevStill = null;
+            if (kind === "squat") {
+              if (!p) seg.lostInSquat++;
+              else { const k = knee(w); seg.knees.push(k); minK = Math.min(minK, k); if (!down && k < 120) down = true; else if (down && k > 160) { seg.reps++; seg.repDepths.push(Math.round(minK)); down = false; minK = 180; } }
+            }
+            if (kind === "out") { seg.outFrames++; if (n) seg.ghostOut++; }
+            if (kind === "back") { if (backAt === null) backAt = a; if (seg.returnMs === null && p && p[25].v > 0.5 && p[26].v > 0.5) seg.returnMs = Math.round(a - backAt); }
+            if (kind === "walker") {
+              seg.walkerFrames++;
+              if (n >= 2) seg.twoFrames++;
+              // Identity swap: the primary's centre jumps by more than one torso length between frames.
+              if (p && prevPair && Math.hypot(centre(p).x - prevPair.x, centre(p).y - prevPair.y) > torso(p)) seg.swaps++;
+              prevPair = p ? centre(p) : prevPair;
+            }
+            prevC = p ? centre(p) : prevC;
+          }
+          lastStart = a;
+          if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
+          g.clearRect(0, 0, c.width, c.height); g.fillStyle = name === "lite" ? "#0cf" : "#0f0";
+          for (const pp of res?.lm ?? []) for (const k of pp) if (k.v > 0.5) g.fillRect(k.x * c.width - 5, k.y * c.height - 5, 10, 10);
+          if (el >= SEG) { seg.seconds = (performance.now() - t0) / 1000 - WARM; model.close(); done(); }
+          else if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(onFrame);
+          else requestAnimationFrame((tt) => onFrame(tt, null));
+        };
+        if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(onFrame); else requestAnimationFrame((tt) => onFrame(tt, null));
+      });
+      Object.assign(seg, { med: r1(q(seg.ms, 0.5)), p95: r1(q(seg.ms, 0.95)), fps: r1(seg.frames / seg.seconds), latMed: r1(q(seg.lat, 0.5)), latP95: r1(q(seg.lat, 0.95)),
+        gapMed: r1(q(seg.gaps, 0.5)), stillJitter: q(seg.still, 0.5), kneeMin: r1(q(seg.knees, 0.02)), kneeMed: r1(q(seg.knees, 0.5)) });
+      delete seg.ms; delete seg.lat; delete seg.gaps; delete seg.still; delete seg.knees; // send summaries only
+    }
+    step = "summary";
+    R.settingsEnd = track.getSettings?.() ?? {}; track.stop(); v.srcObject = null; g.clearRect(0, 0, c.width, c.height); cue.textContent = "DONE";
+    let sent = "not sent";
+    try { const res = await fetch("/result", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(R) }); sent = res.ok ? "sent to the laptop" : `send failed (${res.status})`; } catch (e) { sent = "send failed: " + e; }
+    s.innerHTML = `<b>Done, ${sent}.</b> ${R.settings.width}x${R.settings.height}@${R.settings.frameRate}<table><tr><th>#</th><th>model</th><th>ms med/p95</th><th>results/s</th><th>latency med/p95</th><th>still jitter</th><th>reps</th><th>back ms</th><th>2-person frames</th><th>swaps</th></tr>` +
+      R.segments.map((x) => `<tr><td>${x.n}</td><td>${x.model} ${x.delegate}</td><td>${x.med}/${x.p95}</td><td>${x.fps}</td><td>${x.latMed}/${x.latP95}</td><td>${x.stillJitter?.toFixed(4)}</td><td>${x.reps}</td><td>${x.returnMs}</td><td>${x.twoFrames}/${x.walkerFrames}</td><td>${x.swaps}</td></tr>`).join("") + "</table>Screenshot this screen if it says send failed.";
+  } catch (e) { report(e); }
+  clearInterval(hb); beat();
+  try { await wake?.release(); } catch {}
+};
+</script></body></html>

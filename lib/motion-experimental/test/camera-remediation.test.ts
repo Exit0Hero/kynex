@@ -306,3 +306,55 @@ for (const def of EXERCISES.filter((d) => d.kind === "reps" && d.reps)) {
     assert.ok(gapped <= full - 1, `${def.id}: ${gapped} counted with a gap vs ${full} without`);
   });
 }
+
+test("Calf-raise baseline needs stillness: raising from the first frame does not set a raised start level", () => {
+  // 4 raises from the very first frame (no still start), 3 s standing still, then 6 raises.
+  const P = 2500, first = 4 * P, still = 3000;
+  const lift = (t: number) => (t < first ? 0.06 * Math.min(1, 1.6 * bump(t % P, P)) : t < first + still ? 0 : t < first + still + 6 * P ? 0.06 * Math.min(1, 1.6 * bump((t - first - still) % P, P)) : 0);
+  const x = placed("calf-raise", sideRun(first + still + 6 * P + 1000, (t) => ({ heelLift: lift(t) })));
+  // The early raises may or may not be counted once a baseline exists, but the baseline must be the standing level:
+  // every one of the 6 raises after the still period is counted, and nothing is invented.
+  const after = x.result.reps.filter((r) => r.full && r.startMs >= first + still - 200);
+  assert.equal(after.length, 6, JSON.stringify(x.result.reps.map((r) => [r.startMs, r.full, +r.peak.toFixed(1)])));
+  assert.ok(counted(x) <= 10);
+});
+
+test("Split-stance lunges whose top never reads straighter than ~152 deg are counted (lunge restAdapt)", () => {
+  // Drive lunges (7): feet stay split, the knees read 150-152 deg between reps (rest 165), 0 of 4 counted.
+  const P = 4000; // 1.5 s held at the top, 2.5 s down and up
+  const frames = sideRun(1500 + 5 * P, (t) => {
+    const v = (t - 1500) % P;
+    const d = t < 1500 || v < 1500 ? 0 : bump(v - 1500, 2500);
+    return { lead: "left", step: 0.38, depth: 0.3 + 0.7 * d };
+  });
+  assert.equal(counted(placed("forward-lunge", frames)), 5);
+});
+
+test("Calf raise: an ankle rise far beyond a heel raise (the foot leaves the floor) is not counted", () => {
+  // heelLift 0.06 is a normal raise (counted, FIX-12); 0.2 lifts the ankle ~3x as far: a step, not a heel raise.
+  assert.equal(counted(placed("calf-raise", calfRaises({}, 0.06))), 6);
+  const step = placed("calf-raise", calfRaises({}, 0.2));
+  assert.equal(counted(step), 0, JSON.stringify(step.result.reps.map((r) => +r.peak.toFixed(1))));
+});
+
+// Owner's calf raises (23 Dec 2026, bench/results/2026-12-23-own-exercises/CRITERIA.md rule 5): a raise held still at
+// the start became the standing reference, and every later raise read zero. restFloor moves the reference back down.
+test("Calf-raise restFloor: a raise held during the start does not hide the later raises", () => {
+  const P = 2500, held = 3000;
+  // 0.4 s standing, then up onto the toes and held still for 3 s (long enough to become the reference), down, then 6 raises.
+  const lift = (t: number) => (t < 400 ? 0 : t < 400 + held ? 0.06 : t < 400 + held + 1500 ? 0 : t < 400 + held + 1500 + 6 * P ? 0.06 * Math.min(1, 1.6 * bump((t - 400 - held - 1500) % P, P)) : 0);
+  const x = placed("calf-raise", sideRun(400 + held + 1500 + 6 * P + 1500, (t) => ({ heelLift: lift(t) })));
+  assert.ok(x.tracker.restLowered >= 1, "the reference moved down to the standing level");
+  const after = x.result.reps.filter((r) => r.full && r.startMs >= 400 + held + 1000);
+  assert.equal(after.length, 6, JSON.stringify(x.result.reps.map((r) => [r.startMs, r.full, +r.peak.toFixed(1)])));
+});
+
+test("Calf-raise restFloor: unchanged when the start is standing; a rep under way never moves the reference", () => {
+  const x = placed("calf-raise", calfRaises({}));
+  assert.equal(x.tracker.restLowered, 0);
+  assert.equal(counted(x), 6);
+  // Standing still the whole time: never lowered, nothing counted.
+  const still = placed("calf-raise", sideRun(15000, () => ({})));
+  assert.equal(still.tracker.restLowered, 0);
+  assert.equal(counted(still), 0);
+});

@@ -38,6 +38,12 @@ export interface PoseFrame {
    * tracker pauses and needs a fresh placement (start position) and rest before counting again. Never set otherwise.
    */
   reacquired?: boolean;
+  /**
+   * 24 Dec 2026 (docs/camera-evidence/2026-12-24_brief-loss-criteria.md): set by the web person-tracking layer on the
+   * first frame after the SAME lock was recovered (continuity gate, plausible size, no other person involved) following a
+   * loss of at least 1 s and under BRIEF_GAP_MAX_MS. Never set together with `reacquired`.
+   */
+  briefGap?: boolean;
 }
 
 export type Region =
@@ -91,10 +97,21 @@ export interface MetricDefinition {
    */
   baselineOf?: (f: PoseFrame, side: Side) => number | null;
   /**
+   * When baselineOf() is not in the metric's unit (e.g. an image coordinate for a "cm" metric): converts a difference of
+   * two baselineOf() readings into the metric's unit, so the stillness check uses the unit's tolerance.
+   */
+  baselineDelta?: (f: PoseFrame, delta: number) => number;
+  /**
    * The start reading must be within this distance of zero (e.g. the head really is facing
    * the phone). A reading further out is thrown away and taken again.
    */
   baselineLimit?: number;
+  /**
+   * The rest position cannot be lower than the real one (heels cannot go below the floor). While no rep is under way, a
+   * reading steadily more than `below` under the reference for `holdMs` (range within `steady`) moves the reference
+   * down to that level: the reference was taken mid-movement (owner's calf raises, 23 Dec 2026).
+   */
+  restFloor?: { below: number; holdMs: number; steady: number };
   /**
    * FIX-11 / FIX-12 (camera remediation): per-frame observations, aggregated per rep into RepRecord.observations.
    * `support`: true = hand / arm position consistent with holding something, false = hands seen and free,
@@ -132,6 +149,14 @@ export interface RepRule {
   partial?: number;
   /** Minimum duration of a rep in ms (noise guard). Default 500. */
   minRepMs?: number;
+  /**
+   * Fast reps attempt 3: a movement shorter than `minRepMs` (measured over the whole movement, from the last rest-zone
+   * frame) but at least `minMs` still counts when both sides moved together: the smaller of the two per-side changes
+   * during the rep is at least `ratio` of the larger, and the feet travel at most `maxTravel` body heights. A brisk squat
+   * bends both knees in place; walking bends one knee at a time and moves.
+   * Default off.
+   */
+  fastBilateral?: { minMs: number; ratio: number; maxTravel: number; perSide: (f: PoseFrame) => [number | null, number | null] };
   /** Time the end position must be held for the rep to be "full". Default 0. */
   holdMs?: number;
   /**
@@ -165,6 +190,12 @@ export interface RepRule {
    * `required(peak)`, where `peak` is the metric's extreme value in the rep. Engineering rule, not a clinical threshold.
    */
   corroborate?: RepCorroboration;
+  /**
+   * A quantity that must stay nearly constant through the whole rep (start to end), else the rep is not confirmed
+   * (recorded as uncertain, like a failed corroboration). Neck rotation (23 Dec 2026): the head's height above the
+   * shoulders, which swings in a head circle but not in a turn. Engineering rule, not a clinical threshold.
+   */
+  steady?: { label: string; value: (f: PoseFrame) => number | null; maxRange: number };
   /**
    * FIX-15 (camera remediation): for an alternating exercise whose cycle can be measured without knowing which leg leads
    * (forward lunge: both knees bend), one cycle detector runs and each rep's side is attributed by this function, voted
@@ -223,6 +254,11 @@ export interface FaultRule {
    */
   uses?: (side: Side) => number[];
   /**
+   * Coaching (24 Dec 2026): the joints to colour red when this fault is confirmed, where they are fewer than `uses`
+   * (the head and trunk are often only a reference for the test). Default: `uses`, else the exercise's required joints.
+   */
+  highlight?: (side: Side) => number[];
+  /**
    * D-FORM-1: whether this frame's camera view allows the check at all (e.g. a picture-plane measure seen from an angle).
    * A frame where it does not is treated like one where the landmarks are hidden: not judged, and counted toward
    * "unassessed" (FA1). Absent = always assessable.
@@ -252,6 +288,12 @@ export interface ExerciseDefinition {
   /** Secondary tags so plans can filter (e.g. "sciatica", "posture"). */
   tags: string[];
   view: CameraView;
+  /**
+   * Which body turn the orientation gate reads. Default "hips" (shoulders when the hips are not visible). "trunk" takes
+   * the larger of the hip and shoulder turns: for split-stance exercises whose pelvis genuinely rotates with the stance
+   * while the trunk stays square to the direction of travel (forward lunge), so the gate follows the camera, not the stance.
+   */
+  viewTurn?: "hips" | "trunk";
   position: Position;
   kind: ExerciseKind;
   laterality: Laterality;
@@ -262,6 +304,19 @@ export interface ExerciseDefinition {
   /** Landmarks that must be visible to track this exercise. */
   required: (side: Side) => number[];
   metric: MetricDefinition;
+  /**
+   * Side-view variant of a front-view exercise (Phase 3, 21 Dec 2026). When the person is seen side-on (body turn above
+   * the front limit, debounced as the orientation gate), the exercise is counted with this measurement on the leg or arm
+   * nearer the camera instead of pausing for the wrong view. Only `faults` listed here are judged in that view. Absent =
+   * the exercise pauses when seen side-on, as before.
+   */
+  sideView?: {
+    /** Joints on the near side that must be visible. */
+    joints: import("./landmarks.ts").SidedJoint[];
+    /** The same quantity as `metric`, measured on one side in a way valid side-on (typically in the image plane). */
+    measure: (f: PoseFrame, side: Side) => number | null;
+    faults: string[];
+  };
   secondary?: SecondaryMetric[];
   reps?: RepRule;
   hold?: HoldRule;

@@ -9,7 +9,7 @@
  */
 import { Profiler as ReactProfiler, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Me } from "@kynex/api-client-react";
-import { DisplaySmoother, EXERCISES, extended, getExercise, PoseSmoother, ViewTracker, type AnatomicalProxy, type FrameReliability, type ViewEstimate } from "@kynex/motion-experimental";
+import { EXERCISES, extended, getExercise, ViewTracker, type AnatomicalProxy, type FrameReliability, type ViewEstimate } from "@kynex/motion-experimental";
 import type { PoseFrame } from "@kynex/motion";
 import { Shell } from "../../components/Shell.tsx";
 import { currentPoseDelegate, useCamera, type FrameTiming } from "../../lib/pose.ts";
@@ -17,7 +17,8 @@ import { Profiler, heapTrend, type ProfileSnapshot } from "../../lib/lab/profile
 import { ViewGate, withReliability, type Readiness } from "../../lib/lab/view-gate.ts";
 import { AdaptiveTier, TIER_CONFIG, type FixedTier, type Tier } from "../../lib/lab/tiers.ts";
 import { buildDiagnostics, detectCapabilities, type Capabilities, type ConfigChange } from "../../lib/lab/diagnostics.ts";
-import { resolveSwitches, savedOverrides, SWITCHES_STORAGE_KEY, type CameraSwitches } from "../../lib/camera-switches.ts";
+import { motionEngine } from "../../lib/engine.ts";
+import { savedOverrides, SWITCHES_STORAGE_KEY, type CameraSwitches } from "../../lib/camera-switches.ts";
 import { analyseFrame, frameAt, LAB_FORMAT_V2, LIMITATIONS, MAX_RECORDING_MS, proxyNames, summarise, toCsv, toJson, type LabFrame, type LabMeta } from "../../lib/lab/session.ts";
 import { deleteRecording, freeStorageMB, getRecording, listRecordings, saveRecording, type LabListing, type LabRecording } from "../../lib/lab/store.ts";
 import { ANGLES, DEFAULT_OVERLAY, drawOverlay, type OverlayOptions } from "../../lib/lab/draw.ts";
@@ -96,8 +97,12 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
   const [regions, setRegions] = useState<Set<RegionClass>>(() => regionSet(loadMode()));
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [verify, setVerify] = useState(() => !!savedOverrides().secondaryVerification);
-  const switches = useMemo(() => resolveSwitches("experimental", savedOverrides()), [verify]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useMemo(() => ({ PoseSmoother, DisplaySmoother: switches.displaySmoothing ? DisplaySmoother : null, choice: "experimental", switches, perCameraFrame: switches.cameraFrameScheduling, workerInference: switches.workerInference }), [switches]);
+  // App.tsx restricts this route to test patients. Reuse their engine, including its
+  // approved display defaults and per-exercise framing. Live Intelligence separately
+  // observes the real-patient defaults without research overrides.
+  const engine = useMemo(() => motionEngine(true), [verify]);
+  const { switches } = engine;
+  const subjectAnchor = def && engine.framingFor(def) === "head" ? "head-shoulders" : "torso";
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const canvas3d = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -279,7 +284,7 @@ function LivePanel({ onSaved }: { onSaved: (id: string) => void }) {
       hands: { attached: snap.hands.map((h) => h.side), how: snap.hands.map((h) => `${h.method}${h.distForearms !== null ? ` ${h.distForearms.toFixed(2)}` : ""}${h.reason ? ` ${h.reason}` : ""}`), wrists: [15, 16].map((i) => `${(frame.image[i]?.visibility ?? 0).toFixed(2)}/${(frame.image[i - 2]?.visibility ?? 0).toFixed(2)}`), strategy: eng?.handStrategy, trackHands: eng?.trackHands, tracked: Object.keys(eng?.handsBySide ?? {}), left: snap.points.get("hand.left_index_tip")?.status, right: snap.points.get("hand.right_index_tip")?.status,
         sizePx: (eng?.hands?.hands ?? []).map((h) => { const xs = h.image.map((q) => q.x * vw), ys = h.image.map((q) => q.y * vh); return Math.round(Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))); }) } };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const cam = useCamera(onFrame, engine as never, def && def.laterality !== "bilateral" ? ["arms", "legs"] : [], required);
+  const cam = useCamera(onFrame, engine, def && def.laterality !== "bilateral" ? ["arms", "legs"] : [], required, false, false, subjectAnchor);
   // Panels refresh at ~5 Hz; overlay and 3D are drawn every frame above.
   const panelTick = useRef(0);
   useEffect(() => { const id = window.setInterval(() => {

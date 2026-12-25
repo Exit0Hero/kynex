@@ -49,7 +49,9 @@ const uncertain = (side: Side | null): Ev => ({ type: "uncertain", side });
 const PER_SET = 5;
 
 for (const [engine, list] of [["experimental", EXPERIMENTAL], ["original", ORIGINAL]] as const) {
-  test(`${engine}: the library has the 25 exercises`, () => assert.equal(list.length, 25));
+  // 20 Dec 2026: the unified engine also has the 11 exercises moved from tap counting (upstream f02d053); the frozen
+  // original keeps 25.
+  test(`${engine}: the library has its exercises`, () => assert.equal(list.length, engine === "experimental" ? 36 : 25));
 
   for (const def of list) {
     const target = setTargetOf(def, PER_SET);

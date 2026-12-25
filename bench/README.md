@@ -25,7 +25,13 @@ pnpm bench:synthetic                # full suite, experimental smoother (writes 
 node bench/run-synthetic.ts --filter none --name raw          # same suite, no smoothing
 node bench/run-synthetic.ts --exercise squat --fps 30 --speed fast --perturb combined --seeds 101-140
 node bench/run-recording.ts --diag run.json --exercise squat --device "I2304 Android 10" --evidence PHYSICAL [--labels labels.json]
+# Replay identity on the committed development clips (no private data; 200 replays, ~2 s):
+node bench/camera/identity.ts lib/motion-experimental out.json bench/camera/identity-baseline-513a198.json
 ```
+
+`bench/camera/identity.ts` is the public counterpart of the 288-replay check (which needs a private phone recording).
+Exit code 1 and a list of changed replays mean the engine's behaviour changed on these clips; regenerate the baseline
+file only when a change is intended and reported.
 
 Get `run.json` on a test device with diagnostics on (localStorage `kynex-camera-diag` = `1`): after the exercise, in
 DevTools, `copy(JSON.stringify(window.__kynexDiag.runs.at(-1)))`. Recordings and labels of real people stay off GitHub.
@@ -60,3 +66,40 @@ follows the exercise's own thresholds applied to the true angle. Use seeds 1-100
 - `--swap-guard 1` applies the left/right limb swap guard; `--perturb swaps` injects label exchanges
   (`EXTRA_PERTURBATIONS`, outside the default suite so earlier results stay reproducible).
 - Results of record: `bench/filters/RESULTS.md`, `bench/results/2026-12-09-*/`.
+
+## Forward-lunge geometry (research only)
+
+Use the existing `bench/camera/extract-batch.mjs` packed landmark recordings. Inspect the
+original video, choose a separate standing reference and sample frame indices independently
+of the engine's count. Confirm the camera stays upright, fixed and side-on, and annotate
+the direction the person faces **in the stored image** (not the mirrored preview).
+Example annotations JSON:
+
+```json
+{
+  "fixedUprightSideOnCamera": true,
+  "standingFrame": 5,
+  "samples": [
+    { "frame": 65, "facing": "image-right" },
+    { "frame": 120, "facing": "image-right" }
+  ]
+}
+```
+
+```sh
+node bench/camera/measure-lunges.ts /private/clip.pf.json.gz /private/annotations.json /private/lunge-observations.json
+```
+
+Use actual annotated frame indices, not these example indices. The tool writes a new file
+and refuses to overwrite it. Use different output paths for repeats; keep private landmark
+logs, annotations and results outside git. It reports horizontal projected ankle separation,
+front/rear landmark labels (not independently proven anatomical identity), and the vertical
+rear knee-to-toe separation, all distances as fractions of the separately selected standing
+projected leg length. A signed knee-to-toe gap is **not** floor clearance, and no centimetres,
+clinical thresholds, counts, pass/fail form or feedback are produced. A valid camera view
+and stable subject are annotation requirements, not properties the script can prove.
+Hidden, cropped and suspected joints are unavailable; frames with multiple detected poses
+or no pose are explicitly unavailable. A one-person extraction cannot establish that nobody
+else was in the video. No estimates for the rear knee when the projected ankle ordering is
+ambiguous. This is a research measurement for comparison to independently annotated image
+geometry, not a patient-facing change.

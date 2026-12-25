@@ -1,0 +1,156 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kynex: consolidated phone session</title>
+<style>body{margin:0;background:#000;color:#fff;font:16px sans-serif}video,canvas{position:absolute;top:0;left:0;width:100vw;height:100vh;object-fit:contain}
+#cue{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:32px;font-weight:bold;text-shadow:0 0 6px #000}
+#s{position:absolute;bottom:0;left:0;right:0;background:#000c;padding:10px;white-space:pre-wrap;max-height:60vh;overflow:auto}#go{position:absolute;top:40%;left:10%;width:80%;font-size:24px;padding:20px;border-radius:12px}
+table{border-collapse:collapse;font-size:12px}td,th{border:1px solid #666;padding:2px 4px}</style></head>
+<body><video id="v" playsinline muted></video><canvas id="c"></canvas><div id="cue"></div><button id="go">Start (phone on the floor, unplugged, stand on your mark)</button><div id="s">Tap Start. About 18 minutes. Follow the big words at the top.</div>
+<script type="module">
+// DEVELOPMENT DIAGNOSTIC ONLY (25 Dec 2026). Not part of the app. Plan: docs/camera-evidence/2026-12-25_phone-session-plan.md.
+// Configurations, each with the app's own identity guard (SubjectContinuity, served type-stripped from the app source):
+//   full2  today's camera: MediaPipe Full, two-person mode every frame
+//   hy1    hybrid: NanoDet-Plus worker (1 thread, what production headers allow today) + Full one-/two-person via the app's
+//          hybrid gate (hybrid-gate.ts, attempt 2)
+//   hy4    the same with 4 detector threads (only if this page is cross-origin isolated)
+//   lite2  MediaPipe Lite, two-person mode every frame
+// Then a sustained run of full2 for heat. Only summary numbers are sent to the laptop (POST /result): no image, no landmark.
+// URL options: ?order=full2,hy1,lite2,hy4,full2,hy1,lite2,hy4&sustain=360&warm=4
+// 25 Dec 2026 jitter trial: config full1 = MediaPipe Full in one-person mode (the original app's setting) with the
+// identity guard as the app sets it (multiple: "withhold"). ?script=jitter runs 20 s standing still then 10 slow squats.
+// Phone jitter test: ?order=full1,full2,full1,full2&script=jitter&sustain=0
+import { SubjectContinuity } from "/applib/subject-continuity.js";
+import { HybridGate } from "/applib/hybrid-gate.js";
+const P = new URLSearchParams(location.search);
+const ISO = self.crossOriginIsolated;
+const ORDER = (P.get("order") ?? "full2,hy1,lite2,hy4,full2,hy1,lite2,hy4").split(",").filter((x) => x !== "hy4" || ISO);
+const SUSTAIN = +(P.get("sustain") ?? 360), WARM = +(P.get("warm") ?? 4), GPU_WAIT = 20;
+const SCRIPT = [[0, 10, "still", "STAND STILL"], [10, 42, "squat", "10 SLOW SQUATS"], [42, 50, "out", "STEP OUT OF VIEW (RIGHT)"],
+  [50, 58, "back", "COME BACK, STAND STILL"], [58, 70, "behind", "HELPER: WALK SLOWLY BEHIND YOU"], [70, 80, "front", "HELPER: WALK SLOWLY IN FRONT OF YOU"]];
+const JITTER_SCRIPT = [[0, 20, "still", "STAND STILL"], [20, 52, "squat", "10 SLOW SQUATS"]];
+const SUSTAIN_SCRIPT = [[0, SUSTAIN, "sustain", "STAY IN VIEW: SQUAT WHEN YOU LIKE, REST WHEN YOU LIKE"]];
+const s = document.getElementById("s"), v = document.getElementById("v"), c = document.getElementById("c"), g = c.getContext("2d"), go = document.getElementById("go"), cue = document.getElementById("cue");
+const R = window.__phone = { ua: navigator.userAgent, renderer: null, isolated: ISO, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory ?? null, settings: null, segments: [], battery: [], error: null, startedAt: new Date().toISOString() };
+try { const gl = document.createElement("canvas").getContext("webgl2"); const e = gl.getExtension("WEBGL_debug_renderer_info"); R.renderer = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch {}
+const q = (a, p) => { const x = a.filter(Number.isFinite).sort((m, n) => m - n); return x.length ? x[Math.min(x.length - 1, Math.floor(p * x.length))] : null; };
+const r1 = (x) => (x === null || x === undefined ? null : Math.round(x * 10) / 10);
+let step = "start";
+const send = (body) => fetch("/result", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const report = (e) => { R.error = `${e?.name ?? "Error"}: ${e?.message ?? e}`; R.errorStep = step; R.errorStack = String(e?.stack ?? "").slice(0, 1500); s.textContent = `Stopped at step "${step}".\n${R.error}`; send(R).catch(() => {}); };
+window.addEventListener("error", (ev) => report(ev.error ?? ev.message));
+window.addEventListener("unhandledrejection", (ev) => report(ev.reason));
+const beat = () => fetch("/progress", { method: "POST", body: `${step} | ${cue.textContent}` }).catch(() => {});
+let battery = null; try { battery = await navigator.getBattery?.(); } catch {}
+const batt = (label) => R.battery.push({ label, t: Math.round(performance.now() / 1000), level: battery ? battery.level : null, charging: battery ? battery.charging : null });
+let longTasks = 0; try { new PerformanceObserver((l) => { longTasks += l.getEntries().length; }).observe({ type: "longtask", buffered: false }); } catch {}
+const ang = (a, b, c2) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], w = [c2.x - b.x, c2.y - b.y, c2.z - b.z]; const d = u[0] * w[0] + u[1] * w[1] + u[2] * w[2]; return Math.acos(Math.max(-1, Math.min(1, d / (Math.hypot(...u) * Math.hypot(...w) || 1)))) * 180 / Math.PI; };
+const knee = (wl) => (ang(wl[23], wl[25], wl[27]) + ang(wl[24], wl[26], wl[28])) / 2;
+const centre = (p) => ({ x: (p[11].x + p[12].x + p[23].x + p[24].x) / 4, y: (p[11].y + p[12].y + p[23].y + p[24].y) / 4 });
+const torso = (p) => Math.hypot((p[11].x + p[12].x - p[23].x - p[24].x) / 2, (p[11].y + p[12].y - p[23].y - p[24].y) / 2);
+
+go.onclick = async () => {
+  go.remove();
+  const hb = setInterval(beat, 3000); beat();
+  let wake = null; try { wake = await navigator.wakeLock?.request("screen"); } catch {}
+  try {
+    step = "camera";
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error(`camera API unavailable (secure context: ${window.isSecureContext})`);
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } }, audio: false });
+    const track = stream.getVideoTracks()[0];
+    v.srcObject = stream; await v.play();
+    R.settings = track.getSettings?.() ?? {};
+    batt("start");
+    step = "load MediaPipe runtime";
+    const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs");
+    const fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    const within = (p, sec) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`GPU set-up did not finish in ${sec} s`)), sec * 1000))]);
+    const make = async (file, n, seg) => { try { return await within(PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: `/models/${file}`, delegate: "GPU" }, runningMode: "VIDEO", numPoses: n, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 }), GPU_WAIT); } catch (e) { seg.delegate = "CPU"; seg.gpuError = String(e); return PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: `/models/${file}`, delegate: "CPU" }, runningMode: "VIDEO", numPoses: n }); } };
+    let lastTs = 0;
+    const plan = [...ORDER.map((name) => ({ name, script: P.get("script") === "jitter" ? JITTER_SCRIPT : SCRIPT })), ...(SUSTAIN > 0 ? [{ name: "full2", script: SUSTAIN_SCRIPT, sustained: true }] : [])];
+    for (let i = 0; i < plan.length; i++) {
+      const { name, script, sustained } = plan[i], SEG = script.at(-1)[1];
+      const hybrid = name.startsWith("hy");
+      const seg = { config: name, n: i + 1, sustained: !!sustained, delegate: "GPU", loadMs: null, ms: [], ms1: [], ms2: [], lat: [], gaps: [], frames: 0, seconds: null, phase: {},
+        still: [], jerk: [], knees: [], reps: 0, repDepths: [], ghostOut: 0, returnMs: null, offPatient: 0, swaps: 0, buckets: [], one: 0, detMs: [], detChecks: 0, detLoadMs: null, detThreads: null, reasons: {}, fallen: null, longTasks: 0 };
+      R.segments.push(seg);
+      cue.textContent = `Loading ${name}…`; s.textContent = `Part ${i + 1} of ${plan.length}. Go back to your mark.`;
+      step = `load ${name}`;
+      const t = performance.now();
+      const m2 = await make(name === "lite2" ? "pose_landmarker_lite.task" : "pose_landmarker_full.task", name === "full1" ? 1 : 2, seg);
+      const m1 = hybrid ? await make("pose_landmarker_full.task", 1, seg) : null;
+      let worker = null, busy = true;
+      const gate = hybrid ? new HybridGate() : null;
+      if (hybrid) {
+        worker = new Worker("/phone-det-worker.js", { type: "module" });
+        // 25 Dec 2026: on the owner's phone the 4-thread detector hung while loading, with no error. Give up after 40 s,
+        // record it and skip the part instead of stalling the session.
+        const loadTimeout = new Promise((_, no) => setTimeout(() => no(new Error("detector did not load in 40 s")), 40000));
+        try { await Promise.race([loadTimeout, new Promise((ok, no) => { worker.onmessage = (e) => { if (e.data.type === "ready") { seg.detLoadMs = e.data.loadMs; seg.detThreads = e.data.threads; busy = false; gate.ready(); ok(); } else if (e.data.type === "error") no(new Error("detector: " + e.data.message)); }; worker.postMessage({ type: "init", threads: name === "hy4" ? 4 : 1 }); })]); }
+        catch (e) { seg.fallen = String(e.message ?? e); worker.terminate(); m2.close(); m1?.close(); batt(`skipped ${i + 1} ${name}`); send(R).catch(() => {}); continue; }
+        worker.onmessage = (e) => { const m = e.data; if (m.type === "result") { busy = false; seg.detChecks++; seg.detMs.push(m.ms); gate.detector({ t: m.t, boxes: m.boxes }); } else if (m.type === "error") { gate.fail(m.message); seg.fallen = m.message; } };
+      }
+      seg.loadMs = Math.round(performance.now() - t);
+      const sc = new SubjectContinuity({ multiple: name === "full1" ? "withhold" : "continuity" });
+      const lt0 = longTasks;
+      step = `run ${name}`;
+      await new Promise((done, fail) => {
+        const t0 = performance.now(); let prevStill = null, mv = [], lastStart = null, down = false, minK = 180, backAt = null, prevDel = null, homeC = null, bucket = null;
+        const onFrame = (now, meta) => { try { frame(now, meta); } catch (e) { fail(e); } };
+        const frame = (now, meta) => {
+          const el = (performance.now() - t0) / 1000 - WARM;
+          const ph = el < 0 ? null : script.find(([a, b]) => el >= a && el < b);
+          cue.textContent = el < 0 ? `GET READY (${name})` : ph ? ph[3] : "";
+          const ts = Math.max(now, lastTs + 1); lastTs = ts;
+          const one = !!gate && gate.decide(ts, { needsVerification: sc.needsVerification }) === "one";
+          const a = performance.now(); const cands = [];
+          (one ? m1 : m2).detectForVideo(v, ts, (r) => { for (let k = 0; k < r.landmarks.length; k++) cands.push({ t: ts, aspect: v.videoWidth / v.videoHeight, image: r.landmarks[k].map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility ?? 0, presence: p.presence })), world: r.worldLandmarks[k].map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility ?? 0 })) }); });
+          const end = performance.now(), ms = end - a;
+          const sel = one ? sc.selectPrimaryOnly(cands) : sc.select(cands);
+          if (gate) { if (!one) gate.ranTwo(ts); else if (!sel) gate.refused(ts); if (sel) gate.accepted(sel); seg.reasons[gate.lastReason] = (seg.reasons[gate.lastReason] ?? 0) + 1; if (!busy && worker) { busy = true; createImageBitmap(v, { resizeWidth: 320, resizeHeight: 320, resizeQuality: "low" }).then((bm) => worker.postMessage({ type: "frame", bitmap: bm, t: ts }, [bm]), () => { busy = false; }); } }
+          if (ph) {
+            const kind = ph[2], P2 = (seg.phase[kind] ??= { frames: 0, delivered: 0, two: 0 });
+            P2.frames++; if (sel) P2.delivered++; if (cands.length >= 2) P2.two++;
+            seg.ms.push(ms); (one ? seg.ms1 : seg.ms2).push(ms); seg.frames++; if (one) seg.one++;
+            if (lastStart !== null) seg.gaps.push(a - lastStart);
+            if (typeof meta?.captureTime === "number" && meta.captureTime <= a) seg.lat.push(end - meta.captureTime);
+            const p = sel?.image, w = sel?.world;
+            if (kind === "still" && p) { const ids = [23, 24, 25, 26, 27, 28]; if (prevStill) seg.still.push(ids.reduce((sum, k) => sum + Math.hypot(p[k].x - prevStill[k].x, p[k].y - prevStill[k].y), 0) / ids.length / torso(p)); prevStill = p; } else prevStill = null;
+            // moving shake: second difference of the leg joints (steady motion cancels), torso lengths
+            if (kind === "squat" && p) { mv.push(p); if (mv.length > 3) mv.shift(); if (mv.length === 3) { const ids = [23, 24, 25, 26, 27, 28]; seg.jerk.push(ids.reduce((sum, k) => sum + Math.hypot(mv[2][k].x - 2 * mv[1][k].x + mv[0][k].x, mv[2][k].y - 2 * mv[1][k].y + mv[0][k].y), 0) / ids.length / torso(p)); } } else mv = [];
+            if (kind === "squat" && p) { const k = knee(w); seg.knees.push(k); minK = Math.min(minK, k); if (!down && k < 120) down = true; else if (down && k > 160) { seg.reps++; seg.repDepths.push(Math.round(minK)); down = false; minK = 180; } }
+            if (kind === "out" && sel) seg.ghostOut++;
+            if (kind === "back") { if (backAt === null) backAt = a; if (p) homeC = homeC ? { x: homeC.x * 0.9 + centre(p).x * 0.1, y: homeC.y * 0.9 + centre(p).y * 0.1 } : centre(p); if (seg.returnMs === null && p && p[25].visibility > 0.5 && p[26].visibility > 0.5) seg.returnMs = Math.round(a - backAt); }
+            if ((kind === "behind" || kind === "front") && p && homeC && Math.hypot(centre(p).x - homeC.x, centre(p).y - homeC.y) > torso(p)) { seg.offPatient++; P2.off = (P2.off ?? 0) + 1; } // the patient stands still on the mark
+            if (p && prevDel && a - prevDel.t < 200 && Math.hypot(centre(p).x - prevDel.c.x, centre(p).y - prevDel.c.y) > torso(p)) seg.swaps++;
+            if (p) prevDel = { t: a, c: centre(p) };
+            if (sustained) { const b = Math.floor(el / 30); if (!bucket || bucket.b !== b) { bucket = { b, ms: [], n: 0 }; seg.buckets.push(bucket); } bucket.ms.push(ms); bucket.n++; }
+          }
+          lastStart = a;
+          if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
+          g.clearRect(0, 0, c.width, c.height); g.fillStyle = one ? "#ff0" : name === "lite2" ? "#0cf" : "#0f0";
+          for (const pp of cands) for (const k of pp.image) if (k.visibility > 0.5) g.fillRect(k.x * c.width - 5, k.y * c.height - 5, 10, 10);
+          if (el >= SEG) { seg.seconds = (performance.now() - t0) / 1000 - WARM; m2.close(); m1?.close(); worker?.terminate(); done(); }
+          else if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(onFrame);
+          else requestAnimationFrame((tt) => onFrame(tt, null));
+        };
+        if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(onFrame); else requestAnimationFrame((tt) => onFrame(tt, null));
+      });
+      batt(`after ${i + 1} ${name}`);
+      Object.assign(seg, { med: r1(q(seg.ms, 0.5)), p95: r1(q(seg.ms, 0.95)), med1: r1(q(seg.ms1, 0.5)), med2: r1(q(seg.ms2, 0.5)), fps: r1(seg.frames / seg.seconds), latMed: r1(q(seg.lat, 0.5)), latP95: r1(q(seg.lat, 0.95)),
+        gapMed: r1(q(seg.gaps, 0.5)), stillJitter: q(seg.still, 0.5), jerkMed: q(seg.jerk, 0.5), stillN: seg.still.length, jerkN: seg.jerk.length, kneeMin: r1(q(seg.knees, 0.02)), kneeMed: r1(q(seg.knees, 0.5)), oneShare: seg.frames ? r1((100 * seg.one) / seg.frames) : null,
+        detMed: r1(q(seg.detMs, 0.5)), detPerSec: r1(seg.detChecks / seg.seconds), longTasks: longTasks - lt0,
+        buckets: seg.buckets.map((b) => ({ fps: r1(b.n / 30), med: r1(q(b.ms, 0.5)) })) });
+      for (const k of ["ms", "ms1", "ms2", "lat", "gaps", "still", "jerk", "knees", "detMs"]) delete seg[k]; // send summaries only
+      send(R).catch(() => {}); // partial results after every part, in case the session is cut short
+    }
+    step = "summary";
+    R.settingsEnd = track.getSettings?.() ?? {}; track.stop(); v.srcObject = null; g.clearRect(0, 0, c.width, c.height); cue.textContent = "DONE";
+    let sent = "not sent";
+    try { const res = await send(R); sent = res.ok ? "sent to the laptop" : `send failed (${res.status})`; } catch (e) { sent = "send failed: " + e; }
+    const av = (x, k) => x.phase[k] ? Math.round((100 * x.phase[k].delivered) / x.phase[k].frames) : "-";
+    s.innerHTML = `<b>Done, ${sent}.</b> ${R.settings.width}x${R.settings.height}@${R.settings.frameRate} isolated=${ISO} battery ${R.battery[0]?.level} → ${R.battery.at(-1)?.level}<table><tr><th>#</th><th>config</th><th>ms med/p95</th><th>results/s</th><th>latency med</th><th>one %</th><th>det ms</th><th>reps</th><th>off-patient</th><th>swaps</th><th>avail behind/front</th><th>still jitter</th><th>moving shake</th></tr>` +
+      R.segments.map((x) => `<tr><td>${x.n}</td><td>${x.config}${x.sustained ? " (heat)" : ""} ${x.delegate}</td><td>${x.med}/${x.p95}</td><td>${x.fps}</td><td>${x.latMed}</td><td>${x.oneShare ?? ""}</td><td>${x.detMed ?? ""}</td><td>${x.reps}</td><td>${x.offPatient}</td><td>${x.swaps}</td><td>${av(x, "behind")}/${av(x, "front")}</td><td>${x.stillJitter?.toFixed?.(4) ?? ""}</td><td>${x.jerkMed?.toFixed?.(4) ?? ""}</td></tr>`).join("") + "</table>Screenshot this screen if it says send failed.";
+  } catch (e) { report(e); }
+  clearInterval(hb); beat();
+  try { await wake?.release(); } catch {}
+};
+</script></body></html>

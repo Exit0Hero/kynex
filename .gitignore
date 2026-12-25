@@ -12,6 +12,7 @@ coverage/
 artifacts/web/public/mediapipe/
 artifacts/web/public/models/
 artifacts/web/public/tfjs/
+artifacts/web/public/ort/
 
 # Local assistant/editor settings
 .claude/

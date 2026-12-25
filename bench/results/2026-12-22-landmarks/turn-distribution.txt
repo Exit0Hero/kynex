@@ -1,0 +1,13 @@
+﻿dr-lunges-1                gate p10/50/90 67/77/84  shoulders 85/88/90  frames 439
+dr-lunges-2                gate p10/50/90 41/62/87  shoulders 57/68/88  frames 294
+dr-lunges-5                gate p10/50/90 32/39/47  shoulders 33/40/48  frames 187
+dr-lunges-7                gate p10/50/90 26/34/42  shoulders 40/44/48  frames 182
+dr-lunges-8                gate p10/50/90 37/56/70  shoulders 51/59/69  frames 298
+dr-lunges-12               gate p10/50/90 65/77/87  shoulders 83/87/90  frames 310
+dr-lunges-13               gate p10/50/90 53/69/86  shoulders 66/77/83  frames 449
+dr-squat-3                 gate p10/50/90 22/31/37  shoulders 21/28/37  frames 178
+dr-squat-4                 gate p10/50/90 31/39/42  shoulders 26/36/47  frames 246
+dr-squat-11                gate p10/50/90 14/17/22  shoulders 13/19/26  frames 313
+dr-squat-13                gate p10/50/90 1/2/3  shoulders 1/2/4  frames 420
+dr-calf-raises-11          gate p10/50/90 24/29/36  shoulders 15/18/20  frames 118
+dr-shoulder-flexion-5      gate p10/50/90 37/38/41  shoulders 35/43/49  frames 243

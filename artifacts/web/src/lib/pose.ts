@@ -3,15 +3,25 @@ import { PoseSmoother, SKELETON, type PlacementBox, type PoseFrame } from "@kyne
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagCamera, diagEvent, diagFrame, diagOn, diagStart, diagTick, watchVideoFrames } from "./camera-diag.ts";
 import { discardPoseWorker, poseWorker, releasePoseWorkerSoon, type PoseWorker } from "./pose-worker.ts";
-import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
+import { CAMERA_STALL_MS, CameraContinuity, InferenceWatch, ReacquisitionReadiness, verificationFrame, resetDisplay, workerFrameFresh, type Stamp } from "./camera-continuity.ts";
 import { paintSkeleton, type OverlayState } from "./skeleton-overlay.ts";
+import { limitDisplayTrail } from "./display-trailing.ts";
+import { sessionDisplaySmoother, type CameraDisplaySmoother } from "./session-display.ts";
+import { DisplayStabiliser } from "./display-stabiliser.ts";
+import { openCamera } from "./camera-open.ts";
+import { FreshSlot } from "./worker-slot.ts";
 import { SubjectContinuity } from "./subject-continuity.ts";
+import { HybridGate } from "./hybrid-gate.ts";
+import { PersonDetector } from "./person-detector.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
 import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
 import { createSecondaryClient } from "./secondary/secondary-worker.ts";
+import { loadWithDiagnosis } from "./models/model-assets.ts";
+import { GpuSetupTimeout, gpuSetupWithin } from "./models/gpu-setup.ts";
 import { type CameraSwitches, EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES } from "./camera-switches.ts";
 import { FrameClock, type FrameMeta, type FrameStamp } from "./frame-clock.ts";
+import { CameraFailure, ReconnectBudget, cameraErrorCode, type CameraErrorCode } from "./camera-errors.ts";
 
 /* ------------------------------ Pose model ------------------------------ */
 
@@ -42,12 +52,16 @@ function loadLandmarker(numPoses: 1 | 2): Promise<PoseLandmarker> {
     try {
       // DEV BUILDS ONLY (sandbox without a GPU): localStorage "kynex-pose-delegate" = "CPU" skips the GPU attempt.
       if (import.meta.env.DEV && (() => { try { return localStorage.getItem("kynex-pose-delegate") === "CPU"; } catch { return false; } })()) throw new Error("dev: CPU delegate requested");
-      const m = await make("GPU");
+      // GPU set-up gets 20 s (gpu-setup.ts): on the owner's phone it twice never finished and raised no error.
+      const m = await gpuSetupWithin(make("GPU"));
       delegate = "GPU";
       return m;
-    } catch {
+    } catch (e) {
+      if (e instanceof GpuSetupTimeout) diagEvent("gpu-setup-timeout", e.message);
       delegate = "CPU";
-      return await make("CPU"); // older phones without usable graphics acceleration
+      // older phones without usable graphics acceleration. P0: if this also fails, name the missing or wrong file
+      // (no extra request when it loads).
+      return await loadWithDiagnosis([["/models/pose_landmarker_full.task", "task"], ["/mediapipe/wasm/vision_wasm_internal.wasm", "wasm"]], () => make("CPU"));
     }
   })();
   landmarkers.set(numPoses, pending);
@@ -106,9 +120,12 @@ function devFault(): { fault?: string } {
 
 export type CameraStatus = "idle" | "loading" | "running" | "error";
 
-/** Camera -> pose model -> smoothing -> onFrame, about 30 times a second. */
 /** Phase 7: per-frame timing handed to onFrame (optional 4th argument; existing callers ignore it). */
 export interface FrameTiming {
+  /** Display stabiliser only: the drawn label of an engine joint (a left/right exchange in the drawing), for red joints. */
+  drawnJoint?: (joint: number) => number;
+  /** Set by the live consumer only after an observed skeleton segment or marker was painted. */
+  overlayPainted?: boolean;
   presented?: number | null;
   /** Inference start (performance clock). */
   t0: number;
@@ -147,21 +164,39 @@ export function useCamera(
   measuredJoints?: readonly number[],
   adaptiveMeasurement = false,
   researchTracking = false,
+  /** Head-and-shoulders framing (test accounts, neck exercises): lock on to the head and shoulders instead of the torso. */
+  subjectAnchor: "torso" | "head-shoulders" = "torso",
 ) {
+  const anchorRef = useRef(subjectAnchor);
+  anchorRef.current = subjectAnchor;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  /** C1: what went wrong, for the screen to show in the patient's language (cameraErrorText); null = show `error` as is. */
+  const [errorCode, setErrorCode] = useState<CameraErrorCode | null>(null);
+  /** C2: one automatic restart after a camera drop (experimental path), at most one per 30 s. */
+  const reconnect = useRef(new ReconnectBudget());
+  /** V3: automatic restarts begun in this hook's life (the screen records "Camera disconnected" on each). */
+  const [reconnects, setReconnects] = useState(0);
+  /** V1/V3: counts streams that reached "running"; a change after the first means the camera now shows a new stream. */
+  const [streamEpoch, setStreamEpoch] = useState(0);
+  const startRef = useRef<((facingMode: "user" | "environment", reconnecting?: boolean) => Promise<void>) | null>(null);
   const onFrameRef = useRef(onFrame);
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef<number | null>(null);
   const vfc = useRef<{ video: HTMLVideoElement; handle: number } | null>(null);
+  /** Worker attempt 2: the pose worker's one-picture slot, closed on stop. */
+  const slotRef = useRef<FreshSlot<VideoFrame> | null>(null);
   const smoother = useRef(new (engine?.PoseSmoother ?? PoseSmoother)());
-  const displaySmoother = useRef(engine?.DisplaySmoother ? new engine.DisplaySmoother() : null);
+  const displaySmoother = useRef<CameraDisplaySmoother | null>(null);
+  const displayStabiliser = useRef<DisplayStabiliser | null>(null);
   /** Each start gets a number; a start that has been overtaken (stopped, or started again) quietly gives up. */
   const run = useRef(0);
   const monitorCleanup = useRef<(() => void) | null>(null);
   /** P3.4: live secondary verification of the current session (switch secondaryVerification). */
   const verifierRef = useRef<secondary.SecondaryVerifier | null>(null);
+  /** 25 Dec 2026 (switch hybridDetector): the person-detector worker of the current session and its summary. */
+  const hybridRef = useRef<{ detector: PersonDetector; summary: () => Record<string, unknown> } | null>(null);
   const researchTrackingRef = useRef(researchTracking);
   researchTrackingRef.current = researchTracking;
   const measuredRef = useRef(measuredJoints);
@@ -179,11 +214,14 @@ export function useCamera(
     raf.current = null;
     if (vfc.current) vfc.current.video.cancelVideoFrameCallback(vfc.current.handle);
     vfc.current = null;
+    if (displayStabiliser.current) { diagEvent("leg-identity-summary", { ...displayStabiliser.current.legStats, drawnExchangedFrames: displayStabiliser.current.stats.swaps }); displayStabiliser.current = null; }
+    if (slotRef.current) { diagEvent("worker-slot-summary", { ...slotRef.current.stats }); slotRef.current.clear(); slotRef.current = null; }
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     if (verifierRef.current) diagEvent("secondary-summary", verifierRef.current.summary());
     verifierRef.current?.end(); // terminates the secondary worker and releases its models
     verifierRef.current = null;
+    if (hybridRef.current) { diagEvent("hybrid-summary", hybridRef.current.summary()); hybridRef.current.detector.stop(); hybridRef.current = null; }
     if (videoRef.current) videoRef.current.srcObject = null;
     releasePoseWorkerSoon();
     setStatus("idle");
@@ -199,17 +237,25 @@ export function useCamera(
   engineRef.current = engine;
 
   const start = useCallback(
-    async (facingMode: "user" | "environment") => {
+    async (facingMode: "user" | "environment", reconnecting = false) => {
       const engine = engineRef.current;
+      // C2-3: a start the screen asks for (not an automatic reconnect) gets a fresh reconnect budget.
+      if (!reconnecting) reconnect.current.reset();
       stop();
       const id = run.current;
       const sw: CameraSwitches = engine?.switches ?? (engine?.choice === "experimental" ? { ...EXPERIMENTAL_SWITCHES } : { ...ORIGINAL_SWITCHES });
+      // The account may have resolved after mount; each run (including reconnect) owns fresh drawing history.
+      displaySmoother.current = sessionDisplaySmoother(engine, sw);
+      displayStabiliser.current = !displaySmoother.current ? null
+        : sw.displayLegIdentity ? new DisplayStabiliser({ gate: false, stretch: false, hipAnchored: true })
+        : sw.displayStabiliser ? new DisplayStabiliser() : null;
       diagStart(engine?.choice ?? "original", sw);
       setError(null);
+      setErrorCode(null);
       setStatus("loading");
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error("This browser can't use the camera. Open Kynex in Chrome, Edge or Safari.");
+          throw new CameraFailure("unsupported");
         }
         // Resolve the model before opening the camera: a failed module or model download
         // must not leave a permission request or an unowned camera stream running.
@@ -218,7 +264,12 @@ export function useCamera(
         const research = experimental && researchTrackingRef.current;
         // Each experimental change follows its own switch (camera-switches.ts); defaults equal the previous bundle.
         const numPoses = experimental && sw.twoPersonDetection ? 2 : 1;
-        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({ multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold", strictRecovery: research }) : null;
+        const subject = experimental && sw.subjectContinuity ? new SubjectContinuity({
+          multiple: sw.twoPersonDetection && sw.continuitySelection ? "continuity" : "withhold",
+          collectDiagnostics: diagOn, anchor: anchorRef.current,
+          // 25 Dec 2026: the stricter re-acquisition (72837eb) only behind its test-account switch; off = previous behaviour.
+          hardenedRecovery: sw.hardenedReacquisition, strictRecovery: research,
+        }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
         const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
@@ -244,10 +295,17 @@ export function useCamera(
         // Measurement smoothing off: raw coordinates with the same hidden-joint gating (never presents a hidden joint).
         if (experimental && !sw.measurementSmoothing) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ passThrough: true } as never);
         else if (experimental) smoother.current = new (engine?.PoseSmoother ?? PoseSmoother)({ keepUnsmoothed: sw.repPeakRefinement, adaptiveMeasurement: adaptiveRef.current } as never);
-        let worker: PoseWorker | null = experimental && sw.workerInference ? await poseWorker(numPoses) : null;
+        let worker: PoseWorker | null = experimental && engine?.workerInference && sw.workerInference ? await poseWorker(numPoses) : null;
         // Where inference actually runs: the workerInference switch alone does not start the worker (pose-worker.ts also
         // needs its test switch, off by the owner's 7 Dec decision). Recorded so diagnostics never imply off-main-thread work.
         diagEvent("inference", worker ? worker.backend : "main-thread");
+        // 24 Dec 2026: the worker was asked for on this device but did not start (e.g. a development build, where the classic
+        // worker cannot load): recorded so a phone A/B can never mistake a main-thread run for a worker run.
+        if (!worker && experimental && engine?.workerInference && sw.workerInference) {
+          let asked = false;
+          try { asked = localStorage.getItem("kynex-pose-worker") === "on"; } catch { /* storage unavailable */ }
+          if (asked) diagEvent("worker-unavailable", null);
+        }
         // Frame clock (frame-clock.ts): capture time where the browser gives one, else as before.
         const clockOn = experimental && sw.captureTimestamps;
         const clock = new FrameClock(clockOn);
@@ -259,11 +317,24 @@ export function useCamera(
         };
         let model: PoseLandmarker | null = worker ? null : await loadLandmarker(numPoses);
         if (id !== run.current || !videoRef.current) return;
-        const media = await navigator.mediaDevices.getUserMedia({
-            // 4:3 uses the whole sensor (16:9 crops the top and bottom off), so more of the body fits (approved 3 Dec).
-            video: { facingMode, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
-            audio: false,
-        });
+        // 25 Dec 2026 (switch hybridDetector, docs/camera-evidence/2026-12-25_hybrid-detector-criteria.md): a NanoDet worker
+        // says when the one-person model is safe (hybrid-gate.ts). Two-person every frame stays the default and fallback;
+        // the detector never chooses the patient. Main-thread path with two-person detection and continuity only.
+        const hybridOn = experimental && sw.hybridDetector && numPoses === 2 && !!subject && !worker;
+        if (experimental && sw.hybridDetector && !hybridOn) diagEvent("hybrid", { unavailable: worker ? "worker path" : numPoses !== 2 ? "one-person mode" : "no subject continuity" });
+        const hybrid = hybridOn ? (() => {
+          const h = {
+            gate: new HybridGate(), m1: null as PoseLandmarker | null,
+            stats: { one: 0, two: 0, refused: 0, reasons: {} as Record<string, number> }, lastReport: 0,
+            detector: null as unknown as PersonDetector,
+          };
+          h.detector = new PersonDetector((r) => h.gate.detector(r), (why) => { h.gate.fail(why); diagEvent("hybrid-fallback", why); }, () => h.gate.ready());
+          h.detector.start();
+          loadLandmarker(1).then((m) => { h.m1 = m; diagEvent("hybrid", { oneModel: "ready" }); }, (e) => { h.gate.fail("one-person model"); diagEvent("hybrid-fallback", `one-person model: ${e instanceof Error ? e.message : String(e)}`); });
+          hybridRef.current = { detector: h.detector, summary: () => ({ ...h.stats, reasons: { ...h.stats.reasons }, checks: h.detector.checks, threads: h.detector.threads, detMs: h.detector.lastMs, fallen: h.gate.fallenWhy }) };
+          return h;
+        })() : null;
+        const media = await openCamera((c) => navigator.mediaDevices.getUserMedia(c), facingMode, sw.cameraFps30, (o) => diagEvent("camera-fps30", o));
         if (id !== run.current || !videoRef.current) {
           media.getTracks().forEach((t) => t.stop());
           return;
@@ -281,7 +352,9 @@ export function useCamera(
         if (id !== run.current) return;
         smoother.current.reset();
         displaySmoother.current?.reset();
+        displayStabiliser.current?.reset();
         setStatus("running");
+        setStreamEpoch((n) => n + 1);
         diagEvent("running", null);
         diagEvent("delegate", worker ? worker.backend : delegate);
         diagCamera(media.getVideoTracks()[0], video, () => id === run.current);
@@ -293,7 +366,9 @@ export function useCamera(
         let lastSubjectReason: string | null = null;
         let lastSubjectDiag = 0;
         let researchSubject: FrameTiming["researchSubject"];
-        let pendingReacquired = false; // mark the next delivered frame: the tracker then needs a fresh placement
+        // A newly constructed continuity lock cannot know the previous stream.
+        // An automatic restart must re-establish readiness even if the gap is short.
+        const readiness = new ReacquisitionReadiness(experimental && reconnecting);
         const selectSubject = (candidates: PoseFrame[]): PoseFrame | null => {
           if (!subject) {
             const first = candidates[0];
@@ -302,7 +377,7 @@ export function useCamera(
           }
           const selected = subject.select(candidates);
           if (research) researchSubject = { candidates: candidates.length, reason: subject.lastReason ?? "unknown", accepted: !!selected };
-          if (selected && subject.needsReadiness) pendingReacquired = true; // BG2/BG3: re-acquisition or recovery after >= 1 s
+          if (selected && subject.needsReadiness) readiness.require(); // BG2/BG3: re-acquisition or recovery after >= 1 s
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso
@@ -322,6 +397,14 @@ export function useCamera(
          */
         const deliver = (raw: PoseFrame | null, t0: number, inferMs: number, capture: number | null, captureSource: Source, stamp?: FrameStamp, image?: VideoFrame | null) => {
           const ts = performance.now();
+          // The continuity lock has asked for new placement. Clear identity-dependent history
+          // BEFORE checking the first acquired pose, not only before smoothing it.
+          if (raw && readiness.pending) {
+            integrity?.reset();
+            swapGuard?.reset();
+            jumpGuard?.reset();
+            verifier?.resetSubject();
+          }
           const intact = raw && integrity ? integrity.apply(raw) : raw;
           let checked = intact;
           if (swapGuard && intact) {
@@ -347,7 +430,7 @@ export function useCamera(
             if (diagOn) for (const e of v.events) diagEvent(`secondary-${e.type}`, e.detail);
           } else image?.close();
           if (experimental && checked) {
-            if (resetDisplay(previousMeasurement, checked, pendingReacquired)) smoother.current.reset();
+            if (resetDisplay(previousMeasurement, checked, readiness.pending)) smoother.current.reset();
             previousMeasurement = { t: checked.t, aspect: checked.aspect };
             if (diagOn && checked !== raw) diagEvent("anatomical-outlier", checked.image.flatMap((p,i) => p.visibility === 0 && raw?.image[i]?.visibility !== 0 ? [i] : []));
           }
@@ -356,18 +439,23 @@ export function useCamera(
           // Display only: do not blend coordinates from before a dropout or geometry change.
           if (experimental) {
             const displaySource = research ? checked : raw;
-            if (!displaySource || pendingReacquired || resetDisplay(previousDisplay, displaySource)) displaySmoother.current?.reset();
+            if (!displaySource || readiness.pending || resetDisplay(previousDisplay, displaySource)) { displaySmoother.current?.reset(); displayStabiliser.current?.reset(); }
             previousDisplay = displaySource ? { t: displaySource.t, aspect: displaySource.aspect } : null;
           }
-          const display = checked && displaySmoother.current ? displaySmoother.current.apply(checked) : experimental ? checked : null;
+          // Display only (switch displayStabiliser): the stabilised points are the drawing's own targets, so the trailing
+          // limit cannot bring back a spike or swap the stabiliser removed.
+          const stab = checked && raw && displaySmoother.current ? displayStabiliser.current : null;
+          const cleaned = stab && checked ? stab.apply(checked) : null;
+          const display = checked && raw && displaySmoother.current
+            ? cleaned ? limitDisplayTrail(displaySmoother.current.apply(cleaned), cleaned, cleaned) : limitDisplayTrail(displaySmoother.current.apply(checked), checked, raw)
+            : experimental ? checked : null;
           const t1 = performance.now();
           // Phase 7 profiling: where this frame's time went (performance clock; capture = camera capture time if known).
-          const timing: FrameTiming = { presented: meta.presented, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject };
-          if (smoothed && pendingReacquired) { (smoothed as PoseFrame & { reacquired?: boolean }).reacquired = true; pendingReacquired = false; }
-          onFrameRef.current(smoothed, display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
+          const timing: FrameTiming = { presented: stamp?.presentedFrames ?? null, t0, inferMs, presentation: stamp?.presentation ?? null, capture, captureSource, guardsMs: tv - ts, verifyMs: tvEnd - tv, smoothMs: t1 - tvEnd, deliveredAt: t1, primaryObservation: raw, researchSubject, ...(stab ? { drawnJoint: (j: number) => stab.drawnJoint(j) } : {}) };
+          onFrameRef.current(readiness.deliver(smoothed), display, checked, timing); // evaluates `smoothed`, draws `display ?? smoothed`
           if (diagOn) {
             diagFrame({
-              full: raw, start: t0, inferMs, capture, captureSource, stamp, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
+              full: raw, start: t0, inferMs, capture, captureSource, stamp, overlayPainted: timing.overlayPainted, raw: raw?.image, drawn: (display ?? smoothed)?.image, video,
               smoothMs: t1 - ts, onFrameMs: performance.now() - t1, shownCapture: meta.capture, presentedFrames: meta.presented,
             });
           }
@@ -376,22 +464,38 @@ export function useCamera(
           if (id !== run.current) return;
           stop();
           setError(e instanceof Error ? `Camera tracking stopped: ${e.message}` : "Camera tracking stopped. Please try again.");
+          const code = cameraErrorCode(e);
+          setErrorCode(code === "other" ? null : code);
           setStatus("error");
         };
         const watch = experimental ? new CameraContinuity(performance.now(), document.visibilityState === "visible") : null;
         const inference = new InferenceWatch();
+        let clearWaiting: (() => void) | undefined;
         if (watch) {
           const track = media.getVideoTracks()[0];
           const onVisibility = () => {
             const now = performance.now(), visible = document.visibilityState === "visible";
             watch.visibility(now, visible);
             inference.visibility(now, visible);
+            if (!visible) clearWaiting?.();
           };
-          const onEnded = () => fail(new Error("Camera disconnected. Use manual counting or finish the exercise."));
+          // C2: the first drop restarts the camera by itself (same facing mode, model already loaded); frames stop
+          // meanwhile, so the trackers see an ordinary tracking gap. A second drop within 30 s shows the error.
+          const drop = (e: CameraFailure) => {
+            if (id !== run.current) return;
+            if (reconnect.current.take(performance.now())) {
+              diagEvent("camera-reconnect", e.code);
+              setReconnects((n) => n + 1);
+              void startRef.current?.(facingMode, true);
+              return;
+            }
+            fail(e);
+          };
+          const onEnded = () => drop(new CameraFailure("disconnected"));
           const timer = window.setInterval(() => {
             if (id !== run.current) return;
             onVisibility();
-            if (watch.stalled(performance.now())) fail(new Error("Camera stopped supplying frames. Use manual counting or finish the exercise."));
+            if (watch.stalled(performance.now())) drop(new CameraFailure("stalled"));
             else inference.poll(performance.now());
           }, 500);
           track?.addEventListener("ended", onEnded);
@@ -404,16 +508,28 @@ export function useCamera(
           };
           if (!track || track.readyState === "ended") { onEnded(); return; }
         }
+        const snapshot = (t: number, held?: VideoFrame | null) => verifier && canGrab && verifier.armed(t)
+          ? verificationFrame(held, () => new VideoFrame(video), () => diagEvent("secondary-snapshot-failed", null))
+          : null;
         /** Model on this thread -> deliver. False if tracking had to stop. */
         const process = (capture: number | null, captureSource: Source, frameMeta: FrameMeta | null): boolean => {
           try {
             if (!model) return true; // still loading after a worker failure: skip this frame
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
-            const candidates = detect(model, video, stamp.t, clockOn ? stamp.t : undefined);
-            const raw = selectSubject(candidates);
+            const one = !!(hybrid?.m1 && subject) && hybrid!.gate.decide(stamp.t, { needsVerification: subject!.needsVerification }) === "one";
+            const candidates = detect(one ? hybrid!.m1! : model, video, stamp.t, clockOn ? stamp.t : undefined);
+            const raw = one ? subject!.selectPrimaryOnly(candidates) : selectSubject(candidates);
+            if (hybrid) {
+              const st = hybrid.stats;
+              if (!one) { hybrid.gate.ranTwo(stamp.t); st.two++; } else { st.one++; if (!raw) { hybrid.gate.refused(stamp.t); st.refused++; } }
+              if (raw) hybrid.gate.accepted(raw);
+              st.reasons[hybrid.gate.lastReason] = (st.reasons[hybrid.gate.lastReason] ?? 0) + 1;
+              if (diagOn && t0 - hybrid.lastReport >= 2000) { hybrid.lastReport = t0; diagEvent("hybrid", hybridRef.current?.summary() ?? null); }
+              hybrid.detector.offer(video, stamp.t);
+            }
             // Main-thread path: the video still shows the frame just analysed.
-            const image = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            const image = snapshot(stamp.t);
             deliver(raw, t0, performance.now() - t0, capture, captureSource, stamp, image);
             return true;
           } catch (e) {
@@ -423,12 +539,24 @@ export function useCamera(
         };
         if ((worker || (experimental && sw.cameraFrameScheduling)) && "requestVideoFrameCallback" in video) {
           // Never pair a current video image with metadata from a previously queued callback.
-          const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null) => {
+          // One slot (pose-worker.ts contract): a camera frame that arrives while the worker is busy is not dropped for
+          // good; the worker analyses the newest image as soon as it is free. That image is the one the video shows at
+          // that moment, so it is sent without the older callback's capture metadata (stamped at send time).
+          // Worker attempt 2 (24 Dec 2026): the waiting picture is a frame handle taken in its own camera callback, with that
+          // callback's camera time and metadata, and is used only if still fresh (worker-slot.ts); else the worker waits for
+          // the next camera picture. Where VideoFrame is missing, the previous behaviour (newest video image) remains.
+          const eager = experimental && sw.eagerFrames === true;
+          const slot = new FreshSlot<VideoFrame>();
+          slotRef.current = slot;
+          let pending: { capture: number | null; source: Source; frameMeta: FrameMeta } | null = null;
+          let pendingLegacy = false;
+          clearWaiting = () => { slot.clear(); pending = null; pendingLegacy = false; };
+          const send = (w: PoseWorker, capture: number | null, source: Source, frameMeta: FrameMeta | null, held?: VideoFrame | null) => {
             const t0 = performance.now();
             const stamp = stampFrame(frameMeta, t0);
             const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
             // P3.4: keep this exact frame for the secondary model when a verification could follow (cheap handle).
-            let image: VideoFrame | null = verifier && canGrab && verifier.armed(stamp.t) ? new VideoFrame(video) : null;
+            let image: VideoFrame | null = snapshot(stamp.t, held);
             const epoch = watch?.visibleEpoch();
             const release = () => { image?.close(); image = null; };
             const fallback = (err: unknown) => {
@@ -436,9 +564,12 @@ export function useCamera(
               if (id !== run.current || worker !== w) return;
               // W7: carry on with the model on this thread; the session is not interrupted.
               worker = null;
+              slot.clear();
+              pending = null;
+              pendingLegacy = false;
               discardPoseWorker(w);
               diagEvent("worker-failed", err instanceof Error ? err.message : String(err));
-              pendingReacquired = true;
+              readiness.require();
               selectSubject([]);
               try { deliver(null, t0, 0, capture, source, stamp); } catch (e) { fail(e); return; }
               void loadLandmarker(numPoses).then(
@@ -454,7 +585,7 @@ export function useCamera(
             };
             const complete = inference.begin(t0, () => fallback(new Error("Pose worker timed out")), release,
               Math.max(CAMERA_STALL_MS, w.nextFrameTimeoutMs));
-            w.infer(video, stamp.t).then(
+            w.infer(video, stamp.t, held).then(
               ({ frames, inferMs }) => {
                 if (!complete()) return;
                 if (id !== run.current || worker !== w || epoch !== watch?.visibleEpoch()) { image?.close(); image = null; return; } // stopped or switched meanwhile: stale result
@@ -469,6 +600,21 @@ export function useCamera(
                 } catch (e) {
                   fail(e);
                   return;
+                }
+                if (id === run.current && worker === w && !w.busy && watch?.visibleEpoch() !== null) {
+                  if (slot.waiting) {
+                    const meta = pending;
+                    pending = null;
+                    const got = slot.take(performance.now());
+                    if (got && meta) {
+                      if (diagOn) diagEvent("worker-slot", Math.round(got.age));
+                      send(w, meta.capture, meta.source, meta.frameMeta, got.entry.frame);
+                    } else if (diagOn) diagEvent("worker-slot-old", null);
+                  } else if (pendingLegacy) {
+                    pendingLegacy = false;
+                    if (diagOn) diagEvent("worker-slot", null);
+                    send(w, null, null, null);
+                  }
                 }
 
               },
@@ -486,11 +632,25 @@ export function useCamera(
             const capture = typeof m.captureTime === "number" ? m.captureTime : typeof m.receiveTime === "number" ? m.receiveTime : null;
             const source = typeof m.captureTime === "number" ? "captureTime" : typeof m.receiveTime === "number" ? "receiveTime" : null;
             // Metadata of THIS frame (the callback's own), never a previous callback's.
-            const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime };
+            const frameMeta: FrameMeta = { captureTime: m.captureTime, receiveTime: m.receiveTime, mediaTime: m.mediaTime, expectedDisplayTime: m.expectedDisplayTime, presentedFrames: m.presentedFrames };
             const w = worker;
             if (w) {
-              if (w.busy) { if (diagOn) diagEvent("stale", null); }
-              else send(w, capture, source, frameMeta);
+              if (w.busy) {
+                if (diagOn) diagEvent("stale", null);
+                let held: VideoFrame | null = null;
+                try { held = typeof VideoFrame !== "undefined" ? new VideoFrame(video, { timestamp: Math.round(performance.now() * 1000) }) : null; } catch { held = null; }
+                if (held) { pendingLegacy = false; slot.offer({ frame: held, capture: source === "captureTime" ? capture : null, arrived: performance.now() }); pending = { capture, source, frameMeta }; }
+                else { slot.clear(); pending = null; pendingLegacy = true; }
+              } else { slot.clear(); pending = null; pendingLegacy = false; send(w, capture, source, frameMeta); }
+            } else if (eager) {
+              // eagerFrames: register before the (blocking) model run, so a picture shown during it is analysed next.
+              const handle = video.requestVideoFrameCallback(onVideoFrame);
+              vfc.current = { video, handle };
+              if (!process(capture, source, frameMeta)) {
+                video.cancelVideoFrameCallback(handle);
+                if (vfc.current?.handle === handle) vfc.current = null;
+              }
+              return;
             } else if (!process(capture, source, frameMeta)) return;
             if (id !== run.current) return;
             vfc.current = { video, handle: video.requestVideoFrameCallback(onVideoFrame) };
@@ -508,7 +668,7 @@ export function useCamera(
               watch?.frame(performance.now());
               // Screen-refresh path: video.currentTime is the media time of the frame being analysed (paired, unlike
               // `meta`, which may describe a later frame).
-              if (!process(meta.capture, meta.source, { mediaTime: video.currentTime })) return;
+              if (!process(null, null, { mediaTime: video.currentTime })) return;
             }
             if (id === run.current) raf.current = requestAnimationFrame(tick);
           };
@@ -518,6 +678,7 @@ export function useCamera(
       } catch (e) {
         if (id !== run.current) return; // overtaken by a newer start or a stop: not an error
         stop();
+        const code = cameraErrorCode(e);
         setError(
           e instanceof DOMException && e.name === "NotAllowedError"
             ? "Camera permission was refused. Allow the camera for this site in the browser settings, then try again."
@@ -525,15 +686,18 @@ export function useCamera(
               ? e.message
               : "Couldn't start the camera.",
         );
+        // C1: browser camera failures get a code; other errors (model download, worker) keep their own text.
+        setErrorCode(code !== "other" || !(e instanceof Error) ? code : null);
         setStatus("error");
       }
     },
     [stop],
   );
+  startRef.current = start;
 
   /** Movement Lab: live counters of this session's secondary verification (null when it is off). */
   const secondarySummary = useCallback(() => verifierRef.current?.summary() ?? null, []);
-  return { videoRef, status, error, start, stop, secondarySummary };
+  return { videoRef, status, error, errorCode, start, stop, secondarySummary, reconnects, streamEpoch };
 }
 
 /* ------------------------------- Drawing -------------------------------- */
@@ -568,6 +732,8 @@ export function drawPose(
     fit?: "contain" | "cover";
     /** Upstream (next look): true = the picture fills the screen; the same as fit "cover". */
     fill?: boolean;
+    /** Approved coaching (24 Dec 2026): joints of the confirmed form fault, painted red. */
+    faultJoints?: readonly number[];
   },
 ) {
   const rect = canvas.getBoundingClientRect();
@@ -579,17 +745,16 @@ export function drawPose(
     canvas.height = h;
   }
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return false;
   ctx.clearRect(0, 0, w, h);
   const vw = video.videoWidth;
   const vh = video.videoHeight;
-  if (!vw || !vh || !w || !h) return;
+  if (!vw || !vh || !w || !h) return false;
   if (o.researchNative === undefined) {
-    if (frame) paintSkeleton(ctx, frame, SKELETON, o, w, h, vw, vh, dpr);
-    return;
+    return !!frame && paintSkeleton(ctx, frame, SKELETON, o, w, h, vw, vh, dpr);
   }
   const source = o.raw ?? frame;
-  if (!source) return;
+  if (!source) return false;
   const nativeFallback = new Set<number>();
   const image = Array.from({ length: 33 }, (_, i) => {
     const joint = researchDrawJoint(frame, o.raw, o.researchNative, i);
@@ -597,7 +762,7 @@ export function drawPose(
     if (joint.nativeFallback) nativeFallback.add(i);
     return joint.point;
   });
-  paintSkeleton(
+  return paintSkeleton(
     ctx,
     { ...source, image },
     SKELETON,
@@ -607,6 +772,7 @@ export function drawPose(
       state: o.state,
       fit: o.fit,
       fill: o.fill,
+      faultJoints: o.faultJoints?.filter((i) => !nativeFallback.has(i)),
     },
     w,
     h,

@@ -1,0 +1,100 @@
+﻿14:31:48 phone GET /heavy-phone.html 200
+14:31:50 phone progress: start | Tap Start. Takes about 3.5 minutes.
+14:31:51 phone GET /vision_bundle.mjs 200
+14:31:51 phone GET /mediapipe/wasm/vision_wasm_internal.js 200
+14:31:52 phone GET /mediapipe/wasm/vision_wasm_internal.wasm 200
+14:31:54 phone progress: load full model | Loading full (1/4)…
+14:31:54 phone GET /models/pose_landmarker_full.task 200
+14:31:56 phone progress: run full (1/4) | full 1/4: warming up · 61 ms · keep squatting
+14:32:00 phone progress: run full (1/4) | full 1/4: warming up · 60.6 ms · keep squatting
+14:32:03 phone progress: run full (1/4) | full 1/4: 2 / 45 s · 62.6 ms · keep squatting
+14:32:06 phone progress: run full (1/4) | full 1/4: 5 / 45 s · 63 ms · keep squatting
+14:32:08 phone progress: run full (1/4) | full 1/4: 8 / 45 s · 51.8 ms · keep squatting
+14:32:12 phone progress: run full (1/4) | full 1/4: 11 / 45 s · 53.6 ms · keep squatting
+14:32:14 phone progress: run full (1/4) | full 1/4: 14 / 45 s · 41.1 ms · keep squatting
+14:32:17 phone progress: run full (1/4) | full 1/4: 18 / 45 s · 53.3 ms · keep squatting
+14:32:21 phone progress: run full (1/4) | full 1/4: 21 / 45 s · 56.6 ms · keep squatting
+14:32:24 phone progress: run full (1/4) | full 1/4: 23 / 45 s · 55.7 ms · keep squatting
+14:32:27 phone progress: run full (1/4) | full 1/4: 26 / 45 s · 50.4 ms · keep squatting
+14:32:29 phone progress: run full (1/4) | full 1/4: 30 / 45 s · 55.4 ms · keep squatting
+14:32:33 phone progress: run full (1/4) | full 1/4: 33 / 45 s · 57.8 ms · keep squatting
+14:32:36 phone progress: run full (1/4) | full 1/4: 36 / 45 s · 60.8 ms · keep squatting
+14:32:39 phone progress: run full (1/4) | full 1/4: 38 / 45 s · 60.1 ms · keep squatting
+14:32:41 phone progress: run full (1/4) | full 1/4: 41 / 45 s · 56.1 ms · keep squatting
+14:32:45 phone progress: run full (1/4) | full 1/4: 45 / 45 s · 59.9 ms · keep squatting
+14:32:45 phone GET /mediapipe/wasm/vision_wasm_internal.js 200
+14:32:45 phone GET /mediapipe/wasm/vision_wasm_internal.wasm 200
+14:32:48 phone progress: load heavy model | Loading heavy (2/4)…
+14:32:50 phone GET /models/pose_landmarker_heavy.task 200
+14:32:50 phone progress: load heavy model | Loading heavy (2/4)…
+14:32:53 phone progress: load heavy model | Loading heavy (2/4)…
+14:32:56 phone progress: load heavy model | Loading heavy (2/4)…
+14:32:59 phone progress: load heavy model | Loading heavy (2/4)…
+14:33:03 phone progress: run heavy (2/4) | heavy 2/4: warming up · 1148.1 ms · keep squatting
+14:33:06 phone progress: run heavy (2/4) | heavy 2/4: warming up · 83 ms · keep squatting
+14:33:09 phone progress: run heavy (2/4) | heavy 2/4: 1 / 45 s · 78.3 ms · keep squatting
+14:33:12 phone progress: run heavy (2/4) | heavy 2/4: 5 / 45 s · 88.1 ms · keep squatting
+14:33:14 phone progress: run heavy (2/4) | heavy 2/4: 8 / 45 s · 94.3 ms · keep squatting
+14:33:18 phone progress: run heavy (2/4) | heavy 2/4: 10 / 45 s · 88 ms · keep squatting
+14:33:21 phone progress: run heavy (2/4) | heavy 2/4: 14 / 45 s · 96.9 ms · keep squatting
+14:33:24 phone progress: run heavy (2/4) | heavy 2/4: 17 / 45 s · 88.2 ms · keep squatting
+14:33:26 phone progress: run heavy (2/4) | heavy 2/4: 19 / 45 s · 83.9 ms · keep squatting
+14:33:30 phone progress: run heavy (2/4) | heavy 2/4: 23 / 45 s · 91.2 ms · keep squatting
+14:33:33 phone progress: run heavy (2/4) | heavy 2/4: 26 / 45 s · 88.5 ms · keep squatting
+14:33:36 phone progress: run heavy (2/4) | heavy 2/4: 28 / 45 s · 88 ms · keep squatting
+14:33:39 phone progress: run heavy (2/4) | heavy 2/4: 32 / 45 s · 87.4 ms · keep squatting
+14:34:21 phone progress: load full model | Loading full (3/4)…
+14:34:21 phone progress: load full model | Loading full (3/4)…
+14:34:21 phone progress: load full model | Loading full (3/4)…
+14:34:21 phone progress: load full model | Loading full (3/4)…
+14:34:21 phone progress: load full model | Loading full (3/4)…
+14:34:21 phone progress: load full model | Loading full (3/4)…
+14:34:21 phone progress: load full model on CPU | full: GPU failed (GPU set-up did not finish in 20 s); loading on CPU…
+14:34:21 phone progress: load full model on CPU | full: GPU failed (GPU set-up did not finish in 20 s); loading on CPU…
+14:34:21 phone progress: load full model on CPU | full: GPU failed (GPU set-up did not finish in 20 s); loading on CPU…
+14:34:21 phone progress: load full model on CPU | full: GPU failed (GPU set-up did not finish in 20 s); loading on CPU…
+14:34:21 phone progress: run heavy (2/4) | heavy 2/4: 44 / 45 s · 89.2 ms · keep squatting
+14:34:21 phone GET /mediapipe/wasm/vision_wasm_internal.js 200
+14:34:21 phone GET /mediapipe/wasm/vision_wasm_internal.wasm 200
+14:34:21 phone GET /mediapipe/wasm/vision_wasm_internal.wasm 200
+14:34:23 phone GET /models/pose_landmarker_full.task 200
+14:34:24 phone GET /models/pose_landmarker_full.task 200
+14:34:24 phone progress: load full model on CPU | full: GPU failed (GPU set-up did not finish in 20 s); loading on CPU…
+14:34:27 phone progress: run full (3/4) | full 3/4: warming up · 107.2 ms · keep squatting
+14:34:30 phone progress: run full (3/4) | full 3/4: warming up · 108.2 ms · keep squatting
+14:34:32 phone progress: run full (3/4) | full 3/4: 2 / 45 s · 107.6 ms · keep squatting
+14:34:36 phone progress: run full (3/4) | full 3/4: 6 / 45 s · 105.9 ms · keep squatting
+14:34:38 phone progress: run full (3/4) | full 3/4: 8 / 45 s · 111 ms · keep squatting
+14:34:42 phone progress: run full (3/4) | full 3/4: 11 / 45 s · 137.4 ms · keep squatting
+14:34:45 phone progress: run full (3/4) | full 3/4: 15 / 45 s · 106.6 ms · keep squatting
+14:34:48 phone progress: run full (3/4) | full 3/4: 17 / 45 s · 109.1 ms · keep squatting
+14:34:51 phone progress: run full (3/4) | full 3/4: 21 / 45 s · 106.3 ms · keep squatting
+14:34:54 phone progress: run full (3/4) | full 3/4: 23 / 45 s · 120.4 ms · keep squatting
+14:34:57 phone progress: run full (3/4) | full 3/4: 27 / 45 s · 42.7 ms · keep squatting
+14:34:59 phone progress: run full (3/4) | full 3/4: 30 / 45 s · 39.1 ms · keep squatting
+14:35:03 phone progress: run full (3/4) | full 3/4: 33 / 45 s · 108.6 ms · keep squatting
+14:35:06 phone progress: run full (3/4) | full 3/4: 35 / 45 s · 174.5 ms · keep squatting
+14:35:08 phone progress: run full (3/4) | full 3/4: 39 / 45 s · 111.6 ms · keep squatting
+14:35:12 phone progress: run full (3/4) | full 3/4: 41 / 45 s · 108 ms · keep squatting
+14:35:14 phone GET /mediapipe/wasm/vision_wasm_internal.js 200
+14:35:15 phone progress: load heavy model | Loading heavy (4/4)…
+14:35:15 phone GET /mediapipe/wasm/vision_wasm_internal.wasm 200
+14:35:15 phone GET /models/pose_landmarker_heavy.task 200
+14:35:18 phone progress: run heavy (4/4) | heavy 4/4: warming up · 903.9 ms · keep squatting
+14:35:21 phone progress: run heavy (4/4) | heavy 4/4: warming up · 88.6 ms · keep squatting
+14:35:24 phone progress: run heavy (4/4) | heavy 4/4: 1 / 45 s · 85.1 ms · keep squatting
+14:35:26 phone progress: run heavy (4/4) | heavy 4/4: 4 / 45 s · 83.2 ms · keep squatting
+14:35:30 phone progress: run heavy (4/4) | heavy 4/4: 7 / 45 s · 78 ms · keep squatting
+14:35:33 phone progress: run heavy (4/4) | heavy 4/4: 10 / 45 s · 77.3 ms · keep squatting
+14:35:35 phone progress: run heavy (4/4) | heavy 4/4: 13 / 45 s · 74.1 ms · keep squatting
+14:35:38 phone progress: run heavy (4/4) | heavy 4/4: 16 / 45 s · 84.4 ms · keep squatting
+14:35:42 phone progress: run heavy (4/4) | heavy 4/4: 19 / 45 s · 92 ms · keep squatting
+14:35:44 phone progress: run heavy (4/4) | heavy 4/4: 22 / 45 s · 87.8 ms · keep squatting
+14:35:47 phone progress: run heavy (4/4) | heavy 4/4: 25 / 45 s · 83.3 ms · keep squatting
+14:35:51 phone progress: run heavy (4/4) | heavy 4/4: 28 / 45 s · 89.1 ms · keep squatting
+14:35:53 phone progress: run heavy (4/4) | heavy 4/4: 31 / 45 s · 88.9 ms · keep squatting
+14:35:56 phone progress: run heavy (4/4) | heavy 4/4: 34 / 45 s · 89.9 ms · keep squatting
+14:36:00 phone progress: run heavy (4/4) | heavy 4/4: 37 / 45 s · 90.9 ms · keep squatting
+14:36:03 phone progress: run heavy (4/4) | heavy 4/4: 40 / 45 s · 91.2 ms · keep squatting
+14:36:06 phone progress: run heavy (4/4) | heavy 4/4: 43 / 45 s · 90.9 ms · keep squatting
+14:36:07 phone progress: summary | Done, sent to the laptop.960x1280@30 · ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)#modeldelegatemedian msp95 msfpsperson %load ms1fullGPU5462.416.910035602

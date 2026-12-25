@@ -43,8 +43,8 @@ function rig(opts: { poseVis?: (i: number) => number; moveNetFails?: boolean; mo
   return { o, pose, light, thunder, hand, face, frames, skips };
 }
 
-test("explicit policy for exactly the 25 library exercises; required identifiers exist in the schema", () => {
-  assert.equal(POLICIES.length, 25);
+test("explicit policy for exactly the 36 library exercises; required identifiers exist in the schema", () => {
+  assert.equal(POLICIES.length, 36); // 25 + the 11 moved from tap counting (20 Dec 2026)
   assert.deepEqual(new Set(POLICIES.map((p) => p.exerciseId)), new Set(EXERCISE_BY_ID.keys()));
   for (const p of POLICIES) for (const id of requiredIds(p.exerciseId)) assert.ok(SCHEMA_BY_ID.has(id), `${p.exerciseId}: ${id}`);
   assert.deepEqual(requiredIds("calf-raise"), ["body.left_knee", "body.right_knee", "body.left_ankle", "body.right_ankle"]);

@@ -18,7 +18,9 @@ export interface PdfExercise {
   } | null; full: boolean; progress: number; heldMs: number })[];
   holds: readonly (PdfEvent & { completed: boolean; seconds: number })[];
   faults: readonly { id: string; message: { en: string }; count: number }[];
-  capture?: { trackingLosses: number | null; lostSeconds: number | null; uncertainAttempts?: number } | null;
+  /** Approved 24 Dec 2026: confirmed form faults with times from the track start (camera-measured only). */
+  formEvents?: readonly { fault: string; side: string | null; startMs: number; endMs: number }[];
+  capture?: { trackingLosses: number | null; lostSeconds: number | null; uncertainAttempts?: number; cameraFallback?: string | null; manualReps?: number; manualHolds?: number } | null;
 }
 export interface PdfSession {
   id: string; day: string; startedAt: string; endedAt: string | null; status: string;
@@ -29,7 +31,7 @@ export interface PdfSession {
 export interface MinuteRow { from: number; to: number; full: number; partial: number; holds: number; incompleteHolds: number; events: string[] }
 const number = (v: number | null | undefined, suffix = '') => typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v * 10) / 10}${suffix}` : 'Not recorded';
 const timestamp = (sec: number) => {const n=Math.max(0,Math.floor(sec));return `${Math.floor(n/60).toString().padStart(2,'0')}:${(n%60).toString().padStart(2,'0')}`;};
-const validTime = (e: PdfEvent) => Number.isFinite(e.startMs) && Number.isFinite(e.endMs) && e.startMs >= 0 && e.endMs >= e.startMs && e.endMs <= 7200000;
+const validTime = (e: Pick<PdfEvent, "startMs" | "endMs">) => Number.isFinite(e.startMs) && Number.isFinite(e.endMs) && e.startMs >= 0 && e.endMs >= e.startMs && e.endMs <= 7200000;
 function labelFaults(e: PdfExercise, ids: readonly string[]) { return ids.length ? ids.map(id => e.faults.find(f=>f.id===id)?.message.en ?? id).join('; ') : 'No form flag recorded'; }
 /** Assign each event once, by end timestamp; an exact minute boundary belongs to the minute that just ended. */
 export function minuteRows(e: PdfExercise): MinuteRow[] {
@@ -111,6 +113,8 @@ export function reportLines(r: PdfSession, timeline?:SessionTimeline|null): Line
     if(e.mode==='camera'){
       add(`Camera best value: ${number(e.best,e.target.unit?' '+e.target.unit:'')} | Visible frames (exercise total): ${number(e.visibleRatio===null?null:e.visibleRatio*100,'%')}`);
       add(`Pose loss while counting (episodes): ${number(e.capture?.trackingLosses)} | Pose loss time: ${number(e.capture?.lostSeconds,' s')} | Unconfirmed attempts: ${number(e.capture?.uncertainAttempts)}`);
+      // Camera failed mid-exercise (criteria 2026-12-23 manual fallback): tapped work is in the totals, never in the rep rows.
+      if(e.capture?.manualReps||e.capture?.manualHolds) add(`Camera failed during this exercise${e.capture.cameraFallback?` (${e.capture.cameraFallback})`:''}. Counted by tapping afterwards, not measured by the camera: ${e.capture.manualReps??0} reps, ${e.capture.manualHolds??0} holds. The rows below are the camera-measured reps only.`,'note');
       add("Tracking unavailable also includes positioning, tilt and camera movement. A missing flag does not verify form. Target % measures movement progress, not accuracy.","note");
       e.reps.forEach((rep,j)=>{
         const a=rep.analysis, ph=a?.phases;
@@ -118,6 +122,7 @@ export function reportLines(r: PdfSession, timeline?:SessionTimeline|null): Line
         add(`Rep ${j+1} | ${duration(rep.endMs-rep.startMs)} | Peak ${number(rep.peak,unit)} | Excursion from rest ${number(a?.rom?.excursion,unit)} | ${a?.reliability ? a.reliability.angleSource+" "+a.reliability.plane : "Source unspecified"} | Confidence: ${a?.confidence?.level??"unassessed"}${ph?" | Out / peak / return (ms): "+[ph.outMs,ph.peakMs,ph.returnMs].join(" / "):" | Phases unavailable"}${a?.formUnassessed?.length?" | Unassessed: "+a.formUnassessed.join(", "):""}`);
       });
       for(const f of e.faults) add(`Form flag: ${f.message.en} (${f.count} recorded)`);
+      for(const m of (e.formEvents??[]).filter(validTime)){const i=e.reps.findIndex(r=>m.startMs>=r.startMs-300&&m.startMs<=r.endMs+300);add(`Form moment ${timestamp(m.startMs/1000)}-${timestamp(m.endMs/1000)} from exercise start${i>=0?` | Rep ${i+1}`:' | between reps'}${m.side?' | '+m.side:''} | ${e.faults.find(f=>f.id===m.fault)?.message.en??m.fault} (camera, confirmed form check)`);}
       const rows=minuteRows(e);
       if(!rows.length)add('Minute detail unavailable: no valid timestamped rep or hold was saved.','note');
       else {

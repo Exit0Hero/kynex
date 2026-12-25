@@ -1,0 +1,17 @@
+# id	full reps	note (Claude, 23 Dec 2026, from 2 fps frame strips BEFORE any engine output with the head framing; rotation clips: turns of the head to one side and back; side-bend clips: tilts of an ear towards a shoulder and back. Development reference, not human annotation.)	optional status (report-only excludes from aggregate scores)
+dr-neck-rotation-1	0	head circles (rolls), seated on the floor, hips seen; no turning to look over a shoulder
+dr-neck-rotation-2	0	head circles then hand-assisted side-bend stretch each side; no rotation
+dr-neck-rotation-3	0	back to the camera in a gym, arm-over-head stretches; not the exercise
+dr-neck-rotation-4	0	chest-up close-up, arm stretches with the head held slightly turned; no rotation reps
+dr-neck-rotation-5	0	chest-up, side bends to each side and an arm stretch; no rotation
+dr-neck-rotation-6	0	hand-assisted side-bend stretch, one side then the other; no rotation
+dr-neck-rotation-7	0	chest-up, head circles; ends turned to one side without returning (partial at most)
+dr-neck-rotation-8	0	hand-assisted side-bend stretch held, then the other side; no rotation
+dr-neck-rotation-9	0	chest-up, acted neck pain, tilts and head rubbing; no rotation
+dr-neck-rotation-10	0	hand-assisted side-bend stretch and neck massage; no rotation
+dr-neck-rotation-11	0	chest-up, hand-assisted side-bend stretch held each side; no rotation
+dr-neck-lateral-flexion-1	1	seated, towel-assisted side bend held to one side (full body in view); count disputed in 2026-12-23-neck-false-reps criteria, awaiting independent annotation	report-only
+dr-neck-lateral-flexion-2	0	self-massage of the neck with both hands; no side bend
+dr-neck-lateral-flexion-3	0	lying on the side with the head on a pillow; not the seated exercise
+dr-neck-lateral-flexion-4	0	isometric side bend: the hand stops the head, tilts stay small; talking to camera; partials only
+dr-neck-lateral-flexion-5	1	one side bend to one side, hand-assisted and held about 10 s, then back; title cards at the start and end

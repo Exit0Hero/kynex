@@ -1531,3 +1531,16 @@ Results (candidate on dev/defect-a-recovery):
 | A3-10 (tests), A3-11 | every other engine test file unchanged and passing (sprint-a 8/8, sprint-e4 10/10, movement 21/21 incl. CF1, tracker 28/28, stepping, reliability, ... 243 tests); typecheck clean | SIMULATED |
 | A3-R | rest_exp2 replay (11.5-40.1 s, gap, 60.1 s on): set-1 events identical to before (13 reps, 14.6-40.0 s); after 60.1 s 21 reps (62.6, 64.8, 67.0, 69.4, 71.3, 73.1, 75.1, 77.2, 79.2, 81.4, 83.4, 85.6, 87.7, 89.8, 91.9, 93.9, 96.0, 98.2, 100.6, 102.6, 104.4 s), before 0. The looped video keeps squatting to the end of the log (106.3 s): 22 deep descents after 60.1 s, the 22nd still at the bottom when the log ends; first 10 reps by 81.4 s | RECORDED VIDEO replay |
 | A3-10 (replays/recordings), A3-Q | not run by the implementer: E4-1/E4-2 phone replays, E4-3 recordings, full check and independent QA pending | - |
+
+## Camera reconciliation (19 Dec 2026; base main 513a198; branch consolidate/camera-reconciliation-2026-12-19)
+
+Full report: `docs/CAMERA-RECONCILIATION-2026-12-19.md`. Criteria frozen in `d4f1bb3` before any change. All remote
+branches and PR heads audited by patch equivalence, file comparison and running each branch's own tests on main.
+- R4 (experimental engine): side-view one-sided exercises choose their side when the first rep or hold starts, not from
+  the first frame (adapted from the unmerged original-line fix `b9f5de0`). SIMULATED only; physical check pending.
+- R5: Try it (Care > Learn, staff library) uses the same engine gate as prescribed sessions; test accounts can now try
+  the experimental engine on any exercise without a prescription. Real patients unchanged.
+- R1-R3: PR #14 regression tests, 14 Dec research evidence (docs and bench only) and a public 200-replay identity check
+  (`bench/camera/identity.ts`).
+- Owner decisions open: image-plane measurement for form checks (conflicts with the 14 Dec "evaluation only" record);
+  a live range meter on the camera screen (D-055 mockups first).

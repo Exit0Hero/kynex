@@ -14,6 +14,8 @@ export interface DiagFrame {
   capture: number | null;
   captureSource: "captureTime" | "receiveTime" | null;
   pose: boolean;
+  /** Canvas work actually submitted. Unknown on older exports and consumers without an overlay. */
+  overlayPainted?: boolean;
   /** [x, y] per KEYS landmark, normalised image coordinates: raw model output and the smoothed (drawn) values. */
   raw: number[] | null;
   drawnPts: number[] | null;
@@ -58,17 +60,29 @@ interface DiagRun {
 
 const MAX_FRAMES = 20000;
 
-export const diagOn = (() => {
-  try {
-    return localStorage.getItem("kynex-camera-diag") === "1";
-  } catch {
-    return false;
-  }
-})();
+// A saved switch expresses opt-in, never permission. Start closed until /me resolves.
+export let diagOn = false;
+let owner: string | null = null;
+let epoch = 0;
 
 type W = Window & { __kynexDiag?: { runs: DiagRun[] } };
 const store = (): { runs: DiagRun[] } => ((window as W).__kynexDiag ??= { runs: [] });
 const current = () => store().runs.at(-1);
+
+/** Drop local landmark history on sign-out, account switch or lost eligibility. */
+export function bindDiagnostics(account: { id: string; role: string; testAccount: boolean } | null): void {
+  const allowed = account?.role === "patient" && account.testAccount === true ? account.id : null;
+  let enabled = false;
+  try { enabled = !!allowed && localStorage.getItem(DIAG_KEY) === "1"; } catch { /* off */ }
+  if (owner === allowed && enabled === diagOn) return;
+  epoch++;
+  longTaskObserver?.disconnect();
+  longTaskObserver = null;
+  pendingTrk = null;
+  if (typeof window !== "undefined") delete (window as W).__kynexDiag;
+  owner = allowed;
+  diagOn = enabled;
+}
 
 export function diagStart(engine: string, switches?: object | null) {
   if (!diagOn) return;
@@ -105,7 +119,9 @@ export function diagEvent(kind: string, value: unknown) {
 export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) {
   const meta = { mediaTime: -1, capture: null as number | null, source: null as DiagFrame["captureSource"], presented: null as number | null };
   if (!diagOn || !("requestVideoFrameCallback" in video)) return meta;
+  const started = epoch;
   const cb = (_now: number, m: VideoFrameCallbackMetadata) => {
+    if (started !== epoch || !alive()) return;
     meta.mediaTime = m.mediaTime;
     if (typeof m.captureTime === "number") {
       meta.capture = m.captureTime;
@@ -119,8 +135,8 @@ export function watchVideoFrames(video: HTMLVideoElement, alive: () => boolean) 
     }
     meta.presented = m.presentedFrames;
     const r = current();
-    if (r && r.videoFrames.length < MAX_FRAMES * 2) r.videoFrames.push([_now, meta.capture, m.presentedFrames]);
-    if (alive()) video.requestVideoFrameCallback(cb);
+    if (r && r.videoFrames.length < MAX_FRAMES * 2) r.videoFrames.push([_now, meta.source === "captureTime" ? meta.capture : null, m.presentedFrames]);
+    video.requestVideoFrameCallback(cb);
   };
   video.requestVideoFrameCallback(cb);
   return meta;
@@ -148,6 +164,7 @@ type FullFrame = { t: number; aspect?: number; image: FullPoint[]; world: FullPo
 export function diagFrame(f: {
   /** MR5: the raw model output (before smoothing). */
   full?: FullFrame | null;
+  overlayPainted?: boolean;
   start: number;
   inferMs: number;
   capture: number | null;
@@ -172,6 +189,7 @@ export function diagFrame(f: {
     capture: f.capture,
     captureSource: f.captureSource,
     pose: !!f.raw,
+    overlayPainted: f.overlayPainted,
     raw: pick(f.raw),
     drawnPts: pick(f.drawn),
     pf: packFrame(f.full),
@@ -204,10 +222,11 @@ export function diagCamera(track: MediaStreamTrack | undefined, video: HTMLVideo
     return out;
   };
   diagEvent("camera", settings());
+  const started = epoch;
   let canvas: HTMLCanvasElement | null = null;
   let n = 0;
   const timer = setInterval(() => {
-    if (!alive() || track.readyState === "ended") return clearInterval(timer);
+    if (started !== epoch || !alive() || track.readyState === "ended") return clearInterval(timer);
     n++;
     if (n % 5 === 0) diagEvent("camera", settings());
     try {
@@ -223,4 +242,40 @@ export function diagCamera(track: MediaStreamTrack | undefined, video: HTMLVideo
       /* the picture can't be read (e.g. not ready): skip this second */
     }
   }, 1000);
+}
+
+/**
+ * Opt-in patient-camera diagnostics (owner request, 24 Dec 2026): a test account turns this on from a link
+ * (`?camdiag=1`, off with `?camdiag=0`), then saves the runs as a file on the phone. Nothing is uploaded; the file holds
+ * pose points (no picture) and stays on the device until the tester shares it.
+ */
+export const DIAG_KEY = "kynex-camera-diag";
+export function setDiag(on: boolean): void {
+  if (!on) bindDiagnostics(null);
+  try { if (on) localStorage.setItem(DIAG_KEY, "1"); else localStorage.removeItem(DIAG_KEY); } catch { /* storage refused */ }
+}
+export const diagRunCount = (): number => (diagOn ? store().runs.length : 0);
+
+/** Download every run of this page as gzip JSON (bench/src/diag.ts reads each run). */
+export async function diagDownload(label: string): Promise<boolean> {
+  if (!diagOn || !store().runs.length) return false;
+  const started = epoch;
+  const body = JSON.stringify({ format: "kynex-camera-diag-runs/1", exportedAt: new Date().toISOString(), label, runs: store().runs });
+  let blob = new Blob([body], { type: "application/json" });
+  let ext = "json";
+  try {
+    if (typeof CompressionStream !== "undefined") {
+      blob = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+      ext = "json.gz";
+    }
+  } catch { /* keep plain JSON */ }
+  if (started !== epoch) return false;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `kynex-camera-diag-${label.replace(/[^a-z0-9-]/gi, "-")}-${new Date().toISOString().replace(/[:.]/g, "-")}.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return true;
 }

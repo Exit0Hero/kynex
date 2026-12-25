@@ -1,0 +1,14 @@
+
+=== noise only === error to the TRUE point, px: rms | p95 | max ; step p95
+squat front 2.5 s      shipped 5.5|10.2|20;20.9   bodyscale 5.8|10.2|19;20.1
+squat side 2.5 s       shipped 5.7|10.4|20;22.2   bodyscale 6.0|10.4|19;21.5
+fast squat side 1.2 s  shipped 6.0|10.9|20;37.7   bodyscale 6.6|11.5|26;38.3
+arm raise 3 s          shipped 5.8|10.8|20;56.4   bodyscale 6.2|11.0|20;56.5
+standing still         shipped 4.6|8.6|19;10.5   bodyscale 5.5|9.5|19;10.7
+
+=== with phone artefacts (noise, spikes 2 %, leg swaps) === error to the TRUE point, px: rms | p95 | max ; step p95
+squat front 2.5 s      shipped 27.4|11.8|249;65.2   bodyscale 28.1|13.0|256;59.4
+squat side 2.5 s       shipped 27.0|11.7|249;29.3   bodyscale 27.7|12.2|257;29.1
+fast squat side 1.2 s  shipped 27.1|12.7|249;45.7   bodyscale 27.8|13.9|257;48.0
+arm raise 3 s          shipped 27.5|12.4|251;72.7   bodyscale 28.0|13.6|254;71.6
+standing still         shipped 27.2|10.5|249;65.2   bodyscale 27.9|12.5|256;57.3

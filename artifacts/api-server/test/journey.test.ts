@@ -182,6 +182,11 @@ describe("M4 sessions and reports", () => {
       }
       const payload = { ...bad, track: track(300), ...(n === 2 ? { capture: cap } : {}) };
       const attempt = n === 2 ? crypto.randomUUID() : undefined;
+      // U4 (19 Dec 2026, one engine for every patient): an experimental-engine camera result from a patient who is NOT a test
+      // account is saved (it was refused with 400). patient1 is given a non-test number for this save, then restored.
+      const realNumber = "+919812300001", { getDb, schema } = await import("@kynex/db"), { eq } = await import("drizzle-orm");
+      const setMobile = async (m: string) => { const { db } = await getDb(); await db.update(schema.users).set({ mobile: m }).where(eq(schema.users.id, ids.patient1!)); };
+      if (n === 2) await setMobile(realNumber);
       const send = async () => api.SaveSessionExerciseResponse.parse(await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", payload, attempt)));
       const [first, retry] = await Promise.all([send(), send()]);
       assert.equal(first.id, retry.id);
@@ -190,6 +195,7 @@ describe("M4 sessions and reports", () => {
         assert.equal((await call("POST", `/sessions/${s.id}/exercises`, "patient1", payload, crypto.randomUUID())).status, 409);
       }
       assert.equal((await send()).id, first.id);
+      if (n === 2) await setMobile("+919999900001");
       await json(
         await call("POST", `/sessions/${s.id}/exercises`, "patient1", {
           itemId: plank!.id, exerciseSlug: "plank", mode: "manual", status: "done", setsDone: 2, repsFull: 0, repsPartial: 0, holdsDone: 2, best: null, quality: null,

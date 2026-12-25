@@ -10,11 +10,18 @@ import {
   type Side,
   type TrackerSnapshot,
 } from "@kynex/motion";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
+import { useMotionEngine } from "../lib/engine.ts";
 import { useLang } from "../lib/lang.ts";
-import { drawPose, useCamera } from "../lib/pose.ts";
+import { placementFor, placementLines } from "../lib/placement.ts";
+import { tryItEngine } from "../lib/try-it-engine.ts";
+import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
+import { MAX_OVERLAY_AGE_MS, OverlayLifetime, previewPose } from "../lib/skeleton-overlay.ts";
+import { cameraErrorText } from "../lib/camera-errors.ts";
+import { interruptObservation } from "../lib/observation-gap.ts";
+import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
 import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from "../lib/voice.ts";
 
 type Phase = "setup" | "live" | "done";
@@ -65,12 +72,36 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   const [side, setSide] = useState<Side | "auto">("auto");
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
   const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
+  // Approved coaching (24 Dec 2026): same red joints and live correction as patient sessions.
+  const highlight = useRef(new FaultHighlight());
+  const [liveFault, setLiveFault] = useState<LiveFault | null>(null);
+  const liveFaultId = useRef<string | null>(null);
   const [noPersonSince, setNoPersonSince] = useState<number | null>(null);
   const [result, setResult] = useState<SessionResult | null>(null);
 
+  // Same engine gate as a prescribed session for every account. Null while loading: nothing starts.
+  const engine = useMotionEngine();
+  const parts = useMemo(() => tryItEngine(engine, def), [engine, def]);
   const tracker = useRef<ExerciseTracker | null>(null);
   const coach = useRef(new VoiceCoach());
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const overlayLifetime = useRef(new OverlayLifetime(MAX_OVERLAY_AGE_MS));
+  useEffect(() => {
+    const expire = (force = false) => {
+      const c = canvas.current;
+      if (c && overlayLifetime.current.expire(performance.now(), force))
+        c.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+    };
+    const clear = () => expire(true);
+    const timer = window.setInterval(() => expire(), 33);
+    document.addEventListener("visibilitychange", clear);
+    window.addEventListener("resize", clear);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", clear);
+      window.removeEventListener("resize", clear);
+    };
+  }, []);
   const live = useRef({ lang, voiceOn, facing });
   const lastUi = useRef(0);
   const lastSeen = useRef(0);
@@ -86,12 +117,14 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   }, []);
 
   const onFrame = useCallback(
-    (frame: PoseFrame | null) => {
+    (frame: PoseFrame | null, display?: PoseFrame | null, raw?: PoseFrame | null, timing?: FrameTiming) => {
+      if (timing) timing.overlayPainted = false;
       const tr = tracker.current;
       const video = camera.videoRef.current;
       if (!tr || !video || finished.current) return;
       const now = performance.now();
       let state: "good" | "fault" | "idle" = "idle";
+      let faultJointsNow: number[] = [];
 
       if (frame) {
         lastSeen.current = now;
@@ -109,7 +142,11 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           }
         }
         const s = tr.snapshot();
-        state = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
+        const perJoint = "faultJoints" in s;
+        const hl = highlight.current.update(now, perJoint ? liveFaults(s as unknown as Parameters<typeof liveFaults>[0]) : []);
+        faultJointsNow = hl.joints;
+        if ((hl.fault?.id ?? null) !== liveFaultId.current) { liveFaultId.current = hl.fault?.id ?? null; setLiveFault(hl.fault); }
+        state = !perJoint && s.activeFaults.length ? "fault" : hl.fault || s.status === "active" || s.status === "holding" ? "good" : "idle";
         if (countOf(def, s) >= target) {
           finished.current = true;
           const n = countOf(def, s);
@@ -125,20 +162,32 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           setSnap(s);
           setNoPersonSince(null);
         }
-      } else if (now - lastSeen.current > 1500) {
-        coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
-        setNoPersonSince((v) => v ?? now);
+      } else {
+        interruptObservation(tr, coach.current);
+        setTip(null);
+        if (now - lastSeen.current > 1500) {
+          coach.current.offer("setup", W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।"), now);
+          setNoPersonSince((v) => v ?? now);
+        }
       }
 
+      if (!frame && liveFaultId.current !== null) { highlight.current.reset(); liveFaultId.current = null; setLiveFault(null); }
       const cue = coach.current.take(now, live.current.voiceOn && isSpeaking());
       if (cue && live.current.voiceOn) speak(cue.text, live.current.lang);
-      if (canvas.current) drawPose(canvas.current, video, frame, { mirror: live.current.facing === "user", focus, state });
+      if (canvas.current) {
+        const routed = parts?.routed ?? false;
+        const { frame: drawing, source, fresh } = previewPose(frame, display, timing, performance.now(), routed);
+        overlayLifetime.current.mark(source, !!drawing);
+        const painted = drawPose(canvas.current, video, drawing, { mirror: live.current.facing === "user", focus, state, faultJoints: timing?.drawnJoint ? faultJointsNow.map(timing.drawnJoint) : faultJointsNow,
+          raw: fresh ? raw : null, observedOnly: routed, fit: "contain" });
+        if (timing) timing.overlayPainted = painted;
+      }
     },
     // `camera` is created just below; only its stable video ref is read here.
-    [def, target, say],
+    [def, target, say, parts?.routed],
   );
 
-  const camera = useCamera(onFrame);
+  const camera = useCamera(onFrame, parts?.camera, def.laterality === "bilateral" ? [] : ["arms", "legs"], focus, false, false, parts?.subjectAnchor);
 
   // Keep the screen awake while the camera runs.
   useEffect(() => {
@@ -155,12 +204,13 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   }, [phase, stopCamera]);
 
   function begin() {
-    tracker.current = new ExerciseTracker(def, {
+    if (!parts) return;
+    tracker.current = parts.makeTracker({
       ...(side === "auto" ? {} : { side }),
       // Holds last as long as the usual dose says, the same as in a patient's session.
       ...(def.dose.holdSeconds ? { overrides: { hold: { targetSeconds: def.dose.holdSeconds } } } : {}),
     });
-    coach.current = new VoiceCoach();
+    coach.current = parts.makeCoach();
     finished.current = false;
     lastSeen.current = performance.now();
     setSnap(null);
@@ -184,6 +234,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   }
 
   const x = explainExercise(def, lang);
+  const headPlacement = parts?.subjectAnchor === "head-shoulders" ? placementLines(placementFor(def, "head"), lang) : null;
 
   /* ------------------------------- Setup -------------------------------- */
   if (phase === "setup") {
@@ -198,8 +249,8 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           </div>
           <h1 className="text-2xl font-semibold">{lang === "en" ? "Try it with camera" : "कैमरे के साथ आज़माइए"}</h1>
           <ol className="list-decimal space-y-2 pl-5 text-[#DCE3E9]">
-            <li>{x.camera}</li>
-            <li>{x.inView}</li>
+            <li>{headPlacement ? `${headPlacement.mount}. ${headPlacement.distance}. ${headPlacement.facing}.` : x.camera}</li>
+            <li>{headPlacement ? headPlacement.regions : x.inView}</li>
             <li>{def.setup[lang]}</li>
             {x.baseline && <li>{x.baseline}</li>}
             <li>
@@ -232,7 +283,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           </div>
           {!canSpeak() && <p className="text-sm text-accent-500">This browser can't speak; counts will show on screen only.</p>}
 
-          <button type="button" onClick={begin} className="btn-primary">
+          <button type="button" onClick={begin} disabled={!parts} className="btn-primary">
             {lang === "en" ? "Start camera" : "कैमरा शुरू करें"}
           </button>
           <p className="text-center text-xs text-[#A9B7C3]">
@@ -368,7 +419,12 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           </div>
         </div>
 
-        {showTip && (
+        {liveFault && (
+          <p role="status" className="absolute inset-x-4 bottom-24 rounded-2xl bg-[#b42323]/95 px-4 py-3 text-center text-lg font-semibold text-white" data-testid="live-correction">
+            {liveFault.cue[lang]}
+          </p>
+        )}
+        {showTip && !liveFault && (
           <p role="status" className="absolute inset-x-4 bottom-24 rounded-2xl bg-accent-500/95 px-4 py-3 text-center text-lg font-semibold">
             {showTip}
           </p>
@@ -377,7 +433,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
         {camera.error && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
             <div>
-              <p className="font-medium">{camera.error}</p>
+              <p className="font-medium">{camera.errorCode ? cameraErrorText(camera.errorCode, lang) : camera.error}</p>
               <button type="button" onClick={() => setPhase("setup")} className="mt-4 rounded-xl bg-white px-4 py-2 font-medium text-brand-900">
                 {lang === "en" ? "Back" : "वापस"}
               </button>

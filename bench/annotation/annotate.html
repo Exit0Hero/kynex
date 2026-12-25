@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kynex rep annotation</title>
+<style>
+body{margin:0;font:15px/1.45 system-ui,sans-serif;background:#f6f7f9;color:#1d2733}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px;max-width:1500px;margin:auto}
+video{width:100%;max-height:70vh;background:#000;border-radius:8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;padding:5px 10px;border:1px solid #c4ccd6;border-radius:6px;background:#fff}
+button.k{min-width:2.2em}.mark{font-variant-numeric:tabular-nums}
+#time{font:600 20px/1 ui-monospace,monospace}#keys{font-size:13px;color:#4a5868}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #dde3ea;padding:4px;text-align:left}
+.warn{color:#a3261b}.ok{color:#1f7a3a}aside{background:#fff;border:1px solid #dde3ea;border-radius:8px;padding:12px}
+#pending{background:#fff7e0;border:1px solid #e9cf86;border-radius:6px;padding:6px 8px;margin:6px 0}
+h1{font-size:18px;margin:0 0 6px}h2{font-size:15px;margin:14px 0 6px}
+</style></head><body><main>
+<section>
+  <h1>Kynex rep annotation <small style="font-weight:400;color:#4a5868">(the video stays on this computer; nothing is uploaded)</small></h1>
+  <div class="bar">
+    <label>Clip list <input type="file" id="manifest" accept=".json"></label>
+    <select id="clip" disabled><option>load the clip list first, or pick a video directly</option></select>
+    <label>Video <input type="file" id="file" accept="video/*"></label>
+  </div>
+  <video id="v" preload="auto"></video>
+  <div class="bar"><span id="time">0.000 s</span>
+    <button class="k" data-step="-1" title="one frame back (←)">◀︎</button><button class="k" data-step="1" title="one frame on (→)">▶︎</button>
+    <button id="play" title="Space">Play / pause</button>
+    <label>Speed <select id="rate"><option>0.25</option><option>0.5</option><option selected>1</option></select></label>
+    <span id="keys">Space play · ←/→ one frame · Shift+←/→ one second · <b>S</b> start · <b>P</b> peak · <b>E</b> end and save · F/A/N full, partial, not a rep · L/R/B side · <b>T</b> still period start/end · Backspace undo last</span>
+  </div>
+  <div id="pending">Next rep: <span id="pend">press S at the start position</span> · kind <b id="kind">full</b> · side <b id="side">both</b></div>
+</section>
+<aside>
+  <div class="bar"><label>Annotator initials <input id="who" size="5" maxlength="8"></label></div>
+  <div>Exercise: <b id="ex">–</b> · clip: <b id="cid">–</b></div>
+  <h2>Reps (<span id="n">0</span>)</h2>
+  <table><thead><tr><th>#</th><th>kind</th><th>side</th><th>start</th><th>peak</th><th>end</th><th></th></tr></thead><tbody id="reps"></tbody></table>
+  <h2>Still periods</h2><div id="still">none</div>
+  <h2>Check and save</h2><div id="check"></div>
+  <div class="bar"><button id="save">Save this clip (download JSON)</button><label><input type="checkbox" id="nonegs"> this clip has no reps at all</label></div>
+  <p style="font-size:13px;color:#4a5868">Definitions: <code>bench/annotation/GUIDE.md</code>. Mark what the person does, not what you expect an app to count.
+  Never look at the app's or engine's counts for a clip before annotating it.</p>
+</aside></main>
+<script type="module">
+import { problems, toSequenceLabels } from "./format.mjs";
+const $ = (id) => document.getElementById(id), v = $("v");
+const S = { clips: [], clip: null, reps: [], still: [], pend: {}, kind: "full", side: null, fps: 30, stillOpen: null };
+$("who").value = localStorage.getItem("kx-annotator") ?? "";
+$("who").onchange = () => localStorage.setItem("kx-annotator", $("who").value.trim());
+const fmt = (ms) => (ms / 1000).toFixed(3);
+const now = () => Math.round(v.currentTime * 1000);
+const tick = () => { $("time").textContent = `${(v.currentTime).toFixed(3)} s`; requestAnimationFrame(tick); }; tick();
+$("manifest").onchange = async (e) => {
+  const m = JSON.parse(await e.target.files[0].text());
+  S.clips = m.clips ?? [];
+  $("clip").innerHTML = S.clips.map((c, i) => `<option value="${i}">${c.order ?? i + 1}. ${c.id} · ${c.exercise} · ${c.video}</option>`).join("");
+  $("clip").disabled = false; pick(0);
+};
+const pick = (i) => { S.clip = S.clips[i]; S.fps = S.clip?.fps || 30; $("ex").textContent = S.clip?.exercise ?? "–"; $("cid").textContent = S.clip?.id ?? "–"; reset(); };
+$("clip").onchange = (e) => pick(+e.target.value);
+$("file").onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  if (S.clip && S.clip.video && f.name !== S.clip.video && !confirm(`This file is "${f.name}" but the clip list expects "${S.clip.video}". Use it anyway?`)) return;
+  if (!S.clip) { const ex = prompt("Exercise id (for example squat, forward-lunge, calf-raise):"); if (!ex) return; S.clip = { id: f.name.replace(/\.[^.]+$/, ""), exercise: ex, video: f.name }; $("ex").textContent = ex; $("cid").textContent = S.clip.id; }
+  v.src = URL.createObjectURL(f); reset();
+};
+const reset = () => { S.reps = []; S.still = []; S.pend = {}; S.stillOpen = null; render(); };
+const step = (frames) => { v.pause(); v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + frames / S.fps)); };
+document.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => step(+b.dataset.step)));
+$("play").onclick = () => (v.paused ? v.play() : v.pause());
+$("rate").onchange = (e) => (v.playbackRate = +e.target.value);
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  else if (k === "arrowleft" || k === "arrowright") { e.preventDefault(); step((k === "arrowleft" ? -1 : 1) * (e.shiftKey ? S.fps : 1)); }
+  else if (k === "s") { S.pend = { startMs: now() }; }
+  else if (k === "p") { S.pend.peakMs = now(); }
+  else if (k === "e") {
+    if (S.pend.startMs === undefined || S.pend.peakMs === undefined) { alert("Mark the start (S) and the peak (P) first."); return; }
+    S.reps.push({ kind: S.kind, side: S.side, startMs: S.pend.startMs, peakMs: S.pend.peakMs, endMs: now() }); S.pend = {}; S.kind = "full";
+  }
+  else if (k === "f") S.kind = "full"; else if (k === "a") S.kind = "partial"; else if (k === "n") S.kind = "none";
+  else if (k === "l") S.side = "left"; else if (k === "r") S.side = "right"; else if (k === "b") S.side = null;
+  else if (k === "t") { if (S.stillOpen === null) S.stillOpen = now(); else { S.still.push({ startMs: Math.min(S.stillOpen, now()), endMs: Math.max(S.stillOpen, now()) }); S.stillOpen = null; } }
+  else if (k === "backspace") { e.preventDefault(); if (S.pend.startMs !== undefined) S.pend = {}; else S.reps.pop(); }
+  else return;
+  render();
+});
+const current = () => ({ clipId: S.clip?.id, exercise: S.clip?.exercise, video: S.clip?.video ?? null, durationMs: Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : null, annotator: $("who").value, source: "human-annotator", annotatedAt: new Date().toISOString(), reps: S.reps, stationary: S.still });
+function render() {
+  $("pend").textContent = S.pend.startMs === undefined ? "press S at the start position" : `start ${fmt(S.pend.startMs)} s${S.pend.peakMs !== undefined ? `, peak ${fmt(S.pend.peakMs)} s, press E at the end` : ", press P at the peak"}`;
+  $("kind").textContent = S.kind; $("side").textContent = S.side ?? "both"; $("n").textContent = S.reps.filter((r) => r.kind !== "none").length;
+  $("reps").innerHTML = S.reps.map((r, i) => `<tr><td>${i + 1}</td><td>${r.kind}</td><td>${r.side ?? "both"}</td><td class="mark">${fmt(r.startMs)}</td><td class="mark">${fmt(r.peakMs)}</td><td class="mark">${fmt(r.endMs)}</td><td><button data-go="${r.peakMs}">see</button> <button data-del="${i}">✕</button></td></tr>`).join("");
+  $("reps").querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { v.pause(); v.currentTime = +b.dataset.go / 1000; }));
+  $("reps").querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { S.reps.splice(+b.dataset.del, 1); render(); }));
+  $("still").textContent = S.still.length ? S.still.map((s) => `${fmt(s.startMs)}-${fmt(s.endMs)} s`).join(", ") + (S.stillOpen !== null ? " (one open)" : "") : S.stillOpen !== null ? "one open" : "none";
+  const p = S.clip ? problems(current(), Number.isFinite(v.duration) ? v.duration * 1000 : NaN) : ["pick a clip and its video"];
+  if (!S.reps.length && !$("nonegs").checked && S.clip) p.push('no reps marked: tick "this clip has no reps at all" if that is right');
+  $("check").innerHTML = p.length ? `<ul class="warn">${p.map((x) => `<li>${x}</li>`).join("")}</ul>` : `<span class="ok">Ready to save.</span>`;
+  $("save").disabled = p.length > 0;
+}
+$("nonegs").onchange = render; $("who").oninput = render; v.onloadedmetadata = render;
+$("save").onclick = () => {
+  const a = current(), out = { [a.clipId]: toSequenceLabels(a) };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+  Object.assign(document.createElement("a"), { href: url, download: `${a.clipId}.${a.annotator.trim()}.annotation.json` }).click();
+};
+render();
+</script></body></html>

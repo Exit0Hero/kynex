@@ -1,0 +1,150 @@
+// DEVELOPMENT ONLY: replays extracted landmarks (extract-batch.mjs output) through the patient app's engine with the
+// patient defaults (PoseSmoother keeping unsmoothed landmarks + ExerciseTracker with placement, framing and rep peak
+// refinement, as ExerciseRun builds it) and writes a per-video and per-exercise report. Optional reference labels
+// (independent annotations, never the engine's own output) give count error per video.
+//
+//   node bench/camera/eval-videos.ts <dir with *.pf.json.gz> <map.tsv> <out.md> [labels.tsv]
+// map.tsv: "<id>\t<exercise id>\t<split>\t<kind>" (kind: demo | patient | public). labels.tsv: "<id>\t<reps>\t<note>[\t<scored|report-only>]".
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { parseCountLabels } from "../src/count-labels.ts";
+import type { RecordedClip } from "../src/recorded-events.ts";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
+import { ExerciseTracker, framingFor, headFramingEligible, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
+// HEAD_FRAMING=1 (23 Dec 2026 investigation): neck exercises use head-and-shoulders framing and anchoring.
+const HEAD = process.env.HEAD_FRAMING === "1";
+const TRACE = process.env.TRACE;
+import { getExercise } from "../../lib/motion-experimental/src/exercises/index.ts";
+import { hiddenLandmarks } from "../../lib/motion-experimental/src/geometry.ts";
+import { START_FOOT_ROOM } from "../../lib/motion-experimental/src/framing.ts";
+import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
+import { JointJumpGuard } from "../../lib/motion-experimental/src/joint-jump.ts";
+import { LimbSwapGuard } from "../../lib/motion-experimental/src/limb-swap.ts";
+import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
+import { resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
+import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
+// GUARDS=subject,integrity,swap,jump[,adaptive]|none: the stages of artifacts/web/src/lib/pose.ts before smoothing, in
+// its order. Default "subject,integrity" = the patient defaults (EXPERIMENTAL_SWITCHES: subjectContinuity with
+// twoPersonDetection + continuitySelection, outlierRejection on, limbSwapGuard and jointJumpGuard off). "subject" uses
+// every person in the file (extra poses exist only in files extracted with NUM_POSES > 1); a withheld frame is a miss. Reports the share of frames in which the jump/swap guards flagged anything (stability, separate
+// from counting).
+const GUARDS = new Set((process.env.GUARDS ?? "subject,integrity").split(",").filter((g) => g && g !== "none"));
+let flaggedFrames = 0, guardedFrames = 0;
+
+const [dir, mapPath, outPath, labelsPath] = process.argv.slice(2);
+if (!dir || !mapPath || !outPath) { console.error("usage: eval-videos.ts <dir> <map.tsv> <out.md> [labels.tsv]"); process.exit(2); }
+const tsv = (p: string) => readFileSync(p, "utf8").split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l && !l.startsWith("#")).map((l) => l.split("\t"));
+const map = new Map(tsv(mapPath).map(([id, ex, split, kind]) => [id!, { ex: ex!, split: split ?? "dev", kind: kind ?? "demo" }]));
+const labels = parseCountLabels(labelsPath ? readFileSync(labelsPath, "utf8") : "");
+
+export interface VideoRow extends RecordedClip {
+  kind: string; seconds: number; frames: number; personPct: number; requiredPct: number; trackerVisiblePct: number;
+  reacquisitions: number; flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
+  faults: Record<string, number>; faultEvents: number; framingEvents: number; detectMed: number | null; detectP95: number | null; multiPerson: number;
+}
+const rows: VideoRow[] = [];
+for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()) {
+  const id = f.replace(/\.pf\.json\.gz$/, "");
+  const m = map.get(id);
+  if (!m || m.ex === "-") continue;
+  const def = getExercise(m.ex);
+  if (!def) { console.error(`${id}: unknown exercise ${m.ex}`); continue; }
+  const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; extra?: Record<string, number[][]>; meta?: Record<string, unknown> };
+  const head = HEAD && headFramingEligible(def);
+  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1", identityLock: process.env.IL === "1" }) : null;
+  let withheld = 0, reacquisitions = 0; const ilHolds: Record<string, number> = {};
+  let previous: Stamp | null = null;
+  const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
+  const integrity = GUARDS.has("integrity") ? new PoseIntegrity() : null;
+  const swapGroups = def.laterality !== "bilateral" ? (["arms", "legs"] as const) : [];
+  const swap = GUARDS.has("swap") && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups] }) : null;
+  const jump = GUARDS.has("jump") ? new JointJumpGuard({ adaptive: GUARDS.has("adaptive") }) : null;
+  let clipFlagged = 0;
+  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1" } as never);
+  const events: TrackerEvent[] = [];
+  let person = 0, required = 0;
+  const need = [...new Set(def.required("left").concat(def.required("right")))];
+  for (const [fi, a] of j.frames.entries()) {
+    if (a.length <= 1) { if (subject) subject.select([]); tr.miss(); continue; }
+    person++;
+    let raw = unpackDiagFrame(a);
+    if (subject) {
+      const chosen = subject.select([raw, ...(j.extra?.[fi] ?? []).map((e) => unpackDiagFrame(e))]);
+      if (chosen && subject.held && process.env.IL_TRACE) ilHolds[subject.holdReason ?? "?"] = (ilHolds[subject.holdReason ?? "?"] ?? 0) + 1;
+      if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
+      raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
+    }
+    if (raw.reacquired) {
+      reacquisitions++;
+      integrity?.reset();
+      swap?.reset();
+      jump?.reset();
+    }
+    if (resetDisplay(previous, raw, raw.reacquired)) sm.reset();
+    previous = { t: raw.t, aspect: raw.aspect };
+    if (integrity) raw = integrity.apply(raw);
+    let flagged = false;
+    if (swap) { const d = swap.apply(raw); raw = d.frame; if (d.swapped.length) flagged = true; }
+    if (jump) { const d = jump.apply(raw); raw = d.frame; if (d.jumped.length) flagged = true; }
+    if (swap || jump) { guardedFrames++; if (flagged) { flaggedFrames++; clipFlagged++; } }
+    const fr = sm.apply(raw);
+    const seen = def.laterality === "bilateral" ? !hiddenLandmarks(fr, need, 0.5).length : !hiddenLandmarks(fr, def.required("left"), 0.5).length || !hiddenLandmarks(fr, def.required("right"), 0.5).length;
+    if (seen) required++;
+    const evs = tr.update(fr);
+    events.push(...evs);
+    // TRACE=<clip id>: per-clip diagnosis (status twice a second, every event).
+    if (TRACE === id || TRACE === "*") {
+      const sn = tr.snapshot(), t = (fi / j.fps).toFixed(2);
+      if (fi % Math.max(1, Math.round(j.fps / 2)) === 0) console.error(`${TRACE === "*" ? id + " " : ""}${t}s status=${sn.status} placed=${sn.placed} vis=${sn.visibility} notCounting=${JSON.stringify(sn.notCounting)} rej=${JSON.stringify(sn.lastRejection)} framing=${JSON.stringify(sn.framing)} turn=${JSON.stringify(sn.turn)} values=${JSON.stringify(Object.fromEntries(Object.entries(sn.values).map(([k, v]) => [k, v == null ? v : Math.round(v)])))} prog=${sn.progress.toFixed(2)} phase=${sn.phase} reps=${sn.reps.full}/${sn.reps.total} missing=${JSON.stringify(sn.missing)}`);
+      for (const e of evs) console.error(`${TRACE === "*" ? id + " " : ""}${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
+    }
+  }
+  if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
+  const res = tr.finish();
+  const faults: Record<string, number> = {};
+  for (const e of events) if (e.type === "fault") faults[e.fault.id] = (faults[e.fault.id] ?? 0) + 1;
+  const full = res.reps.filter((r) => r.full).length;
+  const reference = labels.get(id);
+  const lab = reference?.reportOnly ? null : reference?.reps ?? null;
+  const meta = j.meta ?? {};
+  rows.push({
+    ...(reference?.reportOnly ? { excludedReason: reference.note, referenceCount: reference.reps } : {}),
+    id, exercise: m.ex, split: m.split, kind: m.kind, seconds: Math.round(j.frames.length / j.fps), frames: j.frames.length,
+    personPct: Math.round((100 * person) / Math.max(1, j.frames.length)), requiredPct: Math.round((100 * required) / Math.max(1, j.frames.length)),
+    trackerVisiblePct: Math.round(100 * res.visibleRatio),
+    durationMs: 1000 * j.frames.length / j.fps,
+    predictions: res.reps.map(({ startMs, endMs, full, side, peak }) => ({ startMs, endMs, full, side, peak })),
+    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions,
+    flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
+    full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
+    faults, faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,
+    detectMed: (meta.detectMsMedian as number) ?? null, detectP95: (meta.detectMsP95 as number) ?? null, multiPerson: (meta.multiPerson as number) ?? 0,
+  });
+}
+const md = [
+  "| video | exercise | split | kind | s | person % | static definition joints % | tracker visible % of submitted poses | full | partial | uncertain | label | count err | correction events (by rule) | framing events | detect ms med / p95 | frames with 2+ people | subject withheld % |",
+  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+  ...rows.map((r) => `| ${r.id} | ${r.exercise} | ${r.split} | ${r.kind} | ${r.seconds} | ${r.personPct} | ${r.requiredPct} | ${r.trackerVisiblePct} | ${r.full} | ${r.partial} | ${r.uncertain} | ${r.label ?? "–"} | ${r.countErr ?? "–"} | ${Object.entries(r.faults).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} | ${r.framingEvents} | ${r.detectMed ?? "–"} / ${r.detectP95 ?? "–"} | ${r.multiPerson} | ${r.withheldPct} |`),
+];
+md.push("", "Placement refusals include every clip that never passed initial placement. They remain in overall counts. A refusal requires separate human review.", "",
+  "| Split | Clips | Never placed | Refusal % | Reacquisitions | Accepted labelled clips | Accepted full-count absolute error |",
+  "|---|---|---|---|---|---|---|");
+for (const split of new Set(rows.map(r => r.split))) {
+  const group = rows.filter(r => r.split === split);
+  const refused = group.filter(r => !r.placed).length;
+  const accepted = group.filter(r => r.placed && r.label !== null);
+  md.push(`| ${split} | ${group.length} | ${refused} | ${(100 * refused / group.length).toFixed(1)} | ${group.reduce((n,r) => n + r.reacquisitions, 0)} | ${accepted.length} | ${accepted.length ? accepted.reduce((n,r) => n + Math.abs(r.countErr!), 0) : "–"} |`);
+}
+const excluded = rows.filter(r => r.excludedReason);
+if (excluded.length) md.push("", "Report-only clips (excluded from count and event accuracy):", ...excluded.map(r => "- " + r.id + ": " + r.excludedReason));
+const lab = rows.filter((r) => r.label !== null);
+if (lab.length) {
+  const exact = lab.filter((r) => r.countErr === 0).length, abs = lab.reduce((s, r) => s + Math.abs(r.countErr!), 0), labReps = lab.reduce((s, r) => s + r.label!, 0);
+  const exactAny = lab.filter((r) => r.full + r.partial === r.label).length, absAny = lab.reduce((s, r) => s + Math.abs(r.full + r.partial - r.label!), 0);
+  if (GUARDS.size) md.push("", `Guards: ${[...GUARDS].join(", ")}. Frames with a flagged joint (jump/swap): ${flaggedFrames} of ${guardedFrames} (${(100 * flaggedFrames / Math.max(1, guardedFrames)).toFixed(1)}%). Per clip: ${rows.filter((r) => r.flaggedPct > 0).map((r) => `${r.id} ${r.flaggedPct}%`).join(", ") || "none"}.`);
+  md.push("", `Labelled videos: ${lab.length} (${labReps} labelled reps). Full reps only: exact ${exact}/${lab.length}, total |count error| ${abs}. Full + partial (every recorded attempt): exact ${exactAny}/${lab.length}, total |error| ${absAny}.`);
+}
+writeFileSync(outPath, md.join("\n") + "\n");
+writeFileSync(outPath.replace(/\.md$/, ".json"), JSON.stringify(rows, null, 1));
+console.log(md.join("\n"));

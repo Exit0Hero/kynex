@@ -1,0 +1,31 @@
+import { setDiag } from "./camera-diag.ts";
+import { setSwitchOverride } from "./camera-switches.ts";
+
+/** Consume each test flag exactly once, preserving unrelated query parameters and the route. */
+export function cameraTestLink(href: string, allowed: boolean): string | null {
+  if (!allowed) return null;
+  const url = new URL(href);
+  const consume = (key: string, apply: (value: string) => void) => {
+    const value = url.searchParams.get(key);
+    if (value === null) return;
+    url.searchParams.delete(key);
+    apply(value);
+  };
+  consume("camdiag", v => setDiag(v === "1"));
+  consume("camstab", v => setSwitchOverride("displayStabiliser", v === "1"));
+  consume("camlegs", v => setSwitchOverride("displayLegIdentity", v === "1"));
+  consume("camfps", v => setSwitchOverride("cameraFps30", v === "30"));
+  consume("camaq", v => setSwitchOverride("asyncQuality", v === "1"));
+  consume("camhr", v => setSwitchOverride("hardenedReacquisition", v === "1"));
+  consume("camef", v => setSwitchOverride("eagerFrames", v === "1"));
+  consume("camhy", v => setSwitchOverride("hybridDetector", v === "1"));
+  // 25 Dec 2026 jitter trial: ?cam1p=1 runs the model for one person (the original app's setting); ?cam1p=0 back.
+  consume("cam1p", v => setSwitchOverride("twoPersonDetection", v !== "1"));
+  consume("camworker", v => {
+    try {
+      if (v === "1") localStorage.setItem("kynex-pose-worker", "on");
+      else localStorage.removeItem("kynex-pose-worker");
+    } catch { /* device storage unavailable */ }
+  });
+  return url.href === href ? null : url.href;
+}
