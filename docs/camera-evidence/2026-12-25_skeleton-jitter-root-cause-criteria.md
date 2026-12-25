@@ -143,3 +143,30 @@ the shipped drawing path. Median of per-clip ratios, torso lengths. Raw rows: `b
 
 **If O2, O4 and O5 pass, and O3 is reported,** the owner decides whether patients get one-person mode.
 **Two attempts maximum.**
+
+### One-person trial results so far (25 Dec 2026)
+
+- **O1 skeleton (RECORDED VIDEO, measured before the trial):**
+  - still jitter about 1.7× (development) and 2.3× (held-out) lower;
+  - moving shake about 1.9× and 2.3× lower.
+- **O2 rep counts, full-length clips, same GPU (RECORDED VIDEO): PASS.**
+  - Results: `bench/results/2026-12-25-jitter/counts-np{1,2}.md`.
+  - **One-person:** exact 28 / 36, total error **24**.
+  - **Two-person:** exact 28 / 36, total error **25**.
+  - **Negatives:** 0 false full reps on all 13, both modes.
+  - **Clips that differ:**
+    - squat-3 (label 6): 5 against 4;
+    - two unlabelled clips count more in one-person mode: glute-bridges-11 (2 against 0) and lunges-6 (1 against 0).
+  - **Note on the benchmark:** on this GPU two-person mode gives 28 / 36, not 29 / 36. squat-3 is sensitive to the
+    landmark extraction, as recorded on 22 Dec.
+- **O3 identity cost (composites; `bench/results/2026-12-25-jitter/one-person-identity.txt`): reported.**
+  - **Against the original app,** one-person with our guard is never worse on any clip, and better on 4 (larger A
+    19 against 34, overlap B 37 against 47, substitution A 105 against 109, B 105 against 107).
+  - **Against today's camera:**
+    - **worse:** fast walk-past, 6 / 16 wrong frames against 0; slow walk-past by a same-size person, 33 / 29 against 0;
+    - **better:** someone standing close, same-exercise neighbour 0 against 73 wrong frames and **0 against 3 wrong
+      reps**; overlap A 27 against 51; overlap B 37 against 76.
+    - **Wrong frames outside substitution:** 196 against 248. Reps involving the wrong person: 1 against 4.
+- **O4 phone:** waiting for the owner's run (`?order=full1,full2,full1,full2&script=jitter&sustain=0`). The dry run on
+  the laptop with a fake camera works.
+- **O5:** `pnpm check` passes.
