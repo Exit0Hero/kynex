@@ -6,13 +6,19 @@ import https from "node:https"; import { readFileSync, existsSync, writeFileSync
 const [root, certDir] = process.argv.slice(2);
 const pub = join(root, "artifacts/web/public");
 const tv = join(root, "node_modules/.pnpm/@mediapipe+tasks-vision@1.2.3/node_modules/@mediapipe/tasks-vision");
-const types = { ".gz": "application/octet-stream", ".mp4": "video/mp4", ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".task": "application/octet-stream", ".tflite": "application/octet-stream" };
+const types = { ".gz": "application/octet-stream", ".mp4": "video/mp4", ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".task": "application/octet-stream", ".tflite": "application/octet-stream", ".onnx": "application/octet-stream" };
 const map = (u) => {
   if (u === "/bench.html") return join(root, "bench/camera/bottleneck/bench.html");
   // Full vs Heavy phone timing (22 Dec 2026). Heavy is not in the app's public folder: HEAVY_MODEL = path to the official file.
   if (u === "/heavy-phone.html") return join(root, "bench/camera/bottleneck/heavy-phone.html");
   if (u === "/models/pose_landmarker_heavy.task") return process.env.HEAVY_MODEL ?? null;
   // Lite vs Full phone test (25 Dec 2026). Lite is not in the app's public folder: LITE_MODEL = path to the official file.
+  // Light person detector (25 Dec 2026): bench page, shared code, ONNX Runtime Web (MIT) and the Apache-2.0 detector files.
+  if (u === "/appearance-bench.html") return join(root, "bench/camera/appearance/appearance-bench.html");
+  if (u === "/detector-bench.html") return join(root, "bench/camera/detector/detector-bench.html");
+  { const d = /^\/detector\/(det-core|det-worker)\.js$/.exec(u); if (d) return join(root, `bench/camera/detector/${d[1]}.js`); }
+  { const o = /^\/ort\/(ort[\w.-]*\.(mjs|wasm))$/.exec(u); if (o && process.env.ORT_DIST) return join(process.env.ORT_DIST, o[1]); }
+  { const m = /^\/detmodels\/((picodet_(xs|s)_320_coco_lcnet|nanodet-plus-m_320)\.onnx)$/.exec(u); if (m && process.env.DET_DIR) return join(process.env.DET_DIR, m[1]); }
   if (u === "/lite-phone.html") return join(root, "bench/camera/bottleneck/lite-phone.html");
   if (u === "/models/pose_landmarker_lite.task") return process.env.LITE_MODEL ?? null;
   if (u === "/vision_bundle.mjs") return join(tv, "vision_bundle.mjs");
@@ -43,5 +49,5 @@ https.createServer({ key: readFileSync(join(certDir, "key.pem")), cert: readFile
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? ""); // media seeking needs byte ranges
   if (m) { const a = m[1] ? +m[1] : 0, b = m[2] ? Math.min(+m[2], buf.length - 1) : buf.length - 1;
     res.writeHead(206, { "content-type": type, "accept-ranges": "bytes", "content-range": `bytes ${a}-${b}/${buf.length}`, "content-length": b - a + 1, "cache-control": "no-store" }); res.end(buf.subarray(a, b + 1)); return; }
-  res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": buf.length, "cache-control": "no-store" }); res.end(buf);
+  res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": buf.length, "cache-control": "no-store", ...(process.env.ISOLATE === "1" ? { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" } : {}) }); res.end(buf);
 }).listen(3444, "0.0.0.0", () => console.log("bench on :3444"));

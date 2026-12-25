@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Kynex clothing-colour bench</title>
+<style>body{margin:0;background:#000;color:#fff;font:14px sans-serif}video{width:100vw;height:90vh;object-fit:contain}</style></head>
+<body><video id="v" playsinline muted></video><div id="s">loading</div>
+<script type="module">
+// DEVELOPMENT DIAGNOSTIC ONLY (25 Dec 2026, docs/camera-evidence/2026-12-25_clothing-colour-criteria.md). Not part of the app.
+// Runs MediaPipe Full in two-person mode on the (fake) camera and computes, per person, a 16-number colour summary of
+// the top (shoulders-hips area shrunk inwards) and of the thighs. Face pixels are never sampled. Results stay in
+// window.__app for the local driver; nothing is sent anywhere.
+const P = new URLSearchParams(location.search), dur = +(P.get("dur") ?? 20);
+const A = window.__app = { state: "starting", rows: [], error: null };
+const v = document.getElementById("v"), s = document.getElementById("s");
+function rgb2hsv(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx]; }
+// 12 hue bins weighted by saturation + 4 value bins weighted by (1 - saturation); normalised to sum 1.
+function summary(px, W, H, quad) {
+  const h = new Float32Array(16); let n = 0;
+  const xs = quad.map((p) => p[0]), ys = quad.map((p) => p[1]);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(W - 1, Math.ceil(Math.max(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(H - 1, Math.ceil(Math.max(...ys)));
+  const inside = (x, y) => { let c = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = quad[i], [xj, yj] = quad[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  const step = Math.max(1, Math.floor(Math.sqrt(((x1 - x0) * (y1 - y0)) / 400))); // about 400 samples
+  for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) {
+    if (!inside(x, y)) continue; const i = 4 * (y * W + x); const [hh, ss, vv] = rgb2hsv(px[i], px[i + 1], px[i + 2]);
+    h[Math.min(11, Math.floor(hh / 30))] += ss; h[12 + Math.min(3, Math.floor(vv * 4))] += 1 - ss; n++;
+  }
+  const sum = h.reduce((a, b) => a + b, 0) || 1; return n < 20 ? null : Array.from(h, (x) => +(x / sum).toFixed(4));
+}
+const shrink = (q, f) => { const cx = q.reduce((a, p) => a + p[0], 0) / 4, cy = q.reduce((a, p) => a + p[1], 0) / 4; return q.map(([x, y]) => [cx + (x - cx) * f, cy + (y - cy) * f]); };
+try {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); v.srcObject = stream; await v.play();
+  const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs");
+  const model = await PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks("/mediapipe/wasm"), { baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: 2 });
+  const W = v.videoWidth, H = v.videoHeight, ctx = new OffscreenCanvas(W, H).getContext("2d", { willReadFrequently: true });
+  A.size = [W, H]; A.state = "running"; const t0 = performance.now(); let last = 0;
+  const onFrame = (now, meta) => {
+    const ts = Math.max(now, last + 1); last = ts; let lms = [];
+    model.detectForVideo(v, ts, (r) => { lms = r.landmarks.map((l) => l.map((p) => [p.x * W, p.y * H, p.visibility ?? 1])); });
+    const a = performance.now(); ctx.drawImage(v, 0, 0, W, H); const px = ctx.getImageData(0, 0, W, H).data;
+    const people = lms.map((L) => {
+      const torso = shrink([L[11], L[12], L[24], L[23]], 0.7); // left shoulder, right shoulder, right hip, left hip
+      const thigh = (h, k) => { const dx = L[k][0] - L[h][0], dy = L[k][1] - L[h][1], len = Math.hypot(dx, dy) || 1, nx = -dy / len * len * 0.12, ny = dx / len * len * 0.12;
+        const p0 = [L[h][0] + dx * 0.2, L[h][1] + dy * 0.2], p1 = [L[h][0] + dx * 0.7, L[h][1] + dy * 0.7]; return [[p0[0] + nx, p0[1] + ny], [p1[0] + nx, p1[1] + ny], [p1[0] - nx, p1[1] - ny], [p0[0] - nx, p0[1] - ny]]; };
+      const tl = summary(px, W, H, thigh(23, 25)), tr = summary(px, W, H, thigh(24, 26));
+      const legs = tl && tr ? tl.map((x, i) => +((x + tr[i]) / 2).toFixed(4)) : tl ?? tr;
+      const cx = (L[11][0] + L[12][0] + L[23][0] + L[24][0]) / 4, cy = (L[11][1] + L[12][1] + L[23][1] + L[24][1]) / 4;
+      const sw = Math.hypot(L[11][0] - L[12][0], L[11][1] - L[12][1]), th = Math.hypot((L[11][0] + L[12][0] - L[23][0] - L[24][0]) / 2, (L[11][1] + L[12][1] - L[23][1] - L[24][1]) / 2);
+      const knee = (h, k, an) => { const u = [L[h][0] - L[k][0], L[h][1] - L[k][1]], w = [L[an][0] - L[k][0], L[an][1] - L[k][1]]; return Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / (Math.hypot(...u) * Math.hypot(...w) || 1)))) * 180 / Math.PI; };
+      return { cx: +cx.toFixed(1), cy: +cy.toFixed(1), sw: +sw.toFixed(1), th: +th.toFixed(1), knee: +((knee(23, 25, 27) + knee(24, 26, 28)) / 2).toFixed(1), top: summary(px, W, H, torso), legs };
+    });
+    A.rows.push({ t: +(now - t0).toFixed(0), ms: +(performance.now() - a).toFixed(2), people });
+    if ((now - t0) / 1000 < dur) v.requestVideoFrameCallback(onFrame); else { A.state = "done"; stream.getTracks().forEach((x) => x.stop()); model.close(); s.textContent = "done"; }
+  };
+  v.requestVideoFrameCallback(onFrame);
+} catch (e) { A.error = String(e?.stack ?? e); A.state = "error"; }
+</script></body></html>
