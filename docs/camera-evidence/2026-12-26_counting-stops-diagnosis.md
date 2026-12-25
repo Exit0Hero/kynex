@@ -73,3 +73,43 @@ None of it is repeated here.
 - **Cause 1 is then measured** as dropouts per minute against 24 Dec.
 - **Cause 2's fix is then frozen** and judged on that file, replayed exactly, with the 24 Dec calf file as
   development data.
+
+## Owner decision (26 Dec): use the earlier recordings, no new session
+
+- **Cause 1 (dropouts):** the one-person improvement is measured on recordings only (table above). It cannot be
+  measured on the phone from the 24 Dec files, which were recorded in two-person mode and have no video. It will show
+  in the next diagnostics the owner saves in normal use. No change is proposed.
+- **Cause 2 (calf raise):** fix candidate CR, frozen below before it is built or run.
+
+## Calf-raise candidate CR, attempt 1 (frozen 26 Dec 2026, before building)
+
+- **Change:** the calf-raise rep rule gets `restAdapt: 1.75` (cm), the engine's existing rule for people who never
+  get back to the nominal resting value (squats and lunges use it).
+- **Effect:** a low point no higher than half the 3.5 cm target, followed by a rise, ends the rep there and starts
+  the next. A heel lowered at least halfway between raises counts as "back down".
+- **The value is chosen from the target, not tuned on any recording.**
+- **Calf raise only:** no other exercise, threshold or safeguard changes.
+
+**Data:**
+- **Development, no ground truth:** the 24 Dec calf-raise phone file.
+- **Ground truth:**
+  - owner clips own-ex-2 (6 correct raises) and own-ex-3 (0, wrong form), counted by the owner before any engine
+    output was seen;
+  - Drive calf raises (11) (6, labelled);
+  - the 13 Drive calf-raise negatives (0).
+- **Landmarks:** one-person (the patient setting since 51b5864).
+
+**Baseline today:** own-ex-2 5 / 6; own-ex-3 2 full; calf raises (11) 0 / 6; negatives all 0; labelled benchmark
+28 / 36, error 24.
+
+| | Required |
+|---|---|
+| CR-1 | 24 Dec calf file: stuck cycles longer than 6 s go from 3 to 0; uncertain refusals not more than 6 |
+| CR-2 | own-ex-2: 5 or 6 full |
+| CR-3 | own-ex-3 (wrong form): full reps not more than 2 |
+| CR-4 | calf raises (11): not fewer than 0, not more than 6 |
+| CR-5 | 13 negatives: 0 full reps each |
+| CR-6 | every non-calf clip and every phone squat or lunge file: counts identical (calf-only change) |
+| CR-7 | unit test for the stuck case, and `pnpm check` |
+
+**At most two attempts.** If both fail, calf raises keep today's rule and this file says why.
