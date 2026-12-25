@@ -122,3 +122,24 @@ the shipped drawing path. Median of per-clip ratios, torso lengths. Raw rows: `b
 - **But it removes the two-person check.** In the identity composites that check prevents 6–16 wrong-person frames
   during a fast walk-past. It does not help, and is worse, when someone stands close.
 - **The identity issue remains an open safety blocker either way.**
+
+## One-person mode trial (owner decision 25 Dec 2026: "Test one-person mode"). Frozen before building or measuring
+
+- **What:** the existing switch `twoPersonDetection` set off for test accounts only, with test link `?cam1p=1` (and
+  `?cam1p=0` back). This is exactly the original app's model setting.
+- **Unchanged:**
+  - the identity guard (SubjectContinuity, `multiple: "withhold"`), PoseIntegrity, the smoothers, counting and drawing;
+  - patients keep two-person mode until the owner decides.
+- **The jitter gain on recordings is already measured above** (about 2×, development and held-out), so it is not used
+  as the validation. The **independent validation** is new data: O2 to O4.
+
+| | Measure | Required |
+|---|---|---|
+| O1 | Skeleton on recordings (reported, already measured) | still jitter and moving shake lower on both splits |
+| O2 | Rep counts, **full-length** labelled clips (36) and negatives (13), extracted both ways on the same GPU | exact count ≥ two-person; total error ≤ two-person; no false full reps on negatives |
+| O3 | Identity cost: composite clips replayed one-person **with** the guard (replay mode V = −4) | reported against current and upstream; never worse than upstream (one-person without guard) on any clip |
+| O4 | **Phone (PHYSICAL, independent):** the phone page runs both modes on the live camera, 20 s standing still and 10 squats each, same place | on-device still jitter one-person ≤ 0.60× two-person; moving shake ≤ 0.70×; squats counted ≥ two-person; frame time not worse |
+| O5 | `pnpm check` | passes |
+
+**If O2, O4 and O5 pass, and O3 is reported,** the owner decides whether patients get one-person mode.
+**Two attempts maximum.**
