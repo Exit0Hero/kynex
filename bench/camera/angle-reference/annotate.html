@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kynex joint-angle reference marking</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #14212b; }
+  header { padding: 12px 16px; background: #fff; border-bottom: 1px solid #dde3e8; }
+  main { padding: 12px 16px; }
+  #prompt { font-size: 18px; font-weight: 600; margin: 8px 0; }
+  #wrap { position: relative; display: inline-block; max-width: 100%; }
+  canvas { max-width: 100%; max-height: 78vh; cursor: crosshair; border: 1px solid #c8d0d7; background: #000; }
+  button { font-size: 15px; padding: 8px 14px; margin-right: 6px; border-radius: 8px; border: 1px solid #8fa1b0; background: #fff; cursor: pointer; }
+  button.primary { background: #14212b; color: #fff; border-color: #14212b; }
+  .muted { color: #5a6b78; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Joint-angle reference marking</strong>
+  <span class="muted"> · runs only on this computer; nothing is uploaded</span>
+</header>
+<main>
+  <p class="muted">1. Choose the <code>frames</code> folder that was prepared for you. 2. On each picture, click the three joints in
+    the order asked, as exactly as you can (the centre of the joint). 3. When you finish, press <b>Save results</b> and send
+    the file it downloads.</p>
+  <input id="dir" type="file" webkitdirectory multiple>
+  <div id="ui" hidden>
+    <p id="prompt"></p>
+    <p class="muted" id="count"></p>
+    <div id="wrap"><canvas id="c"></canvas></div>
+    <p>
+      <button id="undo">Undo click</button>
+      <button id="skip">Can't see it: skip</button>
+      <button id="back">Previous picture</button>
+      <button id="next" class="primary" disabled>Next picture</button>
+      <button id="save">Save results</button>
+    </p>
+  </div>
+</main>
+<script>
+// Deliberately shows no pose-model points or numbers: the marks must be independent of the model.
+const $ = (id) => document.getElementById(id);
+let tasks = [], files = {}, i = 0, marks = {}, img = null;
+const c = $("c"), g = c.getContext("2d");
+$("dir").addEventListener("change", async (e) => {
+  for (const f of e.target.files) files[f.name] = f;
+  if (!files["tasks.json"]) { alert("This folder has no tasks.json. Choose the prepared frames folder."); return; }
+  tasks = JSON.parse(await files["tasks.json"].text()).filter((t) => files[t.file]);
+  const saved = localStorage.getItem("kynex-angle-marks");
+  if (saved) marks = JSON.parse(saved);
+  $("ui").hidden = false;
+  i = Math.max(0, tasks.findIndex((t) => !marks[t.file]));
+  show();
+});
+function show() {
+  const t = tasks[i];
+  $("prompt").textContent = t.prompt;
+  $("count").textContent = `Picture ${i + 1} of ${tasks.length} · done ${Object.keys(marks).length}`;
+  img = new Image();
+  img.onload = () => { c.width = img.naturalWidth; c.height = img.naturalHeight; draw(); };
+  img.src = URL.createObjectURL(files[t.file]);
+}
+function draw() {
+  g.drawImage(img, 0, 0);
+  const m = marks[tasks[i].file];
+  const pts = m && m.points ? m.points : [];
+  g.strokeStyle = "#ffd400"; g.fillStyle = "#ffd400"; g.lineWidth = Math.max(2, c.width / 300);
+  pts.forEach((p, k) => {
+    g.beginPath(); g.arc(p.x * c.width, p.y * c.height, g.lineWidth * 2.5, 0, 7); g.fill();
+    if (k) { g.beginPath(); g.moveTo(pts[k - 1].x * c.width, pts[k - 1].y * c.height); g.lineTo(p.x * c.width, p.y * c.height); g.stroke(); }
+  });
+  $("next").disabled = !(m && (m.skipped || pts.length === 3));
+}
+c.addEventListener("click", (e) => {
+  const r = c.getBoundingClientRect();
+  const t = tasks[i].file;
+  const m = marks[t] && marks[t].points ? marks[t] : (marks[t] = { points: [] });
+  if (m.points.length >= 3) return;
+  m.points.push({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+  m.w = c.width; m.h = c.height;
+  persist(); draw();
+});
+$("undo").onclick = () => { const m = marks[tasks[i].file]; if (m && m.points) m.points.pop(); if (m && m.skipped) delete marks[tasks[i].file]; persist(); draw(); };
+$("skip").onclick = () => { marks[tasks[i].file] = { skipped: true }; persist(); go(1); };
+$("next").onclick = () => go(1);
+$("back").onclick = () => go(-1);
+function go(d) { i = Math.min(tasks.length - 1, Math.max(0, i + d)); show(); }
+function persist() { localStorage.setItem("kynex-angle-marks", JSON.stringify(marks)); }
+$("save").onclick = () => {
+  const blob = new Blob([JSON.stringify({ v: 1, savedAt: new Date().toISOString(), marks }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "kynex-angle-marks.json"; a.click();
+};
+</script>
+</body>
+</html>
