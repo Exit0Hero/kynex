@@ -52,6 +52,7 @@ import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, St
 import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
 import { FaceShadow, faceShadowWanted } from "../lib/face-shadow.ts";
 import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
+import { unconfirmedOf, type UnconfirmedRep } from "../lib/unconfirmed.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
 const SWAP_GROUPS = ["arms", "legs"] as const;
@@ -562,6 +563,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             lostSeconds: Math.round(lostSeconds * 10) / 10,
             cameraFallback: null,
             uncertainAttempts: sets.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
+            // 26 Dec 2026 (owner: attempted, detected, range and tracking confidence kept apart): each unconfirmed movement.
+            ...unconfirmedOf(sets.flatMap(({ r }) => (r as { uncertain?: UnconfirmedRep[] }).uncertain ?? []), (t) => track.current.rel(t)),
           },
         },
         // V1/V2: a camera restart leaves several segments; `blob` stays the first so older readers still play something.

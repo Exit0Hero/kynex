@@ -12,6 +12,7 @@ import { clock, momentAt, momentsOf, seekFor, type Moment } from "../lib/recap.t
 import { RepChart } from "./Charts.tsx";
 import { FigurePlayer, type Mark } from "./Figure.tsx";
 import { Badge, Button, feelingWord } from "./ui.tsx";
+import { unconfirmedLines } from "../lib/unconfirmed.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
@@ -581,6 +582,8 @@ function CaptureLine({ e }: { e: ReportExercise }) {
         `Mode: ${e.mode}`,
         c.trackingLosses !== null ? `Out of view: ${c.trackingLosses}× (${c.lostSeconds ?? 0} s)` : null,
         c.cameraFallback ? `Camera failed: ${c.cameraFallback}` : null,
+        // 26 Dec 2026: each movement the camera could not confirm (never counted), with when and why.
+        c.unconfirmed?.length ? `Not confirmed by the camera: ${unconfirmedLines(c.unconfirmed).join("; ")}` : null,
         // Counted by tapping after a mid-exercise camera failure: in the totals, never among the measured reps.
         c.manualReps || c.manualHolds ? `Tapped after camera failed: ${c.manualReps ?? 0} rep${c.manualReps === 1 ? "" : "s"}${c.manualHolds ? `, ${c.manualHolds} hold${c.manualHolds === 1 ? "" : "s"}` : ""}` : null,
         `Build: ${c.appBuild}`,

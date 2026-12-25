@@ -2551,6 +2551,21 @@ components:
         lostSeconds: {type: [number, "null"], minimum: 0, maximum: 7200}
         cameraFallback: {type: [string, "null"], maxLength: 300, description: Camera error that made the patient switch to tapping.}
         uncertainAttempts: {type: integer, minimum: 0, maximum: 500, description: "Camera remediation (optional): movements the engine could not confirm (not counted, not partial)."}
+        unconfirmed:
+          type: array
+          maxItems: 100
+          description: "26 Dec 2026 (optional): each movement the engine could not confirm, with when, how far it went and why (uncertainAttempts is their count). Times are ms from the track start, like reps. Engineering values, never clinical findings."
+          items:
+            type: object
+            additionalProperties: false
+            required: [startMs, endMs, side, peak, progress, reason]
+            properties:
+              startMs: {type: integer, minimum: 0, maximum: 7200000}
+              endMs: {type: integer, minimum: 0, maximum: 7200000}
+              side: {type: [string, "null"], enum: [left, right, null]}
+              peak: {type: number, description: "Extreme camera value reached (the exercise's unit)."}
+              progress: {type: number, description: "Fraction of the movement to goal reached."}
+              reason: {type: string, maxLength: 160}
         manualReps: {type: integer, minimum: 0, maximum: 1000, description: "Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps)."}
         manualHolds: {type: integer, minimum: 0, maximum: 100, description: "Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds)."}
     SavedExercise:

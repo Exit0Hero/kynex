@@ -1776,6 +1776,38 @@ export const CaptureInfoEngine = {
 } as const;
 
 /**
+ * @nullable
+ */
+export type CaptureInfoUnconfirmedItemSide = typeof CaptureInfoUnconfirmedItemSide[keyof typeof CaptureInfoUnconfirmedItemSide] | null;
+
+
+export const CaptureInfoUnconfirmedItemSide = {
+  left: 'left',
+  right: 'right',
+} as const;
+
+export type CaptureInfoUnconfirmedItem = {
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  startMs: number;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  endMs: number;
+  /** @nullable */
+  side: CaptureInfoUnconfirmedItemSide;
+  /** Extreme camera value reached (the exercise's unit). */
+  peak: number;
+  /** Fraction of the movement to goal reached. */
+  progress: number;
+  /** @maxLength 160 */
+  reason: string;
+};
+
+/**
  * How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.
  */
 export interface CaptureInfo {
@@ -1816,6 +1848,11 @@ export interface CaptureInfo {
      * @maximum 500
      */
   uncertainAttempts?: number;
+  /**
+     * 26 Dec 2026 (optional): each movement the engine could not confirm, with when, how far it went and why (uncertainAttempts is their count). Times are ms from the track start, like reps. Engineering values, never clinical findings.
+     * @maxItems 100
+     */
+  unconfirmed?: CaptureInfoUnconfirmedItem[];
   /**
      * Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).
      * @minimum 0

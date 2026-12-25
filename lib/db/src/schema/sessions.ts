@@ -178,6 +178,8 @@ export interface CaptureInfo {
   cameraFallback: string | null;
   /** Camera remediation (optional): movements the engine could not confirm (not counted, not partial). */
   uncertainAttempts?: number;
+  /** 26 Dec 2026 (optional): each of those movements, with when, how far it went and why it was not confirmed. */
+  unconfirmed?: { startMs: number; endMs: number; side: "left" | "right" | null; peak: number; progress: number; reason: string }[];
   /** Reps counted by tapping after the camera failed mid-exercise (included in repsFull; never in the measured reps). */
   manualReps?: number;
   /** Holds timed by tapping after the camera failed mid-exercise (included in holdsDone; never in the measured holds). */
