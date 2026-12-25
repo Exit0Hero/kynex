@@ -77,7 +77,11 @@ go.onclick = async () => {
       const gate = hybrid ? new HybridGate() : null;
       if (hybrid) {
         worker = new Worker("/phone-det-worker.js", { type: "module" });
-        await new Promise((ok, no) => { worker.onmessage = (e) => { if (e.data.type === "ready") { seg.detLoadMs = e.data.loadMs; seg.detThreads = e.data.threads; busy = false; gate.ready(); ok(); } else if (e.data.type === "error") no(new Error("detector: " + e.data.message)); }; worker.postMessage({ type: "init", threads: name === "hy4" ? 4 : 1 }); });
+        // 25 Dec 2026: on the owner's phone the 4-thread detector hung while loading, with no error. Give up after 40 s,
+        // record it and skip the part instead of stalling the session.
+        const loadTimeout = new Promise((_, no) => setTimeout(() => no(new Error("detector did not load in 40 s")), 40000));
+        try { await Promise.race([loadTimeout, new Promise((ok, no) => { worker.onmessage = (e) => { if (e.data.type === "ready") { seg.detLoadMs = e.data.loadMs; seg.detThreads = e.data.threads; busy = false; gate.ready(); ok(); } else if (e.data.type === "error") no(new Error("detector: " + e.data.message)); }; worker.postMessage({ type: "init", threads: name === "hy4" ? 4 : 1 }); })]); }
+        catch (e) { seg.fallen = String(e.message ?? e); worker.terminate(); m2.close(); m1?.close(); batt(`skipped ${i + 1} ${name}`); send(R).catch(() => {}); continue; }
         worker.onmessage = (e) => { const m = e.data; if (m.type === "result") { busy = false; seg.detChecks++; seg.detMs.push(m.ms); gate.detector({ t: m.t, boxes: m.boxes }); } else if (m.type === "error") { gate.fail(m.message); seg.fallen = m.message; } };
       }
       seg.loadMs = Math.round(performance.now() - t);

@@ -114,3 +114,11 @@ run, but the identity rows will be empty.
 
 **If anything stops:** the screen shows the step where it stopped and the error. Take a screenshot and send it.
 Shorter run, if needed: add `?sustain=180` to the address for a 3-minute heat run.
+
+## Run on 25 Dec 2026
+
+Done by the owner. Results: `bench/results/2026-12-25-phone-session/README.md`.
+
+- The 4-thread detector (`hy4`) hung while loading on the phone, so the round was restarted with
+  `?order=full2,hy1,lite2`.
+- The page now gives up on a detector after 40 s, records it and skips that part.
