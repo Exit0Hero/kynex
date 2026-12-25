@@ -19,6 +19,8 @@ export function cameraTestLink(href: string, allowed: boolean): string | null {
   consume("camhr", v => setSwitchOverride("hardenedReacquisition", v === "1"));
   consume("camef", v => setSwitchOverride("eagerFrames", v === "1"));
   consume("camhy", v => setSwitchOverride("hybridDetector", v === "1"));
+  // 25 Dec 2026 jitter trial: ?cam1p=1 runs the model for one person (the original app's setting); ?cam1p=0 back.
+  consume("cam1p", v => setSwitchOverride("twoPersonDetection", v !== "1"));
   consume("camworker", v => {
     try {
       if (v === "1") localStorage.setItem("kynex-pose-worker", "on");

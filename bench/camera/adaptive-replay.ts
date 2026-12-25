@@ -50,6 +50,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   let region: Region | null = null;
   const DT = 1000 / doc.fps;
   const sc = new SubjectContinuity({ multiple: "continuity", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1", identityLock: process.env.IL === "1" });
+  const sc1 = new SubjectContinuity({ multiple: "withhold" });
   let held = 0; const ilReasons: Record<string, number> = {};
   const readiness = new ReacquisitionReadiness(false), integrity = new PoseIntegrity(), smoother = new PoseSmoother({ keepUnsmoothed: true });
   let previous: Stamp | null = null;
@@ -65,13 +66,15 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
     if (gate) { const j = k - HY_D; if (j >= 0 && j % HY_EVERY === 0) gate.detector({ t: Math.round(j * DT), boxes: doc.det![j]! }); }
     // V = -3 (P0 identity investigation, 25 Dec 2026): the original upstream camera for patients: one-person model, no
     // identity guard; whatever MediaPipe returns is measured.
-    const one = V === -3 ? true : gate ? gate.decide(t, { needsVerification: sc.needsVerification }) === "one" : sentinel
+    // V = -4 (25 Dec 2026 jitter trial): one-person model WITH the identity guard, as the app runs with twoPersonDetection
+    // off (SubjectContinuity multiple "withhold", select() on the single candidate).
+    const one = V === -3 || V === -4 ? true : gate ? gate.decide(t, { needsVerification: sc.needsVerification }) === "one" : sentinel
       ? schedule!.decide(t, sentinel.update(Uint8Array.from(atob(doc.luma![k]!), (ch) => ch.charCodeAt(0)), region), region !== null && !sc.needsVerification) === "one"
       : V > 0 && !sc.needsVerification && t - last2 < V;
     const cand = (one ? doc.one[k]! : doc.two[k]!).map((a) => unpackDiagFrame(a));
     if (!one) { last2 = t; two++; est += 54; if (k >= doc.ke && firstTwoAfter === null) firstTwoAfter = (k - doc.ke) * DT; } else est += prevOne ? 31 : 42;
     prevOne = one;
-    const picked = V === -3 ? (cand[0] ?? null) : one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
+    const picked = V === -3 ? (cand[0] ?? null) : V === -4 ? sc1.select(cand) : one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
     // IL (identityLock): a held frame is tracked but never measured.
     const sel = picked && V !== -3 && sc.held ? null : picked;
     if (picked && !sel) held++;
@@ -90,7 +93,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       if (who === "other" || who === "absent") { wrong++; lastSuspect = sel.t; wrongTimes.push(sel.t); }
       if (gap && k > gap) interruptions++;
       gap = 0;
-      if (V !== -3 && sc.needsReadiness) readiness.require();
+      if (V !== -3 && (V === -4 ? sc1 : sc).needsReadiness) readiness.require();
       if (readiness.pending) integrity.reset();
       if (resetDisplay(previous, sel, readiness.pending)) smoother.reset();
       previous = sel;

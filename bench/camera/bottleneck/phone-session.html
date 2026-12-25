@@ -15,6 +15,9 @@ table{border-collapse:collapse;font-size:12px}td,th{border:1px solid #666;paddin
 //   lite2  MediaPipe Lite, two-person mode every frame
 // Then a sustained run of full2 for heat. Only summary numbers are sent to the laptop (POST /result): no image, no landmark.
 // URL options: ?order=full2,hy1,lite2,hy4,full2,hy1,lite2,hy4&sustain=360&warm=4
+// 25 Dec 2026 jitter trial: config full1 = MediaPipe Full in one-person mode (the original app's setting) with the
+// identity guard as the app sets it (multiple: "withhold"). ?script=jitter runs 20 s standing still then 10 slow squats.
+// Phone jitter test: ?order=full1,full2,full1,full2&script=jitter&sustain=0
 import { SubjectContinuity } from "/applib/subject-continuity.js";
 import { HybridGate } from "/applib/hybrid-gate.js";
 const P = new URLSearchParams(location.search);
@@ -23,6 +26,7 @@ const ORDER = (P.get("order") ?? "full2,hy1,lite2,hy4,full2,hy1,lite2,hy4").spli
 const SUSTAIN = +(P.get("sustain") ?? 360), WARM = +(P.get("warm") ?? 4), GPU_WAIT = 20;
 const SCRIPT = [[0, 10, "still", "STAND STILL"], [10, 42, "squat", "10 SLOW SQUATS"], [42, 50, "out", "STEP OUT OF VIEW (RIGHT)"],
   [50, 58, "back", "COME BACK, STAND STILL"], [58, 70, "behind", "HELPER: WALK SLOWLY BEHIND YOU"], [70, 80, "front", "HELPER: WALK SLOWLY IN FRONT OF YOU"]];
+const JITTER_SCRIPT = [[0, 20, "still", "STAND STILL"], [20, 52, "squat", "10 SLOW SQUATS"]];
 const SUSTAIN_SCRIPT = [[0, SUSTAIN, "sustain", "STAY IN VIEW: SQUAT WHEN YOU LIKE, REST WHEN YOU LIKE"]];
 const s = document.getElementById("s"), v = document.getElementById("v"), c = document.getElementById("c"), g = c.getContext("2d"), go = document.getElementById("go"), cue = document.getElementById("cue");
 const R = window.__phone = { ua: navigator.userAgent, renderer: null, isolated: ISO, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory ?? null, settings: null, segments: [], battery: [], error: null, startedAt: new Date().toISOString() };
@@ -61,17 +65,17 @@ go.onclick = async () => {
     const within = (p, sec) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`GPU set-up did not finish in ${sec} s`)), sec * 1000))]);
     const make = async (file, n, seg) => { try { return await within(PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: `/models/${file}`, delegate: "GPU" }, runningMode: "VIDEO", numPoses: n, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 }), GPU_WAIT); } catch (e) { seg.delegate = "CPU"; seg.gpuError = String(e); return PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: `/models/${file}`, delegate: "CPU" }, runningMode: "VIDEO", numPoses: n }); } };
     let lastTs = 0;
-    const plan = [...ORDER.map((name) => ({ name, script: SCRIPT })), ...(SUSTAIN > 0 ? [{ name: "full2", script: SUSTAIN_SCRIPT, sustained: true }] : [])];
+    const plan = [...ORDER.map((name) => ({ name, script: P.get("script") === "jitter" ? JITTER_SCRIPT : SCRIPT })), ...(SUSTAIN > 0 ? [{ name: "full2", script: SUSTAIN_SCRIPT, sustained: true }] : [])];
     for (let i = 0; i < plan.length; i++) {
       const { name, script, sustained } = plan[i], SEG = script.at(-1)[1];
       const hybrid = name.startsWith("hy");
       const seg = { config: name, n: i + 1, sustained: !!sustained, delegate: "GPU", loadMs: null, ms: [], ms1: [], ms2: [], lat: [], gaps: [], frames: 0, seconds: null, phase: {},
-        still: [], knees: [], reps: 0, repDepths: [], ghostOut: 0, returnMs: null, offPatient: 0, swaps: 0, buckets: [], one: 0, detMs: [], detChecks: 0, detLoadMs: null, detThreads: null, reasons: {}, fallen: null, longTasks: 0 };
+        still: [], jerk: [], knees: [], reps: 0, repDepths: [], ghostOut: 0, returnMs: null, offPatient: 0, swaps: 0, buckets: [], one: 0, detMs: [], detChecks: 0, detLoadMs: null, detThreads: null, reasons: {}, fallen: null, longTasks: 0 };
       R.segments.push(seg);
       cue.textContent = `Loading ${name}…`; s.textContent = `Part ${i + 1} of ${plan.length}. Go back to your mark.`;
       step = `load ${name}`;
       const t = performance.now();
-      const m2 = await make(name === "lite2" ? "pose_landmarker_lite.task" : "pose_landmarker_full.task", 2, seg);
+      const m2 = await make(name === "lite2" ? "pose_landmarker_lite.task" : "pose_landmarker_full.task", name === "full1" ? 1 : 2, seg);
       const m1 = hybrid ? await make("pose_landmarker_full.task", 1, seg) : null;
       let worker = null, busy = true;
       const gate = hybrid ? new HybridGate() : null;
@@ -85,11 +89,11 @@ go.onclick = async () => {
         worker.onmessage = (e) => { const m = e.data; if (m.type === "result") { busy = false; seg.detChecks++; seg.detMs.push(m.ms); gate.detector({ t: m.t, boxes: m.boxes }); } else if (m.type === "error") { gate.fail(m.message); seg.fallen = m.message; } };
       }
       seg.loadMs = Math.round(performance.now() - t);
-      const sc = new SubjectContinuity({ multiple: "continuity" });
+      const sc = new SubjectContinuity({ multiple: name === "full1" ? "withhold" : "continuity" });
       const lt0 = longTasks;
       step = `run ${name}`;
       await new Promise((done, fail) => {
-        const t0 = performance.now(); let prevStill = null, lastStart = null, down = false, minK = 180, backAt = null, prevDel = null, homeC = null, bucket = null;
+        const t0 = performance.now(); let prevStill = null, mv = [], lastStart = null, down = false, minK = 180, backAt = null, prevDel = null, homeC = null, bucket = null;
         const onFrame = (now, meta) => { try { frame(now, meta); } catch (e) { fail(e); } };
         const frame = (now, meta) => {
           const el = (performance.now() - t0) / 1000 - WARM;
@@ -110,6 +114,8 @@ go.onclick = async () => {
             if (typeof meta?.captureTime === "number" && meta.captureTime <= a) seg.lat.push(end - meta.captureTime);
             const p = sel?.image, w = sel?.world;
             if (kind === "still" && p) { const ids = [23, 24, 25, 26, 27, 28]; if (prevStill) seg.still.push(ids.reduce((sum, k) => sum + Math.hypot(p[k].x - prevStill[k].x, p[k].y - prevStill[k].y), 0) / ids.length / torso(p)); prevStill = p; } else prevStill = null;
+            // moving shake: second difference of the leg joints (steady motion cancels), torso lengths
+            if (kind === "squat" && p) { mv.push(p); if (mv.length > 3) mv.shift(); if (mv.length === 3) { const ids = [23, 24, 25, 26, 27, 28]; seg.jerk.push(ids.reduce((sum, k) => sum + Math.hypot(mv[2][k].x - 2 * mv[1][k].x + mv[0][k].x, mv[2][k].y - 2 * mv[1][k].y + mv[0][k].y), 0) / ids.length / torso(p)); } } else mv = [];
             if (kind === "squat" && p) { const k = knee(w); seg.knees.push(k); minK = Math.min(minK, k); if (!down && k < 120) down = true; else if (down && k > 160) { seg.reps++; seg.repDepths.push(Math.round(minK)); down = false; minK = 180; } }
             if (kind === "out" && sel) seg.ghostOut++;
             if (kind === "back") { if (backAt === null) backAt = a; if (p) homeC = homeC ? { x: homeC.x * 0.9 + centre(p).x * 0.1, y: homeC.y * 0.9 + centre(p).y * 0.1 } : centre(p); if (seg.returnMs === null && p && p[25].visibility > 0.5 && p[26].visibility > 0.5) seg.returnMs = Math.round(a - backAt); }
@@ -130,10 +136,10 @@ go.onclick = async () => {
       });
       batt(`after ${i + 1} ${name}`);
       Object.assign(seg, { med: r1(q(seg.ms, 0.5)), p95: r1(q(seg.ms, 0.95)), med1: r1(q(seg.ms1, 0.5)), med2: r1(q(seg.ms2, 0.5)), fps: r1(seg.frames / seg.seconds), latMed: r1(q(seg.lat, 0.5)), latP95: r1(q(seg.lat, 0.95)),
-        gapMed: r1(q(seg.gaps, 0.5)), stillJitter: q(seg.still, 0.5), kneeMin: r1(q(seg.knees, 0.02)), kneeMed: r1(q(seg.knees, 0.5)), oneShare: seg.frames ? r1((100 * seg.one) / seg.frames) : null,
+        gapMed: r1(q(seg.gaps, 0.5)), stillJitter: q(seg.still, 0.5), jerkMed: q(seg.jerk, 0.5), stillN: seg.still.length, jerkN: seg.jerk.length, kneeMin: r1(q(seg.knees, 0.02)), kneeMed: r1(q(seg.knees, 0.5)), oneShare: seg.frames ? r1((100 * seg.one) / seg.frames) : null,
         detMed: r1(q(seg.detMs, 0.5)), detPerSec: r1(seg.detChecks / seg.seconds), longTasks: longTasks - lt0,
         buckets: seg.buckets.map((b) => ({ fps: r1(b.n / 30), med: r1(q(b.ms, 0.5)) })) });
-      for (const k of ["ms", "ms1", "ms2", "lat", "gaps", "still", "knees", "detMs"]) delete seg[k]; // send summaries only
+      for (const k of ["ms", "ms1", "ms2", "lat", "gaps", "still", "jerk", "knees", "detMs"]) delete seg[k]; // send summaries only
       send(R).catch(() => {}); // partial results after every part, in case the session is cut short
     }
     step = "summary";
@@ -141,8 +147,8 @@ go.onclick = async () => {
     let sent = "not sent";
     try { const res = await send(R); sent = res.ok ? "sent to the laptop" : `send failed (${res.status})`; } catch (e) { sent = "send failed: " + e; }
     const av = (x, k) => x.phase[k] ? Math.round((100 * x.phase[k].delivered) / x.phase[k].frames) : "-";
-    s.innerHTML = `<b>Done, ${sent}.</b> ${R.settings.width}x${R.settings.height}@${R.settings.frameRate} isolated=${ISO} battery ${R.battery[0]?.level} → ${R.battery.at(-1)?.level}<table><tr><th>#</th><th>config</th><th>ms med/p95</th><th>results/s</th><th>latency med</th><th>one %</th><th>det ms</th><th>reps</th><th>off-patient</th><th>swaps</th><th>avail behind/front</th></tr>` +
-      R.segments.map((x) => `<tr><td>${x.n}</td><td>${x.config}${x.sustained ? " (heat)" : ""} ${x.delegate}</td><td>${x.med}/${x.p95}</td><td>${x.fps}</td><td>${x.latMed}</td><td>${x.oneShare ?? ""}</td><td>${x.detMed ?? ""}</td><td>${x.reps}</td><td>${x.offPatient}</td><td>${x.swaps}</td><td>${av(x, "behind")}/${av(x, "front")}</td></tr>`).join("") + "</table>Screenshot this screen if it says send failed.";
+    s.innerHTML = `<b>Done, ${sent}.</b> ${R.settings.width}x${R.settings.height}@${R.settings.frameRate} isolated=${ISO} battery ${R.battery[0]?.level} → ${R.battery.at(-1)?.level}<table><tr><th>#</th><th>config</th><th>ms med/p95</th><th>results/s</th><th>latency med</th><th>one %</th><th>det ms</th><th>reps</th><th>off-patient</th><th>swaps</th><th>avail behind/front</th><th>still jitter</th><th>moving shake</th></tr>` +
+      R.segments.map((x) => `<tr><td>${x.n}</td><td>${x.config}${x.sustained ? " (heat)" : ""} ${x.delegate}</td><td>${x.med}/${x.p95}</td><td>${x.fps}</td><td>${x.latMed}</td><td>${x.oneShare ?? ""}</td><td>${x.detMed ?? ""}</td><td>${x.reps}</td><td>${x.offPatient}</td><td>${x.swaps}</td><td>${av(x, "behind")}/${av(x, "front")}</td><td>${x.stillJitter?.toFixed?.(4) ?? ""}</td><td>${x.jerkMed?.toFixed?.(4) ?? ""}</td></tr>`).join("") + "</table>Screenshot this screen if it says send failed.";
   } catch (e) { report(e); }
   clearInterval(hb); beat();
   try { await wake?.release(); } catch {}
