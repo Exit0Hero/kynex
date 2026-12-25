@@ -43,12 +43,12 @@ type Dims = { sh: number | null; to: number | null };
  * Identity lock IL, attempt 1 (frozen 25 Dec 2026, docs/camera-evidence/2026-12-25_identity-p0-investigation.md section 6),
  * switch identityLock, off for every account. T1 someone within IL_NEAR torso lengths; T2 two people became one within
  * IL_OCCLUSION_MS; T3 picture torso and shoulders both step >= 15 % (same direction) within 200 ms with the centre moving
- * >= 0.3 torso; T4 the 0.5 s median world build leaves +-10 % / +-15 % of the patient's alone profile. Release: 1.5 s of
- * one person whose build is within +-8 % / +-12 %, then readiness. Proximity never releases.
+ * >= 0.3 torso. Attempt 2 (section 9): no build-drift trigger; release after 1.5 s of one person whose 0.5 s median build
+ * passes the gross check (PROFILE_MIN..PROFILE_MAX of the alone profile), then readiness. Proximity never releases.
  */
 export const IL_NEAR = 1.5, IL_OCCLUSION_MS = 1000, IL_STEP_MS = 200, IL_STEP = 0.15, IL_STEP_MOVE = 0.3;
-export const IL_DRIFT_MS = 500, IL_DRIFT_TORSO = 0.10, IL_DRIFT_SHOULDERS = 0.15;
-export const IL_RELEASE_MS = 1500, IL_RELEASE_TORSO = 0.08, IL_RELEASE_SHOULDERS = 0.12;
+export const IL_DRIFT_MS = 500; // attempt 1's T4 (+-10 % / +-15 %) and release band (+-8 % / +-12 %) were removed in attempt 2
+export const IL_RELEASE_MS = 1500;
 export type CandidateSummary = { x: number; y: number; scale: number; vis: number };
 
 export interface SubjectOptions {
@@ -257,14 +257,15 @@ export class SubjectContinuity {
       const move = Math.hypot(a.x - this.ilPrev.x, a.y - this.ilPrev.y) / Math.max(a.scale, this.ilPrev.scale);
       if (dTo * dSh > 0 && Math.min(Math.abs(dTo), Math.abs(dSh)) >= IL_STEP && move >= IL_STEP_MOVE) trigger = "T3-size-step";
     }
-    if (!trigger && ((rTo !== null && Math.abs(rTo - 1) > IL_DRIFT_TORSO) || (rSh !== null && Math.abs(rSh - 1) > IL_DRIFT_SHOULDERS))) trigger = "T4-build";
+    // Attempt 2 (frozen 25 Dec 2026, section 9): T4 build drift removed as a trigger (it fired on patients alone).
     if (a && shape) this.ilPrev = { t: out.t, x: a.x, y: a.y, scale: a.scale, to: shape.to, sh: shape.sh };
     if (trigger) { this.held = true; this.holdReason = trigger; this.ilReleaseSince = null; return; }
     if (!this.held) {
       if (frames.length === 1 && d) { this.ilProfile.push(d); if (this.ilProfile.length > PROFILE_N) this.ilProfile.shift(); }
       return;
     }
-    const buildOk = (rTo === null || Math.abs(rTo - 1) <= IL_RELEASE_TORSO) && (rSh === null || Math.abs(rSh - 1) <= IL_RELEASE_SHOULDERS);
+    // Attempt 2: release on the existing gross build check (re-acquisition range) instead of +-8 % / +-12 %.
+    const buildOk = [rTo, rSh].every((r) => r === null || (r >= PROFILE_MIN && r <= PROFILE_MAX));
     if (frames.length !== 1 || !buildOk) { this.ilReleaseSince = null; return; }
     this.ilReleaseSince ??= out.t;
     if (out.t - this.ilReleaseSince >= IL_RELEASE_MS) { this.held = false; this.holdReason = null; this.ilReleaseSince = null; this.needsReadiness = true; }

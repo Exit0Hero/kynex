@@ -53,7 +53,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; extra?: Record<string, number[][]>; meta?: Record<string, unknown> };
   const head = HEAD && headFramingEligible(def);
   const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1", identityLock: process.env.IL === "1" }) : null;
-  let withheld = 0, reacquisitions = 0;
+  let withheld = 0, reacquisitions = 0; const ilHolds: Record<string, number> = {};
   let previous: Stamp | null = null;
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
   const integrity = GUARDS.has("integrity") ? new PoseIntegrity() : null;
@@ -71,6 +71,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     let raw = unpackDiagFrame(a);
     if (subject) {
       const chosen = subject.select([raw, ...(j.extra?.[fi] ?? []).map((e) => unpackDiagFrame(e))]);
+      if (chosen && subject.held && process.env.IL_TRACE) ilHolds[subject.holdReason ?? "?"] = (ilHolds[subject.holdReason ?? "?"] ?? 0) + 1;
       if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
     }
@@ -99,6 +100,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       for (const e of evs) console.error(`${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
     }
   }
+  if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
   const res = tr.finish();
   const faults: Record<string, number> = {};
   for (const e of events) if (e.type === "fault") faults[e.fault.id] = (faults[e.fault.id] ?? 0) + 1;

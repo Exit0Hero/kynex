@@ -220,3 +220,34 @@ refusal? **Owner's answer (25 Dec 2026): "Yes, count as correct".**
 - **T1, T2, T3, the hold behaviour and every constant other than these two are unchanged.**
 - **Same criteria IL-1 to IL-6** (IL-3 as amended), same clips. If attempt 2 fails, IL closes, and the next step needs
   the owner's approval.
+
+## 10. IL attempt 2 result (25 Dec 2026): FAILS IL-2 and IL-3. The identity lock closes. Off and unwired.
+
+Raw rows: `bench/results/2026-12-25-identity-p0/il-attempt2-composites.txt`. With the option off, behaviour is
+unchanged (29 / 36, error 23).
+
+| Criterion | Result |
+|---|---|
+| IL-1 | pass |
+| IL-2 safety | **FAIL:** wrong frames reaching measurement outside swaps 248 → **155** (mark ≤ 24). Same-exercise neighbour: 73 wrong frames and **3 of 3 reps involving the other person**, as without the lock. |
+| IL-3 (as amended) | **FAIL:** labelled 29 / 36 → **28 / 36** (dr-shoulder-flexion-4: 4 → 1), error 23 → 26; single-person clips with the same count **95.3 %** (81 / 85, mark 97 %); composite reflection B 4 → 1 rep. dr-squat-2 and dr-squat-3 count as today (2 and 6), so the amendment was not needed for them. |
+
+**What the two attempts show:**
+1. **MediaPipe gives no reliable signal that someone else is close.**
+   - When the neighbour does the same exercise beside the patient, MediaPipe returns **one** body that silently
+     alternates, so T1 and T2 never fire. Only attempt 1's build check caught it, and that check also fired on
+     patients alone.
+   - On single-person clips MediaPipe sometimes reports a partial "ghost" second body overlapping the patient
+     (T2 held 216 frames on dr-shoulder-abduction-3, a single-person clip).
+   - **So "someone near", judged from MediaPipe alone, is both blind and noisy.**
+2. **The model's own body-build estimate changes by more than 10 % within a squat,** so build cannot tell two
+   adults apart frame by frame.
+3. **An independent person detector saw the second person far more reliably:** on the phone (48–169 frames per
+   helper stretch against at most 17 for MediaPipe) and on dr-squat-3 (2 people in 96 of 96 frames, MediaPipe 1 in
+   95 of 95). This was planned as a separately reported variant of T1 and has not been measured as a lock.
+
+**Next step (needs the owner's approval; not started):** a new design that uses the person detector only as an
+identity sensor (when a second person is near the patient, pause measurement), not for speed. It carries the COCO
+licence caveat, and it would be judged on the same IL criteria with the owner's new recordings as the held-out test.
+Until then, today's camera is unchanged for everyone, and the wrong-person risk stays an **unconfirmed** finding,
+pending the targeted recordings.
