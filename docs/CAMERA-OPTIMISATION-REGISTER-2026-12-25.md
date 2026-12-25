@@ -81,8 +81,24 @@ In video mode, MediaPipe's pose graph **skips its person detector only when the 
   paid this detector cost.
 - None addressed the fact that the cost is paid only because a *second* person is *absent*.
 
-**Next step (laptop, no recordings needed):** confirm the trigger by timing numPoses 2 on one-person against
-two-person frames.
+**Confirmed (INTEGRATION, laptop GPU, 25 Dec 2026; `bench/camera/detector-trigger/`):**
+- **Setup:** 30 s runs of MediaPipe Full in video mode, a 20 fps fake camera, two runs each. Medians below.
+
+| Video | Mode | Model time |
+|---|---|---|
+| one person | one-person mode | 15.6 / 16.6 ms |
+| one person | two-person mode | **25.9 / 25.6 ms** (+10 ms: detector every frame) |
+| two people (the same clip side by side) | two-person mode | 33.4 / 31.5 ms (two pose passes, no detector) |
+
+The +10 ms on the laptop corresponds to the +22 ms on the phone.
+
+**What this means:**
+- The per-frame detector is also what lets a newcomer be seen at once. That is why every scheme that ran it less
+  often (P8, P9, P12) failed on blind time.
+- The only routes left are:
+  - a cheaper per-frame check, or one that runs in parallel (family 1);
+  - a check triggered from inside the patient region (family 2).
+- Neither removes the most expensive case, two people actually in view (32 ms here).
 
 ## 3. The six architecture families: exhausted or not?
 
