@@ -158,3 +158,42 @@ and the owner's approval.
 
 - Targeted recordings: `docs/IDENTITY-P0-RECORDING-PROTOCOL.md`.
 - IL attempt 1 implementation, behind the off switch, only after this document is pushed.
+
+## 8. IL attempt 1 result (25 Dec 2026): FAILS IL-3. Off and unwired.
+
+Implemented exactly as frozen in `subject-continuity.ts` (option `identityLock`, default off). It is **not wired into
+the app**: no switch, no account uses it. With the option off, behaviour is byte-identical: the labelled benchmark
+gives 29 / 36 and error 23 with and without the code. Raw rows: `bench/results/2026-12-25-identity-p0/il-attempt1-composites.txt`.
+
+| Criterion | Result |
+|---|---|
+| IL-1 unit tests | pass (off: never holds; on: near → hold, occlusion → hold, 1.5 s alone → release with readiness) |
+| IL-2 safety, composites | **pass:** wrong frames reaching measurement outside swaps 248 → **1**; reps involving the wrong person outside swaps 3 → **0**. Swaps: A 105 → 0, B 103 → 67 (1 rep, as current) |
+| IL-3 no unnecessary rejection | **FAIL:** labelled real clips 29 / 36 → **22 / 36**, error 23 → **45**; same count on 77 / 87 clips (**88.5 %**, mark 97 %); composite alone A 2 → 0 reps, reflection B 4 → 1 |
+| IL-4, IL-5, IL-6 | not run (IL-3 failed) |
+
+**Why (holds by trigger, composites):**
+- **T4 build drift fired on patients who were alone.** In A, every scenario including "alone" (104 frames held):
+  the model's world torso estimate changes by more than 10 % within a squat.
+- **The release band (± 8 % / ± 12 %) then kept the hold for most of the clip.** The labelled clips that lost all
+  reps (squat-4, squat-11, shoulder-flexion-4 and -5, shoulder-abduction-3) are single-person clips.
+- **T2 occlusion fired on a mirror image** (B reflection: 97 frames).
+- **T1 held dr-squat-3** (two people squatting side by side, correctly counted today) for the whole clip.
+
+**Note on the baseline used for IL-3:** the 29 / 36 benchmark is computed on `data/poses-conf-0.5` (landmarks at the
+app's confidence settings). The `poses-gpu-full` cache gives 28 / 36 (dr-squat-3 at 5). That is a difference in input,
+not a regression: checked with the guard and tracker from four earlier commits.
+
+### Before attempt 2 (the last allowed): a decision for the owner
+
+- **Attempt 2 as currently proposed (not yet frozen):**
+  - remove T4 as a trigger;
+  - release on 1.5 s of one person whose build passes the existing gross check (0.75–1.33×) instead of ± 8 % / ± 12 %;
+  - keep T1, T2 and T3.
+- **Two known conflicts with IL-3 as written:**
+  1. **dr-squat-3:** a person squatting close beside the patient is exactly the case where the composites counted
+     the other person's reps. Any lock that pauses when someone is close will refuse to count dr-squat-3, which today
+     counts correctly. IL-3 demands 29 / 36 unchanged, so attempt 2 would fail on this clip by design.
+  2. **A mirror beside the patient** pauses counting (T2).
+- **The owner is asked whether a pause while another person is within 1.5 torso lengths counts as a correct safety
+  refusal**, as in the protocol benchmark, rather than an error. The criteria are not changed without that answer.

@@ -37,7 +37,7 @@ const def = getExercise(process.env.EXERCISE ?? exercise!)!;
 type Pt = [number, number];
 const torso = (f: PoseFrame): Pt => { const i = f.image; return [(i[11]!.x + i[12]!.x + i[23]!.x + i[24]!.x) / 4, (i[11]!.y + i[12]!.y + i[23]!.y + i[24]!.y) / 4]; };
 
-export interface Row { scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number }
+export interface Row { scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number; held?: number }
 export interface Trace { k: number; one: boolean; n: number; reason: string; who: ReturnType<typeof scoreSelection>["who"] }
 export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[]; det?: PersonBox[][] }, V: number, trace?: Trace[]): Row {
   if (V !== 0 && doc.one.length !== doc.k) throw new Error("One-person replay needs both model outputs");
@@ -49,7 +49,8 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   const hyReasons: Record<string, number> = {};
   let region: Region | null = null;
   const DT = 1000 / doc.fps;
-  const sc = new SubjectContinuity({ multiple: "continuity", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1" });
+  const sc = new SubjectContinuity({ multiple: "continuity", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1", identityLock: process.env.IL === "1" });
+  let held = 0; const ilReasons: Record<string, number> = {};
   const readiness = new ReacquisitionReadiness(false), integrity = new PoseIntegrity(), smoother = new PoseSmoother({ keepUnsmoothed: true });
   let previous: Stamp | null = null;
   const tracker = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true });
@@ -70,7 +71,11 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
     const cand = (one ? doc.one[k]! : doc.two[k]!).map((a) => unpackDiagFrame(a));
     if (!one) { last2 = t; two++; est += 54; if (k >= doc.ke && firstTwoAfter === null) firstTwoAfter = (k - doc.ke) * DT; } else est += prevOne ? 31 : 42;
     prevOne = one;
-    const sel = V === -3 ? (cand[0] ?? null) : one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
+    const picked = V === -3 ? (cand[0] ?? null) : one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
+    // IL (identityLock): a held frame is tracked but never measured.
+    const sel = picked && V !== -3 && sc.held ? null : picked;
+    if (picked && !sel) held++;
+    if (process.env.IL_TRACE && sc.holdReason && sc.held) ilReasons[sc.holdReason] = (ilReasons[sc.holdReason] ?? 0) + 1;
     if (gate) { if (!one) gate.ranTwo(t); else if (!sel) gate.refused(t); if (sel) gate.accepted(sel); }
     if (gate && process.env.HY_TRACE) hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] = (hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] ?? 0) + 1;
     if (schedule && !one && cand.length > 1) schedule.doubt();
@@ -103,17 +108,18 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       }
     } else { gap++; tracker.miss(); }
   }
+  if (process.env.IL_TRACE) console.error(doc.scenario, "IL holds by trigger", JSON.stringify(ilReasons));
   if (gate && process.env.HY_TRACE) console.error(doc.scenario, JSON.stringify(hyReasons), "reason of the last guard doubt:", sc.lastReason);
-  return { scenario: doc.scenario, V, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles };
+  return { scenario: doc.scenario, V, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles, held };
 }
 
 if (!process.env.NO_MAIN && (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || process.argv[1]?.endsWith("adaptive-replay.ts"))) {
-  console.log("scenario        V    wrong  avail%  blind ms  interrupt  two%  est ms  reps  absent  unknown  suspectReps  suspectFaults  wrongReps  wrongFaults  wrongMeasd");
+  console.log("scenario        V    wrong  avail%  blind ms  interrupt  two%  est ms  reps  absent  unknown  suspectReps  suspectFaults  wrongReps  wrongFaults  wrongMeasd  held");
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".adaptive.json.gz")).sort()) {
     const doc = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString());
     for (const V of VS) {
       const r = replay(doc, V);
-      console.log(`${r.scenario.padEnd(14)} ${[V, r.wrong, r.avail ?? "-", r.blindMs ?? "-", r.interruptions, r.twoShare, r.estMs, r.reps, r.absent, r.unknown, r.suspectReps, r.suspectFaults, r.wrongReps ?? 0, r.wrongFaults ?? 0, r.wrongAngles ?? 0].map((v, i) => String(v).padStart([4, 7, 7, 9, 10, 5, 7, 5, 7, 8, 12, 14, 10, 11, 11][i]!)).join(" ")}`);
+      console.log(`${r.scenario.padEnd(14)} ${[V, r.wrong, r.avail ?? "-", r.blindMs ?? "-", r.interruptions, r.twoShare, r.estMs, r.reps, r.absent, r.unknown, r.suspectReps, r.suspectFaults, r.wrongReps ?? 0, r.wrongFaults ?? 0, r.wrongAngles ?? 0, r.held ?? 0].map((v, i) => String(v).padStart([4, 7, 7, 9, 10, 5, 7, 5, 7, 8, 12, 14, 10, 11, 11, 6][i]!)).join(" ")}`);
     }
   }
 }

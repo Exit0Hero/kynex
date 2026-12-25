@@ -52,7 +52,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   if (!def) { console.error(`${id}: unknown exercise ${m.ex}`); continue; }
   const j = JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as { fps: number; frames: number[][]; extra?: Record<string, number[][]>; meta?: Record<string, unknown> };
   const head = HEAD && headFramingEligible(def);
-  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1" }) : null;
+  const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1", identityLock: process.env.IL === "1" }) : null;
   let withheld = 0, reacquisitions = 0;
   let previous: Stamp | null = null;
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
@@ -71,7 +71,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     let raw = unpackDiagFrame(a);
     if (subject) {
       const chosen = subject.select([raw, ...(j.extra?.[fi] ?? []).map((e) => unpackDiagFrame(e))]);
-      if (!chosen) { withheld++; tr.miss(); continue; }
+      if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
     }
     if (raw.reacquired) {

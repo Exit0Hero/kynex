@@ -84,3 +84,23 @@ test("brief resume (24 Dec 2026 criteria): same lock back within 1.5 s needs no 
   g=new SubjectContinuity({briefResume:true});
   lockThenLose(g,1100,.35);assert.equal(g.briefResumed,false,"a person elsewhere is never a brief resume");
 });
+
+// IL attempt 1 (25 Dec 2026, docs/camera-evidence/2026-12-25_identity-p0-investigation.md). Option off by default; unwired.
+test("IL off: a second person nearby never sets held", () => {
+  const g = new SubjectContinuity({ multiple: "continuity" });
+  for (let k = 0; k < 10; k++) g.select([frame(k * 66)]);
+  g.select([frame(700), frame(700, 0.12)]);
+  assert.equal(g.held, false);
+});
+test("IL on: someone within 1.5 torso lengths holds; the next single body stays held (occlusion); 1.5 s alone releases with readiness", () => {
+  const g = new SubjectContinuity({ multiple: "continuity", identityLock: true });
+  for (let k = 0; k < 20; k++) g.select([frame(k * 66)]);
+  assert.equal(g.held, false);
+  g.select([frame(1400), frame(1400, 0.25)]); // 0.83 torso lengths apart: kept, but near
+  assert.equal(g.held, true); assert.equal(g.holdReason, "T1-near");
+  g.select([frame(1466)]);
+  assert.equal(g.held, true); assert.equal(g.holdReason, "T2-occlusion");
+  let released = false;
+  for (let t = 2500; t <= 4500; t += 66) { g.select([frame(t)]); if (!g.held) { released = true; assert.equal(g.needsReadiness, true); break; } }
+  assert.equal(released, true);
+});

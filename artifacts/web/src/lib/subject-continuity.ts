@@ -39,6 +39,16 @@ export const SHORT_GAP_MS = 250;
 /** 24 Dec 2026 brief-loss criteria: a same-lock recovery after a loss under this needs no new readiness (briefResume). */
 export const BRIEF_GAP_MAX_MS = 1500;
 type Dims = { sh: number | null; to: number | null };
+/**
+ * Identity lock IL, attempt 1 (frozen 25 Dec 2026, docs/camera-evidence/2026-12-25_identity-p0-investigation.md section 6),
+ * switch identityLock, off for every account. T1 someone within IL_NEAR torso lengths; T2 two people became one within
+ * IL_OCCLUSION_MS; T3 picture torso and shoulders both step >= 15 % (same direction) within 200 ms with the centre moving
+ * >= 0.3 torso; T4 the 0.5 s median world build leaves +-10 % / +-15 % of the patient's alone profile. Release: 1.5 s of
+ * one person whose build is within +-8 % / +-12 %, then readiness. Proximity never releases.
+ */
+export const IL_NEAR = 1.5, IL_OCCLUSION_MS = 1000, IL_STEP_MS = 200, IL_STEP = 0.15, IL_STEP_MOVE = 0.3;
+export const IL_DRIFT_MS = 500, IL_DRIFT_TORSO = 0.10, IL_DRIFT_SHOULDERS = 0.15;
+export const IL_RELEASE_MS = 1500, IL_RELEASE_TORSO = 0.08, IL_RELEASE_SHOULDERS = 0.12;
 export type CandidateSummary = { x: number; y: number; scale: number; vis: number };
 
 export interface SubjectOptions {
@@ -67,6 +77,8 @@ export interface SubjectOptions {
    * build (camera moved or zoomed) is accepted but must show readiness again, a different build is re-acquired. No latch.
    */
   poseAwareIdentity?: boolean;
+  /** IL attempt 1 (25 Dec 2026, P0 identity investigation): suspend measurement (`held`) while identity is uncertain. */
+  identityLock?: boolean;
   /** Live callers without a diagnostic consumer can skip candidate summary allocations. */
   collectDiagnostics?: boolean;
   /**
@@ -192,6 +204,7 @@ export class SubjectContinuity {
     this.lastReason = "continuous-single";
     this.lastAcceptedT = frame.t; // not accepted(): one-person frames never teach the body-size profile
     this.streak++;
+    this.identityCheck(frames, frame);
     return frame;
   }
 
@@ -203,6 +216,58 @@ export class SubjectContinuity {
     this.strictRecovery = this.hardened || opts.strictRecovery === true;
     this.anchorOn = opts.anchor ?? "torso";
     this.briefResume = opts.briefResume === true;
+    this.identityLock = opts.identityLock === true;
+  }
+  private readonly identityLock: boolean;
+  /** IL: true while identity is uncertain. The delivered frame must not be measured (no reps, angles or feedback). */
+  held = false;
+  /** IL diagnostics: the trigger that started the current hold (T1-T4), or null. */
+  holdReason: string | null = null;
+  private ilProfile: Dims[] = [];
+  private ilRecent: (Dims & { t: number })[] = [];
+  private ilLastNearT = -Infinity;
+  private ilPrev: { t: number; x: number; y: number; scale: number; to: number; sh: number } | null = null;
+  private ilReleaseSince: number | null = null;
+
+  /** IL: update `held` from this frame's candidates and the delivered frame (null = nothing delivered). */
+  private identityCheck(frames: readonly PoseFrame[], out: PoseFrame | null): void {
+    if (!this.identityLock) return;
+    const as = frames.map((f) => this.describe(f)).filter((a): a is Anchor => !!a);
+    const t = frames[0]?.t;
+    let near = false;
+    for (let i = 0; i < as.length; i++) for (let j = i + 1; j < as.length; j++) {
+      if (Math.hypot(as[i]!.x - as[j]!.x, as[i]!.y - as[j]!.y) / Math.max(as[i]!.scale, as[j]!.scale) < IL_NEAR) near = true;
+    }
+    if (near && t !== undefined) this.ilLastNearT = t;
+    if (!out) { this.ilReleaseSince = null; return; }
+    const a = this.describe(out), shape = SubjectContinuity.shape(out), d = this.dims(out);
+    if (d) { this.ilRecent.push({ ...d, t: out.t }); while (this.ilRecent.length && this.ilRecent[0]!.t < out.t - IL_DRIFT_MS) this.ilRecent.shift(); }
+    const med = (v: number[]) => (v.length ? [...v].sort((x, y) => x - y)[v.length >> 1]! : null);
+    const ratio = (k: "sh" | "to") => {
+      const p = med(this.ilProfile.map((x) => x[k]).filter((x): x is number => x !== null));
+      const c = med(this.ilRecent.map((x) => x[k]).filter((x): x is number => x !== null));
+      return this.ilProfile.length >= PROFILE_MIN_SAMPLES && p && c ? c / p : null;
+    };
+    const rTo = ratio("to"), rSh = ratio("sh");
+    let trigger: string | null = null;
+    if (near) trigger = "T1-near";
+    else if (frames.length === 1 && out.t - this.ilLastNearT <= IL_OCCLUSION_MS) trigger = "T2-occlusion";
+    else if (a && shape && this.ilPrev && out.t - this.ilPrev.t <= IL_STEP_MS) {
+      const dTo = shape.to / this.ilPrev.to - 1, dSh = shape.sh / this.ilPrev.sh - 1;
+      const move = Math.hypot(a.x - this.ilPrev.x, a.y - this.ilPrev.y) / Math.max(a.scale, this.ilPrev.scale);
+      if (dTo * dSh > 0 && Math.min(Math.abs(dTo), Math.abs(dSh)) >= IL_STEP && move >= IL_STEP_MOVE) trigger = "T3-size-step";
+    }
+    if (!trigger && ((rTo !== null && Math.abs(rTo - 1) > IL_DRIFT_TORSO) || (rSh !== null && Math.abs(rSh - 1) > IL_DRIFT_SHOULDERS))) trigger = "T4-build";
+    if (a && shape) this.ilPrev = { t: out.t, x: a.x, y: a.y, scale: a.scale, to: shape.to, sh: shape.sh };
+    if (trigger) { this.held = true; this.holdReason = trigger; this.ilReleaseSince = null; return; }
+    if (!this.held) {
+      if (frames.length === 1 && d) { this.ilProfile.push(d); if (this.ilProfile.length > PROFILE_N) this.ilProfile.shift(); }
+      return;
+    }
+    const buildOk = (rTo === null || Math.abs(rTo - 1) <= IL_RELEASE_TORSO) && (rSh === null || Math.abs(rSh - 1) <= IL_RELEASE_SHOULDERS);
+    if (frames.length !== 1 || !buildOk) { this.ilReleaseSince = null; return; }
+    this.ilReleaseSince ??= out.t;
+    if (out.t - this.ilReleaseSince >= IL_RELEASE_MS) { this.held = false; this.holdReason = null; this.ilReleaseSince = null; this.needsReadiness = true; }
   }
   private readonly briefResume: boolean;
   /** True when the frame just delivered was a brief resume (24 Dec 2026 criteria): the same lock, no readiness needed. */
@@ -257,6 +322,7 @@ export class SubjectContinuity {
     this.verifyNext = false;
     const out = this.selectTwo(frames);
     this.lastShape = out ? SubjectContinuity.shape(out) : null;
+    this.identityCheck(frames, out);
     return out;
   }
   private selectTwo(frames: readonly PoseFrame[]): PoseFrame | null {
