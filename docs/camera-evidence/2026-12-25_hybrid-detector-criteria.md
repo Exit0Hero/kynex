@@ -107,3 +107,46 @@ Without these files the feature reports "unavailable" and the camera runs exactl
 
 **If HY-2 or HY-3 fails, attempt 1 fails** and is recorded. Attempt 2 must be frozen before it is built. After two
 failures the hybrid closes.
+
+---
+
+## Attempt 1 result (25 Dec 2026): FAILS HY-3
+
+Implementation `0fa1305`. Composites rebuilt with NanoDet boxes (`data/hybrid-2026-12-25`, private). Raw table:
+`bench/results/2026-12-25-hybrid/attempt1-composites.txt`.
+
+**HY-1: pass.** `pnpm check` passed with 645 web tests and 0 failures; 14 gate tests and 5 decoder tests are new.
+
+**HY-2 at D = 3: pass in every scenario of both pairings.**
+
+| | Result against shipped |
+|---|---|
+| (a) Wrong-person frames | equal in every scenario, including A substitution 105/104/103 and B overlap 76, where shipped itself has them. 0 wherever shipped has 0. |
+| (b) Availability | equal in every scenario (for example, crossing 96 against 96) |
+| (c) Full reps | equal in every scenario, **including reflection**, the scenario where adaptive attempts 1–2 lost a rep |
+| (d) Newcomer | two-person mode 200 ms after the newcomer's first frame (A background, crossing, reflection), within the D + 1 limit of 267 ms. At D = 6 it was 400 ms. |
+
+**HY-3: fails on pairing B's alone composite.**
+
+| | Pairing A | Pairing B |
+|---|---|---|
+| One-person share, alone | 87 % | **0 %** |
+| Estimated model time, alone | 34.3 ms (**−36 %**) | 54 ms (**0 %**) |
+
+- **Diagnosis (gate reasons, `HY_TRACE=1`):** on pairing B, 98 frames were refused as "not the patient" and 68 more
+  were the quiet time those refusals restarted. Yet the detector box matched the patient on **every** frame when
+  compared with the pose of the *same* frame (IoU 0.6–0.9, torso inside on 170 of 170 frames).
+- **The cause is in the frozen design:** G4 compares *every* detector result from the last second with the patient's
+  pose *now*. Pairing B squats fast (about 1.3 s per squat), so a box from a moment ago (standing) does not overlap
+  the patient now (at the bottom). Pairing A squats slowly, so it passed.
+- The real-recording part of HY-3 is measured for attempt 1 too, for the record (below, when complete).
+
+## Attempt 2 (frozen 25 Dec 2026, before building)
+
+One change; every constant and every other condition is unchanged.
+
+- **G4 compares like with like.** Each detector result is checked against the patient's accepted pose *closest in
+  time to the frame that result analysed*, within 150 ms. The gate keeps the accepted poses of the last 2 s.
+- **If no accepted pose lies within 150 ms of a result**, that result counts as doubt ("no-patient").
+
+Same tests (HY-1 to HY-5), same scenarios, same D values. If attempt 2 fails, the hybrid closes.

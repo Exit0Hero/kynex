@@ -47,6 +47,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   if (gate && !doc.det) throw new Error("composite has no det: rebuild it with DETECTOR= (adaptive-composite.mjs)");
   const HY_D = Number(process.env.HY_D ?? 3), HY_EVERY = Number(process.env.HY_EVERY ?? 1);
   let lastSel: PoseFrame | null = null;
+  const hyReasons: Record<string, number> = {};
   let region: Region | null = null;
   const DT = 1000 / doc.fps;
   const sc = new SubjectContinuity({ multiple: "continuity", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1" });
@@ -67,6 +68,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
     prevOne = one;
     const sel = one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
     if (gate) { if (!one) gate.ranTwo(t); else if (!sel) gate.refused(t); if (sel) lastSel = sel; }
+    if (gate && process.env.HY_TRACE) hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] = (hyReasons[`${gate.lastReason}${one ? "" : sc.needsVerification ? "(nv)" : ""}`] ?? 0) + 1;
     if (schedule && !one && cand.length > 1) schedule.doubt();
     region = sel ? poseRegion(sel.image) : null;
     const { visible, who } = scoreSelection(doc.truth[k]!, sel ? torso(sel) : null, sel?.aspect ?? 1);
@@ -93,6 +95,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       }
     } else { gap++; tracker.miss(); }
   }
+  if (gate && process.env.HY_TRACE) console.error(doc.scenario, JSON.stringify(hyReasons), "reason of the last guard doubt:", sc.lastReason);
   return { scenario: doc.scenario, V, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults };
 }
 
