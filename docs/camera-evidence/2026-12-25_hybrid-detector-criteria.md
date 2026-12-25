@@ -197,7 +197,23 @@ person is the patient, known by construction). Raw rows: `bench/results/2026-12-
 - **Effect on the results above:** none. Replays have detector results from the first frame.
 - **Safety:** before the detector is ready, every frame runs two-person, as today.
 
-### Real-recording replay (HY-3b)
+### Real-recording replay (HY-3b): fails for both attempts
 
-Pending: the detector pass over the 104 local recordings is still running. It is reported as a record only; it cannot
-change the verdict above.
+RECORDED VIDEO; estimated model time only, with no identity truth. Raw rows:
+`bench/results/2026-12-25-hybrid/real-recordings.txt` (owner clips by number only).
+
+| | Attempt 1 | Attempt 2 | Mark |
+|---|---|---|---|
+| 92 internet clips: median saving | 0.3 % (p75 26 %) | 0.3 % (p75 30 %) | ≥ 25 % |
+| 9 owner clips: median saving | 0 % | 0 % | ≥ 25 % |
+
+- **About half the clips (44 of 92) never use the one-person model.** The detector sees a second "person" in nearly
+  every frame. On the owner's clips (box positions and scores only; no video was opened), this is a **fixed box at
+  the left edge, lower half of the picture, at confidence 0.36–0.52**, present in 305 of 314 frames. That is an
+  object in the room that the detector takes for a person, or a reflection. Internet clips have real bystanders,
+  audiences and mirrors.
+- **The gate is doing what it was designed to do.** It cannot know a still box is harmless, so it keeps today's
+  two-person path. This is safe, but it means **a real home will often give no saving at all.**
+- **A design that ignores still boxes** (for example, a box that has not moved for N seconds and never overlaps the
+  patient) would be a third design and needs the owner's approval. It also carries a real risk: a person standing
+  still is a still box too.

@@ -63,6 +63,9 @@ Then a **6-minute sustained run** of today's camera to detect heat slow-down.
   (`2026-12-25_hybrid-detector-criteria.md`).
 - **Lite** is judged by the earlier LF-1 to LF-4 marks (`2026-12-25_lite-vs-full-criteria.md`).
 
+**Room:** leave the room as it normally is. In the owner's earlier recordings, the detector saw a fixed "person" at the
+left edge of the picture (an object or a reflection). The phone test should show whether that happens in real use.
+
 **Privacy:** only summary numbers go to the laptop. No picture, video or landmark leaves the phone.
 
 ## Laptop dry run (INTEGRATION, 25 Dec 2026; headless Chrome, fake camera playing a squat video, short sustained run)
