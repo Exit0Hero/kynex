@@ -88,3 +88,30 @@ the V = 0 bench rows are identical before and after the port.
 two-person checks. A newcomer is only seen at the next check, and the tracker then has to recover. Options are a
 cheaper detector-only check of the whole picture between full runs, or the GPU/worker gains (P-criteria) making
 two-person inference itself fast enough.
+
+## Attempt 3 (owner-approved 25 Dec 2026): separate person-detector check, licence and feasibility
+
+The candidate was MediaPipe Object Detector **EfficientDet-Lite0**, as the cheap whole-picture check between full runs.
+Nothing was downloaded.
+
+| | Finding | Source |
+|---|---|---|
+| Licence | Apache 2.0 ("Distributed under Apache License, Version 2.0 alongside the MediaPipe release artifacts") | Hugging Face mirror model card (litert-community), byte-identical to Google's storage. Google's own page states no licence. |
+| Training data | COCO; dataset licence not stated | model card |
+| Intended use | "Not intended for safety-critical perception" without domain-specific evaluation (medical imaging and surveillance given as examples) | model card |
+| Size | 4.6 MB (int8), 7.3 MB (float16), from the storage headers | storage.googleapis.com |
+| Speed | **29 ms (int8, Pixel 6 CPU)**, 28 ms (float16, GPU) | model card |
+
+**Not feasible: it is not cheaper than what it would replace.**
+- On the Kynex test phone, two-person mode costs about 22 ms a frame more than single-person mode (55 against 33 ms).
+  That extra is the built-in person detector re-running every frame.
+- The separate detector costs about 29 ms per check on a similar phone. So per check it is dearer than the detector
+  already inside the landmarker.
+- Any saving would come only from checking less often, as in attempts 1–2. A two-person check every 4th frame costs
+  about 38.5 ms on average; this detector every 4th frame costs about 40 ms.
+- The blind time between checks, which made attempts 1–2 fail, would be the same.
+
+The model card's own caution against safety-critical use without domain evaluation also argues against making it the
+identity safety check.
+
+Decision: the download was not made, and attempt 3 was not built.
