@@ -56,3 +56,38 @@ that is off.
 **If CC-1 or CC-2 fails:** the signal is closed.
 
 **Known limit:** two real clips is a small test. The owner's 22 recordings, with known clothing, are the real test.
+
+---
+
+## Results, attempt 1 (RECORDED VIDEO, laptop; scripts `bench/camera/appearance/`)
+
+Summaries were kept in the laptop's scratch folder only and deleted after analysis.
+
+| Clip | Frames | Position-certain two-person frames | Result |
+|---|---|---|---|
+| dr-squat-2 (second person walks in) | 359 | 231 | **CC-1: 98.5 %** (206 frames with a 1 s comparison). Same person over 1 s: median distance 0.14, 95th percentile 0.29. Between people: median 0.40, 5th percentile 0.30. |
+| dr-squat-3 (two people side by side) | 111 | **0**: MediaPipe found only one person in every frame | not measurable |
+| identical-clothing composite | 302 | 302 | **CC-3: 100 % "no information"** (between-person median 0.04, under the 0.29 threshold) |
+
+| Criterion | Result |
+|---|---|
+| CC-1 separation ≥ 95 % | **pass on one clip** (98.5 %); the second real clip had no two-person frames |
+| CC-2 stable through squats ≥ 95 % | **not measurable**: neither clip has two people while someone squats (in dr-squat-2 they stand and talk) |
+| CC-3 abstains on identical clothing ≥ 90 % | **pass** (100 %) |
+| CC-4 cost ≤ 1.5 ms | **fail**: median 1.8 ms on a 254 × 480 frame, 4.1–5.0 ms on 854 × 480 and 720 × 640. Most of the time is copying the whole frame out of the video. |
+
+**Decision: attempt 1 does not pass.** CC-4 failed and CC-2 could not be measured, so the signal is not designed and
+nothing goes near the app.
+
+**What would justify attempt 2:**
+- **For CC-4:** copy only the two people's boxes, and refresh the summary a few times a second rather than every
+  frame. This is materially different from attempt 1. Identity changes over seconds, so a few refreshes a second is
+  enough.
+- **For CC-2:** this needs the owner's 22 two-person recordings, which have two people while the patient exercises.
+  Attempt 2 waits for them.
+
+**Notes:**
+- **On dr-squat-3, MediaPipe saw one person where there were two** (also found in the detector work). A colour
+  signal cannot help when the second person is never detected. The person detector addresses that first.
+- **Privacy:** the summary is 32 numbers of colour proportions. It holds no image, face or shape, and cannot
+  recognise a person on another day. The design document will set this out for the owner before any app use.
