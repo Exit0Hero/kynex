@@ -14,7 +14,7 @@ service. **No real phone has received one yet.** Everything is off until `KYNEX_
 | Name | What it is |
 |---|---|
 | `KYNEX_PUSH` | The master switch. Only `on` sends anything |
-| `KYNEX_PUSH_PUBLIC_KEY`, `KYNEX_PUSH_PRIVATE_KEY` | The pair of keys. Make them once with `node scripts/push-keys.mjs` in the Replit shell |
+| `KYNEX_PUSH_PUBLIC_KEY`, `KYNEX_PUSH_PRIVATE_KEY` | The pair of keys. Make them once with `node scripts/push-keys.mjs` in the Replit shell (it makes the key for the job too) |
 | `KYNEX_PUSH_CONTACT` | `mailto:` or `https://` address where Google, Apple or Mozilla can reach the company |
 | `KYNEX_NOTIFY_RUN_KEY` | Secret for the scheduled job, 32 characters or more |
 
@@ -22,15 +22,44 @@ service. **No real phone has received one yet.** Everything is off until `KYNEX_
 
 The server looks once a minute for something to send, but only while it is awake. Replit Autoscale (what `.replit` uses
 now) gives the app processing power only while it answers a request, so an 8 am reminder would go out only when somebody
-opens Kynex. Two ways, prices read on Replit's own pages on 26 Dec 2026:
+opens Kynex. Chosen on 26 Dec 2026: **a small Scheduled project of its own on Replit** calls the app every 5 minutes.
 
-- **A small Scheduled project of its own (recommended).** A project can be published in one way only, so it is separate
-  from the app. Every 5 minutes it calls `POST https://<app>/api/notifications/run` with the header `x-kynex-run-key`.
-  $2.00 a month plus running time ($0.60 per million compute units), about $3 a month by our own estimate.
-- **Move the app to an always-on Reserved VM.** From $15 a month (0.5 vCPU, 2 GB), $35 for 1 vCPU and 4 GB. Changing the
-  type takes the app offline until it is published again and drops the saved address, custom domains and secrets.
+- The job is in `replit-reminder-job/` (one file, nothing to install), and the head's steps, costs and "how to turn it
+  off" are in its `README.md`. **It is not set up on Replit yet.** Its zip is made from `.replit`, `index.mjs` and `README.md`.
+- It is a plain call, `POST https://<app>/api/notifications/run` with the header `x-kynex-run-key`. Any other timer
+  (Google Cloud Scheduler, for example) can make the same call; nothing in the app changes.
+- The answer: `on` (false while `KYNEX_PUSH` is not on), how many were `sent`, `skipped`, `waiting`, `failed`, `more` (the
+  time was up, call again; a timer that does not look at it simply does the rest next time) and `problems` (a part of
+  Kynex could not be read, the job then ends as failed).
+- The other way, an always-on Reserved VM, starts at $15 a month and takes the app offline while changing over
+  (docs.replit.com/billing/deployment-pricing and /features/publishing/deployment-types, read 26 Dec 2026).
 
-Pages: docs.replit.com/billing/deployment-pricing and docs.replit.com/features/publishing/deployment-types.
+## Many at once
+
+`sender.ts` works in 4 lanes. Each takes 25 people with **one message each**, checks the rules, sends them together, then
+takes the next 25. So at most 100 are on their way, and never two of the same person: whoever has a message on its way is
+passed over by every lane and every server (the person's row is held while one is taken). That keeps "3 a day" and "1
+offer a week" right. A run stops taking new groups after 40 seconds and says `more`. A message left behind by a server
+that stopped is taken again after 5 minutes; a server that slept does not send what it took before.
+
+If a server stops in the instant between a phone accepting a message and saving that, it goes a second time. The phone
+then replaces the first one instead of showing two.
+
+Measured on 26 Dec 2026 on a laptop, with the built-in test database and a stand-in push service, everyone due at 8 am:
+
+| People | Push service answers in | Finding them | Sending |
+|---|---|---|---|
+| 1,000 | at once | 0.1 s | 1.5 s |
+| 1,000 | 0.1 s | 0.1 s | 2.6 s |
+| 1,000 | 0.5 s | 0.1 s | 6.5 s |
+| 5,000 | 0.1 s | 0.4 s | 12 s |
+| 20,000 | at once | 1.8 s | 35 s |
+
+Replit will be slower: its database is reached over a network and its machine is smaller. Not measured there.
+**Not checked: two real servers on a real PostgreSQL.** The test database has one connection, so its runs overlap but
+their database steps take turns.
+
+Measure again: `KYNEX_MEASURE=1000 KYNEX_PUSH_DELAY=100 pnpm --filter @kynex/api-server exec tsx --test test/notifications-many.test.ts`.
 
 ## How it works
 
@@ -39,7 +68,9 @@ Pages: docs.replit.com/billing/deployment-pricing and docs.replit.com/features/p
 | `templates.ts` | All words, English and Hinglish: `lock` for the phone, `list` for inside the app |
 | `rules.ts` | When a message may go: switches, quiet hours, limits, session, safety, age. `decide()` is checked at the moment of sending |
 | `planner.ts` | Finds what to say by reading plans, sessions, reviews, cheers and visits. Other parts of the app call nothing |
-| `queue.ts` | The queue. `enqueue()` for one patient, `queueOffer()` for everyone with offers on |
+| `queue.ts` | The queue. `enqueue()` for one patient, `enqueueAll()` for many, `queueOffer()` for everyone with offers on |
+| `sender.ts` | Sends what is due, many people at a time (see above) |
+| `runner.ts` | One look at everything: find, then send. Once a minute while awake, and for the job |
 | `web-push.ts` | Locks and signs a message with Node's own crypto (RFC 8291, 8292), and only calls real push services |
 
 - Browser: `artifacts/web/public/push-sw.js` shows messages and opens the app. It has no `fetch` handler on purpose, so
