@@ -3031,13 +3031,13 @@ export const ListActivityResponse = zod.object({
 
 
 /**
- * @summary The patient's Kin - the four fixed family places (spouse, son, daughter, friend), who has access, and cheers received.
+ * @summary The patient's Kin - the six fixed family places (spouse, son, daughter, mother, father, friend), who has access, and cheers received.
  */
 export const GetMyFamilyResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.uuid(),
-  "slot": zod.enum(['spouse', 'son', 'daughter', 'friend']),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "slot": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "name": zod.string().describe('Fixed first name for the place.'),
   "maskedMobile": zod.string().nullable().describe('Last four digits of the number given, or null when none yet.'),
   "access": zod.boolean(),
@@ -3052,7 +3052,7 @@ export const GetMyFamilyResponse = zod.object({
   "cheers": zod.array(zod.object({
   "id": zod.uuid(),
   "from": zod.string(),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "text": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true}),
   "thanked": zod.boolean()
@@ -3068,7 +3068,7 @@ export const UpdateFamilyMemberParams = zod.object({
 })
 
 export const UpdateFamilyMemberBody = zod.object({
-  "access": zod.boolean().optional().describe('true gives access (a mobile number must be set); false stops it.'),
+  "access": zod.boolean().optional().describe('true gives access (a mobile number must be set, except in open testing); false stops it.'),
   "mobile": zod.string().optional().describe('Mobile number in international form, +91 and ten digits.'),
   "progress": zod.boolean().optional(),
   "reports": zod.boolean().optional(),
@@ -3079,8 +3079,8 @@ export const UpdateFamilyMemberBody = zod.object({
 export const UpdateFamilyMemberResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.uuid(),
-  "slot": zod.enum(['spouse', 'son', 'daughter', 'friend']),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "slot": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "name": zod.string().describe('Fixed first name for the place.'),
   "maskedMobile": zod.string().nullable().describe('Last four digits of the number given, or null when none yet.'),
   "access": zod.boolean(),
@@ -3095,7 +3095,84 @@ export const UpdateFamilyMemberResponse = zod.object({
   "cheers": zod.array(zod.object({
   "id": zod.uuid(),
   "from": zod.string(),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
+  "text": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "thanked": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary The patient sees exactly what this family member sees - their own recovery, cut down to what they allow.
+ */
+export const ViewAsFamilyMemberParams = zod.object({
+  "memberId": zod.uuid()
+})
+
+export const ViewAsFamilyMemberResponse = zod.object({
+  "linkId": zod.uuid(),
+  "patientName": zod.string(),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
+  "memberName": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean().describe('See my progress.'),
+  "reports": zod.boolean().describe('See my session reports.'),
+  "messages": zod.boolean().describe('Send me messages (cheers).')
+}),
+  "progress": zod.union([zod.object({
+  "painFirst": zod.int().nullable(),
+  "painLatest": zod.int().nullable(),
+  "streakDays": zod.int(),
+  "sessionsDone": zod.int(),
+  "todayDone": zod.int(),
+  "todayPlanned": zod.int()
+}),zod.null()]).describe('Null unless the patient allows progress.'),
+  "reports": zod.array(zod.object({
+  "id": zod.uuid(),
+  "day": zod.iso.date(),
+  "startedAt": zod.iso.datetime({"offset":true}),
+  "status": zod.string(),
+  "exercises": zod.int(),
+  "painBefore": zod.int().nullable(),
+  "painAfter": zod.int().nullable()
+})).nullable().describe('Null unless the patient allows session reports.')
+})
+
+
+/**
+ * @summary Test accounts only - sends the patient a cheer as if this family member had sent it, under the same rules.
+ */
+export const SendSampleCheerParams = zod.object({
+  "memberId": zod.uuid()
+})
+
+export const SendSampleCheerBody = zod.object({
+  "text": zod.enum(['Proud of you', 'Keep going', 'Well done today'])
+})
+
+export const SendSampleCheerResponse = zod.object({
+  "members": zod.array(zod.object({
+  "id": zod.uuid(),
+  "slot": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
+  "name": zod.string().describe('Fixed first name for the place.'),
+  "maskedMobile": zod.string().nullable().describe('Last four digits of the number given, or null when none yet.'),
+  "access": zod.boolean(),
+  "requested": zod.boolean().describe('They asked to see progress and the patient has not answered.'),
+  "joined": zod.boolean().describe('They have opened Kynex at least once.'),
+  "permissions": zod.object({
+  "progress": zod.boolean().describe('See my progress.'),
+  "reports": zod.boolean().describe('See my session reports.'),
+  "messages": zod.boolean().describe('Send me messages (cheers).')
+})
+})),
+  "cheers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "from": zod.string(),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "text": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true}),
   "thanked": zod.boolean()
@@ -3113,8 +3190,8 @@ export const ThankFamilyCheerParams = zod.object({
 export const ThankFamilyCheerResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.uuid(),
-  "slot": zod.enum(['spouse', 'son', 'daughter', 'friend']),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "slot": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "name": zod.string().describe('Fixed first name for the place.'),
   "maskedMobile": zod.string().nullable().describe('Last four digits of the number given, or null when none yet.'),
   "access": zod.boolean(),
@@ -3129,7 +3206,7 @@ export const ThankFamilyCheerResponse = zod.object({
   "cheers": zod.array(zod.object({
   "id": zod.uuid(),
   "from": zod.string(),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "text": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true}),
   "thanked": zod.boolean()
@@ -3144,7 +3221,7 @@ export const GetFollowingResponse = zod.object({
   "following": zod.array(zod.object({
   "linkId": zod.uuid(),
   "patientName": zod.string(),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "memberName": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3185,7 +3262,7 @@ export const AskToFollowResponse = zod.object({
   "following": zod.array(zod.object({
   "linkId": zod.uuid(),
   "patientName": zod.string(),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "memberName": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3230,7 +3307,7 @@ export const SendCheerResponse = zod.object({
   "following": zod.array(zod.object({
   "linkId": zod.uuid(),
   "patientName": zod.string(),
-  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'friend']),
+  "relation": zod.enum(['husband', 'wife', 'son', 'daughter', 'mother', 'father', 'friend']),
   "memberName": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),

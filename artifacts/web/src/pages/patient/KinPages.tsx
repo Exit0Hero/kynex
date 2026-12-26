@@ -1,6 +1,6 @@
 /**
  * Kin, the patient's side (family pages approved 17 Dec 2026, D-104).
- * Every patient has four fixed places: spouse, son, daughter, friend, with fixed Indian first names.
+ * Every patient has six fixed places: spouse, son, daughter, mother, father, friend, with fixed Indian first names.
  * The patient gives or stops each person's access, and chooses what they can do: see progress, see session
  * reports, send messages. Nothing is shared until the patient says so.
  */
@@ -15,10 +15,13 @@ import { failed, must, ok, useAction } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { Sheet } from "../PatientHome.tsx";
 
-/** The video cheers made so far, speaking to the camera, in seconds. English only for now (also shown in Hindi). Arjun comes later. */
+/**
+ * The video cheers made so far, one clip of each person's own, speaking to the camera, in seconds. English only for now
+ * (also shown in Hindi). Not made yet: Arjun, Kamla and Vinod, so nothing is shown for them (never another person's clip).
+ */
 const CHEER_SECONDS: Record<string, number> = { sunita: 15, meera: 15, ananya: 8, rajesh: 8 };
 
-/** A family person's video cheer, played in a sheet. A placeholder: the same sample clip, not a message they recorded. */
+/** A family person's own video cheer, played in a sheet. A sample made for the test app, not a message a real relative recorded. */
 function CheerVideo({ member, en, onClose }: { member: FamilyMember; en: boolean; onClose: () => void }) {
   const key = member.name.toLowerCase();
   return (
@@ -49,8 +52,10 @@ function kinText(m: FamilyMember, en: boolean): string {
 export function KinPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
-  const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey() } });
+  // Looks again every few seconds while the page is open, so a cheer sent from another phone shows by itself.
+  const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey(), refetchInterval: 8000 } });
   const kin = ok(q);
+  const videos = kin?.members.filter((m) => m.access && m.permissions.messages && m.name.toLowerCase() in CHEER_SECONDS) ?? [];
   const act = useAction();
   const [videoOf, setVideoOf] = useState<FamilyMember | null>(null);
   const requests = kin?.members.filter((m) => m.requested) ?? [];
@@ -83,7 +88,7 @@ export function KinPage({ me }: { me: Me }) {
             ))}
             <p className="nx-lbl !mt-1">{en ? "From your family" : "आपके परिवार से"}</p>
             <section className="card nx-list">
-              {kin.cheers.length === 0 && !kin.members.some((m) => m.access && m.name.toLowerCase() in CHEER_SECONDS) ? (
+              {kin.cheers.length === 0 && videos.length === 0 ? (
                 <div className="nx-row">
                   <span className="chip">
                     <NIco name="heart" />
@@ -113,20 +118,18 @@ export function KinPage({ me }: { me: Me }) {
                   </div>
                 ))
               )}
-              {kin.members
-                .filter((m) => m.access && m.name.toLowerCase() in CHEER_SECONDS)
-                .map((m) => (
-                  <button key={`video-${m.id}`} type="button" className="nx-row" onClick={() => setVideoOf(m)}>
-                    <span className="chip">
-                      <NIco name="play" />
-                    </span>
-                    <span className="rl">
-                      {en ? `Video message from ${m.name}` : `${nameLabel(m.name, en)} का वीडियो संदेश`}
-                      <small>{en ? `${CHEER_SECONDS[m.name.toLowerCase()]} seconds · sample` : `${CHEER_SECONDS[m.name.toLowerCase()]} सेकंड · सैंपल`}</small>
-                    </span>
-                    <NIco name="chev" className="text-[#8a94a0]" />
-                  </button>
-                ))}
+              {videos.map((m) => (
+                <button key={`video-${m.id}`} type="button" className="nx-row" onClick={() => setVideoOf(m)}>
+                  <span className="chip">
+                    <NIco name="play" />
+                  </span>
+                  <span className="rl">
+                    {en ? `Video message from ${m.name}` : `${nameLabel(m.name, en)} का वीडियो संदेश`}
+                    <small>{en ? `${CHEER_SECONDS[m.name.toLowerCase()]} seconds · sample` : `${CHEER_SECONDS[m.name.toLowerCase()]} सेकंड · सैंपल`}</small>
+                  </span>
+                  <NIco name="chev" className="text-[#8a94a0]" />
+                </button>
+              ))}
             </section>
             {videoOf && <CheerVideo member={videoOf} en={en} onClose={() => setVideoOf(null)} />}
           </div>

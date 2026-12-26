@@ -978,7 +978,7 @@ paths:
   /me/family:
     get:
       operationId: getMyFamily
-      summary: The patient's Kin - the four fixed family places (spouse, son, daughter, friend), who has access, and cheers received.
+      summary: The patient's Kin - the six fixed family places (spouse, son, daughter, mother, father, friend), who has access, and cheers received.
       tags: [family]
       responses:
         "200": {description: Kin, content: {application/json: {schema: {$ref: "#/components/schemas/FamilyOverview"}}}}
@@ -998,6 +998,30 @@ paths:
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/Conflict"}
+  /me/family/{memberId}/view:
+    get:
+      operationId: viewAsFamilyMember
+      summary: The patient sees exactly what this family member sees - their own recovery, cut down to what they allow.
+      tags: [family]
+      parameters: [{name: memberId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: What the family member sees, content: {application/json: {schema: {$ref: "#/components/schemas/Following"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /me/family/{memberId}/sample-cheer:
+    post:
+      operationId: sendSampleCheer
+      summary: Test accounts only - sends the patient a cheer as if this family member had sent it, under the same rules.
+      tags: [family]
+      parameters: [{name: memberId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/SendCheerRequest"}}}}
+      responses:
+        "200": {description: Kin after the cheer, content: {application/json: {schema: {$ref: "#/components/schemas/FamilyOverview"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /me/family/cheers/{cheerId}/thank:
     post:
       operationId: thankFamilyCheer
@@ -2514,10 +2538,10 @@ components:
         recent: {type: array, items: {$ref: "#/components/schemas/ActivityItem"}}
     FamilyRelation:
       type: string
-      enum: [husband, wife, son, daughter, friend]
+      enum: [husband, wife, son, daughter, mother, father, friend]
     FamilySlot:
       type: string
-      enum: [spouse, son, daughter, friend]
+      enum: [spouse, son, daughter, mother, father, friend]
     FamilyPermissions:
       type: object
       additionalProperties: false
@@ -2562,7 +2586,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        access: {type: boolean, description: "true gives access (a mobile number must be set); false stops it."}
+        access: {type: boolean, description: "true gives access (a mobile number must be set, except in open testing); false stops it."}
         mobile: {type: string, description: "Mobile number in international form, +91 and ten digits."}
         progress: {type: boolean}
         reports: {type: boolean}

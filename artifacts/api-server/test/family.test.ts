@@ -7,7 +7,7 @@ process.env.LOCAL_DB_DIR = "memory://";
 process.env.DEMO_PASSWORD = "test-password-123";
 process.env.TEST_SIGN_IN_CODE = "482915";
 process.env.KYNEX_OPEN_TESTING = "off";
-process.env.TEST_MOBILE_NUMBERS = "+919888800001";
+process.env.TEST_MOBILE_NUMBERS = "+919888800001,+919999910115";
 process.env.SIGN_IN_LIMIT = "1000";
 
 const { createApp } = await import("../src/app.ts");
@@ -16,12 +16,14 @@ const { getDb, schema } = await import("@kynex/db");
 const { eq } = await import("drizzle-orm");
 const { GetFollowingResponse, GetMyFamilyResponse } = await import("@kynex/api-zod");
 
-// Demo patient 1 and their ready family (place 1 spouse, 2 son, 3 daughter, 4 friend).
+// Demo patient 1 and their ready family (place 1 spouse, 2 son, 3 daughter, 4 friend, 5 mother, 6 father).
+// Open testing is OFF in this file, as it will be for real patients: see family-testing.test.ts for the test app.
 const PATIENT = "+919999900011";
 const SPOUSE = "+919999910111";
 const SON = "+919999910112";
 const DAUGHTER = "+919999910113";
 const FRIEND = "+919999910114";
+const MOTHER = "+919999910115";
 
 let base = "";
 let close: () => void = () => {};
@@ -48,6 +50,8 @@ let patient = "";
 let spouse = "";
 let friend = "";
 let daughter = "";
+let startedOff: unknown[] = [];
+let startedOffSeen: unknown[] = [];
 
 before(async () => {
   await prepareDatabase();
@@ -59,16 +63,42 @@ before(async () => {
   spouse = (await signIn(SPOUSE)).cookie;
   friend = (await signIn(FRIEND)).cookie;
   daughter = (await signIn(DAUGHTER)).cookie;
+  startedOff = (await kin(patient)).members.map((m) => [m.slot, m.access, m.permissions]);
+  startedOffSeen = await following(spouse);
+  // The patient's own yes, person by person.
+  const allow: Record<string, object> = {
+    spouse: { access: true, reports: true, messages: true },
+    son: { access: true, messages: true },
+    friend: { access: true },
+  };
+  for (const m of (await kin(patient)).members) if (allow[m.slot]) assert.equal((await call("PUT", `/me/family/${m.id}`, patient, allow[m.slot])).status, 200);
 });
 after(() => close());
 
 describe("Kin as the patient sees it", () => {
-  test("the four fixed places, with the demo set-up and numbers hidden", async () => {
+  test("with open testing off, nobody has access until the patient says yes, whatever the test app had switched on", async () => {
+    const nothing = { progress: false, reports: false, messages: false };
+    assert.deepEqual(startedOff, ["spouse", "son", "daughter", "mother", "father", "friend"].map((slot) => [slot, false, nothing]));
+    const [row] = startedOffSeen as Awaited<ReturnType<typeof following>>;
+    assert.equal(row!.access, false);
+    assert.equal(row!.progress, null);
+    assert.equal(row!.reports, null);
+    // Someone the patient has not answered can't send anything either.
+    const mother = (await signIn(MOTHER)).cookie;
+    const [link] = await following(mother);
+    assert.equal(link!.relation, "mother");
+    assert.equal(link!.progress, null);
+    assert.equal((await call("POST", `/family/following/${link!.linkId}/cheer`, mother, { text: "Keep going" })).status, 403);
+  });
+
+  test("the six fixed places, with what the patient allowed and numbers hidden", async () => {
     const { members } = await kin(patient);
     assert.deepEqual(members.map((m) => [m.slot, m.name, m.access]), [
       ["spouse", "Rajesh", true],
       ["son", "Arjun", true],
       ["daughter", "Ananya", false],
+      ["mother", "Kamla", false],
+      ["father", "Vinod", false],
       ["friend", "Meera", true],
     ]);
     assert.equal(members[0]!.relation, "husband");

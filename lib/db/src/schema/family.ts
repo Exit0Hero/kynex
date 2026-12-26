@@ -2,16 +2,16 @@ import { boolean, index, pgTable, text, timestamp, unique, uuid } from "drizzle-
 import { clinics } from "./clinics.ts";
 import { users } from "./users.ts";
 
-/** The four fixed places every patient has in Kin (decided 17 Dec 2026, D-104). Checked by the API. */
-export const FAMILY_SLOTS = ["spouse", "son", "daughter", "friend"] as const;
+/** The six fixed places every patient has in Kin (four since 17 Dec 2026, D-104; mother and father added 26 Dec). Checked by the API. */
+export const FAMILY_SLOTS = ["spouse", "son", "daughter", "mother", "father", "friend"] as const;
 export type FamilySlot = (typeof FAMILY_SLOTS)[number];
 
 /** What each place is called: the spouse is a husband for a woman and a wife for a man. */
-export const FAMILY_RELATIONS = ["husband", "wife", "son", "daughter", "friend"] as const;
+export const FAMILY_RELATIONS = ["husband", "wife", "son", "daughter", "mother", "father", "friend"] as const;
 export type FamilyRelation = (typeof FAMILY_RELATIONS)[number];
 
 /**
- * One person in a patient's Kin. Each patient has four (spouse, son, daughter, friend) with fixed
+ * One person in a patient's Kin. Each patient has six (spouse, son, daughter, mother, father, friend) with fixed
  * Indian first names. The family member signs in with their own mobile number (role "family") and sees
  * only what the patient allows: progress, session reports, and sending cheers.
  */
@@ -27,7 +27,7 @@ export const familyLinks = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     slot: text("slot").$type<FamilySlot>().notNull(),
     relation: text("relation").$type<FamilyRelation>().notNull(),
-    /** Fixed first name for the place (Rajesh, Sunita, Arjun, Ananya, Meera). */
+    /** Fixed first name for the place (Rajesh or Sunita, Arjun, Ananya, Kamla, Vinod, Meera). */
     name: text("name").notNull(),
     /** E.164, set when the patient gives access. The family member signs in with it. */
     mobile: text("mobile"),
@@ -35,6 +35,11 @@ export const familyLinks = pgTable(
     memberUserId: uuid("member_user_id").references(() => users.id, { onDelete: "set null" }),
     /** Whether this person follows the recovery at all. Off means they see nothing. */
     access: boolean("access").notNull().default(false),
+    /**
+     * Who last decided this person's access: "patient" (their own yes or no), or "testing" (switched on by itself in
+     * the test app). Access marked "testing" counts only while open testing is on: see hasAccess in the API.
+     */
+    decidedBy: text("decided_by").$type<"patient" | "testing">(),
     /** They asked to see progress and the patient has not answered. */
     requested: boolean("requested").notNull().default(false),
     requestedAt: timestamp("requested_at", { withTimezone: true }),

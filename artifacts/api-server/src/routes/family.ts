@@ -4,15 +4,21 @@ import {
   GetMyFamilyResponse,
   SendCheerBody,
   SendCheerParams,
+  SendSampleCheerBody,
+  SendSampleCheerParams,
   ThankFamilyCheerParams,
   UpdateFamilyMemberBody,
   UpdateFamilyMemberParams,
+  ViewAsFamilyMemberParams,
+  ViewAsFamilyMemberResponse,
 } from "@kynex/api-zod";
 import { getDb, schema } from "@kynex/db";
 import { and, eq, ne } from "drizzle-orm";
 import { Router } from "express";
+import { openTesting } from "../auth/open-testing.ts";
+import { isTestAccount } from "../auth/reset-journey.ts";
 import { requireRole } from "../auth/sessions.ts";
-import { familyOverview, followingFor } from "../family/links.ts";
+import { current, familyOverview, followRow, followingFor } from "../family/links.ts";
 
 const { familyCheers, familyLinks, users } = schema;
 
@@ -34,6 +40,13 @@ familyRouter.get("/me/family", requireRole("patient"), async (req, res) => {
   res.json(GetMyFamilyResponse.parse(await familyOverview(req.user!)));
 });
 
+/** One person in this patient's own Kin, as they count right now. */
+async function myMember(patientId: string, memberId: string) {
+  const { db } = await getDb();
+  const [link] = await db.select().from(familyLinks).where(and(eq(familyLinks.id, memberId), eq(familyLinks.patientId, patientId)));
+  return link ? current(link) : undefined;
+}
+
 /** Give or stop access, change what they can see, set their number, or answer their request. */
 familyRouter.put("/me/family/:memberId", requireRole("patient"), async (req, res) => {
   const params = UpdateFamilyMemberParams.safeParse(req.params);
@@ -42,7 +55,7 @@ familyRouter.put("/me/family/:memberId", requireRole("patient"), async (req, res
   if (!body.success) return void res.status(400).json({ error: "Check what you entered and try again." });
   const me = req.user!;
   const { db } = await getDb();
-  const [link] = await db.select().from(familyLinks).where(and(eq(familyLinks.id, params.data.memberId), eq(familyLinks.patientId, me.id)));
+  const link = await myMember(me.id, params.data.memberId);
   if (!link) return void res.status(404).json(NOT_FOUND);
 
   const change: Partial<typeof familyLinks.$inferInsert> = { updatedAt: new Date() };
@@ -65,16 +78,24 @@ familyRouter.put("/me/family/:memberId", requireRole("patient"), async (req, res
   const mobileAfter = change.mobile ?? link.mobile;
 
   if (body.data.access === true) {
-    if (!mobileAfter) return void res.status(400).json({ error: `Add ${link.name}'s mobile number first, so ${link.name} can open Kynex.` });
+    // In open testing a person can be shown without a number of their own (the patient opens their page from Kin).
+    if (!mobileAfter && !openTesting()) return void res.status(400).json({ error: `Add ${link.name}'s mobile number first, so ${link.name} can open Kynex.` });
     change.access = true;
     change.requested = false;
+    change.decidedBy = "patient";
     if (!link.allowedAt) {
       change.allowedAt = new Date();
       // First time: only progress is on. The patient adds the rest.
       change.permProgress = body.data.progress ?? true;
+      // Anything the test app had switched on by itself does not carry over into a real yes.
+      if (!openTesting()) {
+        change.permReports = false;
+        change.permMessages = false;
+      }
     }
   } else if (body.data.access === false) {
     change.access = false;
+    change.decidedBy = "patient";
   }
   if (body.data.progress !== undefined) change.permProgress = body.data.progress;
   if (body.data.reports !== undefined) change.permReports = body.data.reports;
@@ -98,6 +119,30 @@ familyRouter.post("/me/family/cheers/:cheerId/thank", requireRole("patient"), as
   res.json(GetMyFamilyResponse.parse(await familyOverview(req.user!)));
 });
 
+/** What this person sees: the patient's own recovery, cut down to what they have allowed this person. */
+familyRouter.get("/me/family/:memberId/view", requireRole("patient"), async (req, res) => {
+  const params = ViewAsFamilyMemberParams.safeParse(req.params);
+  const link = params.success ? await myMember(req.user!.id, params.data.memberId) : undefined;
+  if (!link) return void res.status(404).json(NOT_FOUND);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(ViewAsFamilyMemberResponse.parse(await followRow(link, req.user!.displayName)));
+});
+
+/** Test accounts only: a cheer as this person would send it, so one phone can show both sides. Same rules as a real one. */
+familyRouter.post("/me/family/:memberId/sample-cheer", requireRole("patient"), async (req, res) => {
+  const params = SendSampleCheerParams.safeParse(req.params);
+  const body = SendSampleCheerBody.safeParse(req.body);
+  if (!isTestAccount(req.user!.mobile)) return void res.status(403).json({ error: "Only test accounts can do this." });
+  if (!params.success) return void res.status(404).json(NOT_FOUND);
+  if (!body.success) return void res.status(400).json({ error: "Choose one of the messages." });
+  const link = await myMember(req.user!.id, params.data.memberId);
+  if (!link) return void res.status(404).json(NOT_FOUND);
+  if (!link.access || !link.permMessages) return void res.status(403).json({ error: `Messages are off for ${link.name}.` });
+  const { db } = await getDb();
+  await db.insert(familyCheers).values({ clinicId: link.clinicId, linkId: link.id, patientId: link.patientId, text: body.data.text });
+  res.json(GetMyFamilyResponse.parse(await familyOverview(req.user!)));
+});
+
 /* ------------------------------------------------------------------ the family member's side */
 
 familyRouter.get("/family/following", requireRole("family"), async (req, res) => {
@@ -110,7 +155,7 @@ async function ownLink(user: { id: string; mobile: string | null }, linkId: stri
   const { db } = await getDb();
   const [link] = await db.select().from(familyLinks).where(eq(familyLinks.id, linkId));
   if (!link) return undefined;
-  return link.memberUserId === user.id || (!!user.mobile && link.mobile === user.mobile) ? link : undefined;
+  return link.memberUserId === user.id || (!!user.mobile && link.mobile === user.mobile) ? current(link) : undefined;
 }
 
 familyRouter.post("/family/following/:linkId/ask", requireRole("family"), async (req, res) => {

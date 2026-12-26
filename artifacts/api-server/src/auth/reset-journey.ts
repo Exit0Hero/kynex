@@ -1,5 +1,6 @@
 import { getDb, schema } from "@kynex/db";
 import { eq } from "drizzle-orm";
+import { resetFamily } from "../family/links.ts";
 import { openTesting } from "./open-testing.ts";
 import { TEST_ACCOUNTS } from "./test-accounts.ts";
 
@@ -29,7 +30,7 @@ export function isTestAccount(mobile: string | null | undefined): boolean {
 /**
  * Clears a patient's journey so it can be tried again from the first step: consents, profile step,
  * questionnaire answers and safety stops, scan reports, plan, sessions and results, symptom reports, notes, visits,
- * waiting list, activity and their own details (name, birthday, gender, city). Only the mobile number and the
+ * waiting list, activity, family access and cheers, and their own details (name, birthday, gender, city). Only the mobile number and the
  * assigned doctor stay.
  */
 export async function resetPatientJourney(patientId: string): Promise<void> {
@@ -44,4 +45,5 @@ export async function resetPatientJourney(patientId: string): Promise<void> {
     .update(users)
     .set({ displayName: "Patient", dateOfBirth: null, gender: null, city: null, profileSavedAt: null, questionnaireDoneAt: null, planPromptDismissedAt: null, freshSince: new Date(), updatedAt: new Date() })
     .where(eq(users.id, patientId));
+  await resetFamily(patientId);
 }

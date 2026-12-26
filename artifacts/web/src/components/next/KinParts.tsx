@@ -2,18 +2,20 @@ import type { ReactNode } from "react";
 
 /** Small pieces shared by the patient's Kin pages and the family member's pages. */
 
-export type Relation = "husband" | "wife" | "son" | "daughter" | "friend";
+export type Relation = "husband" | "wife" | "son" | "daughter" | "mother" | "father" | "friend";
 
 const RELATION: Record<Relation, { en: string; hi: string }> = {
   husband: { en: "Husband", hi: "पति" },
   wife: { en: "Wife", hi: "पत्नी" },
   son: { en: "Son", hi: "बेटा" },
   daughter: { en: "Daughter", hi: "बेटी" },
+  mother: { en: "Mother", hi: "माँ" },
+  father: { en: "Father", hi: "पिता" },
   friend: { en: "Friend", hi: "दोस्त" },
 };
 
 /** The fixed first names, written in Hindi too. */
-const NAME_HI: Record<string, string> = { Rajesh: "राजेश", Sunita: "सुनीता", Arjun: "अर्जुन", Ananya: "अनन्या", Meera: "मीरा" };
+const NAME_HI: Record<string, string> = { Rajesh: "राजेश", Sunita: "सुनीता", Arjun: "अर्जुन", Ananya: "अनन्या", Kamla: "कमला", Vinod: "विनोद", Meera: "मीरा" };
 
 export const relationLabel = (r: Relation, en: boolean) => RELATION[r][en ? "en" : "hi"];
 export const nameLabel = (name: string, en: boolean) => (en ? name : (NAME_HI[name] ?? name));
