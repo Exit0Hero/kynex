@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { chooseJourney, fetchCentres, searchCentres, type Centre, type CentreSearch, type FoundNear, type NearCentre, type PlaceShown, type RegionId } from "../../lib/centres/api.ts";
+import { chooseJourney, fetchCentres, JOURNEY_KEY, searchCentres, type Centre, type CentreSearch, type FoundNear, type NearCentre, type PlaceShown, type RegionId } from "../../lib/centres/api.ts";
 import { alsoAround, askVisit, goodNews, kmOf, L, listTitle, nameOf, noneIn, problemOf, readReply, seeAll, shortPlace, spokenList, spokenNone, spokenRight, visitTitle, type Lang } from "../../lib/centres/words.ts";
 import { signupVoice, tellVoice, type SignupHeard } from "../../lib/signup/voice.ts";
 import { useTapPause } from "../../lib/use-tap-pause.ts";
@@ -10,6 +10,7 @@ import { KynexAI } from "../next/KynexAI.tsx";
 import { NIco } from "../next/NIco.tsx";
 import { KynexLine } from "../signup/parts.tsx";
 import { Message, Page12, Row12 } from "../signup12/parts.tsx";
+import { CentreVisit } from "./CentreVisit.tsx";
 
 type Page =
   | { is: "where" }
@@ -39,8 +40,9 @@ const CITIES: { id: RegionId; en: string; hi: string }[] = [
  * By touch or by talking, the same step: a city, an area or a PIN code. "Check another location" looks at one more
  * place and never asks why; where they live stays what they said first. Nothing here is guessed: a name matched only
  * by its sound is read back, a name in several places is asked about, and "closest" is said only when it is known.
+ * "I'd like to visit" opens that centre's booking calendar; the step ends once the visit is booked.
  */
-export function LocationStep({ lang, way, head, foot, onDone }: { lang: Lang; way: "talk" | "tap"; head: (onBack?: () => void) => ReactNode; foot: (main?: ReactNode) => ReactNode; onDone: (chosen: Centre | null) => Promise<void> }) {
+export function LocationStep({ lang, way, head, foot, signup = false, onDone }: { signup?: boolean; lang: Lang; way: "talk" | "tap"; head: (onBack?: () => void) => ReactNode; foot: (main?: ReactNode) => ReactNode; onDone: (chosen: Centre | null) => Promise<void> }) {
   const en = lang === "en";
   const ai = useAssistant();
   const [page, setPage] = useState<Page>({ is: "where" });
@@ -61,6 +63,9 @@ export function LocationStep({ lang, way, head, foot, onDone }: { lang: Lang; wa
   const asked = useRef<"other" | "visit">("other");
   const all = useQuery({ queryKey: ["centres"], queryFn: fetchCentres, enabled: page.is === "all", staleTime: Infinity });
   const list = seen[shown];
+  const qc = useQueryClient();
+  /** The centre they would like to visit: its calendar is on the screen. */
+  const [booking, setBooking] = useState<Centre | null>(null);
   useTapPause(`place:${page.is}:${shown}`);
 
   const go = (to: Page) => {
@@ -145,8 +150,11 @@ export function LocationStep({ lang, way, head, foot, onDone }: { lang: Lang; wa
     setBusy(true);
     setMessage(undefined);
     try {
-      await chooseJourney(c ? { way: "centre", centreId: c.id } : { way: "app" }, home);
-      await onDone(c);
+      qc.setQueryData(JOURNEY_KEY, await chooseJourney(c ? { way: "centre", centreId: c.id } : { way: "app" }, home));
+      setOpen(null);
+      window.scrollTo({ top: 0 });
+      if (c) setBooking(c);
+      else await onDone(null);
       return true;
     } catch (e) {
       setMessage((e as Error).message);
@@ -226,6 +234,7 @@ export function LocationStep({ lang, way, head, foot, onDone }: { lang: Lang; wa
   heardRef.current = heard;
   const question = page.is === "list" && asked.current === "visit" ? askVisit(open, lang) : ask(page, list);
   useEffect(() => {
+    if (booking) return; // The calendar listens for itself.
     signupVoice.current = {
       said: (t, exact) => heardRef.current(t, exact),
       now: () => ({ moment: "Where you live", question, answered: [], still_to_ask: [], safety: false, kind: way }),
@@ -244,12 +253,15 @@ export function LocationStep({ lang, way, head, foot, onDone }: { lang: Lang; wa
   const told = useRef<string | null>(null);
   const key = `${page.is}:${shown}:${list?.place.label ?? ""}`;
   useEffect(() => {
+    if (booking) return void (told.current = null);
     if (!voiceOn || told.current === key) return;
     told.current = key;
     const own = byVoice.current;
     byVoice.current = false;
     if (!own && way === "talk") tellVoice(ai, `[screen] The page about where the patient lives is on the screen. Ask this, once, then wait: "${ask(page, list)}"`);
-  }, [key, voiceOn, way]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, voiceOn, way, booking]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (booking) return <CentreVisit centre={booking} lang={lang} signup={signup} onBack={() => setBooking(null)} onDone={() => onDone(booking)} />;
 
   // ---- The pages --------------------------------------------------------------------------------------------------
   const submit = (other: boolean) => (e: FormEvent) => {

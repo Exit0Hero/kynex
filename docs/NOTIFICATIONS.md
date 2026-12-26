@@ -81,8 +81,8 @@ There is no screen yet for staff to write an offer (staff screens wait, D-106).
 
 - **A visit at a centre** is a row in `appointments` like any other, so it gets the same two reminders: 6 pm the evening
   before, and 2 hours before. A moved visit is announced at its new time, a cancelled one not at all.
-- **The booking calendar has no screen yet.** When it lands, set `BOOK_A_VISIT` in `notify/offers.ts` to its page: the
-  offer's "Choose a time" and the reminders of centre visits open it. Until then both open `/visits`.
+- **The booking calendar is at `/visit`** (`BOOK_A_VISIT` in `notify/offers.ts`): the offer's "Choose a time" opens the
+  calendar, and the reminders of centre visits open the booked visit, on the same page.
 - **"Visit a centre near you"** shows only to someone who chose a centre and has no visit booked, never to someone who
   does everything at home.
 - **A product the physio suggested** is announced from `product_suggestions`, only with Offers on, and opens the report it

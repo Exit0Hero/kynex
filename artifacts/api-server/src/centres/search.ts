@@ -1,5 +1,6 @@
 import { directory, type Row } from "../places/pincodes.ts";
-import { kmBetween, positionsReady, roughKm } from "./distance.ts";
+import { centreAt, DISTANCE_CREDIT, kmBetween, placeAt, roughKm, TOO_ALIKE_KM } from "./distance.ts";
+import type { Position } from "./positions.ts";
 import { CENTRES, CENTRES_HOURS, CENTRES_PHONE, REGIONS, type Centre, type RegionId } from "./list.ts";
 import { readPlace, regionOfDistrict, rowsAt, type Option } from "./place.ts";
 
@@ -20,32 +21,29 @@ export type CentreSearch =
   /** Not enough to go on. `options`: the same name in several places, to choose from. */
   | { found: "ask"; why: "unknown-pin" | "unknown-place" | "several-places"; options: Option[] };
 
-/** From this far a centre still counts as near, once distances are known. */
-const NEAR_KM = 40;
 const order = { km: 0, pin: 0, district: 1, city: 2 } as const;
 
 const districtsOf = (rows: Row[], pin: string) => new Set(rowsAt(rows, pin).map((r) => `${r.districtKey}|${r.state.toLowerCase()}`));
 
-/** The centres' city area for a PIN code: by district, or by distance once positions are known. */
+/** The centres' city area for a PIN code, by its district. Undefined when there is no such PIN code. */
 function regionOfPin(rows: Row[], pin: string): RegionId | null | undefined {
   const here = rowsAt(rows, pin);
   if (!here.length) return undefined;
-  const byDistrict = here.map((r) => regionOfDistrict(r.districtKey, r.state.toLowerCase())).find((r) => r !== null);
-  if (byDistrict) return byDistrict;
-  const nearest = CENTRES.map((c) => ({ c, km: kmBetween(pin, c.pin) ?? Infinity })).sort((a, b) => a.km - b.km)[0]!;
-  return nearest.km <= NEAR_KM ? nearest.c.region : null;
+  return here.map((r) => regionOfDistrict(r.districtKey, r.state.toLowerCase())).find((r) => r !== null) ?? null;
 }
 
-function nearness(rows: Row[], pin: string | undefined, c: Centre): Near {
+function nearness(rows: Row[], pin: string | undefined, km: number | null, c: Centre): Near {
+  if (km !== null) return { by: "km", km: roughKm(km) };
   if (pin) {
-    const km = kmBetween(pin, c.pin);
-    if (km !== null) return { by: "km", km: roughKm(km) };
     if (pin === c.pin) return { by: "pin" };
     const mine = districtsOf(rows, pin);
     if ([...districtsOf(rows, c.pin)].some((d) => mine.has(d))) return { by: "district" };
   }
   return { by: "city" };
 }
+
+/** A centre's own area named by the patient ("Powai") is where that centre is. */
+const at = (told: { pin?: string; area?: string; centre?: string }): Position | undefined => (told.centre ? centreAt(told.centre) : placeAt(told));
 
 /**
  * The centres near a place, nearest first: a PIN code, an area, a city, or a sentence with one of them in it.
@@ -61,14 +59,18 @@ export async function findCentres(place: string): Promise<CentreSearch | null> {
   const region = told.region;
   if (!region) return { found: "none", place: shown };
 
+  const from = at(told);
   const scored = CENTRES.filter((c) => c.region === region).map((c) => {
-    const near = nearness(rows, told.pin, c);
-    return { c, near, rank: order[near.by] * 1000 + ((told.pin ? kmBetween(told.pin, c.pin) : null) ?? 0) };
+    const km = kmBetween(from, centreAt(c.id));
+    const near = nearness(rows, told.pin, km, c);
+    return { c, near, km, rank: order[near.by] * 1000 + (km ?? 0) };
   });
   scored.sort((a, b) => a.rank - b.rank || a.c.name.localeCompare(b.c.name));
-  // The single closest one, only when it is really known: by distance, or alone in the same PIN code.
+  // The single closest one, only when it is really known: alone in the same PIN code or area, or nearest by a clear
+  // distance with every centre of the city measured.
   const [first, second] = scored;
-  const known = !!first && (first.near.by === "km" || first.near.by === "pin") && first.rank !== second?.rank;
+  const own = !!first && (first.near.by === "pin" || first.c.id === told.centre) && second?.near.by !== "pin";
+  const known = !!first && (own || (first.km !== null && scored.every((x) => x.km !== null) && (!second || second.km! - first.km >= TOO_ALIKE_KM)));
   return {
     found: "near",
     place: shown,
@@ -84,8 +86,8 @@ export const centreById = (id: string | null | undefined) => CENTRES.find((c) =>
 export const allCentres = () => ({
   phone: CENTRES_PHONE,
   hours: CENTRES_HOURS,
-  /** Shown wherever kilometres are: the positions come from GeoNames (CC BY 4.0). Null while there are none. */
-  credit: positionsReady() ? "Distances use place data from GeoNames (geonames.org), CC BY 4.0." : null,
+  /** Shown wherever kilometres are: the positions come from GeoNames (CC BY 4.0). */
+  credit: DISTANCE_CREDIT,
   regions: (Object.keys(REGIONS) as RegionId[]).map((id) => ({
     id,
     name: REGIONS[id].name,

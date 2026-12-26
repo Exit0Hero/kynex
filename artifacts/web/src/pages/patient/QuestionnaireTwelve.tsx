@@ -14,8 +14,6 @@ import { Mark, OneRow, RoundList } from "../../components/detailed/parts.tsx";
 import { Bar12, ChooseAll, ChooseOne, Message, numberOf, Page12, Row12, SwitchWay } from "../../components/signup12/parts.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { putMicOff } from "../../lib/assistant/mic-ask.ts";
-import type { Centre } from "../../lib/centres/api.ts";
-import { savedLine } from "../../lib/centres/words.ts";
 import { useLang } from "../../lib/lang.ts";
 import { questionText } from "../../lib/questions-hi.ts";
 import { moveOnFrom, safetyButton } from "../../lib/signup-flow.ts";
@@ -106,8 +104,6 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   const [turn, setTurn] = useState<{ said: string; ack: string } | null>(null);
   /** Shown once after changing from one way to the other. */
   const [kept, setKept] = useState<Way | null>(null);
-  /** The centre just chosen on "Where do you live?", shown once on the page that follows. */
-  const [centre, setCentre] = useState<Centre | null>(null);
   /** "We will use the screen" has been read and passed. */
   const [micSeen, setMicSeen] = useState(false);
   const fromVoice = useRef(false);
@@ -603,14 +599,14 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   if (at === "place") {
     return (
       <LocationStep
+        signup
         lang={lang}
         way={way}
         head={(onBack) => head(before(onBack ?? (() => setWay(null))))}
         foot={foot}
-        onDone={async (chosen) => {
+        onDone={async () => {
           const s = await fetch12();
           put(s);
-          setCentre(chosen);
           void qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
           top();
           setAt((c) => moveOnFrom(c, "place", s.placeDone ? firstOpen(s) : "place"));
@@ -623,12 +619,6 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   if (at === "gender") {
     return (
       <Page12 round top={head(before(() => (review ? (setReview(false), go("summary")) : me.origin === "centre" ? setWay(null) : go("place"))))} foot={foot()}>
-        {centre && (
-          <p className="nx-s12-kept">
-            <NIco name="check" />
-            {savedLine(centre, lang)}
-          </p>
-        )}
         <KynexLine topic={en ? "About you" : "आपके बारे में"} text={questionText(GENDER_Q, lang)} sub={T.one[lang]} />
         <div className="mt-4">
           <RoundList label={questionText(GENDER_Q, lang)}>

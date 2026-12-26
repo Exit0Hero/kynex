@@ -16,7 +16,7 @@ import { DETAILED_KEY, fetchDetailed, isOwn, saidDetailed, saveDetailed, type De
 import { backFrom, doneCount, firstOpenIn, forward, opensAt, partNow, type Where } from "../../lib/detailed/flow.ts";
 import { aloudD, askD, choicesOf, hintD, howD, keptAs, keptLine, labelsD, optD, partDone, partOf, questionsIn, startPart, T } from "../../lib/detailed/words.ts";
 import { ok } from "../../lib/api.ts";
-import { fetchJourney, JOURNEY_KEY } from "../../lib/centres/api.ts";
+import { CENTRE_VISIT, fetchJourney, JOURNEY_KEY } from "../../lib/centres/api.ts";
 import { addDays, dateText, timeText, todayDay } from "../../lib/format.ts";
 import { WRITE_OWN } from "../../lib/goals.ts";
 import { useLang } from "../../lib/lang.ts";
@@ -748,7 +748,7 @@ function End({ me, state, lang, top, onGo }: { me: Me; state: Detailed; lang: La
         ...(visit ? [{ t: en ? "Your visit is booked" : "आपकी विज़िट बुक है", s: `${dateText(visit.startsAt, lang)}, ${timeText(visit.startsAt, lang, true)}${atCentre ? ` · ${en ? atCentre.centre.name : atCentre.centre.nameHi}` : ""}`, on: true }] : []),
         { t: visit ? (en ? "At your visit" : "विज़िट पर") : en ? "Your visit to the centre" : "सेंटर पर आपकी विज़िट", s: en ? "Your physio checks how you move, your strength and your reflexes" : "आपके फ़िज़ियो देखेंगे कि आप कैसे चलते-फिरते हैं, आपकी ताकत और reflexes" },
       ];
-  const main = !app ? { to: "/visits", text: visit ? (en ? "See my visit" : "मेरी विज़िट देखें") : en ? "Book my visit" : "मेरी विज़िट बुक करें" } : tested ? null : { to: "/movement-tests", text: en ? "Do the movement test" : "Movement test कीजिए" };
+  const main = !app ? { to: atCentre || !booked ? CENTRE_VISIT : "/visits", text: visit ? (en ? "See my visit" : "मेरी विज़िट देखें") : en ? "Book my visit" : "मेरी विज़िट बुक करें" } : tested ? null : { to: "/movement-tests", text: en ? "Do the movement test" : "Movement test कीजिए" };
   return (
     <Page12
       round

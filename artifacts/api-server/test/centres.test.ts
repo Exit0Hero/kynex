@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { after, afterEach, before, describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 
 delete process.env.DATABASE_URL;
 delete process.env.PINCODES_FILE; // the real bundled directory
@@ -13,7 +13,9 @@ const { createApp } = await import("../src/app.ts");
 const { prepareDatabase } = await import("../src/setup.ts");
 const { CENTRES, REGIONS } = await import("../src/centres/list.ts");
 const { allCentres, findCentres } = await import("../src/centres/search.ts");
-const { kmBetween, noPositions, roughKm, usePositions } = await import("../src/centres/distance.ts");
+const { centreAt, kmBetween, placeAt, roughKm } = await import("../src/centres/distance.ts");
+const { AREA_AT, CENTRE_AT, PIN_AT } = await import("../src/centres/positions.ts");
+const { AREAS } = await import("../src/centres/list.ts");
 const { directory } = await import("../src/places/pincodes.ts");
 const { clock } = await import("../src/care/time.ts");
 const { getDb, schema } = await import("@kynex/db");
@@ -45,17 +47,22 @@ describe("the centre list", () => {
   });
 });
 
-describe("centres near a patient, without distances", () => {
-  test("same PIN code first and called closest, then the same district, then the city area", async () => {
+describe("centres near a patient", () => {
+  test("same PIN code first and called closest", async () => {
     const r = near(await findCentres("400076"));
     assert.deepEqual([r.centres.length, r.centres[0]!.name, r.centres[0]!.closest, r.place.label, r.place.cityOnly], [8, "Powai", true, "Powai, 400076", false]);
-    assert.deepEqual(r.centres.map((c) => c.near.by), ["pin", "district", "district", "district", "district", "city", "city", "city"]);
     for (const p of ["400 076", "4 0 0 0 7 6", "my pin code is 400076", "मेरा PIN code ४०००७६ है"]) assert.equal(names(await findCentres(p))[0], "Powai", p);
   });
-  test("nothing is called closest, and no kilometres are given, when Kynex only knows the district", async () => {
-    const r = near(await findCentres("400101")); // Kandivali East: no centre in that PIN code
+  test("a place with no known position: the order of before, no kilometres, and nothing called closest", async () => {
+    const r = near(await findCentres("400072")); // Sakinaka: its post offices are not in GeoNames
     assert.ok(r.centres.every((c) => !c.closest && c.near.by !== "km"));
-    assert.equal(r.centres[0]!.near.by, "district");
+    assert.deepEqual(r.centres.map((c) => c.near.by), ["district", "district", "district", "district", "district", "city", "city", "city"]);
+    // A centre's own PIN code is still the closest, without kilometres: this one is wide, from Laxmi Nagar to Anand Vihar.
+    const k = near(await findCentres("110092"));
+    assert.deepEqual([k.centres[0]!.name, k.centres[0]!.closest, k.centres[0]!.near], ["Karkardooma", true, { by: "pin" }]);
+    assert.ok(k.centres.every((c) => c.near.by !== "km"));
+    // A whole city, even one with a centre of the same name, says nothing about how far away they live.
+    for (const p of ["Mumbai", "Noida", "Gurgaon", "Thane", "HSR Layout"]) assert.ok(near(await findCentres(p)).centres.every((c) => c.near.by !== "km"), p);
   });
   test("a city by name, in English or Hindi, old names too: Kynex then asks for the area", async () => {
     for (const p of ["Mumbai", "bombay", "मुंबई", " Navi  Mumbai ", "I live in Mumbai", "मैं मुंबई में रहता हूँ"]) {
@@ -121,28 +128,80 @@ describe("centres near a patient, without distances", () => {
   });
 });
 
-describe("centres near a patient, once distances are plugged in", () => {
-  afterEach(() => noPositions());
-  // Made-up positions along one line: 0.09 degrees of latitude is about 10 km.
-  const at: Record<string, number> = { "400101": 0, "400092": 0.02, "400053": 0.09, "400050": 0.14, "440001": 5, "402201": 0.3 };
-  const plug = () => usePositions((pin) => (at[pin] === undefined ? undefined : { lat: 19 + at[pin]!, lng: 73 }));
-
-  test("ordered by distance, in whole kilometres, never under 2, with the credit line", async () => {
-    assert.equal(allCentres().credit, null);
-    plug();
-    const r = near(await findCentres("400101"));
-    assert.deepEqual(r.centres.slice(0, 3).map((c) => [c.name, c.near]), [
-      ["Borivali", { by: "km", km: 2 }],
-      ["Andheri", { by: "km", km: 10 }],
-      ["Bandra", { by: "km", km: 16 }],
-    ]);
-    assert.equal(r.centres[0]!.closest, true);
-    assert.equal(roughKm(0.2), 2);
-    assert.equal(kmBetween("400101", "123456"), null);
-    assert.match(allCentres().credit!, /GeoNames.*CC BY 4\.0/);
+describe("kilometres", () => {
+  // Read separately from GeoNames, by hand, and compared with what the app uses.
+  const KNOWN: [string, number, number][] = [
+    ["chembur", 19.0348, 72.8929],
+    ["whitefield", 12.9716, 77.7473],
+    ["andheri west", 19.1309, 72.8526],
+    ["bandra west", 19.0667, 72.8333],
+  ];
+  test("known places are where they should be", () => {
+    for (const [name, lat, lng] of KNOWN) assert.ok(kmBetween(placeAt({ area: name }), { lat, lng })! < 1.5, name);
+    for (const [id, lat, lng] of [["powai", 19.1164, 72.9047], ["bandra", 19.0667, 72.8333], ["navi-mumbai", 19.0787, 73.0006], ["dwarka", 28.5915, 77.0531]] as const) assert.ok(kmBetween(centreAt(id), { lat, lng })! < 0.5, id);
+    assert.ok(kmBetween(placeAt({ pin: "400071" }), placeAt({ area: "chembur" }))! < 0.5);
   });
-  test("a far town stays app-only", async () => {
-    plug();
+  test("every centre has a position, inside its own city", () => {
+    const middle = { mumbai: { lat: 19.08, lng: 72.9 }, delhi: { lat: 28.58, lng: 77.2 }, bengaluru: { lat: 12.97, lng: 77.6 }, pune: { lat: 18.52, lng: 73.85 }, hyderabad: { lat: 17.42, lng: 78.45 } };
+    assert.deepEqual(Object.keys(CENTRE_AT).sort(), CENTRES.map((c) => c.id).sort());
+    for (const c of CENTRES) assert.ok(kmBetween(centreAt(c.id), middle[c.region])! < 25, c.name);
+  });
+  test("no PIN code or area is in another state or a far corner: each sits near its own district's others", async () => {
+    const rows = (await directory())!;
+    const districts = new Map<string, { lat: number; lng: number }[]>();
+    const of = new Map<string, string>();
+    for (const r of rows) {
+      const p = PIN_AT.get(r.pin);
+      if (!p || of.has(r.pin) || !Object.values(REGIONS).some((x) => x.districts.includes(r.districtKey) && x.state.includes(r.state.toLowerCase()))) continue;
+      of.set(r.pin, r.districtKey);
+      districts.set(r.districtKey, [...(districts.get(r.districtKey) ?? []), p]);
+    }
+    assert.equal(of.size, PIN_AT.size);
+    const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
+    for (const [pin, d] of of) {
+      const all = districts.get(d)!;
+      assert.ok(kmBetween(PIN_AT.get(pin), { lat: mid(all.map((p) => p.lat)), lng: mid(all.map((p) => p.lng)) })! < (["pune", "raigad", "thane", "palghar", "ranga reddy", "bengaluru rural"].includes(d) ? 150 : 45), `${pin} ${d}`);
+    }
+    const known = new Map(Object.entries(AREAS).flatMap(([id, l]) => l.split(", ").map((n) => [n, id] as const)));
+    for (const [n, p] of AREA_AT) {
+      const region = known.get(n);
+      assert.ok(region, `${n} is an area we know`);
+      assert.ok(Math.min(...CENTRES.filter((c) => c.region === region).map((c) => kmBetween(p, centreAt(c.id))!)) < 45, n);
+    }
+  });
+  test("ordered by distance, in whole kilometres, never under 2, with the credit", async () => {
+    for (const p of ["400071", "Chembur", "मैं 400071 में रहता हूँ"]) {
+      const r = near(await findCentres(p));
+      assert.deepEqual(r.centres.slice(0, 4).map((c) => [c.name, c.near]), [
+        ["Ghatkopar", { by: "km", km: 6 }],
+        ["Bandra", { by: "km", km: 7 }],
+        ["Powai", { by: "km", km: 9 }],
+        ["Vashi", { by: "km", km: 12 }],
+      ], p);
+      assert.deepEqual(r.centres.map((c) => c.closest), [true, false, false, false, false, false, false, false]);
+    }
+    for (const p of ["Powai", "400076", "Bandra", "400050"]) assert.deepEqual(near(await findCentres(p)).centres[0]!.near, { by: "km", km: 2 }, p);
+    const w = near(await findCentres("Whitefield"));
+    assert.deepEqual([w.centres[0]!.name, w.centres[0]!.near], ["Indiranagar", { by: "km", km: 10 }]);
+    assert.equal(near(await findCentres("400101")).centres[0]!.name, "Borivali");
+    assert.equal(roughKm(0.2), 2);
+    assert.match(allCentres().credit, /GeoNames.*CC BY 4\.0/);
+  });
+  test("the same name in another state is not taken for ours", async () => {
+    const rows = (await directory())!;
+    // Bandra, Andheri and Chembur outside Maharashtra have no position here, so they can never be given a distance.
+    const other = rows.filter((r) => ["andheri", "bandra", "vashi", "dwarka", "powai", "indiranagar", "jayanagar"].includes(r.key) && !Object.values(REGIONS).some((x) => x.districts.includes(r.districtKey) && x.state.includes(r.state.toLowerCase())));
+    assert.ok(other.length > 0);
+    for (const r of other) {
+      assert.equal(placeAt({ pin: r.pin }), undefined, `${r.main}, ${r.state}`);
+      assert.equal((await findCentres(r.pin))?.found, "none", `${r.main}, ${r.state}`);
+    }
+    // Same state, far away: this Kandivali is the one in Mumbai, not the one GeoNames has 150 km south.
+    assert.ok(kmBetween(placeAt({ area: "kandivali" }), centreAt("borivali"))! < 6);
+  });
+  test("an unknown place has no distance", async () => {
+    assert.equal(kmBetween(placeAt({ pin: "123456", area: "nowhere" }), centreAt("powai")), null);
+    assert.equal(kmBetween(placeAt({ pin: "400071" }), centreAt("nowhere")), null);
     assert.equal((await findCentres("440001"))?.found, "none");
   });
 });
@@ -201,9 +260,9 @@ describe("the centre pages on the server", () => {
     for (const p of [undefined, "", "x", 5, "a".repeat(301)]) assert.equal((await search(p)).status, 400, String(p).slice(0, 9));
   });
   test("every centre, for someone who only wants to look", async () => {
-    const all = (await json(send("GET", "/centres"))) as { regions: { centres: unknown[] }[]; credit: null };
+    const all = (await json(send("GET", "/centres"))) as { regions: { centres: unknown[] }[]; credit: string };
     assert.deepEqual(all.regions.map((r) => r.centres.length), [8, 6, 3, 3, 1]);
-    assert.equal(all.credit, null);
+    assert.match(all.credit, /GeoNames/);
   });
 
   test("the journey: not known, worked out from an older profile, then chosen", async () => {

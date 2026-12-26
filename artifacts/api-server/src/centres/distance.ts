@@ -1,34 +1,25 @@
+import { AREA_AT, CENTRE_AT, PIN_AT, type Position } from "./positions.ts";
+
 /**
- * THE PLACE TO PLUG DISTANCES IN. Today Kynex has no map positions for PIN codes, so there are no distances and the
- * search orders by same PIN code, then district, then city area.
- *
- * DO NOT use GeoNames' postal file (postal IN.zip) for this: checked on 26 Dec 2026, 51 of 85 Mumbai PIN codes, among
- * them Chembur and Powai, share one point, and so do nearly all of Bengaluru's and Thane's. Its kilometres would be
- * wrong. The file proposed is GeoNames' place list (export/dump/IN.zip, CC BY 4.0, credit required), which has a
- * position for each area.
- *
- * When that is approved and bundled, load it on the server and hand a lookup to usePositions(). Nothing else changes: centres are then ordered by
- * distance. A patient's PIN code is looked up in our own file and never sent to anyone.
+ * HOW FAR A CENTRE IS, from our own small table of positions (positions.ts, made from GeoNames, CC BY 4.0). Looked up on
+ * our server: a patient's PIN code is never sent to anyone. A place or a centre that is not in the table has no
+ * distance, and nothing is guessed in its place.
  */
-export type Position = { lat: number; lng: number };
-export type PositionOf = (pin: string) => Position | undefined;
+export const DISTANCE_CREDIT = "Distances use place data from GeoNames (geonames.org), CC BY 4.0.";
 
-const NONE: PositionOf = () => undefined;
-let positionOf: PositionOf = NONE;
-export const usePositions = (lookup: PositionOf) => void (positionOf = lookup);
-export const noPositions = () => void (positionOf = NONE);
-/** Kilometres (and the credit line that goes with them) are shown only when this is true. */
-export const positionsReady = () => positionOf !== NONE;
+/** Where a patient's place is: the area by name when it is a well-known one, else the PIN code. */
+export const placeAt = (place: { area?: string; pin?: string }): Position | undefined => (place.area ? AREA_AT.get(place.area) : undefined) ?? (place.pin ? PIN_AT.get(place.pin) : undefined);
+export const centreAt = (id: string): Position | undefined => CENTRE_AT[id];
 
-/** Straight-line kilometres between two PIN code areas, or null when either is not known. */
-export function kmBetween(a: string, b: string): number | null {
-  const p = positionOf(a);
-  const q = positionOf(b);
+/** Straight-line kilometres, or null when either end is not known. */
+export function kmBetween(p: Position | undefined, q: Position | undefined): number | null {
   if (!p || !q) return null;
   const rad = Math.PI / 180;
   const h = Math.sin(((q.lat - p.lat) * rad) / 2) ** 2 + Math.cos(p.lat * rad) * Math.cos(q.lat * rad) * Math.sin(((q.lng - p.lng) * rad) / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Never more exact than we know: PIN code areas are wide, so whole kilometres, and nothing under 2. */
+/** Never more exact than we know: areas are wide, so whole kilometres, and nothing under 2. */
 export const roughKm = (km: number) => Math.max(2, Math.round(km));
+/** Two centres less than this apart in distance are too alike for Kynex to call one of them the closest. */
+export const TOO_ALIKE_KM = 1;

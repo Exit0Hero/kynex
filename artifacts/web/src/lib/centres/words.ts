@@ -67,8 +67,6 @@ export const listTitle = (r: FoundNear, first: boolean, lang: Lang) =>
         : `${r.region.nameHi} और आसपास के centres`;
 export const alsoAround = (r: FoundNear, lang: Lang) => (lang === "en" ? `Also around ${r.region.name}` : `${r.region.nameHi} के बाक़ी centres`);
 export const kmOf = (c: NearCentre, lang: Lang) => (c.near.by !== "km" ? null : lang === "en" ? `about ${c.near.km} km` : `क़रीब ${c.near.km} km`);
-/** Shown on the page that follows. Nothing is booked at this point, so it does not say so. */
-export const savedLine = (c: Centre, lang: Lang) => (lang === "en" ? `Your centre is ${c.name}. That is saved.` : `आपका centre ${c.nameHi} है। Save हो गया।`);
 export const visitTitle = (c: Centre, lang: Lang) => (lang === "en" ? `Our ${c.name} centre` : `हमारा ${c.nameHi} centre`);
 
 /** What Kynex says with the centres on the screen: what was found, then the project head's question. */

@@ -28,10 +28,10 @@ export interface Offer {
 }
 
 /**
- * Where a visit at a centre is booked and seen: this offer and the visit's reminders open it. Point it at the centres'
- * booking calendar when that screen is in the app.
+ * Where a visit at a centre is booked and seen (the web app's CENTRE_VISIT): this offer opens the centre's calendar, and
+ * the visit's reminders open the booked visit, with Directions, Change the time and Cancel.
  */
-export const BOOK_A_VISIT = "/visits";
+export const BOOK_A_VISIT = "/visit";
 
 export const OFFERS: Offer[] = [
   {

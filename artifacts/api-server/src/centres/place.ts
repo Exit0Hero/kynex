@@ -9,7 +9,8 @@ import { AREAS, CENTRES, FAR_CITIES, REGIONS, type RegionId } from "./list.ts";
  * sound is marked `sure: false`, so the screen reads it back first.
  */
 export type Told =
-  | { at: "place"; label: string; pin?: string; region: RegionId | null; cityOnly: boolean; sure: boolean }
+  /** `area`: a well-known area, by its name in AREAS. `centre`: the area one of our centres is in, by that centre's id. */
+  | { at: "place"; label: string; pin?: string; area?: string; centre?: string; region: RegionId | null; cityOnly: boolean; sure: boolean }
   | { at: "several"; options: Option[] }
   | { at: "unknown"; pin?: string };
 export type Option = { label: string; pin: string };
@@ -35,17 +36,18 @@ export function sound(name: string): string {
   return s.replace(/[^a-z0-9]/g, "").replace(/m(?=[bcdfgjkpt])/g, "n").replace(/(.)\1+/g, "$1");
 }
 
-type Known = { kind: "centre" | "area" | "city" | "far"; region: RegionId | null; label: string; pin?: string };
+type Known = { kind: "centre" | "area" | "city" | "far"; region: RegionId | null; label: string; pin?: string; area?: string; centre?: string };
 const KNOWN = new Map<string, Known>();
 const title = (s: string) => s.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
 const add = (name: string, k: Known) => {
   const key = words(name).join(" ");
   if (!KNOWN.has(key)) KNOWN.set(key, k);
 };
+// Noida, Gurgaon and Thane are whole cities as well as centres, so naming one does not say how far they live from it.
 // Dwarka is also a town in Gujarat, so on its own it is asked about, like any other name found twice.
-for (const c of CENTRES) for (const n of [c.name, c.nameHi]) if (c.id !== "dwarka") add(n, { kind: "centre", region: c.region, label: c.name === c.city ? c.name : `${c.name}, ${c.city}`, pin: c.pin });
+for (const c of CENTRES) for (const n of [c.name, c.nameHi]) if (c.id !== "dwarka") add(n, { kind: "centre", region: c.region, label: c.name === c.city ? c.name : `${c.name}, ${c.city}`, pin: c.pin, ...(c.name === c.city ? {} : { centre: c.id }) });
 for (const [id, r] of Object.entries(REGIONS) as [RegionId, (typeof REGIONS)[RegionId]][]) for (const n of r.names) add(n, { kind: "city", region: id, label: r.name });
-for (const [id, list] of Object.entries(AREAS) as [RegionId, string][]) for (const n of list.split(", ")) add(n, { kind: "area", region: id, label: `${title(n)}, ${REGIONS[id].name}` });
+for (const [id, list] of Object.entries(AREAS) as [RegionId, string][]) for (const n of list.split(", ")) add(n, { kind: "area", area: n, region: id, label: `${title(n)}, ${REGIONS[id].name}` });
 for (const n of FAR_CITIES.split(", ")) add(n, { kind: "far", region: null, label: title(n) });
 
 const DWARKA = new Set(["dwarka", "द्वारका"]);
@@ -128,7 +130,7 @@ export function readPlace(rows: Row[], text: string, regionOfPin: (pin: string) 
   const x = indexOf(rows);
   const tries = phrases(said);
   const known = tries.map((p) => KNOWN.get(p)).filter((k): k is Known => !!k);
-  const place = (k: Known, sure: boolean): Told => ({ at: "place", label: k.label, ...(k.pin ? { pin: k.pin } : {}), region: k.region, cityOnly: k.kind === "city", sure });
+  const place = (k: Known, sure: boolean): Told => ({ at: "place", label: k.label, ...(k.pin ? { pin: k.pin } : {}), ...(k.area ? { area: k.area } : {}), ...(k.centre ? { centre: k.centre } : {}), region: k.region, cityOnly: k.kind === "city", sure });
   const at = (r: Row, sure: boolean): Told => ({ at: "place", label: labelOf(r), pin: r.pin, region: regionOfRow(r), cityOnly: false, sure });
   /** Rows that are one place, or null: the same name in two districts is not. */
   const single = (list: Row[]) => (list.length && new Set(list.map((r) => `${r.districtKey}|${r.state.toLowerCase()}`)).size === 1 ? list[0]! : null);

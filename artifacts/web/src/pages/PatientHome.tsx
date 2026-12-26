@@ -13,6 +13,8 @@ import { useAssistant } from "../components/next/Assistant.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
 import { failed, must, ok } from "../lib/api.ts";
+import { CENTRE_VISIT, visitPath } from "../lib/centres/api.ts";
+import { useJourney } from "../lib/centres/use-journey.ts";
 import { useDetailed } from "../lib/detailed/api.ts";
 import { useLang } from "../lib/lang.ts";
 import { HOME_PICTURE } from "../lib/pictures.ts";
@@ -36,6 +38,7 @@ export function PatientHome({ me }: { me: Me }) {
   const sessionsQ = useListMySessions({ query: { queryKey: getListMySessionsQueryKey() } });
   const sessions = ok(sessionsQ)?.sessions;
   const [sheet, setSheet] = useState<null | "physio" | "sos">(null);
+  const journey = useJourney();
   const en = lang === "en";
 
   const hour = new Date().getHours();
@@ -66,7 +69,7 @@ export function PatientHome({ me }: { me: Me }) {
     ? {
         key: offerKey,
         text: en ? `Well done today, ${firstName}. Would you like to book a session with your physio?` : `आज बहुत बढ़िया, ${firstName}। क्या आप अपने फ़िज़ियो के साथ सेशन बुक करना चाहेंगे?`,
-        choices: [{ label: en ? "Yes please" : "हाँ, ज़रूर", href: "/visits" }, { label: en ? "Not now" : "अभी नहीं" }],
+        choices: [{ label: en ? "Yes please" : "हाँ, ज़रूर", href: visitPath(journey) }, { label: en ? "Not now" : "अभी नहीं" }],
       }
     : {
         // The page already says "Good morning, Joel", so this is only asked aloud, never shown as a silent box.
@@ -181,7 +184,7 @@ export function PatientHome({ me }: { me: Me }) {
                   </span>
                   <span>
                     <b>{en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}</b>
-                    <small>{en ? "Chat, video call or visit" : "चैट, वीडियो कॉल या विज़िट"}</small>
+                    <small>{journey?.way === "centre" ? (en ? "Chat, video call or visit" : "चैट, वीडियो कॉल या विज़िट") : en ? "Chat or video call" : "चैट या वीडियो कॉल"}</small>
                   </span>
                 </button>
                 <button type="button" className="nx-g nx-act sos" onClick={() => setSheet("sos")}>
@@ -340,20 +343,22 @@ function CloseX({ onClose, en }: { onClose: () => void; en: boolean }) {
   );
 }
 
-/** "Talk to your physio": chat, video call or clinic visit. Chat opens the chat; a call or a visit is booked right here, as drawn. */
+/** "Talk to your physio": chat, video call or clinic visit. Chat opens the chat, a call is booked right here, a visit on the centre's calendar. */
 export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
   const [, navigate] = useLocation();
-  const [booking, setBooking] = useState<"video" | "clinic" | null>(null);
+  const [booking, setBooking] = useState(false);
+  const journey = useJourney();
   const opts = [
     { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", mode: null },
     { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "video" },
-    { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" },
+    // A visit is only for people on the centre journey (project head, 26 Dec 2026), on their centre's calendar.
+    ...(journey?.way === "centre" ? [{ icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" } as const] : []),
   ] as const;
   if (booking) {
     return (
       <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
         <CloseX onClose={onClose} en={en} />
-        <QuickBook mode={booking} en={en} onDone={onClose} />
+        <QuickBook mode="video" en={en} onDone={onClose} />
       </Sheet>
     );
   }
@@ -363,7 +368,7 @@ export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void 
       <h3 className="pr-10">{en ? "How would you like to reach your physio?" : "आप अपने फ़िज़ियो से कैसे बात करना चाहेंगे?"}</h3>
       <div className="mt-4">
         {opts.map((o) => (
-          <button key={o.t} type="button" className="nx-opt" onClick={() => (o.mode ? setBooking(o.mode) : navigate("/care/chat"))}>
+          <button key={o.t} type="button" className="nx-opt" onClick={() => (o.mode === "video" ? setBooking(true) : navigate(o.mode ? CENTRE_VISIT : "/care/chat"))}>
             <span className="nx-tn">
               <NIco name={o.icon} />
             </span>

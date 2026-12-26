@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { CENTRE_VISIT } from "../../lib/centres/api.ts";
+import { useJourney } from "../../lib/centres/use-journey.ts";
 import { soundSettings } from "../../lib/sounds.ts";
 import { speak, stopSpeaking } from "../../lib/voice.ts";
 import { VoiceMark, type VoiceMood } from "../VoiceMark.tsx";
@@ -84,6 +86,7 @@ const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
 export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; prompt?: KynexPrompt | null; compact?: boolean; line?: string | null }) {
   const [, navigate] = useLocation();
   const ai = useAssistant();
+  const journey = useJourney();
   const en = lang === "en";
   const [open, setOpen] = useState<null | "menu" | "prompt">(null);
   const [talk, setTalk] = useState(false);
@@ -225,7 +228,8 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   const menu: { label: string; href: string }[] = [
     { label: en ? "Start today's session" : "आज का सेशन शुरू करें", href: "/session" },
     { label: en ? "Talk to my physio" : "फ़िज़ियो से बात करें", href: "/care" },
-    { label: en ? "Book a visit" : "विज़िट बुक करें", href: "/visits" },
+    // A visit is only for people on the centre journey (project head, 26 Dec 2026).
+    ...(journey?.way === "centre" ? [{ label: en ? "Book a visit" : "विज़िट बुक करें", href: CENTRE_VISIT }] : []),
     { label: en ? "My progress" : "मेरी प्रगति", href: "/progress" },
     { label: en ? "My family" : "मेरा परिवार", href: "/kin" },
   ];

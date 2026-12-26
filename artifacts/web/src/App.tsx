@@ -11,6 +11,7 @@ import { SessionPage } from "./pages/care/SessionPage.tsx";
 import { ExercisePage } from "./pages/ExercisePage.tsx";
 import { LibraryPage } from "./pages/LibraryPage.tsx";
 import { MyReports } from "./pages/patient/MyReports.tsx";
+import { CentreVisitPage } from "./pages/patient/CentreVisitPage.tsx";
 import { PatientVisits } from "./pages/patient/PatientVisits.tsx";
 import { SettingsPage } from "./pages/patient/SettingsPage.tsx";
 import { SecurityPage } from "./pages/patient/SecurityPage.tsx";
@@ -173,6 +174,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/session">{<SessionPlayer me={user} />}</Route>}
       {patient && <Route path="/reports">{<MyReports me={user} />}</Route>}
       {patient && <Route path="/reports/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}
+      {patient && <Route path="/visit">{<CentreVisitPage me={user} />}</Route>}
       {patient && <Route path="/visits">{<PatientVisits me={user} />}</Route>}
       {patient && <Route path="/settings">{<SettingsPage me={user} />}</Route>}
       {patient && <Route path="/account/profile">{<ProfilePage editing={user} />}</Route>}

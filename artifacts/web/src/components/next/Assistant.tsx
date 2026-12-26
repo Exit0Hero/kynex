@@ -5,6 +5,7 @@ import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
 import { laterNow, laterOpening } from "../../lib/assistant/later.ts";
 import { CHOICE_PRESSED, kindOf, POP_UP_PRESSED, safetyPopUp, SAFETY_TICKS_BY_HAND, safetyPressed as safetyPressedNote, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
 import { answerOf, leadOf, mayPress } from "../../lib/assistant/yes-no.ts";
+import { fetchJourney, visitPath } from "../../lib/centres/api.ts";
 import { signupVoice } from "../../lib/signup/voice.ts";
 import { voiceBackLine, voiceDown } from "../../lib/assistant/down.ts";
 import { WakeListener } from "../../lib/assistant/wake.ts";
@@ -301,7 +302,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           return { text: look().text };
         }
         case "open_page": {
-          const to = PAGES[String(args.page)];
+          // On the centre journey their visit is on the centre's calendar.
+          const to = args.page === "visits" ? await fetchJourney().then(visitPath, () => "/visits") : PAGES[String(args.page)];
           if (!to) return { done: false, error: "No such page." };
           if (inExercise()) return { done: false, error: "An exercise is running. Ask the patient whether to stop it first." };
           navigate(to);
