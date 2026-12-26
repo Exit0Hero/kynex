@@ -87,7 +87,7 @@ export const TEMPLATES = {
     lock: { en: same("A suggestion for you", "Open Kynex to see it."), hi: same("आपके लिए एक सुझाव है", "देखने के लिए Kynex खोलिए।") },
     list: {
       en: (p) => ({ title: "Suggested by your physio", body: `${p.product}. Buying it is your choice.` }),
-      hi: (p) => ({ title: "आपके फ़िज़ियो का सुझाव", body: `${p.product}। लेना या न लेना, आपकी मर्ज़ी।` }),
+      hi: (p) => ({ title: "आपके फ़िज़ियो का सुझाव", body: `${p.productHi ?? p.product}। लेना या न लेना, आपकी मर्ज़ी।` }),
     },
   },
   service_offer: {

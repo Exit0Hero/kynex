@@ -120,6 +120,13 @@
       "when": 1798280319677,
       "tag": "0016_m9a_shop",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798280929162,
+      "tag": "0017_m9a_notifications",
+      "breakpoints": true
     }
   ]
 }

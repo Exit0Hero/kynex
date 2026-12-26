@@ -15,7 +15,7 @@ import { openTesting } from "../auth/open-testing.ts";
 import { requireRole, type SignedInUser } from "../auth/sessions.ts";
 import { clock } from "../care/time.ts";
 import { config } from "../config.ts";
-import { offerFor } from "../notify/offers.ts";
+import { offerFor, wantsCentre } from "../notify/offers.ts";
 import { choicesFor, enqueue, knownAge, recentSafety, sendDue, unreadCount } from "../notify/queue.ts";
 import { notificationsOn, runKeyMatches, runNotifications } from "../notify/runner.ts";
 import { isKind, langOf, templateOf } from "../notify/templates.ts";
@@ -86,7 +86,7 @@ async function settingsFor(user: SignedInUser) {
     saidYes: !!saved?.saidYes,
     ask,
     inviteOffers: offersNow && !choices.offers && !answered,
-    offer: offersNow && choices.offers ? offerFor(saved?.hiddenOffers ?? []) : null,
+    offer: offersNow && choices.offers ? offerFor(saved?.hiddenOffers ?? [], await wantsCentre(user.id)) : null,
   };
 }
 

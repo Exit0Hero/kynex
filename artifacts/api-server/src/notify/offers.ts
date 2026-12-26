@@ -1,4 +1,9 @@
+import { getDb, schema } from "@kynex/db";
+import { eq } from "drizzle-orm";
+import { centreVisit } from "../bookings/centre-visits.ts";
 import { ownPage } from "./queue.ts";
+
+const { users } = schema;
 
 /**
  * The offers Care shows to adults who turned Offers on, one at a time, first in the list first. There is no page yet
@@ -18,9 +23,14 @@ export interface Offer {
   moreHi: string;
   action: "choose_time" | "see_product";
   link: string;
+  /** Only for someone who chose to visit a centre and has not booked yet (centres/journey.ts: never a visit for "app"). */
+  needsCentre?: true;
 }
 
-/** Where a visit is booked. Point it at the centres' booking calendar when that is in the app. */
+/**
+ * Where a visit at a centre is booked and seen: this offer and the visit's reminders open it. Point it at the centres'
+ * booking calendar when that screen is in the app.
+ */
 export const BOOK_A_VISIT = "/visits";
 
 export const OFFERS: Offer[] = [
@@ -35,9 +45,20 @@ export const OFFERS: Offer[] = [
     moreHi: "फ़िज़ियो सामने बैठकर देखेंगे कि आप कैसे चलते-फिरते हैं। फिर आप घर पर Kynex के साथ जारी रखिए।",
     action: "choose_time",
     link: BOOK_A_VISIT,
+    needsCentre: true,
   },
 ];
 
-export function offerFor(hidden: string[], offers: Offer[] = OFFERS): Offer | null {
-  return offers.find((o) => !hidden.includes(o.id) && ownPage(o.link)) ?? null;
+export function offerFor(hidden: string[], wantsCentre: boolean, offers: Offer[] = OFFERS): Offer | null {
+  return offers.find((o) => !hidden.includes(o.id) && ownPage(o.link) && (wantsCentre || !o.needsCentre)) ?? null;
+}
+
+/**
+ * On the centre journey with no visit booked. It reads only what the patient chose: working it out from their address
+ * (`journeyOf`) can ask an outside service, and this runs on every page.
+ */
+export async function wantsCentre(userId: string): Promise<boolean> {
+  const { db } = await getDb();
+  const [u] = await db.select({ origin: users.origin, journey: users.journey }).from(users).where(eq(users.id, userId));
+  return (u?.origin === "centre" || u?.journey === "centre") && !(await centreVisit(userId));
 }

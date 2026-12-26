@@ -30,6 +30,7 @@ const { decide, isQuiet, LIMITS, STARTING_CHOICES } = await import("../src/notif
 const { TEMPLATES, templateOf, whenText } = await import("../src/notify/templates.ts");
 const { enqueue, ownPage, queueOffer, sendDue } = await import("../src/notify/queue.ts");
 const { planNotifications, nudgeMinute } = await import("../src/notify/planner.ts");
+const { offerFor, wantsCentre } = await import("../src/notify/offers.ts");
 const { resetPatientJourney } = await import("../src/auth/reset-journey.ts");
 const S = schema;
 
@@ -89,7 +90,7 @@ async function signIn(mobile: string) {
 }
 const device = (path = "/phone") => ({ endpoint: `${endpoint}${path}`, p256dh: phone.getPublicKey("base64url"), auth: secret.toString("base64url") });
 const settings = async (as = cookie) => (await (await call("GET", "/me/notification-settings", as)).json()) as { offers: boolean; care: boolean; deviceSaved: boolean; offersAllowed: boolean; publicKey: string | null };
-const list = async (as = cookie) => (await (await call("GET", "/me/notifications", as)).json()) as { unread: number; items: { id: string; kind: string; title: string; unread: boolean }[] };
+const list = async (as = cookie) => (await (await call("GET", "/me/notifications", as)).json()) as { unread: number; items: { id: string; kind: string; title: string; body: string; link: string; unread: boolean }[] };
 const rowOf = async (key: string) => {
   const { db } = await getDb();
   return (await db.select().from(S.notifications).where(and(eq(S.notifications.userId, me.id), eq(S.notifications.dedupeKey, key))))[0];
@@ -331,13 +332,20 @@ describe("when Home may ask, and which offer Care shows", () => {
     assert.deepEqual([start.inviteOffers, start.offer], [true, null]);
     const no = await put({ offers: false });
     assert.deepEqual([no.inviteOffers, no.offer], [false, null], "No, thanks takes the invitation away");
+    assert.equal((await put({ offers: true })).offer, null, "no visit offered to someone who has not chosen a centre");
+    const journey = async (way: "centre" | "app") => (await getDb()).db.update(S.users).set({ journey: way, centreId: way === "centre" ? "andheri" : null }).where(eq(S.users.id, me.id));
+    await journey("app");
+    assert.equal((await seen()).offer, null, "nor to someone who does everything at home");
+    await journey("centre");
     const yes = await put({ offers: true });
     assert.equal(yes.offer?.id, "centre-visit");
     assert.equal((await put({ hideOffer: "centre-visit" })).offer, null);
     assert.equal((await put({ hideOffer: "centre-visit" })).offers, true, "hiding one offer does not turn offers off");
+    assert.equal(offerFor([], false), null);
   });
   test("no invitation and no offer for a child, or in the week after extreme pain", async () => {
     const { db } = await getDb();
+    await db.update(S.users).set({ journey: "centre", centreId: "andheri" }).where(eq(S.users.id, me.id));
     await db.insert(S.symptomReports).values({ clinicId: me.clinicId, patientId: me.id, pain: 10, source: "home", text: "test" });
     assert.equal((await seen()).inviteOffers, false);
     assert.equal((await put({ offers: true })).offer, null);
@@ -556,6 +564,46 @@ describe("finding what to say", () => {
     await patientSays(false);
     await run();
     assert.equal(inbox.length, 3, "nothing from someone whose access was taken away");
+  });
+  test("a product their physio suggested: only with offers on, neutral on the phone, and not once it is taken back", async () => {
+    const { db } = await getDb();
+    const [product] = await db.select().from(S.shopProducts).where(eq(S.shopProducts.active, true)).limit(1);
+    const suggest = async () => {
+      await db.delete(S.productSuggestions).where(eq(S.productSuggestions.patientId, me.id));
+      const [row] = await db.insert(S.productSuggestions).values({ clinicId: me.clinicId, patientId: me.id, productId: product!.id, createdAt: clock.now() }).returning();
+      return row!.id;
+    };
+    await suggest();
+    await run();
+    assert.equal(inbox.length, 0, "offers are off");
+    await call("PUT", "/me/notification-settings", cookie, { offers: true });
+    const back = await suggest();
+    await planNotifications();
+    await db.update(S.productSuggestions).set({ status: "withdrawn" }).where(eq(S.productSuggestions.id, back));
+    await sendDue();
+    assert.equal(inbox.length, 0, "the physio took it back");
+    await suggest();
+    await run();
+    assert.equal(inbox.length, 1);
+    assert.ok(!JSON.stringify(inbox[0]!.message).includes(product!.name));
+    const item = (await list()).items[0]!;
+    assert.deepEqual([item.kind, item.link], ["product_suggested", "/reports"]);
+    assert.ok(item.body.startsWith(product!.name));
+  });
+  test("a visit at a QI Spine centre is remembered too, and the visit offer goes once it is booked", async () => {
+    const { db } = await getDb();
+    const [type] = await db.select({ id: S.visitTypes.id }).from(S.visitTypes).limit(1);
+    const tomorrow = addDays(DAY, 1);
+    await db.update(S.users).set({ journey: "centre", centreId: "andheri" }).where(eq(S.users.id, me.id));
+    assert.equal(await wantsCentre(me.id), true);
+    await db.insert(S.appointments).values({ clinicId: me.clinicId, patientId: me.id, centreId: "andheri", visitTypeId: type!.id, test: true, startsAt: atMinute(tomorrow, 11 * 60), endsAt: atMinute(tomorrow, 11 * 60 + 30) });
+    assert.equal(await wantsCentre(me.id), false);
+    at(18, 1);
+    await run();
+    assert.equal(inbox[0]!.message.body, "Tomorrow, 11:00 am. Open Kynex for details.");
+    at(9, 1, tomorrow);
+    await run();
+    assert.equal(inbox.length, 2);
   });
   test("a visit: the evening before and two hours before; a cancelled one says nothing", async () => {
     const { db } = await getDb();

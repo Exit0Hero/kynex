@@ -7,7 +7,7 @@ import { decide, LIMITS, STARTING_CHOICES, type Choices } from "./rules.ts";
 import { isKind, langOf, templateOf, TEMPLATES, type NotificationKind } from "./templates.ts";
 import { pushReady, sendWebPush, type PushKeys, type SendResult } from "./web-push.ts";
 
-const { appointments, notificationSettings, notifications, pushDevices, questionnaireAnswers, safetyFlags, sessions, symptomReports, users } = schema;
+const { appointments, notificationSettings, notifications, productSuggestions, pushDevices, questionnaireAnswers, safetyFlags, sessions, symptomReports, users } = schema;
 
 type Row = typeof notifications.$inferSelect;
 const HOUR = 3_600_000;
@@ -131,6 +131,12 @@ async function isStale(row: Row, now: Date): Promise<boolean> {
     const { db } = await getDb();
     const [visit] = await db.select({ status: appointments.status, startsAt: appointments.startsAt }).from(appointments).where(eq(appointments.id, row.params.appointmentId));
     return !visit || !["booked", "confirmed"].includes(visit.status) || visit.startsAt.toISOString() !== row.params.startsAt || visit.startsAt <= now;
+  }
+  if (row.kind === "product_suggested" && row.params.suggestionId) {
+    // The patient has said "Not now", or the physio took it back.
+    const { db } = await getDb();
+    const [s] = await db.select({ status: productSuggestions.status }).from(productSuggestions).where(eq(productSuggestions.id, row.params.suggestionId));
+    return s?.status !== "open";
   }
   return false;
 }

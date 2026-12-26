@@ -58,7 +58,7 @@ Pages: docs.replit.com/billing/deployment-pricing and docs.replit.com/features/p
 
 ## Using it from other parts
 
-- Physio suggests a product: `enqueue({ kind: "product_suggested", key: "suggest:<id>", params: { product }, link })`.
+- Physio suggests a product: nothing to call, the planner reads `product_suggestions`.
 - An offer: `queueOffer({ clinicId, kind: "service_offer", key: "offer:<id>", params: { title, titleHi }, link })`.
 
 There is no screen yet for staff to write an offer (staff screens wait, D-106).
@@ -77,11 +77,17 @@ There is no screen yet for staff to write an offer (staff screens wait, D-106).
 - `Keeper.tsx` saves the device again at each start and opens the right page when a notification is tapped.
 - Age for offers: date of birth, or else the age given in the sign-up. Not known means no offers.
 
-## Centre visits
+## Centre visits, the shop and the family
 
-A row in `appointments` with status `booked` or `confirmed` gets two reminders without any more work: 6 pm the evening
-before, and 2 hours before. When the centres' booking calendar lands: check that it saves there, and set
-`BOOK_A_VISIT` in `notify/offers.ts` to its page (until then it opens `/visits`).
+- **A visit at a centre** is a row in `appointments` like any other, so it gets the same two reminders: 6 pm the evening
+  before, and 2 hours before. A moved visit is announced at its new time, a cancelled one not at all.
+- **The booking calendar has no screen yet.** When it lands, set `BOOK_A_VISIT` in `notify/offers.ts` to its page: the
+  offer's "Choose a time" and the reminders of centre visits open it. Until then both open `/visits`.
+- **"Visit a centre near you"** shows only to someone who chose a centre and has no visit booked, never to someone who
+  does everything at home.
+- **A product the physio suggested** is announced from `product_suggestions`, only with Offers on, and opens the report it
+  is in. Order and plan messages ("order placed", "plan ends soon") are not built.
+- **A cheer** is announced only while that person still has access (`current()` in `family/links.ts`).
 
 ## Store apps
 

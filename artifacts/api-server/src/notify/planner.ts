@@ -3,14 +3,16 @@ import { and, count, eq, gt, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { dueOn } from "../care/plans.ts";
 import { addDays, atMinute, clock, dayOf, minuteOf } from "../care/time.ts";
 import { current } from "../family/links.ts";
+import { seesSamples } from "../shop/catalogue.ts";
+import { BOOK_A_VISIT } from "./offers.ts";
 import { LIMITS } from "./rules.ts";
 import { enqueue, sessionDone } from "./queue.ts";
 
-const { appointments, familyCheers, familyLinks, notificationSettings, notifications, prescriptionItems, prescriptions, sessions, users } = schema;
+const { appointments, familyCheers, familyLinks, notificationSettings, notifications, prescriptionItems, prescriptions, productSuggestions, sessions, shopProducts, users } = schema;
 
 /**
  * Finds what is worth saying, by reading what other parts of Kynex already save (plans, sessions, reviews,
- * cheers, visits), so none of them has to know about notifications. Running it twice queues nothing twice.
+ * product suggestions, cheers, visits), so none of them has to know about notifications. Running it twice queues nothing twice.
  */
 const DAY = 86_400_000;
 /** The evening nudge is never earlier than this, and never sooner than four hours after the reminder. */
@@ -63,6 +65,31 @@ async function reviews(now: Date) {
   }
 }
 
+/**
+ * A product their own physio suggested. It is in group `offers`, so it reaches only an adult who turned offers on, and
+ * counts in the one a week. It opens the report the suggestion is in, never the shop.
+ */
+async function suggestions(now: Date) {
+  const { db } = await getDb();
+  const rows = await db
+    .select({ s: productSuggestions, product: shopProducts, role: users.role, mobile: users.mobile })
+    .from(productSuggestions)
+    .innerJoin(shopProducts, eq(shopProducts.id, productSuggestions.productId))
+    .innerJoin(users, eq(users.id, productSuggestions.patientId))
+    .where(and(eq(productSuggestions.status, "open"), eq(shopProducts.active, true), gte(productSuggestions.createdAt, new Date(now.getTime() - DAY))));
+  for (const { s, product, ...person } of rows) {
+    if (product.sample && !seesSamples(person)) continue;
+    await enqueue({
+      userId: s.patientId,
+      clinicId: s.clinicId,
+      kind: "product_suggested",
+      key: `suggest:${s.id}`,
+      params: { suggestionId: s.id, product: product.name, productHi: product.nameHi },
+      link: s.sessionId ? `/reports/${s.sessionId}` : "/reports",
+    });
+  }
+}
+
 /** Only from someone who still has access: the same rule as the Kin page (family/links.ts). */
 async function cheers(now: Date) {
   const { db } = await getDb();
@@ -77,11 +104,11 @@ async function cheers(now: Date) {
   }
 }
 
-/** Two for each visit: the evening before at 6 pm, and two hours before. */
+/** Two for each visit, with a doctor or at a QI Spine centre: the evening before at 6 pm, and two hours before. */
 async function visits(now: Date) {
   const { db } = await getDb();
   const rows = await db
-    .select({ id: appointments.id, clinicId: appointments.clinicId, userId: appointments.patientId, startsAt: appointments.startsAt })
+    .select({ id: appointments.id, centreId: appointments.centreId, clinicId: appointments.clinicId, userId: appointments.patientId, startsAt: appointments.startsAt })
     .from(appointments)
     .innerJoin(users, eq(users.id, appointments.patientId))
     .where(and(inArray(appointments.status, ["booked", "confirmed"]), gt(appointments.startsAt, now), lte(appointments.startsAt, new Date(now.getTime() + 2 * DAY))));
@@ -96,7 +123,7 @@ async function visits(now: Date) {
         // A moved visit is a new time, so it is announced again; the old one is dropped when its turn comes.
         key: `visit:${v.id}:${v.startsAt.toISOString()}:${which}`,
         params: { appointmentId: v.id, startsAt: v.startsAt.toISOString() },
-        link: "/visits",
+        link: v.centreId ? BOOK_A_VISIT : "/visits",
         sendAfter: at,
       });
     if (now >= eve && dayOf(now) < dayOf(v.startsAt)) await queue("eve", now);
@@ -107,7 +134,7 @@ async function visits(now: Date) {
 /** One look at everything. Each part runs even if another fails. */
 export async function planNotifications(): Promise<void> {
   const now = clock.now();
-  for (const [name, part] of Object.entries({ exerciseReminders, reviews, cheers, visits })) {
+  for (const [name, part] of Object.entries({ exerciseReminders, reviews, suggestions, cheers, visits })) {
     try {
       await part(now);
     } catch (err) {
