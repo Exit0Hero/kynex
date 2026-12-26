@@ -3335,3 +3335,141 @@ export const SendCheerResponse = zod.object({
 })).nullable().describe('Null unless the patient allows session reports.')
 }))
 })
+
+
+/**
+ * @summary The patient's notifications, newest first, with how many are unread.
+ */
+export const ListNotificationsResponse = zod.object({
+  "unread": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.string(),
+  "group": zod.enum(['care', 'offers']),
+  "title": zod.string(),
+  "body": zod.string(),
+  "link": zod.string(),
+  "at": zod.iso.datetime({"offset":true}),
+  "unread": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Mark some notifications as read, or all of them when no ids are given.
+ */
+export const readNotificationsBodyIdsMax = 100;
+
+
+
+export const ReadNotificationsBody = zod.object({
+  "ids": zod.array(zod.uuid()).max(readNotificationsBodyIdsMax).optional().describe('Leave out for all.')
+})
+
+export const ReadNotificationsResponse = zod.object({
+  "unread": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.string(),
+  "group": zod.enum(['care', 'offers']),
+  "title": zod.string(),
+  "body": zod.string(),
+  "link": zod.string(),
+  "at": zod.iso.datetime({"offset":true}),
+  "unread": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Send a test notification to the signed-in patient's own phones. Only in development or open testing.
+ */
+export const SendTestNotificationResponse = zod.object({
+  "outcome": zod.enum(['sent', 'no_device', 'push_not_set_up', 'failed'])
+})
+
+
+/**
+ * @summary The patient's choices (care reminders, offers, reminder time, quiet hours) and whether this server can reach phones.
+ */
+export const GetNotificationSettingsResponse = zod.object({
+  "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
+  "care": zod.boolean(),
+  "offers": zod.boolean(),
+  "offersAllowed": zod.boolean().describe('False for anyone under 18 or whose age is not known: do not show the Offers switch.'),
+  "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
+  "quietStart": zod.int(),
+  "quietEnd": zod.int(),
+  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.')
+})
+
+
+/**
+ * @summary Change some of the choices. Turning care or offers on or off is also kept as a dated record.
+ */
+export const updateNotificationSettingsBodyReminderMinuteMin = 0;
+export const updateNotificationSettingsBodyReminderMinuteMax = 1439;
+
+export const updateNotificationSettingsBodyQuietStartMin = 0;
+export const updateNotificationSettingsBodyQuietStartMax = 1439;
+
+export const updateNotificationSettingsBodyQuietEndMin = 0;
+export const updateNotificationSettingsBodyQuietEndMax = 1439;
+
+
+
+export const UpdateNotificationSettingsBody = zod.object({
+  "care": zod.boolean().optional(),
+  "offers": zod.boolean().optional(),
+  "reminderMinute": zod.int().min(updateNotificationSettingsBodyReminderMinuteMin).max(updateNotificationSettingsBodyReminderMinuteMax).nullish(),
+  "quietStart": zod.int().min(updateNotificationSettingsBodyQuietStartMin).max(updateNotificationSettingsBodyQuietStartMax).optional(),
+  "quietEnd": zod.int().min(updateNotificationSettingsBodyQuietEndMin).max(updateNotificationSettingsBodyQuietEndMax).optional()
+})
+
+export const UpdateNotificationSettingsResponse = zod.object({
+  "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
+  "care": zod.boolean(),
+  "offers": zod.boolean(),
+  "offersAllowed": zod.boolean().describe('False for anyone under 18 or whose age is not known: do not show the Offers switch.'),
+  "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
+  "quietStart": zod.int(),
+  "quietEnd": zod.int(),
+  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.')
+})
+
+
+/**
+ * @summary Remember this browser so notifications can reach it. Signing out forgets it.
+ */
+export const saveNotificationDeviceBodyEndpointMax = 1000;
+
+export const saveNotificationDeviceBodyP256dhMax = 200;
+
+export const saveNotificationDeviceBodyAuthMax = 100;
+
+
+
+export const SaveNotificationDeviceBody = zod.object({
+  "endpoint": zod.string().max(saveNotificationDeviceBodyEndpointMax),
+  "p256dh": zod.string().max(saveNotificationDeviceBodyP256dhMax),
+  "auth": zod.string().max(saveNotificationDeviceBodyAuthMax)
+})
+
+export const SaveNotificationDeviceResponse = zod.void()
+
+
+/**
+ * @summary Forget this device (the one this sign-in saved).
+ */
+export const RemoveNotificationDeviceResponse = zod.void()
+
+
+/**
+ * @summary For the scheduled job only (header x-kynex-run-key) - find what is due and send it.
+ */
+export const RunNotificationsResponse = zod.object({
+  "sent": zod.int(),
+  "skipped": zod.int(),
+  "waiting": zod.int(),
+  "failed": zod.int()
+})

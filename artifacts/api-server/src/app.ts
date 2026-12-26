@@ -14,6 +14,7 @@ import { careRouter } from "./routes/care.ts";
 import { familyRouter } from "./routes/family.ts";
 import { healthRouter } from "./routes/health.ts";
 import { libraryRouter } from "./routes/library.ts";
+import { notificationsRouter } from "./routes/notifications.ts";
 import { overviewRouter } from "./routes/overview.ts";
 import { placesRouter } from "./routes/places.ts";
 import { scansRouter } from "./routes/scans.ts";
@@ -55,6 +56,7 @@ export function createApp(): Express {
   api.use(voiceRouter);
   api.use(shopRouter);
   api.use(subscriptionRouter);
+  api.use(notificationsRouter);
   api.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
   });

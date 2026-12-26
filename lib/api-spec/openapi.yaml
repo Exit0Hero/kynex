@@ -1066,6 +1066,82 @@ paths:
         "401": {$ref: "#/components/responses/SignedOut"}
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/NotFound"}
+  /me/notifications:
+    get:
+      operationId: listNotifications
+      summary: The patient's notifications, newest first, with how many are unread.
+      tags: [notifications]
+      responses:
+        "200": {description: Notifications, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationList"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/notifications/read:
+    post:
+      operationId: readNotifications
+      summary: Mark some notifications as read, or all of them when no ids are given.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ReadNotificationsRequest"}}}}
+      responses:
+        "200": {description: Notifications after the change, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationList"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/notifications/test:
+    post:
+      operationId: sendTestNotification
+      summary: Send a test notification to the signed-in patient's own phones. Only in development or open testing.
+      tags: [notifications]
+      responses:
+        "200": {description: What happened, content: {application/json: {schema: {$ref: "#/components/schemas/TestNotificationResult"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /me/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      summary: The patient's choices (care reminders, offers, reminder time, quiet hours) and whether this server can reach phones.
+      tags: [notifications]
+      responses:
+        "200": {description: Choices, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationSettings"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+    put:
+      operationId: updateNotificationSettings
+      summary: Change some of the choices. Turning care or offers on or off is also kept as a dated record.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/UpdateNotificationSettingsRequest"}}}}
+      responses:
+        "200": {description: Choices after the change, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationSettings"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/notification-devices:
+    post:
+      operationId: saveNotificationDevice
+      summary: Remember this browser so notifications can reach it. Signing out forgets it.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/SaveNotificationDeviceRequest"}}}}
+      responses:
+        "204": {description: Saved}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+    delete:
+      operationId: removeNotificationDevice
+      summary: Forget this device (the one this sign-in saved).
+      tags: [notifications]
+      responses:
+        "204": {description: Forgotten}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /notifications/run:
+    post:
+      operationId: runNotifications
+      summary: For the scheduled job only (header x-kynex-run-key) - find what is due and send it.
+      tags: [notifications]
+      responses:
+        "200": {description: How many were handled, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationRun"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
 components:
   parameters:
     ExerciseSlug:
@@ -2641,3 +2717,73 @@ components:
       required: [text]
       properties:
         text: {type: string, enum: [Proud of you, Keep going, Well done today]}
+    NotificationItem:
+      type: object
+      additionalProperties: false
+      required: [id, kind, group, title, body, link, at, unread]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string}
+        group: {type: string, enum: [care, offers]}
+        title: {type: string}
+        body: {type: string}
+        link: {type: string}
+        at: {type: string, format: date-time}
+        unread: {type: boolean}
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [unread, items]
+      properties:
+        unread: {type: integer}
+        items: {type: array, items: {$ref: "#/components/schemas/NotificationItem"}}
+    ReadNotificationsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        ids: {type: array, maxItems: 100, items: {type: string, format: uuid}, description: Leave out for all.}
+    TestNotificationResult:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome: {type: string, enum: [sent, no_device, push_not_set_up, failed]}
+    NotificationSettings:
+      type: object
+      additionalProperties: false
+      required: [publicKey, care, offers, offersAllowed, reminderMinute, quietStart, quietEnd, deviceSaved]
+      properties:
+        publicKey: {type: [string, "null"], description: "Null while this server cannot reach phones; then do not ask the patient to allow notifications."}
+        care: {type: boolean}
+        offers: {type: boolean}
+        offersAllowed: {type: boolean, description: "False for anyone under 18 or whose age is not known: do not show the Offers switch."}
+        reminderMinute: {type: [integer, "null"], description: "Minutes after midnight, India time. Null: no daily reminder."}
+        quietStart: {type: integer}
+        quietEnd: {type: integer}
+        deviceSaved: {type: boolean, description: This sign-in has a saved device.}
+    UpdateNotificationSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        care: {type: boolean}
+        offers: {type: boolean}
+        reminderMinute: {type: [integer, "null"], minimum: 0, maximum: 1439}
+        quietStart: {type: integer, minimum: 0, maximum: 1439}
+        quietEnd: {type: integer, minimum: 0, maximum: 1439}
+    SaveNotificationDeviceRequest:
+      type: object
+      additionalProperties: false
+      required: [endpoint, p256dh, auth]
+      properties:
+        endpoint: {type: string, maxLength: 1000}
+        p256dh: {type: string, maxLength: 200}
+        auth: {type: string, maxLength: 100}
+    NotificationRun:
+      type: object
+      additionalProperties: false
+      required: [sent, skipped, waiting, failed]
+      properties:
+        sent: {type: integer}
+        skipped: {type: integer}
+        waiting: {type: integer}
+        failed: {type: integer}

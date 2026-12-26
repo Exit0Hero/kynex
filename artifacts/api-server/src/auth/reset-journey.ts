@@ -10,6 +10,9 @@ const {
   basketItems,
   consents,
   orders,
+  notifications,
+  notificationChoices,
+  notificationSettings,
   patientNotes,
   payments,
   prescriptions,
@@ -35,7 +38,7 @@ export function isTestAccount(mobile: string | null | undefined): boolean {
 /**
  * Clears a patient's journey so it can be tried again from the first step: consents, profile step,
  * questionnaire answers and safety stops, scan reports, plan, sessions and results, symptom reports, notes, visits,
- * waiting list, activity, family access and cheers, basket, product suggestions, test orders and test subscription,
+ * waiting list, activity, notifications, family access and cheers, basket, product suggestions, test orders and test subscription,
  * and their own details (name, birthday, gender, city). Only the mobile number and the assigned doctor stay.
  */
 export async function resetPatientJourney(patientId: string): Promise<void> {
@@ -43,7 +46,7 @@ export async function resetPatientJourney(patientId: string): Promise<void> {
   for (const table of [productSuggestions, prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
     await db.delete(table).where(eq(table.patientId, patientId));
   }
-  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, scanReports, consents, basketItems]) {
+  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, scanReports, consents, basketItems, notifications, notificationSettings, notificationChoices]) {
     await db.delete(table).where(eq(table.userId, patientId));
   }
   // Only what the test pay step made. A real order or payment is a record that must stay.

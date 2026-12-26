@@ -4,6 +4,7 @@ import { closeDb, getDb, LocalDbLockedError, localDbDir, stopPathFor } from "@ky
 import { createApp, errorHandler } from "./app.ts";
 import { config } from "./config.ts";
 import { listen } from "./listen.ts";
+import { startNotifications } from "./notify/runner.ts";
 import { prepareDatabase } from "./setup.ts";
 import { attachWebApp } from "./web.ts";
 
@@ -54,6 +55,7 @@ let server: Awaited<ReturnType<typeof listen>>;
 try {
   server = await listen(app, config.port);
   console.log(`Kynex ${config.isProduction ? "production" : "development"} server on http://localhost:${config.port}`);
+  startNotifications();
 } catch (err) {
   console.error(err instanceof Error ? err.message : err);
   await closeDb().catch(() => {});
