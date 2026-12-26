@@ -7,6 +7,7 @@ import { questionsRouter } from "./routes/questions.ts";
 import { questionnaireRouter } from "./routes/questionnaire.ts";
 import { detailedRouter } from "./routes/detailed.ts";
 import { signup12Router } from "./routes/signup12.ts";
+import { centresRouter } from "./routes/centres.ts";
 import { clinicRouter } from "./routes/clinic.ts";
 import { bookingsRouter } from "./routes/bookings.ts";
 import { careRouter } from "./routes/care.ts";
@@ -48,6 +49,7 @@ export function createApp(): Express {
   api.use(bookingsRouter);
   api.use(overviewRouter);
   api.use(placesRouter);
+  api.use(centresRouter);
   api.use(voiceRouter);
   api.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
