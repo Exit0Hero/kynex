@@ -202,6 +202,12 @@ calf-raise rep found in that file.
 
 This is the next thing to look at, with this file as the reproduction. It is not a counting failure.
 
-**Verdict:** pending the owner's counts. If the owner did 20 lunges and 15 calf raises, counting did not stop and
-missed nothing in this session, against 3 missed lunges and 9 missed calf raises on 24 Dec. That is one session, not yet
-a general result.
+**Owner's counts (26 Dec, given after seeing the app's totals): 20 lunges and 15 calf raises.**
+
+**Verdict:** exact on both exercises.
+- Counting did not stop and missed nothing in this session, against 3 missed lunges and 9 missed calf raises on 24 Dec.
+- **Tier:** PHYSICAL, one session, one person, one phone (Android).
+- **What is not yet shown:** the same result in other rooms and light, other phones and other exercises. The 2-minute
+  setup before counting started also remains.
+- Problem 2 is resolved for this session and is not yet a general result. It reaches patients only when PR #60 is
+  merged with the owner's approval.
