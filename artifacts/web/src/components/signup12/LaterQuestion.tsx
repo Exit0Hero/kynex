@@ -1,10 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { saveDetailed, DETAILED_KEY, type Detailed } from "../../lib/detailed/api.ts";
+import { askD, optD, T as TD } from "../../lib/detailed/words.ts";
 import { questionText, optionText } from "../../lib/questions-hi.ts";
 import { laterQuestion } from "../../lib/assistant/later.ts";
 import { answerLater, fetchLater, LATER_KEY, laterNotNow, type LaterCard } from "../../lib/signup12/api.ts";
 import { SCANS_KEY } from "../../lib/scans.ts";
 import { useToured } from "../../lib/use-toured.ts";
+import { DetailedSlim } from "../detailed/HomeCard.tsx";
 import { useAssistant } from "../next/Assistant.tsx";
 import { NIco } from "../next/NIco.tsx";
 import { VoiceMark } from "../VoiceMark.tsx";
@@ -15,8 +18,11 @@ import { VoiceMark } from "../VoiceMark.tsx";
  * "Not now" puts it off to another day. If Kynex's microphone is on, Kynex asks the same question aloud and the
  * patient can say the answer. The server decides whether there is a card today (routes/signup12.ts): never before
  * the sign-up is finished, never while a safety stop is open, and never a question that already has an answer.
+ *
+ * `detailed` (26 Dec 2026): the detailed assessment is not done and the patient pressed "Later". The questions then
+ * come from the assessment, and its slim line stands under the question, or alone on a day without one.
  */
-export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
+export function LaterQuestion({ lang, detailed }: { lang: "en" | "hi"; detailed?: Detailed }) {
   const en = lang === "en";
   const ai = useAssistant();
   const qc = useQueryClient();
@@ -33,20 +39,29 @@ export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
   }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const voiceOn = ai.state === "listening" || ai.state === "waiting" || ai.state === "speaking";
+  const ofAssessment = (c: LaterCard) => !!detailed || /^d\d/.test(c.id);
+  const ask = (c: LaterCard) => (ofAssessment(c) ? askD(c.id, c.prompt, lang) : questionText({ questionId: c.id, prompt: c.prompt }, lang));
+  const choice = (c: LaterCard, o: string) => (ofAssessment(c) ? optD(c.id, o, lang) : optionText({ questionId: c.id, prompt: c.prompt }, o, lang));
   // The join with Kynex's voice (lib/assistant/later.ts): while the card asks, the voice knows the question, the words
   // on each choice and on "Not now". It asks once when the line is open on Home and presses what the patient says.
   const showing = !!card && toured && stage === "ask";
   useEffect(() => {
     if (!showing || !card) return;
-    const about = { questionId: card.id, prompt: card.prompt };
-    laterQuestion.current = { question: questionText(about, lang), choices: card.options.map((o) => optionText(about, o, lang)), not_now: en ? "Not now" : "अभी नहीं" };
+    laterQuestion.current = { question: ask(card), choices: card.options.map((o) => choice(card, o)), not_now: en ? "Not now" : "अभी नहीं" };
     return () => {
       laterQuestion.current = null;
     };
   }, [showing, card, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!card || !toured) return null;
-  const about = { questionId: card.id, prompt: card.prompt };
+  if (!toured) return null;
+  const slim = detailed && !detailed.done && <DetailedSlim state={detailed} lang={lang} />;
+  if (!card)
+    return slim ? (
+      <section className="nx-g nx-dhome" aria-label={TD.title[lang]}>
+        <p className="tp">{TD.title[lang]}</p>
+        {slim}
+      </section>
+    ) : null;
   const many = card.answerType === "Multiple choice";
   async function run(work: () => Promise<unknown>, then: "done" | "later") {
     setBusy(true);
@@ -63,7 +78,10 @@ export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
       setBusy(false);
     }
   }
-  const save = (value: unknown) => void run(() => answerLater(card.id, card.answerType === "Goal picker" ? { choice: value } : value), "done");
+  const save = (picks: unknown) => {
+    const value = card.answerType === "Goal picker" ? { choice: picks } : card.answerType === "Number 0-10" ? Number(picks) : picks;
+    void run(async () => (ofAssessment(card) ? qc.setQueryData(DETAILED_KEY, await saveDetailed(card.id, value)) : answerLater(card.id, value)), "done");
+  };
 
   if (stage !== "ask") {
     return (
@@ -83,9 +101,9 @@ export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
     <section className={`nx-g nx-s12-ask ${voiceOn ? "voice" : ""}`} aria-label={en ? "A question from Kynex" : "Kynex का एक सवाल"}>
       <p className="lab">
         <VoiceMark mood={voiceOn ? "listening" : "idle"} className="size-[22px] shrink-0" />
-        {voiceOn ? (en ? "Kynex is asking" : "Kynex पूछ रहा है") : en ? "A question from Kynex" : "Kynex का एक सवाल"}
+        {voiceOn ? (en ? "Kynex is asking" : "Kynex पूछ रहा है") : ofAssessment(card) ? (en ? "Today’s question" : "आज का सवाल") : en ? "A question from Kynex" : "Kynex का एक सवाल"}
       </p>
-      <h3>{questionText(about, lang)}</h3>
+      <h3>{ask(card)}</h3>
       <div className="nx-chips">
         {card.options.map((o) => (
           <button
@@ -100,7 +118,7 @@ export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
               setPicked(picked.includes(o) ? picked.filter((p) => p !== o) : none ? [o] : [...picked.filter((p) => !/^(none|none of these|no)$/i.test(p)), o]);
             }}
           >
-            {optionText(about, o, lang)}
+            {choice(card, o)}
           </button>
         ))}
       </div>
@@ -123,6 +141,7 @@ export function LaterQuestion({ lang }: { lang: "en" | "hi" }) {
           {en ? "Not now" : "अभी नहीं"}
         </button>
       </div>
+      {slim}
     </section>
   );
 }

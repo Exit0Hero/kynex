@@ -11,8 +11,8 @@ export function SecuritySteps({ children }: { children: ReactNode }) {
 
   if (!pinDecided()) return <PinOffer onDone={again} />;
   if (hasPin() && !isUnlocked()) return <PinLock onDone={again} />;
-  // The tour of Home waits while the movement test at the end of sign-up is on the camera.
-  if (!tourDone() && !path.startsWith("/movement-tests"))
+  // The tour of Home waits while the detailed assessment or the movement test after sign-up is on the screen.
+  if (!tourDone() && !path.startsWith("/movement-tests") && !path.startsWith("/questionnaire/detailed"))
     return (
       <>
         {children}

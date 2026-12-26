@@ -97,7 +97,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   const [working, setWorking] = useState(false);
   const [path] = useLocation();
   // On a question page the bubble must not hide the question.
-  const asking = path === "/questionnaire" || path === "/session";
+  const asking = path.startsWith("/questionnaire") || path === "/session";
   const on = ai.state !== "off" && ai.state !== "nomic" && ai.state !== "offline" && ai.state !== "error";
 
   useEffect(() => {

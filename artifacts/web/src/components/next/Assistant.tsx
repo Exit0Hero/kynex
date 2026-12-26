@@ -371,7 +371,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         case "note_for_physio": {
           // On a page that is asking a question, the words are the answer to it, not a note.
           if (signupNow()) return { done: false, error: "The sign-up conversation is on the screen. Pass the patient's words on with signup_said instead." };
-          if (location.pathname === "/questionnaire" || (location.pathname === "/session" && look().sliders.length)) {
+          if (location.pathname.startsWith("/questionnaire") || (location.pathname === "/session" && look().sliders.length)) {
             return { done: false, error: "A question is on the screen. Answer it with tap or set_slider instead.", ...look() };
           }
           const pain = typeof args.pain === "number" ? Math.max(0, Math.min(10, Math.round(args.pain))) : null;

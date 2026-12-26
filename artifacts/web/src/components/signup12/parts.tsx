@@ -14,9 +14,10 @@ import { NIco, type NIcoName } from "../next/NIco.tsx";
  * be within one screen... I don't want to scroll"). The top and the foot stay where they are; only the middle moves,
  * and only when its content cannot fit (question 2's nine lines on a small phone).
  */
-export function Page12({ top, children, foot }: { top: ReactNode; children: ReactNode; foot?: ReactNode }) {
+/** `round`: the page wears the round style (components/detailed/parts.tsx). */
+export function Page12({ top, children, foot, round }: { top: ReactNode; children: ReactNode; foot?: ReactNode; round?: boolean }) {
   return (
-    <main className="nx-s12-page">
+    <main className={`nx-s12-page ${round ? "nx-round" : ""}`}>
       <div className="nx-page nx-s12-in">
         <div className="nx-s12-top">{top}</div>
         <div className="nx-s12-mid">{children}</div>

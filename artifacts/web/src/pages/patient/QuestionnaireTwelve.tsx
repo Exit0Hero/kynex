@@ -15,8 +15,9 @@ import { putMicOff } from "../../lib/assistant/mic-ask.ts";
 import { useLang } from "../../lib/lang.ts";
 import { questionText } from "../../lib/questions-hi.ts";
 import { moveOnFrom, safetyButton } from "../../lib/signup-flow.ts";
+import { DETAILED_PATH } from "../../lib/detailed/api.ts";
 import { signupVoice, tellVoice, type SignupHeard } from "../../lib/signup/voice.ts";
-import { setTestsState, testsState } from "../../lib/signup/tests.ts";
+import { setTestsState } from "../../lib/signup/tests.ts";
 import { fetch12, finish12, KEY12, said12, save12, saveAbout, type Gender, type Hurt, type Id12, type Q12, type State12 } from "../../lib/signup12/api.ts";
 import { GENDER, hurtsOf, labelsOf, LEVELS, opt, pendingIn, pictureOf, promptOf, sayHint, SPINE, spokenFor, SPOTS, summaryOf, T, type Lang } from "../../lib/signup12/words.ts";
 import { useSeenLast } from "../../lib/use-seen-last.ts";
@@ -66,7 +67,7 @@ const GENDER_Q = { questionId: "1.2", prompt: "To begin, are you…" };
  *
  * Questions 2 and 3 are the safety questions: each line is answered by a clear yes or no on the screen, never taken
  * from what was said, and "None of these" is only pressed by hand. Then "Here's what I understood", the first picture
- * (which only repeats what the patient said) and the short movement test.
+ * (which only repeats what the patient said), and from there the detailed assessment (DetailedAssessment.tsx).
  *
  * Every page keeps its main button in sight without scrolling, moves on only from the question that was answered, and
  * ignores taps for a moment after it comes up (lib/signup-flow.ts). No algorithm: nothing here names a condition or
@@ -296,10 +297,10 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     if (to === "talk" && ai.available && !voiceOn) void ai.start();
   };
 
-  // "Here is your first picture": only what the patient said, then the short movement test.
+  // "Here is your first picture": only what the patient said, then the detailed assessment (approved 26 Dec 2026). The
+  // short movement test now comes at the end of that, for patients without a centre.
   if (picture) {
     const p = pictureOf(state, lang);
-    const tests = testsState();
     const leave = (to: string) => {
       void qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
       navigate(to);
@@ -308,22 +309,15 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
       <Page12
         top={null}
         foot={
-          tests === "none" ? (
-            <>
-              <button type="button" className="nx-pb" onClick={() => leave("/movement-tests")}>
-                <NIco name="cam" />
-                {en ? "Do the short movement test" : "छोटा movement test कीजिए"}
-              </button>
-              <button type="button" className="nx-sb mt-2.5" onClick={() => leave("/")}>
-                {en ? "Later" : "बाद में"}
-              </button>
-              <p className="mt-2 text-center text-[13px] text-ink-soft">{en ? "About 2 minutes. You can stop at any time." : "लगभग 2 मिनट। जब चाहें, रोक दीजिए।"}</p>
-            </>
-          ) : (
-            <button type="button" className="nx-pb" onClick={() => leave("/")}>
-              {en ? "Go to my home" : "मेरे होम पर जाएँ"}
+          <>
+            <button type="button" className="nx-pb" onClick={() => leave(DETAILED_PATH)}>
+              {en ? "Start the detailed assessment" : "विस्तृत assessment शुरू करें"}
             </button>
-          )
+            <button type="button" className="nx-sb mt-2.5" onClick={() => leave("/")}>
+              {en ? "Later" : "बाद में"}
+            </button>
+            <p className="mt-2 text-center text-[13px] text-ink-soft">{en ? "4 short parts. Stop at any time, your answers are kept." : "4 छोटे हिस्से। जब चाहें रुकिए, आपके जवाब सेव रहेंगे।"}</p>
+          </>
         }
       >
         <div className="mt-[14px] flex items-center gap-4">
@@ -339,7 +333,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
           {p.howLong && <Row12 icon="clock" title={en ? "How long" : "कब से"} note={p.howLong} />}
           {p.worse && <Row12 icon="chart" title={en ? "What makes it worse" : "किससे बढ़ता है"} note={p.worse} />}
         </div>
-        <p className="nx-sub mt-4 text-[15.5px] leading-normal">{en ? "Your physio reads all of this and confirms your plan." : "आपके फ़िज़ियो यह सब पढ़कर आपका plan पक्का करेंगे।"}</p>
+        <p className="nx-sub mt-4 text-[15.5px] leading-normal">{en ? "A few more questions help your physio plan your care. I will not ask you the same thing twice." : "कुछ और सवालों से आपके फ़िज़ियो आपका plan बेहतर बना पाएँगे। मैं एक ही बात दो बार नहीं पूछूँगा।"}</p>
       </Page12>
     );
   }

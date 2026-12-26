@@ -11,10 +11,12 @@ import { NIco } from "../components/next/NIco.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
 import { failed, must, ok } from "../lib/api.ts";
+import { useDetailed } from "../lib/detailed/api.ts";
 import { useLang } from "../lib/lang.ts";
 import { HOME_PICTURE } from "../lib/pictures.ts";
 import { greetOn } from "../lib/prefs.ts";
 import { doneSessions, painSeries } from "../lib/progress.ts";
+import { useWide } from "../lib/use-wide.ts";
 
 /** Set when a session has just been finished, so Home's Kynex offers a booking once (see SessionPlayer). */
 export const JUST_FINISHED_KEY = "kynex-just-finished";
@@ -77,6 +79,11 @@ export function PatientHome({ me }: { me: Me }) {
       };
 
   // One thing at a time: while the "build your plan" prompt is up, Kynex does not also speak.
+  // The detailed assessment, until it is done, stands first on a phone (approved 26 Dec 2026). On a computer, and for
+  // everything else Kynex asks, the card is at the top of the right-hand side.
+  const wide = useWide();
+  const detailed = useDetailed(!me.onboarding.questionnaireNeeded).data;
+  const asksFirst = !wide && !!detailed?.open && !detailed.done;
   const planPrompt = me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden;
 
   return (
@@ -89,6 +96,11 @@ export function PatientHome({ me }: { me: Me }) {
           {t.offers.map((o) => (
             <OfferCard key={o.id} entry={o} />
           ))}
+          {!planPrompt && asksFirst && (
+            <div className="mb-3 empty:hidden">
+              <KynexAsks lang={lang} />
+            </div>
+          )}
           <div className="grid gap-3 lg:mt-3 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
             <div className="flex flex-col gap-3">
               {t.plan && <WeekCard plan={t.plan} sessions={sessions ?? []} en={en} />}
@@ -148,8 +160,8 @@ export function PatientHome({ me }: { me: Me }) {
             </div>
 
             <div className="flex flex-col gap-3">
-              {/* One question from Kynex, at most one a day (the questions the sign-up no longer asks), or its offer to add scan reports. */}
-              {!planPrompt && <KynexAsks lang={lang} />}
+              {/* The detailed assessment, one question from Kynex (at most one a day), or its offer to add scan reports. */}
+              {!planPrompt && !asksFirst && <KynexAsks lang={lang} />}
               <div className="grid grid-cols-2 gap-2.5">
                 <button type="button" className="nx-g nx-act" onClick={() => setSheet("physio")}>
                   <span className="t">

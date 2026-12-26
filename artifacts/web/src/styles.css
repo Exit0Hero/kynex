@@ -1295,6 +1295,59 @@ button.nx-or { min-height: 48px; padding: 0 16px; border-radius: 999px; backgrou
 .nx-s12-ask.said b { display: block; font-size: 17px; font-weight: 600; }
 .nx-s12-ask.said small { display: block; font-size: 14px; color: var(--color-ink-soft); margin-top: 2px; line-height: 1.35; }
 
+/* ---------- The round style (D-194) and the detailed assessment (drawings approved 26 Dec 2026) ----------
+   One rule: every answer is the same full pill, and every mark is a circle at its right end. */
+.nx-round .nx-s12-opt { border-radius: 999px; min-height: 52px; padding: 8px 14px 8px 24px; justify-content: space-between; font-size: 17px; line-height: 1.22; background: rgb(255 255 255 / 0.8); border-color: rgb(255 255 255 / 0.95); }
+.nx-round .nx-s12-opt > span { flex: 1; min-width: 0; text-align: left; }
+.nx-round .nx-s12-opt small { display: block; font-size: 13.5px; color: var(--color-ink-soft); font-weight: 400; margin-top: 1px; }
+.nx-round .nx-s12-opt[aria-pressed="true"], .nx-round .nx-s12-opt[aria-checked="true"], .nx-round .nx-s12-opt.on { background: #28405d; border-color: #28405d; color: #fff; font-weight: 600; }
+.nx-round .nx-s12-opt[aria-pressed="true"] small, .nx-round .nx-s12-opt[aria-checked="true"] small, .nx-round .nx-s12-opt.on small { color: rgb(255 255 255 / 0.78); }
+.nx-round .rc { width: 28px; height: 28px; border-radius: 50%; flex: none; display: grid; place-items: center; border: 1.5px solid rgb(31 51 80 / 0.24); background: #fff; color: #fff; }
+.nx-round .rc svg { width: 17px; height: 17px; stroke-width: 3; display: none; }
+.nx-round [aria-pressed="true"] .rc, .nx-round [aria-checked="true"] .rc, .nx-round .on .rc, .nx-round .rc.on { background: #f48020; border-color: #f48020; }
+.nx-round [aria-pressed="true"] .rc svg, .nx-round [aria-checked="true"] .rc svg, .nx-round .on .rc svg, .nx-round .rc.on svg, .nx-round .rc.plus svg, .nx-round .rc.mic svg { display: block; }
+.nx-round .rc.plus { border-color: transparent; background: rgb(244 128 32 / 0.13); color: #b9530c; }
+.nx-round .rc.plus svg { stroke-width: 2.4; }
+.nx-round .rc.mic { width: 44px; height: 44px; margin: -6px -8px -6px 0; border-color: transparent; background: rgb(244 128 32 / 0.13); color: #b9530c; }
+.nx-round .rc.mic svg { width: 22px; height: 22px; stroke-width: 1.8; }
+.nx-round .nx-s12-opt.own { background: #fff; box-shadow: 0 0 0 2px #f48020; }
+.nx-round .nx-s12-opt.own input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 17px; }
+.nx-round .rl-list { display: flex; flex-direction: column; gap: 8px; }
+.nx-round .rl-list .gap { height: 4px; }
+.nx-round .rl-lab { font-size: 15.5px; color: var(--color-ink-soft); margin: 16px 4px 10px 24px; }
+.nx-round .nx-heardc { border-radius: 30px; padding: 16px 24px 18px; }
+.nx-round .rl-n { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; max-width: 420px; }
+.nx-round .rl-n button { aspect-ratio: 1; border-radius: 50%; background: rgb(255 255 255 / 0.85); border: 1px solid #fff; box-shadow: 0 6px 14px -10px rgb(31 51 80 / 0.3); font-size: 20px; }
+.nx-round .rl-n button[aria-pressed="true"] { background: #28405d; color: #fff; font-weight: 700; box-shadow: 0 0 0 3px #f48020; }
+.nx-round .rl-ends { display: flex; justify-content: space-between; max-width: 420px; font-size: 14.5px; color: var(--color-ink-soft); margin-top: 16px; }
+.nx-round .nx-s12-foot .nx-sb { margin-top: 10px; }
+.nx-s12-kept.off { background: rgb(31 51 80 / 0.07); color: var(--color-ink); font-weight: 500; }
+@media (max-height: 720px) {
+  .nx-round .nx-s12-mid .nx-s12-opt { min-height: 44px; font-size: 16px; padding: 5px 10px 5px 20px; }
+  .nx-round .nx-s12-opt small { font-size: 12.5px; margin: 0; }
+  .nx-round .rl-list { gap: 6px; }
+  .nx-round .rl-list .gap { display: none; }
+  /* Seven rows, as the goals are: a little closer together, so the last one is not under the buttons. */
+  .nx-round .rl-list:has(> :nth-child(7)) { gap: 4px; margin-top: -10px; }
+  .nx-round .rc { width: 24px; height: 24px; }
+  .nx-round .rl-n { gap: 8px; }
+  .nx-round .rl-lab { margin: 10px 4px 6px 20px; font-size: 14px; }
+  .nx-round .nx-heardc { padding: 10px 18px 12px; font-size: 15.5px; }
+}
+/* The detailed assessment on Home */
+.nx-dhome { padding: 14px 16px; border-radius: 30px; }
+.nx-dhome .tp { color: #b9530c; font-size: 12.5px; letter-spacing: 0.09em; font-weight: 700; text-transform: uppercase; }
+.nx-dhome h3 { font-size: 20px; line-height: 1.25; font-weight: 500; margin-top: 6px; }
+.nx-dhome .seg { display: flex; gap: 6px; margin: 10px 0 12px; }
+.nx-dhome .seg i { flex: 1; height: 6px; border-radius: 9px; background: rgb(31 51 80 / 0.1); }
+.nx-dhome .seg i.on { background: #f48020; }
+.nx-dhome .row { display: flex; gap: 10px; align-items: center; }
+.nx-dhome .row .nx-pb { flex: 1; min-height: 44px; font-size: 16px; }
+.nx-dhome .row .q { flex: none; min-height: 44px; padding: 0 18px; font-size: 15px; font-weight: 600; color: #28405d; border-radius: 999px; background: rgb(31 51 80 / 0.06); }
+.nx-dslim { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; padding: 8px 12px 8px 16px; border-radius: 999px; background: rgb(31 51 80 / 0.06); font-size: 14.5px; font-weight: 600; color: #28405d; }
+.nx-dslim span { flex: 1; }
+.nx-dslim svg { width: 18px; height: 18px; }
+
 /* Scan reports (drawings approved 24 Dec 2026): the offer on Home, the pop-ups and the list under Care. */
 .nx-scan2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 9px; margin: 12px 0 6px; }
 .nx-scan2 .nx-pb, .nx-scan2 .nx-sb { min-height: 50px; font-size: 15.5px; padding: 0 10px; }

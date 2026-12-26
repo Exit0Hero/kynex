@@ -2,8 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { addPage, agreeScans, capital, fetchScans, fileUrl, newReport, offerText, prepare, removeReport, reportName, reportNote, scansNotNow, SCANS_KEY, SCAN_TYPES, typeName, type Report, type Scans, type ScanType } from "../lib/scans.ts";
 import { T, type Lang } from "../lib/signup12/words.ts";
+import { useDetailed } from "../lib/detailed/api.ts";
 import { useToured } from "../lib/use-toured.ts";
 import { Sheet } from "../pages/PatientHome.tsx";
+import { DetailedCard } from "./detailed/HomeCard.tsx";
 import { NIco } from "./next/NIco.tsx";
 import { LaterQuestion } from "./signup12/LaterQuestion.tsx";
 import { VoiceMark } from "./VoiceMark.tsx";
@@ -15,7 +17,10 @@ import { VoiceMark } from "./VoiceMark.tsx";
  */
 export const useScans = (enabled = true) => useQuery({ queryKey: SCANS_KEY, queryFn: fetchScans, staleTime: 60_000, retry: 0, enabled });
 
-/** Home's one card from Kynex: the offer to add reports when there is one, otherwise today's question. */
+/**
+ * Home's one card from Kynex. Until the detailed assessment is done or put off, it is that card and nothing else.
+ * Otherwise the offer to add reports when there is one, or today's question.
+ */
 export function KynexAsks({ lang }: { lang: Lang }) {
   const en = lang === "en";
   const toured = useToured();
@@ -25,12 +30,15 @@ export function KynexAsks({ lang }: { lang: Lang }) {
   const [card, setCard] = useState<null | "offer" | "mine" | "later">(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState(false);
+  const detailed = useDetailed(toured).data;
+  const waiting = detailed?.open && !detailed.done ? detailed : undefined;
   useEffect(() => {
     if (scans?.offer && card === null) setCard("offer");
   }, [scans?.offer, card]);
 
   if (!toured) return null;
-  if (!scans || card === null) return <LaterQuestion lang={lang} />;
+  if (waiting && !waiting.putOff) return <DetailedCard state={waiting} lang={lang} />;
+  if (!scans || card === null) return <LaterQuestion lang={lang} detailed={waiting} />;
   if (card === "later") {
     return (
       <section className="nx-g nx-s12-ask said" aria-live="polite">
@@ -135,7 +143,7 @@ export function CareScans({ lang, scans, onClose }: { lang: Lang; scans: Scans; 
   );
 }
 
-type Open = { step: "add" } | { step: "remove" | "view"; report: Report };
+export type Open = { step: "add" } | { step: "remove" | "view"; report: Report };
 
 function X({ en, onClick }: { en: boolean; onClick: () => void }) {
   return (
@@ -192,7 +200,7 @@ function Rows({ reports, lang, onOpen }: { reports: Report[]; lang: Lang; onOpen
 }
 
 /** The pop-ups: agree (once), which report, photo or file, added; and removing or opening one. */
-function ScanSheets({ scans, lang, open, onClose }: { scans: Scans; lang: Lang; open: Open; onClose: () => void }) {
+export function ScanSheets({ scans, lang, open, onClose }: { scans: Scans; lang: Lang; open: Open; onClose: () => void }) {
   const en = lang === "en";
   const qc = useQueryClient();
   const [type, setType] = useState<ScanType | null>(null);

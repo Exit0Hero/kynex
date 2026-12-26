@@ -313,18 +313,34 @@ describe("the questions asked later, on Home", () => {
     return cookie;
   }
 
+  /** Someone who has also done the detailed assessment, yesterday: Home then asks the few questions left. */
+  async function assessed(mobile: string) {
+    const cookie = await finished(mobile);
+    const D = await import("../src/questionnaire/detailed.ts");
+    for (const q of D.detailedFor({})) {
+      const options = q.id === "7.1" ? ["Walk to the temple"] : q.id === "4.7" ? ["No, I sleep well"] : q.options;
+      const value = q.kind === "number" ? 3 : q.kind === "goal" ? { choice: options[0] } : q.kind === "many" ? [q.none ?? options[0]] : options[0];
+      assert.equal((await call("PUT", `/detailed/answers/${q.id}`, cookie, { value })).status, 200, q.id);
+    }
+    const { getDb, schema } = await import("@kynex/db");
+    const { eq } = await import("drizzle-orm");
+    const { db } = await getDb();
+    const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.mobile, mobile));
+    await db.update(schema.questionnaireAnswers).set({ answeredAt: new Date(Date.now() - 86_400_000) }).where(eq(schema.questionnaireAnswers.userId, u!.id));
+    return cookie;
+  }
+
   test("nothing is asked before the sign-up is finished", async () => {
     const cookie = await patient("+919811300021");
     assert.equal(await later(cookie), null);
   });
 
-  test("the first card asks about scans or tests; once answered, nothing more is asked that day", async () => {
-    const cookie = await finished("+919811300022");
+  test("the first card asks about exercise days; once answered, nothing more is asked that day", async () => {
+    const cookie = await assessed("+919811300022");
     const card = await later(cookie);
-    assert.equal(card?.id, "6.1");
-    assert.equal(card?.prompt, "Have you had any scans or tests for this?");
-    assert.deepEqual(card?.options, ["X-ray", "MRI", "CT", "Blood tests", "None"]);
-    assert.equal((await call("PUT", "/questionnaire/answers/6.1", cookie, { value: ["MRI", "X-ray"] })).status, 200);
+    assert.equal(card?.id, "7.3");
+    assert.ok(card!.options.length > 2);
+    assert.equal((await call("PUT", "/questionnaire/answers/7.3", cookie, { value: card!.options[0] })).status, 200);
     assert.equal(await later(cookie), null, "at most one a day");
   });
 
@@ -349,8 +365,8 @@ describe("the questions asked later, on Home", () => {
   });
 
   test("Not now puts the question off, and it is not asked again that day", async () => {
-    const cookie = await finished("+919811300023");
-    assert.equal((await later(cookie))?.id, "6.1");
+    const cookie = await assessed("+919811300023");
+    assert.equal((await later(cookie))?.id, "7.3");
     assert.equal((await call("POST", "/signup12/later/not-now", cookie)).status, 200);
     assert.equal(await later(cookie), null);
   });

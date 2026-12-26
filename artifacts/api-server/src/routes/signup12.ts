@@ -4,9 +4,11 @@ import { Router } from "express";
 import { ageOn } from "../auth/age.ts";
 import { requireRole } from "../auth/sessions.ts";
 import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Question } from "../questionnaire/logic.ts";
-import { ABOUT, afterPlaces, check12, complete, IDS, is12, LATER, next12, safety12, TWELVE_VERSION, twelveFor, type Answers12, type Id12, type Q12 } from "../questionnaire/twelve.ts";
+import { ABOUT, afterPlaces, check12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, TWELVE_VERSION, twelveFor, type Answers12, type Id12, type Q12 } from "../questionnaire/twelve.ts";
 import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
+import { understandDetailed } from "../questionnaire/understand-detailed.ts";
 import { ack12, apply12, understand12 } from "../questionnaire/understand12.ts";
+import { answeredOnDay, dayOf, loadDetailed, openD, saveD } from "./detailed.ts";
 import { keep, loadState, saveAnswer } from "./questionnaire.ts";
 
 const { questionnaireAnswers, safetyFlags, signupSaid, users } = schema;
@@ -205,7 +207,7 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
 
   // Beyond the 12: About you, and the questions the app asks later. The same rules as before, on those questions only.
   const today = new Date();
-  const beyond = new Set<string>([...LATER, ABOUT.age, ABOUT.height, ABOUT.weight, ABOUT.gender]);
+  const beyond = new Set<string>([...FROM_SAID, ABOUT.age, ABOUT.height, ABOUT.weight, ABOUT.gender]);
   const can = s.sheet.all.filter((q) => beyond.has(q.questionId) && isVisible(q, s.sheet.profile, s.sheet.answers, today) && q.safetyAction === "").map((q) => withResolvedOptions(q, s.sheet.answers));
   const extra = understandByRules(text, lang, can, s.sheet.answers as Answers, focus && beyond.has(focus) ? focus : undefined, labels);
   const more = applyUnderstanding(extra, s.sheet.all, s.sheet.profile, s.sheet.answers as Answers, today);
@@ -215,6 +217,17 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
     await keep(who, { key: a.question.questionId, kind: "said", text: a.found.text, words: a.found.words });
   }
   for (const x of more.extras) await keep(who, { key: x.key, kind: "extra", text: x.text, words: x.words });
+
+  // Said outright at sign-up, and one of the detailed assessment's one-answer questions ("mornings are the worst"): kept,
+  // so it is not asked there. Its "choose all that apply" questions are still asked, because one thing named in passing
+  // is not the whole answer.
+  const d = await loadDetailed(userId);
+  for (const f of understandDetailed(text, d.questions, d.sheet.answers)) {
+    const q = d.questions.find((x) => x.id === f.id)!;
+    if ((q.kind !== "one" && q.kind !== "number") || d.answers[f.id] !== undefined) continue;
+    await saveD(who, d, q, f.value);
+    await keep(who, { key: f.id, kind: "said", text: "", words: f.words.slice(0, 200) });
+  }
 
   const nothingHelped = more.extras.some((x) => x.key === "x.helped" && x.text === "nothing");
   const keys = [...applied.map((a) => a.id as string), ...more.answers.filter((a) => beyond.has(a.question.questionId)).map((a) => a.question.questionId)];
@@ -236,33 +249,41 @@ signup12Router.post("/signup12/finish", requireRole("patient"), async (req, res)
   res.json(view(await load(userId)));
 });
 
-/** The day in India, so "at most one a day" turns over at midnight there. */
-const dayOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
 const NOT_NOW = "later.notnow";
 
 /**
- * The one question the app may ask on Home today, or none. At most one a day: once a later question has been answered
- * or put off ("Not now"), nothing more is asked until tomorrow. Only after sign-up, never while a safety stop is open,
- * and never a question that already has an answer (by tap, or from what the patient said aloud at sign-up).
+ * The one question the app may ask on Home today, or none. At most one a day: once a question has been answered or
+ * put off ("Not now"), nothing more is asked until tomorrow. Only after sign-up, never while a safety stop is open,
+ * and never a question that already has an answer (by tap, or from what the patient said aloud).
+ *
+ * One list (26 Dec 2026): until the detailed assessment is done its questions come first, but only for someone who
+ * pressed "Later" on the assessment's own card, and from the next day. Until then Home shows that card and no second
+ * question. The safety question is left for the assessment itself, where every line is read in full.
  */
 async function laterCard(userId: string) {
   const { db } = await getDb();
-  const sheet = await loadState(userId);
-  if (!sheet.set || !sheet.done) return null;
-  const [stop] = await db.select({ id: safetyFlags.id }).from(safetyFlags).where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt)));
-  if (stop) return null;
+  const d = await loadDetailed(userId);
+  const { sheet } = d;
+  if (!sheet.set || !openD(d)) return null;
   const today = dayOf(new Date());
-  const answered = await db.select({ at: questionnaireAnswers.answeredAt }).from(questionnaireAnswers).where(and(eq(questionnaireAnswers.userId, userId), inArray(questionnaireAnswers.questionId, LATER)));
-  if (answered.some((a) => dayOf(a.at) === today)) return null;
+  const waiting = d.questions.filter((q) => d.answers[q.id] === undefined);
+  if (waiting.length && (!d.putOff || dayOf(d.putOff) === today)) return null;
+  if (await answeredOnDay(userId, today)) return null;
   const [putOff] = await db.select({ at: signupSaid.updatedAt }).from(signupSaid).where(and(eq(signupSaid.userId, userId), eq(signupSaid.key, NOT_NOW)));
   if (putOff && dayOf(putOff.at) === today) return null;
+  if (waiting.length) {
+    const q = waiting.find((x) => !x.safety);
+    if (!q) return null;
+    const type = { number: "Number 0-10", one: "Single choice", many: "Multiple choice", goal: "Goal picker" }[q.kind];
+    // No typing on the card: the patient's own words are left for the assessment.
+    return { id: q.id, prompt: q.prompt, answerType: type, options: q.kind === "number" ? Array.from({ length: 11 }, (_, i) => String(i)) : q.options.filter((o) => o !== "Write my own"), told: q.told };
+  }
   const now = new Date();
   for (const id of LATER) {
     const q = sheet.all.find((x) => x.questionId === id);
     if (!q || !isVisible(q, sheet.profile, sheet.answers, now) || sheet.answers[id] !== undefined) continue;
     const r = withResolvedOptions(q, sheet.answers);
-    // No typing on the card: the goal's "Write my own" is left for the goal page.
-    return { id, prompt: r.prompt, answerType: r.answerType, options: r.options.filter((o) => o !== "Write my own") };
+    return { id, prompt: r.prompt, answerType: r.answerType, options: r.options, told: [] };
   }
   return null;
 }
