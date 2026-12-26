@@ -338,7 +338,7 @@ describe("when Home may ask, and which offer Care shows", () => {
   });
   test("no invitation and no offer for a child, or in the week after extreme pain", async () => {
     const { db } = await getDb();
-    await db.insert(S.symptomReports).values({ clinicId: me.clinicId, patientId: me.id, pain: 10, source: "patient", text: "test" });
+    await db.insert(S.symptomReports).values({ clinicId: me.clinicId, patientId: me.id, pain: 10, source: "home", text: "test" });
     assert.equal((await seen()).inviteOffers, false);
     assert.equal((await put({ offers: true })).offer, null);
     await db.delete(S.symptomReports).where(eq(S.symptomReports.patientId, me.id));
@@ -541,6 +541,9 @@ describe("finding what to say", () => {
     const done = { clinicId: me.clinicId, patientId: me.id, day: DAY, status: "completed" as const, reviewedAt: clock.now() };
     await db.insert(S.sessions).values([{ ...done, reviewNote: "Go gently" }, { ...done, reviewNote: "" }]);
     const spouse = (await signIn(SPOUSE)).cookie;
+    const patientSays = (access: boolean) =>
+      db.update(S.familyLinks).set({ access, permMessages: access, decidedBy: "patient" }).where(and(eq(S.familyLinks.patientId, me.id), eq(S.familyLinks.slot, "spouse")));
+    await patientSays(true);
     const [link] = await db.select().from(S.familyLinks).where(and(eq(S.familyLinks.patientId, me.id), eq(S.familyLinks.slot, "spouse")));
     assert.equal((await call("POST", `/family/following/${link!.id}/cheer`, spouse, { text: "Proud of you" })).status, 200);
     await run();
@@ -548,6 +551,11 @@ describe("finding what to say", () => {
     assert.deepEqual((await list()).items.map((i) => i.kind).sort(), ["family_cheer", "physio_message", "report_ready"]);
     assert.equal(inbox.length, 3);
     assert.ok(!JSON.stringify(inbox.map((i) => i.message)).includes("Go gently"));
+
+    assert.equal((await call("POST", `/family/following/${link!.id}/cheer`, spouse, { text: "Well done today" })).status, 200);
+    await patientSays(false);
+    await run();
+    assert.equal(inbox.length, 3, "nothing from someone whose access was taken away");
   });
   test("a visit: the evening before and two hours before; a cancelled one says nothing", async () => {
     const { db } = await getDb();

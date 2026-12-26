@@ -108,7 +108,7 @@ export const TEMPLATES = {
   },
 } satisfies Record<string, Template>;
 
-const CHEER_HI: Record<string, string> = { "Proud of you": "आप पर गर्व है", "Keep going": "ऐसे ही करते रहिए", "Well done today": "आज बहुत बढ़िया किया" };
+const CHEER_HI: Record<string, string> = { "Proud of you": "आप पर गर्व है", "Keep going": "लगे रहिए", "Well done today": "आज बहुत अच्छा किया" };
 
 export type NotificationKind = keyof typeof TEMPLATES;
 export const isKind = (kind: string): kind is NotificationKind => Object.hasOwn(TEMPLATES, kind);

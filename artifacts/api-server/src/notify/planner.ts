@@ -2,6 +2,7 @@ import { getDb, schema } from "@kynex/db";
 import { and, count, eq, gt, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { dueOn } from "../care/plans.ts";
 import { addDays, atMinute, clock, dayOf, minuteOf } from "../care/time.ts";
+import { current } from "../family/links.ts";
 import { LIMITS } from "./rules.ts";
 import { enqueue, sessionDone } from "./queue.ts";
 
@@ -62,15 +63,17 @@ async function reviews(now: Date) {
   }
 }
 
+/** Only from someone who still has access: the same rule as the Kin page (family/links.ts). */
 async function cheers(now: Date) {
   const { db } = await getDb();
   const rows = await db
-    .select({ id: familyCheers.id, clinicId: familyCheers.clinicId, userId: familyCheers.patientId, text: familyCheers.text, name: familyLinks.name })
+    .select({ id: familyCheers.id, clinicId: familyCheers.clinicId, userId: familyCheers.patientId, text: familyCheers.text, link: familyLinks })
     .from(familyCheers)
     .innerJoin(familyLinks, eq(familyLinks.id, familyCheers.linkId))
     .where(gte(familyCheers.createdAt, new Date(now.getTime() - DAY)));
   for (const c of rows) {
-    await enqueue({ userId: c.userId, clinicId: c.clinicId, kind: "family_cheer", key: `cheer:${c.id}`, params: { name: c.name, text: c.text }, link: "/kin" });
+    if (!current(c.link).access) continue;
+    await enqueue({ userId: c.userId, clinicId: c.clinicId, kind: "family_cheer", key: `cheer:${c.id}`, params: { name: c.link.name, text: c.text }, link: "/kin" });
   }
 }
 
