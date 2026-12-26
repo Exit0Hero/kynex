@@ -16,8 +16,9 @@ import { requireRole, type SignedInUser } from "../auth/sessions.ts";
 import { clock } from "../care/time.ts";
 import { config } from "../config.ts";
 import { offerFor, wantsCentre } from "../notify/offers.ts";
-import { choicesFor, enqueue, knownAge, recentSafety, sendDue, unreadCount } from "../notify/queue.ts";
+import { choicesFor, enqueue, knownAge, recentSafety, unreadCount } from "../notify/queue.ts";
 import { notificationsOn, runKeyMatches, runNotifications } from "../notify/runner.ts";
+import { sendDue } from "../notify/sender.ts";
 import { isKind, langOf, templateOf } from "../notify/templates.ts";
 import { allowedEndpoint, pushReady, validDeviceKeys } from "../notify/web-push.ts";
 
@@ -178,9 +179,16 @@ notificationsRouter.post("/me/notifications/test", requireRole("patient"), async
   const me = req.user!;
   const key = `test:${randomUUID()}`;
   await enqueue({ userId: me.id, clinicId: me.clinicId, kind: "test", key });
-  await sendDue();
   const { db } = await getDb();
-  const [row] = await db.select({ status: notifications.status, reason: notifications.reason }).from(notifications).where(and(eq(notifications.userId, me.id), eq(notifications.dedupeKey, key)));
+  const mine = () => db.select({ status: notifications.status, reason: notifications.reason }).from(notifications).where(and(eq(notifications.userId, me.id), eq(notifications.dedupeKey, key)));
+  await sendDue(undefined, { userId: me.id });
+  let [row] = await mine();
+  // The minute's own run may be sending something of theirs, or this test itself: give it a moment.
+  for (let i = 0; i < 20 && (row?.status === "waiting" || row?.status === "sending"); i += 1) {
+    await new Promise((r) => setTimeout(r, 250));
+    await sendDue(undefined, { userId: me.id });
+    [row] = await mine();
+  }
   const outcome = row?.status === "sent" ? "sent" : row?.reason === "no_device" || row?.reason === "push_not_set_up" ? row.reason : "failed";
   res.json(SendTestNotificationResponse.parse({ outcome }));
 });

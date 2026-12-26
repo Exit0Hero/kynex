@@ -2804,9 +2804,12 @@ components:
     NotificationRun:
       type: object
       additionalProperties: false
-      required: [sent, skipped, waiting, failed]
+      required: [on, sent, skipped, waiting, failed, more, problems]
       properties:
+        on: {type: boolean, description: "False while KYNEX_PUSH is not on: nothing is looked at or sent"}
         sent: {type: integer}
         skipped: {type: integer}
         waiting: {type: integer}
         failed: {type: integer}
+        more: {type: boolean, description: "The time was up before everything was handled: call again"}
+        problems: {type: integer, description: "Parts of Kynex that could not be read"}

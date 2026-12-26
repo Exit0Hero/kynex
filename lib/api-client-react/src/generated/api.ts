@@ -2280,10 +2280,16 @@ export interface SaveNotificationDeviceRequest {
 }
 
 export interface NotificationRun {
+  /** False while KYNEX_PUSH is not on: nothing is looked at or sent */
+  on: boolean;
   sent: number;
   skipped: number;
   waiting: number;
   failed: number;
+  /** The time was up before everything was handled: call again */
+  more: boolean;
+  /** Parts of Kynex that could not be read */
+  problems: number;
 }
 
 /**

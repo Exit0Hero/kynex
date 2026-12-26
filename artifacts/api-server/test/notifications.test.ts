@@ -28,7 +28,8 @@ const { atMinute, clock, addDays, dayOf } = await import("../src/care/time.ts");
 const { allowedEndpoint, encrypt, publicKeyOf, pushKeys, validDeviceKeys, vapidHeader } = await import("../src/notify/web-push.ts");
 const { decide, isQuiet, LIMITS, STARTING_CHOICES } = await import("../src/notify/rules.ts");
 const { TEMPLATES, templateOf, whenText } = await import("../src/notify/templates.ts");
-const { enqueue, ownPage, queueOffer, sendDue } = await import("../src/notify/queue.ts");
+const { enqueue, ownPage, queueOffer } = await import("../src/notify/queue.ts");
+const { sendDue } = await import("../src/notify/sender.ts");
 const { planNotifications, nudgeMinute } = await import("../src/notify/planner.ts");
 const { offerFor, wantsCentre } = await import("../src/notify/offers.ts");
 const { resetPatientJourney } = await import("../src/auth/reset-journey.ts");
@@ -383,7 +384,7 @@ describe("sending", () => {
   test("a physio's message reaches the phone with neutral words, and the app's list has the full ones", async () => {
     await add("physio_message", "m1", { link: "/reports/1" });
     assert.equal(await add("physio_message", "m1"), false, "never queued twice");
-    assert.deepEqual(await sendDue(), { sent: 1, skipped: 0, waiting: 0, failed: 0 });
+    assert.deepEqual(await sendDue(), { sent: 1, skipped: 0, waiting: 0, failed: 0, more: false });
     assert.equal(inbox.length, 1);
     assert.equal(inbox[0]!.message.title, "You have a new message");
     assert.equal(inbox[0]!.message.count, 1);
@@ -637,5 +638,15 @@ describe("finding what to say", () => {
     assert.equal((await call("POST", "/notifications/run", cookie)).status, 404);
     const res = await call("POST", "/notifications/run", "", undefined, { "x-kynex-run-key": process.env.KYNEX_NOTIFY_RUN_KEY! });
     assert.equal(res.status, 200);
+  });
+  test("the Replit job itself, against this server", async () => {
+    const file = new URL("../../../replit-reminder-job/index.mjs", import.meta.url).href;
+    const { run: job } = (await import(file)) as { run: (env: Record<string, string>) => Promise<{ ok: boolean; line: string }> };
+    const env = { KYNEX_APP_URL: base, KYNEX_NOTIFY_RUN_KEY: process.env.KYNEX_NOTIFY_RUN_KEY! };
+    await plan(8 * 60);
+    at(8, 2);
+    assert.match((await job(env)).line, /^OK: sent 1, /);
+    assert.equal(inbox.length, 1);
+    assert.equal((await job({ ...env, KYNEX_NOTIFY_RUN_KEY: "x".repeat(64) })).ok, false);
   });
 });

@@ -1,0 +1,8 @@
+# A small project of its own on Replit: every 5 minutes it wakes Kynex so reminders go out on time.
+# The set-up steps are in README.md. The two Secrets are never written in a file.
+modules = ["nodejs-24"]
+run = ["node", "index.mjs"]
+
+[deployment]
+deploymentTarget = "scheduled"
+run = ["node", "index.mjs"]

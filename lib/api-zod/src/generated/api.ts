@@ -3505,8 +3505,11 @@ export const RemoveNotificationDeviceResponse = zod.void()
  * @summary For the scheduled job only (header x-kynex-run-key) - find what is due and send it.
  */
 export const RunNotificationsResponse = zod.object({
+  "on": zod.boolean().describe('False while KYNEX_PUSH is not on: nothing is looked at or sent'),
   "sent": zod.int(),
   "skipped": zod.int(),
   "waiting": zod.int(),
-  "failed": zod.int()
+  "failed": zod.int(),
+  "more": zod.boolean().describe('The time was up before everything was handled: call again'),
+  "problems": zod.int().describe('Parts of Kynex that could not be read')
 })

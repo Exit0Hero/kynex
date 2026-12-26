@@ -1,12 +1,12 @@
 import { getDb, schema } from "@kynex/db";
-import { and, count, eq, gt, gte, inArray, isNotNull, lte } from "drizzle-orm";
+import { and, between, count, eq, gt, gte, inArray, isNotNull, lte, notExists, or, sql } from "drizzle-orm";
 import { dueOn } from "../care/plans.ts";
 import { addDays, atMinute, clock, dayOf, minuteOf } from "../care/time.ts";
 import { current } from "../family/links.ts";
 import { seesSamples } from "../shop/catalogue.ts";
 import { BOOK_A_VISIT } from "./offers.ts";
 import { LIMITS } from "./rules.ts";
-import { enqueue, sessionDone } from "./queue.ts";
+import { doneOn, enqueueAll, oneOf, why, type NewNotification } from "./queue.ts";
 
 const { appointments, familyCheers, familyLinks, notificationSettings, notifications, prescriptionItems, prescriptions, productSuggestions, sessions, shopProducts, users } = schema;
 
@@ -25,51 +25,80 @@ export function nudgeMinute(reminderMinute: number, quietStart: number): number 
   return at <= last ? at : null;
 }
 
-async function exerciseReminders(now: Date) {
+/** People whose own time, or whose evening nudge, was within the last hour. Asked of the database in one go, whatever their number. */
+async function exerciseReminders(now: Date): Promise<NewNotification[]> {
   const { db } = await getDb();
   const day = dayOf(now);
   const minute = minuteOf(now);
+  const at = notificationSettings.reminderMinute;
   const people = await db
-    .select({ s: notificationSettings, plan: prescriptions, item: { weekdays: prescriptionItems.weekdays } })
+    .select({ s: notificationSettings, plan: { startDate: prescriptions.startDate, endDate: prescriptions.endDate }, item: { weekdays: prescriptionItems.weekdays } })
     .from(notificationSettings)
     .innerJoin(prescriptions, eq(prescriptions.patientId, notificationSettings.userId))
     .innerJoin(prescriptionItems, eq(prescriptionItems.prescriptionId, prescriptions.id))
-    .where(and(eq(notificationSettings.care, true), isNotNull(notificationSettings.reminderMinute), lte(notificationSettings.reminderMinute, minute)));
-  const due = new Map(people.filter((p) => dueOn(p.plan, p.item, day)).map((p) => [p.s.userId, p.s]));
-  for (const s of due.values()) {
-    const at = s.reminderMinute!;
-    // Only just past the time: someone who picks 7 am at noon is not reminded about this morning.
-    if (minute - at <= 60 && s.updatedAt <= atMinute(day, at) && !(await sessionDone(s.userId, day))) {
-      await enqueue({ userId: s.userId, clinicId: s.clinicId, kind: "exercise_reminder", key: `exercise:${day}`, sendAfter: atMinute(day, at) });
-    }
-    const nudge = nudgeMinute(at, s.quietStart);
-    if (nudge === null || minute < nudge || minute - nudge > 60 || s.updatedAt > atMinute(day, at) || (await sessionDone(s.userId, day))) continue;
-    const [recent] = await db
-      .select({ n: count() })
-      .from(notifications)
-      .where(and(eq(notifications.userId, s.userId), eq(notifications.kind, "missed_session"), eq(notifications.status, "sent"), gte(notifications.sentAt, new Date(now.getTime() - 7 * DAY))));
-    if ((recent?.n ?? 0) >= LIMITS.missedPerWeek) continue;
-    await enqueue({ userId: s.userId, clinicId: s.clinicId, kind: "missed_session", key: `missed:${day}`, sendAfter: atMinute(day, nudge) });
+    .where(
+      and(
+        eq(notificationSettings.care, true),
+        isNotNull(at),
+        or(
+          // Only just past the time: someone who picks 7 am at noon is not reminded about this morning.
+          and(between(at, minute - 60, minute), notQueued(`exercise:${day}`)),
+          and(sql`greatest(${at} + 240, ${NUDGE_FROM}) between ${minute - 60} and ${minute}`, notQueued(`missed:${day}`)),
+        ),
+      ),
+    );
+  const due = [...new Map(people.filter((p) => dueOn(p.plan, p.item, day) && p.s.updatedAt <= atMinute(day, p.s.reminderMinute!)).map((p) => [p.s.userId, p.s])).values()];
+  if (!due.length) return [];
+  const done = await doneOn(due.map((s) => s.userId), day);
+  const todo = due.filter((s) => !done.has(s.userId));
+
+  const nudges = todo.flatMap((s) => {
+    const nudge = nudgeMinute(s.reminderMinute!, s.quietStart);
+    return nudge !== null && minute >= nudge && minute - nudge <= 60 ? [{ s, nudge }] : [];
+  });
+  const enough = await nudgedEnough(nudges.map((n) => n.s.userId), now);
+  return [
+    ...todo
+      .filter((s) => minute - s.reminderMinute! <= 60)
+      .map((s): NewNotification => ({ userId: s.userId, clinicId: s.clinicId, kind: "exercise_reminder", key: `exercise:${day}`, sendAfter: atMinute(day, s.reminderMinute!) })),
+    ...nudges
+      .filter((n) => !enough.has(n.s.userId))
+      .map(({ s, nudge }): NewNotification => ({ userId: s.userId, clinicId: s.clinicId, kind: "missed_session", key: `missed:${day}`, sendAfter: atMinute(day, nudge) })),
+  ];
+
+  function notQueued(key: string) {
+    return notExists(db.select({ one: sql`1` }).from(notifications).where(and(eq(notifications.userId, notificationSettings.userId), eq(notifications.dedupeKey, key))));
   }
 }
 
+/** Who had the evening nudge as often as is allowed in a week. */
+async function nudgedEnough(userIds: string[], now: Date): Promise<Set<string>> {
+  if (!userIds.length) return new Set();
+  const { db } = await getDb();
+  const rows = await db
+    .select({ id: notifications.userId })
+    .from(notifications)
+    .where(and(oneOf(notifications.userId, userIds), eq(notifications.kind, "missed_session"), eq(notifications.status, "sent"), gte(notifications.sentAt, new Date(now.getTime() - 7 * DAY))))
+    .groupBy(notifications.userId)
+    .having(gte(count(), LIMITS.missedPerWeek));
+  return new Set(rows.map((r) => r.id));
+}
+
 /** The physio looked at a session: with a note it is a message, without one the report is ready. */
-async function reviews(now: Date) {
+async function reviews(now: Date): Promise<NewNotification[]> {
   const { db } = await getDb();
   const rows = await db
     .select({ id: sessions.id, clinicId: sessions.clinicId, userId: sessions.patientId, note: sessions.reviewNote })
     .from(sessions)
     .where(and(gte(sessions.reviewedAt, new Date(now.getTime() - DAY)), lte(sessions.reviewedAt, now)));
-  for (const r of rows) {
-    await enqueue({ userId: r.userId, clinicId: r.clinicId, kind: r.note?.trim() ? "physio_message" : "report_ready", key: `review:${r.id}`, link: `/reports/${r.id}` });
-  }
+  return rows.map((r) => ({ userId: r.userId, clinicId: r.clinicId, kind: r.note?.trim() ? "physio_message" : "report_ready", key: `review:${r.id}`, link: `/reports/${r.id}` }));
 }
 
 /**
  * A product their own physio suggested. It is in group `offers`, so it reaches only an adult who turned offers on, and
  * counts in the one a week. It opens the report the suggestion is in, never the shop.
  */
-async function suggestions(now: Date) {
+async function suggestions(now: Date): Promise<NewNotification[]> {
   const { db } = await getDb();
   const rows = await db
     .select({ s: productSuggestions, product: shopProducts, role: users.role, mobile: users.mobile })
@@ -77,68 +106,74 @@ async function suggestions(now: Date) {
     .innerJoin(shopProducts, eq(shopProducts.id, productSuggestions.productId))
     .innerJoin(users, eq(users.id, productSuggestions.patientId))
     .where(and(eq(productSuggestions.status, "open"), eq(shopProducts.active, true), gte(productSuggestions.createdAt, new Date(now.getTime() - DAY))));
-  for (const { s, product, ...person } of rows) {
-    if (product.sample && !seesSamples(person)) continue;
-    await enqueue({
+  return rows
+    .filter(({ product, role, mobile }) => !product.sample || seesSamples({ role, mobile }))
+    .map(({ s, product }) => ({
       userId: s.patientId,
       clinicId: s.clinicId,
       kind: "product_suggested",
       key: `suggest:${s.id}`,
       params: { suggestionId: s.id, product: product.name, productHi: product.nameHi },
       link: s.sessionId ? `/reports/${s.sessionId}` : "/reports",
-    });
-  }
+    }));
 }
 
 /** Only from someone who still has access: the same rule as the Kin page (family/links.ts). */
-async function cheers(now: Date) {
+async function cheers(now: Date): Promise<NewNotification[]> {
   const { db } = await getDb();
   const rows = await db
     .select({ id: familyCheers.id, clinicId: familyCheers.clinicId, userId: familyCheers.patientId, text: familyCheers.text, link: familyLinks })
     .from(familyCheers)
     .innerJoin(familyLinks, eq(familyLinks.id, familyCheers.linkId))
     .where(gte(familyCheers.createdAt, new Date(now.getTime() - DAY)));
-  for (const c of rows) {
-    if (!current(c.link).access) continue;
-    await enqueue({ userId: c.userId, clinicId: c.clinicId, kind: "family_cheer", key: `cheer:${c.id}`, params: { name: c.link.name, text: c.text }, link: "/kin" });
-  }
+  return rows
+    .filter((c) => current(c.link).access)
+    .map((c) => ({ userId: c.userId, clinicId: c.clinicId, kind: "family_cheer", key: `cheer:${c.id}`, params: { name: c.link.name, text: c.text }, link: "/kin" }));
 }
 
 /** Two for each visit, with a doctor or at a QI Spine centre: the evening before at 6 pm, and two hours before. */
-async function visits(now: Date) {
+async function visits(now: Date): Promise<NewNotification[]> {
   const { db } = await getDb();
   const rows = await db
     .select({ id: appointments.id, centreId: appointments.centreId, clinicId: appointments.clinicId, userId: appointments.patientId, startsAt: appointments.startsAt })
     .from(appointments)
     .innerJoin(users, eq(users.id, appointments.patientId))
     .where(and(inArray(appointments.status, ["booked", "confirmed"]), gt(appointments.startsAt, now), lte(appointments.startsAt, new Date(now.getTime() + 2 * DAY))));
-  for (const v of rows) {
+  return rows.flatMap((v) => {
     const eve = atMinute(addDays(dayOf(v.startsAt), -1), 18 * 60);
     const soon = new Date(v.startsAt.getTime() - 2 * 3_600_000);
-    const queue = (which: string, at: Date) =>
-      enqueue({
-        userId: v.userId,
-        clinicId: v.clinicId,
-        kind: "visit_reminder",
-        // A moved visit is a new time, so it is announced again; the old one is dropped when its turn comes.
-        key: `visit:${v.id}:${v.startsAt.toISOString()}:${which}`,
-        params: { appointmentId: v.id, startsAt: v.startsAt.toISOString() },
-        link: v.centreId ? BOOK_A_VISIT : "/visits",
-        sendAfter: at,
-      });
-    if (now >= eve && dayOf(now) < dayOf(v.startsAt)) await queue("eve", now);
-    else if (now >= soon) await queue("soon", now);
-  }
+    const which = now >= eve && dayOf(now) < dayOf(v.startsAt) ? "eve" : now >= soon ? "soon" : null;
+    if (!which) return [];
+    return {
+      userId: v.userId,
+      clinicId: v.clinicId,
+      kind: "visit_reminder",
+      // A moved visit is a new time, so it is announced again; the old one is dropped when its turn comes.
+      key: `visit:${v.id}:${v.startsAt.toISOString()}:${which}`,
+      params: { appointmentId: v.id, startsAt: v.startsAt.toISOString() },
+      link: v.centreId ? BOOK_A_VISIT : "/visits",
+    };
+  });
 }
 
-/** One look at everything. Each part runs even if another fails. */
-export async function planNotifications(): Promise<void> {
+/** One look at everything. Each part runs even if another fails. Returns how many parts failed. */
+export async function planNotifications(): Promise<number> {
   const now = clock.now();
+  let problems = 0;
   for (const [name, part] of Object.entries({ exerciseReminders, reviews, suggestions, cheers, visits })) {
+    const failed = (err: unknown) => {
+      problems += 1;
+      console.error(`Notifications: ${name} failed.`, why(err));
+    };
     try {
-      await part(now);
+      const found = await part(now);
+      // One that can't be queued must not hold back the others.
+      await enqueueAll(found).catch(async () => {
+        for (const one of found) await enqueueAll([one]).catch(failed);
+      });
     } catch (err) {
-      console.error(`Notifications: ${name} failed.`, err instanceof Error ? err.message : err);
+      failed(err);
     }
   }
+  return problems;
 }
