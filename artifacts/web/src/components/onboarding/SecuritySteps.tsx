@@ -3,6 +3,9 @@ import { useLocation } from "wouter";
 import { useLang } from "../../lib/lang.ts";
 import { biometricOn, canUseBiometrics, checkPin, clearPin, enableBiometric, hasPin, isPin, isUnlocked, markPinDecided, markUnlocked, pinDecided, setPin, unlockWithBiometric } from "../../lib/pin.ts";
 
+/** What can come between the sign-up and Home: the plan (with no centre near), the detailed assessment, the movement test. */
+const AFTER_SIGN_UP = ["/plan", "/questionnaire/detailed", "/movement-tests"];
+
 /** Shows the PIN offer, PIN set-up, fingerprint offer, lock screen and tour, in that order, once each. */
 export function SecuritySteps({ children }: { children: ReactNode }) {
   const [, force] = useState(0);
@@ -11,8 +14,8 @@ export function SecuritySteps({ children }: { children: ReactNode }) {
 
   if (!pinDecided()) return <PinOffer onDone={again} />;
   if (hasPin() && !isUnlocked()) return <PinLock onDone={again} />;
-  // The tour of Home waits while the detailed assessment or the movement test after sign-up is on the screen.
-  if (!tourDone() && !path.startsWith("/movement-tests") && !path.startsWith("/questionnaire/detailed"))
+  // The tour of Home waits while a page that follows the sign-up is on the screen.
+  if (!tourDone() && !AFTER_SIGN_UP.some((p) => path.startsWith(p)))
     return (
       <>
         {children}
