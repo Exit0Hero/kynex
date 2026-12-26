@@ -134,9 +134,12 @@ export function BookingForm({
   patients,
   patientId: fixedPatient,
   moving,
+  callsOnly = false,
   onDone,
 }: {
   me: Me;
+  /** Everything but a visit to a clinic. A booking being moved keeps its own type. */
+  callsOnly?: boolean;
   patients?: { id: string; displayName: string }[];
   patientId?: string;
   moving?: Appointment;
@@ -147,7 +150,7 @@ export function BookingForm({
   const en = uiLang === "en" || staff;
   const lang = en ? "en" : "hi";
   const typesQ = useListVisitTypes({ query: { queryKey: getListVisitTypesQueryKey() } });
-  const types = ok(typesQ)?.visitTypes ?? [];
+  const types = (ok(typesQ)?.visitTypes ?? []).filter((t) => moving || !callsOnly || t.mode !== "clinic");
   const [typeId, setTypeId] = useState<string>(moving?.visitType.id ?? "");
   const [patientId, setPatientId] = useState(fixedPatient ?? moving?.patient.id ?? "");
   const [day, setDay] = useState(addDays(todayDay(), 1));
@@ -358,9 +361,9 @@ export function BookingForm({
 }
 
 /** Join the waiting list for an earlier or a free slot. */
-export function WaitlistForm({ me, patientId, onDone }: { me: Me; patientId?: string; onDone: (msg: string) => void }) {
+export function WaitlistForm({ me, patientId, callsOnly = false, onDone }: { me: Me; patientId?: string; callsOnly?: boolean; onDone: (msg: string) => void }) {
   const typesQ = useListVisitTypes({ query: { queryKey: getListVisitTypesQueryKey() } });
-  const types = ok(typesQ)?.visitTypes ?? [];
+  const types = (ok(typesQ)?.visitTypes ?? []).filter((t) => !callsOnly || t.mode !== "clinic");
   const [typeId, setTypeId] = useState("");
   const [from, setFrom] = useState(todayDay());
   const [to, setTo] = useState(addDays(todayDay(), 14));

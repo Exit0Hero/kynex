@@ -145,7 +145,7 @@ export class AssistantLine {
               functionDeclarations: [
                 fn("look", "See what is on the patient's screen now: its words, buttons, sliders and text boxes."),
                 fn("open_page", "Open a page of the app.", {
-                  page: { type: Type.STRING, enum: ["home", "session", "progress", "care", "shop", "chat", "visits", "family", "account", "exercises", "reports", "settings", "permissions", "notifications", "privacy", "questions"], description: "Which page." },
+                  page: { type: Type.STRING, enum: ["home", "session", "progress", "care", "shop", "chat", "visits", "call", "family", "account", "exercises", "reports", "settings", "permissions", "notifications", "privacy", "questions"], description: "Which page. call: book a video call with their physio." },
                 }, ["page"]),
                 fn("read_page", "Get the words of the page so you can read them to the patient."),
                 fn("tap", "Press a button or link on the screen.", { label: str("The words on it."), said: str("Only on the sign-up safety check: the patient's own words, word for word, that this press answers.") }, ["label"]),

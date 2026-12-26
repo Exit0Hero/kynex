@@ -66,11 +66,13 @@ function markSeen(key: string): void {
   }
 }
 
+/** Said only by people on the centre journey (project head, 26 Dec 2026). */
+const VISIT_SAY = ["Book a visit", "विज़िट बुक करो"];
 const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
   { en: ["Move around", ["Open my progress", "Show my family"]], hi: ["कहीं भी जाएँ", ["मेरी प्रगति दिखाओ", "मेरा परिवार दिखाओ"]] },
   { en: ["Today", ["Start today's session", "My pain is four"]], hi: ["आज", ["आज का सेशन शुरू करो", "मेरा दर्द चार है"]] },
   { en: ["During exercise", ["Pause", "Skip the rest", "Stop"]], hi: ["एक्सरसाइज़ के समय", ["रुको", "आराम छोड़ो", "बंद करो"]] },
-  { en: ["Your physio", ["Book a visit", "I have extreme pain"]], hi: ["आपके फ़िज़ियो", ["विज़िट बुक करो", "बहुत तेज़ दर्द है"]] },
+  { en: ["Your physio", [VISIT_SAY[0]!, "I have extreme pain"]], hi: ["आपके फ़िज़ियो", [VISIT_SAY[1]!, "बहुत तेज़ दर्द है"]] },
   { en: ["Reading", ["Read this page to me"]], hi: ["पढ़कर सुनाएँ", ["यह पेज पढ़कर सुनाओ"]] },
   { en: ["Microphone", ["Stop listening"]], hi: ["माइक", ["सुनना बंद करो"]] },
 ];
@@ -377,7 +379,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
               <div key={g.en[0]}>
                 <p className="nx-lbl !mb-1.5 !mt-4">{g[lang][0]}</p>
                 <div className="flex flex-wrap gap-2">
-                  {g[lang][1].map((s) => (
+                  {g[lang][1].filter((s) => journey?.way === "centre" || !VISIT_SAY.includes(s)).map((s) => (
                     <button key={s} type="button" className="rounded-full bg-white px-3.5 py-2 text-sm shadow-sm" onClick={() => ai.ask(s)}>
                       “{s}”
                     </button>

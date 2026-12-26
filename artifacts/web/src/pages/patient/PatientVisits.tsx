@@ -1,14 +1,21 @@
 import { getListAppointmentsQueryKey, getListWaitlistQueryKey, useListAppointments, useListWaitlist, type Appointment, type Me } from "@kynex/api-client-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useSearch } from "wouter";
 import { AppointmentCard, BookingForm, OfferCard, WaitlistForm, WaitlistRow } from "../../components/Booking.tsx";
 import { Card, Shell } from "../../components/Shell.tsx";
 import { Button, Loading, Notice } from "../../components/ui.tsx";
 import { Ico } from "../../components/icons.tsx";
 import { ok } from "../../lib/api.ts";
+import { CENTRE_VISIT } from "../../lib/centres/api.ts";
+import { useJourney } from "../../lib/centres/use-journey.ts";
 import { addDays, dateText, todayDay } from "../../lib/format.ts";
 import { useLang } from "../../lib/lang.ts";
 
-/** The patient's visits: upcoming and past, booking, moving, cancelling and the waiting list. */
+/**
+ * The patient's calls and visits with their doctor: upcoming and past, booking, moving, cancelling and the waiting list.
+ * A visit to a clinic is offered only to someone on the centre journey (project head, 26 Dec 2026), and is booked on
+ * their centre's calendar. Everyone can book a video call here, and still sees, moves and cancels what they have.
+ */
 type Visit = { startsAt: string; endsAt: string; status: string };
 type FilterId = "all" | "upcoming" | "completed" | "missed" | "cancelled";
 const ended = (a: Visit, now: number) => new Date(a.endsAt).getTime() <= now;
@@ -45,11 +52,20 @@ export function PatientVisits({ me }: { me: Me }) {
   const waitQ = useListWaitlist({ query: { queryKey: getListWaitlistQueryKey() } });
   const visits = ok(q)?.appointments;
   const waiting = ok(waitQ)?.entries ?? [];
-  const [mode, setMode] = useState<"list" | "book" | "wait">("list");
+  const [mode, setMode] = useState<"list" | "book" | "call" | "wait">("list");
+  // Asked for aloud: "/visits?book=call" opens the video call form.
+  const asked = new URLSearchParams(useSearch()).get("book") === "call";
+  useEffect(() => {
+    if (asked) setMode("call");
+  }, [asked]);
   const [moving, setMoving] = useState<Appointment | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const now = Date.now();
   const upcoming = visits?.filter((a) => new Date(a.endsAt).getTime() > now && a.status !== "cancelled") ?? [];
+  const [, navigate] = useLocation();
+  const centre = useJourney()?.way === "centre";
+  /** A clinic visit already booked with their doctor: booking stays on this page, next to the one they can move. */
+  const atClinic = upcoming.some((a) => a.visitType.mode === "clinic");
   const [filter, setFilter] = useState<FilterId>("all");
   const active = FILTERS.find((f) => f.id === filter)!;
   // Upcoming soonest first; everything else newest first.
@@ -66,9 +82,9 @@ export function PatientVisits({ me }: { me: Me }) {
 
   if (mode !== "list") {
     return (
-      <Shell me={me} title={moving ? (en ? `Move your visit of ${dateText(moving.startsAt)}` : `${dateText(moving.startsAt, lang)} की विज़िट बदलें`) : mode === "book" ? (en ? "Book a visit" : "विज़िट बुक करें") : en ? "Join the waiting list" : "वेटिंग लिस्ट में जुड़ें"} back={{ onClick: () => (setMode("list"), setMoving(null)), label: en ? "My visits" : "मेरी विज़िट" }}>
+      <Shell me={me} title={moving ? (en ? `Move your visit of ${dateText(moving.startsAt)}` : `${dateText(moving.startsAt, lang)} की विज़िट बदलें`) : mode === "book" ? (en ? "Book a visit" : "विज़िट बुक करें") : mode === "call" ? (en ? "Video call" : "वीडियो कॉल") : en ? "Join the waiting list" : "वेटिंग लिस्ट में जुड़ें"} back={{ onClick: () => (setMode("list"), setMoving(null)), label: en ? "My visits" : "मेरी विज़िट" }}>
         <Card>
-          {mode === "book" ? <BookingForm me={me} moving={moving ?? undefined} onDone={done} /> : <WaitlistForm me={me} onDone={done} />}
+          {mode === "wait" ? <WaitlistForm me={me} callsOnly={!centre} onDone={done} /> : <BookingForm me={me} moving={moving ?? undefined} callsOnly={mode === "call"} onDone={done} />}
         </Card>
       </Shell>
     );
@@ -83,7 +99,10 @@ export function PatientVisits({ me }: { me: Me }) {
           <OfferCard key={w.id} entry={w} />
         ))}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setMode("book")}>{en ? "Book a visit" : "विज़िट बुक करें"}</Button>
+        {centre && <Button onClick={() => (atClinic ? setMode("book") : navigate(CENTRE_VISIT))}>{en ? "Book a visit" : "विज़िट बुक करें"}</Button>}
+        <Button tone={centre ? "plain" : undefined} onClick={() => setMode("call")}>
+          {en ? "Video call" : "वीडियो कॉल"}
+        </Button>
         <Button tone="plain" onClick={() => setMode("wait")}>
           {en ? "Wait for an earlier slot" : "जल्दी का स्लॉट खाली होने का इंतज़ार करें"}
         </Button>

@@ -5,7 +5,7 @@ import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
 import { laterNow, laterOpening } from "../../lib/assistant/later.ts";
 import { CHOICE_PRESSED, kindOf, POP_UP_PRESSED, safetyPopUp, SAFETY_TICKS_BY_HAND, safetyPressed as safetyPressedNote, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
 import { answerOf, leadOf, mayPress } from "../../lib/assistant/yes-no.ts";
-import { fetchJourney, visitPath } from "../../lib/centres/api.ts";
+import { openVisits } from "../../lib/centres/voice-visits.ts";
 import { signupVoice } from "../../lib/signup/voice.ts";
 import { voiceBackLine, voiceDown } from "../../lib/assistant/down.ts";
 import { WakeListener } from "../../lib/assistant/wake.ts";
@@ -113,6 +113,7 @@ const PAGES: Record<string, string> = {
   shop: "/care/shop",
   chat: "/care/chat",
   visits: "/visits",
+  call: "/visits?book=call",
   family: "/kin",
   account: "/account",
   exercises: "/learn",
@@ -302,13 +303,15 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           return { text: look().text };
         }
         case "open_page": {
-          // On the centre journey their visit is on the centre's calendar.
-          const to = args.page === "visits" ? await fetchJourney().then(visitPath, () => "/visits") : PAGES[String(args.page)];
+          // Their visits: the centre's calendar, or, for someone at home with the app, never a clinic visit.
+          const visits = args.page === "visits" ? await openVisits(lang) : null;
+          if (visits && !visits.to) return { done: false, note: visits.note };
+          const to = visits?.to ?? PAGES[String(args.page)];
           if (!to) return { done: false, error: "No such page." };
           if (inExercise()) return { done: false, error: "An exercise is running. Ask the patient whether to stop it first." };
           navigate(to);
           await wait(900);
-          return { done: true, ...look() };
+          return { done: true, ...(visits?.note ? { note: visits.note } : {}), ...look() };
         }
         case "tap": {
           // The sign-up safety check: one press for one answer, only on a button with exactly those words.
