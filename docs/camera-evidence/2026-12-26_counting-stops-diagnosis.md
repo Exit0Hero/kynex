@@ -241,3 +241,5 @@ did not hold anything up: the person check refused 1.2 s in total.
 **No camera defect is shown, so no change is proposed.** One possible improvement would make that first reframe easier,
 for example asking for one step back before suggesting moving the phone. That is a guidance change for the owner to
 decide, and any screen change needs mockups first (D-055).
+
+**Owner confirmed (26 Dec):** the phone was picked up and repositioned during that time.
