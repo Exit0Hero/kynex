@@ -36,7 +36,10 @@ const patientU = alias(users, "patient_u");
 const clinicianU = alias(users, "clinician_u");
 const creatorU = alias(users, "creator_u");
 
-/** Visits with names attached, in time order. */
+/**
+ * Visits with a doctor, names attached, in time order. Visits booked at a QI Spine centre have no doctor and are not
+ * in here: see bookings/centre-visits.ts.
+ */
 export async function loadAppointments(where: SQL | undefined, viewer?: SignedInUser, limit?: number) {
   const { db } = await getDb();
   const q = db
@@ -59,7 +62,7 @@ export async function loadAppointments(where: SQL | undefined, viewer?: SignedIn
   return rows.map(({ a, vt, patientName, clinicianName, createdByName }) => ({
     id: a.id,
     patient: { id: a.patientId, displayName: patientName },
-    clinician: { id: a.clinicianId, displayName: clinicianName },
+    clinician: { id: a.clinicianId!, displayName: clinicianName },
     visitType: visitTypeDto(vt),
     startsAt: a.startsAt.toISOString(),
     endsAt: a.endsAt.toISOString(),

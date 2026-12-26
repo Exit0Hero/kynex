@@ -3,7 +3,8 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
 import { ageOn } from "../auth/age.ts";
 import { requireRole } from "../auth/sessions.ts";
-import { answersD, checkD, DETAILED_IDS, DETAILED_VERSION, detailedFor, FROM_SHEET, isDetailed, journeyOf, partsOf, safetyD, type DQ, type IdD } from "../questionnaire/detailed.ts";
+import { journeyOf } from "../centres/journey.ts";
+import { answersD, checkD, DETAILED_IDS, DETAILED_VERSION, detailedFor, FROM_SHEET, isDetailed, partsOf, safetyD, type DQ, type IdD } from "../questionnaire/detailed.ts";
 import { isVisible, withResolvedOptions } from "../questionnaire/logic.ts";
 import { ABOUT, LATER } from "../questionnaire/twelve.ts";
 import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
@@ -27,12 +28,13 @@ export const PUT_OFF = "detailed.later";
 export async function loadDetailed(userId: string) {
   const { db } = await getDb();
   const sheet = await loadState(userId);
-  const [person] = await db.select({ origin: users.origin, city: users.city }).from(users).where(eq(users.id, userId));
+  // Chosen in sign-up ("Where do you live?"); someone we cannot place yet goes on with the app.
+  const journey = (await journeyOf(userId)).way ?? "app";
   // Any stop that nobody at the clinic has cleared, from whichever question.
   const [stop] = await db.select({ id: safetyFlags.id }).from(safetyFlags).where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt)));
   const [putOff] = await db.select({ at: signupSaid.updatedAt }).from(signupSaid).where(and(eq(signupSaid.userId, userId), eq(signupSaid.key, PUT_OFF)));
   const answers = answersD(sheet.answers, sheet.all);
-  return { sheet, answers, questions: detailedFor(sheet.answers, sheet.all), stopped: !!stop, putOff: putOff?.at ?? null, journey: journeyOf({ origin: person?.origin ?? null, city: person?.city ?? null }) };
+  return { sheet, answers, questions: detailedFor(sheet.answers, sheet.all), stopped: !!stop, putOff: putOff?.at ?? null, journey };
 }
 export type Detailed = Awaited<ReturnType<typeof loadDetailed>>;
 

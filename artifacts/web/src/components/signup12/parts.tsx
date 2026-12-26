@@ -99,7 +99,7 @@ export function SwitchWay({ to, lang, onClick }: { to: "talk" | "tap"; lang: Lan
   );
 }
 
-export function Row12({ icon, title, note }: { icon: NIcoName; title: string; note: string }) {
+export function Row12({ icon, title, note }: { icon: NIcoName; title: string; note?: string }) {
   return (
     <div className="nx-row">
       <span className="nx-s12-chip">
@@ -107,7 +107,7 @@ export function Row12({ icon, title, note }: { icon: NIcoName; title: string; no
       </span>
       <span className="rl">
         {title}
-        <small>{note}</small>
+        {note && <small>{note}</small>}
       </span>
     </div>
   );

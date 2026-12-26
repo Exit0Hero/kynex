@@ -43,7 +43,7 @@ export async function resetPatientJourney(patientId: string): Promise<void> {
   }
   await db
     .update(users)
-    .set({ displayName: "Patient", dateOfBirth: null, gender: null, city: null, profileSavedAt: null, questionnaireDoneAt: null, planPromptDismissedAt: null, freshSince: new Date(), updatedAt: new Date() })
+    .set({ displayName: "Patient", dateOfBirth: null, gender: null, city: null, homePin: null, journey: null, centreId: null, profileSavedAt: null, questionnaireDoneAt: null, planPromptDismissedAt: null, freshSince: new Date(), updatedAt: new Date() })
     .where(eq(users.id, patientId));
   await resetFamily(patientId);
 }

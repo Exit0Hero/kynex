@@ -120,12 +120,6 @@ describe("the list", () => {
     for (const [id, v] of Object.entries(GOOD)) if (!["4.7"].includes(id)) assert.ok(ok(id, v) || id === "7.1" || id === "5.3", id);
     for (const [id, v] of [["d1", 11], ["d1", "3"], ["d1", 2.5], ["d3", "Soon"], ["d3", { other: "x" }], ["d5", []], ["d5", ["Stiffness", "None of these"]], ["d5", [{ other: "Cold" }]], ["d6", [{ other: "  " }]], ["d6", [{ other: "a" }, { other: "b" }]], ["d20", [{ other: "x".repeat(101) }]], ["d15", ["No"]], ["7.1", { choice: "Write my own" }], ["d9", null]] as [string, unknown][]) assert.ok(!ok(id, v), `${id} ${JSON.stringify(v)}`);
   });
-  test("a centre patient and an app-only patient", () => {
-    assert.equal(D.journeyOf({ origin: "direct", city: "Navi Mumbai" }), "centre");
-    assert.equal(D.journeyOf({ origin: "direct", city: "Jaipur" }), "app");
-    assert.equal(D.journeyOf({ origin: "centre", city: "Jaipur" }), "centre");
-    assert.equal(D.journeyOf({ origin: "direct", city: null }), "app");
-  });
 });
 
 describe("answering on the screen", () => {

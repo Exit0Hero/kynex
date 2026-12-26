@@ -32,6 +32,7 @@ const state = (answers: State12["answers"]): State12 => ({
   next: null,
   about,
   aboutDone: true,
+  placeDone: true,
   stop: null,
   done: false,
 });

@@ -57,7 +57,8 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
   // People who join through the app are asked gender and age as the first sign-up questions, as drawn, so this
   // step does not ask twice. Clinic patients never get those questions: they check the details here.
   const birth = !!editing || fromClinic;
-  const ready = name.trim() && city.trim() && (!fromClinic || (dateOfBirth && gender));
+  // They are asked where they live there too, with the centres near them (components/centres/LocationStep.tsx).
+  const ready = name.trim() && (!birth || city.trim()) && (!fromClinic || (dateOfBirth && gender));
   const age = ageFrom(dateOfBirth);
 
   async function submit(e: FormEvent) {
@@ -66,7 +67,7 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
     setMessage(undefined);
     try {
       const res = await save.mutateAsync({
-        data: { displayName: name.trim(), ...(dateOfBirth ? { dateOfBirth } : {}), ...(gender ? { gender } : {}), city: city.trim(), language },
+        data: { displayName: name.trim(), ...(dateOfBirth ? { dateOfBirth } : {}), ...(gender ? { gender } : {}), ...(city.trim() ? { city: city.trim() } : {}), language },
       });
       if (res.status === 200) {
         setLang(language); // the app reads in the language they chose
@@ -122,6 +123,7 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
           </div>
           </>
           )}
+          {birth && (
           <label className="field flex flex-col py-2.5">
             <span className={label}>{en ? "Where do you live?" : "आप कहाँ रहते हैं?"}</span>
             <span className="flex items-center gap-2">
@@ -129,6 +131,7 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
               <PlaceInput value={city} onChange={setCity} placeholder={en ? "Area, city or PIN code" : "इलाक़ा, शहर या PIN code"} className={input} />
             </span>
           </label>
+          )}
           <div>
             <div className="mb-1.5 ml-1 mt-1 text-xs font-semibold text-ink-faint">{en ? "Language" : "भाषा"}</div>
             <div className="grid grid-cols-2 gap-2.5">

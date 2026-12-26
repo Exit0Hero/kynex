@@ -43,6 +43,8 @@ export interface State12 {
   next: Id12 | null;
   about: About;
   aboutDone: boolean;
+  /** "Where do you live?" is answered (components/centres/LocationStep.tsx). */
+  placeDone: boolean;
   stop: { questionId: string; kind: string } | null;
   done: boolean;
 }

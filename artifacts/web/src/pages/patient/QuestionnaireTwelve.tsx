@@ -5,6 +5,7 @@ import { Link, useLocation } from "wouter";
 import { FinishLater } from "../../components/FinishLater.tsx";
 import { useAssistant } from "../../components/next/Assistant.tsx";
 import { BodyFigure, BodyMark } from "../../components/next/BodyFigure.tsx";
+import { LocationStep } from "../../components/centres/LocationStep.tsx";
 import { RoundBack } from "../../components/next/Flow.tsx";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
@@ -12,6 +13,8 @@ import { KynexLine, useCalm } from "../../components/signup/parts.tsx";
 import { Bar12, Message, numberOf, OneTap, Page12, Row12, SwitchWay, TickAll } from "../../components/signup12/parts.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { putMicOff } from "../../lib/assistant/mic-ask.ts";
+import type { Centre } from "../../lib/centres/api.ts";
+import { savedLine } from "../../lib/centres/words.ts";
 import { useLang } from "../../lib/lang.ts";
 import { questionText } from "../../lib/questions-hi.ts";
 import { moveOnFrom, safetyButton } from "../../lib/signup-flow.ts";
@@ -28,10 +31,10 @@ import { ConfirmStop, StopScreen } from "./QuestionnaireConversation.tsx";
 
 type Way = "talk" | "tap";
 /**
- * The screen the patient is on. Before question 1, and not counted: gender, then age, height and weight on the
+ * The screen the patient is on. Before question 1, and not counted: where they live and the centres near them, gender, then age, height and weight on the
  * rulers, then "The QI Spine way". Then the 12. Then "You are not alone", and "Here's what I understood".
  */
-type At = "gender" | "body" | "way" | Id12 | "alone" | "summary";
+type At = "place" | "gender" | "body" | "way" | Id12 | "alone" | "summary";
 
 const WAY_KEY = "kynex.signup.way";
 function savedWay(): Way | null {
@@ -94,6 +97,8 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   const [turn, setTurn] = useState<{ said: string; ack: string } | null>(null);
   /** Shown once after changing from one way to the other. */
   const [kept, setKept] = useState<Way | null>(null);
+  /** The centre just chosen on "Where do you live?", shown once on the page that follows. */
+  const [centre, setCentre] = useState<Centre | null>(null);
   /** "We will use the screen" has been read and passed. */
   const [micSeen, setMicSeen] = useState(false);
   const fromVoice = useRef(false);
@@ -114,7 +119,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   const put = (s: State12) => qc.setQueryData(KEY12, s);
   const numbersDone = (s: State12) => s.about.age !== null && s.about.heightCm !== null && s.about.weightKg !== null;
   /** Where someone coming back carries on: the first thing still to answer. */
-  const firstOpen = (s: State12): At => (!s.about.gender ? "gender" : !numbersDone(s) ? "body" : (s.next ?? "summary"));
+  const firstOpen = (s: State12): At => (!s.done && !s.placeDone ? "place" : !s.about.gender ? "gender" : !numbersDone(s) ? "body" : (s.next ?? "summary"));
 
   useEffect(() => {
     if (at === null && state) {
@@ -148,6 +153,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
    */
   const onward = (s: State12, from: At): At => {
     if (review || s.done) return "summary";
+    if (from === "place") return firstOpen(s);
     if (from === "gender") return numbersDone(s) ? "way" : "body";
     if (from === "body") return s.about.gender ? "way" : "gender";
     if (from === "alone") return "summary";
@@ -211,6 +217,8 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   // The join with Kynex's voice (lib/signup/voice.ts): set on every screen that asks something, on both ways.
   const joined = live && !!state && !!at && !state.done && (way === null || at === "summary" || at === "gender" || at === "body" || !!cur);
   useEffect(() => {
+    // "Where do you live?" talks with the voice itself (components/centres/LocationStep.tsx).
+    if (at === "place" && way !== null) return;
     if (!joined || !state || !at) {
       signupVoice.current = null;
       return;
@@ -526,10 +534,36 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     </>
   );
 
+  // Before question 1, not counted: where they live, and the QI Spine centres near them.
+  if (at === "place") {
+    return (
+      <LocationStep
+        lang={lang}
+        way={way}
+        head={(onBack) => head(before(onBack ?? (() => setWay(null))))}
+        foot={foot}
+        onDone={async (chosen) => {
+          const s = await fetch12();
+          put(s);
+          setCentre(chosen);
+          void qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
+          top();
+          setAt((c) => moveOnFrom(c, "place", s.placeDone ? firstOpen(s) : "place"));
+        }}
+      />
+    );
+  }
+
   // Before question 1, not counted: gender.
   if (at === "gender") {
     return (
-      <Page12 top={head(before(() => (review ? (setReview(false), go("summary")) : setWay(null))))} foot={foot()}>
+      <Page12 top={head(before(() => (review ? (setReview(false), go("summary")) : me.origin === "centre" ? setWay(null) : go("place"))))} foot={foot()}>
+        {centre && (
+          <p className="nx-s12-kept">
+            <NIco name="check" />
+            {savedLine(centre, lang)}
+          </p>
+        )}
         <KynexLine topic={en ? "About you" : "आपके बारे में"} text={questionText(GENDER_Q, lang)} />
         <div className="nx-s12-g2 mt-4">
           {(Object.keys(GENDER) as Gender[]).map((g) => (

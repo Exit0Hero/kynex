@@ -2,16 +2,23 @@
  * THE PLACE TO PLUG DISTANCES IN. Today Kynex has no map positions for PIN codes, so there are no distances and the
  * search orders by same PIN code, then district, then city area.
  *
- * When a positions file is approved and bundled (proposed: GeoNames India postal codes, CC BY 4.0, credit required),
- * load it on the server and hand a lookup to usePositions(). Nothing else changes: centres are then ordered by
+ * DO NOT use GeoNames' postal file (postal IN.zip) for this: checked on 26 Dec 2026, 51 of 85 Mumbai PIN codes, among
+ * them Chembur and Powai, share one point, and so do nearly all of Bengaluru's and Thane's. Its kilometres would be
+ * wrong. The file proposed is GeoNames' place list (export/dump/IN.zip, CC BY 4.0, credit required), which has a
+ * position for each area.
+ *
+ * When that is approved and bundled, load it on the server and hand a lookup to usePositions(). Nothing else changes: centres are then ordered by
  * distance. A patient's PIN code is looked up in our own file and never sent to anyone.
  */
 export type Position = { lat: number; lng: number };
 export type PositionOf = (pin: string) => Position | undefined;
 
-let positionOf: PositionOf = () => undefined;
+const NONE: PositionOf = () => undefined;
+let positionOf: PositionOf = NONE;
 export const usePositions = (lookup: PositionOf) => void (positionOf = lookup);
-export const noPositions = () => void (positionOf = () => undefined);
+export const noPositions = () => void (positionOf = NONE);
+/** Kilometres (and the credit line that goes with them) are shown only when this is true. */
+export const positionsReady = () => positionOf !== NONE;
 
 /** Straight-line kilometres between two PIN code areas, or null when either is not known. */
 export function kmBetween(a: string, b: string): number | null {

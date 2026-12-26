@@ -34,7 +34,8 @@ async function load(userId: string) {
     .select({ questionId: safetyFlags.questionId, kind: safetyFlags.kind })
     .from(safetyFlags)
     .where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt), inArray(safetyFlags.questionId, IDS)));
-  return { sheet, answers, stop: stop ?? null };
+  const [person] = await db.select({ origin: users.origin, journey: users.journey }).from(users).where(eq(users.id, userId));
+  return { sheet, answers, stop: stop ?? null, placeDone: person?.origin === "centre" || !!person?.journey };
 }
 
 function aboutOf(s: Awaited<ReturnType<typeof load>>) {
@@ -68,6 +69,8 @@ function view(s: Awaited<ReturnType<typeof load>>) {
     next: next12(s.answers)?.id ?? null,
     about,
     aboutDone: aboutDone(about),
+    /** "Where do you live?" is answered: they chose a centre or the app, or their clinic added them. */
+    placeDone: s.placeDone,
     stop: s.stop,
     done: s.sheet.done,
   };

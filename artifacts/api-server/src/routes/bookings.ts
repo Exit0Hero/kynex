@@ -92,10 +92,11 @@ const visitLabel = (vt: { name: string }, start: Date) => `${vt.name} on ${descr
 async function appointmentFor(user: SignedInUser, id: string) {
   const { db } = await getDb();
   const [a] = await db.select().from(appointments).where(and(eq(appointments.id, id), eq(appointments.clinicId, user.clinicId)));
-  if (!a) return null;
+  // A visit at a QI Spine centre has no doctor and is changed on its own calendar (routes/centres.ts).
+  if (!a?.clinicianId) return null;
   if (user.role === "patient" && a.patientId !== user.id) return null;
   if (user.role === "clinician" && a.clinicianId !== user.id) return null;
-  return a;
+  return { ...a, clinicianId: a.clinicianId };
 }
 
 const one = async (id: string, viewer: SignedInUser) => (await loadAppointments(eq(appointments.id, id), viewer))[0]!;

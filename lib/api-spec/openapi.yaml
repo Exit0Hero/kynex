@@ -1468,7 +1468,7 @@ components:
     ProfileRequest:
       type: object
       additionalProperties: false
-      required: [displayName, city, language]
+      required: [displayName, language]
       properties:
         displayName:
           type: string

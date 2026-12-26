@@ -30,6 +30,12 @@ export const users = pgTable(
     /** Patients: optional email the clinic gave, for invites and reminders (not a sign-in). */
     contactEmail: text("contact_email"),
     city: text("city"),
+    /** The PIN code of where they live, when it is known from what they said (sign-up, "Where do you live?"). */
+    homePin: text("home_pin"),
+    /** How they chose to be treated there: "centre" (they will visit one) or "app". Empty until they choose. */
+    journey: text("journey").$type<"centre" | "app">(),
+    /** The QI Spine centre they chose (an id from the API's centres/list.ts). */
+    centreId: text("centre_id"),
     /** en or hi for now; other launch languages come with their translations. */
     language: text("language").notNull().default("en"),
     /** When the profile step was saved. Empty means the profile is still to do. */

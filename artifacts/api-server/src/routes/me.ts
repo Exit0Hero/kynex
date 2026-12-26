@@ -41,8 +41,8 @@ meRouter.post("/me/start-again", requireRole("patient"), async (req, res) => {
 });
 
 /**
- * Patients save the profile: name, city and language. Date of birth and gender are optional: people who join
- * through the app are asked their gender and age as the first sign-up questions instead.
+ * Patients save the profile: name and language, and where they live. Date of birth, gender and city are optional:
+ * people who join through the app are asked these in sign-up instead ("Where do you live?" has its own step).
  */
 meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
   const parsed = SaveProfileBody.safeParse(req.body);
@@ -53,13 +53,15 @@ meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
     return void res.status(400).json({ error: `Enter your date of birth. Kynex is for people aged ${MIN_AGE} and over.` });
   }
   const { db } = await getDb();
+  const [before] = await db.select({ city: users.city }).from(users).where(eq(users.id, req.user!.id));
   await db
     .update(users)
     .set({
       displayName: body.displayName.trim(),
       ...(body.dateOfBirth ? { dateOfBirth: body.dateOfBirth } : {}),
       ...(body.gender ? { gender: body.gender } : {}),
-      city: body.city.trim(),
+      // A new place typed in Account: the PIN code from sign-up no longer describes it.
+      ...(body.city?.trim() ? { city: body.city.trim(), ...(body.city.trim() !== before?.city ? { homePin: null } : {}) } : {}),
       language: body.language,
       profileSavedAt: new Date(),
       updatedAt: new Date(),

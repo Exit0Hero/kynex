@@ -199,14 +199,3 @@ export function safetyD(q: DQ, value: unknown): SafetyResult | null {
   if (!q.safety || !Array.isArray(value)) return null;
   return value.some((v) => v !== q.none) ? { kind: "alert", stop: false } : null;
 }
-
-/** The app's test accounts and everyone else: whether this patient has a QI Spine centre to go to. */
-const CENTRE_CITIES = /\b(mumbai|bombay|thane|delhi|noida|gurgaon|gurugram|bengaluru|bangalore|pune|hyderabad|secunderabad)\b|मुंबई|ठाणे|दिल्ली|नोएडा|गुड़गाँव|गुरुग्राम|बेंगलुरु|पुणे|हैदराबाद/i;
-/**
- * "centre": they are seen at a centre, so the assessment ends with booking the visit. "app": no centre in their city,
- * so it ends with the camera movement test and a video call. ONE PLACE TO CHANGE: when the location step is built
- * (D-196), the journey the patient chose there replaces the guess from the city on the profile.
- */
-export function journeyOf(person: { origin: string | null; city: string | null }): "centre" | "app" {
-  return person.origin === "centre" || CENTRE_CITIES.test(person.city ?? "") ? "centre" : "app";
-}
