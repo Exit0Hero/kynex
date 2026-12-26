@@ -48,6 +48,23 @@ test("a shallow rep is recorded as partial with a cue", () => {
   assert.ok(events.some((e) => e.type === "partial"));
 });
 
+test("a movement that starts but stays below an attempt is recorded as a small movement, never as a rep", () => {
+  // Shoulder abduction starts at 72 degrees (35 %) and becomes an attempt at 90 (50 %): peaks of about 82 are in between.
+  const frames = run(4000, (t) => ({ abdL: wave(t, 20, 84, 2000) }));
+  const { result, tr } = feed("shoulder-abduction", frames);
+  assert.equal(result.reps.length, 0);
+  assert.equal(result.uncertain.length, 0);
+  const small = result.small ?? [];
+  assert.equal(small.length, 2);
+  assert.ok(small.every((m) => m.side === "left" && m.reason === "movement too small" && m.progress >= 0.35 && m.progress < 0.5));
+  assert.equal(tr.peek().small?.length, 2);
+});
+
+test("no small movement is recorded when the person stays still", () => {
+  const { result } = feed("shoulder-abduction", run(4000, () => ({ abdL: 25 })));
+  assert.equal((result.small ?? []).length, 0);
+});
+
 test("squat depth is measured from both knees and counted bilaterally", () => {
   // Knee flexion 5 -> 85 degrees => knee angle 175 -> 95.
   const frames = run(6000, (t) => ({ kneeFlex: wave(t, 5, 85, 3000) }));

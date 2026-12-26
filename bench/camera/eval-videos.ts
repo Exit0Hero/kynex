@@ -5,7 +5,7 @@
 //
 //   node bench/camera/eval-videos.ts <dir with *.pf.json.gz> <map.tsv> <out.md> [labels.tsv]
 // map.tsv: "<id>\t<exercise id>\t<split>\t<kind>" (kind: demo | patient | public). labels.tsv: "<id>\t<reps>\t<note>[\t<scored|report-only>]".
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseCountLabels } from "../src/count-labels.ts";
 import type { RecordedClip } from "../src/recorded-events.ts";
 import { join } from "node:path";
@@ -102,6 +102,16 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   }
   if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
   const res = tr.finish();
+  // MOVES=<file.jsonl> (27 Dec 2026, movement audit): every movement the engine saw in this clip, one line each, with its
+  // outcome (completed, completed-deviation, partial, uncertain, or small = started but never an attempt).
+  if (process.env.MOVES) {
+    const t0 = res.startedAt;
+    const line = (o: { startMs: number; endMs: number; side: string | null; peak: number; progress: number }, outcome: string, extra: object) =>
+      appendFileSync(process.env.MOVES!, JSON.stringify({ clip: id, exercise: m.ex, start: Math.round((o.startMs - t0) / 100) / 10, end: Math.round((o.endMs - t0) / 100) / 10, side: o.side, peak: Math.round(o.peak * 10) / 10, progress: Math.round(o.progress * 100) / 100, outcome, ...extra }) + "\n");
+    for (const r of res.reps) line(r, r.classification ?? (r.full ? "completed" : "partial"), { heldMs: Math.round(r.heldMs), faults: r.faults, reachedFull: r.analysis?.movement?.reachedFull, heldEnough: r.analysis?.movement?.heldEnough });
+    for (const r of res.uncertain) line(r, "uncertain", { reason: r.uncertainReason, faults: r.faults });
+    for (const m of res.small ?? []) line(m, "small", { reason: m.reason });
+  }
   const faults: Record<string, number> = {};
   for (const e of events) if (e.type === "fault") faults[e.fault.id] = (faults[e.fault.id] ?? 0) + 1;
   const full = res.reps.filter((r) => r.full).length;

@@ -149,6 +149,8 @@ export interface TrackerSnapshot {
   lastRejection?: string | null;
   /** FIX-09: attempts not counted because the movement could not be confirmed. */
   uncertain?: number;
+  /** Movements that started but did not become an attempt (SmallMovement), so far. */
+  small?: number;
   /** Fix 2.2: what keeps the person from being in place (null when in place or not known). */
   framing?: FramingIssue | null;
   /** Fix 2.2: form-check landmarks out of view now (form checks skip; counting goes on). */
@@ -170,6 +172,21 @@ export interface TrackerSnapshot {
   phase?: MovePhase;
 }
 
+/**
+ * Movement intelligence (owner, 27 Dec 2026: "movement detected" is a separate outcome from "repetition attempted"): a
+ * movement that started (passed the rule's `enter` level) but ended before it became an attempt (below `partial`, too
+ * quick, or a step). Recorded only, never counted; no clinical meaning. Before this it was kept only in `lastRejection`.
+ */
+export interface SmallMovement {
+  startMs: number;
+  endMs: number;
+  side: Side | null;
+  /** Furthest metric value reached (metric units) and its share of the target. */
+  peak: number;
+  progress: number;
+  reason: string;
+}
+
 export interface SessionResult {
   exerciseId: string;
   startedAt: number;
@@ -178,6 +195,8 @@ export interface SessionResult {
   reps: RepRecord[];
   /** FIX-09: attempts that could not be confirmed (not counted, not partial). */
   uncertain: RepRecord[];
+  /** Movements that started but did not become an attempt (see SmallMovement). At most 200 kept. */
+  small?: SmallMovement[];
   holds: HoldRecord[];
   /** Best range of motion per side (metric units). */
   best: Partial<Record<Side, number>>;
@@ -719,6 +738,7 @@ export class ExerciseTracker {
   private baselineDone: boolean;
   private reps: RepRecord[] = [];
   private uncertain: RepRecord[] = [];
+  private small: SmallMovement[] = [];
   /** FIX-10: corroboration reference values over the last 3 s (all frames). */
   private corrRecent: { t: number; v: number }[] = [];
   /** FIX-15: why the last attempt (or the current frame) did not count, for diagnostics. */
@@ -1737,6 +1757,10 @@ export class ExerciseTracker {
       else events.push({ type: "partial", rep, cue: reachedFull ? HOLD_CUE : PARTIAL_CUE });
     } else if (m.peakP >= r.enter) {
       this.lastRejection = !longEnough ? "movement too quick to be a rep" : stepped ? "feet moved (a step, not a rep)" : "movement too small";
+      if (this.small.length < 200) {
+        const side = this.attributed ? votedSide(m.sideVotes, m.peakP) : this.def.laterality === "bilateral" ? null : m.side;
+        this.small.push({ startMs: m.startT, endMs: t, side, peak: m.peakV, progress: m.peakP, reason: this.lastRejection });
+      }
     }
     m.resetRep();
   }
@@ -2011,6 +2035,7 @@ export class ExerciseTracker {
       notCounting: this.notCounting(),
       lastRejection: this.lastRejection,
       uncertain: this.uncertain.length,
+      small: this.small.length,
       framing: this.placed ? null : this.framingNow,
       formUnseen: this.formUnseen,
       holdSeconds,
@@ -2109,7 +2134,7 @@ export class ExerciseTracker {
    */
   peek(): SessionResult {
     const r = this.result();
-    return { ...r, reps: [...r.reps], holds: [...r.holds], uncertain: [...r.uncertain], faultEpisodes: r.faultEpisodes.map((e) => ({ ...e, joints: [...e.joints] })) };
+    return { ...r, reps: [...r.reps], holds: [...r.holds], uncertain: [...r.uncertain], small: [...(r.small ?? [])], faultEpisodes: r.faultEpisodes.map((e) => ({ ...e, joints: [...e.joints] })) };
   }
 
   private result(): SessionResult {
@@ -2130,6 +2155,7 @@ export class ExerciseTracker {
     return {
       exerciseId: this.def.id,
       uncertain: this.uncertain,
+      small: this.small,
       startedAt: this.firstT ?? 0,
       endedAt: this.lastT,
       sides: this.machines.map((m) => m.side),

@@ -18,6 +18,20 @@ export function markOf(s: SnapLike): CountMark {
   return { total: s.holdsCompleted + s.reps.full, left: s.reps.fullLeft, right: s.reps.fullRight };
 }
 
+/**
+ * 27 Dec 2026 audit: whether a partial attempt reached the range but was not held. Compared by text, not by object:
+ * the tracker's cue comes from @kynex/motion-experimental, and the original @kynex/motion HOLD_CUE is a different
+ * object with the same words, so `cue === HOLD_CUE` was never true and every partial was shown as short of range.
+ */
+export const HOLD_CUE_EN = "Hold the end position a little longer.";
+export const isHoldPartial = (cue: { en: string } | null | undefined) => cue?.en === HOLD_CUE_EN;
+
+/** The on-screen tip after a partial attempt (the voice says the coach's line). */
+export function partialTip(hold: boolean, lang: "en" | "hi"): string {
+  if (hold) return lang === "en" ? "Full range reached: hold the top a little longer." : "पूरी सीमा तक पहुँचे: ऊपर थोड़ा और रुकिए।";
+  return lang === "en" ? "Not the full range: go a little further." : "पूरी सीमा नहीं: थोड़ा और आगे जाइए।";
+}
+
 const alternating = (def: DefLike) => def.kind === "reps" && def.laterality === "alternating";
 
 /**
