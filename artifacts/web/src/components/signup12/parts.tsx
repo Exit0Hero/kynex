@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import type { Id12, Q12 } from "../../lib/signup12/api.ts";
+import type { Id12 } from "../../lib/signup12/api.ts";
 import { opt, T, type Lang } from "../../lib/signup12/words.ts";
+import { ElseRow, ManyRow, OneRow, RoundList } from "../detailed/parts.tsx";
 import { RoundBack } from "../next/Flow.tsx";
 import { NIco, type NIcoName } from "../next/NIco.tsx";
 
@@ -27,15 +28,15 @@ export function Page12({ top, children, foot, round }: { top: ReactNode; childre
   );
 }
 
-/** Back, twelve short marks (one for each question: answered, or the one on the screen) and "n of 12". */
-export function Bar12({ at, done, label, en, onBack }: { at: number | null; done: number[]; label: string; en: boolean; onBack: () => void }) {
+/** Back, twelve short marks (one for each question: answered, or the one on the screen) and "n of 12". `fill`: how far into the one on the screen. */
+export function Bar12({ at, done, fill = 0.5, label, en, onBack }: { at: number | null; done: number[]; fill?: number; label: string; en: boolean; onBack: () => void }) {
   return (
     <div className="flex min-h-[46px] items-center gap-2.5">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
       <div className="nx-segs nx-s12-segs" role="progressbar" aria-valuemin={0} aria-valuemax={12} aria-valuenow={done.length} aria-label={en ? "The 12 questions" : "12 सवाल"}>
         {Array.from({ length: 12 }, (_, i) => (
           <i key={i}>
-            <b style={{ width: done.includes(i + 1) ? "100%" : at === i + 1 ? "50%" : "0%" }} />
+            <b style={{ width: done.includes(i + 1) ? "100%" : at === i + 1 ? `${fill * 100}%` : "0%" }} />
           </i>
         ))}
       </div>
@@ -44,48 +45,44 @@ export function Bar12({ at, done, label, en, onBack }: { at: number | null; done
   );
 }
 
-/** One answer: tap it and the next question opens. */
-export function OneTap({ options, value, lang, busy, big, onPick }: { options: string[]; value: unknown; lang: Lang; busy: boolean; big?: boolean; onPick: (o: string) => void }) {
+/** "Choose one": tap it and the next question opens. */
+export function ChooseOne({ options, value, label, lang, busy, onPick }: { options: string[]; value: unknown; label: string; lang: Lang; busy: boolean; onPick: (o: string) => void }) {
   return (
-    <div className={big ? "nx-s12-yn" : "nx-s12-col"}>
+    <RoundList label={label}>
       {options.map((o) => (
-        <button key={o} type="button" className="nx-s12-opt" aria-pressed={value === o} disabled={busy} onClick={() => onPick(o)}>
-          {opt(o, lang)}
-        </button>
+        <OneRow key={o} text={opt(o, lang)} on={value === o} busy={busy} onPick={() => onPick(o)} />
       ))}
-    </div>
+    </RoundList>
   );
 }
 
-/** More than one answer: tick, then Next. The choice that means "none" stands apart and is never ticked with another. */
-export function TickAll({ q, picked, lang, busy, showNone, onChange }: { q: Q12; picked: string[]; lang: Lang; busy: boolean; showNone: boolean; onChange: (next: string[]) => void }) {
-  const toggle = (o: string) => {
-    if (o === q.none) return onChange(picked.includes(o) ? [] : [o]);
-    const rest = picked.filter((p) => p !== q.none);
-    onChange(rest.includes(o) ? rest.filter((p) => p !== o) : [...rest, o]);
-  };
-  const row = (o: string) => (
-    <button key={o} type="button" className="nx-s12-opt tick" role="checkbox" aria-checked={picked.includes(o)} disabled={busy} onClick={() => toggle(o)}>
-      <i className="bx">{picked.includes(o) && <NIco name="check" />}</i>
-      <span>{opt(o, lang)}</span>
-    </button>
-  );
-  const groups = q.groups.length ? q.groups : [{ title: "", options: q.options.filter((o) => o !== q.none) }];
+/**
+ * "Choose all that apply", then Next. The choice that means "none" stands apart and is never chosen with another.
+ * `own`: the patient's own words under "Something else"; null while that row is closed. `end` goes straight after the
+ * last line, before "none" (the safety questions put their marker there).
+ */
+export function ChooseAll({ groups, none, other, picked, own = null, label, lang, busy, end, onMic, onDone, onChange }: { groups: { title: string; options: string[] }[]; none: string | null; other?: boolean; picked: string[]; own?: string | null; label: string; lang: Lang; busy: boolean; end?: ReactNode; onMic?: () => void; onDone?: () => void; onChange: (picked: string[], own: string | null) => void }) {
+  const rest = picked.filter((p) => p !== none);
+  const toggle = (o: string) => (o === none ? onChange(picked.includes(o) ? [] : [o], null) : onChange(rest.includes(o) ? rest.filter((p) => p !== o) : [...rest, o], own));
+  const row = (o: string) => <ManyRow key={o} text={opt(o, lang)} on={picked.includes(o)} busy={busy} onToggle={() => toggle(o)} />;
   return (
-    <div className="nx-s12-col">
+    <RoundList label={label}>
       {groups.map((g) => (
         // Six or more short choices sit two to a row on a small phone, so the question and Next fit without scrolling.
-        <div key={g.title} className={`nx-s12-col ${g.options.length >= 6 && g.options.every((o) => opt(o, lang).length <= 16) ? "short" : ""}`}>
-          {q.groups.length > 1 && <p className="nx-s12-grp">{g.title.split(", ").map((p) => opt(p, lang)).join(", ")}</p>}
+        <div key={g.title} className={`rl-list ${g.options.length >= 6 && g.options.every((o) => opt(o, lang).length <= 16) ? "short" : ""}`}>
+          {groups.length > 1 && <p className="nx-s12-grp">{g.title.split(", ").map((p) => opt(p, lang)).join(", ")}</p>}
           {g.options.map(row)}
         </div>
       ))}
-      {showNone && q.none && (
-        <button type="button" className="nx-s12-opt none" role="checkbox" aria-checked={picked.includes(q.none)} disabled={busy} onClick={() => toggle(q.none!)}>
-          {opt(q.none, lang)}
-        </button>
+      {other && <ElseRow label={T.else[lang]} hint={T.yourWords[lang]} value={own} busy={busy} micLabel={lang === "en" ? "Say it instead" : "बोलकर बताइए"} onMic={onMic} onDone={() => onDone?.()} onChange={(v) => onChange(v === null ? picked : rest, v)} />}
+      {end}
+      {none && (
+        <>
+          <i className="gap" aria-hidden />
+          {row(none)}
+        </>
       )}
-    </div>
+    </RoundList>
   );
 }
 

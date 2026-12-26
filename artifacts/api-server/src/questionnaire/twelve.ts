@@ -14,7 +14,22 @@
  */
 import type { Question, SafetyResult } from "./logic.ts";
 
-export const TWELVE_VERSION = 1;
+/** 2 (26 Dec 2026): questions 5, 6 and 7 also take an answer in the patient's own words ("Something else"). */
+export const TWELVE_VERSION = 2;
+
+/** The longest answer in the patient's own words. */
+export const OWN_MAX = 100;
+/** An answer in the patient's own words, beside the choices ("Something else"). */
+export interface Own {
+  other: string;
+}
+export const isOwn = (v: unknown): v is Own => typeof v === "object" && v !== null && typeof (v as Own).other === "string";
+/** The patient's own words, tidied; null when there are none, or too many. */
+export function own(v: unknown): Own | null {
+  if (!isOwn(v)) return null;
+  const other = v.other.replace(/\s+/g, " ").trim();
+  return other && other.length <= OWN_MAX ? { other } : null;
+}
 
 export const NONE = "None of these";
 export const SPINE = ["Neck", "Upper back", "Lower back"] as const;
@@ -91,6 +106,8 @@ export interface Q12 {
   groups: { title: string; options: string[] }[];
   /** The choice that means none of the others; it is never ticked together with another. */
   none: string | null;
+  /** "Something else" is offered: one answer may be the patient's own words, saved as { other }. Never on a safety question. */
+  other: boolean;
   /** A safety question: read aloud as written, answered line by line, never filled from what was said. */
   safety: boolean;
 }
@@ -102,6 +119,9 @@ export function placesOf(answers: Answers12): string[] {
   const v = answers.s1;
   return Array.isArray(v) ? v.map((h) => (h as Hurt)?.place).filter((p): p is string => typeof p === "string" && PLACES.includes(p)) : [];
 }
+
+/** What makes it worse, what makes it better, what brought it on: no list can name everything. */
+const OWN_WORDS = [5, 6, 7];
 
 /** The twelve questions for this patient. Questions 3 and 5 take their choices from the places ticked in question 1. */
 export function twelveFor(answers: Answers12): Q12[] {
@@ -115,6 +135,7 @@ export function twelveFor(answers: Answers12): Q12[] {
     options: none ? [...options, none] : options,
     groups,
     none,
+    other: OWN_WORDS.includes(n),
     safety,
   });
 
@@ -153,7 +174,7 @@ export function complete(q: Q12, value: unknown): boolean {
     return Array.isArray(value) && value.length > 0 && (value as Hurt[]).every((h) => !!h.level && (!isSpine(h.place) || !!h.spot));
   }
   if (q.kind === "one") return typeof value === "string" && q.options.includes(value);
-  return Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === "string" && q.options.includes(v));
+  return Array.isArray(value) && value.length > 0 && value.every((v) => (typeof v === "string" ? q.options.includes(v) : q.other && isOwn(v)));
 }
 
 /** The first question still to ask, or null when all twelve are answered. */
@@ -190,10 +211,18 @@ export function check12(q: Q12, value: unknown, partial = false): Checked {
   if (q.kind === "one") {
     return typeof value === "string" && q.options.includes(value) ? { ok: true, value } : { ok: false, message: "Pick one of the choices." };
   }
-  if (!Array.isArray(value) || value.length === 0 || !value.every((v) => typeof v === "string" && q.options.includes(v))) {
-    return { ok: false, message: "Pick from the choices." };
+  if (!Array.isArray(value) || value.length === 0) return { ok: false, message: "Pick from the choices." };
+  const picked: (string | Own)[] = [];
+  for (const v of value as unknown[]) {
+    if (typeof v === "string" && q.options.includes(v)) {
+      if (!picked.includes(v)) picked.push(v);
+    } else if (q.other && isOwn(v)) {
+      const mine = own(v);
+      if (!mine) return { ok: false, message: `Write it in up to ${OWN_MAX} characters.` };
+      if (picked.some(isOwn)) return { ok: false, message: "Write it in one answer." };
+      picked.push(mine);
+    } else return { ok: false, message: "Pick from the choices." };
   }
-  const picked = [...new Set(value as string[])];
   if (q.none && picked.includes(q.none) && picked.length > 1) return { ok: false, message: `"${q.none}" cannot be ticked together with another choice.` };
   return { ok: true, value: picked };
 }
@@ -232,7 +261,8 @@ export function afterPlaces(answers: Answers12): Partial<Record<Id12, unknown>> 
       changes[q.id] = null;
       continue;
     }
-    const kept = (had as unknown[]).filter((v): v is string => typeof v === "string" && q.options.includes(v));
+    // The patient's own words belong to no list, so they stay.
+    const kept = (had as unknown[]).filter((v): v is string | Own => (typeof v === "string" ? q.options.includes(v) : q.other && isOwn(v)));
     // "None of these" was said of the old list. It cannot stand for a list the patient has not seen.
     const sameList = kept.length === had.length;
     if (kept.length === 0 || (!sameList && q.none && kept.includes(q.none))) changes[q.id] = null;

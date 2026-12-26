@@ -74,15 +74,26 @@ describe("a safety line is never answered unseen", () => {
     const page = read("../pages/patient/QuestionnaireTwelve.tsx");
     const safety = page.slice(page.indexOf("function SafetyQuestion("));
     assert.match(safety, /useSeenLast</);
-    assert.equal((safety.match(/safetyButton\(seen,/g) ?? []).length, 3, "the talk way once, the screen way for its button and its words");
-    assert.equal((safety.match(/ref=\{endRef\}/g) ?? []).length, 2, "the end of the list is marked on both ways");
+    // Two pages, one for each way. Each marks the end of its own lines and asks the rule before showing its button.
+    const ways = ["function SafetyChoose(", "function SafetyAsk("].map((f) => safety.slice(safety.indexOf(f)).split(/\n}\n/)[0]!);
+    for (const way of ways) {
+      assert.equal((way.match(/useSeenLast</g) ?? []).length, 1);
+      assert.equal((way.match(/ref=\{endRef\}/g) ?? []).length, 1, "the end of the list is marked");
+      assert.equal((way.match(/safetyButton\(seen,/g) ?? []).length, 1);
+      // Every way forward sits in the button at the foot, behind the rule.
+      const rule = way.indexOf("safetyButton(seen,");
+      for (const m of way.matchAll(/onClick=\{(onNext|onNone)\}/g)) assert.ok(rule > 0 && m.index > rule && rule > way.indexOf("foot={foot("), "a way forward outside the rule");
+      assert.ok(way.includes("onClick={onNext}"));
+    }
+    // On the screen way "None of these" is a line the patient chooses, and Next waits until something is chosen.
+    assert.match(ways[0]!, /disabled=\{busy \|\| picked\.length === 0\}/);
+    // A long question comes in parts: each part is a fresh page, so its own last line has to be seen, and nothing is
+    // saved before the last part.
+    assert.match(safety, /<SafetyChoose\s+key=\{part\}/);
+    assert.match(safety, /<SafetyAsk\s+key=\{part\}/);
+    assert.equal((safety.match(/last \? save\(orNone\(/g) ?? []).length, 2);
     assert.match(safety, /See the rest/);
     assert.match(safety, /बाकी देखें/);
-    // Every button that saves a "none" sits behind the rule: each save of [q.none!] comes after a safetyButton check.
-    for (const m of safety.matchAll(/save\(yes\.length \? yes : \[q\.none!\]\)|save\(picked\.length \? picked : \[q\.none!\]\)/g)) {
-      const before = safety.slice(0, m.index);
-      assert.ok(before.lastIndexOf("safetyButton(seen,") > before.lastIndexOf("foot={foot("), "a none-saving button outside the rule");
-    }
     assert.match(read("./use-seen-last.ts"), /lastLineSeen\(/);
   });
 });

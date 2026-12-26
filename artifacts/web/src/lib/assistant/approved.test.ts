@@ -338,7 +338,7 @@ describe("voice: what was approved stays", () => {
     assert.match(signupOpening(choice), /^\[screen\] The first sign-up screen is up\. Ask this aloud, as it is written: "How would you like to take the assessment\?".*press the button that begins "Talk to Kynex" or the button that begins "Answer on the screen" with tap\. Press nothing until they have chosen\.$/);
     assert.ok(talk.includes("THE FIRST SCREEN (kind choice)"));
     assert.ok(talk.includes("Press nothing until they have chosen, do not choose for them, and do not start the questions yourself. After the press say only a few words"));
-    const buttons = ["Back", "Talk to Kynex I ask, you answer in your own words", "Answer on the screen One question at a time. Tap your answer"];
+    const buttons = ["Back", "Talk to Kynex In your own words", "Answer on the screen Tap your answers"];
     assert.equal(matchLabel(buttons, "Talk to Kynex"), 1);
     assert.equal(matchLabel(buttons, "Answer on the screen"), 2);
     assert.equal(matchLabel(buttons, "talk"), 1);
@@ -463,6 +463,10 @@ describe("voice: what was approved stays", () => {
     assert.equal(laterNow("/", false, null), null);
     assert.equal(laterNow("/", false, { ...card, question: " " }), null);
     assert.equal(laterNow("/", false, { ...card, choices: [] }), null);
+    // The pain question has the slider and Save instead of choices (26 Dec 2026).
+    const pain: LaterQuestion = { question: "How bad is the pain when you rest?", choices: [], slider_save: "Save", not_now: "Not now" };
+    assert.equal(laterNow("/", false, pain), pain);
+    assert.match(laterOpening(pain), /move the slider to the number the patient says with set_slider, then press "Save"/);
     // Asked once, as written; the choice the patient says is pressed; "not now" presses Not now.
     assert.match(laterOpening(card), /ask it once, as it is written, and wait: "How many days a week can you exercise\?" The choices on the card: 2 days \| 3 days \(recommended\) \| 4 days \| 5 days \| Every day\. Press the one the patient says with tap\. If they say not now or later, press "Not now"\./);
     const rules = LATER_TALK.join("\n");

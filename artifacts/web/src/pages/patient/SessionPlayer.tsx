@@ -959,8 +959,8 @@ export function SymptomForm({ lang, sessionId, onClose }: { lang: Lang; sessionI
     <div className="card flex flex-col gap-3 p-4 text-ink">
       <p className="font-semibold">{lang === "en" ? "What are you feeling?" : "आप क्या महसूस कर रहे हैं?"}</p>
       <textarea className={inputCls} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
-      <p className="text-sm font-medium">{lang === "en" ? "Pain now (optional)" : "अभी दर्द (वैकल्पिक)"}</p>
-      <PainScale value={pain} onChange={setPain} lang={lang} />
+      <p className="text-sm font-medium">{lang === "en" ? "Pain now (optional)" : "अभी दर्द कितना है (चाहें तो बताइए)"}</p>
+      <PainScale value={pain} onChange={setPain} lang={lang} label={lang === "en" ? "Pain now, 0 to 10" : "अभी दर्द, 0 से 10"} />
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-2">
         <Button

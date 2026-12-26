@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { PainSlider } from "./next/PainSlider.tsx";
 
 export function Button({
   tone = "primary",
@@ -85,30 +86,9 @@ export function Loading() {
   return <p className="text-ink-soft">Loading…</p>;
 }
 
-/** 0-10 pain buttons. */
-export function PainScale({ value, onChange, lang = "en" }: { value: number | null; onChange: (v: number) => void; lang?: "en" | "hi" }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-11 gap-[3px]">
-        {Array.from({ length: 11 }, (_, n) => (
-          <button
-            key={n}
-            type="button"
-            aria-pressed={value === n}
-            aria-label={`${n} out of 10`}
-            onClick={() => onChange(n)}
-            className={`h-11 rounded-xl text-[15px] font-bold ${value === n ? "bg-brand-700 text-white" : "border border-field bg-white text-ink"}`}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="flex justify-between text-xs text-ink-faint">
-        <span className="font-semibold">{lang === "en" ? "No pain" : "कोई दर्द नहीं"}</span>
-        <span className="font-semibold">{lang === "en" ? "Worst imaginable" : "सबसे ज़्यादा दर्द"}</span>
-      </div>
-    </div>
-  );
+/** Pain, 0 to 10: the one slider the whole app uses. */
+export function PainScale({ value, onChange, lang = "en", label }: { value: number | null; onChange: (v: number) => void; lang?: "en" | "hi"; label?: string }) {
+  return <PainSlider value={value} onChange={onChange} lang={lang} label={label ?? (lang === "en" ? "Pain, 0 to 10" : "दर्द, 0 से 10")} />;
 }
 
 export const FEELINGS = [

@@ -16,6 +16,7 @@ process.env.SIGN_IN_LIMIT = "1000";
 const { createApp } = await import("../src/app.ts");
 const { prepareDatabase } = await import("../src/setup.ts");
 const T = await import("../src/questionnaire/twelve.ts");
+const U = await import("../src/questionnaire/understand12.ts");
 
 let base = "";
 let close: () => void = () => {};
@@ -299,6 +300,79 @@ describe("answering the 12 by talking", () => {
     assert.equal(r.state.answers.s4, "2 to 6 weeks");
     r = (await (await put(cookie, "s4", "Less than 2 weeks")).json()) as unknown as typeof r;
     assert.equal((await get(cookie)).answers.s4, "Less than 2 weeks");
+  });
+});
+
+describe("own words, and two answers where one fits (round style, approved 24 Dec 2026)", () => {
+  const q = (answers: Record<string, unknown>, id: string) => T.twelveFor(answers).find((x) => x.id === id)!;
+  test("questions 5, 6 and 7 take one answer in the patient's own words; no other question does", () => {
+    for (const x of T.twelveFor({})) assert.equal(x.other, ["s5", "s6", "s7"].includes(x.id), x.id);
+    const s5 = q({}, "s5");
+    assert.deepEqual(T.check12(s5, ["Sitting", { other: "  Climbing   stairs " }]), { ok: true, value: ["Sitting", { other: "Climbing stairs" }] });
+    assert.equal(T.check12(s5, [{ other: "a" }, { other: "b" }]).ok, false);
+    assert.equal(T.check12(s5, [{ other: " " }]).ok, false);
+    assert.equal(T.check12(s5, [{ other: "x".repeat(101) }]).ok, false);
+    assert.equal(T.check12(s5, ["None of these", { other: "Driving" }]).ok, false);
+    assert.equal(T.check12(q({}, "s2"), [{ other: "Driving" }]).ok, false, "never on a safety question");
+    assert.ok(T.complete(s5, [{ other: "Driving" }]));
+  });
+
+  test("a choice read out in Hindi just as the screen shows it is that choice, and a late \"that is all\" is not a none", () => {
+    const a = { s1: [{ place: "Lower back", spot: "One side", level: LOW }] };
+    const got = (text: string, id: import("../src/questionnaire/twelve.ts").Id12, labels = {}) => U.apply12(U.understand12(text, "hi", a, id, labels), a).find((x) => x.id === id)?.value;
+    const labels = { "Less than 2 weeks": "2 हफ़्ते से कम", "6 weeks to 3 months": "6 हफ़्ते से 3 महीने" };
+    assert.equal(got("2 हफ़्ते से कम", "s4", labels), "Less than 2 weeks");
+    assert.equal(got("6 हफ़्ते से 3 महीने", "s4", labels), "6 weeks to 3 months");
+    assert.equal(U.closer12("6 हफ़्ते से 3 महीने", "s4", labels), null);
+    for (const id of ["s5", "s6", "s7", "s12"] as const) {
+      for (const t of ["no, that is all", "nothing else", "bas", "नहीं, बस इतना ही"]) assert.equal(got(t, id), undefined, `${id} ${t}`);
+      assert.deepEqual(got("no", id), ["None of these"]);
+      assert.deepEqual(got("none of these", id), ["None of these"]);
+    }
+    assert.deepEqual(U.apply12(U.understand12("कमर में एक तरफ़ दर्द है", "hi", {}, "s1"), {})[0]?.value, [{ place: "Lower back", spot: "One side" }]);
+  });
+
+  test("what is not on the list is kept in their words, and a no ends the list without clearing it", async () => {
+    const cookie = await patient("+919811300021");
+    await put(cookie, "s1", [{ place: "Lower back", spot: "One side", level: LOW }]);
+    const more = async (text: string) => (await (await call("POST", "/signup12/said", cookie, { text, lang: "en", focus: "s5", more: true })).json()) as { state: State; heard: { keys: string[]; ack: string; done: boolean } };
+    let r = await say(cookie, "Sitting in the car, climbing stairs, and when I lift my grandson", "s5");
+    assert.deepEqual(r.state.answers.s5, ["Sitting", "Carrying weight", { other: "Climbing stairs" }]);
+    r = await more("and driving");
+    assert.deepEqual(r.state.answers.s5, ["Sitting", "Carrying weight", { other: "Climbing stairs, driving" }]);
+    const end = await more("no, that's all");
+    assert.equal(end.heard.done, true);
+    assert.deepEqual(end.heard.keys, []);
+    assert.deepEqual(end.state.answers.s5, ["Sitting", "Carrying weight", { other: "Climbing stairs, driving" }]);
+    await put(cookie, "s1", [{ place: "Neck", spot: "One side", level: LOW }]);
+    assert.deepEqual((await get(cookie)).answers.s5, [{ other: "Climbing stairs, driving" }], "their own words stay when the list changes");
+  });
+
+  test("own words are never taken from a no, from somebody else, or from words that name nothing", async () => {
+    const { understand12 } = await import("../src/questionnaire/understand12.ts");
+    for (const text of ["not climbing stairs", "my mother has trouble climbing stairs", "I don't know", "in the morning", "nothing", "resting helps, climbing stairs hurts", "मुझे सीढ़ियाँ चढ़ने से दर्द नहीं होता"]) {
+      const got = understand12(text, "en", {}, "s5").find((f) => f.id === "s5")?.value;
+      assert.ok(!Array.isArray(got) || !got.some(T.isOwn), text);
+    }
+  });
+
+  test("two answers where only one fits: neither is saved, both are offered, and their words are kept", async () => {
+    const cookie = await patient("+919811300022");
+    const r = (await say(cookie, "It started three weeks ago, but I first had it a couple of years ago", "s4")) as unknown as { state: State; heard: { closer: unknown } };
+    assert.deepEqual(r.heard.closer, { id: "s4", options: ["2 to 6 weeks", "More than a year"] });
+    assert.equal(r.state.answers.s4, undefined);
+    assert.equal((await say(cookie, "more than a year", "s4")).state.answers.s4, "More than a year");
+    const { closer12 } = await import("../src/questionnaire/understand12.ts");
+    assert.deepEqual(closer12("it got better and then worse again", "s8"), ["Got better", "Got worse"]);
+    assert.deepEqual(closer12("it comes and goes but sometimes it is there all the time", "s9"), ["Comes and goes", "Always there"]);
+    for (const [t, f] of [["6 weeks to 3 months", "s4"], ["two or three months", "s4"], ["not better, worse", "s8"], ["it comes and goes", "s9"], ["sitting and bending", "s5"]] as [string, "s4"][]) assert.equal(closer12(t, f), null, t);
+  });
+
+  test("more than a year is more than a year", async () => {
+    const { understand12 } = await import("../src/questionnaire/understand12.ts");
+    for (const [text, band] of [["more than a year", "More than a year"], ["over a year", "More than a year"], ["ek saal se zyada", "More than a year"], ["6 weeks to 3 months", "6 weeks to 3 months"], ["1 year", "3 to 12 months"], ["6 months", "3 to 12 months"]] as const) {
+      assert.equal(understand12(text, "en", {}, "s4").find((f) => f.id === "s4")?.value, band, text);
+    }
   });
 });
 

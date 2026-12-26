@@ -12,8 +12,8 @@ type Words = { en: string; hi: string };
 export const PARTS: Words[] = [
   { en: "Your pain", hi: "आपका दर्द" },
   { en: "Your day and night", hi: "आपका दिन और रात" },
-  { en: "Your health", hi: "आपकी सेहत" },
-  { en: "Your life and goals", hi: "आपकी ज़िंदगी और लक्ष्य" },
+  { en: "Your health", hi: "आपकी health" },
+  { en: "Your life and goals", hi: "आपकी ज़िंदगी और goal" },
 ];
 
 /** `ask`: how Kynex says it aloud, when the written question needs its choices to make sense to the ear. */
@@ -27,19 +27,19 @@ const ASK: Record<string, Words & { ask?: Words }> = {
   d7: { en: "Does any of these also ease it?", hi: "क्या इनमें से किसी चीज़ से भी आराम मिलता है?", ask: { en: "What else eases it? For example heat or medicine.", hi: "और किस चीज़ से आराम मिलता है? जैसे सिकाई या दवा।" } },
   "2.11": { en: "When is the pain worst?", hi: "दर्द सबसे ज़्यादा कब होता है?" },
   d9: { en: "Are you stiff when you wake up?", hi: "सुबह उठने पर क्या शरीर में जकड़न रहती है?", ask: { en: "Are you stiff when you wake up? If yes, for how long?", hi: "सुबह उठने पर क्या शरीर में जकड़न रहती है? अगर हाँ, तो कितनी देर?" } },
-  "4.7": { en: "Does the pain affect your sleep?", hi: "क्या दर्द आपकी नींद पर असर डालता है?" },
+  "4.7": { en: "Does the pain affect your sleep?", hi: "क्या दर्द की वजह से आपकी नींद ख़राब होती है?" },
   d11: { en: "After you rest, how is the pain?", hi: "आराम करने के बाद दर्द कैसा रहता है?", ask: { en: "After you rest, is the pain better or worse?", hi: "आराम करने के बाद दर्द कम होता है या बढ़ता है?" } },
   d12: { en: "After you move about, how is the pain?", hi: "चलने-फिरने के बाद दर्द कैसा रहता है?", ask: { en: "After you move about, is the pain better or worse?", hi: "चलने-फिरने के बाद दर्द कम होता है या बढ़ता है?" } },
   d13: { en: "Have you had this kind of pain before?", hi: "क्या ऐसा दर्द पहले भी हुआ है?" },
   d14: { en: "Do you also have any of these?", hi: "क्या आपको इनमें से भी कुछ है?", ask: { en: "Do you also have high blood pressure, a heart condition or something else?", hi: "क्या आपको हाई BP, दिल की बीमारी या कुछ और भी है?" } },
-  d15: { en: "Do any of these apply to you?", hi: "क्या इनमें से कुछ आप पर लागू होता है?" },
-  d16: { en: "Have you had an operation before, or has a doctor suggested treatment?", hi: "क्या पहले कभी operation हुआ है, या डॉक्टर ने कोई इलाज सुझाया है?" },
+  d15: { en: "Do any of these apply to you?", hi: "क्या इनमें से कोई बात आपके साथ है?" },
+  d16: { en: "Have you had an operation before, or has a doctor suggested treatment?", hi: "क्या पहले कभी operation हुआ है, या डॉक्टर ने किसी इलाज की सलाह दी है?" },
   "6.1": { en: "Have you had any scans or tests for this?", hi: "क्या इसके लिए कोई स्कैन या टेस्ट हुआ है?" },
   "5.3": { en: "What does a normal day look like for you?", hi: "आपका आम दिन कैसा रहता है?" },
   d19: { en: "How stressful is your work?", hi: "आपके काम में कितना stress रहता है?" },
   d20: { en: "What do you enjoy in your free time?", hi: "खाली समय में आपको क्या करना पसंद है?" },
   d21: { en: "What would you like to do first, without pain?", hi: "बिना दर्द के आप सबसे पहले क्या करना चाहेंगे?" },
-  "7.1": { en: "What is your big goal: one thing you want to do again without pain?", hi: "आपका सबसे बड़ा लक्ष्य क्या है: ऐसा एक काम जो आप फिर से बिना दर्द के करना चाहते हैं?" },
+  "7.1": { en: "What is your big goal: one thing you want to do again without pain?", hi: "आपका सबसे बड़ा goal क्या है: ऐसा एक काम जो आप फिर से बिना दर्द के करना चाहते हैं?" },
 };
 
 /** The choices of the new questions. The published sheet's own choices have their wording in questions-hi.ts. */
@@ -85,7 +85,7 @@ export const HI_D: Record<string, string> = {
   Walking: "टहलना",
   Sport: "खेलना",
   "Gym or yoga": "जिम या योग",
-  Gardening: "बागवानी",
+  Gardening: "गार्डनिंग",
   "Sit for 30 minutes": "30 मिनट बैठना",
   "Sleep through the night": "पूरी रात सोना",
   "Walk for 30 minutes": "30 मिनट चलना",
@@ -94,17 +94,15 @@ export const HI_D: Record<string, string> = {
 };
 
 export const T = {
-  title: { en: "Detailed assessment", hi: "विस्तृत assessment" },
-  yours: { en: "Your detailed assessment", hi: "आपका विस्तृत assessment" },
-  fourParts: { en: "Four short parts. Stop after any question, your answers are kept.", hi: "चार छोटे हिस्से। किसी भी सवाल के बाद रुक सकते हैं, आपके जवाब सेव रहेंगे।" },
+  title: { en: "Detailed assessment", hi: "Detailed assessment" },
+  yours: { en: "Your detailed assessment", hi: "आपका detailed assessment" },
+  fourParts: { en: "Four short parts. Stop after any question, your answers are kept.", hi: "चार छोटे part। किसी भी सवाल के बाद रुक सकते हैं, आपके जवाब सेव रहेंगे।" },
   one: { en: "Choose one", hi: "एक चुनिए" },
-  all: { en: "Choose all that apply.", hi: "जो भी लागू हो, सब चुनिए।" },
+  all: { en: "Choose all that apply.", hi: "जो भी सही हो, सब चुनिए।" },
   everyone: { en: "I ask everyone.", hi: "मैं यह सबसे पूछता हूँ।" },
   else: { en: "Something else", hi: "कुछ और" },
   yourWords: { en: "In your own words", hi: "अपने शब्दों में लिखिए" },
-  noPain: { en: "0 is no pain", hi: "0 यानी दर्द नहीं" },
-  worstPain: { en: "10 is the worst pain", hi: "10 यानी सबसे ज़्यादा दर्द" },
-  carryOn: { en: "Carry on now, or finish later. Your answers are kept.", hi: "अभी जारी रखिए, या बाद में पूरा कीजिए। आपके जवाब सेव रहेंगे।" },
+  carryOn: { en: "Carry on now, or finish later. Your answers are kept.", hi: "अभी आगे बढ़िए, या बाद में पूरा कीजिए। आपके जवाब सेव रहेंगे।" },
   finishLater: { en: "Finish later", hi: "बाद में पूरा करें" },
   next: { en: "What happens next", hi: "अब आगे क्या होगा" },
   home: { en: "Go to my home", hi: "मेरे होम पर जाएँ" },
@@ -113,8 +111,8 @@ export const T = {
 
 export const partOf = (n: number, lang: Lang) => PARTS[n - 1]![lang];
 export const questionsIn = (n: number, lang: Lang) => (lang === "en" ? `${n} questions` : `${n} सवाल`);
-export const partDone = (n: number, lang: Lang) => (lang === "en" ? `Part ${n} is done. Thank you.` : `हिस्सा ${n} पूरा हुआ। शुक्रिया।`);
-export const startPart = (n: number, begun: boolean, lang: Lang) => (lang === "en" ? `${begun ? "Continue" : "Start"} part ${n}` : begun ? `हिस्सा ${n} जारी रखें` : `हिस्सा ${n} शुरू करें`);
+export const partDone = (n: number, lang: Lang) => (lang === "en" ? `Part ${n} is done. Thank you.` : `Part ${n} पूरा हुआ। शुक्रिया।`);
+export const startPart = (n: number, begun: boolean, lang: Lang) => (lang === "en" ? `${begun ? "Continue" : "Start"} part ${n}` : begun ? `Part ${n} पूरा करें` : `Part ${n} शुरू करें`);
 export const askD = (id: string, prompt: string, lang: Lang) => ASK[id]?.[lang] ?? prompt;
 /** As Kynex says it. */
 export const aloudD = (id: string, prompt: string, lang: Lang) => ASK[id]?.ask?.[lang] ?? askD(id, prompt, lang);
@@ -153,7 +151,7 @@ export function hintD(q: DQ, age: number | null, lang: Lang): string {
   const en = lang === "en";
   if (q.kind === "number") return en ? "Say a number from 0 to 10." : "0 से 10 में से एक नंबर बताइए।";
   const some = choicesOf(q, age).slice(0, 5).map((o) => optD(q.id, o, lang));
-  return `${q.kind === "many" ? (en ? "Say all that apply: " : "जो भी लागू हो, बताइए: ") : en ? "You can say: " : "आप कह सकते हैं: "}${some.join(", ")}${en ? "." : "।"}`;
+  return `${q.kind === "many" ? (en ? "Say all that apply: " : "जो भी सही हो, बताइए: ") : en ? "You can say: " : "आप कह सकते हैं: "}${some.join(", ")}${en ? "." : "।"}`;
 }
 
 /** "I have kept all three, and will not ask them again" */
@@ -199,7 +197,7 @@ export function keptAs(q: DQ, value: unknown, lang: Lang): string {
     d19: { en: "Stress at work", hi: "काम का stress" },
     d20: { en: "You enjoy", hi: "पसंद है" },
     d21: { en: "First", hi: "सबसे पहले" },
-    "7.1": { en: "Big goal", hi: "बड़ा लक्ष्य" },
+    "7.1": { en: "Big goal", hi: "बड़ा goal" },
   };
   const l = lead[q.id];
   return l ? `${l[lang]}: ${low}` : words;

@@ -8,7 +8,7 @@ import { NIco } from "../next/NIco.tsx";
  * "Choose all that apply" shows an empty circle on each line, filled by an orange tick. "Something else" is the same
  * line with a round plus, and opens a line to write on. No squares, no dashed boxes.
  *
- * Everything here works only inside `.nx-round` (styles.css). The 12 sign-up questions still wear their earlier look.
+ * Everything here works only inside `.nx-round` (styles.css). The 12 sign-up questions and the detailed assessment wear it.
  */
 
 /** Back, short marks, and where the patient is. `fill` is each mark from 0 to 1. */
@@ -99,24 +99,5 @@ export function ElseRow({ label, hint, value, busy, micLabel, onChange, onMic, o
         </button>
       ) : null}
     </div>
-  );
-}
-
-/** 0 to 10 as round numbers, six to a row. One tap is the answer. */
-export function Numbers({ value, busy, ends, label, onPick }: { value: unknown; busy: boolean; ends: [string, string]; label: string; onPick: (n: number) => void }) {
-  return (
-    <>
-      <div className="rl-n" role="group" aria-label={label}>
-        {Array.from({ length: 11 }, (_, n) => (
-          <button key={n} type="button" aria-pressed={value === n} disabled={busy} onClick={() => onPick(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="rl-ends">
-        <span>{ends[0]}</span>
-        <span>{ends[1]}</span>
-      </div>
-    </>
   );
 }

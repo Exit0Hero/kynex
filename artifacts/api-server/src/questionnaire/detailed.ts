@@ -14,23 +14,17 @@
  * of d15 with what a yes does. Until then a yes is saved and flagged for the physio, and nothing is blocked.
  */
 import type { Answers, Question, SafetyResult } from "./logic.ts";
-import { NONE, twelveFor, type Answers12 } from "./twelve.ts";
+import { isOwn, NONE, own, OWN_MAX, twelveFor, type Answers12, type Own } from "./twelve.ts";
+
+export { isOwn, OWN_MAX, type Own };
 
 export const DETAILED_VERSION = 1;
-/** The longest answer in the patient's own words. */
-export const OWN_MAX = 100;
 
 export const DETAILED_IDS = ["d1", "2.6", "d3", "d4", "d5", "d6", "d7", "2.11", "d9", "4.7", "d11", "d12", "d13", "d14", "d15", "d16", "6.1", "5.3", "d19", "d20", "d21", "7.1"] as const;
 export type IdD = (typeof DETAILED_IDS)[number];
 export const isDetailed = (id: string): id is IdD => (DETAILED_IDS as readonly string[]).includes(id);
 /** The ones the published sheet also has: the same id, so the same saved answer. */
 export const FROM_SHEET = DETAILED_IDS.filter((id) => id.includes("."));
-
-/** An answer in the patient's own words, beside the choices ("Something else"). */
-export interface Own {
-  other: string;
-}
-export const isOwn = (v: unknown): v is Own => typeof v === "object" && v !== null && typeof (v as Own).other === "string";
 
 export interface DQ {
   id: IdD;
@@ -84,6 +78,8 @@ const LIST: Def[] = [
 ];
 export const PARTS = [1, 2, 3, 4] as const;
 
+/** What the patient has told Kynex already, their own words included. */
+const toldOf = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => (isOwn(x) ? x.other : x)).filter((x): x is string => typeof x === "string" && x !== NONE) : []);
 const picksOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== NONE) : []);
 
 /**
@@ -101,10 +97,10 @@ export function detailedFor(answers: Answers, sheet: Question[] = []): DQ[] {
     let told: string[] = [];
     if (d.id === "d5") options = options.filter((o) => !((o === "Tingling" && s3.includes("tingling")) || (o === "Numbness" && s3.includes("numbness"))));
     if (d.id === "d6") {
-      told = picksOf(answers.s5);
+      told = toldOf(answers.s5);
       if (s5q.options.includes("Twisting")) options = options.filter((o) => o !== "Twisting");
     }
-    if (d.id === "d7") told = picksOf(answers.s6);
+    if (d.id === "d7") told = toldOf(answers.s6);
     return { ...rest, options, none, other: d.other ?? false, safety: d.safety ?? false, told };
   });
 }
@@ -112,12 +108,6 @@ export function detailedFor(answers: Answers, sheet: Question[] = []): DQ[] {
 type Checked = { ok: true; value: unknown } | { ok: false; message: string };
 /** Every choice a question can hold, also one no longer offered to this patient, so a saved answer stays an answer. */
 const fullOptions = (q: DQ) => new Set([...q.options, ...(LIST.find((d) => d.id === q.id)?.options ?? [])]);
-
-function own(v: unknown): Own | null {
-  if (!isOwn(v)) return null;
-  const other = v.other.replace(/\s+/g, " ").trim();
-  return other && other.length <= OWN_MAX ? { other } : null;
-}
 
 /** Checks an answer against its question. */
 export function checkD(q: DQ, value: unknown): Checked {

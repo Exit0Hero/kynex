@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Q12, State12 } from "./api.ts";
-import { GENDER, HI, labelsOf, LEVELS, opt, pendingIn, pictureOf, promptOf, sayHint, spokenFor, SPOTS, summaryOf } from "./words.ts";
+import { closerAloud, closerAsk, GENDER, HI, keptCount, labelsOf, LEVELS, moreAsk, opt, ownKept, partAsk, pendingIn, pictureOf, promptOf, safetyParts, sayHint, spokenFor, SPOTS, summaryOf } from "./words.ts";
 
 /**
  * The wording of the 12 sign-up questions. The choices themselves live on the server (questionnaire/twelve.ts); the
@@ -23,7 +23,7 @@ const CHOICES = [
   "Heart medicines", "Painkillers", "Antidepressants", "Other medicines", "I am not on any medicine", "Spine surgery", "Other surgery", "No surgery",
   "Severe osteoporosis", "Stroke", "Diabetes", "Cancer", "Thyroid", "None of these",
 ];
-const q = (id: string, kind: Q12["kind"], options: string[], none: string | null = null, safety = false): Q12 => ({ id: id as Q12["id"], n: Number(id.slice(1)), prompt: "", kind, options, groups: [], none, safety });
+const q = (id: string, kind: Q12["kind"], options: string[], none: string | null = null, safety = false): Q12 => ({ id: id as Q12["id"], n: Number(id.slice(1)), prompt: "", kind, options, groups: [], none, other: ["s5", "s6", "s7"].includes(id), safety });
 const about = { gender: "female" as const, age: 52, ageKnown: false, heightCm: 160, weightKg: 70, ranges: { age: { min: 18, max: 100 }, heightCm: { min: 120, max: 220 }, weightKg: { min: 30, max: 200 } } };
 const state = (answers: State12["answers"]): State12 => ({
   version: 1,
@@ -95,5 +95,40 @@ describe("the 12 questions in English and everyday Hinglish", () => {
     assert.deepEqual(pictureOf(s, "en"), { where: "Your lower back", howLong: "More than a year", worse: "Sitting" });
     assert.equal(pictureOf(state({ s1: [{ place: "Knee" }, { place: "Neck" }], s5: ["None of these"] }), "en").worse, "");
     assert.equal(Object.keys(GENDER).length, 4);
+  });
+
+  test("the patient's own words are shown as they said them, never as an object", () => {
+    const own = state({ s1: [{ place: "Knee", level: "Some things are hard to do" }], s2: ["None of these"], s3: "No", s4: "More than a year", s5: ["Sitting", { other: "Climbing stairs" }], s6: [{ other: "Warm bath" }], s7: ["Lifting", { other: "Moving house" }] });
+    for (const lang of ["en", "hi"] as const) {
+      const text = summaryOf(own, lang).map((g) => g.bits.map((b) => (typeof b === "string" ? b : b.a)).join("")).join(" ");
+      assert.doesNotMatch(text, /\[object/i, lang);
+      assert.match(text, /limbing stairs/);
+      assert.match(text, /arm bath/);
+      assert.match(text, /oving house/);
+    }
+    assert.match(pictureOf(own, "en").worse, /^Sitting.*climbing stairs$/);
+  });
+
+  test("a long safety question comes in parts: every line once, in the same order, and none alone at the end", () => {
+    const nine = CHOICES.slice(CHOICES.indexOf("Weight loss, or loss of appetite"), CHOICES.indexOf("Feeling dizzy or unsteady") + 1);
+    const two = q("s2", "many", [...nine, "None of these"], "None of these", true);
+    assert.deepEqual(safetyParts(two).map((p) => p.length), [4, 5]);
+    assert.deepEqual(safetyParts(two).flat(), nine);
+    assert.equal(partAsk(two, 0, "en"), promptOf(two, "en"));
+    assert.equal(partAsk(two, 1, "en"), "And any of these?");
+    const three = { ...q("s3", "many", ["Headaches", "Leg pain", "Leg weakness", "None of these"], "None of these", true), groups: [{ title: "Neck", options: ["Headaches"] }, { title: "Lower back", options: ["Leg pain", "Leg weakness"] }] };
+    assert.deepEqual(safetyParts(three), [["Headaches"], ["Leg pain", "Leg weakness"]]);
+    assert.deepEqual(safetyParts(q("s3", "many", ["Leg pain", "Leg weakness", "None of these"], "None of these", true)), [["Leg pain", "Leg weakness"]]);
+  });
+
+  test("talking: anything else, and which is closer", () => {
+    assert.equal(moreAsk("s5", "en"), "Is there anything else that makes it worse?");
+    for (const id of ["s5", "s6", "s7", "s10", "s12"] as const) assert.match(moreAsk(id, "hi")!, /[\u0900-\u097F].*\?$/);
+    // The safety questions are never asked "anything else": each line is answered yes or no.
+    assert.equal(moreAsk("s2", "en"), null);
+    assert.equal(closerAsk("s4", "en"), "For the pain you have now, which is closer?");
+    assert.equal(closerAloud("s4", ["2 to 6 weeks", "More than a year"], "en"), "For the pain you have now, which is closer? 2 to 6 weeks, or More than a year?");
+    assert.deepEqual([1, 2, 3, 4].map((n) => keptCount(n, "en")), ["I have kept this", "I have kept both", "I have kept all three", "I have kept all 4"]);
+    assert.equal(ownKept("Climbing stairs", "en"), "“Climbing stairs” is not on the list, so I kept your own words.");
   });
 });

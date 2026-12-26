@@ -3,6 +3,7 @@
  * meaning as the project head's list, in plain words. The choices are kept on the server in English; this file is
  * only how they read on the screen.
  */
+import { isOwn } from "../detailed/api.ts";
 import type { Hurt, Id12, Q12, State12 } from "./api.ts";
 
 export type Lang = "en" | "hi";
@@ -190,8 +191,43 @@ export function sayHint(q: Q12, answers: State12["answers"], lang: Lang): string
   }
   if (q.id === "s4") return en ? "Say how long, in your own words." : "अपने शब्दों में बताइए, कब से।";
   const some = q.options.filter((o) => o !== q.none).map((o) => opt(o, lang));
-  return `${en ? (q.kind === "many" ? "Say all that apply: " : "You can say: ") : q.kind === "many" ? "जो भी लागू हो, बताइए: " : "आप कह सकते हैं: "}${list(some, lang)}`;
+  return `${en ? (q.kind === "many" ? "Say all that apply: " : "You can say: ") : q.kind === "many" ? "जो भी सही हो, बताइए: " : "आप कह सकते हैं: "}${list(some, lang)}`;
 }
+
+/** Talking, once several answers are kept (approved 24 Dec 2026): asked one time, so nothing is left out. */
+const MORE: Partial<Record<Id12, Words>> = {
+  s5: { en: "Is there anything else that makes it worse?", hi: "क्या और किसी चीज़ से दर्द बढ़ता है?" },
+  s6: { en: "Is there anything else that makes it better?", hi: "क्या और किसी चीज़ से आराम मिलता है?" },
+  s7: { en: "Is there anything else that brought it on?", hi: "क्या पहली बार दर्द होने की कोई और वजह भी थी?" },
+  s10: { en: "Are you taking any other medicines?", hi: "क्या आप कोई और दवा भी ले रहे हैं?" },
+  s12: { en: "Has a doctor told you about any of the others?", hi: "क्या डॉक्टर ने इनमें से कुछ और भी बताया है?" },
+};
+export const moreAsk = (id: Id12, lang: Lang) => MORE[id]?.[lang] ?? null;
+
+/** Talking, two answers where only one fits (approved 24 Dec 2026): Kynex does not guess, it asks. */
+const CLOSER: Partial<Record<Id12, Words>> = {
+  s4: { en: "For the pain you have now, which is closer?", hi: "जो दर्द अभी है, उसके लिए क्या ज़्यादा सही है?" },
+  s8: { en: "Since it started, which is closer?", hi: "शुरू से अब तक, क्या ज़्यादा सही है?" },
+};
+export const closerAsk = (id: Id12, lang: Lang) => (CLOSER[id] ?? { en: "Which is closer?", hi: "क्या ज़्यादा सही है?" })[lang];
+/** The same, with its two answers, as Kynex says it. */
+export const closerAloud = (id: Id12, options: string[], lang: Lang) => `${closerAsk(id, lang)} ${options.map((o) => opt(o, lang)).join(lang === "en" ? ", or " : ", या ")}?`;
+
+/** "I have kept all three" */
+export const keptCount = (n: number, lang: Lang) => (lang === "hi" ? (n === 1 ? "यह जवाब सेव है" : `ये ${n} जवाब सेव हैं`) : `I have kept ${n === 1 ? "this" : n === 2 ? "both" : n === 3 ? "all three" : `all ${n}`}`);
+export const ownKept = (words: string, lang: Lang) => (lang === "en" ? `“${words}” is not on the list, so I kept your own words.` : `“${words}” लिस्ट में नहीं है, इसलिए आपके अपने शब्द रखे हैं।`);
+
+/**
+ * A long safety question in parts, so nothing has to be scrolled to be seen (approved 24 Dec 2026): question 2 as four
+ * lines and then five; question 3, when more than one spine area hurts, one area at a time. Same words, same order,
+ * every line asked, and it still counts as one question.
+ */
+export function safetyParts(q: Pick<Q12, "options" | "groups" | "none">): string[][] {
+  const lines = q.options.filter((o) => o !== q.none);
+  if (q.groups.length > 1) return q.groups.map((g) => g.options);
+  return lines.length > 6 ? [lines.slice(0, 4), lines.slice(4)] : [lines];
+}
+export const partAsk = (q: Q12, part: number, lang: Lang) => (part === 0 ? promptOf(q, lang) : lang === "en" ? "And any of these?" : "और इनमें से कुछ?");
 
 /** UI words used on more than one screen. */
 export const T = {
@@ -200,7 +236,10 @@ export const T = {
   screenInstead: { en: "Answer on the screen instead", hi: "इसके बजाय स्क्रीन पर जवाब दीजिए" },
   later: { en: "Save and finish later", hi: "सेव करें, बाद में पूरा करें" },
   next: { en: "Next", hi: "आगे" },
-  tickAll: { en: "Tick all that apply.", hi: "जो भी लागू हो, सब चुनिए।" },
+  one: { en: "Choose one", hi: "एक चुनिए" },
+  all: { en: "Choose all that apply", hi: "जो भी सही हो, सब चुनिए" },
+  else: { en: "Something else", hi: "कुछ और" },
+  yourWords: { en: "In your own words", hi: "अपने शब्दों में लिखिए" },
   none: { en: "None of these", hi: "इनमें से कोई नहीं" },
   cantReach: { en: "Can't reach Kynex right now. Your answer wasn't saved.", hi: "Kynex से अभी कनेक्ट नहीं हो पा रहा। आपका जवाब सेव नहीं हुआ।" },
 } satisfies Record<string, Words>;
@@ -223,8 +262,10 @@ export interface Group {
 export function summaryOf(state: State12, lang: Lang): Group[] {
   const en = lang === "en";
   const a = state.answers;
-  const o = (v: unknown) => opt(String(v), lang);
-  const many = (id: Id12) => (Array.isArray(a[id]) ? (a[id] as string[]) : []);
+  const o = (v: unknown) => (isOwn(v) ? v.other : opt(String(v), lang));
+  /** Inside a sentence. */
+  const low = (v: unknown) => (isOwn(v) ? firstLow(v.other) : o(v).toLowerCase());
+  const many = (id: Id12) => (Array.isArray(a[id]) ? (a[id] as unknown[]) : []);
   const noneOf = (id: Id12) => {
     const q = state.questions.find((x) => x.id === id);
     return many(id).length === 1 && many(id)[0] === q?.none;
@@ -260,7 +301,7 @@ export function summaryOf(state: State12, lang: Lang): Group[] {
     if (a.s4 !== undefined) bits.push(en ? "I have had it for " : "दर्द ", { a: en ? o(a.s4).toLowerCase() : o(a.s4) }, en ? ". " : " से है। ");
     if (a.s7 !== undefined) {
       if (noneOf("s7")) bits.push(en ? "It did not begin with bending, lifting or a fall. " : "यह झुकने, उठाने या गिरने से शुरू नहीं हुआ। ");
-      else bits.push(en ? "It began with " : "शुरुआत: ", { a: en ? join(many("s7").map((v) => o(v).toLowerCase()), lang) : join(many("s7").map(o), lang) }, en ? ". " : "। ");
+      else bits.push(en ? "It began with " : "शुरुआत: ", { a: en ? join(many("s7").map(low), lang) : join(many("s7").map(o), lang) }, en ? ". " : "। ");
     }
     if (a.s8 !== undefined) bits.push(en ? "Since then it has " : "तब से हालत ", { a: en ? o(a.s8).toLowerCase() : o(a.s8) }, en ? ". " : "। ");
     if (a.s9 !== undefined) bits.push(en ? "It " : "दर्द ", { a: en ? (a.s9 === "Always there" ? "is always there" : "comes and goes") : o(a.s9) }, en ? "." : "।");
@@ -269,14 +310,14 @@ export function summaryOf(state: State12, lang: Lang): Group[] {
 
   if (a.s5 !== undefined || a.s6 !== undefined) {
     const bits: Bit[] = [];
-    if (a.s5 !== undefined) bits.push(en ? "Worse with: " : "बढ़ता है: ", { a: noneOf("s5") ? (en ? "none of these" : "इनमें से किसी से नहीं") : en ? join(many("s5").map((v) => o(v).toLowerCase()), lang) : join(many("s5").map(o), lang) }, en ? ". " : "। ");
-    if (a.s6 !== undefined) bits.push(en ? "Better with: " : "आराम मिलता है: ", { a: noneOf("s6") ? (en ? "none of these" : "इनमें से किसी से नहीं") : en ? join(many("s6").map((v) => o(v).toLowerCase()), lang) : join(many("s6").map(o), lang) }, en ? "." : "।");
+    if (a.s5 !== undefined) bits.push(en ? "Worse with: " : "बढ़ता है: ", { a: noneOf("s5") ? (en ? "none of these" : "इनमें से किसी से नहीं") : en ? join(many("s5").map(low), lang) : join(many("s5").map(o), lang) }, en ? ". " : "। ");
+    if (a.s6 !== undefined) bits.push(en ? "Better with: " : "आराम मिलता है: ", { a: noneOf("s6") ? (en ? "none of these" : "इनमें से किसी से नहीं") : en ? join(many("s6").map(low), lang) : join(many("s6").map(o), lang) }, en ? "." : "।");
     groups.push({ title: en ? "What changes it" : "किससे फ़र्क़ पड़ता है", open: "s5", bits });
   }
 
   if (a.s10 !== undefined || a.s11 !== undefined || a.s12 !== undefined) {
     const bits: Bit[] = [];
-    if (a.s10 !== undefined) bits.push(en ? "Medicines: " : "दवाएँ: ", { a: noneOf("s10") ? (en ? "none" : "कोई नहीं") : en ? join(many("s10").map((v) => o(v).toLowerCase()), lang) : join(many("s10").map(o), lang) }, en ? ". " : "। ");
+    if (a.s10 !== undefined) bits.push(en ? "Medicines: " : "दवाएँ: ", { a: noneOf("s10") ? (en ? "none" : "कोई नहीं") : en ? join(many("s10").map(low), lang) : join(many("s10").map(o), lang) }, en ? ". " : "। ");
     if (a.s11 !== undefined) bits.push(en ? "Surgery in the last year: " : "पिछले एक साल में सर्जरी: ", { a: en ? o(a.s11).toLowerCase() : o(a.s11) }, en ? ". " : "। ");
     if (a.s12 !== undefined) bits.push(en ? "A doctor has told me I have: " : "डॉक्टर ने बताया है: ", { a: noneOf("s12") ? (en ? "none of these" : "इनमें से कोई नहीं") : join(many("s12").map(o), lang) }, en ? "." : "।");
     groups.push({ title: en ? "Your health" : "आपकी सेहत", open: "s10", bits });
@@ -303,12 +344,14 @@ export const GENDER: Record<"female" | "male" | "other" | "prefer_not_to_say", W
   prefer_not_to_say: { en: "Prefer not to say", hi: "बताना नहीं चाहते" },
 };
 
+const firstLow = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 /** The first picture: it only repeats what the patient said, in three short rows. */
 export function pictureOf(state: State12, lang: Lang): { where: string; howLong: string; worse: string } {
   const en = lang === "en";
   const a = state.answers;
   const places = hurtsOf(a.s1).map((h) => (en ? h.place.toLowerCase() : opt(h.place, lang)));
-  const worse = Array.isArray(a.s5) ? (a.s5 as string[]).filter((v) => v !== "None of these").map((v) => (en ? opt(v, lang).toLowerCase() : opt(v, lang))) : [];
+  const worse = Array.isArray(a.s5) ? (a.s5 as unknown[]).filter((v) => v !== "None of these").map((v) => (isOwn(v) ? (en ? firstLow(v.other) : v.other) : en ? opt(String(v), lang).toLowerCase() : opt(String(v), lang))) : [];
   const where = places.length ? (en ? `Your ${join(places, lang)}` : join(places, lang)) : "";
   const howLong = a.s4 !== undefined ? opt(String(a.s4), lang) : "";
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

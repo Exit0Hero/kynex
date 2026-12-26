@@ -713,6 +713,7 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
   const [draft, setDraft] = useState<string[]>(saved?.choices ?? []);
   const [text, setText] = useState(saved?.text ?? "");
   const [other, setOther] = useState(saved?.other ?? "");
+  const [score, setScore] = useState<number | null>(saved?.number ?? null);
   // Never force an option: the patient can always write something else.
   const otherBox = (
     <input
@@ -725,7 +726,15 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
   );
 
   if (q.kind === "scale") {
-    return <PainScale value={saved?.number ?? null} onChange={(n) => onAnswer({ number: n })} lang={lang} />;
+    // The slider only shows the number; the button hands it in, so sliding past a number never answers with it.
+    return (
+      <div className="flex flex-col gap-3">
+        <PainScale value={score} onChange={setScore} lang={lang} label={q[lang]} />
+        <button type="button" disabled={score === null} onClick={() => score !== null && onAnswer({ number: score })} className="btn-primary">
+          {en ? "Next" : "आगे"}
+        </button>
+      </div>
+    );
   }
 
   if (q.kind === "text") {

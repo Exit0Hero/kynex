@@ -10,6 +10,7 @@ import { useToured } from "../../lib/use-toured.ts";
 import { DetailedSlim } from "../detailed/HomeCard.tsx";
 import { useAssistant } from "../next/Assistant.tsx";
 import { NIco } from "../next/NIco.tsx";
+import { PainSlider } from "../next/PainSlider.tsx";
 import { VoiceMark } from "../VoiceMark.tsx";
 
 /**
@@ -32,6 +33,7 @@ export function LaterQuestion({ lang, detailed }: { lang: "en" | "hi"; detailed?
   const [card, setCard] = useState<LaterCard | null>(null);
   const [stage, setStage] = useState<"ask" | "done" | "later">("ask");
   const [picked, setPicked] = useState<string[]>([]);
+  const [score, setScore] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -41,13 +43,14 @@ export function LaterQuestion({ lang, detailed }: { lang: "en" | "hi"; detailed?
   const voiceOn = ai.state === "listening" || ai.state === "waiting" || ai.state === "speaking";
   const ofAssessment = (c: LaterCard) => !!detailed || /^d\d/.test(c.id);
   const ask = (c: LaterCard) => (ofAssessment(c) ? askD(c.id, c.prompt, lang) : questionText({ questionId: c.id, prompt: c.prompt }, lang));
+  const isNumber = (c: LaterCard) => c.answerType === "Number 0-10";
   const choice = (c: LaterCard, o: string) => (ofAssessment(c) ? optD(c.id, o, lang) : optionText({ questionId: c.id, prompt: c.prompt }, o, lang));
   // The join with Kynex's voice (lib/assistant/later.ts): while the card asks, the voice knows the question, the words
   // on each choice and on "Not now". It asks once when the line is open on Home and presses what the patient says.
   const showing = !!card && toured && stage === "ask";
   useEffect(() => {
     if (!showing || !card) return;
-    laterQuestion.current = { question: ask(card), choices: card.options.map((o) => choice(card, o)), not_now: en ? "Not now" : "अभी नहीं" };
+    laterQuestion.current = { question: ask(card), choices: isNumber(card) ? [] : card.options.map((o) => choice(card, o)), ...(isNumber(card) ? { slider_save: en ? "Save" : "सेव करें" } : {}), not_now: en ? "Not now" : "अभी नहीं" };
     return () => {
       laterQuestion.current = null;
     };
@@ -79,7 +82,7 @@ export function LaterQuestion({ lang, detailed }: { lang: "en" | "hi"; detailed?
     }
   }
   const save = (picks: unknown) => {
-    const value = card.answerType === "Goal picker" ? { choice: picks } : card.answerType === "Number 0-10" ? Number(picks) : picks;
+    const value = card.answerType === "Goal picker" ? { choice: picks } : picks;
     void run(async () => (ofAssessment(card) ? qc.setQueryData(DETAILED_KEY, await saveDetailed(card.id, value)) : answerLater(card.id, value)), "done");
   };
 
@@ -104,8 +107,9 @@ export function LaterQuestion({ lang, detailed }: { lang: "en" | "hi"; detailed?
         {voiceOn ? (en ? "Kynex is asking" : "Kynex पूछ रहा है") : ofAssessment(card) ? (en ? "Today’s question" : "आज का सवाल") : en ? "A question from Kynex" : "Kynex का एक सवाल"}
       </p>
       <h3>{ask(card)}</h3>
+      {isNumber(card) && <PainSlider value={score} onChange={setScore} lang={lang} label={ask(card)} disabled={busy} />}
       <div className="nx-chips">
-        {card.options.map((o) => (
+        {(isNumber(card) ? [] : card.options).map((o) => (
           <button
             key={o}
             type="button"
@@ -132,8 +136,8 @@ export function LaterQuestion({ lang, detailed }: { lang: "en" | "hi"; detailed?
             </>
           )}
         </span>
-        {many && picked.length > 0 && (
-          <button type="button" className="save" disabled={busy} onClick={() => save(picked)}>
+        {(isNumber(card) ? score !== null : many && picked.length > 0) && (
+          <button type="button" className="save" disabled={busy} onClick={() => save(isNumber(card) ? score : picked)}>
             {en ? "Save" : "सेव करें"}
           </button>
         )}

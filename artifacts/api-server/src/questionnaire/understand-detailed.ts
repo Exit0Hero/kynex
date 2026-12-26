@@ -222,7 +222,7 @@ export function understandDetailed(input: string, questions: DQ[], answers: Answ
       if (says(/\bwalk(s|ing)?\b|\btehal\w*|\bghoomn\w*|टहल|सैर/)) add("d20", "Walking", c.text);
       if (says(/\b(sports?|cricket|badminton|football|tennis|swimm\w*|cycling|running|table tennis|volleyball|basketball|khel\w*)\b|खेल|क्रिकेट/)) add("d20", "Sport", c.text);
       if (says(/\b(gym|yoga|work ?outs?)\b|जिम|योग/)) add("d20", "Gym or yoga", c.text);
-      if (says(/\b(garden\w*|plants|baagwani|bagwani)\b|बागवानी|पौध/)) add("d20", "Gardening", c.text);
+      if (says(/\b(garden\w*|plants|baagwani|bagwani)\b|बागवानी|गार्डन|पौध/)) add("d20", "Gardening", c.text);
     }
     if (clean && focus === "d21") {
       if (says(/\bsit(ting)?\b|\bbaith\w*|बैठ/)) put("d21", "Sit for 30 minutes", c.text);

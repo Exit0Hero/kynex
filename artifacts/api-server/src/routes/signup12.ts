@@ -7,7 +7,7 @@ import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Questio
 import { ABOUT, afterPlaces, check12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, TWELVE_VERSION, twelveFor, type Answers12, type Id12, type Q12 } from "../questionnaire/twelve.ts";
 import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
 import { understandDetailed } from "../questionnaire/understand-detailed.ts";
-import { ack12, apply12, understand12 } from "../questionnaire/understand12.ts";
+import { ack12, apply12, closer12, nothingMore, understand12 } from "../questionnaire/understand12.ts";
 import { answeredOnDay, dayOf, loadDetailed, openD, saveD } from "./detailed.ts";
 import { keep, loadState, saveAnswer } from "./questionnaire.ts";
 
@@ -176,7 +176,9 @@ const turns = new Map<string, number[]>();
  * questions the app asks later, so those are not asked either. The two safety questions are never filled from here.
  */
 signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) => {
-  const body = (req.body ?? {}) as { text?: unknown; lang?: unknown; focus?: unknown; labels?: unknown };
+  const body = (req.body ?? {}) as { text?: unknown; lang?: unknown; focus?: unknown; labels?: unknown; more?: unknown };
+  /** Kynex has just asked "Is there anything else?", so a "no" ends the list and never replaces it with "None". */
+  const more = body.more === true;
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const lang: Lang = body.lang === "hi" ? "hi" : "en";
   const focus = typeof body.focus === "string" && body.focus.length <= 8 ? body.focus : undefined;
@@ -198,7 +200,12 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
   const who = { userId, clinicId: req.user!.clinicId, setVersion: s.sheet.set.version };
 
   // The 12.
-  const found = understand12(text, lang, s.answers, focus && is12(focus) ? focus : undefined, labels);
+  const asked = focus && is12(focus) ? focus : undefined;
+  // Two answers where only one fits: neither is saved. The app shows both and asks which is closer.
+  const closer = closer12(text, asked, labels);
+  const none = twelveFor(s.answers).find((q) => q.id === asked)?.none;
+  const found = understand12(text, lang, s.answers, asked, labels).filter((f) => !(f.id === asked && (closer || (more && Array.isArray(f.value) && f.value.length === 1 && f.value[0] === none))));
+  if (closer) await keep(who, { key: `${asked}.both`, kind: "said", text: "", words: text.slice(0, 200) });
   const applied = apply12(found, s.answers);
   const after: Answers12 = { ...s.answers };
   for (const a of applied) {
@@ -213,13 +220,13 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
   const beyond = new Set<string>([...FROM_SAID, ABOUT.age, ABOUT.height, ABOUT.weight, ABOUT.gender]);
   const can = s.sheet.all.filter((q) => beyond.has(q.questionId) && isVisible(q, s.sheet.profile, s.sheet.answers, today) && q.safetyAction === "").map((q) => withResolvedOptions(q, s.sheet.answers));
   const extra = understandByRules(text, lang, can, s.sheet.answers as Answers, focus && beyond.has(focus) ? focus : undefined, labels);
-  const more = applyUnderstanding(extra, s.sheet.all, s.sheet.profile, s.sheet.answers as Answers, today);
-  for (const a of more.answers) {
+  const beyondThe12 = applyUnderstanding(extra, s.sheet.all, s.sheet.profile, s.sheet.answers as Answers, today);
+  for (const a of beyondThe12.answers) {
     if (!beyond.has(a.question.questionId)) continue;
     await saveAnswer(who, a.question, a.value);
     await keep(who, { key: a.question.questionId, kind: "said", text: a.found.text, words: a.found.words });
   }
-  for (const x of more.extras) await keep(who, { key: x.key, kind: "extra", text: x.text, words: x.words });
+  for (const x of beyondThe12.extras) await keep(who, { key: x.key, kind: "extra", text: x.text, words: x.words });
 
   // Said outright at sign-up, and one of the detailed assessment's one-answer questions ("mornings are the worst"): kept,
   // so it is not asked there. Its "choose all that apply" questions are still asked, because one thing named in passing
@@ -232,10 +239,10 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
     await keep(who, { key: f.id, kind: "said", text: "", words: f.words.slice(0, 200) });
   }
 
-  const nothingHelped = more.extras.some((x) => x.key === "x.helped" && x.text === "nothing");
-  const keys = [...applied.map((a) => a.id as string), ...more.answers.filter((a) => beyond.has(a.question.questionId)).map((a) => a.question.questionId)];
+  const nothingHelped = beyondThe12.extras.some((x) => x.key === "x.helped" && x.text === "nothing");
+  const keys = [...applied.map((a) => a.id as string), ...beyondThe12.answers.filter((a) => beyond.has(a.question.questionId)).map((a) => a.question.questionId)];
   res.setHeader("Cache-Control", "no-store");
-  res.json({ state: view(await load(userId)), heard: { keys, ack: ack12(found.filter((f) => applied.some((a) => a.id === f.id)), nothingHelped, lang, keys.length + more.extras.length > 0) } });
+  res.json({ state: view(await load(userId)), heard: { keys, ack: ack12(found.filter((f) => applied.some((a) => a.id === f.id)), nothingHelped, lang, keys.length + beyondThe12.extras.length > 0), closer: closer ? { id: asked, options: closer } : null, done: more && nothingMore(text) } });
 });
 
 /** Finishes the sign-up once About you and all twelve are answered and no safety stop is open. */

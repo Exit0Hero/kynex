@@ -1,12 +1,13 @@
-import type { Me } from "@kynex/api-client-react";
+import { getListAppointmentsQueryKey, useListAppointments, type Me } from "@kynex/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { ElseRow, ManyRow, Mark, Numbers, OneRow, RoundBar, RoundList } from "../../components/detailed/parts.tsx";
+import { ElseRow, ManyRow, Mark, OneRow, RoundBar, RoundList } from "../../components/detailed/parts.tsx";
 import { FinishLater } from "../../components/FinishLater.tsx";
 import { useAssistant } from "../../components/next/Assistant.tsx";
 import { KynexAI } from "../../components/next/KynexAI.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
+import { PainSlider } from "../../components/next/PainSlider.tsx";
 import { ScanSheets } from "../../components/Scans.tsx";
 import { KynexLine, useCalm } from "../../components/signup/parts.tsx";
 import { Message, Page12, SwitchWay } from "../../components/signup12/parts.tsx";
@@ -14,6 +15,9 @@ import { Loading } from "../../components/ui.tsx";
 import { DETAILED_KEY, fetchDetailed, isOwn, saidDetailed, saveDetailed, type Detailed, type DQ, type Own } from "../../lib/detailed/api.ts";
 import { backFrom, doneCount, firstOpenIn, forward, opensAt, partNow, type Where } from "../../lib/detailed/flow.ts";
 import { aloudD, askD, choicesOf, hintD, howD, keptAs, keptLine, labelsD, optD, partDone, partOf, questionsIn, startPart, T } from "../../lib/detailed/words.ts";
+import { ok } from "../../lib/api.ts";
+import { fetchJourney, JOURNEY_KEY } from "../../lib/centres/api.ts";
+import { addDays, dateText, timeText, todayDay } from "../../lib/format.ts";
 import { WRITE_OWN } from "../../lib/goals.ts";
 import { useLang } from "../../lib/lang.ts";
 import { fetchScans, offerText, scansNotNow, SCANS_KEY } from "../../lib/scans.ts";
@@ -24,6 +28,9 @@ import { testsState } from "../../lib/signup/tests.ts";
 import { signupVoice, tellVoice, type SignupHeard } from "../../lib/signup/voice.ts";
 import { useSeenLast } from "../../lib/use-seen-last.ts";
 import { useTapPause } from "../../lib/use-tap-pause.ts";
+
+/** A number said aloud moves the slider, and the patient sees it there before the next question comes up. */
+const SEE_IT_MS = 900;
 
 /** The way chosen at sign-up is kept here, and can be changed here. */
 const WAY_KEY = "kynex.signup.way";
@@ -75,6 +82,8 @@ export function DetailedPage({ me }: { me: Me }) {
   const safetyLine = useRef<string | null>(null);
   /** Lines ticked and not yet sent: an answer said aloud joins them instead of replacing them. */
   const draft = useRef<(string | Own)[]>([]);
+  /** Where the pain slider stands, for the question it belongs to. Not saved until Next, or until it was said aloud. */
+  const [slid, setSlid] = useState<{ id: string; n: number } | null>(null);
   useTapPause(`${way}:${at}:${offer}`);
 
   useEffect(() => {
@@ -146,9 +155,20 @@ export function DetailedPage({ me }: { me: Me }) {
       setOffer(next);
       return { ok: true, understood: [cur.prompt], not_sure: null, next_question: null, note: "The screen now offers to add the reports. Ask, in a few words, whether they would like to, and press Add a report or Not now with tap as they choose." };
     }
-    setTurn({ said: shown, ack: res.heard.ack, kept: res.heard.keys });
     draft.current = [];
-    setAt((c) => moveOnFrom(c, cur.id, next));
+    const onward = () => {
+      setTurn({ said: shown, ack: res.heard.ack, kept: res.heard.keys });
+      setAt((c) => moveOnFrom(c, cur.id, next));
+    };
+    const told = s.answers[cur.id];
+    if (answered && cur.kind === "number" && typeof told === "number") {
+      setSlid({ id: cur.id, n: told });
+      setBusy(true);
+      // Kynex waits here too: it only hears the next question once that question is on the screen.
+      await new Promise((r) => window.setTimeout(r, SEE_IT_MS));
+      setBusy(false);
+    }
+    onward();
     const nextQ = s.questions.find((x) => x.id === next);
     return {
       ok: got,
@@ -326,7 +346,7 @@ export function DetailedPage({ me }: { me: Me }) {
   const topic = en ? `${partOf(cur.part, lang)} · ${n} of ${part.ids.length}` : `${partOf(cur.part, lang)} · ${n} / ${part.ids.length}`;
   const head = (
     <>
-      <RoundBar fill={part.ids.map((id) => (id === cur.id ? 0.5 : state.answers[id] !== undefined ? 1 : 0))} label={en ? `Part ${cur.part} of 4` : `हिस्सा ${cur.part} / 4`} what={partOf(cur.part, lang)} en={en} onBack={() => go(backFrom(state, cur.id))} />
+      <RoundBar fill={part.ids.map((id) => (id === cur.id ? 0.5 : state.answers[id] !== undefined ? 1 : 0))} label={en ? `Part ${cur.part} of 4` : `Part ${cur.part} / 4`} what={partOf(cur.part, lang)} en={en} onBack={() => go(backFrom(state, cur.id))} />
       <FinishLater en={en} />
       {keptLineTop}
       {noMic}
@@ -353,6 +373,19 @@ export function DetailedPage({ me }: { me: Me }) {
     }
   };
   const text = askD(cur.id, cur.prompt, lang);
+  // Pain, 0 to 10: the same slider and the same Next on both ways. Nothing is chosen until it is moved or a number is said.
+  const saved = state.answers[cur.id];
+  const pain = cur.kind !== "number" ? null : slid?.id === cur.id ? slid.n : typeof saved === "number" ? saved : null;
+  const slider = cur.kind === "number" && (
+    <div className="nx-g rl-pain mt-4">
+      <PainSlider value={pain} onChange={(n) => setSlid({ id: cur.id, n })} lang={lang} label={text} disabled={busy} />
+    </div>
+  );
+  const painNext = cur.kind === "number" && (
+    <button type="button" className="nx-pb" disabled={busy || pain === null} onClick={() => void save(pain)}>
+      {T12.next[lang]}
+    </button>
+  );
 
   if (cur.safety) {
     return (
@@ -386,7 +419,7 @@ export function DetailedPage({ me }: { me: Me }) {
     const keptNow = (turn?.kept ?? []).map((id) => state.questions.find((x) => x.id === id)).filter((x): x is DQ => !!x);
     const hearing = !!ai.heard && voiceOn;
     return (
-      <Page12 round top={head} foot={foot()}>
+      <Page12 round top={head} foot={foot(painNext)}>
         <KynexLine topic={topic} text={turn ? `${turn.ack} ${ask}` : ask} />
         <div className="nx-g nx-heardc" aria-live="polite">
           <small>{hearing ? (en ? "You are saying" : "आप कह रहे हैं") : turn ? (en ? "You said" : "आपने कहा") : voiceOn ? (en ? "Kynex is listening" : "Kynex सुन रहा है") : en ? "To answer by talking" : "बोलकर जवाब देने के लिए"}</small>
@@ -407,6 +440,18 @@ export function DetailedPage({ me }: { me: Me }) {
         ) : (
           (turn || hearing) && <p className="nx-or">{hintD(cur, state.age, lang)}</p>
         )}
+        {slider}
+        <Message>{message}</Message>
+        <KynexAI lang={lang} />
+      </Page12>
+    );
+  }
+
+  if (cur.kind === "number") {
+    return (
+      <Page12 round top={head} foot={foot(painNext)}>
+        <KynexLine topic={topic} text={text} />
+        {slider}
         <Message>{message}</Message>
         <KynexAI lang={lang} />
       </Page12>
@@ -439,7 +484,7 @@ export function DetailedPage({ me }: { me: Me }) {
 /** One question on the screen, in the round style. */
 function Ask({ q, age, value, lang, busy, top, topic, text, message, foot, onMic, onDraft, onSave, onSkip }: { q: DQ; age: number | null; value: unknown; lang: Lang; busy: boolean; top: ReactNode; topic: string; text: string; message?: string; foot: Foot; onMic?: () => void; onDraft: (d: (string | Own)[]) => void; onSave: (v: unknown) => void; onSkip: () => void }) {
   const goal = q.kind === "goal" ? (value as { choice?: string; text?: string } | undefined) : undefined;
-  const had: (string | Own)[] = goal ? (goal.choice === WRITE_OWN ? [{ other: goal.text ?? "" }] : goal.choice ? [goal.choice] : []) : Array.isArray(value) ? (value as (string | Own)[]) : value === undefined || q.kind === "number" ? [] : [value as string | Own];
+  const had: (string | Own)[] = goal ? (goal.choice === WRITE_OWN ? [{ other: goal.text ?? "" }] : goal.choice ? [goal.choice] : []) : Array.isArray(value) ? (value as (string | Own)[]) : value === undefined ? [] : [value as string | Own];
   const choices = choicesOf(q, age);
   const [picked, setPicked] = useState<string[]>(had.filter((v): v is string => typeof v === "string" && (choices.includes(v) || v === q.none)));
   /** "Something else": null while closed. */
@@ -479,10 +524,7 @@ function Ask({ q, age, value, lang, busy, top, topic, text, message, foot, onMic
     <Page12 round top={top} foot={foot(next)}>
       <KynexLine topic={topic} text={text} sub={howD(q, lang) || undefined} />
       <div className="mt-4">
-        {q.kind === "number" ? (
-          <Numbers value={value} busy={busy} ends={[T.noPain[lang], T.worstPain[lang]]} label={text} onPick={onSave} />
-        ) : (
-          <RoundList label={text}>
+        <RoundList label={text}>
             {choices.map((o) => (many ? <ManyRow key={o} text={optD(q.id, o, lang)} on={picked.includes(o)} busy={busy} onToggle={() => toggle(o)} /> : <OneRow key={o} text={optD(q.id, o, lang)} on={picked.includes(o)} busy={busy} onPick={() => pickOne(o)} />))}
             {(q.other || (q.kind === "goal" && q.options.includes(WRITE_OWN))) && (
               <ElseRow
@@ -505,8 +547,7 @@ function Ask({ q, age, value, lang, busy, top, topic, text, message, foot, onMic
                 <ManyRow text={optD(q.id, q.none, lang)} on={picked.includes(q.none)} busy={busy} onToggle={() => toggle(q.none!)} />
               </>
             )}
-          </RoundList>
-        )}
+        </RoundList>
       </div>
       <Message>{message}</Message>
       <KynexAI lang={lang} />
@@ -676,11 +717,25 @@ function Reports({ lang, top, onDone }: { lang: Lang; top: ReactNode; onDone: ()
   );
 }
 
-/** "That is everything", and what happens next: a visit to the centre, or the movement test and a video call. */
+/**
+ * "That is everything", and what happens next: a visit to the centre, or the movement test and a video call.
+ *
+ * "Book my visit" is only for a patient who goes to a QI Spine centre (project head, 26 Dec 2026: "It cannot show up for
+ * everybody"). Everyone else does the movement test, then goes Home. The server says which (`journey`). Once a visit is
+ * booked, this page shows it instead of offering to book.
+ */
 function End({ me, state, lang, top, onGo }: { me: Me; state: Detailed; lang: Lang; top: ReactNode; onGo: (to: string) => void }) {
   const en = lang === "en";
   const app = state.journey === "app";
   const tested = testsState() !== "none";
+  const days = { from: todayDay(), to: addDays(todayDay(), 60) };
+  const visitsQ = useListAppointments(days, { query: { queryKey: getListAppointmentsQueryKey(days), enabled: !app } });
+  const visits = ok(visitsQ)?.appointments ?? [];
+  // A visit in person that is still to come. One with a meeting link is a video call.
+  const booked = visits.filter((a) => (a.status === "booked" || a.status === "confirmed") && !a.meetingLink && new Date(a.endsAt).getTime() > Date.now()).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+  // A visit booked at the centre itself (lib/centres/api.ts) comes first, with the centre's name.
+  const atCentre = useQuery({ queryKey: JOURNEY_KEY, queryFn: fetchJourney, enabled: !app }).data?.visit ?? null;
+  const visit = atCentre ?? booked;
   const name = me.displayName.split(/\s+/)[0] ?? "";
   const rows: { t: string; s: string; on?: boolean }[] = app
     ? [
@@ -690,9 +745,10 @@ function End({ me, state, lang, top, onGo }: { me: Me; state: Detailed; lang: La
       ]
     : [
         { t: en ? "Your answers are saved" : "आपके जवाब सेव हैं", s: en ? "Your physio can read them before you meet" : "मिलने से पहले आपके फ़िज़ियो इन्हें पढ़ सकते हैं", on: true },
-        { t: en ? "Your visit to the centre" : "सेंटर पर आपकी विज़िट", s: en ? "Your physio checks how you move, your strength and your reflexes" : "आपके फ़िज़ियो देखेंगे कि आप कैसे चलते-फिरते हैं, आपकी ताकत और reflexes" },
+        ...(visit ? [{ t: en ? "Your visit is booked" : "आपकी विज़िट बुक है", s: `${dateText(visit.startsAt, lang)}, ${timeText(visit.startsAt, lang, true)}${atCentre ? ` · ${en ? atCentre.centre.name : atCentre.centre.nameHi}` : ""}`, on: true }] : []),
+        { t: visit ? (en ? "At your visit" : "विज़िट पर") : en ? "Your visit to the centre" : "सेंटर पर आपकी विज़िट", s: en ? "Your physio checks how you move, your strength and your reflexes" : "आपके फ़िज़ियो देखेंगे कि आप कैसे चलते-फिरते हैं, आपकी ताकत और reflexes" },
       ];
-  const main = !app ? { to: "/visits", text: en ? "Book my visit" : "मेरी विज़िट बुक करें" } : tested ? null : { to: "/movement-tests", text: en ? "Do the movement test" : "Movement test कीजिए" };
+  const main = !app ? { to: "/visits", text: visit ? (en ? "See my visit" : "मेरी विज़िट देखें") : en ? "Book my visit" : "मेरी विज़िट बुक करें" } : tested ? null : { to: "/movement-tests", text: en ? "Do the movement test" : "Movement test कीजिए" };
   return (
     <Page12
       round

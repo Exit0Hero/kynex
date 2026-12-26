@@ -19,6 +19,8 @@ export interface Q12 {
   options: string[];
   groups: { title: string; options: string[] }[];
   none: string | null;
+  /** "Something else": one answer may be the patient's own words, saved as { other }. */
+  other: boolean;
   safety: boolean;
 }
 
@@ -51,7 +53,14 @@ export interface State12 {
 
 export interface Heard12 {
   state: State12;
-  heard: { keys: string[]; ack: string };
+  heard: {
+    keys: string[];
+    ack: string;
+    /** Two answers were heard where only one fits. Neither is saved: the patient says which is closer. */
+    closer: { id: Id12; options: string[] } | null;
+    /** After "Is there anything else?": the patient has nothing to add. */
+    done: boolean;
+  };
 }
 
 /** A question the app asks later, on Home: one of the published sheet's questions. */
@@ -79,8 +88,8 @@ export const LATER_KEY = ["signup12-later"] as const;
 export const fetch12 = () => call<State12>("/signup12", "GET");
 export const saveAbout = (about: Partial<Pick<About, "gender" | "age" | "heightCm" | "weightKg">>) => call<State12>("/signup12/about", "PUT", about);
 export const save12 = (id: Id12, value: unknown) => call<State12>(`/signup12/answers/${id}`, "PUT", { value });
-/** `focus`: what Kynex has just asked. `labels`: its choices as they read on the screen, so a reply in those words is understood. */
-export const said12 = (text: string, lang: "en" | "hi", focus?: string, labels?: Record<string, string>) => call<Heard12>("/signup12/said", "POST", { text, lang, focus, labels });
+/** `more`: Kynex has just asked "Is there anything else?". `focus`: what Kynex has just asked. `labels`: its choices as they read on the screen, so a reply in those words is understood. */
+export const said12 = (text: string, lang: "en" | "hi", focus?: string, labels?: Record<string, string>, more = false) => call<Heard12>("/signup12/said", "POST", { text, lang, focus, labels, more });
 export const finish12 = () => call<State12>("/signup12/finish", "POST");
 export const fetchLater = () => call<{ card: LaterCard | null }>("/signup12/later", "GET");
 export const laterNotNow = () => call<{ card: null }>("/signup12/later/not-now", "POST");

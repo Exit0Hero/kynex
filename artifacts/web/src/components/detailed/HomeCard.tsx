@@ -34,7 +34,7 @@ export function DetailedCard({ state, lang }: { state: Detailed; lang: Lang }) {
   return (
     <section className="nx-g nx-dhome" aria-label={T.title[lang]}>
       <p className="tp">{T.title[lang]}</p>
-      <h3>{started ? (en ? `Next: ${next.charAt(0).toLowerCase()}${next.slice(1)}` : `अब: ${next}`) : en ? "4 short parts for your physio" : "आपके फ़िज़ियो के लिए 4 छोटे हिस्से"}</h3>
+      <h3>{started ? (en ? `Next: ${next.charAt(0).toLowerCase()}${next.slice(1)}` : `अब: ${next}`) : en ? "4 short parts for your physio" : "आपके फ़िज़ियो के लिए 4 छोटे part"}</h3>
       <div className="seg" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={doneCount(state)} aria-label={T.title[lang]}>
         {state.parts.map((p) => (
           <i key={p.n} className={p.done ? "on" : ""} />
@@ -43,7 +43,7 @@ export function DetailedCard({ state, lang }: { state: Detailed; lang: Lang }) {
       {error && <p className="mb-2 text-sm text-bad">{T12.cantReach[lang]}</p>}
       <div className="row">
         <Link href={DETAILED_PATH} className="nx-pb">
-          {started ? (en ? "Continue" : "जारी रखें") : en ? "Start now" : "अभी शुरू करें"}
+          {started ? (en ? "Continue" : "आगे बढ़ें") : en ? "Start now" : "अभी शुरू करें"}
         </Link>
         <button type="button" className="q" disabled={busy} onClick={() => void later()}>
           {en ? "Later" : "बाद में"}
@@ -58,7 +58,7 @@ export function DetailedSlim({ state, lang }: { state: Detailed; lang: Lang }) {
   const n = doneCount(state);
   return (
     <Link href={DETAILED_PATH} className="nx-dslim">
-      <span>{lang === "en" ? `${n} of 4 parts done · Continue` : `4 में से ${n} हिस्से पूरे · जारी रखें`}</span>
+      <span>{lang === "en" ? `${n} of 4 parts done · Continue` : `4 में से ${n} part पूरे · आगे बढ़ें`}</span>
       <NIco name="chev" />
     </Link>
   );
