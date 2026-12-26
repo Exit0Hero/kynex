@@ -25,7 +25,7 @@ const [file, exercise, ...flags] = process.argv.slice(2);
 if (!file || !exercise) throw new Error("usage: replay-diag.ts <diag.json.gz> <exercise> [--brief]");
 const brief = flags.includes("--brief");
 const doc = JSON.parse(gunzipSync(readFileSync(file)).toString());
-const run = (doc.runs as { frames: { start: number; pf?: number[] | null }[]; events: { t: number; kind: string; value: unknown }[] }[]).find((r) => r.frames.length)!;
+const run = (doc.runs as { frames: { start: number; pf?: number[] | null }[]; events: { t: number; kind: string; value: unknown }[] }[]).filter((r) => r.frames.length)[Number(process.env.RUN ?? 0)]!;
 const t0 = run.frames[0]!.start;
 const def = getExercise(exercise)!;
 const tracker = new ExerciseTracker(def, {

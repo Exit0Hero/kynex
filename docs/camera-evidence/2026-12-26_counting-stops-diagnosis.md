@@ -162,3 +162,46 @@ None of it is repeated here.
   owner's phone when standing still.
 - **Not validated:** whether calf-raise counting now works in practice. That needs one new calf-raise diagnostics file
   from the phone, which the owner chose not to record now.
+
+## Phone check, 26 Dec 2026 evening (PHYSICAL, real app, one-person mode)
+
+**Session:**
+- the owner ran the real patient app from the laptop build (ce9c930), diagnostics on, `twoPersonDetection: false`
+  confirmed in the file;
+- one diagnostics file with two exercises: forward lunges (run 0), then calf raises (run 1);
+- the owner was asked for 20 lunges and 15 calf raises;
+- **the owner's own counts are not received yet**, so the comparison with what was done is open;
+- `replay-diag.ts` now takes `RUN=<n>` to pick an exercise inside one file;
+- the file stays in `data/diag-2026-12-26/`, outside git.
+
+| | 24 Dec (two-person mode) | 26 Dec (one-person mode) |
+|---|---|---|
+| Lunges counted | 15 (3 missed on model dropouts) | **20**; exact replay 20, same times |
+| Calf raises counted | 6 of 15 shown, 7 refused, counter stuck for 24 s | **15**, no refusals; exact replay 15, same times |
+| Stuck reps (over 6 s) | lunges 0, calf raises 3 | **0 and 0** (longest 2.0 s and 3.5 s) |
+| Model "nobody" gaps of 0.3 s or more while counting, person in view | lunges 2.9 and 3.2 per min, calf raises 2.4 per min | **0 in 85 s and 0 in 56 s** |
+| Gaps of 1 s or more while counting | lunges 1.3 per min, calf raises 1.0 per min | **2, both when the owner stepped out of the picture** (176 s, "I can't see you"; the app asked for the start position again, as designed) |
+| Frame rate | about 14 per second | about 20 per second |
+
+**Owner's screen recording of 24 Dec** (10.40 PM): the counter stays at 6 of 15 for most of the clip while the owner
+keeps raising, and it ends "6 of 15 reps completed, 7 the camera could not confirm". This confirms on video the stuck
+calf-raise rep found in that file.
+
+**Limits:**
+- one session;
+- the spot and light are not known to be the same as 24 Dec;
+- the lunges' leg attribution read R, R, R, R, L, L, R, L, …, not strictly alternating. Whether the owner alternated is
+  not known, and a side view cannot show it.
+
+**New problem seen: getting started took 2 minutes.** Before the first lunge counted (131 s), the app spent about
+130 s on setup:
+- feet out of the picture ("feet too close to the bottom");
+- "Your phone has moved" twice;
+- "I can't see you" twice;
+- the person-check refusing frames as malformed (49) or the wrong size (45).
+
+This is the next thing to look at, with this file as the reproduction. It is not a counting failure.
+
+**Verdict:** pending the owner's counts. If the owner did 20 lunges and 15 calf raises, counting did not stop and
+missed nothing in this session, against 3 missed lunges and 9 missed calf raises on 24 Dec. That is one session, not yet
+a general result.
