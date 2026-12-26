@@ -56,8 +56,20 @@ Measured on 26 Dec 2026 on a laptop, with the built-in test database and a stand
 | 20,000 | at once | 1.8 s | 35 s |
 
 Replit will be slower: its database is reached over a network and its machine is smaller. Not measured there.
-**Not checked: two real servers on a real PostgreSQL.** The test database has one connection, so its runs overlap but
-their database steps take turns.
+
+### To test before notifications are switched on for real patients
+
+- [ ] **Two real servers sending at the same moment, on a real PostgreSQL. NOT CHECKED.** The test database has one
+  connection: runs overlap, but their database steps take turns. Give two servers the same database, 1,000 people with
+  five messages each, and start both together. Each person must get exactly 3, never two at the same moment.
+  `KYNEX_TEST_DATABASE_URL` points `notifications-many.test.ts` at a real database; it must be an empty one with
+  `throwaway` in its name, because the tests empty the queue.
+- [ ] **A real phone receiving a message.** NOT CHECKED.
+
+What makes one person's messages go one at a time: a server first holds the person's row, then, in the same transaction,
+looks afresh and takes one message only if that person has none on its way. A second server passes over a person who is
+held, and after that sees the message on its way. The next one is taken only when the first is saved as sent, so it is
+counted. Tests show each part with one connection; the row's own `xmax` shows that the hold is really there.
 
 Measure again: `KYNEX_MEASURE=1000 KYNEX_PUSH_DELAY=100 pnpm --filter @kynex/api-server exec tsx --test test/notifications-many.test.ts`.
 

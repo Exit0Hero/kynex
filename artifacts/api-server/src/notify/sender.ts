@@ -48,8 +48,14 @@ export interface RunResult {
   more: boolean;
 }
 
-/** Takes one due message for each of up to `people` people. Null when nobody is left. */
-async function claim(now: Date, people: number, userId?: string): Promise<Row[] | null> {
+/**
+ * Takes one due message for each of up to `people` people. Null when nobody is left.
+ *
+ * One transaction, two steps on purpose: first the people are held (SKIP LOCKED: whoever another server holds is passed
+ * over), then their message is chosen with a fresh look. In a single statement the look would be from before the hold,
+ * and could miss that another server had just taken a different message of the same person.
+ */
+export async function claim(now: Date, people: number, userId?: string): Promise<Row[] | null> {
   const { db } = await getDb();
   const leftBehind = new Date(now.getTime() - LEFT_BEHIND_MS);
   const live = alias(notifications, "live");

@@ -8,7 +8,11 @@ import { after, before, beforeEach, describe, test } from "node:test";
 if (!process.env.KYNEX_TEST_DATABASE_URL) {
   delete process.env.DATABASE_URL;
   process.env.LOCAL_DB_DIR = "memory://";
-} else process.env.DATABASE_URL = process.env.KYNEX_TEST_DATABASE_URL;
+} else {
+  // These tests empty the queue, so never on a database with real people in it.
+  assert.match(new URL(process.env.KYNEX_TEST_DATABASE_URL).pathname, /throwaway/, "The database's name must contain \"throwaway\".");
+  process.env.DATABASE_URL = process.env.KYNEX_TEST_DATABASE_URL;
+}
 process.env.DEMO_PASSWORD = "test-password-123";
 const ours = createECDH("prime256v1");
 ours.generateKeys();
@@ -23,7 +27,7 @@ const { and, eq, like, sql } = await import("drizzle-orm");
 const { addDays, atMinute, clock, dayOf } = await import("../src/care/time.ts");
 const { LIMITS } = await import("../src/notify/rules.ts");
 const { enqueueAll } = await import("../src/notify/queue.ts");
-const { sendDue } = await import("../src/notify/sender.ts");
+const { claim, sendDue } = await import("../src/notify/sender.ts");
 const { planNotifications } = await import("../src/notify/planner.ts");
 const { runNotifications } = await import("../src/notify/runner.ts");
 
@@ -135,6 +139,46 @@ describe("many people at once", () => {
     assert.ok([...got.values()].every((n) => n === LIMITS.perDay));
     assert.equal(overlapping, 0);
     assert.equal(await withStatus("sending"), 0);
+  });
+
+  test("a second claim gets none of the first one's messages, nor another message of the same people", async () => {
+    await crowd(60);
+    await enqueueAll(people.flatMap((id) => [note(id, "a"), note(id, "b")]));
+    const now = clock.now();
+    const claims = [await claim(now, 25), await claim(now, 25), await claim(now, 25)];
+    assert.deepEqual(claims.map((c) => c!.length), [25, 25, 10]);
+    const rows = claims.flatMap((c) => c!);
+    assert.equal(new Set(rows.map((r) => r.id)).size, 60, "no message twice");
+    assert.equal(new Set(rows.map((r) => r.userId)).size, 60, "one for each person");
+    assert.equal(await claim(now, 25), null, "everyone has one on its way, so their second message waits");
+    assert.equal(await withStatus("waiting"), 60);
+  });
+
+  test("the person is held in the same transaction that takes the message", async () => {
+    await crowd(3);
+    await enqueueAll(people.map((id) => note(id, "a")));
+    await claim(clock.now(), 25);
+    const { db } = await getDb();
+    // PostgreSQL notes on a row which transaction held it (xmax) and which one wrote it (xmin).
+    const seen = await db
+      .select({ held: sql<string>`${S.users}.xmax::text`, wrote: sql<string>`${S.notifications}.xmin::text` })
+      .from(S.notifications)
+      .innerJoin(S.users, eq(S.users.id, S.notifications.userId));
+    assert.equal(seen.length, 3);
+    assert.ok(seen.every((r) => r.held !== "0" && r.held === r.wrote), JSON.stringify(seen));
+  });
+
+  test("left behind by a server that stopped: nobody touches it for five minutes, then it goes once", async () => {
+    await crowd(30);
+    await enqueueAll(people.map((id) => note(id, "a")));
+    assert.equal((await claim(clock.now(), 100))!.length, 30);
+    at(11, 4);
+    assert.equal((await sendDue()).sent, 0);
+    at(11, 6);
+    const [a, b] = await Promise.all([sendDue(), sendDue()]);
+    assert.equal(a.sent + b.sent, 30);
+    assert.equal(total(), 30);
+    assert.equal(got.size, 30);
   });
 
   test("two offers waiting for each: one a week, with two runs overlapping", async () => {
