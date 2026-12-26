@@ -52,7 +52,7 @@ import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, St
 import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
 import { FaceShadow, faceShadowWanted } from "../lib/face-shadow.ts";
 import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
-import { unconfirmedOf, type UnconfirmedRep } from "../lib/unconfirmed.ts";
+import { smallOf, unconfirmedOf, type UnconfirmedRep } from "../lib/unconfirmed.ts";
 import { NO_SEEN, seenLine, seenMarkOf, type SeenMark } from "../lib/seen-line.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
@@ -571,6 +571,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             uncertainAttempts: sets.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
             // 26 Dec 2026 (owner: attempted, detected, range and tracking confidence kept apart): each unconfirmed movement.
             ...unconfirmedOf(sets.flatMap(({ r }) => (r as { uncertain?: UnconfirmedRep[] }).uncertain ?? []), (t) => track.current.rel(t)),
+            // 27 Dec 2026: movements that started but never became an attempt (detected, not attempted).
+            ...smallOf(sets.flatMap(({ r }) => (r as { small?: UnconfirmedRep[] }).small ?? []), (t) => track.current.rel(t)),
           },
         },
         // V1/V2: a camera restart leaves several segments; `blob` stays the first so older readers still play something.

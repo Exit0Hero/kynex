@@ -1786,6 +1786,17 @@ export const CaptureInfoUnconfirmedItemSide = {
   right: 'right',
 } as const;
 
+/**
+ * @nullable
+ */
+export type CaptureInfoSmallItemSide = typeof CaptureInfoSmallItemSide[keyof typeof CaptureInfoSmallItemSide] | null;
+
+
+export const CaptureInfoSmallItemSide = {
+  left: 'left',
+  right: 'right',
+} as const;
+
 export type CaptureInfoUnconfirmedItem = {
   /**
      * @minimum 0
@@ -1802,6 +1813,25 @@ export type CaptureInfoUnconfirmedItem = {
   /** Extreme camera value reached (the exercise's unit). */
   peak: number;
   /** Fraction of the movement to goal reached. */
+  progress: number;
+  /** @maxLength 160 */
+  reason: string;
+};
+
+export type CaptureInfoSmallItem = {
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  startMs: number;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  endMs: number;
+  /** @nullable */
+  side: CaptureInfoSmallItemSide;
+  peak: number;
   progress: number;
   /** @maxLength 160 */
   reason: string;
@@ -1853,6 +1883,11 @@ export interface CaptureInfo {
      * @maxItems 100
      */
   unconfirmed?: CaptureInfoUnconfirmedItem[];
+  /**
+     * 27 Dec 2026 (optional): movements that started but never became an attempt (too small, too quick, or a step), with when, how far and why. Not attempts, never counted. Same fields as unconfirmed. Engineering values, never clinical findings.
+     * @maxItems 100
+     */
+  small?: CaptureInfoSmallItem[];
   /**
      * Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).
      * @minimum 0

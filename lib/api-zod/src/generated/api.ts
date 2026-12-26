@@ -1410,6 +1410,16 @@ export const getSessionResponseExercisesItemCaptureOneUnconfirmedItemReasonMax =
 
 export const getSessionResponseExercisesItemCaptureOneUnconfirmedMax = 100;
 
+export const getSessionResponseExercisesItemCaptureOneSmallItemStartMsMin = 0;
+export const getSessionResponseExercisesItemCaptureOneSmallItemStartMsMax = 7200000;
+
+export const getSessionResponseExercisesItemCaptureOneSmallItemEndMsMin = 0;
+export const getSessionResponseExercisesItemCaptureOneSmallItemEndMsMax = 7200000;
+
+export const getSessionResponseExercisesItemCaptureOneSmallItemReasonMax = 160;
+
+export const getSessionResponseExercisesItemCaptureOneSmallMax = 100;
+
 export const getSessionResponseExercisesItemCaptureOneManualRepsMin = 0;
 export const getSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
 
@@ -1643,6 +1653,14 @@ export const GetSessionResponse = zod.object({
   "progress": zod.number().describe('Fraction of the movement to goal reached.'),
   "reason": zod.string().max(getSessionResponseExercisesItemCaptureOneUnconfirmedItemReasonMax)
 })).max(getSessionResponseExercisesItemCaptureOneUnconfirmedMax).optional().describe('26 Dec 2026 (optional): each movement the engine could not confirm, with when, how far it went and why (uncertainAttempts is their count). Times are ms from the track start, like reps. Engineering values, never clinical findings.'),
+  "small": zod.array(zod.object({
+  "startMs": zod.int().min(getSessionResponseExercisesItemCaptureOneSmallItemStartMsMin).max(getSessionResponseExercisesItemCaptureOneSmallItemStartMsMax),
+  "endMs": zod.int().min(getSessionResponseExercisesItemCaptureOneSmallItemEndMsMin).max(getSessionResponseExercisesItemCaptureOneSmallItemEndMsMax),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "peak": zod.number(),
+  "progress": zod.number(),
+  "reason": zod.string().max(getSessionResponseExercisesItemCaptureOneSmallItemReasonMax)
+})).max(getSessionResponseExercisesItemCaptureOneSmallMax).optional().describe('27 Dec 2026 (optional): movements that started but never became an attempt (too small, too quick, or a step), with when, how far and why. Not attempts, never counted. Same fields as unconfirmed. Engineering values, never clinical findings.'),
   "manualReps": zod.int().min(getSessionResponseExercisesItemCaptureOneManualRepsMin).max(getSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(getSessionResponseExercisesItemCaptureOneManualHoldsMin).max(getSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()]),
@@ -1767,6 +1785,16 @@ export const saveSessionExerciseBodyCaptureUnconfirmedItemEndMsMax = 7200000;
 export const saveSessionExerciseBodyCaptureUnconfirmedItemReasonMax = 160;
 
 export const saveSessionExerciseBodyCaptureUnconfirmedMax = 100;
+
+export const saveSessionExerciseBodyCaptureSmallItemStartMsMin = 0;
+export const saveSessionExerciseBodyCaptureSmallItemStartMsMax = 7200000;
+
+export const saveSessionExerciseBodyCaptureSmallItemEndMsMin = 0;
+export const saveSessionExerciseBodyCaptureSmallItemEndMsMax = 7200000;
+
+export const saveSessionExerciseBodyCaptureSmallItemReasonMax = 160;
+
+export const saveSessionExerciseBodyCaptureSmallMax = 100;
 
 export const saveSessionExerciseBodyCaptureManualRepsMin = 0;
 export const saveSessionExerciseBodyCaptureManualRepsMax = 1000;
@@ -1942,6 +1970,14 @@ export const SaveSessionExerciseBody = zod.object({
   "progress": zod.number().describe('Fraction of the movement to goal reached.'),
   "reason": zod.string().max(saveSessionExerciseBodyCaptureUnconfirmedItemReasonMax)
 })).max(saveSessionExerciseBodyCaptureUnconfirmedMax).optional().describe('26 Dec 2026 (optional): each movement the engine could not confirm, with when, how far it went and why (uncertainAttempts is their count). Times are ms from the track start, like reps. Engineering values, never clinical findings.'),
+  "small": zod.array(zod.object({
+  "startMs": zod.int().min(saveSessionExerciseBodyCaptureSmallItemStartMsMin).max(saveSessionExerciseBodyCaptureSmallItemStartMsMax),
+  "endMs": zod.int().min(saveSessionExerciseBodyCaptureSmallItemEndMsMin).max(saveSessionExerciseBodyCaptureSmallItemEndMsMax),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "peak": zod.number(),
+  "progress": zod.number(),
+  "reason": zod.string().max(saveSessionExerciseBodyCaptureSmallItemReasonMax)
+})).max(saveSessionExerciseBodyCaptureSmallMax).optional().describe('27 Dec 2026 (optional): movements that started but never became an attempt (too small, too quick, or a step), with when, how far and why. Not attempts, never counted. Same fields as unconfirmed. Engineering values, never clinical findings.'),
   "manualReps": zod.int().min(saveSessionExerciseBodyCaptureManualRepsMin).max(saveSessionExerciseBodyCaptureManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(saveSessionExerciseBodyCaptureManualHoldsMin).max(saveSessionExerciseBodyCaptureManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).optional().describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),
@@ -2032,6 +2068,16 @@ export const finishSessionResponseExercisesItemCaptureOneUnconfirmedItemEndMsMax
 export const finishSessionResponseExercisesItemCaptureOneUnconfirmedItemReasonMax = 160;
 
 export const finishSessionResponseExercisesItemCaptureOneUnconfirmedMax = 100;
+
+export const finishSessionResponseExercisesItemCaptureOneSmallItemStartMsMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneSmallItemStartMsMax = 7200000;
+
+export const finishSessionResponseExercisesItemCaptureOneSmallItemEndMsMin = 0;
+export const finishSessionResponseExercisesItemCaptureOneSmallItemEndMsMax = 7200000;
+
+export const finishSessionResponseExercisesItemCaptureOneSmallItemReasonMax = 160;
+
+export const finishSessionResponseExercisesItemCaptureOneSmallMax = 100;
 
 export const finishSessionResponseExercisesItemCaptureOneManualRepsMin = 0;
 export const finishSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
@@ -2266,6 +2312,14 @@ export const FinishSessionResponse = zod.object({
   "progress": zod.number().describe('Fraction of the movement to goal reached.'),
   "reason": zod.string().max(finishSessionResponseExercisesItemCaptureOneUnconfirmedItemReasonMax)
 })).max(finishSessionResponseExercisesItemCaptureOneUnconfirmedMax).optional().describe('26 Dec 2026 (optional): each movement the engine could not confirm, with when, how far it went and why (uncertainAttempts is their count). Times are ms from the track start, like reps. Engineering values, never clinical findings.'),
+  "small": zod.array(zod.object({
+  "startMs": zod.int().min(finishSessionResponseExercisesItemCaptureOneSmallItemStartMsMin).max(finishSessionResponseExercisesItemCaptureOneSmallItemStartMsMax),
+  "endMs": zod.int().min(finishSessionResponseExercisesItemCaptureOneSmallItemEndMsMin).max(finishSessionResponseExercisesItemCaptureOneSmallItemEndMsMax),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "peak": zod.number(),
+  "progress": zod.number(),
+  "reason": zod.string().max(finishSessionResponseExercisesItemCaptureOneSmallItemReasonMax)
+})).max(finishSessionResponseExercisesItemCaptureOneSmallMax).optional().describe('27 Dec 2026 (optional): movements that started but never became an attempt (too small, too quick, or a step), with when, how far and why. Not attempts, never counted. Same fields as unconfirmed. Engineering values, never clinical findings.'),
   "manualReps": zod.int().min(finishSessionResponseExercisesItemCaptureOneManualRepsMin).max(finishSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(finishSessionResponseExercisesItemCaptureOneManualHoldsMin).max(finishSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()]),
@@ -2355,6 +2409,16 @@ export const reviewSessionResponseExercisesItemCaptureOneUnconfirmedItemEndMsMax
 export const reviewSessionResponseExercisesItemCaptureOneUnconfirmedItemReasonMax = 160;
 
 export const reviewSessionResponseExercisesItemCaptureOneUnconfirmedMax = 100;
+
+export const reviewSessionResponseExercisesItemCaptureOneSmallItemStartMsMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneSmallItemStartMsMax = 7200000;
+
+export const reviewSessionResponseExercisesItemCaptureOneSmallItemEndMsMin = 0;
+export const reviewSessionResponseExercisesItemCaptureOneSmallItemEndMsMax = 7200000;
+
+export const reviewSessionResponseExercisesItemCaptureOneSmallItemReasonMax = 160;
+
+export const reviewSessionResponseExercisesItemCaptureOneSmallMax = 100;
 
 export const reviewSessionResponseExercisesItemCaptureOneManualRepsMin = 0;
 export const reviewSessionResponseExercisesItemCaptureOneManualRepsMax = 1000;
@@ -2589,6 +2653,14 @@ export const ReviewSessionResponse = zod.object({
   "progress": zod.number().describe('Fraction of the movement to goal reached.'),
   "reason": zod.string().max(reviewSessionResponseExercisesItemCaptureOneUnconfirmedItemReasonMax)
 })).max(reviewSessionResponseExercisesItemCaptureOneUnconfirmedMax).optional().describe('26 Dec 2026 (optional): each movement the engine could not confirm, with when, how far it went and why (uncertainAttempts is their count). Times are ms from the track start, like reps. Engineering values, never clinical findings.'),
+  "small": zod.array(zod.object({
+  "startMs": zod.int().min(reviewSessionResponseExercisesItemCaptureOneSmallItemStartMsMin).max(reviewSessionResponseExercisesItemCaptureOneSmallItemStartMsMax),
+  "endMs": zod.int().min(reviewSessionResponseExercisesItemCaptureOneSmallItemEndMsMin).max(reviewSessionResponseExercisesItemCaptureOneSmallItemEndMsMax),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "peak": zod.number(),
+  "progress": zod.number(),
+  "reason": zod.string().max(reviewSessionResponseExercisesItemCaptureOneSmallItemReasonMax)
+})).max(reviewSessionResponseExercisesItemCaptureOneSmallMax).optional().describe('27 Dec 2026 (optional): movements that started but never became an attempt (too small, too quick, or a step), with when, how far and why. Not attempts, never counted. Same fields as unconfirmed. Engineering values, never clinical findings.'),
   "manualReps": zod.int().min(reviewSessionResponseExercisesItemCaptureOneManualRepsMin).max(reviewSessionResponseExercisesItemCaptureOneManualRepsMax).optional().describe('Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps).'),
   "manualHolds": zod.int().min(reviewSessionResponseExercisesItemCaptureOneManualHoldsMin).max(reviewSessionResponseExercisesItemCaptureOneManualHoldsMax).optional().describe('Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds).')
 }).describe('How a result was captured (Phase 1.8). Optional when saving, so older app builds still work; null in reports saved before it existed.'),zod.null()]),

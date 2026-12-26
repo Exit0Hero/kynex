@@ -584,6 +584,7 @@ function CaptureLine({ e }: { e: ReportExercise }) {
         c.cameraFallback ? `Camera failed: ${c.cameraFallback}` : null,
         // 26 Dec 2026: each movement the camera could not confirm (never counted), with when and why.
         c.unconfirmed?.length ? `Not confirmed by the camera: ${unconfirmedLines(c.unconfirmed).join("; ")}` : null,
+        c.small?.length ? `Movements too small or too quick to be an attempt: ${unconfirmedLines(c.small).join("; ")}` : null,
         // Counted by tapping after a mid-exercise camera failure: in the totals, never among the measured reps.
         c.manualReps || c.manualHolds ? `Tapped after camera failed: ${c.manualReps ?? 0} rep${c.manualReps === 1 ? "" : "s"}${c.manualHolds ? `, ${c.manualHolds} hold${c.manualHolds === 1 ? "" : "s"}` : ""}` : null,
         `Build: ${c.appBuild}`,

@@ -4,14 +4,25 @@
  * counted); until now only their number was saved. This saves each one with when, how far it went and why, so the
  * clinician report can show them. Counting is the engine's and is not changed here. Engineering values, never findings.
  */
-export type UnconfirmedRep = { startMs: number; endMs: number; side: "left" | "right" | null; peak: number; progress: number; uncertainReason?: string };
+export type UnconfirmedRep = { startMs: number; endMs: number; side: "left" | "right" | null; peak: number; progress: number; uncertainReason?: string; reason?: string };
 export type SavedUnconfirmed = { startMs: number; endMs: number; side: "left" | "right" | null; peak: number; progress: number; reason: string };
 
 const MAX = 100;
 
 /** The saved form ({} when there are none, so older readers see nothing new). `rel` maps engine time to track time. */
 export function unconfirmedOf(list: readonly UnconfirmedRep[], rel: (t: number) => number): { unconfirmed?: SavedUnconfirmed[] } {
-  if (!list.length) return {};
+  const out = savedOf(list, rel);
+  return out.length ? { unconfirmed: out } : {};
+}
+
+/** 27 Dec 2026: movements that started but never became an attempt (engine `small`), saved in the same form. */
+export function smallOf(list: readonly UnconfirmedRep[], rel: (t: number) => number): { small?: SavedUnconfirmed[] } {
+  const out = savedOf(list, rel);
+  return out.length ? { small: out } : {};
+}
+
+function savedOf(list: readonly UnconfirmedRep[], rel: (t: number) => number): SavedUnconfirmed[] {
+  if (!list.length) return [];
   const out = [...list]
     .sort((a, b) => a.startMs - b.startMs)
     .slice(0, MAX)
@@ -23,10 +34,10 @@ export function unconfirmedOf(list: readonly UnconfirmedRep[], rel: (t: number) 
         side: x.side,
         peak: Number.isFinite(x.peak) ? Math.round(x.peak * 10) / 10 : 0,
         progress: Number.isFinite(x.progress) ? Math.round(x.progress * 100) / 100 : 0,
-        reason: (x.uncertainReason ?? "not recorded").slice(0, 160),
+        reason: (x.uncertainReason ?? x.reason ?? "not recorded").slice(0, 160),
       };
     });
-  return { unconfirmed: out };
+  return out;
 }
 
 /** One line per movement for the clinician report, e.g. "18.0 s, left: knee rising too small (reached 62 % of the goal)". */

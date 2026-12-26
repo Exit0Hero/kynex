@@ -2566,6 +2566,21 @@ components:
               peak: {type: number, description: "Extreme camera value reached (the exercise's unit)."}
               progress: {type: number, description: "Fraction of the movement to goal reached."}
               reason: {type: string, maxLength: 160}
+        small:
+          type: array
+          maxItems: 100
+          description: "27 Dec 2026 (optional): movements that started but never became an attempt (too small, too quick, or a step), with when, how far and why. Not attempts, never counted. Same fields as unconfirmed. Engineering values, never clinical findings."
+          items:
+            type: object
+            additionalProperties: false
+            required: [startMs, endMs, side, peak, progress, reason]
+            properties:
+              startMs: {type: integer, minimum: 0, maximum: 7200000}
+              endMs: {type: integer, minimum: 0, maximum: 7200000}
+              side: {type: [string, "null"], enum: [left, right, null]}
+              peak: {type: number}
+              progress: {type: number}
+              reason: {type: string, maxLength: 160}
         manualReps: {type: integer, minimum: 0, maximum: 1000, description: "Optional: reps counted by tapping after the camera failed mid-exercise (in repsFull, not in reps)."}
         manualHolds: {type: integer, minimum: 0, maximum: 100, description: "Optional: holds timed by tapping after the camera failed mid-exercise (in holdsDone, not in holds)."}
     SavedExercise:

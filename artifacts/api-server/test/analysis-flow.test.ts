@@ -137,3 +137,16 @@ test("26 Dec 2026: each unconfirmed camera movement is saved with time, range an
   const bad = await call("POST", `/sessions/${s2.id}/exercises`, "patient1", { ...body, capture: { ...capture, unconfirmed: Array.from({ length: 101 }, () => unconfirmed[0]) } });
   assert.equal(bad.status, 400);
 });
+
+test("27 Dec 2026: movements that never became an attempt are saved apart from unconfirmed ones and read back", async () => {
+  const today = api.GetTodayResponse.parse(await json(await call("GET", "/me/today", "patient1")));
+  const small = [{ startMs: 5400, endMs: 5900, side: null, peak: 1.3, progress: 0.37, reason: "movement too small" }];
+  const capture = { engine: "experimental", engineVersion: "test", appBuild: "test", trackingLosses: 0, lostSeconds: 0, cameraFallback: null, uncertainAttempts: 0, small };
+  const body = { itemId: today.plan!.items[0]!.id, exerciseSlug: "squat", mode: "camera", status: "done", setsDone: 1, repsFull: 0, repsPartial: 0, holdsDone: 0, best: null, quality: null, feeling: "ok", reps: [], holds: [], faultCounts: {}, visibleRatio: null, videoOnPhone: false, durationSeconds: 10, track: null, capture };
+  const s = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+  await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", body));
+  const r = api.FinishSessionResponse.parse(await json(await call("POST", `/sessions/${s.id}/finish`, "patient1", { painAfter: 2, status: "completed" })));
+  const c = r.exercises[0]!.capture as { small?: unknown; unconfirmed?: unknown };
+  assert.deepEqual(c.small, small);
+  assert.equal(c.unconfirmed, undefined);
+});

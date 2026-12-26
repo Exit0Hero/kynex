@@ -180,6 +180,8 @@ export interface CaptureInfo {
   uncertainAttempts?: number;
   /** 26 Dec 2026 (optional): each of those movements, with when, how far it went and why it was not confirmed. */
   unconfirmed?: { startMs: number; endMs: number; side: "left" | "right" | null; peak: number; progress: number; reason: string }[];
+  /** 27 Dec 2026: movements that started but never became an attempt (same fields). */
+  small?: { startMs: number; endMs: number; side: "left" | "right" | null; peak: number; progress: number; reason: string }[];
   /** Reps counted by tapping after the camera failed mid-exercise (included in repsFull; never in the measured reps). */
   manualReps?: number;
   /** Holds timed by tapping after the camera failed mid-exercise (included in holdsDone; never in the measured holds). */

@@ -34,3 +34,10 @@ test("report lines say when, which side, why and how far", () => {
   ]);
   assert.deepEqual(unconfirmedLines(undefined), []);
 });
+
+test("27 Dec: small movements are saved under their own key with the engine's reason", async () => {
+  const { smallOf } = await import("./unconfirmed.ts");
+  assert.deepEqual(smallOf([], (t) => t), {});
+  const out = smallOf([{ startMs: 2000, endMs: 2500, side: "left", peak: 82.04, progress: 0.433, reason: "movement too small" }], (t) => t - 1000);
+  assert.deepEqual(out, { small: [{ startMs: 1000, endMs: 1500, side: "left", peak: 82, progress: 0.43, reason: "movement too small" }] });
+});
