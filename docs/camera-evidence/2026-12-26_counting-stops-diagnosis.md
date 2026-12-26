@@ -211,3 +211,33 @@ This is the next thing to look at, with this file as the reproduction. It is not
   setup before counting started also remains.
 - Problem 2 is resolved for this session and is not yet a general result. It reaches patients only when PR #60 is
   merged with the owner's approval.
+
+### The 2-minute setup before the first lunge (26 Dec, same file)
+
+**Time split (0–130.5 s):**
+
+| | Seconds |
+|---|---|
+| Pose model found **no person in the picture** | **125** |
+| Person found but refused by the person check | 1.2 |
+| Person accepted, body part out of the picture | 0.9 |
+| Accepted, not yet in the start position | 1.0 |
+| Ready | 2.2 |
+
+**What the points show:**
+- **0–5 s:** the owner is fully in view but close: ankles at 93–97 % of the picture height, past the 0.90 foot-room
+  limit, which is kept on purpose. The app asked to step back, or to move the phone.
+- **5–125 s:** no person in almost every frame (0–15 of about 200 per 10 s). The few frames with a person show
+  **upside-down or partial bodies** (ankles above the head at 46 s and 86 s; legs off the picture at 67 s). The app
+  said "Your phone has moved" at 78 s and 98 s, and the brightness stayed normal.
+
+  This is what a phone being picked up, turned and set down again looks like. It is not a person standing in view and
+  being missed.
+- **From 129 s:** the owner stands upright, smaller in the picture (further away), and placement is accepted within 1 s.
+
+**Stage:** setup. The phone was being repositioned after the foot-room request. The 0.90 limit and the identity checks
+did not hold anything up: the person check refused 1.2 s in total.
+
+**No camera defect is shown, so no change is proposed.** One possible improvement would make that first reframe easier,
+for example asking for one step back before suggesting moving the phone. That is a guidance change for the owner to
+decide, and any screen change needs mockups first (D-055).
