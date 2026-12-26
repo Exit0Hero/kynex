@@ -21,6 +21,12 @@ test("counted plus short movements are all 'seen'; only unconfirmed ones get the
   assert.equal(seenLine(snap(4, 0, 2), NO_SEEN, true, "en"), "6 seen · 2 not confirmed by the camera");
 });
 
+test("a raise that reached the range but was too quick is not called short of range (phone check 27 Dec)", () => {
+  assert.equal(seenLine(snap(5, 1), NO_SEEN, true, "en", 1), "6 seen · hold the top a little longer");
+  assert.equal(seenLine(snap(5, 1), NO_SEEN, true, "hi", 1), "6 दिखे · ऊपर थोड़ा और रुकिए");
+  assert.equal(seenLine(snap(5, 2), NO_SEEN, true, "en", 1), "7 seen · not full range yet");
+});
+
 test("only this set: movements before the set's start are left out", () => {
   const m = seenMarkOf(snap(10, 3, 1));
   assert.equal(seenLine(snap(10, 3, 1), m, true, "en"), null);

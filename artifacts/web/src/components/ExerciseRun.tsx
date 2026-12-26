@@ -228,6 +228,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const setStart = useRef<CountMark>(NO_MARK);
   // 26 Dec 2026 (approved mockup): partial and unconfirmed attempts at the set's start, for the "seen" line.
   const seenStart = useRef<SeenMark>(NO_SEEN);
+  const notHeld = useRef(0); // this set's partial attempts that reached the range but were not held
   const windows = useRef<{ set: number; side: Side | null; start: number; end: number; early?: boolean }[]>([]);
   // Each set keeps its own start signal time (`goT`): only what ended after it belongs to that set.
   const results = useRef<{ r: SessionResult; side: Side | null; goT: number }[]>([]);
@@ -422,6 +423,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       coach.current = makeCoach();
       setStart.current = NO_MARK;
       seenStart.current = NO_SEEN;
+      notHeld.current = 0;
       acceptedCount.current = 0;
       switchPending.current = null;
       switchAsked.current = null;
@@ -896,6 +898,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             // On screen: the same one line the voice says after a rep, never tips during it.
             let text: string | null = null;
             if (e.type === "partial") {
+              if (e.cue === HOLD_CUE && !beforeStart) notHeld.current++;
               // FIX-09: a partial is about range or hold, not form (form no longer un-counts a rep).
               const reason = e.cue === HOLD_CUE ? (L === "en" ? "hold the top a little longer" : "ऊपर थोड़ा और रुकिए") : L === "en" ? "go a little further" : "थोड़ा और आगे जाइए";
               text = L === "en" ? `Not the full range: ${reason}.` : `पूरी सीमा नहीं: ${reason}।`;
@@ -944,6 +947,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             // Counting starts from here: anything done before the signal is not part of the set.
             setStart.current = markOf(s);
             seenStart.current = seenMarkOf(s as unknown as Parameters<typeof seenMarkOf>[0]);
+            notHeld.current = 0;
             acceptedCount.current = 0;
             coach.current.clear();
             if (soundSettings().on) playSound("in");
@@ -1171,7 +1175,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const s = snap;
   const count = s && startStage === "counting" ? Math.max(0, setCountOf(def, s, setStart.current, perSet)) : 0;
   const target = setTargetOf(def, perSet);
-  const seenText = def.kind === "reps" ? seenLine(s as unknown as Parameters<typeof seenLine>[0], seenStart.current, startStage === "counting", lang) : null;
+  const seenText = def.kind === "reps" ? seenLine(s as unknown as Parameters<typeof seenLine>[0], seenStart.current, startStage === "counting", lang, notHeld.current) : null;
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
   const placed = s?.placed ?? false;

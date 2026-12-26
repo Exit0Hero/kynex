@@ -92,3 +92,29 @@ camera screen, so mobile and PC mockups go to the owner first (D-055).
 
 **Seen while checking the tool:** the model's 3D knee angle differs from its picture angle by up to about ±30° (limits
 −25 to +34°) at lunge bottoms. Which of the two is closer to the truth is exactly what the marking will show.
+
+## Phone check of the "seen" line, 27 Dec 2026 (PHYSICAL, real app, build 728c60a)
+
+**Request:** the owner was asked to do a few movements halfway, then a few full ones, in lunges and calf raises.
+
+**Lunges:** 11 movements, all counted. Depth was 111–157 % of the draft target.
+
+**Calf raises:**
+- 5 counted (2 with a bent knee noted), at 108–133 % of the draft target;
+- 1 reached 140 % but was held only 0.35 s, so it did not count (partial, not held);
+- 1 not confirmed: knee bent, with an implausible reading;
+- replay matches live: 5 counted.
+
+**What it shows:**
+1. **The halfway movements were not detected as short.** Every movement went past the draft range targets, so there was
+   nothing short of range for the line to report. The draft targets for forward lunge and calf raise are easy to reach;
+   setting them is the physio's decision (no threshold changed here).
+2. **Wording fault found and fixed.** The too-quick raise would have shown "6 seen · not full range yet", although the
+   range was reached.
+   - A partial attempt that reached the range but was not held now shows "6 seen · hold the top a little longer".
+   - This is the app's existing tip, in English and Hindi.
+   - Tested in `seen-line.test.ts`.
+3. The end-card line correctly stays hidden here: no short movement fell below the target.
+
+**Not yet seen on screen:** the "not full range yet" wording, which needs a movement short of the target. With these
+draft targets, the owner's halfway lunges and raises are not short.

@@ -12,13 +12,19 @@ export type SeenMark = { full: number; partial: number; uncertain: number };
 export const NO_SEEN: SeenMark = { full: 0, partial: 0, uncertain: 0 };
 export const seenMarkOf = (s: SnapLike): SeenMark => ({ full: s.reps.full, partial: s.reps.partial, uncertain: s.uncertain ?? 0 });
 
-/** The line under the counter, or null when every movement seen in this set was counted (or none was seen). */
-export function seenLine(s: SnapLike | null, m: SeenMark, counting: boolean, lang: Lang): string | null {
+/**
+ * The line under the counter, or null when every movement seen in this set was counted (or none was seen).
+ * `notHeld`: partial attempts in this set that reached the range but were not held long enough (phone check 27 Dec 2026:
+ * such a raise must not be called short of range); they get the app's existing hold tip.
+ */
+export function seenLine(s: SnapLike | null, m: SeenMark, counting: boolean, lang: Lang, notHeld = 0): string | null {
   if (!s || !counting) return null;
   const full = Math.max(0, s.reps.full - m.full), partial = Math.max(0, s.reps.partial - m.partial), unsure = Math.max(0, (s.uncertain ?? 0) - m.uncertain);
   if (!partial && !unsure) return null;
   const seen = full + partial + unsure;
-  if (partial) return lang === "en" ? `${seen} seen · not full range yet` : `${seen} दिखे · अभी पूरी सीमा नहीं`;
+  const short = Math.max(0, partial - notHeld);
+  if (short) return lang === "en" ? `${seen} seen · not full range yet` : `${seen} दिखे · अभी पूरी सीमा नहीं`;
+  if (partial) return lang === "en" ? `${seen} seen · hold the top a little longer` : `${seen} दिखे · ऊपर थोड़ा और रुकिए`;
   return lang === "en" ? `${seen} seen · ${unsure} not confirmed by the camera` : `${seen} दिखे · ${unsure} कैमरा पक्का नहीं कर पाया`;
 }
 
