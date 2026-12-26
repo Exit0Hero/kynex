@@ -5,7 +5,7 @@
  * reports, send messages. Nothing is shared until the patient says so.
  */
 import { getGetMyFamilyQueryKey, thankFamilyCheer, updateFamilyMember, useGetMyFamily, type FamilyMember, type Me } from "@kynex/api-client-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link } from "wouter";
 import { KinAvatar, PERMISSIONS, SoonRow, SwitchRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
@@ -20,6 +20,34 @@ import { Sheet } from "../PatientHome.tsx";
  * (also shown in Hindi). Not made yet: Arjun, Kamla and Vinod, so nothing is shown for them (never another person's clip).
  */
 const CHEER_SECONDS: Record<string, number> = { sunita: 15, meera: 15, ananya: 8, rajesh: 8 };
+
+/** Each family page opens at its top, so a new cheer or the first lines are never scrolled out of sight. */
+export function useFromTop() {
+  // Braces matter: newer Chrome returns a promise from scrollTo, which React would take for a clean-up function.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+}
+
+/** This person's own video message can be shown: it exists, and the patient lets them send messages. */
+const hasVideo = (m: FamilyMember) => m.access && m.permissions.messages && m.name.toLowerCase() in CHEER_SECONDS;
+
+/** The line that opens a person's own video message. */
+function VideoRow({ member, en, onClick }: { member: FamilyMember; en: boolean; onClick: () => void }) {
+  const seconds = CHEER_SECONDS[member.name.toLowerCase()];
+  return (
+    <button type="button" className="nx-row" onClick={onClick}>
+      <span className="chip">
+        <NIco name="play" />
+      </span>
+      <span className="rl">
+        {en ? `Video message from ${member.name}` : `${nameLabel(member.name, en)} का वीडियो संदेश`}
+        <small>{en ? `${seconds} seconds · sample` : `${seconds} सेकंड · सैंपल`}</small>
+      </span>
+      <NIco name="chev" className="text-[#8a94a0]" />
+    </button>
+  );
+}
 
 /** A family person's own video cheer, played in a sheet. A sample made for the test app, not a message a real relative recorded. */
 function CheerVideo({ member, en, onClose }: { member: FamilyMember; en: boolean; onClose: () => void }) {
@@ -48,14 +76,15 @@ function kinText(m: FamilyMember, en: boolean): string {
   return `${who} · ${parts.join(", ") || (en ? "has access, nothing shared yet" : "पहुँच है, अभी कुछ साझा नहीं")}`;
 }
 
-/** The Kin tab: cheers from the family, requests to answer, and the four people. */
+/** The Kin tab: cheers from the family, requests to answer, and the six people. */
 export function KinPage({ me }: { me: Me }) {
+  useFromTop();
   const [lang] = useLang();
   const en = lang === "en";
   // Looks again every few seconds while the page is open, so a cheer sent from another phone shows by itself.
   const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey(), refetchInterval: 8000 } });
   const kin = ok(q);
-  const videos = kin?.members.filter((m) => m.access && m.permissions.messages && m.name.toLowerCase() in CHEER_SECONDS) ?? [];
+  const videos = kin?.members.filter(hasVideo) ?? [];
   const act = useAction();
   const [videoOf, setVideoOf] = useState<FamilyMember | null>(null);
   const requests = kin?.members.filter((m) => m.requested) ?? [];
@@ -119,16 +148,7 @@ export function KinPage({ me }: { me: Me }) {
                 ))
               )}
               {videos.map((m) => (
-                <button key={`video-${m.id}`} type="button" className="nx-row" onClick={() => setVideoOf(m)}>
-                  <span className="chip">
-                    <NIco name="play" />
-                  </span>
-                  <span className="rl">
-                    {en ? `Video message from ${m.name}` : `${nameLabel(m.name, en)} का वीडियो संदेश`}
-                    <small>{en ? `${CHEER_SECONDS[m.name.toLowerCase()]} seconds · sample` : `${CHEER_SECONDS[m.name.toLowerCase()]} सेकंड · सैंपल`}</small>
-                  </span>
-                  <NIco name="chev" className="text-[#8a94a0]" />
-                </button>
+                <VideoRow key={`video-${m.id}`} member={m} en={en} onClick={() => setVideoOf(m)} />
               ))}
             </section>
             {videoOf && <CheerVideo member={videoOf} en={en} onClose={() => setVideoOf(null)} />}
@@ -167,12 +187,16 @@ export function cheerText(text: string, en: boolean): string {
 
 /** One person: give or stop access, and choose what they can do. */
 export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
+  useFromTop();
   const [lang] = useLang();
   const en = lang === "en";
   const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey() } });
   const member = ok(q)?.members.find((m) => m.id === memberId);
   const act = useAction();
   const [numberSheet, setNumberSheet] = useState(false);
+  const [video, setVideo] = useState(false);
+  // In the test app a person can be switched on without a number of their own: the patient opens their page from here.
+  const numberFirst = !member?.maskedMobile && !me.testAccount;
   const change = (body: Parameters<typeof updateFamilyMember>[1]) => act.run(() => must(updateFamilyMember(memberId, body)));
   const title = member ? nameLabel(member.name, en) : en ? "Kin" : "परिवार";
   return (
@@ -191,6 +215,21 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
               </span>
             </div>
           </section>
+
+          <section className="card nx-list mt-3">
+            <Link href={`/kin/${member.id}/view`} className="nx-row">
+              <span className="chip">
+                <NIco name="eye" />
+              </span>
+              <span className="rl">
+                {en ? `See what ${member.name} sees` : `${nameLabel(member.name, en)} को क्या दिखता है, देखें`}
+                <small>{en ? `Open ${member.name}'s page` : `${nameLabel(member.name, en)} का पेज खोलें`}</small>
+              </span>
+              <NIco name="chev" className="text-[#8a94a0]" />
+            </Link>
+            {hasVideo(member) && <VideoRow member={member} en={en} onClick={() => setVideo(true)} />}
+          </section>
+          {video && <CheerVideo member={member} en={en} onClose={() => setVideo(false)} />}
 
           <p className="nx-lbl">{en ? "Mobile number" : "मोबाइल नंबर"}</p>
           <section className="card nx-list">
@@ -211,7 +250,7 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
               on={member.access}
               disabled={act.busy}
               onChange={(on) => {
-                if (on && !member.maskedMobile) return setNumberSheet(true);
+                if (on && numberFirst) return setNumberSheet(true);
                 void change({ access: on });
               }}
             />
@@ -241,7 +280,7 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
                 {en ? "Stop access" : "पहुँच रोकें"}
               </button>
             ) : (
-              <button type="button" className="nx-pb" disabled={act.busy} onClick={() => (member.maskedMobile ? void change({ access: true }) : setNumberSheet(true))}>
+              <button type="button" className="nx-pb" disabled={act.busy} onClick={() => (numberFirst ? setNumberSheet(true) : void change({ access: true }))}>
                 {en ? "Give access" : "पहुँच दें"}
               </button>
             )}

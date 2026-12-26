@@ -40,6 +40,7 @@ import { TalkPage } from "./pages/TalkPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
 import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
 import { KinMemberPage, KinPage } from "./pages/patient/KinPages.tsx";
+import { KinViewPage } from "./pages/patient/KinView.tsx";
 import { FamilyHome } from "./pages/family/FamilyHome.tsx";
 
 /**
@@ -156,6 +157,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/care/chat">{<ChatPage me={user} />}</Route>}
       {patient && <Route path="/kin">{<KinPage me={user} />}</Route>}
       {patient && <Route path="/kin/:memberId">{(p) => <KinMemberPage me={user} memberId={p.memberId} />}</Route>}
+      {patient && <Route path="/kin/:memberId/view">{(p) => <KinViewPage me={user} memberId={p.memberId} />}</Route>}
       {patient && <Route path="/learn">{<LearnPage me={user} />}</Route>}
       {patient && <Route path="/learn/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
       {patient && <Route path="/learn/:slug/try">{(p) => <TryItPage slug={p.slug} patient />}</Route>}

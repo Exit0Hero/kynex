@@ -6,6 +6,7 @@
  */
 import { askToFollow, getGetFollowingQueryKey, sendCheer, useGetFollowing, useSignOut, type Following, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
+import { Link } from "wouter";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
 import { LockedRow, SoonRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
@@ -73,7 +74,11 @@ export function FamilyHome({ me }: { me: Me }) {
   );
 }
 
-function Follow({ f, en, lang, onBack }: { f: Following; en: boolean; lang: "en" | "hi"; onBack?: () => void }) {
+/**
+ * One patient's recovery, as this family member sees it. `looking` is set when the patient opens it from their own Kin
+ * to see what the person sees: nothing can be asked for, and a cheer can be sent only where `cheer` is given (test app).
+ */
+export function Follow({ f, en, lang, onBack, looking }: { f: Following; en: boolean; lang: "en" | "hi"; onBack?: () => void; looking?: { cheer?: (text: (typeof CHEERS)[number]) => Promise<unknown> } }) {
   const act = useAction();
   const [sent, setSent] = useState<string | null>(null);
   const relation = relationLabel(f.relation as Relation, en);
@@ -96,7 +101,11 @@ function Follow({ f, en, lang, onBack }: { f: Following; en: boolean; lang: "en"
           {en ? `${who} has not shared their recovery with you yet` : `${who} ने अपनी रिकवरी अभी आपके साथ साझा नहीं की`}
         </h1>
         <p className="nx-sub mx-auto mt-2.5 max-w-[340px]">
-          {f.requested
+          {looking
+            ? en
+              ? `Nothing of their recovery is shown until ${who} says yes.`
+              : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`
+            : f.requested
             ? en
               ? `Your request is with ${who}. They will see it in their Kin list and can say yes or no.`
               : `आपका अनुरोध ${who} के पास है। वे उसे अपनी Kin लिस्ट में देखकर हाँ या ना कह सकते हैं।`
@@ -104,13 +113,15 @@ function Follow({ f, en, lang, onBack }: { f: Following; en: boolean; lang: "en"
               ? `You can ask ${who} to share their progress with you. They decide.`
               : `आप ${who} से अपनी प्रगति साझा करने को कह सकते हैं। फ़ैसला उनका है।`}
         </p>
-        <div className="mx-auto mt-6 max-w-[340px]">
-          <button type="button" className="nx-pb" disabled={f.requested || act.busy} onClick={() => void act.run(() => must(askToFollow(f.linkId)))}>
-            {f.requested ? (en ? "Request sent" : "अनुरोध भेज दिया") : en ? `Ask ${who} to share` : `${who} से साझा करने को कहें`}
-          </button>
-          <p className="nx-sub mt-3 !text-[13px]">{en ? `Nothing of their recovery is shown until ${who} says yes.` : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`}</p>
-          {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
-        </div>
+        {!looking && (
+          <div className="mx-auto mt-6 max-w-[340px]">
+            <button type="button" className="nx-pb" disabled={f.requested || act.busy} onClick={() => void act.run(() => must(askToFollow(f.linkId)))}>
+              {f.requested ? (en ? "Request sent" : "अनुरोध भेज दिया") : en ? `Ask ${who} to share` : `${who} से साझा करने को कहें`}
+            </button>
+            <p className="nx-sub mt-3 !text-[13px]">{en ? `Nothing of their recovery is shown until ${who} says yes.` : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`}</p>
+            {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
+          </div>
+        )}
       </div>
     );
   }
@@ -214,9 +225,9 @@ function Follow({ f, en, lang, onBack }: { f: Following; en: boolean; lang: "en"
                 <button
                   key={c}
                   type="button"
-                  disabled={act.busy}
+                  disabled={act.busy || (looking && !looking.cheer)}
                   onClick={async () => {
-                    const done = await act.run(() => must(sendCheer(f.linkId, { text: c })));
+                    const done = await act.run(() => (looking?.cheer ? looking.cheer(c) : must(sendCheer(f.linkId, { text: c }))));
                     if (done !== undefined) setSent(c);
                   }}
                 >
@@ -235,6 +246,14 @@ function Follow({ f, en, lang, onBack }: { f: Following; en: boolean; lang: "en"
           {sent && (
             <p role="status" className="nx-sub mt-2.5">
               {en ? `Sent: “${sent}”` : `भेज दिया: “${cheerText(sent, false)}”`}
+              {looking && (
+                <>
+                  {" · "}
+                  <Link href="/kin" className="font-semibold text-ink underline">
+                    {en ? "See it in my Kin" : "मेरे परिवार में देखें"}
+                  </Link>
+                </>
+              )}
             </p>
           )}
           {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
