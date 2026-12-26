@@ -30,7 +30,6 @@ import { useTapPause } from "../../lib/use-tap-pause.ts";
 import { useLang } from "../../lib/lang.ts";
 import { replayIntro } from "../../lib/prefs.ts";
 import { clearVideos } from "../../lib/videos.ts";
-import { askBrowser, savePermission } from "../../lib/permissions.ts";
 
 /** Answers that stop the questionnaire (call 112, or an urgent call from the physio) are checked once before saving. */
 const STOPPING = /^Yes: (stop|show call 112)/;
@@ -49,13 +48,13 @@ const START: Record<RulerKind, { at: number; min: number; max: number }> = {
   weight: { at: 65, min: 30, max: 200 },
 };
 const holds = (p: Page, id: string) => (p.kind === "q" ? p.question.questionId === id : p.kind === "body" && p.questions.some((x) => x.questionId === id));
-type Stage = "questions" | "summary" | "reminders" | "preparing" | "ready";
+type Stage = "questions" | "summary" | "preparing" | "ready";
 
 /**
  * THE SIGN-UP PEOPLE SEE TODAY (shown while the new-sign-up switch is off; see QuestionnairePage.tsx).
  *
  * The questions after sign-up, as approved on 11 Dec 2026 (next look): one question at a time with a progress
- * bar, short pages in between, a summary of what the physio will see, a look at the daily reminder, and
+ * bar, short pages in between, a summary of what the physio will see, and
  * "Preparing your Kynex". The questions themselves are the published ones (Admin > Questions).
  */
 export function QuestionnaireClassic({ me }: { me: Me }) {
@@ -196,20 +195,6 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
     );
   }
 
-  if (stage === "reminders") {
-    return (
-      <Reminders
-        en={en}
-        name={firstName}
-        onBack={() => setStage("summary")}
-        onChoose={async (on) => {
-          savePermission("notifications", on ? await askBrowser("notifications") : "off");
-          void prepare();
-        }}
-      />
-    );
-  }
-
   if (stage === "summary") {
     const chapters = [...new Map(questions.map((x) => [x.chapterNo, x.chapter])).entries()].sort((a, b) => a[0] - b[0]);
     return (
@@ -247,7 +232,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
           </p>
         )}
         <FlowFoot>
-          <button type="button" className="nx-pb" onClick={() => setStage("reminders")}>
+          <button type="button" className="nx-pb" onClick={() => void prepare()}>
             {en ? "Send to my physio" : "मेरे फ़िज़ियो को भेजें"}
           </button>
         </FlowFoot>
@@ -532,42 +517,6 @@ export function InfoPage({ info, en, name }: { info: Info; en: boolean; name: st
         {list(en ? ["Your physio looks at every session", "Kynex is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex यहाँ है", "छोटे कदम, हर दिन"], "check")}
       </div>
     </div>
-  );
-}
-
-/** What the daily reminder will look like, before asking to allow it. */
-function Reminders({ en, name, onBack, onChoose }: { en: boolean; name: string; onBack: () => void; onChoose: (on: boolean) => void }) {
-  return (
-    <Flow>
-      <div className="flex min-h-[46px] items-center">
-        <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
-      </div>
-      <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="nx-lock">
-          <p className="text-[13px] opacity-80">{new Date().toLocaleDateString(en ? "en-IN" : "hi-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
-          <p className="text-[54px] font-light leading-tight">8:00</p>
-          <div className="mt-4 flex items-start gap-2.5 rounded-[18px] bg-white/20 p-2.5 text-left text-[12.5px] leading-snug">
-            <VoiceMark className="size-[34px] shrink-0" />
-            <span>
-              <b>Kynex</b>
-              <br />
-              {en ? `Good morning, ${name}. Your session is ready.` : `नमस्ते, ${name}। आपका सेशन तैयार है।`}
-            </span>
-          </div>
-        </div>
-        <h1 className="nx-q mt-5">{en ? "A gentle reminder each day?" : "हर दिन एक हल्की याद?"}</h1>
-        <p className="nx-sub mt-1.5 max-w-[300px]">{en ? "One reminder for your session, and a note when your physio writes. Nothing else." : "सेशन की एक याद, और जब फ़िज़ियो लिखें तब सूचना। और कुछ नहीं।"}</p>
-      </div>
-      <FlowFoot>
-        <button type="button" className="nx-pb" onClick={() => onChoose(true)}>
-          <NIco name="bell" />
-          {en ? "Turn on reminders" : "याद दिलाना चालू करें"}
-        </button>
-        <button type="button" className="nx-txtb" onClick={() => onChoose(false)}>
-          {en ? "Not now" : "अभी नहीं"}
-        </button>
-      </FlowFoot>
-    </Flow>
   );
 }
 

@@ -284,6 +284,93 @@ describe("choices and devices", () => {
   });
 });
 
+describe("when Home may ask, and which offer Care shows", () => {
+  type Seen = { on: boolean; publicKey: string | null; ask: string; saidYes: boolean; inviteOffers: boolean; offer: { id: string; link: string } | null; offers: boolean; offersAllowed: boolean; reminderMinute: number | null; deviceSaved: boolean };
+  const seen = async (as = cookie) => (await (await call("GET", "/me/notification-settings", as)).json()) as Seen;
+  const put = async (body: unknown) => {
+    const res = await call("PUT", "/me/notification-settings", cookie, body);
+    assert.equal(res.status, 200);
+    return (await res.json()) as Seen;
+  };
+  const forget = async () => assert.equal((await call("DELETE", "/me/notification-devices")).status, 204);
+  const finishSession = async () => {
+    const { db } = await getDb();
+    await db.insert(S.sessions).values({ clinicId: me.clinicId, patientId: me.id, day: DAY, status: "completed" });
+  };
+
+  test("not before the first finished session; after Not now once more a week later, then never", async () => {
+    await forget();
+    assert.equal((await seen()).ask, "none", "still new: nothing finished yet");
+    await finishSession();
+    assert.equal((await seen()).ask, "first");
+    assert.equal((await put({ ask: "not_now" })).ask, "none");
+    at(11, 0, addDays(DAY, 6));
+    assert.equal((await seen()).ask, "none");
+    at(11, 1, addDays(DAY, 7));
+    assert.equal((await seen()).ask, "first");
+    assert.equal((await put({ ask: "not_now" })).ask, "none");
+    at(11, 0, addDays(DAY, 60));
+    assert.equal((await seen()).ask, "none", "two times is all");
+  });
+  test("a yes keeps the time, and this device is finished when its address is saved", async () => {
+    await forget();
+    await finishSession();
+    const after = await put({ ask: "yes", reminderMinute: 480 });
+    assert.deepEqual([after.ask, after.reminderMinute, after.saidYes], ["finish", 480, true]);
+    await call("POST", "/me/notification-devices", cookie, device());
+    assert.equal((await seen()).ask, "none");
+  });
+  test("a restart in the test app starts the asking again, and forgets the phone", async () => {
+    await put({ ask: "yes", reminderMinute: 480 });
+    await resetPatientJourney(me.id);
+    const s = await seen();
+    assert.deepEqual([s.saidYes, s.deviceSaved, s.reminderMinute], [false, false, null]);
+  });
+  test("offers: invited once, one card for those who say yes, hidden when they press Hide", async () => {
+    const start = await seen();
+    assert.deepEqual([start.inviteOffers, start.offer], [true, null]);
+    const no = await put({ offers: false });
+    assert.deepEqual([no.inviteOffers, no.offer], [false, null], "No, thanks takes the invitation away");
+    const yes = await put({ offers: true });
+    assert.equal(yes.offer?.id, "centre-visit");
+    assert.equal((await put({ hideOffer: "centre-visit" })).offer, null);
+    assert.equal((await put({ hideOffer: "centre-visit" })).offers, true, "hiding one offer does not turn offers off");
+  });
+  test("no invitation and no offer for a child, or in the week after extreme pain", async () => {
+    const { db } = await getDb();
+    await db.insert(S.symptomReports).values({ clinicId: me.clinicId, patientId: me.id, pain: 10, source: "patient", text: "test" });
+    assert.equal((await seen()).inviteOffers, false);
+    assert.equal((await put({ offers: true })).offer, null);
+    await db.delete(S.symptomReports).where(eq(S.symptomReports.patientId, me.id));
+    await db.update(S.users).set({ dateOfBirth: `${new Date().getFullYear() - 15}-01-01` }).where(eq(S.users.id, me.id));
+    const child = await seen();
+    assert.deepEqual([child.offersAllowed, child.inviteOffers, child.offer], [false, false, null]);
+  });
+  test("the age given in the sign-up counts when there is no date of birth", async () => {
+    const { db } = await getDb();
+    await db.update(S.users).set({ dateOfBirth: null }).where(eq(S.users.id, me.id));
+    assert.equal((await seen()).offersAllowed, false);
+    await db.insert(S.questionnaireAnswers).values({ clinicId: me.clinicId, userId: me.id, questionId: "1.3", setVersion: 1, value: 52 });
+    assert.equal((await seen()).offersAllowed, true);
+  });
+  test("messages follow the language the app is set to", async () => {
+    await add("physio_message", "hi1");
+    await put({ language: "hi" });
+    assert.equal((await list()).items[0]!.title, "आपके फ़िज़ियो का मैसेज आया है");
+  });
+  test("switched off on the server: the app is told so, asks nothing and shows no offer", async () => {
+    await forget();
+    await finishSession();
+    process.env.KYNEX_PUSH = "";
+    try {
+      const s = await seen();
+      assert.deepEqual([s.on, s.publicKey, s.ask, s.inviteOffers, s.offer], [false, null, "none", false, null]);
+    } finally {
+      process.env.KYNEX_PUSH = "on";
+    }
+  });
+});
+
 describe("sending", () => {
   test("a physio's message reaches the phone with neutral words, and the app's list has the full ones", async () => {
     await add("physio_message", "m1", { link: "/reports/1" });
@@ -332,9 +419,9 @@ describe("sending", () => {
   });
   test("three in a day, then only what someone is waiting for", async () => {
     for (let i = 0; i < 5; i += 1) await add("report_ready", `r${i}`);
+    assert.equal((await sendDue()).sent, LIMITS.perDay);
     await add("physio_message", "m1");
-    const r = await sendDue();
-    assert.equal(r.sent, LIMITS.perDay + 1);
+    assert.equal((await sendDue()).sent, 1);
     assert.equal((await list()).unread, 6, "all of them are in the app");
   });
   test("offers: off by default, one a week when on, and turning them off stops what was waiting", async () => {

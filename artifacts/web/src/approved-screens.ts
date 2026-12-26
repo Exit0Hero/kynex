@@ -77,7 +77,6 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "You are not alone (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ['info: "stats"', "You are not alone"] } },
   { screen: "Do not lose heart (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ['info: "tried"', "You have already tried. That takes effort."] } },
   { screen: "Summary for the physio (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["This is what your physio will see"] } },
-  { screen: "Daily reminder (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Reminders", "A gentle reminder each day?"] } },
   { screen: "Preparing your Kynex (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Preparing", "Preparing your Kynex"] } },
   { screen: "Thank you for trusting us (today's sign-up)", in: { "pages/patient/QuestionnaireClassic.tsx": ["<Ready", "Thank you for trusting us"] } },
 
@@ -103,7 +102,6 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Where it hurts (body picture)", in: { "components/questionnaire/QuestionInput.tsx": ['type === "Body map"', "<BodyFigure"], "components/next/BodyFigure.tsx": ["export function BodyMark"] } },
   { screen: "You are not alone", in: { "pages/patient/QuestionnaireConversation.tsx": ['info: "stats"', "You are not alone"] } },
   { screen: "Do not lose heart", in: { "pages/patient/QuestionnaireConversation.tsx": ['info: "tried"', "You have already tried. That takes effort."] } },
-  { screen: "Daily reminder", in: { "pages/patient/QuestionnaireConversation.tsx": ["<Reminders", "A gentle reminder each day?"] } },
   { screen: "Preparing your Kynex", in: { "pages/patient/QuestionnaireConversation.tsx": ["<Preparing", "Preparing your Kynex"] } },
 
   // Home
@@ -132,6 +130,15 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Exercise complete", in: { "pages/patient/SessionPlayer.tsx": ["Exercise complete", "How did it feel?", "Up next", "<ExtremePainSheet"] } },
   { screen: "Exercise complete: reps done and what needs a correction", in: { "pages/patient/SessionPlayer.tsx": ["nx-sum", "need a correction", "What to work on"] } },
   { screen: "Session complete", in: { "pages/patient/SessionPlayer.tsx": ["Session complete", "How is your pain now?"] } },
+
+  // Notifications and offers (drawings approved by the project head on 26 Dec 2026). They took the daily reminder page
+  // out of the sign-up. Nothing of this shows while KYNEX_PUSH is not "on" on the server.
+  { screen: "Notifications: Kynex asks first, on Home after the first finished session", in: { "pages/PatientHome.tsx": ["<AskReminders", "askDue("], "components/notify/AskReminders.tsx": ["Shall I remind you each day?", "Yes, remind me", "Not now"], "components/notify/parts.tsx": ["Another time"] } },
+  { screen: "Notifications: on an iPhone, put Kynex on the Home Screen first", in: { "components/notify/AskReminders.tsx": ["<HomeScreenSteps"], "components/notify/parts.tsx": ["First, put Kynex on your Home Screen", "Add to Home Screen", "Open Kynex from its new icon"] } },
+  { screen: "Notifications: the bell with its count", in: { "components/Shell.tsx": ["<Bell"], "components/notify/Bell.tsx": ["nt-n"] } },
+  { screen: "Notifications: the list", in: { "App.tsx": ["<NotificationsPage"], "pages/patient/NotificationPages.tsx": ["Today", "This week", "nt-dot"] } },
+  { screen: "Notifications: settings, with care and offers as separate switches", in: { "App.tsx": ["<NotificationSettingsPage"], "pages/patient/NotificationPages.tsx": ["Care reminders", "My exercise time", "Quiet hours", "Offers from QI Spine"], "pages/patient/V2Screens.tsx": ['href="/account/notifications"'] } },
+  { screen: "Offers: the invitation, one offer, and the offer opened, at the foot of Care only", in: { "pages/patient/V2Screens.tsx": ["<Offers"], "components/notify/Offers.tsx": ["Hear about services and products?", "Turn on offers", "No, thanks", "Hide", "See more", "Choose a time", "Turn off offers"] } },
 
   // The rest of the app
   { screen: "Progress", in: { "App.tsx": ["<ProgressPage"], "pages/patient/V2Screens.tsx": ["Pain before each session", "Recovery body", "Session reports"] } },

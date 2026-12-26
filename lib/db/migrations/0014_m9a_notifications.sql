@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS "notification_settings" (
 	"reminder_minute" integer,
 	"quiet_start" integer DEFAULT 1260 NOT NULL,
 	"quiet_end" integer DEFAULT 480 NOT NULL,
+	"said_yes" boolean DEFAULT false NOT NULL,
+	"not_now_count" integer DEFAULT 0 NOT NULL,
+	"asked_at" timestamp with time zone,
+	"hidden_offers" text[] DEFAULT '{}'::text[] NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );

@@ -2,11 +2,12 @@ import { getDb, schema } from "@kynex/db";
 import { and, count, eq, gt, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { ageOn } from "../auth/age.ts";
 import { atMinute, clock, dayOf } from "../care/time.ts";
+import { ABOUT } from "../questionnaire/twelve.ts";
 import { decide, LIMITS, STARTING_CHOICES, type Choices } from "./rules.ts";
 import { isKind, langOf, templateOf, TEMPLATES, type NotificationKind } from "./templates.ts";
 import { pushReady, sendWebPush, type PushKeys, type SendResult } from "./web-push.ts";
 
-const { appointments, notificationSettings, notifications, pushDevices, safetyFlags, sessions, symptomReports, users } = schema;
+const { appointments, notificationSettings, notifications, pushDevices, questionnaireAnswers, safetyFlags, sessions, symptomReports, users } = schema;
 
 type Row = typeof notifications.$inferSelect;
 const HOUR = 3_600_000;
@@ -28,6 +29,15 @@ export interface NewNotification {
   params?: Record<string, string>;
   link?: string;
   sendAfter?: Date;
+}
+
+/** Someone's age: from the date of birth, or what they answered in the sign-up. Null when neither is known. */
+export async function knownAge(userId: string, now: Date): Promise<number | null> {
+  const { db } = await getDb();
+  const [person] = await db.select({ dateOfBirth: users.dateOfBirth }).from(users).where(eq(users.id, userId));
+  if (person?.dateOfBirth) return ageOn(person.dateOfBirth, now) ?? null;
+  const [said] = await db.select({ value: questionnaireAnswers.value }).from(questionnaireAnswers).where(and(eq(questionnaireAnswers.userId, userId), eq(questionnaireAnswers.questionId, ABOUT.age)));
+  return typeof said?.value === "number" ? said.value : null;
 }
 
 /** Puts a message in the queue. Returns false when it was already there. The rules are applied when it is sent. */
@@ -99,7 +109,7 @@ export async function sessionDone(userId: string, day: string): Promise<boolean>
 }
 
 /** A red flag, extreme pain or a safety stop in the last days. */
-async function recentSafety(userId: string, now: Date): Promise<boolean> {
+export async function recentSafety(userId: string, now: Date): Promise<boolean> {
   const since = new Date(now.getTime() - LIMITS.offersAfterSafetyDays * DAY);
   const { db } = await getDb();
   const [flag] = await db.select({ id: safetyFlags.id }).from(safetyFlags).where(and(eq(safetyFlags.userId, userId), gte(safetyFlags.createdAt, since))).limit(1);
@@ -127,7 +137,7 @@ async function isStale(row: Row, now: Date): Promise<boolean> {
 
 async function situationOf(row: Row, kind: NotificationKind, now: Date) {
   const { db } = await getDb();
-  const [person] = await db.select({ dateOfBirth: users.dateOfBirth, language: users.language }).from(users).where(eq(users.id, row.userId));
+  const [person] = await db.select({ language: users.language }).from(users).where(eq(users.id, row.userId));
   const offers = (Object.keys(TEMPLATES) as NotificationKind[]).filter((k) => templateOf(k).group === "offers");
   const sentSince = async (since: Date, kinds?: string[]) => {
     const [r] = await db
@@ -151,7 +161,7 @@ async function situationOf(row: Row, kind: NotificationKind, now: Date) {
       template: templateOf(kind),
       expiresAt: row.expiresAt,
       choices: await choicesFor(row.userId),
-      age: person?.dateOfBirth ? (ageOn(person.dateOfBirth, now) ?? null) : null,
+      age: await knownAge(row.userId, now),
       recentSafety: await recentSafety(row.userId, now),
       inSession: !!active,
       stale: await isStale(row, now),

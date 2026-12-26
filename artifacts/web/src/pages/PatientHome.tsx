@@ -8,6 +8,8 @@ import { KynexAsks } from "../components/Scans.tsx";
 import { QuickBook } from "../components/next/QuickBook.tsx";
 import type { KynexPrompt } from "../components/next/KynexAI.tsx";
 import { NIco } from "../components/next/NIco.tsx";
+import { askDue, AskReminders } from "../components/notify/AskReminders.tsx";
+import { useAssistant } from "../components/next/Assistant.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
 import { failed, must, ok } from "../lib/api.ts";
@@ -15,6 +17,7 @@ import { useDetailed } from "../lib/detailed/api.ts";
 import { useLang } from "../lib/lang.ts";
 import { HOME_PICTURE } from "../lib/pictures.ts";
 import { greetOn } from "../lib/prefs.ts";
+import { useNotifySettings } from "../lib/notify.ts";
 import { doneSessions, painSeries } from "../lib/progress.ts";
 import { useWide } from "../lib/use-wide.ts";
 
@@ -86,8 +89,17 @@ export function PatientHome({ me }: { me: Me }) {
   const asksFirst = !wide && !!detailed?.open && !detailed.done;
   const planPrompt = me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden;
 
+  // After the first finished session: "Shall I remind you each day?". Never while another question is up.
+  const notify = useNotifySettings();
+  const [askedNow, setAskedNow] = useState(false);
+  // Once up it stays until the patient is through it: saving the yes ends "due", but an iPhone still has its steps to show.
+  const [due, setDue] = useState(false);
+  if (!due && askDue(notify)) setDue(true);
+  const micPopup = useAssistant().micPopup;
+  const asking = !askedNow && !!t && !t.inProgress && !planPrompt && !sheet && !micPopup && due;
+
   return (
-    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt && (justFinished || greetOn()) ? prompt : null}>
+    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt && !asking && (justFinished || greetOn()) ? prompt : null}>
       {planPrompt && <PlanSheet />}
       {!t ? (
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
@@ -187,6 +199,7 @@ export function PatientHome({ me }: { me: Me }) {
           </div>
         </>
       )}
+      {asking && notify && <AskReminders settings={notify} onDone={() => setAskedNow(true)} />}
       {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
       {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
     </Shell>

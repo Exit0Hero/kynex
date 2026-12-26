@@ -41,6 +41,8 @@ import { TryItPage } from "./pages/TryItPage.tsx";
 import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
 import { KinMemberPage, KinPage } from "./pages/patient/KinPages.tsx";
 import { KinViewPage } from "./pages/patient/KinView.tsx";
+import { NotificationsKeeper } from "./components/notify/Keeper.tsx";
+import { NotificationSettingsPage, NotificationsPage } from "./pages/patient/NotificationPages.tsx";
 import { FamilyHome } from "./pages/family/FamilyHome.tsx";
 import { BasketPage, CheckoutPage, OrderPage, OrdersPage, PlacedPage, ProductPage, ShopPage } from "./pages/patient/ShopPages.tsx";
 import { MyPlanPage, PlanCheck, PlanChoose, PlanOffer, PlanStarted } from "./pages/patient/PlanPages.tsx";
@@ -136,6 +138,8 @@ function PatientRoutes({ me }: { me: Me }) {
   const staff = user.role === "clinician" || user.role === "admin";
   const patient = user.role === "patient";
   return (
+    <>
+    {patient && <NotificationsKeeper me={user} />}
     <Switch>
       {/* "Talk to Kynex" voice trial: open to every signed-in tester while the app is in internal testing. */}
       <Route path="/talk">{<TalkPage me={user} />}</Route>
@@ -173,6 +177,8 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/settings">{<SettingsPage me={user} />}</Route>}
       {patient && <Route path="/account/profile">{<ProfilePage editing={user} />}</Route>}
       {patient && <Route path="/account/security">{<SecurityPage me={user} />}</Route>}
+      {patient && <Route path="/notifications">{<NotificationsPage me={user} />}</Route>}
+      {patient && <Route path="/account/notifications">{<NotificationSettingsPage me={user} />}</Route>}
       {patient && <Route path="/permissions">{<PermissionsStatus me={user} />}</Route>}
       {patient && <Route path="/questionnaire">{<QuestionnairePage me={user} />}</Route>}
       {patient && <Route path="/questionnaire/detailed">{<DetailedPage me={user} />}</Route>}
@@ -193,6 +199,7 @@ function PatientRoutes({ me }: { me: Me }) {
         <Home me={user} />
       </Route>
     </Switch>
+    </>
   );
 }
 

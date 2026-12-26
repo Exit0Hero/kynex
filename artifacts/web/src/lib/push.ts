@@ -1,6 +1,6 @@
 /**
- * Notifications on this phone or browser. No screen uses this yet: the pop-up, list and settings are drawn and
- * wait for approval (docs/NOTIFICATIONS.md).
+ * Notifications on this phone or browser: the browser's side only. The screens use it through lib/notify.ts
+ * (docs/NOTIFICATIONS.md).
  */
 
 export type PushHere =

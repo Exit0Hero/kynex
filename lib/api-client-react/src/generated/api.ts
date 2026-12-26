@@ -2150,7 +2150,50 @@ export interface TestNotificationResult {
   outcome: TestNotificationResultOutcome;
 }
 
+/**
+ * Whether Home may ask now. first - Kynex's own question. finish - they said yes, but this device cannot be reached yet.
+ */
+export type NotificationSettingsAsk = typeof NotificationSettingsAsk[keyof typeof NotificationSettingsAsk];
+
+
+export const NotificationSettingsAsk = {
+  none: 'none',
+  first: 'first',
+  finish: 'finish',
+} as const;
+
+export type OfferCardSeller = typeof OfferCardSeller[keyof typeof OfferCardSeller];
+
+
+export const OfferCardSeller = {
+  centre: 'centre',
+  shop: 'shop',
+} as const;
+
+export type OfferCardAction = typeof OfferCardAction[keyof typeof OfferCardAction];
+
+
+export const OfferCardAction = {
+  choose_time: 'choose_time',
+  see_product: 'see_product',
+} as const;
+
+export interface OfferCard {
+  id: string;
+  seller: OfferCardSeller;
+  title: string;
+  titleHi: string;
+  line: string;
+  lineHi: string;
+  more: string;
+  moreHi: string;
+  action: OfferCardAction;
+  link: string;
+}
+
 export interface NotificationSettings {
+  /** The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page. */
+  on: boolean;
   /**
      * Null while this server cannot reach phones; then do not ask the patient to allow notifications.
      * @nullable
@@ -2169,7 +2212,36 @@ export interface NotificationSettings {
   quietEnd: number;
   /** This sign-in has a saved device. */
   deviceSaved: boolean;
+  /** The patient said yes to Kynex's own question. */
+  saidYes: boolean;
+  /** Whether Home may ask now. first - Kynex's own question. finish - they said yes, but this device cannot be reached yet. */
+  ask: NotificationSettingsAsk;
+  /** Offers have never been answered: Care may show the invitation. */
+  inviteOffers: boolean;
+  offer: OfferCard | null;
 }
+
+/**
+ * The answer to Kynex's own question.
+ */
+export type UpdateNotificationSettingsRequestAsk = typeof UpdateNotificationSettingsRequestAsk[keyof typeof UpdateNotificationSettingsRequestAsk];
+
+
+export const UpdateNotificationSettingsRequestAsk = {
+  yes: 'yes',
+  not_now: 'not_now',
+} as const;
+
+/**
+ * The language the app is set to, so messages on the phone match it.
+ */
+export type UpdateNotificationSettingsRequestLanguage = typeof UpdateNotificationSettingsRequestLanguage[keyof typeof UpdateNotificationSettingsRequestLanguage];
+
+
+export const UpdateNotificationSettingsRequestLanguage = {
+  en: 'en',
+  hi: 'hi',
+} as const;
 
 export interface UpdateNotificationSettingsRequest {
   care?: boolean;
@@ -2190,6 +2262,12 @@ export interface UpdateNotificationSettingsRequest {
      * @maximum 1439
      */
   quietEnd?: number;
+  /** The answer to Kynex's own question. */
+  ask?: UpdateNotificationSettingsRequestAsk;
+  /** @maxLength 60 */
+  hideOffer?: string;
+  /** The language the app is set to, so messages on the phone match it. */
+  language?: UpdateNotificationSettingsRequestLanguage;
 }
 
 export interface SaveNotificationDeviceRequest {

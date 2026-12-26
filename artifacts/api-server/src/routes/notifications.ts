@@ -8,24 +8,26 @@ import {
   UpdateNotificationSettingsBody,
 } from "@kynex/api-zod";
 import { getDb, schema } from "@kynex/db";
-import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { ageOn } from "../auth/age.ts";
 import { openTesting } from "../auth/open-testing.ts";
 import { requireRole, type SignedInUser } from "../auth/sessions.ts";
 import { clock } from "../care/time.ts";
 import { config } from "../config.ts";
-import { choicesFor, enqueue, sendDue, unreadCount } from "../notify/queue.ts";
-import { runKeyMatches, runNotifications } from "../notify/runner.ts";
+import { offerFor } from "../notify/offers.ts";
+import { choicesFor, enqueue, knownAge, recentSafety, sendDue, unreadCount } from "../notify/queue.ts";
+import { notificationsOn, runKeyMatches, runNotifications } from "../notify/runner.ts";
 import { isKind, langOf, templateOf } from "../notify/templates.ts";
 import { allowedEndpoint, pushReady, validDeviceKeys } from "../notify/web-push.ts";
 
-const { notificationChoices, notificationSettings, notifications, pushDevices, users } = schema;
+const { notificationChoices, notificationSettings, notifications, pushDevices, sessions, users } = schema;
 
 /** The wording of the two switches. Change it when their words change, so each record says what the patient saw. */
-export const NOTIFICATION_WORDING = "2026-12-26-draft";
+export const NOTIFICATION_WORDING = "2026-12-26";
 const LIST_LENGTH = 50;
+/** "Not now" is asked about once more after this, then never again. */
+const ASK_AGAIN_MS = 7 * 86_400_000;
 
 export const notificationsRouter = Router();
 
@@ -51,15 +53,41 @@ async function listFor(userId: string) {
 
 /** Offers are for adults only (a promotion aimed at a child is not allowed); an unknown age counts as a child. */
 async function isAdult(userId: string): Promise<boolean> {
-  const { db } = await getDb();
-  const [person] = await db.select({ dateOfBirth: users.dateOfBirth }).from(users).where(eq(users.id, userId));
-  return !!person?.dateOfBirth && (ageOn(person.dateOfBirth, clock.now()) ?? 0) >= 18;
+  return ((await knownAge(userId, clock.now())) ?? 0) >= 18;
 }
 
 async function settingsFor(user: SignedInUser) {
   const { db } = await getDb();
+  const now = clock.now();
   const [device] = await db.select({ id: pushDevices.id }).from(pushDevices).where(eq(pushDevices.loginSessionId, user.sessionId)).limit(1);
-  return { publicKey: pushReady()?.publicKey ?? null, ...(await choicesFor(user.id)), offersAllowed: await isAdult(user.id), deviceSaved: !!device };
+  const [saved] = await db.select().from(notificationSettings).where(eq(notificationSettings.userId, user.id));
+  const choices = await choicesFor(user.id);
+  const publicKey = pushReady()?.publicKey ?? null;
+  const offersAllowed = await isAdult(user.id);
+  // Nothing about offers next to a safety message, and nothing for a child.
+  const offersNow = notificationsOn() && offersAllowed && !(await recentSafety(user.id, now));
+  const [answered] = offersNow
+    ? await db.select({ id: notificationChoices.id }).from(notificationChoices).where(and(eq(notificationChoices.userId, user.id), eq(notificationChoices.purpose, "offers"))).limit(1)
+    : [];
+
+  // Home may ask once the first session is finished; after "Not now", once more a week later, then never.
+  let ask: "none" | "first" | "finish" = "none";
+  if (publicKey && choices.care && !device) {
+    const [done] = await db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.patientId, user.id), eq(sessions.status, "completed"))).limit(1);
+    if (saved?.saidYes) ask = "finish";
+    else if (done && (!saved?.notNowCount || (saved.notNowCount === 1 && saved.askedAt !== null && now.getTime() - saved.askedAt.getTime() >= ASK_AGAIN_MS))) ask = "first";
+  }
+  return {
+    on: notificationsOn(),
+    publicKey,
+    ...choices,
+    offersAllowed,
+    deviceSaved: !!device,
+    saidYes: !!saved?.saidYes,
+    ask,
+    inviteOffers: offersNow && !choices.offers && !answered,
+    offer: offersNow && choices.offers ? offerFor(saved?.hiddenOffers ?? []) : null,
+  };
 }
 
 notificationsRouter.get("/me/notifications", requireRole("patient"), async (req, res) => {
@@ -92,13 +120,25 @@ notificationsRouter.put("/me/notification-settings", requireRole("patient"), asy
   const me = req.user!;
   if (body.data.offers && !(await isAdult(me.id))) return void res.status(403).json({ error: "Offers are only for people aged 18 or over." });
   const before = await choicesFor(me.id);
-  const change = Object.fromEntries(Object.entries(body.data).filter(([, v]) => v !== undefined)) as Partial<typeof before>;
+  const { ask, hideOffer, language, ...rest } = body.data;
+  const change = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Partial<typeof before>;
+  if (ask === "yes") change.care = true;
   const { db } = await getDb();
   await db.transaction(async (tx) => {
+    if (language) await tx.update(users).set({ language }).where(eq(users.id, me.id));
+    if (!ask && !hideOffer && !Object.keys(change).length) return;
     await tx
       .insert(notificationSettings)
       .values({ userId: me.id, clinicId: me.clinicId, ...before, ...change, updatedAt: clock.now() })
       .onConflictDoUpdate({ target: notificationSettings.userId, set: { ...change, updatedAt: clock.now() } });
+    if (ask === "yes") await tx.update(notificationSettings).set({ saidYes: true, askedAt: clock.now() }).where(eq(notificationSettings.userId, me.id));
+    if (ask === "not_now") await tx.update(notificationSettings).set({ notNowCount: sql`${notificationSettings.notNowCount} + 1`, askedAt: clock.now() }).where(eq(notificationSettings.userId, me.id));
+    if (hideOffer) {
+      await tx
+        .update(notificationSettings)
+        .set({ hiddenOffers: sql`array_append(array_remove(${notificationSettings.hiddenOffers}, ${hideOffer}::text), ${hideOffer}::text)` })
+        .where(eq(notificationSettings.userId, me.id));
+    }
     for (const purpose of ["care", "offers"] as const) {
       const granted = change[purpose];
       if (granted === undefined) continue;

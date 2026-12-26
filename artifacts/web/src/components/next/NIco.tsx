@@ -148,6 +148,21 @@ const PATHS = {
     </>
   ),
   bell: <path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0" />,
+  pin: (
+    <>
+      <path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11z" />
+      <circle cx="12" cy="10" r="2.300" />
+    </>
+  ),
+  bag: <path d="M5.500 8.500h13l1 12h-15zM9 8.500V7a3 3 0 0 1 6 0v1.500" />,
+  /** The iPhone's own Share and Add to Home Screen signs. */
+  share: <path d="M12 15V3.500M8 7l4-3.500L16 7M7 11H5.500v9.500h13V11H17" />,
+  addbox: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="M12 8.500v7M8.500 12h7" />
+    </>
+  ),
   wave: <path d="M5 10v4M9 7v10M13 9.500v5M17 6v12M21 10.500v3" />,
   pen: <path d="M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3" />,
   pause: <path d="M9 6v12M15 6v12" />,

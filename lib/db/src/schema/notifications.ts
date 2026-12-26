@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { clinics } from "./clinics.ts";
 import { loginSessions } from "./login-sessions.ts";
@@ -51,6 +52,12 @@ export const notificationSettings = pgTable("notification_settings", {
   reminderMinute: integer("reminder_minute"),
   quietStart: integer("quiet_start").notNull().default(1260),
   quietEnd: integer("quiet_end").notNull().default(480),
+  /** Kynex's own question ("Shall I remind you each day?"): did they say yes, how often they said "Not now", and when last. */
+  saidYes: boolean("said_yes").notNull().default(false),
+  notNowCount: integer("not_now_count").notNull().default(0),
+  askedAt: timestamp("asked_at", { withTimezone: true }),
+  /** Offers the patient pressed "Hide" on. */
+  hiddenOffers: text("hidden_offers").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

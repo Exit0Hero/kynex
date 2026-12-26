@@ -1,8 +1,13 @@
 # Notifications
 
-State on 26 Dec 2026: the server side and the browser's background file are built and tested. **No screen uses them
-yet**: the pop-up, list, offers and settings are drawn and wait for the project head's approval. Nothing is sent to
-any phone until the settings below are filled in.
+State on 26 Dec 2026: the server side and the approved screens are built and tested on a computer with a stand-in push
+service. **No real phone has received one yet.** Everything is off until `KYNEX_PUSH` is `on`:
+
+| `KYNEX_PUSH` | Keys | What the patient sees |
+|---|---|---|
+| not `on` | any | No bell, no question, no offers, no settings row. Nothing is planned or sent |
+| `on` | missing | The bell, list, settings and offers. No question, and phones stay silent |
+| `on` | filled in | All of it, and phones ring |
 
 ## Settings (Replit Secrets; names only, never write the values here)
 
@@ -15,11 +20,17 @@ any phone until the settings below are filled in.
 
 ## It needs waking up
 
-The server looks once a minute for something to send, but only while it is awake. Replit "autoscale" (what `.replit`
-uses now) sleeps when nobody has the app open, so an 8 am reminder would go out only when somebody opens Kynex. Either:
+The server looks once a minute for something to send, but only while it is awake. Replit Autoscale (what `.replit` uses
+now) gives the app processing power only while it answers a request, so an 8 am reminder would go out only when somebody
+opens Kynex. Two ways, prices read on Replit's own pages on 26 Dec 2026:
 
-- a scheduled job calls `POST /api/notifications/run` every 5 minutes with the header `x-kynex-run-key`; or
-- the app moves to an always-on "reserved VM".
+- **A small Scheduled project of its own (recommended).** A project can be published in one way only, so it is separate
+  from the app. Every 5 minutes it calls `POST https://<app>/api/notifications/run` with the header `x-kynex-run-key`.
+  $2.00 a month plus running time ($0.60 per million compute units), about $3 a month by our own estimate.
+- **Move the app to an always-on Reserved VM.** From $15 a month (0.5 vCPU, 2 GB), $35 for 1 vCPU and 4 GB. Changing the
+  type takes the app offline until it is published again and drops the saved address, custom domains and secrets.
+
+Pages: docs.replit.com/billing/deployment-pricing and docs.replit.com/features/publishing/deployment-types.
 
 ## How it works
 
@@ -52,11 +63,25 @@ uses now) sleeps when nobody has the app open, so an 8 am reminder would go out 
 
 There is no screen yet for staff to write an offer (staff screens wait, D-106).
 
-## When the screens are approved
+## The screens
 
-Pop-up, list, settings and offers card; then call `turnOnPush()` from the tap, save the device with
-`POST /me/notification-devices`, save it again at each start of the app, `turnOffPush()` on sign-out, and connect
-`onNotificationOpened()`. Do not show the pop-up while `publicKey` is null. Clear the count on the app's icon when the list is opened.
+- **The question** (`components/notify/AskReminders.tsx`) comes on Home after the first finished session, never in the
+  sign-up and never on top of another pop-up. "Not now": once more after 7 days, then never. Only a yes brings the
+  phone's own question. The server decides (`ask`: `none`, `first`, `finish`); `finish` means the patient said yes but
+  this device is not saved yet, such as an iPhone now opened from its Home Screen icon.
+- **iPhone and iPad** allow this only from the Home Screen icon, so in a browser tab the yes shows the three steps.
+- **Bell and list**: `Bell.tsx`, `/notifications`. Opening the list marks all as read and clears the count on the icon.
+- **Settings**: `/account/notifications`. Test accounts have "Send me a test" there.
+- **Offers**: at the foot of Care only (`Offers.tsx`). The offers themselves are in `notify/offers.ts`; there is one,
+  "Visit a centre near you". Showing it on Care sends nothing: **no offer is sent to a phone by itself.**
+- `Keeper.tsx` saves the device again at each start and opens the right page when a notification is tapped.
+- Age for offers: date of birth, or else the age given in the sign-up. Not known means no offers.
+
+## Centre visits
+
+A row in `appointments` with status `booked` or `confirmed` gets two reminders without any more work: 6 pm the evening
+before, and 2 hours before. When the centres' booking calendar lands: check that it saves there, and set
+`BOOK_A_VISIT` in `notify/offers.ts` to its page (until then it opens `/visits`).
 
 ## Store apps
 

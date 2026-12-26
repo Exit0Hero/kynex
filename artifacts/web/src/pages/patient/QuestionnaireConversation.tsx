@@ -27,7 +27,6 @@ import { fetchProfile, NO_PROFILE, PROFILE_KEY } from "../../lib/signup/api.ts";
 import { finished, nextIn, partsFor, type MomentId, type Part } from "../../lib/signup/moments.ts";
 import { setTestsState } from "../../lib/signup/tests.ts";
 import { clearVideos } from "../../lib/videos.ts";
-import { askBrowser, savePermission } from "../../lib/permissions.ts";
 
 /** Answers that stop the questionnaire (call 112, or an urgent call from the physio) are checked once before saving. */
 const STOPPING = /^Yes: (stop|show call 112)/;
@@ -35,7 +34,7 @@ const STOPPING = /^Yes: (stop|show call 112)/;
 type Info = "way" | "stats" | "tried";
 /** The conversation, step by step: its six parts, with the short pages in between. */
 type Step = { kind: "part"; id: MomentId } | { kind: "info"; info: Info };
-type Stage = "talk" | "summary" | "profile" | "use" | "reminders" | "preparing" | "picture";
+type Stage = "talk" | "summary" | "profile" | "use" | "preparing" | "picture";
 
 /**
  * THE EARLIER CONVERSATION (version 2 drawings). It was replaced by the project head's 12 questions
@@ -47,7 +46,7 @@ type Stage = "talk" | "summary" | "profile" | "use" | "reminders" | "preparing" 
  * the safety check, your health, about you, your goal. In each, Kynex asks one open question; whatever the patient
  * says or types in one go is understood and put where it belongs, in that part and the others, and is never asked
  * again. Every blank can also be filled by touch on the same screen. Then "Here's what I understood", the daily
- * reminder, "Preparing your Kynex" and "Here is your first picture".
+ * "Preparing your Kynex" and "Here is your first picture".
  *
  * The questions themselves are still the published ones (Admin > Questions). The round Kynex button is on the
  * conversation screens, bottom right, as in the approved drawings.
@@ -189,20 +188,6 @@ export function QuestionnaireConversation({ me }: { me: Me }) {
   if (stage === "preparing") return <Preparing en={en} done={!!state.done} onReady={() => setStage("picture")} />;
   if (stage === "picture") return <FirstPicture lang={lang} name={firstName} state={state} profile={profile} onTests={() => leave("/movement-tests")} onLater={() => leave("/")} />;
 
-  if (stage === "reminders") {
-    return (
-      <Reminders
-        en={en}
-        name={firstName}
-        onBack={() => show("summary")}
-        onChoose={async (on) => {
-          savePermission("notifications", on ? await askBrowser("notifications") : "off");
-          void prepare();
-        }}
-      />
-    );
-  }
-
   if (stage === "use") return <HowUsed lang={lang} state={state} profile={profile} onBack={() => show("profile")} />;
 
   if (stage === "profile") {
@@ -245,7 +230,7 @@ export function QuestionnaireConversation({ me }: { me: Me }) {
             if (s?.kind === "part") {
               openPart(s.id, "summary");
               setMessage(en ? "One more thing to ask before we go on." : "आगे बढ़ने से पहले एक बात और पूछनी है।");
-            } else show("reminders");
+            } else void prepare();
           }}
           onChange={() => (setProfileFrom("summary"), show("profile"))}
         />
@@ -396,42 +381,6 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
         {list(en ? ["Your physio looks at every session", "Kynex is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex यहाँ है", "छोटे कदम, हर दिन"], "check")}
       </div>
     </div>
-  );
-}
-
-/** What the daily reminder will look like, before asking to allow it. */
-function Reminders({ en, name, onBack, onChoose }: { en: boolean; name: string; onBack: () => void; onChoose: (on: boolean) => void }) {
-  return (
-    <Flow>
-      <div className="flex min-h-[46px] items-center">
-        <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
-      </div>
-      <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="nx-lock">
-          <p className="text-[13px] opacity-80">{new Date().toLocaleDateString(en ? "en-IN" : "hi-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
-          <p className="text-[54px] font-light leading-tight">8:00</p>
-          <div className="mt-4 flex items-start gap-2.5 rounded-[18px] bg-white/20 p-2.5 text-left text-[12.5px] leading-snug">
-            <VoiceMark className="size-[34px] shrink-0" />
-            <span>
-              <b>Kynex</b>
-              <br />
-              {en ? `Good morning, ${name}. Your session is ready.` : `नमस्ते, ${name}। आपका सेशन तैयार है।`}
-            </span>
-          </div>
-        </div>
-        <h1 className="nx-q mt-5">{en ? "A gentle reminder each day?" : "हर दिन एक हल्की याद?"}</h1>
-        <p className="nx-sub mt-1.5 max-w-[300px]">{en ? "One reminder for your session, and a note when your physio writes. Nothing else." : "सेशन की एक याद, और जब फ़िज़ियो लिखें तब सूचना। और कुछ नहीं।"}</p>
-      </div>
-      <FlowFoot>
-        <button type="button" className="nx-pb" onClick={() => onChoose(true)}>
-          <NIco name="bell" />
-          {en ? "Turn on reminders" : "याद दिलाना चालू करें"}
-        </button>
-        <button type="button" className="nx-txtb" onClick={() => onChoose(false)}>
-          {en ? "Not now" : "अभी नहीं"}
-        </button>
-      </FlowFoot>
-    </Flow>
   );
 }
 

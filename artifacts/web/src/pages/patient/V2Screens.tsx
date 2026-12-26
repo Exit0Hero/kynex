@@ -32,6 +32,8 @@ import { ok } from "../../lib/api.ts";
 import { getVideoExercise } from "@kynex/motion";
 import { dateTimeText } from "../../lib/format.ts";
 import { goalLabel } from "../../lib/goals.ts";
+import { Offers } from "../../components/notify/Offers.tsx";
+import { useNotifySettings } from "../../lib/notify.ts";
 import { CallSheet } from "../../components/next/CallSheet.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { CareScans, useScans } from "../../components/Scans.tsx";
@@ -433,6 +435,7 @@ export function CarePage({ me }: { me: Me }) {
               <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "Severe pain or a new symptom. In an emergency, call 112." : "तेज़ दर्द या नया लक्षण। इमरजेंसी में 112 पर कॉल करें।"}
             </span>
           </div>
+          <Offers me={me} />
           <CareShop lang={lang} />
         </div>
       </div>
@@ -571,6 +574,7 @@ export function AccountPage({ me }: { me: Me }) {
   const [large, setLarge] = useState(largeText);
   const [greet, setGreetState] = useState(greetOn);
   const [wake, setWakeState] = useState(wakeOn);
+  const notify = useNotifySettings()?.on;
   const [sounds, setSounds] = useState(() => soundSettings().on);
   const toggle = (title: string, note: string, on: boolean, change: (v: boolean) => void) => (
     <button type="button" role="switch" aria-checked={on} className="nx-row" onClick={() => change(!on)}>
@@ -639,6 +643,7 @@ export function AccountPage({ me }: { me: Me }) {
           <section className="card nx-list">
             <NRow icon="lock" href="/account/security" title={en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट"} note={hasPin() ? (biometricOn() ? (en ? "PIN on · fingerprint on" : "पिन चालू · फ़िंगरप्रिंट चालू") : en ? "PIN on" : "पिन चालू") : en ? "Set a PIN" : "पिन बनाएँ"} />
             <NRow icon="cam" href="/permissions" title={en ? "App permissions" : "ऐप परमिशन"} note={en ? "Camera, microphone, notifications" : "कैमरा, माइक, सूचनाएँ"} />
+            {notify && <NRow icon="bell" href="/account/notifications" title={en ? "Notifications" : "नोटिफ़िकेशन"} note={en ? "Reminders, offers and quiet hours" : "रिमाइंडर, ऑफ़र और साइलेंट टाइम"} />}
             <NRow icon="shield" href="/privacy" title={en ? "Privacy and consent" : "गोपनीयता और सहमति"} />
             <NRow icon="list" href="/questionnaire" title={en ? "My answers" : "मेरे जवाब"} note={en ? "What I told Kynex for my physio" : "फ़िज़ियो के लिए मैंने क्या बताया"} />
           </section>

@@ -17,6 +17,7 @@ const {
   payments,
   prescriptions,
   productSuggestions,
+  pushDevices,
   questionnaireAnswers,
   safetyFlags,
   scanReports,
@@ -46,7 +47,7 @@ export async function resetPatientJourney(patientId: string): Promise<void> {
   for (const table of [productSuggestions, prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
     await db.delete(table).where(eq(table.patientId, patientId));
   }
-  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, scanReports, consents, basketItems, notifications, notificationSettings, notificationChoices]) {
+  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, scanReports, consents, basketItems, notifications, notificationSettings, notificationChoices, pushDevices]) {
     await db.delete(table).where(eq(table.userId, patientId));
   }
   // Only what the test pay step made. A real order or payment is a record that must stay.

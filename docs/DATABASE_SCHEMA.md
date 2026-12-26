@@ -224,7 +224,7 @@ The files sit in the database for the test build; a separate private file store 
 ### Notifications (26 Dec 2026)
 
 `push_devices`: one phone or browser allowed to receive notifications, tied to that device's sign-in (signing out deletes it).
-`notification_settings`: a patient's choices; no row means care on, offers off, quiet 9 pm to 8 am, no reminder time.
+`notification_settings`: a patient's choices; no row means care on, offers off, quiet 9 pm to 8 am, no reminder time. Also what Home needs to ask at the right time: `said_yes`, `not_now_count`, `asked_at`; and `hidden_offers`.
 `notification_choices`: every on/off of care or offers with its date and wording; rows are only added.
 `notifications`: the send queue and the list inside the app. The words are not stored, only what fills them in. See `docs/NOTIFICATIONS.md`.
 
@@ -249,6 +249,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0015 | 26 Dec 2026 | M9a | `0015_m9a_centres.sql` | users: home_pin, journey (centre or app), centre_id. appointments: centre_id, test, clinician_id may be empty for a centre visit, no two visits at one centre and time. Safe to re-run |
 | 0016 | 26 Dec 2026 | Shop and subscription | `0016_m9a_shop.sql` | Creates `shop_products`, `product_suggestions`, `basket_items`, `orders`, `order_items`, `subscription_plans`, `subscriptions`, `payments` (see `docs/SHOP.md`). Safe to re-run |
 | 0014 | 26 Dec 2026 | Notifications | `0014_m9a_notifications.sql` | Creates `push_devices`, `notification_settings`, `notification_choices`, `notifications`. Safe to re-run |
+| 0015 | 26 Dec 2026 | Notifications | `0015_m9b_notifications.sql` | Creates `push_devices`, `notification_settings`, `notification_choices`, `notifications`. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

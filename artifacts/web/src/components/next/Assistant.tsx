@@ -45,6 +45,8 @@ interface AssistantApi {
   card: Card | null;
   showSay: boolean;
   reading: boolean;
+  /** The microphone pop-up is up, so no other question should be. */
+  micPopup: boolean;
   /** Turns the microphone on (must be called from a tap), optionally with a first request. */
   start(first?: string, how?: "tap" | "voice"): Promise<void>;
   /** Starts the conversation itself (the Home greeting), where the phone allows it. False: the patient has to tap. */
@@ -74,6 +76,7 @@ const NONE: AssistantApi = {
   card: null,
   showSay: false,
   reading: false,
+  micPopup: false,
   start: async () => {},
   greet: async () => false,
   hush: () => {},
@@ -115,6 +118,7 @@ const PAGES: Record<string, string> = {
   reports: "/reports",
   settings: "/settings",
   permissions: "/permissions",
+  notifications: "/notifications",
   privacy: "/privacy",
   questions: "/questionnaire",
 };
@@ -786,6 +790,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       card,
       showSay,
       reading,
+      micPopup: askMic,
       start,
       greet,
       hush: () => audio.current?.hush(),
@@ -818,7 +823,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         line.current?.say("[screen] The patient pressed Stop reading. Say nothing more about the page.");
       },
     }),
-    [available, state, heard, said, error, log, card, showSay, reading, start, greet, stop, runCard],
+    [available, state, heard, said, error, log, card, showSay, reading, askMic, start, greet, stop, runCard],
   );
 
   // On the local development build only: type a request in place of speaking, to test without a microphone.

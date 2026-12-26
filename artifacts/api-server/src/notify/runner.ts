@@ -5,6 +5,9 @@ import { pushReady } from "./web-push.ts";
 
 let running: Promise<RunResult> | undefined;
 
+/** The master switch. While it is off nothing is planned or sent, and the app shows no notification screens at all. */
+export const notificationsOn = () => process.env.KYNEX_PUSH === "on";
+
 /** Finds what is due and sends it. Calls that overlap share one run. */
 export function runNotifications(): Promise<RunResult> {
   running ??= (async () => {
@@ -19,7 +22,7 @@ export function runNotifications(): Promise<RunResult> {
  * app, so a scheduled job must also call POST /api/notifications/run (see docs/NOTIFICATIONS.md).
  */
 export function startNotifications(): void {
-  if (process.env.KYNEX_PUSH !== "on") return;
+  if (!notificationsOn()) return;
   if (!pushReady()) console.warn("Notifications: KYNEX_PUSH is on but the keys are missing or not valid, so no phone will be contacted.");
   setInterval(() => void runNotifications().catch((err) => console.error("Notifications:", err instanceof Error ? err.message : err)), 60_000).unref();
 }

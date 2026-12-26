@@ -2751,8 +2751,9 @@ components:
     NotificationSettings:
       type: object
       additionalProperties: false
-      required: [publicKey, care, offers, offersAllowed, reminderMinute, quietStart, quietEnd, deviceSaved]
+      required: [on, publicKey, care, offers, offersAllowed, reminderMinute, quietStart, quietEnd, deviceSaved, saidYes, ask, inviteOffers, offer]
       properties:
+        on: {type: boolean, description: "The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page."}
         publicKey: {type: [string, "null"], description: "Null while this server cannot reach phones; then do not ask the patient to allow notifications."}
         care: {type: boolean}
         offers: {type: boolean}
@@ -2761,6 +2762,25 @@ components:
         quietStart: {type: integer}
         quietEnd: {type: integer}
         deviceSaved: {type: boolean, description: This sign-in has a saved device.}
+        saidYes: {type: boolean, description: The patient said yes to Kynex's own question.}
+        ask: {type: string, enum: [none, first, finish], description: "Whether Home may ask now. first - Kynex's own question. finish - they said yes, but this device cannot be reached yet."}
+        inviteOffers: {type: boolean, description: "Offers have never been answered: Care may show the invitation."}
+        offer: {anyOf: [{$ref: "#/components/schemas/OfferCard"}, {type: "null"}]}
+    OfferCard:
+      type: object
+      additionalProperties: false
+      required: [id, seller, title, titleHi, line, lineHi, more, moreHi, action, link]
+      properties:
+        id: {type: string}
+        seller: {type: string, enum: [centre, shop]}
+        title: {type: string}
+        titleHi: {type: string}
+        line: {type: string}
+        lineHi: {type: string}
+        more: {type: string}
+        moreHi: {type: string}
+        action: {type: string, enum: [choose_time, see_product]}
+        link: {type: string}
     UpdateNotificationSettingsRequest:
       type: object
       additionalProperties: false
@@ -2770,6 +2790,9 @@ components:
         reminderMinute: {type: [integer, "null"], minimum: 0, maximum: 1439}
         quietStart: {type: integer, minimum: 0, maximum: 1439}
         quietEnd: {type: integer, minimum: 0, maximum: 1439}
+        ask: {type: string, enum: ["yes", not_now], description: The answer to Kynex's own question.}
+        hideOffer: {type: string, maxLength: 60}
+        language: {type: string, enum: [en, hi], description: "The language the app is set to, so messages on the phone match it."}
     SaveNotificationDeviceRequest:
       type: object
       additionalProperties: false

@@ -3393,6 +3393,7 @@ export const SendTestNotificationResponse = zod.object({
  * @summary The patient's choices (care reminders, offers, reminder time, quiet hours) and whether this server can reach phones.
  */
 export const GetNotificationSettingsResponse = zod.object({
+  "on": zod.boolean().describe('The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page.'),
   "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
   "care": zod.boolean(),
   "offers": zod.boolean(),
@@ -3400,7 +3401,22 @@ export const GetNotificationSettingsResponse = zod.object({
   "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
   "quietStart": zod.int(),
   "quietEnd": zod.int(),
-  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.')
+  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.'),
+  "saidYes": zod.boolean().describe('The patient said yes to Kynex\'s own question.'),
+  "ask": zod.enum(['none', 'first', 'finish']).describe('Whether Home may ask now. first - Kynex\'s own question. finish - they said yes, but this device cannot be reached yet.'),
+  "inviteOffers": zod.boolean().describe('Offers have never been answered: Care may show the invitation.'),
+  "offer": zod.union([zod.object({
+  "id": zod.string(),
+  "seller": zod.enum(['centre', 'shop']),
+  "title": zod.string(),
+  "titleHi": zod.string(),
+  "line": zod.string(),
+  "lineHi": zod.string(),
+  "more": zod.string(),
+  "moreHi": zod.string(),
+  "action": zod.enum(['choose_time', 'see_product']),
+  "link": zod.string()
+}),zod.null()])
 })
 
 
@@ -3416,6 +3432,8 @@ export const updateNotificationSettingsBodyQuietStartMax = 1439;
 export const updateNotificationSettingsBodyQuietEndMin = 0;
 export const updateNotificationSettingsBodyQuietEndMax = 1439;
 
+export const updateNotificationSettingsBodyHideOfferMax = 60;
+
 
 
 export const UpdateNotificationSettingsBody = zod.object({
@@ -3423,10 +3441,14 @@ export const UpdateNotificationSettingsBody = zod.object({
   "offers": zod.boolean().optional(),
   "reminderMinute": zod.int().min(updateNotificationSettingsBodyReminderMinuteMin).max(updateNotificationSettingsBodyReminderMinuteMax).nullish(),
   "quietStart": zod.int().min(updateNotificationSettingsBodyQuietStartMin).max(updateNotificationSettingsBodyQuietStartMax).optional(),
-  "quietEnd": zod.int().min(updateNotificationSettingsBodyQuietEndMin).max(updateNotificationSettingsBodyQuietEndMax).optional()
+  "quietEnd": zod.int().min(updateNotificationSettingsBodyQuietEndMin).max(updateNotificationSettingsBodyQuietEndMax).optional(),
+  "ask": zod.enum(['yes', 'not_now']).optional().describe('The answer to Kynex\'s own question.'),
+  "hideOffer": zod.string().max(updateNotificationSettingsBodyHideOfferMax).optional(),
+  "language": zod.enum(['en', 'hi']).optional().describe('The language the app is set to, so messages on the phone match it.')
 })
 
 export const UpdateNotificationSettingsResponse = zod.object({
+  "on": zod.boolean().describe('The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page.'),
   "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
   "care": zod.boolean(),
   "offers": zod.boolean(),
@@ -3434,7 +3456,22 @@ export const UpdateNotificationSettingsResponse = zod.object({
   "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
   "quietStart": zod.int(),
   "quietEnd": zod.int(),
-  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.')
+  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.'),
+  "saidYes": zod.boolean().describe('The patient said yes to Kynex\'s own question.'),
+  "ask": zod.enum(['none', 'first', 'finish']).describe('Whether Home may ask now. first - Kynex\'s own question. finish - they said yes, but this device cannot be reached yet.'),
+  "inviteOffers": zod.boolean().describe('Offers have never been answered: Care may show the invitation.'),
+  "offer": zod.union([zod.object({
+  "id": zod.string(),
+  "seller": zod.enum(['centre', 'shop']),
+  "title": zod.string(),
+  "titleHi": zod.string(),
+  "line": zod.string(),
+  "lineHi": zod.string(),
+  "more": zod.string(),
+  "moreHi": zod.string(),
+  "action": zod.enum(['choose_time', 'see_product']),
+  "link": zod.string()
+}),zod.null()])
 })
 
 
