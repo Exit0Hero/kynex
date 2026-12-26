@@ -540,7 +540,7 @@ export const SaveProfileBody = zod.object({
   "displayName": zod.string().min(1).max(saveProfileBodyDisplayNameMax),
   "dateOfBirth": zod.iso.date().optional(),
   "gender": zod.enum(['female', 'male', 'other', 'prefer_not_to_say']).optional(),
-  "city": zod.string().min(1).max(saveProfileBodyCityMax),
+  "city": zod.string().min(1).max(saveProfileBodyCityMax).optional(),
   "language": zod.enum(['en', 'hi'])
 })
 

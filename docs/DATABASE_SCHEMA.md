@@ -200,6 +200,8 @@ Leave (with a doctor) or clinic holiday (no doctor), from/to dates and a reason.
 |---|---|---|
 | id | uuid | primary key |
 | clinic_id, clinician_id, patient_id, visit_type_id | uuid | |
+| centre_id | text | a visit booked at a QI Spine centre (id from centres/list.ts); clinician_id is then empty. Two active visits can never share a centre and a time: a unique index refuses the second |
+| test | boolean | booked while the centre's times were made up; delete these rows before launch |
 | starts_at, ends_at | timestamptz | |
 | status | text | booked, confirmed, arrived, completed, no-show, cancelled |
 | series_id | uuid | shared by a repeating series |
@@ -237,6 +239,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0011 | 17 Dec 2026 | Kin (family pages) | `0011_m6a_family.sql` | Creates `family_links` and `family_cheers`. The user role `family` needs no migration (text column). Safe to re-run |
 | 0012 | 23 Dec 2026 | Sign-up conversation | `0012_m7a_signup_said.sql` | Creates `signup_said`. Safe to re-run |
 | 0013 | 24 Dec 2026 | Scan reports | `0013_m8a_scan_reports.sql` | Creates `scan_reports` and `scan_report_files`. Safe to re-run |
+| 0015 | 26 Dec 2026 | M9a | `0015_m9a_centres.sql` | users: home_pin, journey (centre or app), centre_id. appointments: centre_id, test, clinician_id may be empty for a centre visit, no two visits at one centre and time. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

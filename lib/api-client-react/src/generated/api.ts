@@ -352,7 +352,7 @@ export interface ProfileRequest {
      * @minLength 1
      * @maxLength 80
      */
-  city: string;
+  city?: string;
   language: Language;
 }
 
