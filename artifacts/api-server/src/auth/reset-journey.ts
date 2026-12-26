@@ -1,5 +1,5 @@
 import { getDb, schema } from "@kynex/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { resetFamily } from "../family/links.ts";
 import { openTesting } from "./open-testing.ts";
 import { TEST_ACCOUNTS } from "./test-accounts.ts";
@@ -7,14 +7,19 @@ import { TEST_ACCOUNTS } from "./test-accounts.ts";
 const {
   activity,
   appointments,
+  basketItems,
   consents,
+  orders,
   patientNotes,
+  payments,
   prescriptions,
+  productSuggestions,
   questionnaireAnswers,
   safetyFlags,
   scanReports,
   sessions,
   signupSaid,
+  subscriptions,
   symptomReports,
   users,
   waitlist,
@@ -30,16 +35,20 @@ export function isTestAccount(mobile: string | null | undefined): boolean {
 /**
  * Clears a patient's journey so it can be tried again from the first step: consents, profile step,
  * questionnaire answers and safety stops, scan reports, plan, sessions and results, symptom reports, notes, visits,
- * waiting list, activity, family access and cheers, and their own details (name, birthday, gender, city). Only the mobile number and the
- * assigned doctor stay.
+ * waiting list, activity, family access and cheers, basket, product suggestions, test orders and test subscription,
+ * and their own details (name, birthday, gender, city). Only the mobile number and the assigned doctor stay.
  */
 export async function resetPatientJourney(patientId: string): Promise<void> {
   const { db } = await getDb();
-  for (const table of [prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
+  for (const table of [productSuggestions, prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
     await db.delete(table).where(eq(table.patientId, patientId));
   }
-  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, scanReports, consents]) {
+  for (const table of [questionnaireAnswers, safetyFlags, signupSaid, scanReports, consents, basketItems]) {
     await db.delete(table).where(eq(table.userId, patientId));
+  }
+  // Only what the test pay step made. A real order or payment is a record that must stay.
+  for (const table of [payments, orders, subscriptions]) {
+    await db.delete(table).where(and(eq(table.userId, patientId), eq(table.test, true)));
   }
   await db
     .update(users)

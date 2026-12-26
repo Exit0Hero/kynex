@@ -113,6 +113,13 @@
       "when": 1798280129135,
       "tag": "0015_m9a_centres",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798280319677,
+      "tag": "0016_m9a_shop",
+      "breakpoints": true
     }
   ]
 }

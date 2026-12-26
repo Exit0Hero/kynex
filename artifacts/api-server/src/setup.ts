@@ -4,6 +4,7 @@ import { config } from "./config.ts";
 import { ensureDemoFamily } from "./family/links.ts";
 import { syncExerciseLibrary } from "./library/sync.ts";
 import { ensureQuestions } from "./questions/publish.ts";
+import { ensureShop } from "./shop/catalogue.ts";
 
 /**
  * Brings the database up to date (new tables from lib/db/migrations), copies the camera
@@ -35,6 +36,7 @@ export async function prepareDatabase() {
   });
   await step("test accounts", () => ensureTestAccounts(process.env.DEMO_PASSWORD));
   await step("demo family", () => ensureDemoFamily());
+  await step("shop samples", ensureShop);
   await step("questionnaire questions", async () => {
     console.log(await ensureQuestions());
   });

@@ -19,6 +19,7 @@ import { useLang } from "../../lib/lang.ts";
 import { questionText } from "../../lib/questions-hi.ts";
 import { moveOnFrom, safetyButton } from "../../lib/signup-flow.ts";
 import { DETAILED_PATH } from "../../lib/detailed/api.ts";
+import { fetchPlan, PLAN_KEY } from "../../lib/shop/api.ts";
 import { signupVoice, tellVoice, type SignupHeard } from "../../lib/signup/voice.ts";
 import { setTestsState } from "../../lib/signup/tests.ts";
 import { fetch12, finish12, KEY12, said12, save12, saveAbout, type Gender, type Hurt, type Id12, type Q12, type State12 } from "../../lib/signup12/api.ts";
@@ -27,6 +28,7 @@ import { useSeenLast } from "../../lib/use-seen-last.ts";
 import { useTapPause } from "../../lib/use-tap-pause.ts";
 import { Sheet } from "../PatientHome.tsx";
 import { BodyPage, InfoPage, QuestionnaireClassic } from "./QuestionnaireClassic.tsx";
+import { PLAN_FIRST } from "./PlanPages.tsx";
 import { ConfirmStop, StopScreen } from "./QuestionnaireConversation.tsx";
 
 type Way = "talk" | "tap";
@@ -91,6 +93,8 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   /** A question opened from "Here's what I understood" to change one thing goes straight back there. */
   const [review, setReview] = useState(false);
   const [picture, setPicture] = useState(false);
+  /** No centre near them: what Kynex at home gives them comes next, once, before the detailed assessment. */
+  const [offerPlan, setOfferPlan] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   /** The last thing the patient said, and Kynex's one line back. */
@@ -317,15 +321,21 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
       <Page12
         top={null}
         foot={
-          <>
-            <button type="button" className="nx-pb" onClick={() => leave(DETAILED_PATH)}>
-              {en ? "Start the detailed assessment" : "विस्तृत assessment शुरू करें"}
+          offerPlan ? (
+            <button type="button" className="nx-pb" onClick={() => leave(PLAN_FIRST)}>
+              {en ? "Continue" : "आगे बढ़ें"}
             </button>
-            <button type="button" className="nx-sb mt-2.5" onClick={() => leave("/")}>
-              {en ? "Later" : "बाद में"}
-            </button>
-            <p className="mt-2 text-center text-[13px] text-ink-soft">{en ? "4 short parts. Stop at any time, your answers are kept." : "4 छोटे हिस्से। जब चाहें रुकिए, आपके जवाब सेव रहेंगे।"}</p>
-          </>
+          ) : (
+            <>
+              <button type="button" className="nx-pb" onClick={() => leave(DETAILED_PATH)}>
+                {en ? "Start the detailed assessment" : "विस्तृत assessment शुरू करें"}
+              </button>
+              <button type="button" className="nx-sb mt-2.5" onClick={() => leave("/")}>
+                {en ? "Later" : "बाद में"}
+              </button>
+              <p className="mt-2 text-center text-[13px] text-ink-soft">{en ? "4 short parts. Stop at any time, your answers are kept." : "4 छोटे हिस्से। जब चाहें रुकिए, आपके जवाब सेव रहेंगे।"}</p>
+            </>
+          )
         }
       >
         <div className="mt-[14px] flex items-center gap-4">
@@ -362,6 +372,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
       setBusy(true);
       try {
         put(await finish12());
+        setOfferPlan(await qc.fetchQuery({ queryKey: PLAN_KEY, queryFn: fetchPlan, staleTime: 0 }).then((p) => p.offer, () => false));
         top();
         setPicture(true);
       } catch (e) {

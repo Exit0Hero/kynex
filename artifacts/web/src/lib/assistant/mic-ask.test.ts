@@ -127,9 +127,9 @@ describe("who is asked for the microphone, and when (24 Dec 2026)", () => {
 
   test("where it may come up: never over a safety question, an exercise, a video or another pop-up", () => {
     // Ordinary pages.
-    for (const path of ["/", "/account", "/progress", "/care", "/kin", "/settings"]) assert.equal(mayAskHere(path, null), true, path);
+    for (const path of ["/", "/account", "/account/plan", "/progress", "/care", "/care/shop", "/kin", "/settings"]) assert.equal(mayAskHere(path, null), true, path);
     // Never on an exercise, the voice trial, the permissions page or a "try it" page.
-    for (const path of ["/session", "/session/abc", "/talk", "/permissions", "/learn/wall-push-up/try"]) assert.equal(mayAskHere(path, null), false, path);
+    for (const path of ["/session", "/session/abc", "/talk", "/permissions", "/plan", "/plan/check", "/care/shop/checkout", "/learn/wall-push-up/try"]) assert.equal(mayAskHere(path, null), false, path);
     // The sign-up questions: only for someone answering by talking, on an ordinary question. Never over a safety
     // question, the stop page or the first screen.
     assert.equal(mayAskHere("/questionnaire", { safety: false }), true);

@@ -100,7 +100,7 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 ## Words
 
 - Plain, short and kind. Say "physio", "therapy", "session".
-- No mention of payment anywhere.
+- No mention of payment anywhere, with one exception (project head, 26 Dec 2026): the shop pages (`/care/shop`) and the plan pages (`/plan`, `/account/plan`). Everywhere else the rule stands: Care, Account, Home, reports and the exercises name the shop or the plan, never a price. While payments are tests, the yellow dashed test note stands beside every pay button; that style is used for nothing else.
 - Pain is "No pain / Moderate / Extreme".
 - Emergencies: "call 112".
 

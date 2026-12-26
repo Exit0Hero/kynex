@@ -42,6 +42,8 @@ import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, LearnPage,
 import { KinMemberPage, KinPage } from "./pages/patient/KinPages.tsx";
 import { KinViewPage } from "./pages/patient/KinView.tsx";
 import { FamilyHome } from "./pages/family/FamilyHome.tsx";
+import { BasketPage, CheckoutPage, OrderPage, OrdersPage, PlacedPage, ProductPage, ShopPage } from "./pages/patient/ShopPages.tsx";
+import { MyPlanPage, PlanCheck, PlanChoose, PlanOffer, PlanStarted } from "./pages/patient/PlanPages.tsx";
 
 /**
  * Decides which screen to show: the status page at /status, otherwise the sign-in
@@ -174,6 +176,18 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/permissions">{<PermissionsStatus me={user} />}</Route>}
       {patient && <Route path="/questionnaire">{<QuestionnairePage me={user} />}</Route>}
       {patient && <Route path="/questionnaire/detailed">{<DetailedPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop">{<ShopPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop/p/:slug">{(p) => <ProductPage me={user} slug={p.slug} />}</Route>}
+      {patient && <Route path="/care/shop/basket">{<BasketPage />}</Route>}
+      {patient && <Route path="/care/shop/checkout">{<CheckoutPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop/placed/:id">{(p) => <PlacedPage id={p.id} />}</Route>}
+      {patient && <Route path="/care/shop/orders">{<OrdersPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop/orders/:id">{(p) => <OrderPage me={user} id={p.id} />}</Route>}
+      {patient && <Route path="/plan">{<PlanOffer />}</Route>}
+      {patient && <Route path="/plan/choose">{<PlanChoose />}</Route>}
+      {patient && <Route path="/plan/check">{<PlanCheck />}</Route>}
+      {patient && <Route path="/plan/started">{<PlanStarted me={user} />}</Route>}
+      {patient && <Route path="/account/plan">{<MyPlanPage me={user} />}</Route>}
       {patient && <Route path="/movement-tests">{<MovementTestsPage me={user} />}</Route>}
       <Route>
         <Home me={user} />

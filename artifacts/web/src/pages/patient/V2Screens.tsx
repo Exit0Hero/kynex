@@ -35,6 +35,7 @@ import { goalLabel } from "../../lib/goals.ts";
 import { CallSheet } from "../../components/next/CallSheet.tsx";
 import { useLang } from "../../lib/lang.ts";
 import { CareScans, useScans } from "../../components/Scans.tsx";
+import { AccountShopRows, CareShop } from "../../components/shop/Rows.tsx";
 import { clearVideos } from "../../lib/videos.ts";
 import { biometricOn, hasPin } from "../../lib/pin.ts";
 import { bodyArt, doneSessions, goalStages, painSeries, STAGE_HI, streakDays } from "../../lib/progress.ts";
@@ -432,6 +433,7 @@ export function CarePage({ me }: { me: Me }) {
               <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "Severe pain or a new symptom. In an emergency, call 112." : "तेज़ दर्द या नया लक्षण। इमरजेंसी में 112 पर कॉल करें।"}
             </span>
           </div>
+          <CareShop lang={lang} />
         </div>
       </div>
       {reports && scans && <CareScans lang={lang} scans={scans} onClose={() => setReports(false)} />}
@@ -643,6 +645,7 @@ export function AccountPage({ me }: { me: Me }) {
           <p className="nx-lbl">{en ? "More" : "और"}</p>
           <section className="card nx-list">
             <NRow icon="heart" href="/account/band" title={en ? "Your band" : "आपका बैंड"} note={en ? "Sleep, steps and heart rate" : "नींद, कदम और धड़कन"} />
+            <AccountShopRows lang={lang} />
           </section>
         </div>
       </div>

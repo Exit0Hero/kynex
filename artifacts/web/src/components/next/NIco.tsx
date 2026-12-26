@@ -155,6 +155,8 @@ const PATHS = {
   dot: <circle cx="12" cy="12" r="3" />,
   minus: <path d="M5 12h14" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  bag: <path d="M5.5 8.5h13l1 11.500h-15zM9 10.500V7a3 3 0 0 1 6 0v3.500" />,
+  box: <path d="M12 3.500l8 4v9l-8 4-8-4v-9zM4 7.500l8 4 8-4M12 11.500v9" />,
 } as const;
 
 export type NIcoName = keyof typeof PATHS;

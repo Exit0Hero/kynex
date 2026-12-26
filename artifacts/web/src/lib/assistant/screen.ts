@@ -13,6 +13,8 @@ import { answerOf } from "./yes-no.ts";
 
 /** Pressing these needs the patient's "yes" first. */
 const NEEDS_YES = /(yes, send|send to|send$|sign out|cancel|delete|remove|start again|book|confirm|withdraw|turn off)/i;
+/** An address and a payment are done by hand: Kynex closes its microphone on these pages (components/next/Assistant.tsx). */
+export const touchOnlyPage = (path: string) => path === "/care/shop/checkout" || path === "/plan/check";
 /** Never pressed by voice. */
 const TOUCH_ONLY = /(agree|consent|allow qi spine|may be used|set a pin|change pin|fingerprint|call 112)/i;
 const PRIVATE_FIELD = /^(password|tel)$/;
@@ -216,7 +218,7 @@ export function tap(label: string, exactOnly = false, ticksByHand = ""): TapResu
   // that give, allow or stop access (approved voice screens, 11 Dec 2026; the head's D-117, 17 Dec 2026).
   const kin = kinChangeOf(found.el, found.label);
   if (kin) return { needs_yes: true, label: found.label, run: press, kin };
-  if (NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
+  if (found.el.hasAttribute("data-needs-yes") || NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
   press();
   return { done: true, pressed: found.label };
 }

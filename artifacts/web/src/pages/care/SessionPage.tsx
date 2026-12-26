@@ -1,6 +1,8 @@
 import { getGetSessionQueryKey, reviewSession, useGetSession, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
+import { SuggestedCards } from "../../components/shop/SuggestedCard.tsx";
+import { SuggestProduct } from "../../components/shop/SuggestProduct.tsx";
 import { SessionReportView } from "../../components/SessionReport.tsx";
 import { Card, Shell } from "../../components/Shell.tsx";
 import { Button, ErrorText, inputCls, Loading } from "../../components/ui.tsx";
@@ -26,15 +28,20 @@ export function SessionPage({ me, sessionId }: { me: Me; sessionId: string }) {
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
       ) : (
         <>
-          {staff && <ReviewBox sessionId={sessionId} reviewed={!!report.review} note={report.review?.note ?? ""} status={report.status} />}
-          <SessionReportView report={report} lang={staff ? "en" : lang} viewer={staff ? "doctor" : "patient"} showCapture={me.testAccount} />
+          {staff && <ReviewBox sessionId={sessionId} reviewed={!!report.review} note={report.review?.note ?? ""} status={report.status} patientId={report.patient.id} />}
+          <div className="sh-rep">
+            <div>
+              <SessionReportView report={report} lang={staff ? "en" : lang} viewer={staff ? "doctor" : "patient"} showCapture={me.testAccount} />
+            </div>
+            {!staff && <SuggestedCards sessionId={sessionId} lang={lang} />}
+          </div>
         </>
       )}
     </Shell>
   );
 }
 
-function ReviewBox({ sessionId, reviewed, note: initial, status }: { sessionId: string; reviewed: boolean; note: string; status: string }) {
+function ReviewBox({ sessionId, reviewed, note: initial, status, patientId }: { sessionId: string; reviewed: boolean; note: string; status: string; patientId: string }) {
   const act = useAction();
   const [note, setNote] = useState(initial);
   if (status === "in-progress") return null;
@@ -50,9 +57,12 @@ function ReviewBox({ sessionId, reviewed, note: initial, status }: { sessionId: 
           placeholder="Optional note for the patient (they see it on their report)"
         />
         <ErrorText>{act.error}</ErrorText>
-        <Button className="self-start" disabled={act.busy} onClick={() => act.run(() => must(reviewSession(sessionId, { note })))}>
-          {reviewed ? "Update the review" : "Mark as reviewed"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button disabled={act.busy} onClick={() => act.run(() => must(reviewSession(sessionId, { note })))}>
+            {reviewed ? "Update the review" : "Mark as reviewed"}
+          </Button>
+          <SuggestProduct patientId={patientId} sessionId={sessionId} />
+        </div>
       </div>
     </Card>
   );

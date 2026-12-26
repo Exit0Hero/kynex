@@ -18,6 +18,8 @@ import { overviewRouter } from "./routes/overview.ts";
 import { placesRouter } from "./routes/places.ts";
 import { scansRouter } from "./routes/scans.ts";
 import { sessionsRouter } from "./routes/sessions.ts";
+import { shopRouter } from "./routes/shop.ts";
+import { subscriptionRouter } from "./routes/subscription.ts";
 import { voiceRouter } from "./routes/voice.ts";
 import { applySecurity, sameSiteOnly } from "./security.ts";
 
@@ -51,6 +53,8 @@ export function createApp(): Express {
   api.use(placesRouter);
   api.use(centresRouter);
   api.use(voiceRouter);
+  api.use(shopRouter);
+  api.use(subscriptionRouter);
   api.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
   });

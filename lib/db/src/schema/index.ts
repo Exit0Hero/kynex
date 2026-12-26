@@ -19,3 +19,4 @@ export * from "./bookings.ts";
 export * from "./invite-codes.ts";
 export * from "./family.ts";
 export * from "./scans.ts";
+export * from "./shop.ts";

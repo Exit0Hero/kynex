@@ -13,7 +13,7 @@ import { forgetMicAnswers, mayAskHere, micPutOffToday, micSaidYes, micStep, putM
 import { WAKE_EVENT, wakeOn } from "../../lib/prefs.ts";
 import { PermissionFlow } from "../permissions/PermissionFlow.tsx";
 import { savePermission, stateOf } from "../../lib/permissions.ts";
-import { askedLine, exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, popUp, scrollPage, setSlider, tap, type ExerciseAction } from "../../lib/assistant/screen.ts";
+import { askedLine, exerciseAction, fill, inExercise, kinNumberSheetOpen, kinQuestion, look, popUp, scrollPage, setSlider, tap, touchOnlyPage, type ExerciseAction } from "../../lib/assistant/screen.ts";
 import { must } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { allowSound, soundAllowed, TalkAudio } from "../../lib/talk/audio.ts";
@@ -106,6 +106,7 @@ const PAGES: Record<string, string> = {
   session: "/session",
   progress: "/progress",
   care: "/care",
+  shop: "/care/shop",
   chat: "/care/chat",
   visits: "/visits",
   family: "/kin",
@@ -587,6 +588,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   const startRef = useRef(start);
   startRef.current = start;
   const wakeAllowed = available && wakeEnabled && path !== "/talk";
+  /** An address or a payment is on the screen: the quiet microphone is shut there too. */
+  const byHand = touchOnlyPage(path);
   const assistantBusy = state === "connecting" || state === "listening" || state === "waiting" || state === "speaking";
   useEffect(() => {
     if (!wakeAllowed) return;
@@ -617,6 +620,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   useEffect(() => {
     const w = wake.current;
     if (!wakeAllowed || !w) return;
+    if (byHand) return w.mic.stop();
     let alive = true;
     let restartedAt = 0;
     const refused = () => {
@@ -682,7 +686,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
       syncWake.current = () => {};
       w.mic.stop();
     };
-  }, [wakeAllowed, assistantBusy, me.id]);
+  }, [wakeAllowed, assistantBusy, byHand, me.id]);
 
   // The approved microphone pop-up, by itself, whenever the phone has not been asked (lib/assistant/mic-ask.ts), and
   // the approved "I cannot hear you" message when the phone has the microphone blocked. Nothing is saved until a
@@ -766,7 +770,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     };
   }, [stop]);
   useEffect(() => {
-    if (path === "/talk") stop();
+    if (path === "/talk" || touchOnlyPage(path)) stop();
     setShowSay(false);
   }, [path, stop]);
   useEffect(() => () => stop(), [stop]);

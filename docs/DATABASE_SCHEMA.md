@@ -240,6 +240,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0012 | 23 Dec 2026 | Sign-up conversation | `0012_m7a_signup_said.sql` | Creates `signup_said`. Safe to re-run |
 | 0013 | 24 Dec 2026 | Scan reports | `0013_m8a_scan_reports.sql` | Creates `scan_reports` and `scan_report_files`. Safe to re-run |
 | 0015 | 26 Dec 2026 | M9a | `0015_m9a_centres.sql` | users: home_pin, journey (centre or app), centre_id. appointments: centre_id, test, clinician_id may be empty for a centre visit, no two visits at one centre and time. Safe to re-run |
+| 0016 | 26 Dec 2026 | Shop and subscription | `0016_m9a_shop.sql` | Creates `shop_products`, `product_suggestions`, `basket_items`, `orders`, `order_items`, `subscription_plans`, `subscriptions`, `payments` (see `docs/SHOP.md`). Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).
