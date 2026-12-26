@@ -38,7 +38,7 @@ export function EdgeGlow({ state }: { state: "none" | "ready" | "attention" }) {
 
 /* ---------------- rep counter (FIX-07) ---------------- */
 /** One prominent counter at the top: "6 / 10". Pops once per increment (not with reduced motion). */
-export function RepCounter({ count, target, sub, lang }: { count: number; target: number; sub?: string | null; lang: Lang }) {
+export function RepCounter({ count, target, sub, seen, lang }: { count: number; target: number; sub?: string | null; seen?: string | null; lang: Lang }) {
   const el = useRef<HTMLParagraphElement | null>(null);
   const prev = useRef(count);
   useEffect(() => {
@@ -53,6 +53,8 @@ export function RepCounter({ count, target, sub, lang }: { count: number; target
       </p>
       <span className="sr-only">{lang === "en" ? `${count} of ${target}` : `${target} में से ${count}`}</span>
       {sub && <p className="mt-1 text-xs font-semibold text-white/80 drop-shadow">{sub}</p>}
+      {/* 26 Dec 2026 (approved mockup): movements seen in this set that did not count, and why. Not part of the count. */}
+      {seen && <p className="mt-1.5 inline-block whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold" data-testid="rep-seen">{seen}</p>}
     </div>
   );
 }

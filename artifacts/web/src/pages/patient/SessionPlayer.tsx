@@ -39,6 +39,7 @@ import { carryHasWork, type CameraCarry } from "../../lib/manual-carry.ts";
 import { saveVideo } from "../../lib/videos.ts";
 import { speak, stopSpeaking } from "../../lib/voice.ts";
 import { diagDownload, diagOn } from "../../lib/camera-diag.ts";
+import { furthestLine } from "../../lib/seen-line.ts";
 import { JUST_FINISHED_KEY, sessionMinutes } from "../PatientHome.tsx";
 
 type Lang = "en" | "hi";
@@ -462,6 +463,11 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
                 {summaryLines(step.out.summary.data, step.out.summary.kind, lang).map((l, k) => (
                   <li key={l} className={k === 0 ? "font-semibold" : "text-sm"}>{l}</li>
                 ))}
+                {/* 26 Dec 2026 (approved mockup): how far the furthest short movement went, as a share of the target. */}
+                {step.out.summary.kind === "reps" && (() => {
+                  const l = furthestLine(step.out.result.reps, lang);
+                  return l ? <li key="furthest" className="text-sm" data-testid="furthest-line">{l}</li> : null;
+                })()}
               </ul>
               {step.out.summary.data.supportPossible.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">

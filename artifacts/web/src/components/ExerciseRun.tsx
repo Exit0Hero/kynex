@@ -53,6 +53,7 @@ import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
 import { FaceShadow, faceShadowWanted } from "../lib/face-shadow.ts";
 import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
 import { unconfirmedOf, type UnconfirmedRep } from "../lib/unconfirmed.ts";
+import { NO_SEEN, seenLine, seenMarkOf, type SeenMark } from "../lib/seen-line.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
 const SWAP_GROUPS = ["arms", "legs"] as const;
@@ -225,6 +226,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const tracker = useRef<InstanceType<MotionEngine["ExerciseTracker"]> | null>(null);
   const coach = useRef<VoiceCoach | RoutedCoach>(makeCoach());
   const setStart = useRef<CountMark>(NO_MARK);
+  // 26 Dec 2026 (approved mockup): partial and unconfirmed attempts at the set's start, for the "seen" line.
+  const seenStart = useRef<SeenMark>(NO_SEEN);
   const windows = useRef<{ set: number; side: Side | null; start: number; end: number; early?: boolean }[]>([]);
   // Each set keeps its own start signal time (`goT`): only what ended after it belongs to that set.
   const results = useRef<{ r: SessionResult; side: Side | null; goT: number }[]>([]);
@@ -418,6 +421,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       fullTolerance.current = (tracker.current as unknown as { repRule?: { full: number } | null }).repRule?.full ?? null;
       coach.current = makeCoach();
       setStart.current = NO_MARK;
+      seenStart.current = NO_SEEN;
       acceptedCount.current = 0;
       switchPending.current = null;
       switchAsked.current = null;
@@ -939,6 +943,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           if (gate === "go") {
             // Counting starts from here: anything done before the signal is not part of the set.
             setStart.current = markOf(s);
+            seenStart.current = seenMarkOf(s as unknown as Parameters<typeof seenMarkOf>[0]);
             acceptedCount.current = 0;
             coach.current.clear();
             if (soundSettings().on) playSound("in");
@@ -1166,6 +1171,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const s = snap;
   const count = s && startStage === "counting" ? Math.max(0, setCountOf(def, s, setStart.current, perSet)) : 0;
   const target = setTargetOf(def, perSet);
+  const seenText = def.kind === "reps" ? seenLine(s as unknown as Parameters<typeof seenLine>[0], seenStart.current, startStage === "counting", lang) : null;
   const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
   const side = rounds[round];
   const placed = s?.placed ?? false;
@@ -1229,7 +1235,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           </div>
           <div className="absolute left-1/2 top-0 -translate-x-1/2">
             {def.kind === "reps" ? (
-              <RepCounter count={count} target={target} sub={sideCount} lang={lang} />
+              <RepCounter count={count} target={target} sub={sideCount} seen={seenText} lang={lang} />
             ) : (
               // Hold timer: as big as the rep count, in its own colour, counting down with a ring that empties.
               <div className="relative size-24" role="timer" aria-label={lang === "en" ? `${holdLeft} seconds left` : `${holdLeft} सेकंड बाकी`}>
