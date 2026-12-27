@@ -271,6 +271,13 @@ export interface TrackerOptions {
    * it. Default off (the definition's value).
    */
   restFloorBelowCm?: number;
+  /**
+   * Calf-raise reference (27 Dec 2026, attempt 2, bench/results/2026-12-27-calf-reference/CRITERIA-attempt2.md): for
+   * the range and hold decision only, a movement's unsmoothed readings are measured from the standing level of the
+   * rest just before it (median of rest frames in the last 1000 ms: at least 5 frames, range <= 1.0, correction
+   * <= 1.5 either way). Counting (start / end of a movement) is unchanged. Metrics with restFloor only. Default off.
+   */
+  repLocalReference?: boolean;
   squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
@@ -599,6 +606,8 @@ class SideMachine {
   /** Peak refinement: this frame's metric on the unsmoothed landmarks (null when unavailable), and this rep's series. */
   rawValue: number | null = null;
   rawS: { t: number; v: number }[] = [];
+  /** repLocalReference: unsmoothed readings of rest frames (last 1500 ms of rest). */
+  restRawS: { t: number; v: number }[] = [];
   restBuf: { t: number; v: number }[] = [];
   restValue: number | null = null;
   /** Phase 4 AV: frames since the previous movement cycle ended (rest phase), for the cycle start. */
@@ -1114,6 +1123,10 @@ export class ExerciseTracker {
       if (this.opts.peakRefinement && f.unsmoothed) {
         const rv = this.def.metric.compute({ ...f, image: f.unsmoothed.image, world: f.unsmoothed.world }, side, { baseline: this.baseline.get(m.side) ?? null });
         m.rawValue = rv !== null && Number.isFinite(rv) ? rv : null;
+        if (this.opts.repLocalReference && this.def.metric.restFloor && m.phase === "rest" && m.rawValue !== null) {
+          m.restRawS.push({ t: f.t, v: m.rawValue });
+          while (m.restRawS.length && f.t - m.restRawS[0]!.t > 1500) m.restRawS.shift();
+        }
       }
 
       if (this.holdRule && m.holdStart !== null && f.t - m.lastInZone >= TRACKING_GAP_MS)
@@ -1799,7 +1812,14 @@ export class ExerciseTracker {
    */
   private refinePeak(m: SideMachine): { peak: number; progress: number; heldMs: number } | null {
     if (!this.opts.peakRefinement || m.rawS.length < 5) return null;
-    const S = m.rawS;
+    let S = m.rawS;
+    if (this.opts.repLocalReference && this.def.metric.restFloor && this.repRule) {
+      const pre = m.restRawS.filter((x) => x.t >= m.startT - 1000 && x.t < m.startT).map((x) => x.v);
+      if (pre.length >= 5 && Math.max(...pre) - Math.min(...pre) <= 1.0) {
+        const off = medianOf(pre) - this.repRule.rest;
+        if (Math.abs(off) <= 1.5) S = S.map((x) => ({ t: x.t, v: x.v - off }));
+      }
+    }
     const dts = S.slice(1).map((x, i) => x.t - S[i]!.t).sort((a, b) => a - b);
     const dt = dts[Math.floor(dts.length / 2)] ?? 33;
     const sm = localQuadratic(S, Math.max(REFINE_HALF_WIDTH_MS, 2.5 * dt));

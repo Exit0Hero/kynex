@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { unpackDiagFrame } from "../../../lib/motion-experimental/src/replay.ts";
-import { img, torso2, torso3, nearSide } from "../../../lib/motion-experimental/src/geometry.ts";
+import { img, torso2, torso3, nearSide, wld } from "../../../lib/motion-experimental/src/geometry.ts";
 import { LM } from "../../../lib/motion-experimental/src/landmarks.ts";
 import type { PoseFrame } from "../../../lib/motion-experimental/src/types.ts";
 
@@ -49,7 +49,12 @@ const rows = reps.map((rp) => {
   const fo = med(st.map((x) => Math.hypot(img(x.f, H).x - img(x.f, T).x, img(x.f, H).y - img(x.f, T).y))) || foot;
   const sc = med(st.map((x) => torso3(x.f) / torso2(x.f))) || t3 / t2;
   const rise = base - img(pk.f, A).y;
-  return { cm: rp.cm, std: rise * sc * 100, shin: (rise / sh) * 100, foot: (rise / fo) * 100 };
+  // Geometric calibration candidates (offline only): the picture rise scaled by the shin instead of the torso.
+  //   shin3: the model's 3D knee-to-ankle length on the same standing frames.
+  //   fixed: one shin length for this person (median of shin3 over every recording, given as SHIN_CM).
+  const s3 = med(st.map((x) => { const k = wld(x.f, K), a = wld(x.f, A); return Math.hypot(k.x - a.x, k.y - a.y, k.z - a.z); }));
+  const fixed = Number(process.env.SHIN_CM ?? NaN);
+  return { cm: rp.cm, std: rise * sc * 100, shin: (rise / sh) * 100, foot: (rise / fo) * 100, s3cm: (rise / sh) * s3 * 100, fix: (rise / sh) * fixed, s3: s3 * 100 };
 });
-const fmt = (k: "cm" | "std" | "shin" | "foot") => { const v = rows.map((r) => r[k] ?? NaN).filter(Number.isFinite); return `${med(v).toFixed(1)} (${Math.min(...v).toFixed(1)}-${Math.max(...v).toFixed(1)})`; };
-console.log(`counted raises ${rows.length}: engine cm ${fmt("cm")} | rise at standing scale cm ${fmt("std")} | rise as % of shin ${fmt("shin")} | rise as % of foot length ${fmt("foot")}`);
+const fmt = (k: "cm" | "std" | "shin" | "foot" | "s3cm" | "fix" | "s3") => { const v = rows.map((r) => r[k] ?? NaN).filter(Number.isFinite); return `${med(v).toFixed(1)} (${Math.min(...v).toFixed(1)}-${Math.max(...v).toFixed(1)})`; };
+console.log(`counted raises ${rows.length}: engine cm ${fmt("cm")} | rise at standing scale cm ${fmt("std")} | rise as % of shin ${fmt("shin")} | rise as % of foot length ${fmt("foot")} | model 3D shin cm ${fmt("s3")} | cm scaled by 3D shin ${fmt("s3cm")} | cm scaled by one fixed shin ${fmt("fix")}`);
