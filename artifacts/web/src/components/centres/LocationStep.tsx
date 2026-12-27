@@ -405,7 +405,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
         <div className="nx-g nx-heardc">
           <small>{L.youSaid[lang]}</small>“{page.said}”
         </div>
-        <div className="nx-g nx-list mt-3.5">
+        <div className="nx-g nx-list mt-3">
           <div className="nx-row">
             <span className="nx-s12-chip">
               <NIco name="pin" />
@@ -512,7 +512,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
               </button>
             ))}
           </div>
-          <p className="nx-sub mt-3 text-[15px]">{L.tapOne[lang]}</p>
+          <p className="nx-sub mt-3 text-body">{L.tapOne[lang]}</p>
           {here && <div className="nx-g nx-list nx-crows mt-3">{here.centres.map(row)}</div>}
           <Message>{message ?? (all.isError ? (all.error as Error).message : undefined)}</Message>
           {sheets}
@@ -569,12 +569,12 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
           </div>
           {rest.length > 0 && (
             <div>
-              {lead ? <p className="nx-clbl">{alsoAround(list, lang)}</p> : <p className="nx-sub mb-2 mt-4 text-[15px]">{L.tapOne[lang]}</p>}
+              {lead ? <p className="nx-clbl">{alsoAround(list, lang)}</p> : <p className="nx-sub mb-2 mt-4 text-body">{L.tapOne[lang]}</p>}
               <div className={`nx-g nx-list ${lead ? "" : "nx-crows"}`}>{rest.map(row)}</div>
             </div>
           )}
         </div>
-        {list.centres.some((c) => c.near.by === "km") && <p className="nx-sub mt-3 text-[12.5px]">{en ? "Distances use place data from GeoNames, CC BY 4.0." : "दूरी GeoNames के data से है, CC BY 4.0."}</p>}
+        {list.centres.some((c) => c.near.by === "km") && <p className="nx-sub mt-3 text-note">{en ? "Distances use place data from GeoNames, CC BY 4.0." : "दूरी GeoNames के data से है, CC BY 4.0."}</p>}
         {sheets}
       </Page12>
     </div>

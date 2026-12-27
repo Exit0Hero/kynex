@@ -58,7 +58,7 @@ export function ConsentPage() {
         <div>
           <div className="card divide-y divide-[#EFEBE2] px-4 py-1">
             {TICKS.map((t) => (
-              <label key={t.key} className="flex cursor-pointer items-start gap-3 py-3 text-[15px] leading-snug">
+              <label key={t.key} className="flex cursor-pointer items-start gap-3 py-3 text-body leading-snug">
                 <input
                   type="checkbox"
                   checked={ticked[t.key]}
@@ -75,7 +75,7 @@ export function ConsentPage() {
               </label>
             ))}
           </div>
-          <p className="mt-3 flex items-start gap-2 px-1 text-[12.5px] leading-snug text-ink-soft">
+          <p className="mt-3 flex items-start gap-2 px-1 text-note leading-snug text-ink-soft">
             <Icon d={INFO} size={16} className="shrink-0 text-brand-700" />
             Kynex gives guidance, not a diagnosis. In an emergency, call 112.
           </p>

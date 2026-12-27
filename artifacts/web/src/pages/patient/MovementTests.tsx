@@ -147,17 +147,17 @@ export function MovementTestsPage({ me }: { me: Me }) {
     return (
       <CvPage>
         <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col">
-          <div className="flex flex-col items-center pt-[34px] text-center">
+          <div className="flex flex-col items-center pt-8 text-center">
             <span className="grid size-[76px] place-items-center rounded-full bg-[rgba(244,128,32,.13)] text-[#f48020]">
               <NIco name="pause" size={38} />
             </span>
-            <h1 className="nx-q mt-[18px]">
+            <h1 className="nx-q mt-4">
               {en ? "We have stopped." : "हमने रोक दिया है।"}
               <br />
               {en ? "Thank you for telling me." : "बताने के लिए शुक्रिया।"}
             </h1>
-            <p className="nx-sub mt-1.5 max-w-[320px]">{en ? "No more tests today. Sit or lie down in a position that is comfortable." : "आज और test नहीं। जिस position में आराम मिले, वैसे बैठ या लेट जाइए।"}</p>
-            <div className="nx-g nx-list mt-[22px] w-full text-left">
+            <p className="nx-sub mt-2 max-w-[320px]">{en ? "No more tests today. Sit or lie down in a position that is comfortable." : "आज और test नहीं। जिस position में आराम मिले, वैसे बैठ या लेट जाइए।"}</p>
+            <div className="nx-g nx-list mt-5 w-full text-left">
               <div className="nx-row">
                 <span className="chip">
                   <NIco name={told === false ? "alert" : "check"} />
@@ -193,11 +193,11 @@ export function MovementTestsPage({ me }: { me: Me }) {
               </div>
             )}
           </div>
-          <div className="mt-auto flex w-full flex-col pt-[18px] lg:max-w-[420px] lg:self-center">
+          <div className="mt-auto flex w-full flex-col pt-4 lg:max-w-[420px] lg:self-center">
             <button type="button" className="nx-pb" onClick={() => navigate("/")}>
               {en ? "Back to Home" : "होम पर वापस"}
             </button>
-            <div className="nx-urgent mt-3.5">
+            <div className="nx-urgent mt-3">
               <NIco name="alert" />
               <span>
                 <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "If the pain is severe or new, call 112." : "दर्द बहुत तेज़ या नया हो तो 112 पर कॉल करें।"}
@@ -222,9 +222,9 @@ export function MovementTestsPage({ me }: { me: Me }) {
               <NIco name="check" />
             </b>
           </span>
-          <h1 className="nx-q mt-[18px]">{en ? `That is the test done. Thank you, ${me.displayName.split(/\s+/)[0]}.` : `Test हो गया। शुक्रिया, ${me.displayName.split(/\s+/)[0]}।`}</h1>
-          <p className="nx-sub mt-1.5 max-w-[320px]">{en ? "Your physio will see how it went, with your answers." : "आपके फ़िज़ियो आपके जवाबों के साथ यह भी देखेंगे।"}</p>
-          <div className="mt-auto flex w-full flex-col pt-[18px] lg:max-w-[420px]">
+          <h1 className="nx-q mt-4">{en ? `That is the test done. Thank you, ${me.displayName.split(/\s+/)[0]}.` : `Test हो गया। शुक्रिया, ${me.displayName.split(/\s+/)[0]}।`}</h1>
+          <p className="nx-sub mt-2 max-w-[320px]">{en ? "Your physio will see how it went, with your answers." : "आपके फ़िज़ियो आपके जवाबों के साथ यह भी देखेंगे।"}</p>
+          <div className="mt-auto flex w-full flex-col pt-4 lg:max-w-[420px]">
             <button type="button" className="nx-pb" onClick={() => navigate("/")}>
               {en ? "Go to my home" : "मेरे होम पर जाएँ"}
             </button>
@@ -275,7 +275,7 @@ export function MovementTestsPage({ me }: { me: Me }) {
           <button type="button" className="nx-pb mt-4" onClick={() => void startCamera("user")}>
             {en ? "Try again" : "फिर कोशिश करें"}
           </button>
-          <button type="button" className="nx-sb mt-2.5" onClick={() => navigate("/")}>
+          <button type="button" className="nx-sb mt-2" onClick={() => navigate("/")}>
             {en ? "Do it later" : "बाद में"}
           </button>
         </div>
@@ -298,7 +298,7 @@ export function MovementTestsPage({ me }: { me: Me }) {
             {en ? "Or just say it." : "या बस बोलिए।"}
           </p>
           {unsent && (
-            <p role="alert" className="mt-2 text-[13.5px] text-bad">
+            <p role="alert" className="mt-2 text-note text-bad">
               {en ? "Kynex could not be reached. Please press your answer again." : "Kynex से कनेक्ट नहीं हो पाया। अपना जवाब फिर दबाइए।"}
             </p>
           )}

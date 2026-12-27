@@ -56,7 +56,7 @@ function CheerVideo({ member, en, onClose }: { member: FamilyMember; en: boolean
     <Sheet onClose={onClose} label={en ? `Video from ${member.name}` : `${nameLabel(member.name, en)} का वीडियो`}>
       <h3 className="pr-10">{en ? `Video from ${member.name}` : `${nameLabel(member.name, en)} का वीडियो`}</h3>
       <video className="mt-3 w-full rounded-2xl bg-black" controls playsInline preload="metadata" poster={`/family-cheer/${key}.jpg`} src={`/family-cheer/${key}-cheer.mp4`} />
-      <p className="nx-sub mt-2 !text-[13px]">{en ? "A sample clip for now. Video messages from your family are coming." : "अभी सिर्फ़ एक सैंपल क्लिप है। परिवार के वीडियो संदेश जल्द आ रहे हैं।"}</p>
+      <p className="nx-sub mt-2 !text-note">{en ? "A sample clip for now. Video messages from your family are coming." : "अभी सिर्फ़ एक सैंपल क्लिप है। परिवार के वीडियो संदेश जल्द आ रहे हैं।"}</p>
       <button type="button" className="nx-sb mt-3" onClick={onClose}>
         {en ? "Close" : "बंद करें"}
       </button>
@@ -101,12 +101,12 @@ export function KinPage({ me }: { me: Me }) {
                 <div className="flex items-center gap-3">
                   <KinAvatar name={m.name} />
                   <div className="min-w-0 flex-1">
-                    <b className="block text-[16px] font-semibold">{en ? `${m.name} would like to see your progress` : `${nameLabel(m.name, en)} आपकी प्रगति देखना चाहते हैं`}</b>
-                    <span className="nx-sub block !text-[13.5px]">{relationLabel(m.relation as Relation, en)}</span>
+                    <b className="block text-lead font-semibold">{en ? `${m.name} would like to see your progress` : `${nameLabel(m.name, en)} आपकी प्रगति देखना चाहते हैं`}</b>
+                    <span className="nx-sub block !text-note">{relationLabel(m.relation as Relation, en)}</span>
                   </div>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                  <button type="button" className="nx-pb !min-h-[48px] !text-[15.5px]" disabled={act.busy} onClick={() => void act.run(() => must(updateFamilyMember(m.id, { access: true })))}>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" className="nx-pb !min-h-[48px] !text-body" disabled={act.busy} onClick={() => void act.run(() => must(updateFamilyMember(m.id, { access: true })))}>
                     {en ? "Allow" : "इजाज़त दें"}
                   </button>
                   <button type="button" className="nx-sb grey" disabled={act.busy} onClick={() => void act.run(() => must(updateFamilyMember(m.id, { dismissRequest: true })))}>
@@ -138,7 +138,7 @@ export function KinPage({ me }: { me: Me }) {
                       </small>
                     </span>
                     {c.thanked ? (
-                      <span className="text-[14px] text-ink-soft">{en ? "Thanked" : "शुक्रिया कहा"}</span>
+                      <span className="text-body text-ink-soft">{en ? "Thanked" : "शुक्रिया कहा"}</span>
                     ) : (
                       <button type="button" className="nx-cb" disabled={act.busy} onClick={() => void act.run(() => must(thankFamilyCheer(c.id)))}>
                         {en ? "Say thanks" : "शुक्रिया कहें"}
@@ -163,12 +163,12 @@ export function KinPage({ me }: { me: Me }) {
                     {nameLabel(m.name, en)}
                     <small>{kinText(m, en)}</small>
                   </span>
-                  {!m.access && <b className="text-[14px] font-semibold text-[#d9731a]">{en ? "Off" : "बंद"}</b>}
+                  {!m.access && <b className="text-body font-semibold text-[#d9731a]">{en ? "Off" : "बंद"}</b>}
                   <NIco name="chev" className="text-[#8a94a0]" />
                 </Link>
               ))}
             </section>
-            <p className="nx-sub mx-1 mt-3 !text-[13px]">
+            <p className="nx-sub mx-1 mt-3 !text-note">
               {en ? "Your family sees only what you allow. Tap a person to give or take away access, at any time." : "परिवार वही देखता है जो आप इजाज़त दें। किसी पर टैप करके आप कभी भी पहुँच दे या हटा सकते हैं।"}
             </p>
           </div>
@@ -205,10 +205,10 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
         q.isPending ? <Loading /> : <p className="text-ink-soft">{en ? "This person is not in your Kin." : "यह व्यक्ति आपके परिवार में नहीं है।"}</p>
       ) : (
         <div className="mx-auto flex w-full max-w-[560px] flex-col">
-          <section className="card nx-card flex items-center gap-3.5">
+          <section className="card nx-card flex items-center gap-3">
             <KinAvatar name={member.name} size={56} />
             <div className="min-w-0 flex-1">
-              <b className="block text-[18px] font-semibold">{nameLabel(member.name, en)}</b>
+              <b className="block text-title font-semibold">{nameLabel(member.name, en)}</b>
               <span className="nx-sub block">
                 {relationLabel(member.relation as Relation, en)}
                 {member.joined ? ` · ${en ? "has opened Kynex" : "Kynex खोल चुके हैं"}` : ""}
@@ -267,12 +267,12 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
               </section>
             </>
           ) : (
-            <p className="nx-sub mx-1 mt-3 !text-[13.5px]">
+            <p className="nx-sub mx-1 mt-3 !text-note">
               {en ? `${member.name} sees nothing of your recovery until you turn this on.` : `जब तक आप चालू नहीं करते, ${nameLabel(member.name, en)} को आपकी रिकवरी का कुछ नहीं दिखता।`}
               {member.requested ? ` ${en ? `${member.name} has asked to see your progress.` : `${nameLabel(member.name, en)} ने आपकी प्रगति देखने को कहा है।`}` : ""}
             </p>
           )}
-          <p className="nx-sub mx-1 mt-3 !text-[13.5px]">{en ? "Your messages with your physio are never shown to your family." : "फ़िज़ियो के साथ आपके संदेश परिवार को कभी नहीं दिखते।"}</p>
+          <p className="nx-sub mx-1 mt-3 !text-note">{en ? "Your messages with your physio are never shown to your family." : "फ़िज़ियो के साथ आपके संदेश परिवार को कभी नहीं दिखते।"}</p>
 
           <div className="mt-5">
             {member.access ? (
@@ -333,10 +333,10 @@ function NumberSheet({
   return (
     <Sheet onClose={onClose} label={en ? `${first}'s mobile number` : `${name} का मोबाइल नंबर`}>
       <h3>{hasNumber ? (en ? `Change ${first}'s number` : `${name} का नंबर बदलें`) : en ? `${first}'s mobile number` : `${name} का मोबाइल नंबर`}</h3>
-      <p className="nx-sub mt-1.5">
+      <p className="nx-sub mt-2">
         {en ? `Kynex sends ${first} a 6-digit code on this number. ${first} sees only what you allow.` : `Kynex इस नंबर पर ${name} को 6 अंकों का कोड भेजता है। ${name} वही देखते हैं जो आप इजाज़त दें।`}
       </p>
-      <label className="mt-3 block text-[13.5px] font-semibold" htmlFor="kin-mobile">
+      <label className="mt-3 block text-note font-semibold" htmlFor="kin-mobile">
         {en ? "Mobile number" : "मोबाइल नंबर"}
       </label>
       <input id="kin-mobile" className="nx-fi" inputMode="tel" autoComplete="off" placeholder="98765 43210" value={value} onChange={(e) => setValue(e.target.value)} />
@@ -353,7 +353,7 @@ function NumberSheet({
       >
         {giveAccess ? (en ? "Save and give access" : "सेव करें और पहुँच दें") : en ? "Save" : "सेव करें"}
       </button>
-      <button type="button" className="nx-sb grey mt-2.5" onClick={onClose}>
+      <button type="button" className="nx-sb grey mt-2" onClick={onClose}>
         {en ? "Not now" : "अभी नहीं"}
       </button>
     </Sheet>

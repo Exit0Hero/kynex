@@ -66,7 +66,7 @@ export function WelcomeBack({ me, onHome }: { me: Me; onHome: () => void }) {
 
   return (
     <Flow>
-      <p className="mt-3.5 text-center text-[13px] uppercase tracking-[.08em] text-ink-soft">{en ? "Welcome back" : "वापसी पर स्वागत है"}</p>
+      <p className="mt-3 text-center text-note uppercase tracking-[.08em] text-ink-soft">{en ? "Welcome back" : "वापसी पर स्वागत है"}</p>
       <h1 className="nx-h2 mt-6">
         {hello}, {name}
         {en ? "." : "।"}
@@ -88,7 +88,7 @@ export function WelcomeBack({ me, onHome }: { me: Me; onHome: () => void }) {
         >
           {en ? "Go to Home" : "होम पर जाएँ"}
         </button>
-        <button type="button" className="nx-sb mt-2.5" onClick={() => setConfirm(true)}>
+        <button type="button" className="nx-sb mt-2" onClick={() => setConfirm(true)}>
           {en ? "Restart assessment" : "आकलन फिर से शुरू करें"}
         </button>
       </FlowFoot>
@@ -105,10 +105,10 @@ export function WelcomeBack({ me, onHome }: { me: Me; onHome: () => void }) {
               {error}
             </p>
           )}
-          <button type="button" className="nx-pb red mt-[18px]" disabled={startAgain.isPending} onClick={() => void restart()}>
+          <button type="button" className="nx-pb red mt-4" disabled={startAgain.isPending} onClick={() => void restart()}>
             {startAgain.isPending ? (en ? "Deleting…" : "मिटा रहे हैं…") : en ? "Yes, delete and restart" : "हाँ, मिटाकर शुरू करें"}
           </button>
-          <button type="button" className="nx-sb grey mt-2.5" disabled={startAgain.isPending} onClick={() => setConfirm(false)}>
+          <button type="button" className="nx-sb grey mt-2" disabled={startAgain.isPending} onClick={() => setConfirm(false)}>
             {en ? "No, keep my data" : "नहीं, मेरा डेटा रखें"}
           </button>
         </Sheet>

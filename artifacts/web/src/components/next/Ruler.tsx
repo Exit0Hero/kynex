@@ -48,7 +48,7 @@ export function Ruler({ kind, caption, min, max, value, onChange, label }: { kin
   return (
     <div className="nx-g nx-rul">
       <div className="flex min-h-[29px] items-center justify-between">
-        <span className="text-[12px] uppercase tracking-[.07em] text-ink-soft">{caption}</span>
+        <span className="text-note uppercase tracking-[.07em] text-ink-soft">{caption}</span>
         {alt && (
           <div className="nx-un">
             {[main, alt].map((u, i) => (

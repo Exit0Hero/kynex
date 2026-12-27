@@ -223,7 +223,7 @@ export function Conversation({
         </div>
         <div className="nx-cvside">
           {pickerKey && (
-            <div className="mt-3.5">
+            <div className="mt-3">
               <Picker
                 k={pickerKey}
                 question={questions.find((q) => q.questionId === pickerKey)}
@@ -242,16 +242,16 @@ export function Conversation({
           )}
           <VoiceLine lang={lang} hint={pickerKey ? (en ? "Or just say it. Kynex is listening." : "या बस बोलिए। Kynex सुन रहा है।") : en ? "Say it in your own words, or tap any blank to pick." : "अपने शब्दों में बोलिए, या किसी खाली जगह पर टैप करें।"} />
           <TypeBox label={pickerKey ? (en ? "Or type it in your own words" : "या अपने शब्दों में लिखिए") : typeLabel} busy={busy} onSend={(t) => void said(t, true, pickerKey ?? undefined)} />
-          {first && !pickerKey && ai.available && <p className="mt-2 text-[13px] text-ink-soft">{en ? "You can also activate Kynex by just saying \u201cHey Kynex.\u201d" : "सिर्फ़ \u201cHey Kynex\u201d बोलने से भी Kynex चालू हो जाता है।"}</p>}
-          {!pickerKey && !voiceOn && !turn && <p className="mt-2 text-[13px] text-ink-soft">{en ? "Or tap any blank above to pick an answer." : "या ऊपर किसी खाली जगह पर टैप करके जवाब चुनिए।"}</p>}
-          {busy && <p className="mt-3 text-[13.5px] text-ink-soft">{en ? "One moment…" : "एक मिनट…"}</p>}
+          {first && !pickerKey && ai.available && <p className="mt-2 text-note text-ink-soft">{en ? "You can also activate Kynex by just saying \u201cHey Kynex.\u201d" : "सिर्फ़ \u201cHey Kynex\u201d बोलने से भी Kynex चालू हो जाता है।"}</p>}
+          {!pickerKey && !voiceOn && !turn && <p className="mt-2 text-note text-ink-soft">{en ? "Or tap any blank above to pick an answer." : "या ऊपर किसी खाली जगह पर टैप करके जवाब चुनिए।"}</p>}
+          {busy && <p className="mt-3 text-note text-ink-soft">{en ? "One moment…" : "एक मिनट…"}</p>}
           {(error ?? message) && (
             <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
               {error ?? message}
             </p>
           )}
           {(landed.size > 0 || skipped.length > 0) && (
-            <div className="mt-3.5">
+            <div className="mt-3">
               {landed.size > 0 && (
                 <div className="nx-g nx-also">
                   <p className="at">{en ? "Also understood, and put where it belongs" : "यह भी समझा, और सही जगह रख दिया"}</p>
@@ -290,17 +290,17 @@ export function Conversation({
           )}
         </div>
       </div>
-      <div className="mt-auto flex w-full flex-col pr-[76px] pt-[18px] lg:max-w-[420px] lg:self-center lg:pr-0">
+      <div className="mt-auto flex w-full flex-col pr-[76px] pt-4 lg:max-w-[420px] lg:self-center lg:pr-0">
         {complete && (
           <button type="button" className="nx-pb" disabled={busy || saving} onClick={onNext}>
             {en ? "Continue" : "आगे बढ़ें"}
           </button>
         )}
         <div className="flex items-center justify-between gap-3">
-          <button type="button" className="nx-txtb !w-auto !px-1 !text-[13.5px]" onClick={onProfile}>
+          <button type="button" className="nx-txtb !w-auto !px-1 !text-note" onClick={onProfile}>
             {en ? "What Kynex knows so far" : "Kynex अब तक क्या जानता है"}
           </button>
-          <Link href="/" className="nx-txtb !w-auto !px-1 !text-[13.5px]">
+          <Link href="/" className="nx-txtb !w-auto !px-1 !text-note">
             {en ? "Save and finish later" : "सेव करें, बाद में पूरा करें"}
           </Link>
         </div>

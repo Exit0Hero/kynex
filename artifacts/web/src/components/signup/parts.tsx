@@ -39,7 +39,7 @@ export function useCalm() {
 export function CvPage({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-dvh">
-      <div className="nx-page nx-cvp mx-auto flex min-h-dvh flex-col px-4 py-5 lg:py-[30px]">{children}</div>
+      <div className="nx-page nx-cvp mx-auto flex min-h-dvh flex-col px-4 py-5 lg:py-8">{children}</div>
     </main>
   );
 }
@@ -47,7 +47,7 @@ export function CvPage({ children }: { children: ReactNode }) {
 /** Back, the six parts (each bar fills as that part becomes known), and where the patient is. */
 export function CvBar({ parts, index, en, onBack }: { parts: Part[]; index: number; en: boolean; onBack: () => void }) {
   return (
-    <div className="flex min-h-[46px] items-center gap-2.5">
+    <div className="flex min-h-[46px] items-center gap-2">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
       <div className="nx-segs" role="progressbar" aria-valuemin={0} aria-valuemax={parts.length} aria-valuenow={index + 1} aria-label={en ? "Parts of the conversation" : "बातचीत के हिस्से"}>
         {parts.map((p) => (
@@ -66,9 +66,9 @@ export function CvBar({ parts, index, en, onBack }: { parts: Part[]; index: numb
 /** A screen's top bar with a title in place of the six parts (the profile, "How it is used"). */
 export function CvTitleBar({ title, en, onBack }: { title: string; en: boolean; onBack: () => void }) {
   return (
-    <div className="flex min-h-[46px] items-center gap-2.5">
+    <div className="flex min-h-[46px] items-center gap-2">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
-      <p className="flex-1 text-center text-[12.5px] font-bold uppercase tracking-[0.07em] text-ink-soft">{title}</p>
+      <p className="flex-1 text-center text-note font-bold uppercase tracking-[0.07em] text-ink-soft">{title}</p>
       <span className="w-[46px]" />
     </div>
   );
@@ -82,13 +82,13 @@ export function KynexLine({ topic, text, sub }: { topic: string; text: string; s
     <>
       <p className="nx-topic">{topic}</p>
       {/* A tap on Kynex's line while it is speaking: "let me answer now". */}
-      <div className="flex items-start gap-2.5" onClick={() => ai.state === "speaking" && ai.hush()}>
+      <div className="flex items-start gap-2" onClick={() => ai.state === "speaking" && ai.hush()}>
         <VoiceMark mood={ai.available ? mood : "idle"} className="mt-1 size-[30px] shrink-0" />
         <h1 className={`nx-q ${text.length > 64 ? "qs" : ""}`} aria-live="polite">
           {text}
         </h1>
       </div>
-      {sub && <p className="nx-sub ml-10 mt-1.5">{sub}</p>}
+      {sub && <p className="nx-sub ml-10 mt-2">{sub}</p>}
     </>
   );
 }

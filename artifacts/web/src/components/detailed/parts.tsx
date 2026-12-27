@@ -14,7 +14,7 @@ import { NIco } from "../next/NIco.tsx";
 /** Back, short marks, and where the patient is. `fill` is each mark from 0 to 1. */
 export function RoundBar({ fill, label, what, en, onBack }: { fill: number[]; label: string; what: string; en: boolean; onBack: () => void }) {
   return (
-    <div className="flex min-h-[46px] items-center gap-2.5">
+    <div className="flex min-h-[46px] items-center gap-2">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
       <div className="nx-segs nx-s12-segs" role="progressbar" aria-valuemin={0} aria-valuemax={fill.length} aria-valuenow={fill.filter((f) => f === 1).length} aria-label={what}>
         {fill.map((f, i) => (

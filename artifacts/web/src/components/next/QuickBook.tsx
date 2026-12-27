@@ -59,8 +59,8 @@ export function QuickBook({ mode, en, onDone }: { mode: "video" | "clinic"; en: 
             <NIco name="check" />
           </b>
         </span>
-        <h3 className="mt-3.5 text-center">{en ? "Booked" : "बुक हो गया"}</h3>
-        <p className="nx-sub mt-1.5 text-center">
+        <h3 className="mt-3 text-center">{en ? "Booked" : "बुक हो गया"}</h3>
+        <p className="nx-sub mt-2 text-center">
           {name}, {dateText(booked, lang)}, {timeText(booked, lang, true)}. {en ? "The clinic will confirm it." : "क्लिनिक इसे पक्का करेगा।"}
         </p>
         <button type="button" className="nx-pb mt-4" onClick={onDone}>

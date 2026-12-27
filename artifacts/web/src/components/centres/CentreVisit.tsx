@@ -339,7 +339,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
               <NIco name="close" />
             </button>
             <h3 className="pr-12">{V.cancelAsk[lang]}</h3>
-            <p className="nx-sub mb-[18px] mt-2.5">
+            <p className="nx-sub mb-4 mt-2">
               <b className="text-ink">
                 {longDay(visit.day, lang)}, {partTime(visit.minute, lang)}
               </b>
@@ -349,7 +349,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
             <button type="button" className="nx-pb" onClick={() => setAsking(false)}>
               {V.keep[lang]}
             </button>
-            <button type="button" className="nx-sb mt-2.5" disabled={busy} onClick={() => void cancel()}>
+            <button type="button" className="nx-sb mt-2" disabled={busy} onClick={() => void cancel()}>
               {V.yesCancel[lang]}
             </button>
             <button type="button" className="nx-txtb" onClick={change}>

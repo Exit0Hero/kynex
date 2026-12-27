@@ -199,7 +199,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
     const chapters = [...new Map(questions.map((x) => [x.chapterNo, x.chapter])).entries()].sort((a, b) => a[0] - b[0]);
     return (
       <Flow>
-        <div className="flex min-h-[46px] items-center gap-2.5">
+        <div className="flex min-h-[46px] items-center gap-2">
           <RoundBack label={en ? "Back" : "पीछे"} onClick={() => go(pages.length - 1)} />
           <div className="nx-segs">
             {chapters.map(([no]) => (
@@ -210,7 +210,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
           </div>
         </div>
         <h1 className="nx-h2 mt-4">{en ? `Thank you, ${firstName}. This is what your physio will see.` : `धन्यवाद, ${firstName}। आपके फ़िज़ियो यह देखेंगे।`}</h1>
-        <p className="nx-sub mt-1.5">{en ? "Tap any line to change it." : "बदलने के लिए किसी भी लाइन पर टैप करें।"}</p>
+        <p className="nx-sub mt-2">{en ? "Tap any line to change it." : "बदलने के लिए किसी भी लाइन पर टैप करें।"}</p>
         {chapters.map(([no, title]) => (
           <div key={no}>
             <p className="nx-lbl">{chapterText(title, lang)}</p>
@@ -219,8 +219,8 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
                 .filter((x) => x.chapterNo === no)
                 .map((x) => (
                   <button key={x.questionId} type="button" className="flex w-full items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 text-left first:border-t-0" onClick={() => go(pages.findIndex((p) => holds(p, x.questionId)))}>
-                    <span className="min-w-0 flex-1 text-[14.5px]">{ask(x)}</span>
-                    <span className="max-w-[46%] text-right text-[14.5px] font-semibold">{show(answers[x.questionId], en, SCALES[x.answerType], x)}</span>
+                    <span className="min-w-0 flex-1 text-body">{ask(x)}</span>
+                    <span className="max-w-[46%] text-right text-body font-semibold">{show(answers[x.questionId], en, SCALES[x.answerType], x)}</span>
                   </button>
                 ))}
             </div>
@@ -244,7 +244,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
   const page = pages[at];
   const chapterNos = [...new Set(questions.map((x) => x.chapterNo))].sort((a, b) => a - b);
   const bar: ReactNode = (
-    <div className="flex min-h-[46px] items-center gap-2.5">
+    <div className="flex min-h-[46px] items-center gap-2">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={() => (at === 0 ? navigate("/") : go(at - 1))} />
       <div className="nx-segs" role="progressbar" aria-valuemin={0} aria-valuemax={state.progress.total} aria-valuenow={state.progress.answered}>
         {chapterNos.map((no) => {
@@ -256,7 +256,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
           );
         })}
       </div>
-      <span className="whitespace-nowrap text-[12.5px] text-ink-soft">
+      <span className="whitespace-nowrap text-note text-ink-soft">
         {state.progress.answered} {en ? "of" : "/"} {state.progress.total}
       </span>
     </div>
@@ -301,18 +301,18 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
       {bar}
       <FinishLater en={en} />
       <p className="nx-topic">{chapterText(question.chapter, lang)}</p>
-      <div className="flex items-start gap-2.5" aria-busy={saving}>
+      <div className="flex items-start gap-2" aria-busy={saving}>
         <VoiceMark className="mt-1 size-[30px] shrink-0" />
         <h1 className="nx-q">
           {ask(question)}
           {question.required ? null : <span className="ml-2 text-xs text-ink-faint">{en ? "Optional" : "वैकल्पिक"}</span>}
         </h1>
       </div>
-      <div className="mt-[22px]">
+      <div className="mt-5">
         <QuestionInput key={question.questionId} question={question} value={value} onSave={(v) => answerFor(question, v)} lang={lang} age={ageFromBirth(me.dateOfBirth) ?? (typeof answers["1.3"] === "number" ? answers["1.3"] : undefined)} />
       </div>
       {ai.available && (
-        <p className="mt-4 flex items-center gap-2 text-[13px] text-ink-soft">
+        <p className="mt-4 flex items-center gap-2 text-note text-ink-soft">
           <span className="text-[#f48020]">
             <NIco name="wave" />
           </span>
@@ -320,7 +320,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
         </p>
       )}
       {at === 0 && (
-        <p className="mt-2 text-[13px] text-ink-soft">{en ? "You can also activate Kynex by just saying \u201cHey Kynex.\u201d" : "आप सिर्फ़ \u201cHey Kynex\u201d बोलकर भी Kynex को चालू कर सकते हैं।"}</p>
+        <p className="mt-2 text-note text-ink-soft">{en ? "You can also activate Kynex by just saying \u201cHey Kynex.\u201d" : "आप सिर्फ़ \u201cHey Kynex\u201d बोलकर भी Kynex को चालू कर सकते हैं।"}</p>
       )}
       {message && (
         <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
@@ -426,11 +426,11 @@ export function BodyPage({
       }
     >
       <p className="nx-topic">{questions[0]!.chapter}</p>
-      <div className="flex items-start gap-2.5" aria-busy={saving}>
+      <div className="flex items-start gap-2" aria-busy={saving}>
         <VoiceMark className="mt-1 size-[30px] shrink-0" />
         <h1 className="nx-q">{hasAge ? (en ? "Your age, height and weight" : "आपकी उम्र, कद और वज़न") : en ? "Your height and weight" : "आपका कद और वज़न"}</h1>
       </div>
-      <div className="nx-s12-rulers mt-4 flex flex-col gap-2.5">
+      <div className="nx-s12-rulers mt-4 flex flex-col gap-2">
         {questions.map((q) => {
           const kind = SCALES[q.answerType]!;
           return (
@@ -447,7 +447,7 @@ export function BodyPage({
           );
         })}
       </div>
-      <p className="mt-2.5 text-[13px] text-ink-soft">{en ? "This helps your physio set the right plan for your body." : "इससे आपके फ़िज़ियो आपके शरीर के लिए सही योजना बनाते हैं।"}</p>
+      <p className="mt-2 text-note text-ink-soft">{en ? "This helps your physio set the right plan for your body." : "इससे आपके फ़िज़ियो आपके शरीर के लिए सही योजना बनाते हैं।"}</p>
       {message && (
         <p role="alert" className="mt-3 rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
           {message}
@@ -473,7 +473,7 @@ export function InfoPage({ info, en, name }: { info: Info; en: boolean; name: st
           <span className="nx-em">QI Spine</span>
           {en ? " way" : " का तरीका"}
         </h1>
-        <p className="nx-sub mt-1.5">{en ? "Why this is different from what you may have tried before." : "यह पहले आज़माए तरीकों से अलग क्यों है।"}</p>
+        <p className="nx-sub mt-2">{en ? "Why this is different from what you may have tried before." : "यह पहले आज़माए तरीकों से अलग क्यों है।"}</p>
         <div className="nx-g nx-cmp no">
           <h4>{en ? "What often happens" : "अक्सर क्या होता है"}</h4>
           {list(en ? ["Painkillers and rest, then the pain returns", "A sheet of exercises, and nobody checks", "You stop as soon as it eases a little", "Surgery starts to feel like the only answer"] : ["दर्द की दवा और आराम, फिर दर्द लौट आता है", "एक्सरसाइज़ का एक कागज़, कोई जाँचता नहीं", "थोड़ा आराम होते ही आप रुक जाते हैं", "सर्जरी ही एकमात्र रास्ता लगने लगती है"], "close")}
@@ -493,16 +493,16 @@ export function InfoPage({ info, en, name }: { info: Info; en: boolean; name: st
     return (
       <>
         <h1 className="nx-q mt-4">{en ? `You are not alone, ${name}` : `आप अकेले नहीं हैं, ${name}`}</h1>
-        <p className="nx-sub mt-1.5">{en ? "Back pain that comes and goes is one of the most common reasons people see a doctor." : "आता-जाता कमर दर्द डॉक्टर के पास जाने के सबसे आम कारणों में से है।"}</p>
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <p className="nx-sub mt-2">{en ? "Back pain that comes and goes is one of the most common reasons people see a doctor." : "आता-जाता कमर दर्द डॉक्टर के पास जाने के सबसे आम कारणों में से है।"}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
           {tiles.map(([n, t], i) => (
-            <div key={n} className="nx-g !rounded-3xl p-3.5">
-              <b className="block text-[29px] font-normal" style={{ color: ["#3f6ea5", "#3d8f5e", "#e2761b", "#7b62c9"][i] }}>{n}</b>
-              <small className="mt-1 block text-[13.5px] leading-snug text-ink-soft">{t}</small>
+            <div key={n} className="nx-g !rounded-3xl p-3">
+              <b className="block text-ask font-normal" style={{ color: ["#3f6ea5", "#3d8f5e", "#e2761b", "#7b62c9"][i] }}>{n}</b>
+              <small className="mt-1 block text-note leading-snug text-ink-soft">{t}</small>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[13px] text-[#6f7b89]">{en ? "Patient and surgery figures are QI Spine's own." : "मरीज़ों और सर्जरी के आँकड़े QI Spine के अपने हैं।"}</p>
+        <p className="mt-3 text-note text-[#6f7b89]">{en ? "Patient and surgery figures are QI Spine's own." : "मरीज़ों और सर्जरी के आँकड़े QI Spine के अपने हैं।"}</p>
       </>
     );
   }
@@ -512,7 +512,7 @@ export function InfoPage({ info, en, name }: { info: Info; en: boolean; name: st
         <NIco name="heart" size={38} />
       </span>
       <h1 className="nx-q mt-4">{en ? "You have already tried. That takes effort." : "आप पहले कोशिश कर चुके हैं। इसमें हिम्मत लगती है।"}</h1>
-      <p className="nx-sub mt-1.5 max-w-[310px]">{en ? "Many people come to QI Spine after seeing someone else. Please do not lose heart. This time you are not doing it alone." : "बहुत लोग कहीं और दिखाने के बाद QI Spine आते हैं। हिम्मत मत हारिए। इस बार आप अकेले नहीं हैं।"}</p>
+      <p className="nx-sub mt-2 max-w-[310px]">{en ? "Many people come to QI Spine after seeing someone else. Please do not lose heart. This time you are not doing it alone." : "बहुत लोग कहीं और दिखाने के बाद QI Spine आते हैं। हिम्मत मत हारिए। इस बार आप अकेले नहीं हैं।"}</p>
       <div className="nx-g nx-cmp yes w-full">
         {list(en ? ["Your physio looks at every session", "Kynex is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex यहाँ है", "छोटे कदम, हर दिन"], "check")}
       </div>
@@ -540,10 +540,10 @@ function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady:
             <circle cx="20" cy="20" r="15.9" pathLength={100} />
             <circle className="p" cx="20" cy="20" r="15.9" pathLength={100} style={{ strokeDashoffset: 100 - n * 25, stroke: "#f48020" }} />
           </svg>
-          <b className="!text-[34px] !font-light !text-ink">{n * 25}%</b>
+          <b className="!text-page !font-light !text-ink">{n * 25}%</b>
         </span>
         <h1 className="nx-q mt-6">{en ? "Preparing your Kynex" : "आपका Kynex तैयार हो रहा है"}</h1>
-        <div className="mt-3.5 text-left">
+        <div className="mt-3 text-left">
           {steps.map((s, i) => (
             <p key={s} className={`nx-bst ${n > i ? "on" : ""}`}>
               <i>{n > i && <NIco name="check" size={13} />}</i>
@@ -565,7 +565,7 @@ function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void
   ] as const;
   return (
     <Flow>
-      <div className="flex flex-1 flex-col items-center pt-2.5 text-center">
+      <div className="flex flex-1 flex-col items-center pt-2 text-center">
         <span className="nx-ring mt-2 size-[112px]">
           <svg viewBox="0 0 40 40">
             <circle cx="20" cy="20" r="15.9" pathLength={100} />
@@ -575,8 +575,8 @@ function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void
             <NIco name="check" />
           </b>
         </span>
-        <h1 className="nx-h2 mt-[18px]">{en ? `Thank you for trusting us, ${name}` : `हम पर भरोसा करने के लिए धन्यवाद, ${name}`}</h1>
-        <p className="nx-sub mt-1.5 max-w-[320px]">{en ? "Your answers are with your physio. Your plan appears on your home page as soon as they set it." : "आपके जवाब आपके फ़िज़ियो के पास हैं। योजना बनते ही आपके होम पेज पर दिखेगी।"}</p>
+        <h1 className="nx-h2 mt-4">{en ? `Thank you for trusting us, ${name}` : `हम पर भरोसा करने के लिए धन्यवाद, ${name}`}</h1>
+        <p className="nx-sub mt-2 max-w-[320px]">{en ? "Your answers are with your physio. Your plan appears on your home page as soon as they set it." : "आपके जवाब आपके फ़िज़ियो के पास हैं। योजना बनते ही आपके होम पेज पर दिखेगी।"}</p>
         <div className="nx-g mt-4 w-full px-4 py-1 text-left">
           {rows.map((r) => (
             <div key={r.t} className="flex items-center gap-3 border-t border-[rgba(31,51,80,.09)] py-3 first:border-t-0">
@@ -584,8 +584,8 @@ function Ready({ en, name, onGo }: { en: boolean; name: string; onGo: () => void
                 <NIco name={r.icon} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15.5px]">{r.t}</span>
-                <small className="block text-[13px] text-ink-soft">{r.d}</small>
+                <span className="block text-body">{r.t}</span>
+                <small className="block text-note text-ink-soft">{r.d}</small>
               </span>
             </div>
           ))}
@@ -606,7 +606,7 @@ function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: boolean;
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(11,34,51,.45)] md:items-center">
       <div role="alertdialog" aria-labelledby="confirm-stop-title" className="flex w-full max-w-md flex-col gap-4 rounded-t-[28px] bg-canvas px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-5 md:rounded-[28px] md:pb-5">
         <h2 id="confirm-stop-title" className="text-xl font-bold">{en ? "Just checking" : "बस एक बार पक्का कर लें"}</h2>
-        <p className="text-[15px]">
+        <p className="text-body">
           {en ? "You answered Yes to:" : "आपने इस पर हाँ कहा:"} <b>{prompt}</b>
         </p>
         <p className="text-sm text-ink-soft">
@@ -645,7 +645,7 @@ function StopScreen({ kind, me }: { kind: string; me: Me }) {
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 px-5 py-6">
       <section role="alert" className="flex flex-col gap-4 rounded-3xl border-2 border-bad bg-bad-soft p-6">
         <h2 className="text-xl font-semibold text-bad">{title}</h2>
-        <p className="text-[15px]">{explain}</p>
+        <p className="text-body">{explain}</p>
         <p className="text-sm text-ink-soft">{paused}</p>
         {call && (
           <a href="tel:112" className="flex min-h-14 items-center justify-center rounded-full bg-bad px-6 font-bold text-white">

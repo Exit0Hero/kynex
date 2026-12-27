@@ -57,7 +57,7 @@ export function SoonRow({ title, note, en }: { title: string; note?: string; en:
         {title}
         {note && <small>{note}</small>}
       </span>
-      <span className="whitespace-nowrap rounded-full bg-[rgba(244,128,32,.13)] px-2.5 py-1 text-[12px] font-semibold text-[#b85a0b]">{en ? "Coming soon" : "जल्द आ रहा है"}</span>
+      <span className="whitespace-nowrap rounded-full bg-[rgba(244,128,32,.13)] px-2 py-1 text-note font-semibold text-[#b85a0b]">{en ? "Coming soon" : "जल्द आ रहा है"}</span>
       <span className="nx-tog" aria-hidden />
     </div>
   );

@@ -79,7 +79,7 @@ export function PlaceInput({
               onClick={() => pick(s)}
               className="block w-full border-b border-[#EFEBE2] px-4 py-3 text-left last:border-b-0 active:bg-accent-50"
             >
-              <span className="block text-[15px] font-semibold">{s.main}</span>
+              <span className="block text-body font-semibold">{s.main}</span>
               {s.secondary && <span className="block text-xs text-ink-soft">{s.secondary}</span>}
             </button>
           ))}

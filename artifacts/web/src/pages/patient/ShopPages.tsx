@@ -79,7 +79,7 @@ function ProductCard({ slug, name, line, paise, lang }: { slug: string; name: st
       </span>
       <span className="sh-inf">
         <b>{name}</b>
-        <span className="mb-2 mt-1 block text-[13.5px] leading-snug text-ink-soft">{line}</span>
+        <span className="mb-2 mt-1 block text-note leading-snug text-ink-soft">{line}</span>
         <Price paise={paise} lang={lang} />
       </span>
       <NIco name="chev" className="text-[#8a94a0]" />
@@ -119,16 +119,16 @@ export function ProductPage({ me, slug }: { me: Me; slug: string }) {
           </div>
           <div>
             {suggestion && <Suggested lang={lang} />}
-            <h2 className="nx-h2 mt-1.5">{p.name[lang]}</h2>
+            <h2 className="nx-h2 mt-2">{p.name[lang]}</h2>
             <p className="nx-sub mt-1">{p.line[lang]}</p>
             <p className="mt-3">
               <Price paise={p.pricePaise} lang={lang} />
             </p>
-            {suggestion?.note && <p className="mt-3 text-[16px]">“{suggestion.note}”</p>}
+            {suggestion?.note && <p className="mt-3 text-lead">“{suggestion.note}”</p>}
             <section className="nx-g nx-list mt-3">
               <LinkRow icon="box" title={T.deliveryReturns[lang]} note={T.toConfirm[lang]} />
             </section>
-            {suggestion && <p className="mt-3.5 text-[14px] text-ink-soft">{T.yourChoice[lang]}</p>}
+            {suggestion && <p className="mt-3 text-body text-ink-soft">{T.yourChoice[lang]}</p>}
             <div className="sh-act">
               <Quantity value={n} name={p.name[lang]} busy={q.busy} lang={lang} onChange={setN} />
               <button type="button" className="nx-pb" disabled={q.busy || !basket} onClick={() => void add()}>
@@ -196,7 +196,7 @@ export function BasketPage() {
                 <Thumb slug={p.slug} />
                 <span className="rl">
                   {p.name[lang]}
-                  <span className="mt-1.5 block">
+                  <span className="mt-2 block">
                     <Price paise={p.pricePaise} lang={lang} />
                   </span>
                 </span>
@@ -400,7 +400,7 @@ export function PaymentRefused({ lang, kept, backText, onAgain, onBack }: { lang
         <NIco name="alert" size={30} />
       </span>
       <h3 className="mt-4 text-center">{T.refused[lang]}</h3>
-      <p className="nx-sub mt-1.5 text-center">{kept}</p>
+      <p className="nx-sub mt-2 text-center">{kept}</p>
       <button type="button" className="nx-pb mt-5" onClick={onAgain}>
         {T.tryAgain[lang]}
       </button>
@@ -466,7 +466,7 @@ export function PlacedPage({ id }: { id: string }) {
 function Track({ order, lang }: { order: Order; lang: Lang }) {
   if (order.status === "cancelled") {
     return (
-      <p className="mt-2 flex items-center gap-1.5 text-[14px] text-ink-soft">
+      <p className="mt-2 flex items-center gap-2 text-body text-ink-soft">
         <NIco name="close" size={16} />
         {T.cancelled[lang]}
       </p>
@@ -504,12 +504,12 @@ function CancelOrder({ order, lang, onClose }: { order: Order; lang: Lang; onClo
   return (
     <Sheet onClose={onClose} label={T.cancelOrderQ[lang]}>
       <h3 className="text-center">{T.cancelOrderQ[lang]}</h3>
-      <p className="nx-sub mt-1.5 text-center">{T.cancelOrderNote[lang]}</p>
+      <p className="nx-sub mt-2 text-center">{T.cancelOrderNote[lang]}</p>
       <Bad>{error}</Bad>
       <button type="button" className="nx-pb mt-5" disabled={busy} data-needs-yes onClick={() => void yes()}>
         {T.yesCancel[lang]}
       </button>
-      <button type="button" className="nx-sb mt-2.5" onClick={onClose}>
+      <button type="button" className="nx-sb mt-2" onClick={onClose}>
         {T.keepOrder[lang]}
       </button>
     </Sheet>
@@ -533,7 +533,7 @@ export function OrdersPage({ me }: { me: Me }) {
           </button>
         </section>
       ) : (
-        <div className="grid items-start gap-3 md:grid-cols-2 lg:gap-[18px]">
+        <div className="grid items-start gap-3 md:grid-cols-2 lg:gap-4">
           {orders.data.map((o) => (
             <section key={o.id} className="nx-g nx-card" aria-label={o.number}>
               <OrderHead order={o} lang={lang} />
@@ -541,11 +541,11 @@ export function OrdersPage({ me }: { me: Me }) {
                 <Thumb slug={o.items[0]!.slug} />
                 <p className="min-w-0 flex-1 leading-snug">
                   {o.items[0]!.name[lang]}
-                  <span className="block text-[13px] text-ink-soft">{o.items.length > 1 ? andOthers(o.items.length - 1, lang) : `${T.quantity[lang]} ${o.items[0]!.quantity}`}</span>
+                  <span className="block text-note text-ink-soft">{o.items.length > 1 ? andOthers(o.items.length - 1, lang) : `${T.quantity[lang]} ${o.items[0]!.quantity}`}</span>
                 </p>
               </div>
               <Track order={o} lang={lang} />
-              <div className={o.status === "placed" ? "nx-two" : "mt-3.5"}>
+              <div className={o.status === "placed" ? "nx-two" : "mt-3"}>
                 <button type="button" className="nx-sb" onClick={() => navigate(`${SHOP}/orders/${o.id}`)}>
                   {T.seeOrder[lang]}
                 </button>
@@ -567,7 +567,7 @@ export function OrdersPage({ me }: { me: Me }) {
 const OrderHead = ({ order, lang }: { order: Order; lang: Lang }) => (
   <p className="flex items-center justify-between gap-3">
     <b className="font-semibold">{order.number}</b>
-    <span className="text-[14px] text-ink-soft">{order.placedAt && longDate(order.placedAt, lang, false)}</span>
+    <span className="text-body text-ink-soft">{order.placedAt && longDate(order.placedAt, lang, false)}</span>
   </p>
 );
 

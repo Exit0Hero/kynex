@@ -31,7 +31,7 @@ export function Page12({ top, children, foot, round }: { top: ReactNode; childre
 /** Back, twelve short marks (one for each question: answered, or the one on the screen) and "n of 12". `fill`: how far into the one on the screen. */
 export function Bar12({ at, done, fill = 0.5, label, en, onBack }: { at: number | null; done: number[]; fill?: number; label: string; en: boolean; onBack: () => void }) {
   return (
-    <div className="flex min-h-[46px] items-center gap-2.5">
+    <div className="flex min-h-[46px] items-center gap-2">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
       <div className="nx-segs nx-s12-segs" role="progressbar" aria-valuemin={0} aria-valuemax={12} aria-valuenow={done.length} aria-label={en ? "The 12 questions" : "12 सवाल"}>
         {Array.from({ length: 12 }, (_, i) => (

@@ -337,7 +337,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
           <span className="nx-em">QI Spine</span>
           {en ? " way" : " का तरीका"}
         </h1>
-        <p className="nx-sub mt-1.5">{en ? "Why this is different from what you may have tried before." : "यह पहले आज़माए तरीकों से अलग क्यों है।"}</p>
+        <p className="nx-sub mt-2">{en ? "Why this is different from what you may have tried before." : "यह पहले आज़माए तरीकों से अलग क्यों है।"}</p>
         <div className="nx-g nx-cmp no">
           <h4>{en ? "What often happens" : "अक्सर क्या होता है"}</h4>
           {list(en ? ["Painkillers and rest, then the pain returns", "A sheet of exercises, and nobody checks", "You stop as soon as it eases a little", "Surgery starts to feel like the only answer"] : ["दर्द की दवा और आराम, फिर दर्द लौट आता है", "एक्सरसाइज़ का एक कागज़, कोई जाँचता नहीं", "थोड़ा आराम होते ही आप रुक जाते हैं", "सर्जरी ही एकमात्र रास्ता लगने लगती है"], "close")}
@@ -357,16 +357,16 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
     return (
       <>
         <h1 className="nx-q mt-4">{en ? `You are not alone, ${name}` : `आप अकेले नहीं हैं, ${name}`}</h1>
-        <p className="nx-sub mt-1.5">{en ? "Back pain that comes and goes is one of the most common reasons people see a doctor." : "आता-जाता कमर दर्द डॉक्टर के पास जाने के सबसे आम कारणों में से है।"}</p>
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <p className="nx-sub mt-2">{en ? "Back pain that comes and goes is one of the most common reasons people see a doctor." : "आता-जाता कमर दर्द डॉक्टर के पास जाने के सबसे आम कारणों में से है।"}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
           {tiles.map(([n, t], i) => (
-            <div key={n} className="nx-g !rounded-3xl p-3.5">
-              <b className="block text-[29px] font-normal" style={{ color: ["#3f6ea5", "#3d8f5e", "#e2761b", "#7b62c9"][i] }}>{n}</b>
-              <small className="mt-1 block text-[13.5px] leading-snug text-ink-soft">{t}</small>
+            <div key={n} className="nx-g !rounded-3xl p-3">
+              <b className="block text-ask font-normal" style={{ color: ["#3f6ea5", "#3d8f5e", "#e2761b", "#7b62c9"][i] }}>{n}</b>
+              <small className="mt-1 block text-note leading-snug text-ink-soft">{t}</small>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[13px] text-[#6f7b89]">{en ? "Patient and surgery figures are QI Spine's own." : "मरीज़ों और सर्जरी के आँकड़े QI Spine के अपने हैं।"}</p>
+        <p className="mt-3 text-note text-[#6f7b89]">{en ? "Patient and surgery figures are QI Spine's own." : "मरीज़ों और सर्जरी के आँकड़े QI Spine के अपने हैं।"}</p>
       </>
     );
   }
@@ -376,7 +376,7 @@ function InfoPage({ info, en, name }: { info: Info; en: boolean; name: string })
         <NIco name="heart" size={38} />
       </span>
       <h1 className="nx-q mt-4">{en ? "You have already tried. That takes effort." : "आप पहले कोशिश कर चुके हैं। इसमें हिम्मत लगती है।"}</h1>
-      <p className="nx-sub mt-1.5 max-w-[310px]">{en ? "Many people come to QI Spine after seeing someone else. Please do not lose heart. This time you are not doing it alone." : "बहुत लोग कहीं और दिखाने के बाद QI Spine आते हैं। हिम्मत मत हारिए। इस बार आप अकेले नहीं हैं।"}</p>
+      <p className="nx-sub mt-2 max-w-[310px]">{en ? "Many people come to QI Spine after seeing someone else. Please do not lose heart. This time you are not doing it alone." : "बहुत लोग कहीं और दिखाने के बाद QI Spine आते हैं। हिम्मत मत हारिए। इस बार आप अकेले नहीं हैं।"}</p>
       <div className="nx-g nx-cmp yes w-full">
         {list(en ? ["Your physio looks at every session", "Kynex is here whenever you want to talk", "Small steps, every day"] : ["आपके फ़िज़ियो हर सेशन देखते हैं", "जब बात करनी हो, Kynex यहाँ है", "छोटे कदम, हर दिन"], "check")}
       </div>
@@ -404,10 +404,10 @@ function Preparing({ en, done, onReady }: { en: boolean; done: boolean; onReady:
             <circle cx="20" cy="20" r="15.9" pathLength={100} />
             <circle className="p" cx="20" cy="20" r="15.9" pathLength={100} style={{ strokeDashoffset: 100 - n * 25, stroke: "#f48020" }} />
           </svg>
-          <b className="!text-[34px] !font-light !text-ink">{n * 25}%</b>
+          <b className="!text-page !font-light !text-ink">{n * 25}%</b>
         </span>
         <h1 className="nx-q mt-6">{en ? "Preparing your Kynex" : "आपका Kynex तैयार हो रहा है"}</h1>
-        <div className="mt-3.5 text-left">
+        <div className="mt-3 text-left">
           {steps.map((s, i) => (
             <p key={s} className={`nx-bst ${n > i ? "on" : ""}`}>
               <i>{n > i && <NIco name="check" size={13} />}</i>
@@ -426,7 +426,7 @@ export function ConfirmStop({ prompt, en, onYes, onNo }: { prompt: string; en: b
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(11,34,51,.45)] md:items-center">
       <div role="alertdialog" aria-labelledby="confirm-stop-title" className="flex w-full max-w-md flex-col gap-4 rounded-t-[28px] bg-canvas px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-5 md:rounded-[28px] md:pb-5">
         <h2 id="confirm-stop-title" className="text-xl font-bold">{en ? "Just checking" : "बस एक बार पक्का कर लें"}</h2>
-        <p className="text-[15px]">
+        <p className="text-body">
           {en ? "You answered Yes to:" : "आपने इस पर हाँ कहा:"} <b>{prompt}</b>
         </p>
         <p className="text-sm text-ink-soft">
@@ -465,7 +465,7 @@ export function StopScreen({ kind, me }: { kind: string; me: Me }) {
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 px-5 py-6">
       <section role="alert" className="flex flex-col gap-4 rounded-3xl border-2 border-bad bg-bad-soft p-6">
         <h2 className="text-xl font-semibold text-bad">{title}</h2>
-        <p className="text-[15px]">{explain}</p>
+        <p className="text-body">{explain}</p>
         <p className="text-sm text-ink-soft">{paused}</p>
         {call && (
           <a href="tel:112" className="flex min-h-14 items-center justify-center rounded-full bg-bad px-6 font-bold text-white">

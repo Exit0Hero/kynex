@@ -161,7 +161,7 @@ export function StepPage({ title, lang, onBack, children, foot, touch }: { title
         <div className="nx-s12-top">
           <div className="flex min-h-[46px] items-center gap-2">
             {onBack ? <RoundBack label={T.back[lang]} onClick={onBack} /> : <span className="w-[46px]" />}
-            {title && <h1 className="flex-1 text-center text-[17px] font-semibold">{title}</h1>}
+            {title && <h1 className="flex-1 text-center text-title font-semibold">{title}</h1>}
             <span className="w-[46px]" />
           </div>
         </div>

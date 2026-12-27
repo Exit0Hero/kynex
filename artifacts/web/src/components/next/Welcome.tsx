@@ -20,7 +20,7 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
           <p className="nx-logo">
             Kyn<span>ex</span>
           </p>
-          <p className="nx-sub mt-2.5 !text-[17px]">
+          <p className="nx-sub mt-2 !text-title">
             {en ? "From pain to " : "दर्द से "}
             <span className="nx-em">{en ? "recovery" : "आराम"}</span>
             {en ? ", with your QI Spine physio." : " तक, आपके QI Spine फ़िज़ियो के साथ।"}
@@ -41,7 +41,7 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
                   <NIco name="home" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold">{en ? "Coming from a QI Spine clinic?" : "QI Spine क्लिनिक से आ रहे हैं?"}</span>
+                  <span className="block text-body font-semibold">{en ? "Coming from a QI Spine clinic?" : "QI Spine क्लिनिक से आ रहे हैं?"}</span>
                   <span className="block text-sm text-ink-soft">{en ? "Sign in with the code your clinic sent you" : "क्लिनिक के भेजे कोड से साइन इन करें"}</span>
                 </span>
                 <NIco name="chev" />
@@ -59,7 +59,7 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
       p: en ? "A QI Spine physio sets your plan, sees every session and changes it as you get better." : "QI Spine के फ़िज़ियो आपकी योजना बनाते हैं, हर सेशन देखते हैं और सुधार के साथ बदलते हैं।",
       art: (
         <div className="nx-g w-[262px] p-4 text-left">
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3">
             <span className="nx-av !size-[52px]">
               <NIco name="user" />
             </span>
@@ -68,7 +68,7 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
               <p className="nx-sub">QI Spine</p>
             </div>
           </div>
-          <p className="mt-3.5 rounded-[18px_18px_18px_6px] bg-[rgba(31,51,80,.06)] px-3.5 py-3">{en ? "“Lovely work this week. Keep the squats slow.”" : "“इस हफ़्ते बहुत अच्छा। स्क्वैट धीरे करें।”"}</p>
+          <p className="mt-3 rounded-[18px_18px_18px_6px] bg-[rgba(31,51,80,.06)] px-3 py-3">{en ? "“Lovely work this week. Keep the squats slow.”" : "“इस हफ़्ते बहुत अच्छा। स्क्वैट धीरे करें।”"}</p>
         </div>
       ),
     },
@@ -91,17 +91,17 @@ export function WelcomeIntro({ onStart, onClinic }: { onStart: () => void; /** N
   const s = slides[slide]!;
   return (
     <Flow>
-      <div className="flex min-h-[46px] items-center gap-2.5">
+      <div className="flex min-h-[46px] items-center gap-2">
         <RoundBack label={en ? "Back" : "पीछे"} onClick={() => setSlide(slide ? slide - 1 : null)} />
         <span className="flex-1" />
-        <button type="button" className="nx-txtb !w-auto !px-1.5" onClick={onStart}>
+        <button type="button" className="nx-txtb !w-auto !px-2" onClick={onStart}>
           {en ? "Skip" : "छोड़ें"}
         </button>
       </div>
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         <div className="flex min-h-[262px] items-center justify-center">{s.art}</div>
         <h1 className="nx-q mt-6">{s.h}</h1>
-        <p className="nx-sub mt-1.5 max-w-[310px]">{s.p}</p>
+        <p className="nx-sub mt-2 max-w-[310px]">{s.p}</p>
         <div className="nx-dots">
           {slides.map((_, i) => (
             <i key={i} className={i === slide ? "on" : ""} />

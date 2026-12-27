@@ -28,12 +28,12 @@ export function FamilyHome({ me }: { me: Me }) {
   const current = list ? (list.length === 1 ? list[0] : list.find((f) => f.linkId === chosen)) : undefined;
   return (
     <div className="min-h-dvh">
-      <main className="nx-page mx-auto flex max-w-[860px] flex-col gap-3 px-4 pb-16 pt-5 lg:px-9 lg:pt-8">
+      <main className="nx-page mx-auto flex max-w-[860px] flex-col gap-3 px-4 pb-16 pt-5 lg:px-8 lg:pt-8">
         <header className="flex items-center justify-between gap-3">
           <span className="nx-brand !m-0" aria-label="Kynex">
             Kyn<span>ex</span>
           </span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <LangSwitch />
             <button type="button" className="nx-rb nx-g" aria-label={en ? "Sign out" : "साइन आउट"} disabled={signOut.isPending} onClick={() => signOut.mutate()}>
               <NIco name="logout" />
@@ -47,8 +47,8 @@ export function FamilyHome({ me }: { me: Me }) {
             <span className="nx-bigic mx-auto">
               <NIco name="lock" />
             </span>
-            <h1 className="mt-5 text-[24px] font-medium tracking-tight">{en ? "No one has added you yet" : "अभी किसी ने आपको नहीं जोड़ा"}</h1>
-            <p className="nx-sub mx-auto mt-2.5 max-w-[320px]">{en ? `Hello ${me.displayName}. When someone adds you to follow their recovery, it will show here.` : `नमस्ते ${nameLabel(me.displayName, en)}। जब कोई आपको अपनी रिकवरी देखने के लिए जोड़ेगा, वह यहाँ दिखेगी।`}</p>
+            <h1 className="mt-5 text-head font-medium tracking-tight">{en ? "No one has added you yet" : "अभी किसी ने आपको नहीं जोड़ा"}</h1>
+            <p className="nx-sub mx-auto mt-2 max-w-[320px]">{en ? `Hello ${me.displayName}. When someone adds you to follow their recovery, it will show here.` : `नमस्ते ${nameLabel(me.displayName, en)}। जब कोई आपको अपनी रिकवरी देखने के लिए जोड़ेगा, वह यहाँ दिखेगी।`}</p>
           </div>
         ) : !current ? (
           <>
@@ -97,10 +97,10 @@ export function Follow({ f, en, lang, onBack, looking }: { f: Following; en: boo
         <span className="nx-bigic mx-auto mt-4">
           <NIco name="lock" />
         </span>
-        <h1 className="mx-auto mt-5 max-w-[360px] text-[24px] font-medium leading-tight tracking-tight">
+        <h1 className="mx-auto mt-5 max-w-[360px] text-head font-medium leading-tight tracking-tight">
           {en ? `${who} has not shared their recovery with you yet` : `${who} ने अपनी रिकवरी अभी आपके साथ साझा नहीं की`}
         </h1>
-        <p className="nx-sub mx-auto mt-2.5 max-w-[340px]">
+        <p className="nx-sub mx-auto mt-2 max-w-[340px]">
           {looking
             ? en
               ? `Nothing of their recovery is shown until ${who} says yes.`
@@ -118,7 +118,7 @@ export function Follow({ f, en, lang, onBack, looking }: { f: Following; en: boo
             <button type="button" className="nx-pb" disabled={f.requested || act.busy} onClick={() => void act.run(() => must(askToFollow(f.linkId)))}>
               {f.requested ? (en ? "Request sent" : "अनुरोध भेज दिया") : en ? `Ask ${who} to share` : `${who} से साझा करने को कहें`}
             </button>
-            <p className="nx-sub mt-3 !text-[13px]">{en ? `Nothing of their recovery is shown until ${who} says yes.` : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`}</p>
+            <p className="nx-sub mt-3 !text-note">{en ? `Nothing of their recovery is shown until ${who} says yes.` : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`}</p>
             {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
           </div>
         )}
@@ -148,10 +148,10 @@ export function Follow({ f, en, lang, onBack, looking }: { f: Following; en: boo
           {p ? (
             <>
               <section className="card nx-card">
-                <p className="nx-lbl !m-0 !mb-1.5">{en ? "Pain now" : "अभी दर्द"}</p>
+                <p className="nx-lbl !m-0 !mb-2">{en ? "Pain now" : "अभी दर्द"}</p>
                 {pain ? (
                   <div className="flex items-baseline gap-3">
-                    <b className="text-[34px] font-light">{en ? `${pain.painLatest} of 10` : `10 में से ${pain.painLatest}`}</b>
+                    <b className="text-page font-light">{en ? `${pain.painLatest} of 10` : `10 में से ${pain.painLatest}`}</b>
                     <span className="nx-sub">{trend}</span>
                   </div>
                 ) : (
@@ -244,7 +244,7 @@ export function Follow({ f, en, lang, onBack, looking }: { f: Following; en: boo
             </div>
           )}
           {sent && (
-            <p role="status" className="nx-sub mt-2.5">
+            <p role="status" className="nx-sub mt-2">
               {en ? `Sent: “${sent}”` : `भेज दिया: “${cheerText(sent, false)}”`}
               {looking && (
                 <>
@@ -259,7 +259,7 @@ export function Follow({ f, en, lang, onBack, looking }: { f: Following; en: boo
           {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
         </div>
       </div>
-      <p className="nx-sub mt-2 text-center !text-[13px]">{en ? `You see only what ${who} allows. They can change this at any time.` : `आप वही देखते हैं जो ${who} इजाज़त दें। वे इसे कभी भी बदल सकते हैं।`}</p>
+      <p className="nx-sub mt-2 text-center !text-note">{en ? `You see only what ${who} allows. They can change this at any time.` : `आप वही देखते हैं जो ${who} इजाज़त दें। वे इसे कभी भी बदल सकते हैं।`}</p>
     </>
   );
 }

@@ -84,7 +84,7 @@ export function PlanOffer() {
       }
     >
       <h2 className="nx-q mt-3 whitespace-pre-line">{T.yourPlanAtHome[lang]}</h2>
-      <section className="nx-g nx-list mt-3.5">
+      <section className="nx-g nx-list mt-3">
         {GETS.map((g) => (
           <LinkRow key={g.en} icon={g.icon} title={g[lang]} />
         ))}
@@ -266,7 +266,7 @@ export function MyPlanPage({ me }: { me: Me }) {
           <div>
             <section className="nx-g nx-card">
               <p className="flex items-center justify-between gap-3">
-                <b className="text-[17px] font-semibold">{none && !sub ? T.noPlan[lang] : T.atHome[lang]}</b>
+                <b className="text-title font-semibold">{none && !sub ? T.noPlan[lang] : T.atHome[lang]}</b>
                 {sub && <span className={`sh-st ${sub.state === "active" ? "" : "off"}`}>{(sub.state === "active" ? T.active : sub.state === "cancelled" ? T.cancelled : T.ended)[lang]}</span>}
               </p>
               {sub && <p className="nx-sub">{sub.plan.name[lang]}</p>}
@@ -304,9 +304,9 @@ export function MyPlanPage({ me }: { me: Me }) {
               {d.payments.length > 0 && <LinkRow icon="file" title={T.payments[lang]} note={countPayments(d.payments.length, d.payments.every((p) => p.test), lang)} />}
               <LinkRow icon="chat" href="/care/chat" title={T.askPlan[lang]} note={T.askPlanNote[lang]} />
             </section>
-            {sub?.state === "cancelled" && <p className="mt-3 text-center text-[14px] text-ink-soft">{T.noMore[lang]}</p>}
+            {sub?.state === "cancelled" && <p className="mt-3 text-center text-body text-ink-soft">{T.noMore[lang]}</p>}
             {sub?.state === "active" && (
-              <button type="button" className="nx-txtb mt-1.5" onClick={() => setAsk(true)}>
+              <button type="button" className="nx-txtb mt-2" onClick={() => setAsk(true)}>
                 {T.cancelPlan[lang]}
               </button>
             )}
@@ -317,12 +317,12 @@ export function MyPlanPage({ me }: { me: Me }) {
       {ask && sub && (
         <Sheet onClose={() => setAsk(false)} label={T.cancelPlanQ[lang]}>
           <h3 className="text-center">{T.cancelPlanQ[lang]}</h3>
-          <p className="nx-sub mt-1.5 text-center">{cancelNote(sub.paidUntil, d!.everythingOpen, lang)}</p>
+          <p className="nx-sub mt-2 text-center">{cancelNote(sub.paidUntil, d!.everythingOpen, lang)}</p>
           <Bad>{error}</Bad>
           <button type="button" className="nx-pb mt-5" disabled={busy} data-needs-yes onClick={() => void run(cancelPlan)}>
             {T.yesCancel[lang]}
           </button>
-          <button type="button" className="nx-sb mt-2.5" onClick={() => setAsk(false)}>
+          <button type="button" className="nx-sb mt-2" onClick={() => setAsk(false)}>
             {T.keepPlan[lang]}
           </button>
         </Sheet>

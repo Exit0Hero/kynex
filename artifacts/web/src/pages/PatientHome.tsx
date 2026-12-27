@@ -116,7 +116,7 @@ export function PatientHome({ me }: { me: Me }) {
               <KynexAsks lang={lang} />
             </div>
           )}
-          <div className="grid gap-3 lg:mt-3 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
+          <div className="grid gap-3 lg:mt-3 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-4">
             <div className="flex flex-col gap-3">
               {t.plan && <WeekCard plan={t.plan} sessions={sessions ?? []} en={en} />}
               <section className="card nx-hero">
@@ -177,7 +177,7 @@ export function PatientHome({ me }: { me: Me }) {
             <div className="flex flex-col gap-3">
               {/* The detailed assessment, one question from Kynex (at most one a day), or its offer to add scan reports. */}
               {!planPrompt && !asksFirst && <KynexAsks lang={lang} />}
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button type="button" className="nx-g nx-act" onClick={() => setSheet("physio")}>
                   <span className="t">
                     <NIco name="chat" />
@@ -238,9 +238,9 @@ function WeekCard({ plan, sessions, en }: { plan: Plan; sessions: SessionRow[]; 
   const doneText = en ? `${doneThisWeek} ${doneThisWeek === 1 ? "session" : "sessions"} this week` : `इस सप्ताह ${doneThisWeek} सेशन`;
   return (
     <section className="card p-4">
-      <div className="flex items-center justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <b className="text-[17px] font-semibold">{en ? "Your recovery plan" : "आपकी रिकवरी योजना"}</b>
+          <b className="text-title font-semibold">{en ? "Your recovery plan" : "आपकी रिकवरी योजना"}</b>
           <p className="nx-sub mt-0.5">
             {weekText} · {doneText}
           </p>
@@ -249,7 +249,7 @@ function WeekCard({ plan, sessions, en }: { plan: Plan; sessions: SessionRow[]; 
           <NIco name="chev" />
         </Link>
       </div>
-      <div className="mt-3.5 flex justify-between">
+      <div className="mt-3 flex justify-between">
         {days.map((d) => (
           <div key={d.key} className={`nx-day ${d.state} ${d.now ? "now" : ""}`}>
             {d.letter}
@@ -289,9 +289,9 @@ function PainCard({ sessions, en }: { sessions: SessionRow[]; en: boolean }) {
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   return (
     <Link href="/progress" className="card block p-4">
-      <span className="flex items-center justify-between gap-2.5">
+      <span className="flex items-center justify-between gap-2">
         <span>
-          <b className="text-[17px] font-semibold">{en ? "Your pain level" : "आपके दर्द का स्तर"}</b>
+          <b className="text-title font-semibold">{en ? "Your pain level" : "आपके दर्द का स्तर"}</b>
           <span className="nx-sub mt-0.5 block">{sub}</span>
         </span>
         <span className="text-[#8a94a0]">
@@ -312,10 +312,10 @@ function PainCard({ sessions, en }: { sessions: SessionRow[]; en: boolean }) {
               <path d={`${line} L296 104 L4 104Z`} fill="url(#nx-pain)" />
               <path d={line} fill="none" stroke="#f48020" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             </svg>
-            <span className="absolute right-0 top-3.5 text-[11.5px] text-[#8a94a0]">{en ? "Extreme" : "बहुत तेज़"}</span>
-            <span className="absolute bottom-2 right-0 text-[11.5px] text-[#8a94a0]">{en ? "No pain" : "दर्द नहीं"}</span>
+            <span className="absolute right-0 top-3.5 text-tiny text-[#8a94a0]">{en ? "Extreme" : "बहुत तेज़"}</span>
+            <span className="absolute bottom-2 right-0 text-tiny text-[#8a94a0]">{en ? "No pain" : "दर्द नहीं"}</span>
           </span>
-          <span className="flex justify-between text-[13px] text-ink-soft">
+          <span className="flex justify-between text-note text-ink-soft">
             <span>{en ? `${pts.length} sessions ago` : `${pts.length} सेशन पहले`}</span>
             <span>{en ? "Latest" : "ताज़ा"}</span>
           </span>
@@ -413,8 +413,8 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
             <NIco name="check" />
           </b>
         </span>
-        <h3 className="mt-3.5 text-center">{en ? "Sent to your physio" : "आपके फ़िज़ियो को भेज दिया"}</h3>
-        <p className="nx-sub mt-1.5 text-center">
+        <h3 className="mt-3 text-center">{en ? "Sent to your physio" : "आपके फ़िज़ियो को भेज दिया"}</h3>
+        <p className="nx-sub mt-2 text-center">
           {en ? "Your physio and the care team can see it now. If it gets worse, call 112." : "आपके फ़िज़ियो और देखभाल टीम इसे अभी देख सकते हैं। अगर बढ़ जाए, तो 112 पर कॉल करें।"}
         </p>
         <button type="button" className="nx-pb mt-4" onClick={onClose}>
@@ -425,15 +425,15 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
   }
   return (
     <Sheet onClose={onClose} label={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"}>
-      <span className="mb-3.5 grid size-[60px] place-items-center rounded-full bg-[rgba(214,69,69,.12)] text-[#d64545]">
+      <span className="mb-3 grid size-[60px] place-items-center rounded-full bg-[rgba(214,69,69,.12)] text-[#d64545]">
         <NIco name="alert" size={30} />
       </span>
       <h3>{en ? "Shall I send this alert to your physio now?" : "क्या मैं यह अलर्ट अभी आपके फ़िज़ियो को भेज दूँ?"}</h3>
-      <p className="nx-sub mt-1.5">
+      <p className="nx-sub mt-2">
         {en ? `"${name} is reporting extreme pain." Your physio and the care team see it at once.` : `"${name} बहुत तेज़ दर्द बता रहे हैं।" आपके फ़िज़ियो और देखभाल टीम इसे तुरंत देखेंगे।`}
       </p>
       {error && <p className="mt-2 text-sm text-bad">{error}</p>}
-      <div className="mt-3.5 flex gap-2.5">
+      <div className="mt-3 flex gap-2">
         <button type="button" className="nx-pb red flex-1" disabled={state === "busy"} onClick={send}>
           {en ? "Yes, send" : "हाँ, भेजें"}
         </button>
@@ -441,7 +441,7 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
           {en ? "No" : "नहीं"}
         </button>
       </div>
-      <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
+      <p className="mt-3 text-center text-note text-[#6f7b89]">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
     </Sheet>
   );
 }
@@ -477,7 +477,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
   return (
     <section className="card p-5" aria-label={en ? "Your care plan" : "आपकी देखभाल योजना"}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[16.5px] font-semibold">{en ? "Your care plan" : "आपकी देखभाल योजना"}</h2>
+        <h2 className="text-title font-semibold">{en ? "Your care plan" : "आपकी देखभाल योजना"}</h2>
         <Badge tone="warn">{en ? "In progress" : "जारी"}</Badge>
       </div>
       <ol className="mt-3 flex flex-col">
@@ -493,7 +493,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
                 {i < steps.length - 1 && <span className={`w-0.5 flex-1 ${st.state === "done" ? "bg-good" : "bg-field"}`} />}
               </span>
               <span className="min-w-0 flex-1 pb-4">
-                <span className={`block text-[15px] font-semibold ${st.state === "next" ? "text-ink-soft" : ""}`}>{st.t}</span>
+                <span className={`block text-body font-semibold ${st.state === "next" ? "text-ink-soft" : ""}`}>{st.t}</span>
                 <span className="block text-xs text-ink-soft">{st.d}</span>
               </span>
               {"href" in st && st.href && <NIco name="chev" className="mt-0.5 text-[#8a94a0]" />}

@@ -379,15 +379,15 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
               <button type="button" className="nx-pb" onClick={() => leave(DETAILED_PATH)}>
                 {en ? "Start the detailed assessment" : "Detailed assessment शुरू करें"}
               </button>
-              <button type="button" className="nx-sb mt-2.5" onClick={() => leave("/")}>
+              <button type="button" className="nx-sb mt-2" onClick={() => leave("/")}>
                 {en ? "Later" : "बाद में"}
               </button>
-              <p className="mt-2 text-center text-[13px] text-ink-soft">{en ? "4 short parts. Stop at any time, your answers are kept." : "4 छोटे part। जब चाहें रुकिए, आपके जवाब सेव रहेंगे।"}</p>
+              <p className="mt-2 text-center text-note text-ink-soft">{en ? "4 short parts. Stop at any time, your answers are kept." : "4 छोटे part। जब चाहें रुकिए, आपके जवाब सेव रहेंगे।"}</p>
             </>
           )
         }
       >
-        <div className="mt-[14px] flex items-center gap-4">
+        <div className="mt-3 flex items-center gap-4">
           <BodyMark picked={hurtsOf(state.answers.s1).map((h) => AREA[h.place] ?? h.place)} label={en ? "Where it hurts" : "कहाँ दर्द है"} height={170} />
           <h1 className="nx-q">
             {en ? `Thank you, ${firstName}.` : `शुक्रिया, ${firstName}।`}
@@ -395,12 +395,12 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
             {en ? "Here is your first picture." : "अब तक हमने आपके बारे में यह समझा।"}
           </h1>
         </div>
-        <div className="nx-g nx-list mt-[18px]">
+        <div className="nx-g nx-list mt-4">
           {p.where && <Row12 icon="target" title={en ? "Where" : "कहाँ"} note={p.where} />}
           {p.howLong && <Row12 icon="clock" title={en ? "How long" : "कब से"} note={p.howLong} />}
           {p.worse && <Row12 icon="chart" title={en ? "What makes it worse" : "किससे बढ़ता है"} note={p.worse} />}
         </div>
-        <p className="nx-sub mt-4 text-[15.5px] leading-normal">{en ? "A few more questions help your physio plan your care. I will not ask you the same thing twice." : "कुछ और सवालों से आपके फ़िज़ियो आपका plan बेहतर बना पाएँगे। मैं एक ही बात दो बार नहीं पूछूँगा।"}</p>
+        <p className="nx-sub mt-4 text-body leading-normal">{en ? "A few more questions help your physio plan your care. I will not ask you the same thing twice." : "कुछ और सवालों से आपके फ़िज़ियो आपका plan बेहतर बना पाएँगे। मैं एक ही बात दो बार नहीं पूछूँगा।"}</p>
       </Page12>
     );
   }
@@ -453,7 +453,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
         }
       >
         <h1 className="nx-q mt-3">{state.done ? (en ? "What Kynex knows so far" : "Kynex अब तक क्या जानता है") : en ? "Here’s what I understood" : "मैंने यह समझा"}</h1>
-        <p className="nx-sub mt-1.5">{en ? "Tap any line to change it." : "बदलने के लिए किसी भी लाइन पर टैप कीजिए।"}</p>
+        <p className="nx-sub mt-2">{en ? "Tap any line to change it." : "बदलने के लिए किसी भी लाइन पर टैप कीजिए।"}</p>
         <div className="nx-s12-sum mt-2">
           {groups.map((g) => (
             <button key={g.title} type="button" className="nx-sgrp" onClick={() => open(g.open)}>
@@ -484,7 +484,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
       >
         <div className="mt-4">
           <KynexLine topic="" text={firstAsk} />
-          <p className="nx-sub mt-2.5 text-[16.5px] leading-snug">{sub}</p>
+          <p className="nx-sub mt-2 text-title leading-snug">{sub}</p>
         </div>
         <div className="nx-s12-ways">
           <button
@@ -525,12 +525,12 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
           </button>
         </div>
         {ai.available && (
-          <p className="nx-or mt-5 text-[14.5px]">
+          <p className="nx-or mt-5 text-body">
             <NIco name="wave" />
             {en ? "You can also just say “talk” or “screen”." : "आप बस “बात” या “स्क्रीन” भी कह सकते हैं।"}
           </p>
         )}
-        <p className="nx-sub mt-3.5 text-[14.5px]">{en ? "You can change at any time. Your answers are kept." : "आप कभी भी बदल सकते हैं। आपके जवाब सेव रहेंगे।"}</p>
+        <p className="nx-sub mt-3 text-body">{en ? "You can change at any time. Your answers are kept." : "आप कभी भी बदल सकते हैं। आपके जवाब सेव रहेंगे।"}</p>
         <KynexAI lang={lang} prompt={{ key: "signup-way", text: firstAsk, aloud: `${firstAsk} ${en ? "You can talk to me, or tap your answers on the screen." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब चुन सकते हैं।"}`, choices: [], voiceOnly: true, recorded: true }} />
       </Page12>
     );
@@ -560,7 +560,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
           <span className="nx-bigic">
             <NIco name="wave" />
           </span>
-          <h1 className="nx-q mt-[18px]">
+          <h1 className="nx-q mt-4">
             {en ? "No problem." : "कोई बात नहीं।"}
             <br />
             {en ? "We will use the screen." : "हम स्क्रीन पर करेंगे।"}
@@ -953,7 +953,7 @@ function Places({ value, lang, busy, top, foot, message, onSave }: { value: Hurt
           <div className="mt-4">
             <ChooseOne options={askSpot ? (SPOTS[h.place] ?? []) : LEVELS} value={askSpot ? h.spot : h.level} label={opt(h.place, lang)} lang={lang} busy={false} onPick={(o) => set(h.place, askSpot ? { spot: o } : { level: o })} />
           </div>
-          <div className="mt-3 flex items-center justify-between gap-3 text-[14.5px]">
+          <div className="mt-3 flex items-center justify-between gap-3 text-body">
             {needsSpot && !askSpot ? (
               <button type="button" className="underline" onClick={() => setSpotOpen(true)}>
                 {opt(h.spot!, lang)} · {en ? "change" : "बदलें"}

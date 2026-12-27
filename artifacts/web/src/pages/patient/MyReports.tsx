@@ -35,7 +35,7 @@ export function MyReports({ me }: { me: Me }) {
                         : `${s.exercises} ${en ? "exercises" : "एक्सरसाइज़"} · ${s.repsFull} ${en ? "full reps" : "पूरे रेप"} · ${en ? "pain" : "दर्द"} ${s.painBefore ?? "–"} → ${s.painAfter ?? "–"}`}
                     </span>
                   </span>
-                  <span className="flex gap-1.5">
+                  <span className="flex gap-2">
                     {s.problems > 0 && <Badge tone="warn">⚠ {s.problems}</Badge>}
                     {s.reviewed && <Badge tone="good">{en ? "Doctor reviewed" : "डॉक्टर ने देखा"}</Badge>}
                   </span>

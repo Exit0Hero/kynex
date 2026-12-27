@@ -167,7 +167,7 @@ export function SafetyCheck({
           )}
         </div>
       </div>
-      <div className="mt-auto flex w-full flex-col pr-[76px] pt-[18px] lg:max-w-[420px] lg:self-center lg:pr-0">
+      <div className="mt-auto flex w-full flex-col pr-[76px] pt-4 lg:max-w-[420px] lg:self-center lg:pr-0">
         {done && (
           <button type="button" className="nx-pb" disabled={saving} onClick={onNext}>
             {en ? "Continue" : "आगे बढ़ें"}
@@ -273,7 +273,7 @@ export function Understood({
     <CvPage>
       <CvBar parts={parts} index={parts.length - 1} en={en} onBack={onBack} />
       <h1 className="nx-q mt-4">{en ? "Here’s what I understood" : "मैंने यह समझा"}</h1>
-      <p className="nx-sub mt-1.5">{en ? "Tap any line to change it, or just tell me." : "बदलने के लिए किसी भी लाइन पर टैप करें, या बस बता दीजिए।"}</p>
+      <p className="nx-sub mt-2">{en ? "Tap any line to change it, or just tell me." : "बदलने के लिए किसी भी लाइन पर टैप करें, या बस बता दीजिए।"}</p>
       <div className="nx-sumc mt-2" aria-busy={busy}>
         {parts.map((p, i) => {
           const text = sentences(p, state.questions, answers, profile, lang);
@@ -294,7 +294,7 @@ export function Understood({
           {error ?? message}
         </p>
       )}
-      <div className="mt-auto flex w-full flex-col pr-[76px] pt-[18px] lg:max-w-[420px] lg:self-center lg:pr-0">
+      <div className="mt-auto flex w-full flex-col pr-[76px] pt-4 lg:max-w-[420px] lg:self-center lg:pr-0">
         <button type="button" className="nx-pb" disabled={busy} onClick={onYes}>
           {en ? "Yes, that’s right" : "हाँ, यह सही है"}
         </button>
@@ -368,7 +368,7 @@ export function ProfileView({
   const unsureCards = (
     <>
       {profile.unsure.map((u) => (
-        <div key={u.id} className="nx-g nx-unsure mb-3.5">
+        <div key={u.id} className="nx-g nx-unsure mb-3">
           <p className="ut">
             <NIco name="alert" />
             {en ? "Kynex is not sure" : "Kynex को पक्का नहीं पता"}
@@ -389,18 +389,18 @@ export function ProfileView({
   return (
     <CvPage>
       <CvTitleBar title={en ? "Your profile" : "आपकी प्रोफ़ाइल"} en={en} onBack={onBack} />
-      <h1 className="nx-q mt-3.5">{en ? "What Kynex knows so far" : "Kynex अब तक क्या जानता है"}</h1>
-      <p className="nx-sub mt-1.5">{en ? "In your words. Tap the pencil to correct anything." : "आपके अपने शब्दों में। कुछ ठीक करना हो तो पेंसिल पर टैप करें।"}</p>
-      <div className="nx-cvcols even mt-3.5">
+      <h1 className="nx-q mt-3">{en ? "What Kynex knows so far" : "Kynex अब तक क्या जानता है"}</h1>
+      <p className="nx-sub mt-2">{en ? "In your words. Tap the pencil to correct anything." : "आपके अपने शब्दों में। कुछ ठीक करना हो तो पेंसिल पर टैप करें।"}</p>
+      <div className="nx-cvcols even mt-3">
         <div>
           <div className="lg:hidden">{unsureCards}</div>
           {groups.length === 0 ? (
-            <p className="nx-g px-[18px] py-5 text-[15.5px] text-ink-soft">{en ? "Nothing yet. It fills in as you answer." : "अभी कुछ नहीं। आपके जवाबों से यह भरता जाएगा।"}</p>
+            <p className="nx-g px-4 py-5 text-body text-ink-soft">{en ? "Nothing yet. It fills in as you answer." : "अभी कुछ नहीं। आपके जवाबों से यह भरता जाएगा।"}</p>
           ) : (
             groups.map((g, n) => (
               <div key={g.part.moment.id}>
                 <p className={`nx-lbl ${n === 0 ? "!mt-1" : ""}`}>{g.part.moment.name[lang]}</p>
-                <div className="nx-g px-[18px] py-1">
+                <div className="nx-g px-4 py-1">
                   {g.facts.map((f) => (
                     <div key={f.key} className="nx-pf">
                       <div>
@@ -442,7 +442,7 @@ export function ProfileView({
               </div>
             </>
           )}
-          <div className="nx-g nx-list mt-3.5">
+          <div className="nx-g nx-list mt-3">
             <Row icon="list" title={en ? "How Kynex uses this" : "Kynex इसका क्या करता है"} onClick={onUse} />
             {finishedAll && (
               <Row
@@ -539,7 +539,7 @@ export function HowUsed({ lang, state, profile, onBack }: { lang: Lang; state: Q
   return (
     <CvPage>
       <CvTitleBar title={en ? "How it is used" : "इसका क्या होता है"} en={en} onBack={onBack} />
-      <h1 className="nx-q mt-3.5">{en ? "What you told Kynex shapes what comes next" : "आपने Kynex को जो बताया, आगे सब उसी से तय होता है"}</h1>
+      <h1 className="nx-q mt-3">{en ? "What you told Kynex shapes what comes next" : "आपने Kynex को जो बताया, आगे सब उसी से तय होता है"}</h1>
       <div className="nx-useg">
         {cards.map((c) => (
           <div key={c.title} className="nx-g nx-usec">
@@ -555,7 +555,7 @@ export function HowUsed({ lang, state, profile, onBack }: { lang: Lang; state: Q
           </div>
         ))}
       </div>
-      <p className="nx-sub mt-[18px] flex items-center gap-2.5 text-[15.5px]">
+      <p className="nx-sub mt-4 flex items-center gap-2 text-body">
         <span className="text-[#f48020]">
           <NIco name="shield" size={20} />
         </span>
@@ -584,7 +584,7 @@ export function FirstPicture({ lang, name, state, profile, onTests, onLater }: {
   return (
     <CvPage>
       <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col">
-        <div className="mt-[22px] flex items-center gap-4">
+        <div className="mt-5 flex items-center gap-4">
           <BodyMark picked={areas} label={en ? "Where it hurts" : "कहाँ दर्द है"} height={170} />
           <h1 className="nx-q">
             {en ? `Thank you, ${name}.` : `शुक्रिया, ${name}।`}
@@ -592,27 +592,27 @@ export function FirstPicture({ lang, name, state, profile, onTests, onLater }: {
             {en ? "Here is your first picture." : "अब तक हमने आपके बारे में यह समझा।"}
           </h1>
         </div>
-        <div className="nx-g nx-list mt-[18px]">
+        <div className="nx-g nx-list mt-4">
           {say("2.1") && <Row icon="target" title={en ? "Where" : "कहाँ"} note={where} />}
           {say("2.3") && <Row icon="clock" title={en ? "How long" : "कब से"} note={long} />}
           {say("7.1") && <Row icon="heart" title={en ? "What matters to you" : "आपके लिए क्या ज़रूरी है"} note={cap(say("7.1"))} />}
         </div>
-        <p className="nx-sub mt-4 text-[15.5px] leading-normal">
+        <p className="nx-sub mt-4 text-body leading-normal">
           {notes.includes("let_down") && (en ? "You have already tried a lot. " : "आपने पहले काफ़ी कोशिश की है। ")}
           {notes.includes("gently") && (en ? "We will start gently. " : "हम धीरे-धीरे शुरू करेंगे। ")}
           {en ? "Your physio reads all of this and confirms your plan." : "आपके फ़िज़ियो यह सब पढ़कर आपका plan पक्का करेंगे।"}
         </p>
-        <div className="mt-auto flex w-full flex-col pt-[18px] lg:max-w-[420px] lg:self-center">
+        <div className="mt-auto flex w-full flex-col pt-4 lg:max-w-[420px] lg:self-center">
           {tests === "none" ? (
             <>
               <button type="button" className="nx-pb" onClick={onTests}>
                 <NIco name="cam" />
                 {en ? "Do the short movement test" : "छोटा movement test कीजिए"}
               </button>
-              <button type="button" className="nx-sb mt-2.5" onClick={onLater}>
+              <button type="button" className="nx-sb mt-2" onClick={onLater}>
                 {en ? "Later" : "बाद में"}
               </button>
-              <p className="mt-2.5 text-center text-[13px] text-ink-soft">{en ? "About 2 minutes. You can stop at any time." : "लगभग 2 मिनट। जब चाहें, रोक दीजिए।"}</p>
+              <p className="mt-2 text-center text-note text-ink-soft">{en ? "About 2 minutes. You can stop at any time." : "लगभग 2 मिनट। जब चाहें, रोक दीजिए।"}</p>
             </>
           ) : (
             <button type="button" className="nx-pb" onClick={onLater}>

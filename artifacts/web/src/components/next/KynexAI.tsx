@@ -355,16 +355,16 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
         <div className="nx-dim" role="dialog" aria-modal="true" aria-label={ai.card.question}>
           <div className="nx-sheet">
             <h3 className={ai.card.done ? "text-center" : ""}>{ai.card.question}</h3>
-            {ai.card.detail && <p className="nx-sub mt-1.5">{ai.card.detail}</p>}
+            {ai.card.detail && <p className="nx-sub mt-2">{ai.card.detail}</p>}
             {ai.card.done ? (
               <button type="button" className="nx-pb mt-4" onClick={ai.closeCard}>{en ? "Close" : "बंद करें"}</button>
             ) : (
               <>
-                <div className="mt-3.5 flex gap-2.5">
+                <div className="mt-3 flex gap-2">
                   <button type="button" className="nx-pb flex-1" onClick={() => ai.answerCard(true)}>{en ? "Yes" : "हाँ"}</button>
                   <button type="button" className="nx-sb grey flex-1" onClick={() => ai.answerCard(false)}>{en ? "No" : "नहीं"}</button>
                 </div>
-                <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "Press, or just say yes or no." : "दबाइए, या हाँ या नहीं कहिए।"}</p>
+                <p className="mt-3 text-center text-note text-[#6f7b89]">{en ? "Press, or just say yes or no." : "दबाइए, या हाँ या नहीं कहिए।"}</p>
               </>
             )}
           </div>
@@ -377,10 +377,10 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
             <h3>{en ? "What can I say?" : "मैं क्या कह सकता हूँ?"}</h3>
             {SAY.map((g) => (
               <div key={g.en[0]}>
-                <p className="nx-lbl !mb-1.5 !mt-4">{g[lang][0]}</p>
+                <p className="nx-lbl !mb-2 !mt-4">{g[lang][0]}</p>
                 <div className="flex flex-wrap gap-2">
                   {g[lang][1].filter((s) => journey?.way === "centre" || !VISIT_SAY.includes(s)).map((s) => (
-                    <button key={s} type="button" className="rounded-full bg-white px-3.5 py-2 text-sm shadow-sm" onClick={() => ai.ask(s)}>
+                    <button key={s} type="button" className="rounded-full bg-white px-3 py-2 text-sm shadow-sm" onClick={() => ai.ask(s)}>
                       “{s}”
                     </button>
                   ))}

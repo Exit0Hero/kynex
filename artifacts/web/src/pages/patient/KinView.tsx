@@ -23,12 +23,12 @@ export function KinViewPage({ me, memberId }: { me: Me; memberId: string }) {
   const f = ok(q);
   return (
     <div className="min-h-dvh">
-      <main className="nx-page mx-auto flex max-w-[860px] flex-col gap-3 px-4 pb-16 pt-5 lg:px-9 lg:pt-8">
+      <main className="nx-page mx-auto flex max-w-[860px] flex-col gap-3 px-4 pb-16 pt-5 lg:px-8 lg:pt-8">
         <header className="flex items-center gap-3">
           <Link href={member ? `/kin/${memberId}` : "/kin"} className="nx-rb nx-g" aria-label={en ? "Back" : "वापस"}>
             <NIco name="back" />
           </Link>
-          {member && <span className="min-w-0 flex-1 text-[15px] font-semibold">{en ? `This is what ${member.name} sees` : `${nameLabel(member.name, en)} को यह दिखता है`}</span>}
+          {member && <span className="min-w-0 flex-1 text-body font-semibold">{en ? `This is what ${member.name} sees` : `${nameLabel(member.name, en)} को यह दिखता है`}</span>}
         </header>
         {f ? (
           <Follow f={f} en={en} lang={lang} looking={{ cheer: me.testAccount ? (text) => must(sendSampleCheer(memberId, { text })) : undefined }} />

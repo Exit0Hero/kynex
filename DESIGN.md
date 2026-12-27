@@ -47,7 +47,7 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 ## Surfaces and shapes
 
 - **Glass cards** (`.card`, `.nx-g`): see-through white, blur behind, thin white edge, soft navy shadow, 26 to 30 px corners. They pick up the colour they scroll over and must stand clearly apart from the background.
-- **Buttons:** pills. Main action solid orange, white text, at least 56 px tall. Second action white with an orange outline. Third action a plain underlined line.
+- **Buttons:** pills. Main action solid orange, white text, at least 56 px tall. White on this orange (`#f48020`) is the project head's decision (28 Dec 2026): do not change the text colour or the orange, and do not raise it again as a contrast finding. Second action white with an orange outline. Third action a plain underlined line.
 - **Round things:** avatars and icon circles. Touch targets at least 44 px.
 - **Lists:** rows in one card, thin line between, icon in a soft circle, title with one short line under it, arrow if it opens something.
 - **Pop-ups:** one card in the middle over a dimmed, blurred page. A question, one line of what it means, then Yes / No.

@@ -74,17 +74,17 @@ export function Step({ onBack, children, footer }: { onBack?: () => void; childr
         <img src="/art/hero34.webp" alt="" className="absolute -right-10 top-8 h-[88%] max-w-none opacity-90 drop-shadow-[0_0_40px_rgba(255,138,31,.35)]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,22,32,0)_40%,rgba(8,22,32,.9)_85%)]" />
         <div className="absolute inset-x-10 bottom-10 flex flex-col gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#FFB15C] to-accent-500 text-xl font-extrabold text-ink">K</div>
             <div>
-              <div className="text-[22px] font-extrabold tracking-tight">Kynex</div>
+              <div className="text-sub font-extrabold tracking-tight">Kynex</div>
               <div className="-mt-0.5 text-xs font-semibold text-[#A9B7C3]">{en ? "by QI Spine" : "QI Spine की तरफ़ से"}</div>
             </div>
           </div>
-          <p className="h-display text-[34px]">{en ? "Your physio, with you at every exercise." : "आपका फ़िज़ियो, हर एक्सरसाइज़ में आपके साथ।"}</p>
+          <p className="h-display text-page">{en ? "Your physio, with you at every exercise." : "आपका फ़िज़ियो, हर एक्सरसाइज़ में आपके साथ।"}</p>
         </div>
       </aside>
-      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-7 pt-4 md:justify-center md:py-12">
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6 pt-4 md:justify-center md:py-12">
         <div className="flex min-h-14 items-center">
           {onBack && (
             <button type="button" onClick={onBack} aria-label={en ? "Back" : "वापस"} className="-ml-1 grid size-11 place-items-center rounded-full border border-line bg-white">
@@ -186,7 +186,7 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
               <button type="submit" disabled={request.isPending} className="btn-primary">
                 {request.isPending ? (en ? "Sending…" : "भेज रहे हैं…") : en ? "Send code" : "कोड भेजें"}
               </button>
-              <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-faint">
+              <p className="flex items-center justify-center gap-2 text-center text-xs text-ink-faint">
                 <Icon d={LOCK} size={14} /> {en ? "Your number is only used to sign in and reach you." : "आपका नंबर सिर्फ़ साइन इन करने और आपसे बात करने के लिए इस्तेमाल होता है।"}
               </p>
               <button type="button" onClick={onStaff} className="btn-ghost text-sm underline underline-offset-2">
@@ -212,15 +212,15 @@ function PatientSignIn({ onBack, onStaff }: { onBack: () => void; onStaff: () =>
             )}
           </h1>
           <p className="text-ink-soft">{en ? "We'll send you a 6-digit code to sign in. No password to remember." : "साइन इन के लिए हम आपको 6 अंकों का कोड भेजेंगे। कोई पासवर्ड याद रखने की ज़रूरत नहीं।"}</p>
-          <div className="flex gap-2.5">
-            <div className="field flex w-[118px] shrink-0 flex-col py-2.5">
-              <span className="text-[12.5px] font-semibold text-ink-faint">{en ? "Country" : "देश"}</span>
+          <div className="flex gap-2">
+            <div className="field flex w-[118px] shrink-0 flex-col py-2">
+              <span className="text-note font-semibold text-ink-faint">{en ? "Country" : "देश"}</span>
               <span className="flex items-center gap-2">
                 <IndiaFlag /> {COUNTRY_CODE}
               </span>
             </div>
-            <label className="field flex min-w-0 flex-1 flex-col py-2.5">
-              <span className="text-[12.5px] font-semibold text-ink-faint">{en ? "Mobile number" : "मोबाइल नंबर"}</span>
+            <label className="field flex min-w-0 flex-1 flex-col py-2">
+              <span className="text-note font-semibold text-ink-faint">{en ? "Mobile number" : "मोबाइल नंबर"}</span>
               <input
                 type="tel"
                 inputMode="tel"
@@ -296,12 +296,12 @@ function WhatsAppTick() {
   }
   return (
     <div className="-mt-1 pl-1">
-      <button type="button" role="checkbox" aria-checked={on} onClick={toggle} className="flex items-center gap-2.5 text-left">
+      <button type="button" role="checkbox" aria-checked={on} onClick={toggle} className="flex items-center gap-2 text-left">
         <span className={`tick !size-6 ${on ? "!border-accent-500 !bg-accent-500 text-ink" : ""}`}>{on && <Icon d="M5 12l5 5 9-10" size={14} className="[stroke-width:3]" />}</span>
         <span className="grid size-[26px] shrink-0 place-items-center rounded-full bg-[#25D366] text-white">
           <Icon d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z" size={14} />
         </span>
-        <span className="text-[13.5px] font-semibold">{en ? "Allow updates on WhatsApp" : "WhatsApp पर अपडेट पाएं"}</span>
+        <span className="text-note font-semibold">{en ? "Allow updates on WhatsApp" : "WhatsApp पर अपडेट पाएं"}</span>
       </button>
       <p className="mt-0.5 pl-[38px] text-xs text-ink-faint">{en ? "Session reminders and visit updates. You can turn this off any time." : "सेशन के रिमाइंडर और विज़िट की जानकारी। आप इसे कभी भी बंद कर सकते हैं।"}</p>
     </div>
@@ -314,13 +314,13 @@ function CodeBoxes({ value, onChange, length = 6 }: { value: string; onChange: (
   const en = lang === "en";
   const long = length > 6;
   return (
-    <label className={`relative flex ${long ? "gap-1.5" : "gap-2"}`}>
+    <label className={`relative flex ${long ? "gap-2" : "gap-2"}`}>
       <span className="sr-only">{en ? `${length}-digit code` : `${length} अंकों का कोड`}</span>
       {Array.from({ length }, (_, i) => (
         <span
           key={i}
           aria-hidden="true"
-          className={`field grid min-w-0 flex-1 place-items-center p-0 font-semibold ${long ? "h-[54px] text-[22px]" : "h-[62px] text-[26px]"} ${long && i === length / 2 ? "ml-2.5" : ""} ${i === Math.min(value.length, length - 1) ? "!border-accent-500 shadow-[0_0_0_4px_rgba(255,120,0,.12)]" : ""}`}
+          className={`field grid min-w-0 flex-1 place-items-center p-0 font-semibold ${long ? "h-[54px] text-sub" : "h-[62px] text-ask"} ${long && i === length / 2 ? "ml-2" : ""} ${i === Math.min(value.length, length - 1) ? "!border-accent-500 shadow-[0_0_0_4px_rgba(255,120,0,.12)]" : ""}`}
         >
           {value[i] ?? ""}
         </span>
@@ -410,9 +410,9 @@ function ClinicCodeSignIn({ onBack, onMobile }: { onBack: () => void; onMobile: 
         <Alert message={message} />
         <TestHint>
           <span className="block">Clinic demo codes (tap one):</span>
-          <span className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          <span className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {CLINIC_DEMO_CODES.map((c, i) => (
-              <button key={c} type="button" className="rounded-full bg-white px-2 py-1 text-[12.5px] font-semibold text-accent-600 ring-1 ring-accent-200" onClick={() => setCode(c)}>
+              <button key={c} type="button" className="rounded-full bg-white px-2 py-1 text-note font-semibold text-accent-600 ring-1 ring-accent-200" onClick={() => setCode(c)}>
                 {i + 1}. {c.slice(0, 4)} {c.slice(4)}
               </button>
             ))}
@@ -427,7 +427,7 @@ function ClinicCodeSignIn({ onBack, onMobile }: { onBack: () => void; onMobile: 
 function TestHint({ children }: { children: ReactNode }) {
   return (
     <p className="rounded-2xl border border-dashed border-accent-200 bg-accent-50 px-4 py-3 text-sm text-ink-soft">
-      <span className="mr-1.5 rounded-full bg-accent-100 px-2 py-0.5 text-xs font-bold text-accent-700">Testing</span>
+      <span className="mr-2 rounded-full bg-accent-100 px-2 py-0.5 text-xs font-bold text-accent-700">Testing</span>
       {children}
     </p>
   );
@@ -479,8 +479,8 @@ function StaffSignIn({ onPatient }: { onPatient: () => void }) {
       >
         <div className="eyebrow">Clinic staff</div>
         <h1 className="h-display">Sign in with email</h1>
-        <label className="field flex flex-col py-2.5">
-          <span className="text-[12.5px] font-semibold text-ink-faint">Email</span>
+        <label className="field flex flex-col py-2">
+          <span className="text-note font-semibold text-ink-faint">Email</span>
           <input
             type="email"
             autoComplete="username"
@@ -491,8 +491,8 @@ function StaffSignIn({ onPatient }: { onPatient: () => void }) {
             className="w-full bg-transparent outline-none"
           />
         </label>
-        <label className="field flex flex-col py-2.5">
-          <span className="text-[12.5px] font-semibold text-ink-faint">Password</span>
+        <label className="field flex flex-col py-2">
+          <span className="text-note font-semibold text-ink-faint">Password</span>
           <input
             type="password"
             autoComplete="current-password"

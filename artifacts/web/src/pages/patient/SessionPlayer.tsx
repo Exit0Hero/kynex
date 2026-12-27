@@ -431,7 +431,7 @@ function Player({
         <div className="flex flex-1 flex-col items-center pt-2 text-center">
           <DoneRing done={!stopped || t.counted > 0} />
           <h1 className="nx-h2 mt-4">{stopped ? (en ? "Exercise stopped" : "एक्सरसाइज़ रोकी गई") : en ? "Exercise complete" : "एक्सरसाइज़ पूरी"}</h1>
-          <p className="nx-sub mt-1.5">
+          <p className="nx-sub mt-2">
             {stopped
               ? t.counted === 0
                 ? en ? `No ${def.kind === "reps" ? "reps were" : "hold was"} counted for ${def.name.en} this time.` : `इस बार ${def.name.hi} में कुछ गिना नहीं गया।`
@@ -439,7 +439,7 @@ function Player({
               : en ? `Nice work, ${name}. ${def.name.en} is done.` : `बहुत बढ़िया, ${name}। ${def.name.hi} पूरा हुआ।`}
           </p>
           <ExerciseSummary lang={lang} item={item} out={step.out} t={t} streak={streak} holds={def.kind !== "reps"} />
-          <p className="nx-lbl !mb-2 !mt-[18px] self-start">{en ? "How did it feel?" : "कैसा लगा?"}</p>
+          <p className="nx-lbl !mb-2 !mt-4 self-start">{en ? "How did it feel?" : "कैसा लगा?"}</p>
           <div className="nx-g nx-fsel" role="radiogroup" aria-label={en ? "How did it feel?" : "कैसा लगा?"}>
             {FEELINGS.map((f) => (
               <button key={f.key} type="button" role="radio" aria-checked={feeling === f.key} className={feeling === f.key ? "on" : ""} onClick={() => setFeeling(feeling === f.key ? "" : f.key)}>
@@ -458,7 +458,7 @@ function Player({
                       type="button"
                       aria-pressed={on}
                       onClick={() => setTags((x) => (on ? x.filter((y) => y !== f.key) : [...x, f.key]))}
-                      className={`min-h-10 rounded-full border px-3.5 text-sm ${on ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}
+                      className={`min-h-10 rounded-full border px-3 text-sm ${on ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}
                     >
                       {f[lang]}
                     </button>
@@ -556,19 +556,19 @@ function StartScreen({
         left={<RoundLink label={solo ? (en ? "Back to the list" : "सूची पर वापस") : en ? "Back to Home" : "होम पर वापस"} icon="back" onClick={() => (solo ? solo.onBack() : navigate("/"))} />}
         caption={solo ? (en ? "One exercise" : "एक एक्सरसाइज़") : en ? "Today's session" : "आज का सेशन"}
       />
-      <div className="grid lg:mt-[18px] lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
+      <div className="grid lg:mt-4 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-4">
         <div>
           {resuming && solo ? (
             <h1 className="nx-h2 mt-3">{items[0]?.exercise.name[lang]}</h1>
           ) : resuming ? (
             <>
               <h1 className="nx-h2 mt-3">{en ? "Welcome back. Let's carry on." : "वापसी पर स्वागत है। आगे बढ़ते हैं।"}</h1>
-              <p className="nx-sub mt-1.5">{en ? "What you did earlier is kept." : "आपने पहले जो किया, वह सेव है।"}</p>
+              <p className="nx-sub mt-2">{en ? "What you did earlier is kept." : "आपने पहले जो किया, वह सेव है।"}</p>
             </>
           ) : (
             <>
               <h1 className="nx-h2 mt-3">{en ? "How is your pain right now?" : "अभी आपका दर्द कितना है?"}</h1>
-              <div className="nx-g mt-3 px-[18px] pb-3.5 pt-4">
+              <div className="nx-g mt-3 px-4 pb-3 pt-4">
                 <PainSlider value={pain} onChange={setPain} lang={lang} label={en ? "Pain right now, 0 to 10" : "अभी का दर्द, 0 से 10"} />
               </div>
             </>
@@ -594,7 +594,7 @@ function StartScreen({
           )}
         </div>
         <div>
-          <p className="nx-lbl !mt-[18px] lg:!mt-3.5">{en ? "Four small things" : "चार छोटी बातें"}</p>
+          <p className="nx-lbl !mt-4 lg:!mt-3">{en ? "Four small things" : "चार छोटी बातें"}</p>
           <FourThings lang={lang} />
         </div>
       </div>
@@ -612,7 +612,7 @@ function StartScreen({
         ))}
       </div>
       {/* Kept clear of the Kynex button on a phone. */}
-      <div className="mt-3.5 w-full pr-[76px] lg:mx-auto lg:max-w-[420px] lg:pr-0">
+      <div className="mt-3 w-full pr-[76px] lg:mx-auto lg:max-w-[420px] lg:pr-0">
         <ErrorText>{error}</ErrorText>
         <button type="button" disabled={!ready || busy} onClick={() => (flags?.length ? setConfirm(true) : onStart(pain ?? 0, []))} className="nx-pb">
           <NIco name="play" />
@@ -654,7 +654,7 @@ function StartScreen({
             <button type="button" disabled={busy} className="nx-pb mt-4" onClick={() => (setConfirm(false), onStart(pain!, flags))}>
               {en ? "Yes, that's right" : "हाँ, यह सही है"}
             </button>
-            <button type="button" className="nx-sb mt-2.5" onClick={() => setConfirm(false)}>
+            <button type="button" className="nx-sb mt-2" onClick={() => setConfirm(false)}>
               {en ? "No, change my answer" : "नहीं, जवाब बदलें"}
             </button>
           </div>
@@ -832,10 +832,10 @@ function After({
   const en = lang === "en";
   return (
     <Flow lang={lang} slim>
-      <div className="flex flex-1 flex-col items-center pt-2.5 text-center">
+      <div className="flex flex-1 flex-col items-center pt-2 text-center">
         <DoneRing done={did} />
-        <h1 className="nx-h2 mt-[18px]">{did ? (en ? "Session complete" : "सेशन पूरा") : en ? "Session ended" : "सेशन ख़त्म"}</h1>
-        <p className="nx-sub mt-1.5">
+        <h1 className="nx-h2 mt-4">{did ? (en ? "Session complete" : "सेशन पूरा") : en ? "Session ended" : "सेशन ख़त्म"}</h1>
+        <p className="nx-sub mt-2">
           {did
             ? en ? `Well done, ${name}. Your physio can see today's session.` : `बहुत बढ़िया, ${name}। आपके फ़िज़ियो आज का सेशन देख सकते हैं।`
             : en ? `Nothing was counted today, ${name}. You can try again whenever you are ready.` : `आज कुछ गिना नहीं गया, ${name}। जब तैयार हों, फिर कोशिश कीजिए।`}
@@ -848,7 +848,7 @@ function After({
               <div key={r.name.en}>
                 <p className="font-semibold">{r.name[lang]}</p>
                 {r.sides.map((x) => (
-                  <div key={x.side} className="mt-1.5">
+                  <div key={x.side} className="mt-2">
                     <div className="flex justify-between text-sm">
                       <span>{x.side === "left" ? (en ? "Left" : "लेफ़्ट") : en ? "Right" : "राइट"}</span>
                       <span className="text-ink-soft">
@@ -864,20 +864,20 @@ function After({
             ))}
           </section>
         )}
-        <div className="nx-g mt-3 w-full p-[18px] text-left">
-          <p className="text-[17px]">{en ? "How is your pain now?" : "अब आपका दर्द कितना है?"}</p>
+        <div className="nx-g mt-3 w-full p-4 text-left">
+          <p className="text-title">{en ? "How is your pain now?" : "अब आपका दर्द कितना है?"}</p>
           <div className="mt-2">
             <PainSlider value={pain} onChange={setPain} lang={lang} label={en ? "Pain now, 0 to 10" : "अब का दर्द, 0 से 10"} />
           </div>
           {painBefore !== null && pain !== null && (
-            <p className="mt-3 text-center text-[15px] text-ink-soft">
+            <p className="mt-3 text-center text-body text-ink-soft">
               {en ? `Before ${painBefore}, now ${pain}` : `पहले ${painBefore}, अब ${pain}`}
             </p>
           )}
         </div>
         {more ? (
           <textarea
-            className="mt-3 w-full rounded-[22px] border border-field bg-white/80 p-3.5 text-base text-ink outline-none"
+            className="mt-3 w-full rounded-[22px] border border-field bg-white/80 p-3 text-base text-ink outline-none"
             rows={3}
             maxLength={2000}
             value={comment}
@@ -910,7 +910,7 @@ function After({
 function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNode; slim?: boolean }) {
   return (
     <main className="min-h-dvh">
-      <div className={`nx-page mx-auto flex min-h-dvh flex-col px-4 py-5 lg:px-7 lg:py-[30px] ${slim ? "max-w-[560px]" : "max-w-[1040px]"}`}>{children}</div>
+      <div className={`nx-page mx-auto flex min-h-dvh flex-col px-4 py-5 lg:px-6 lg:py-8 ${slim ? "max-w-[560px]" : "max-w-[1040px]"}`}>{children}</div>
       <KynexAI lang={lang} />
     </main>
   );
@@ -918,9 +918,9 @@ function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNod
 
 function TopBar({ left, caption, right }: { left: ReactNode; caption: string; right?: ReactNode }) {
   return (
-    <div className="flex min-h-[46px] items-center gap-2.5">
+    <div className="flex min-h-[46px] items-center gap-2">
       {left}
-      <p className="flex-1 text-center text-[13px] uppercase tracking-[.08em] text-ink-soft">{caption}</p>
+      <p className="flex-1 text-center text-note uppercase tracking-[.08em] text-ink-soft">{caption}</p>
       {right ?? <span className="w-[46px]" />}
     </div>
   );
@@ -936,7 +936,7 @@ function RoundLink({ label, icon, onClick, disabled }: { label: string; icon: "b
 
 /** The bottom of a flow screen: the main button, kept clear of the Kynex button on a phone. */
 function Foot({ children }: { children: ReactNode }) {
-  return <div className="mt-auto flex w-full flex-col pr-[76px] pt-[18px] lg:max-w-[420px] lg:self-center lg:pr-0">{children}</div>;
+  return <div className="mt-auto flex w-full flex-col pr-[76px] pt-4 lg:max-w-[420px] lg:self-center lg:pr-0">{children}</div>;
 }
 
 export function SymptomForm({ lang, sessionId, onClose }: { lang: Lang; sessionId: string | null; onClose: () => void }) {
