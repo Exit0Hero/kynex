@@ -277,7 +277,11 @@ export interface TrackerOptions {
    * rest just before it (median of rest frames in the last 1000 ms: at least 5 frames, range <= 1.0, correction
    * <= 1.5 either way). Counting (start / end of a movement) is unchanged. Metrics with restFloor only. Default off.
    */
-  repLocalReference?: boolean;
+  /**
+   * "steadiest" (attempt 3, owner-approved, CRITERIA-attempt3.md): the standing level is the median of the steadiest
+   * stretch (>= 300 ms, >= 3 frames, smallest range, range <= 1.0) of rest frames in the 1500 ms before the movement.
+   */
+  repLocalReference?: boolean | "steadiest";
   squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
@@ -1814,9 +1818,24 @@ export class ExerciseTracker {
     if (!this.opts.peakRefinement || m.rawS.length < 5) return null;
     let S = m.rawS;
     if (this.opts.repLocalReference && this.def.metric.restFloor && this.repRule) {
-      const pre = m.restRawS.filter((x) => x.t >= m.startT - 1000 && x.t < m.startT).map((x) => x.v);
-      if (pre.length >= 5 && Math.max(...pre) - Math.min(...pre) <= 1.0) {
-        const off = medianOf(pre) - this.repRule.rest;
+      let level: number | null = null;
+      if (this.opts.repLocalReference === "steadiest") {
+        const pre = m.restRawS.filter((x) => x.t >= m.startT - 1500 && x.t < m.startT);
+        let best = Infinity;
+        for (let i = 0, j = 0; i < pre.length; i++) {
+          j = Math.max(j, i);
+          while (j < pre.length && pre[j]!.t - pre[i]!.t < 300) j++;
+          if (j >= pre.length || j - i + 1 < 3) break;
+          const w = pre.slice(i, j + 1).map((x) => x.v);
+          const range = Math.max(...w) - Math.min(...w);
+          if (range < best) { best = range; level = range <= 1.0 ? medianOf(w) : null; }
+        }
+      } else {
+        const pre = m.restRawS.filter((x) => x.t >= m.startT - 1000 && x.t < m.startT).map((x) => x.v);
+        if (pre.length >= 5 && Math.max(...pre) - Math.min(...pre) <= 1.0) level = medianOf(pre);
+      }
+      if (level !== null) {
+        const off = level - this.repRule.rest;
         if (Math.abs(off) <= 1.5) S = S.map((x) => ({ t: x.t, v: x.v - off }));
       }
     }

@@ -60,7 +60,7 @@ events.forEach((E, i) => {
   for (; t < s + E.dur; t += 1 / FPS) { const u = (t - s) / E.dur; const hold = E.name.includes("held 1 s") || E.name.includes("feet hidden") ? Math.min(1, bump(Math.min(u, 0.25) * 2) + (u > 0.25 && u < 0.75 ? 1 : 0)) || bump(u) : E.name.includes("bounce") ? Math.abs(Math.sin(2 * Math.PI * u)) : bump(u); push(i, Math.min(1, hold), 0); }
   for (const g = t; t < g + GAP; t += 1 / FPS) push(-1, 0, 0);
 });
-const tracker = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true } as never);
+const tracker = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true, ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
 const subject = new SubjectContinuity({ multiple: "continuity" } as never), integrity = new PoseIntegrity(), smoother = new PoseSmoother({ keepUnsmoothed: true } as never);
 const evAt = (ms: number) => frames.find((x) => x.t >= ms)?.ev ?? -1;
 const out = events.map(() => [] as string[]);
