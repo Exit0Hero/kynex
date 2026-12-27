@@ -31,6 +31,8 @@ const def = getExercise(exercise)!;
 const tracker = new ExerciseTracker(def, {
   placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true,
   ...(brief ? { briefGapResume: true } : {}),
+  // OPTS='{"holdInterpolation":true}' adds tracker options (offline evaluation of switches that are off for patients).
+  ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}),
 } as never);
 const subject = new SubjectContinuity({ multiple: "continuity", ...(brief ? { briefResume: true } : {}) } as never);
 const integrity = new PoseIntegrity();

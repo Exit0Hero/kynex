@@ -25,6 +25,7 @@
   <p class="muted">1. Choose the <code>frames</code> folder that was prepared for you. 2. On each picture, click the three joints in
     the order asked, as exactly as you can (the centre of the joint). 3. When you finish, press <b>Save results</b> and send
     the file it downloads.</p>
+  <p id="served" class="muted" hidden>The pictures are loaded. Your marks are saved on this computer after every click.</p>
   <input id="dir" type="file" webkitdirectory multiple>
   <div id="ui" hidden>
     <p id="prompt"></p>
@@ -44,15 +45,29 @@
 const $ = (id) => document.getElementById(id);
 let tasks = [], files = {}, i = 0, marks = {}, img = null;
 const c = $("c"), g = c.getContext("2d");
-$("dir").addEventListener("change", async (e) => {
-  for (const f of e.target.files) files[f.name] = f;
-  if (!files["tasks.json"]) { alert("This folder has no tasks.json. Choose the prepared frames folder."); return; }
-  tasks = JSON.parse(await files["tasks.json"].text()).filter((t) => files[t.file]);
+// Served by serve.mjs (27 Dec 2026): pictures load by themselves and marks save to the laptop after every click, so the
+// person only clicks the joints. Opened as a file: choose the folder and press Save results, as before.
+const served = location.protocol.startsWith("http");
+const src = (name) => (served ? `frames/${encodeURIComponent(name)}` : URL.createObjectURL(files[name]));
+function start(list) {
+  tasks = list;
   const saved = localStorage.getItem("kynex-angle-marks");
   if (saved) marks = JSON.parse(saved);
   $("ui").hidden = false;
-  i = Math.max(0, tasks.findIndex((t) => !marks[t.file]));
+  const left = tasks.findIndex((t) => !marks[t.file]);
+  i = left < 0 ? tasks.length - 1 : left;
   show();
+}
+if (served) {
+  $("dir").hidden = true; $("served").hidden = false;
+  document.querySelector("main > p.muted").textContent = "On each picture, click the three joints in the order asked (the centre of each joint). Use Undo if a click lands wrong, and \"Can't see it\" if a joint is hidden. Your marks are saved automatically; close the page when the counter says 40 done.";
+  Promise.all([fetch("frames/tasks.json").then((r) => r.json()), fetch("marks").then((r) => (r.ok ? r.json() : null)).catch(() => null)])
+    .then(([list, prior]) => { if (prior && prior.marks && !localStorage.getItem("kynex-angle-marks")) localStorage.setItem("kynex-angle-marks", JSON.stringify(prior.marks)); start(list); });
+}
+$("dir").addEventListener("change", async (e) => {
+  for (const f of e.target.files) files[f.name] = f;
+  if (!files["tasks.json"]) { alert("This folder has no tasks.json. Choose the prepared frames folder."); return; }
+  start(JSON.parse(await files["tasks.json"].text()).filter((t) => files[t.file]));
 });
 function show() {
   const t = tasks[i];
@@ -60,7 +75,7 @@ function show() {
   $("count").textContent = `Picture ${i + 1} of ${tasks.length} · done ${Object.keys(marks).length}`;
   img = new Image();
   img.onload = () => { c.width = img.naturalWidth; c.height = img.naturalHeight; draw(); };
-  img.src = URL.createObjectURL(files[t.file]);
+  img.src = src(t.file);
 }
 function draw() {
   g.drawImage(img, 0, 0);
@@ -87,8 +102,12 @@ $("skip").onclick = () => { marks[tasks[i].file] = { skipped: true }; persist();
 $("next").onclick = () => go(1);
 $("back").onclick = () => go(-1);
 function go(d) { i = Math.min(tasks.length - 1, Math.max(0, i + d)); show(); }
-function persist() { localStorage.setItem("kynex-angle-marks", JSON.stringify(marks)); }
+function persist() {
+  localStorage.setItem("kynex-angle-marks", JSON.stringify(marks));
+  if (served) fetch("marks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ v: 1, savedAt: new Date().toISOString(), marks }) }).catch(() => {});
+}
 $("save").onclick = () => {
+  if (served) { persist(); alert("Saved on this computer. You can close the page."); return; }
   const blob = new Blob([JSON.stringify({ v: 1, savedAt: new Date().toISOString(), marks }, null, 1)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "kynex-angle-marks.json"; a.click();
 };

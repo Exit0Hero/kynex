@@ -342,3 +342,13 @@ test("framing: with head-to-hips framing, feet out of the picture still count; f
   const full = feed("shoulder-abduction", frames, { placement: true, framing: "full" });
   assert.ok(!full.events.some((e) => e.type === "placement" && e.ok), "full framing never places without the feet");
 });
+
+test("holdInterpolation (off by default) measures the hold between full-level crossings, closer to the true hold at a low frame rate", () => {
+  // The same squats sampled at 10 fps: the hold measured from frame to frame reads short by up to one frame interval.
+  const params = (t: number) => ({ kneeFlex: wave(t, 5, 85, 3000) });
+  const dense = feed("squat", run(6000, params, 240)).result.reps[0]!.heldMs;
+  const off = feed("squat", run(6000, params, 10)).result.reps[0]!.heldMs;
+  const on = feed("squat", run(6000, params, 10), { holdInterpolation: true }).result.reps[0]!.heldMs;
+  assert.ok(off < dense - 20, `frame-to-frame ${off} vs dense ${dense}`);
+  assert.ok(Math.abs(on - dense) < Math.abs(off - dense), `interpolated ${on} vs dense ${dense}`);
+});

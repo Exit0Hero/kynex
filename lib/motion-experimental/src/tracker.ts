@@ -258,6 +258,13 @@ export interface TrackerOptions {
    * reported peak and the hold time use it; whether a rep is counted at all, and when, is unchanged.
    */
   peakRefinement?: boolean;
+  /**
+   * Hold timing (27 Dec 2026, attempt 1, bench/results/2026-12-27-hold-timing/CRITERIA.md): the hold at the top starts
+   * and ends where the movement crosses the full level, interpolated between the frames either side, instead of at the
+   * first and last frame past it (which reads short by about one frame interval). The hold requirement is unchanged.
+   * Default off.
+   */
+  holdInterpolation?: boolean;
   squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
@@ -542,6 +549,8 @@ class SideMachine {
   peakV = NaN;
   atPeakSince: number | null = null;
   heldMs = 0;
+  /** holdInterpolation: the previous measured sample of this rep (time, progress). */
+  holdPrev: { t: number; p: number } | null = null;
   faultsInRep = new Set<string>();
   faults = new Map<string, FaultState>();
   lastFormFrame = -1;
@@ -639,6 +648,7 @@ class SideMachine {
     this.peakV = NaN;
     this.atPeakSince = null;
     this.heldMs = 0;
+    this.holdPrev = null;
     this.faultsInRep.clear();
     this.faultMs.clear();
     this.checkSeenMs.clear();
@@ -1555,7 +1565,18 @@ export class ExerciseTracker {
       }
       m.livePhase = p < m.peakP - PEAK_WINDOW ? "return" : t - m.topT >= LIVE_PEAK_MS ? "peak" : m.livePhase === "return" ? "return" : "out";
       if (p >= m.peakP - PEAK_WINDOW) for (const id of m.activeFaultIds()) m.peakFaults.add(id);
-      if (p >= r.full) {
+      if (this.opts.holdInterpolation) {
+        const q = m.holdPrev;
+        const cross = (a: { t: number; p: number }) => a.t + ((r.full - a.p) / (p - a.p)) * (t - a.t);
+        if (p >= r.full) {
+          if (m.atPeakSince === null) m.atPeakSince = q && q.p < r.full && p > q.p ? cross(q) : t;
+          m.heldMs = Math.max(m.heldMs, t - m.atPeakSince);
+        } else {
+          if (m.atPeakSince !== null && q && q.p >= r.full && q.p > p) m.heldMs = Math.max(m.heldMs, cross(q) - m.atPeakSince);
+          m.atPeakSince = null;
+        }
+        m.holdPrev = { t, p };
+      } else if (p >= r.full) {
         if (m.atPeakSince === null) m.atPeakSince = t;
         m.heldMs = Math.max(m.heldMs, t - m.atPeakSince);
       } else {
@@ -1781,9 +1802,18 @@ export class ExerciseTracker {
     if (!Number.isFinite(best)) return null;
     const full = this.repRule!.full;
     let held = 0, since: number | null = null;
+    const interp = !!this.opts.holdInterpolation;
     for (let i = 0; i < sm.length; i++) {
-      if (this.progressOf(sm[i]!) >= full) { since ??= S[i]!.t; held = Math.max(held, S[i]!.t - since); }
-      else since = null;
+      const pi = this.progressOf(sm[i]!), ti = S[i]!.t;
+      const pp = i > 0 ? this.progressOf(sm[i - 1]!) : NaN, tp = i > 0 ? S[i - 1]!.t : NaN;
+      const cross = () => tp + ((full - pp) / (pi - pp)) * (ti - tp);
+      if (pi >= full) {
+        since ??= interp && Number.isFinite(pp) && pp < full && pi > pp ? cross() : ti;
+        held = Math.max(held, ti - since);
+      } else {
+        if (interp && since !== null && Number.isFinite(pp) && pp >= full && pp > pi) held = Math.max(held, cross() - since);
+        since = null;
+      }
     }
     return { peak: best, progress: this.progressOf(best), heldMs: held };
   }
