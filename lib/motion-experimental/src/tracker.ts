@@ -265,6 +265,12 @@ export interface TrackerOptions {
    * Default off.
    */
   holdInterpolation?: boolean;
+  /**
+   * Calf-raise reference (27 Dec 2026, attempt 1, bench/results/2026-12-27-calf-reference/CRITERIA.md): replaces the
+   * metric's restFloor.below (cm), so a steady standing level lower than the reference by less than 1.5 cm also lowers
+   * it. Default off (the definition's value).
+   */
+  restFloorBelowCm?: number;
   squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
@@ -2140,7 +2146,7 @@ export class ExerciseTracker {
     const clear = () => { m.floorStart = null; m.floorRaw = []; m.floorVal = []; };
     if (!fl || !this.repRule || m.phase !== "rest" || !this.def.metric.baselineOf) return (clear(), false);
     const rest = this.repRule.rest;
-    if (v >= rest - fl.below) return (clear(), false);
+    if (v >= rest - (this.opts.restFloorBelowCm ?? fl.below)) return (clear(), false);
     const raw = this.def.metric.baselineOf(f, side);
     if (raw === null || !Number.isFinite(raw)) return false;
     if (m.floorStart === null) m.floorStart = f.t;
