@@ -203,3 +203,30 @@ Nothing here is decided by engineering.
 2. **Angle reference:** mark the 40 frames in `bench/camera/angle-reference/annotate.html`, prepared 26 Dec. This
    checks the angle itself (neck side bend reads low).
 3. **Physio:** the questions in section 4.
+
+## 7. Small, halfway and full test, 27 Dec morning (PHYSICAL, real app, one-person mode)
+
+**What was done:**
+- the owner was asked for 3 small, 3 halfway and 3 full lunges;
+- received: the lunge diagnostics file only. The calf-raise file and the side video were not received yet;
+- file in `data/diag-2026-12-27b/`, outside git.
+
+**What the app decided:** 9 lunges, all counted, at 131–149 % of the draft target. No partial attempts and no small
+movements.
+
+**Three measures per lunge.** The app's metric was checked against two other readings of the same landmarks:
+
+| Lunge | App depth | Knee angle in the picture | Hip drop (share of leg length) |
+|---|---|---|---|
+| 1, 2 | 135 %, 139 % | 77°, 78° | 49 %, 43 % |
+| 3 to 9 | 131–149 % | 65–79° | 51–58 % |
+| 26 Dec full lunges (8 shown) | 145–158 % | 57–72° | 52–59 % |
+
+**What it shows:**
+- The three measures agree. The first two lunges were slightly shallower; all nine were deep.
+- None looks like a small dip, which would be a hip drop of roughly 10–20 % of leg length.
+- **On this file the app does not fail to see a difference. The movements were all close to full depth.** A natural
+  forward step bends the front knee a lot even when the lunge is meant to be small.
+- **Limit:** all three measures come from the same pose model, so a model error would affect them all. The side video,
+  once received, settles it.
+- The calf-raise question (ankle-rise proxy in estimated cm) stays open until its file and video arrive.
