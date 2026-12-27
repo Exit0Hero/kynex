@@ -9,7 +9,7 @@
  * recovery runs a few frames later than live. Compare the baseline with the live count before trusting a difference.
  * Private recordings stay outside the repository; this prints counts and times only.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { unpackDiagFrame } from "../../lib/motion-experimental/src/replay.ts";
 import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
@@ -34,7 +34,9 @@ const tracker = new ExerciseTracker(def, {
 } as never);
 const subject = new SubjectContinuity({ multiple: "continuity", ...(brief ? { briefResume: true } : {}) } as never);
 const integrity = new PoseIntegrity();
-const smoother = new PoseSmoother();
+// Patients run with repPeakRefinement on (EXPERIMENTAL_SWITCHES), so the smoother keeps the unsmoothed landmarks the
+// refinement reads (pose.ts). Without this the replay counted the same reps but read peaks lower than the phone (27 Dec).
+const smoother = new PoseSmoother({ keepUnsmoothed: true } as never);
 const readiness = new ReacquisitionReadiness(false);
 const reps: string[] = [];
 let briefResumes = 0;
@@ -60,6 +62,21 @@ for (const fr of run.frames) {
   for (const e of evs) {
     if (e.type === "rep") reps.push(`${((e.rep.startMs - t0) / 1000).toFixed(1)}${e.rep.side ? e.rep.side[0] : ""}${e.rep.full ? "" : "p"}`);
   }
+}
+// MOVES=<file.tsv> (27 Dec 2026, measurement audit): every movement the engine saw, one row each, for comparing with
+// what a screen recording shows: outcome, furthest value (exercise unit) and share of the target, time held at the top
+// against the time needed, form faults, and tracking confidence (share of frames seen, longest gap, level) as the
+// engine judged it. Small movements = started but never an attempt. Times in s from the first frame.
+if (process.env.MOVES) {
+  const res = tracker.finish();
+  const s = (ms: number) => ((ms - t0) / 1000).toFixed(1);
+  const rows: string[][] = [["start", "end", "side", "outcome", "peak", "of target", "held ms", "hold needed ms", "faults", "confidence", "reason"]];
+  const conf = (r: { analysis?: { confidence?: { seen?: number; maxGapMs?: number; level?: string } } }) => { const c = r.analysis?.confidence; return c ? `${c.level} (seen ${Math.round((c.seen ?? 0) * 100)} %, gap ${c.maxGapMs} ms)` : "-"; };
+  for (const r of res.reps) rows.push([s(r.startMs), s(r.endMs), r.side ?? "-", r.classification ?? (r.full ? "completed" : "partial"), r.peak.toFixed(1), `${Math.round(r.progress * 100)} %`, String(Math.round(r.heldMs)), String(def.reps?.holdMs ?? 0), r.faults.join("+") || "-", conf(r as never), r.full ? "-" : r.progress < (def.reps?.full ?? 0.85) ? "range not reached" : "not held long enough"]);
+  for (const r of res.uncertain) rows.push([s(r.startMs), s(r.endMs), r.side ?? "-", "not confirmed", r.peak.toFixed(1), `${Math.round(r.progress * 100)} %`, String(Math.round(r.heldMs)), String(def.reps?.holdMs ?? 0), r.faults.join("+") || "-", "-", r.uncertainReason ?? "-"]);
+  for (const m of res.small ?? []) rows.push([s(m.startMs), s(m.endMs), m.side ?? "-", "small movement", m.peak.toFixed(1), `${Math.round(m.progress * 100)} %`, "-", "-", "-", "-", m.reason]);
+  rows.splice(1, rows.length - 1, ...rows.slice(1).sort((a, b) => Number(a[0]) - Number(b[0])));
+  writeFileSync(process.env.MOVES, rows.map((r) => r.join("\t")).join("\n") + "\n");
 }
 const live = run.events.filter((e) => e.kind === "rep-analysis").map((e) => (((e.value as { start: number }).start - t0) / 1000).toFixed(1));
 console.log(`live ${live.length}: ${live.join(" ")}`);

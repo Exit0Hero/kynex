@@ -141,7 +141,7 @@ All live inside the one engine (`lib/motion-experimental/src/tracker.ts`).
 | Lunges, correct (own-ex-9) | 8 | 59–69° knee | 7 counted | OK (the video ends during the 8th) |
 | Lunges, wrong (own-ex-1) | 0 (wrong spacing and form) | 37–114° knee | 6 counted (1 flagged leaning), 1 attempt | **Q**: no spacing or back-knee rule; one feet-together rep is a possible attempt-recognition fault |
 | Calf raises, correct (own-ex-2) | 6 | 5.5–6.4 cm | 5 counted | engine start: the 1st raise was held during the start |
-| Calf raises, wrong (own-ex-3) | 0 (knee bends, heels down) | 1.3–9 cm | 2 counted with "knee bent", 3 attempts, 1 small movement | **Q**: knee bend flags but does not stop a count; possible **M**: heels down yet 9 cm read |
+| Calf raises, wrong (own-ex-3) | 0 (bent-knee heel raises; frames show the heels leaving the floor every time, section 8) | 1.3–9 cm | 2 counted with "knee bent", 3 attempts, 1 small movement | **Q**: knee bend flags but does not stop a count. The suspected **M** is withdrawn: the 9 cm is a real high, bent-knee heel lift. |
 | Phone, 26 Dec, lunges | 20 | 127–158 % | 20 counted | OK |
 | Phone, 26 Dec, calf raises | 15 | 102–153 % | 15 counted | OK |
 | Phone, 27 Dec, "halfway then full" lunges | 11 (about 5 halfway) | 111–157 %, no step between halfway and full | 11 counted | **unresolved M or T** (below) |
@@ -232,3 +232,77 @@ movements.
 - The calf-raise question (ankle-rise proxy in estimated cm) stays open until its file and video arrive.
 
 **Owner (27 Dec):** no side video or calf-raise file was recorded. The lunge result stands as measured, with no independent reference. The calf-raise question stays open; the simplest reference next time is a screen recording on the Kynex phone, which shows the heels as the app sees them.
+
+## 8. Calf-raise measurement: own-ex-3 and the two sets of percentages (RECORDED VIDEO, SOURCE)
+
+### own-ex-3, checked frame by frame, independently of the pose points
+
+**How it was checked:**
+- the original video (576x1024, 30 fps), cropped to the feet;
+- 4 frames per second for the whole clip, plus each movement's peak frame beside a standing frame;
+- the picture timing matches the engine timing.
+
+| Engine movement | Engine reading | What the frames show |
+|---|---|---|
+| 5.4–5.9 s, small movement | 1.3 cm (37 %) | a slight heel lift |
+| 8.8–10.9 s, counted, knee bent | 3.9 cm | a clear raise onto the toes, knees slightly bent |
+| 12.3–12.9 s, partial | 2.2 cm | a small-to-moderate raise |
+| 14.3–15.2 s, partial | 2.6 cm | a small-to-moderate raise |
+| 17.0–17.9 s, partial (not held) | 4.5 cm | a clear raise |
+| 19.4–23.5 s, counted, knee bent | 9.0 cm | a very high heel lift with the knees well bent (knee angle 137°), the foot nearly vertical at 22.3 s |
+
+**Resolution:**
+- The heels leave the floor in every movement the engine recorded, and the engine's ordering matches the pictures.
+- The 23 Dec label "small knee bends with heels down" was a coarse frame-strip reading by Claude, not the owner's words.
+  It is **withdrawn** (`labels.tsv` corrected). The 23 Dec report ("heels leaving the floor") was right.
+- The owner's "wrong" version is **bent-knee heel raises**. Whether a bent-knee raise may count is a physio question.
+  It is counted now, with "knee bent" flagged.
+
+### Can something other than the heels make an ankle-rise reading? (`bench/camera/audit/calf-scale.ts`)
+
+**How the reading is built:** ankle rise in cm = the ankle point's rise in the picture × a scale. The scale is the
+model's torso length in metres divided by the torso length in the picture.
+
+| Possible cause | Checked how | Result |
+|---|---|---|
+| Knee bending | a knee bend with the heels down *lowers* the knee; the engine requires the knee to rise at least half as much as the ankle, or the movement is not confirmed | in every own-ex-3 movement the knee rose with the ankle (0.9–8.8 cm). The one knee-bend-like movement on 27 Dec ("knee rising too small", 1260 %) was refused as not confirmed. **No false count from knee bending.** |
+| Scaling (trunk lean shortens the picture torso) | rise at the scale of the moment vs at the standing scale | at most +0.4 cm (the 9 cm movement: 8.9 vs 8.5 cm; others 0.0–0.1 cm) |
+| Standing reference drift | recomputed from the lowest steady ankle level | engine and recompute agree within 0.6 cm (own-ex-2: 5.5–6.4 vs 6.0–7.0 cm) |
+| Perspective and body proportions | not testable without a ruler | **open.** The centimetres depend on the model's torso length; the same raise can read differently at another distance or camera. |
+| Landmark displacement (ankle point jumping) | heel and ankle points move together (heel 0.4–1.6 cm more, as the foot pivots) | no jumps at the peaks |
+
+**Separation in the recordings:**
+- The owner's correct full raises (own-ex-2) read 5.5–6.4 cm (6.0–7.0 at the standing scale).
+- The bent-knee and smaller raises (own-ex-3) read 1.3–4.5 cm, plus the one very high lift.
+- On these recordings small and full raises separate.
+- On the phone (front camera, closer) full raises read lower: about 3.6–5.4 cm. That is why the test below matters.
+
+### 108–133 % against 118–141 %
+
+**Same five calf raises (27 Dec), two sources:**
+- 118–141 % is the phone's own value (`rep-analysis`).
+- 108–133 % came from `replay-diag.ts`.
+
+**Why they differed:**
+- Patients run with peak refinement on, which reads the *unsmoothed* points (`EXPERIMENTAL_SWITCHES.repPeakRefinement`).
+- The replay built its smoother without keeping them, so it used the smoothed peak: the same reps, read 6–8 % lower.
+- **Fixed:** the replay keeps the unsmoothed points. Peaks now match the phone within 0.3 %.
+- Counts are unchanged on all 5 phone runs (20, 15, 11, 5 and 9).
+- The 26 Dec report's calf-raise figures are corrected.
+- The "not held" raise reached 164 % and was held for 399 ms against 400 ms: 1 ms short.
+
+### For the owner's next test (3 small, 3 halfway, 3 full raises, 3 knee bends with the heels down)
+
+**Tools:**
+- `RUN=<n> MOVES=moves.tsv node bench/camera/replay-diag.ts <diag> calf-raise` lists every movement: outcome, reading
+  (cm and % of target), time held against time needed, form faults, and tracking confidence (share of frames seen,
+  longest gap, level).
+- `node bench/camera/audit/movement-strips.ts moves.tsv <screen recording> <offset> <dir> [crop]` cuts a picture strip
+  for each movement, for grading the visible heel lift by eye.
+- Tried on own-ex-3.
+
+**What will be reported:**
+- **Separation:** readings of small, halfway and full raises.
+- **False positives:** knee bends counted, attempted or shown as movements.
+- **False negatives:** raises missed.
+- **Hold** and **confidence** for every movement.

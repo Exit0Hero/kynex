@@ -100,8 +100,11 @@ camera screen, so mobile and PC mockups go to the owner first (D-055).
 **Lunges:** 11 movements, all counted. Depth was 111–157 % of the draft target.
 
 **Calf raises:**
-- 5 counted (2 with a bent knee noted), at 108–133 % of the draft target;
-- 1 reached 140 % but was held only 0.35 s, so it did not count (partial, not held);
+- 5 counted (2 with a bent knee noted), at 118–141 % of the draft target;
+- 1 reached 164 % but was held for 399 ms against the 400 ms needed, so it did not count (partial, not held);
+- **Corrected 27 Dec:** first written as 108–133 % and 140 %, held 0.35 s. Those came from the offline replay, which did
+  not keep the raw points the phone uses for the peak. The values above are the phone's own; the replay now matches
+  them (see the movement-intelligence audit, section 8).
 - 1 not confirmed: knee bent, with an implausible reading;
 - replay matches live: 5 counted.
 
