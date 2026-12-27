@@ -17,6 +17,63 @@ import { SubjectContinuity } from "../../../artifacts/web/src/lib/subject-contin
 import { PoseIntegrity } from "../../../artifacts/web/src/lib/pose-integrity.ts";
 import { ReacquisitionReadiness } from "../../../artifacts/web/src/lib/camera-continuity.ts";
 
+// FLOORDIAG=1: why the rest floor does or does not move the reference (counts per run).
+const floorStats = { calls: 0, below: 0, resets: 0, maxWin: 0, notRest: 0 };
+if (process.env.FLOORDIAG) {
+  const P = ExerciseTracker.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+  const orig = P.restFloorStep!;
+  P.restFloorStep = function (this: { repRule: { rest: number } }, m: { phase: string; floorStart: number | null; floorVal: number[] }, f: { t: number }, side: unknown, v: number) {
+    floorStats.calls++;
+    if (m.phase !== "rest") floorStats.notRest++;
+    else if (v < this.repRule.rest - 1.5) floorStats.below++;
+    const before = m.floorVal.length;
+    const r = orig.call(this, m, f, side, v);
+    if (m.floorVal.length === 1 && before > 1) floorStats.resets++;
+    if (m.floorStart !== null) floorStats.maxWin = Math.max(floorStats.maxWin, f.t - m.floorStart);
+    return r;
+  };
+}
+// CAND=raw|fixed|grid: offline candidate hold estimators (attempt 2 selection), computed from the unsmoothed samples the
+// tracker keeps for each rep; the candidate replaces both the live and the refined hold.
+if (process.env.CAND) {
+  const P = ExerciseTracker.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+  const orig = P.refinePeak!;
+  P.refinePeak = function (this: { repRule: { full: number }; progressOf(v: number): number }, m: { rawS: { t: number; v: number }[]; heldMs: number }) {
+    const res = orig.call(this, m) as { heldMs: number } | null;
+    if (!res) return res;
+    let S = m.rawS.map((x) => ({ t: x.t, p: this.progressOf(x.v) }));
+    if (process.env.CAND === "grid") {
+      // Timestamp-aware smoothing: resample to a 10 ms grid by linear interpolation, then average over +-W ms.
+      const W = Number(process.env.CAND_W ?? 60), G: { t: number; p: number }[] = [];
+      for (let t = S[0]!.t, j = 0; t <= S.at(-1)!.t; t += 10) { while (S[j + 1] && S[j + 1]!.t < t) j++; const a = S[j]!, b = S[j + 1] ?? a; G.push({ t, p: b.t === a.t ? a.p : a.p + (b.p - a.p) * (t - a.t) / (b.t - a.t) }); }
+      S = G.map((g, i) => { let s = 0, n = 0; for (let k = Math.max(0, i - W / 10); k <= Math.min(G.length - 1, i + W / 10); k++) { s += G[k]!.p; n++; } return { t: g.t, p: s / n }; });
+    }
+    const full = this.repRule.full;
+    let held = 0, since: number | null = null;
+    for (let i = 0; i < S.length; i++) {
+      const c = S[i]!, q = S[i - 1];
+      const cross = () => q!.t + ((full - q!.p) / (c.p - q!.p)) * (c.t - q!.t);
+      if (c.p >= full) { since ??= q && q.p < full ? cross() : c.t; held = Math.max(held, c.t - since); }
+      else { if (since !== null && q && q.p >= full) held = Math.max(held, cross() - since); since = null; }
+    }
+    if (process.env.CAND_MERGE) {
+      // Runs above full separated by a dip shorter than M ms are one hold (the dip time included).
+      const M = Number(process.env.CAND_MERGE), runs: [number, number][] = [];
+      let st: number | null = null;
+      for (let i = 0; i < S.length; i++) {
+        const c = S[i]!, q = S[i - 1], x = () => q!.t + ((full - q!.p) / (c.p - q!.p)) * (c.t - q!.t);
+        if (c.p >= full) st ??= q && q.p < full ? x() : c.t;
+        else if (st !== null) { runs.push([st, q && q.p >= full ? x() : c.t]); st = null; }
+      }
+      if (st !== null) runs.push([st, S.at(-1)!.t]);
+      const mg: [number, number][] = [];
+      for (const r of runs) { const l = mg.at(-1); if (l && r[0] - l[1] < M) l[1] = r[1]; else mg.push([...r]); }
+      held = Math.max(0, ...mg.map((r) => r[1] - r[0]));
+    }
+    m.heldMs = 0;
+    return { ...res, heldMs: held };
+  };
+}
 const [file, runArg, exercise, trialsArg = "10", jitterArg = "0", dropArg = "0"] = process.argv.slice(2) as string[];
 const d = JSON.parse(gunzipSync(readFileSync(file!)).toString());
 const run = d.runs.filter((r: { frames: unknown[] }) => r.frames.length)[Number(runArg)];
@@ -57,15 +114,17 @@ function simulate(fps: number, phase: number, jitter: number, drop: number): Mov
     tracker.update(readiness.deliver(smoother.apply(integrity.apply(sel))) as PoseFrame);
   }
   const r = tracker.finish();
+  if (process.env.SHOWBASE && phase === 0) { const tr = tracker as unknown as { baseline: Map<string, number>; restLowered: number; baselineDone: boolean }; console.log(`  ${fps} fps baseline ${JSON.stringify([...tr.baseline])} lowered ${tr.restLowered} floor ${JSON.stringify(floorStats)}`); for (const k of Object.keys(floorStats)) (floorStats as Record<string, number>)[k] = 0; }
   return [...r.reps.map((x) => ({ start: (x.startMs - t0) / 1000, outcome: x.full ? "counted" : x.progress >= (def.reps?.full ?? 0.85) ? "not held" : "short", heldMs: x.heldMs, progress: x.progress })),
     ...r.uncertain.map((x) => ({ start: (x.startMs - t0) / 1000, outcome: "unconfirmed", heldMs: x.heldMs, progress: x.progress }))].sort((a, b) => a.start - b.start);
 }
 const trials = Number(trialsArg), jitter = Number(jitterArg), drop = Number(dropArg);
-const ref = simulate(240, 0, 0, 0);
-console.log(`reference 240 fps: ${ref.map((m) => `${m.start.toFixed(1)}s ${m.outcome} held ${Math.round(m.heldMs)}`).join(" | ")}`);
+const REF_FPS = Number(process.env.REF_FPS ?? 240);
+const ref = simulate(REF_FPS, 0, 0, 0);
+console.log(`reference ${REF_FPS} fps: ${ref.map((m) => `${m.start.toFixed(1)}s ${m.outcome} held ${Math.round(m.heldMs)}`).join(" | ")}`);
 console.log(`hold needed ${def.reps?.holdMs} ms; trials per rate ${trials}; jitter ${jitter} ms; dropped ${drop * 100} %`);
 for (const fps of [10, 15, 20, 24, 30, 60]) {
-  const per = ref.map(() => ({ err: [] as number[], dec: {} as Record<string, number>, missing: 0 }));
+  const per = ref.map(() => ({ perr: [] as number[], err: [] as number[], dec: {} as Record<string, number>, missing: 0 }));
   let extraMoves = 0;
   for (let k = 0; k < trials; k++) {
     const got = simulate(fps, k / trials, jitter, drop);
@@ -75,11 +134,13 @@ for (const fps of [10, 15, 20, 24, 30, 60]) {
       if (j < 0) { per[i]!.missing++; return; }
       used.add(j);
       per[i]!.err.push(got[j]!.heldMs - m.heldMs);
+      per[i]!.perr.push((got[j]!.progress - m.progress) * 100);
       per[i]!.dec[got[j]!.outcome] = (per[i]!.dec[got[j]!.outcome] ?? 0) + 1;
     });
     extraMoves += got.length - used.size;
     if (process.env.SHOW_EXTRA && k === 0) for (const [gi, g] of got.entries()) if (!used.has(gi)) console.log(`  ${fps} fps extra: ${g.start.toFixed(1)}s ${g.outcome} ${Math.round(g.progress * 100)} %`);
   }
+  if (process.env.PER) console.log(`  ${fps} fps per-movement mean error: ` + per.map((p, i) => `${ref[i]!.start.toFixed(1)}s ${p.err.length ? Math.round(p.err.reduce((a, b) => a + b, 0) / p.err.length) : "-"}`).join(" | ") + "\n  peak difference, points of target: " + per.map((p, i) => `${ref[i]!.start.toFixed(1)}s ${p.perr.length ? (p.perr.reduce((a, b) => a + b, 0) / p.perr.length).toFixed(1) : "-"}`).join(" | "));
   const allErr = per.flatMap((p) => p.err);
   const mean = allErr.reduce((a, b) => a + b, 0) / allErr.length, mae = allErr.reduce((a, b) => a + Math.abs(b), 0) / allErr.length;
   const flips = per.filter((p, i) => (p.dec[ref[i]!.outcome] ?? 0) !== trials).length;
