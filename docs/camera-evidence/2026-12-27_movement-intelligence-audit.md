@@ -230,3 +230,5 @@ movements.
 - **Limit:** all three measures come from the same pose model, so a model error would affect them all. The side video,
   once received, settles it.
 - The calf-raise question (ankle-rise proxy in estimated cm) stays open until its file and video arrive.
+
+**Owner (27 Dec):** no side video or calf-raise file was recorded. The lunge result stands as measured, with no independent reference. The calf-raise question stays open; the simplest reference next time is a screen recording on the Kynex phone, which shows the heels as the app sees them.
