@@ -21,6 +21,8 @@ export function cameraTestLink(href: string, allowed: boolean): string | null {
   consume("camhy", v => setSwitchOverride("hybridDetector", v === "1"));
   // 27 Dec 2026 calf-raise standing reference (attempt 3) phone check: ?camcr=1 on, ?camcr=0 off.
   consume("camcr", v => setSwitchOverride("calfStandingReference", v === "1"));
+  // 28 Dec 2026 re-acquired standing reference: ?camrr=1 on, ?camrr=0 off.
+  consume("camrr", v => setSwitchOverride("reacquiredReference", v === "1"));
   // 25 Dec 2026 jitter trial: ?cam1p=1 runs the model for one person (the original app's setting); ?cam1p=0 back.
   consume("cam1p", v => setSwitchOverride("twoPersonDetection", v !== "1"));
   consume("camworker", v => {

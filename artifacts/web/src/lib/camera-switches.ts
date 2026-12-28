@@ -129,6 +129,10 @@ export interface CameraSwitches {
    * steadiest standing stretch before each raise (TrackerOptions.repLocalReference "steadiest"); counting unchanged.
    * Test only (?camcr=1) until the owner's phone check. */
   calfStandingReference: boolean;
+  /** 28 Dec 2026 (bench/results/2026-12-28-gap-sweep/RESULT-reacquired-reference-attempt2.md): after a re-acquisition, an
+   * exercise with a standing reference takes its previous reference again once the person reads it for 300 ms, instead of
+   * always needing a fresh 1.5 s still capture (TrackerOptions.reacquiredReference). Test only (?camrr=1). */
+  reacquiredReference: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -161,6 +165,7 @@ export const SWITCH_KEYS = [
   "eagerFrames",
   "hybridDetector",
   "calfStandingReference",
+  "reacquiredReference",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -193,6 +198,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   eagerFrames: false,
   hybridDetector: false,
   calfStandingReference: false,
+  reacquiredReference: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -232,6 +238,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   eagerFrames: false,
   hybridDetector: false,
   calfStandingReference: false,
+  reacquiredReference: false,
 });
 
 /**
@@ -273,7 +280,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference" | "reacquiredReference", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
@@ -323,6 +330,7 @@ export function switchesLabel(s: CameraSwitches): string {
     eagerFrames: "EF",
     hybridDetector: "HY",
     calfStandingReference: "CR",
+    reacquiredReference: "RR",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

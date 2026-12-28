@@ -271,6 +271,13 @@ export interface TrackerOptions {
    * loss; any other rep under way is dropped as before. Off: unchanged.
    */
   briefGapResume?: boolean;
+  /**
+   * 28 Dec 2026 (switch reacquiredReference, off by default; criteria
+   * bench/results/2026-12-28-gap-sweep/CRITERIA-reacquired-reference.md): after a re-acquisition, an exercise with a
+   * standing reference adopts its previous reference again once every tracked side reads within the steadiness tolerance
+   * of it for REFERENCE_MATCH_MS, instead of always needing a fresh 1.5 s capture. The fresh placement is still required.
+   */
+  reacquiredReference?: boolean;
   /** Start-only foot room (framing.ts START_FOOT_ROOM): first placement needs the counting ankles at or above this image y. */
   startFootRoom?: number;
   /**
@@ -749,10 +756,14 @@ export function aggregateObservations(obs: FrameObservation[]): RepObservations 
  * A start reading is steady when most samples sit close to the middle value: a few jittery
  * frames are fine, a person still moving is not.
  */
-function steadyStart(samples: number[], mid: number, unit: string, toUnit: (d: number) => number = (d) => d): boolean {
-  const tolerance = unit === "deg" ? 8 : unit === "cm" ? 3 : Infinity;
+/** How long a re-acquired person must read the previous standing reference before it is adopted again. */
+const REFERENCE_MATCH_MS = 300;
+const steadyTolerance = (unit: string) => (unit === "deg" ? 8 : unit === "cm" ? 3 : Infinity);
+
+function steadyStart(samples: number[], mid: number, unit: string, toUnit: (d: number) => number = (d) => d, share = 0.8): boolean {
+  const tolerance = steadyTolerance(unit);
   const close = samples.filter((v) => Math.abs(toUnit(v - mid)) <= tolerance).length;
-  return close >= 0.8 * samples.length;
+  return close >= share * samples.length;
 }
 
 function median(xs: number[]): number {
@@ -812,6 +823,9 @@ export class ExerciseTracker {
   private activeMs = 0;
   private coverageMs: Record<TrackerStatus | "untracked", number> = { placing: 0, calibrating: 0, "not-visible": 0, "wrong-view": 0, ready: 0, active: 0, holding: 0, untracked: 0 };
   private trackingGaps = 0;
+  /** reacquiredReference: the standing reference held before the last re-acquisition, and since when it matches. */
+  private priorBaseline: Map<Side, number> | null = null;
+  private priorMatchSince: number | null = null;
   private reacquisitions = 0;
   private wasVisible = true;
   private lastVisibility = 0;
@@ -1018,6 +1032,8 @@ export class ExerciseTracker {
     // Reps and holds already recorded are kept; the rep under way was already dropped by the gap rule above.
     if (f.reacquired) {
       this.placeSince = null;
+      if (this.opts.reacquiredReference && this.baseline.size) this.priorBaseline = new Map(this.baseline);
+      this.priorMatchSince = null;
       this.baseline.clear();
       this.baselineSamples.clear();
       this.lastBaselineSample = this.baselineStart = null;
@@ -1114,6 +1130,17 @@ export class ExerciseTracker {
     // Neutral baseline capture.
     if (!this.baselineDone) {
       this.status = "calibrating";
+      if (this.priorBaseline && this.readsPriorBaseline(f)) {
+        this.priorMatchSince ??= f.t;
+        if (f.t - this.priorMatchSince >= REFERENCE_MATCH_MS) {
+          for (const [side, v] of this.priorBaseline) this.baseline.set(side, v);
+          this.priorBaseline = null;
+          this.priorMatchSince = null;
+          this.baselineDone = true;
+          events.push({ type: "baseline-ready" });
+          return events;
+        }
+      } else this.priorMatchSince = null;
       if (this.lastBaselineSample === null || f.t - this.lastBaselineSample > 500) {
         this.baselineStart = null;
         this.baselineSamples.clear();
@@ -1137,7 +1164,10 @@ export class ExerciseTracker {
           if (!arr || arr.length < (this.opts.baselineMs > 0 ? 3 : 1)) { usable = false; continue; }
           const mid = median(arr);
           const toUnit = this.def.metric.baselineDelta ? (d: number) => this.def.metric.baselineDelta!(f, d) : undefined;
-          if (!steadyStart(arr, mid, this.def.metric.unit, toUnit) || Math.abs(mid) > (this.def.metric.baselineLimit ?? Infinity)) usable = false;
+          // reacquiredReference attempt 2: while the pre-re-acquisition reference is held, a fresh capture must be still
+          // throughout (every sample within tolerance), so a window spanning part of a movement is not taken.
+          const share = this.priorBaseline ? 1 : 0.8;
+          if (!steadyStart(arr, mid, this.def.metric.unit, toUnit, share) || Math.abs(mid) > (this.def.metric.baselineLimit ?? Infinity)) usable = false;
           taken.set(m.side, mid);
         }
         if (!usable) {
@@ -1148,6 +1178,7 @@ export class ExerciseTracker {
           return events;
         }
         for (const [s, v] of taken) this.baseline.set(s, v);
+        this.priorBaseline = null;
         this.baselineDone = true;
         events.push({ type: "baseline-ready" });
       }
@@ -1192,6 +1223,19 @@ export class ExerciseTracker {
     if (anyActive || anyHolding) this.sideOpen = false;
     this.status = anyHolding ? "holding" : anyActive ? "active" : "ready";
     return events;
+  }
+
+  /** reacquiredReference: every tracked side reads within the steadiness tolerance of the reference held before. */
+  private readsPriorBaseline(f: PoseFrame): boolean {
+    const prior = this.priorBaseline;
+    if (!prior || !this.machines.length) return false;
+    const tol = steadyTolerance(this.def.metric.unit);
+    const toUnit = this.def.metric.baselineDelta ? (d: number) => this.def.metric.baselineDelta!(f, d) : (d: number) => d;
+    return this.machines.every((m) => {
+      const old = prior.get(m.side);
+      const v = this.def.metric.baselineOf?.(f, this.sideFor(m, f));
+      return old !== undefined && v !== null && v !== undefined && Number.isFinite(v) && Math.abs(toUnit(v - old)) <= tol;
+    });
   }
 
   /**
