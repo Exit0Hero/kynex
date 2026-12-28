@@ -49,3 +49,13 @@ This cannot be settled without the order of movements. Until it is, this session
 ## Decision
 - **For patients:** the fix stays off.
 - **Evidence so far:** one session where it gave no benefit (27 Dec) and this one, where its gain is unconfirmed.
+
+## Owner answer (28 Dec 2026)
+- **The owner confirmed** that the raises at about 28–35 s were full raises.
+- **For the fix:**
+  - In this session it changed 3–4 full raises from refused to counted, so without it the app under-counted.
+  - It still read those raises at only 4.0–4.2 cm, against 5–6.6 cm for the other full raises. Full raises are not read
+    at a consistent size in centimetres.
+  - The fix stays off for patients until the owner decides. Turning it on is a change to the patient engine.
+- **For the raise-vs-step rule:** it failed D1 (`bench/results/2026-12-27-calf-discrimination/RESULT-attempt1.md`).
+- **Not labelled:** whether the 54.9 s movement (knee bent, refused with the fix) was meant to count.
