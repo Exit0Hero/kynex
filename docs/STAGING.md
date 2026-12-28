@@ -10,8 +10,11 @@ Replit from the original repository's `main`, and nothing here changes it.
   `consolidate/camera-reconciliation-2026-12-19`.
 - **When it updates:** after every push to that branch whose GitHub checks pass (`autoDeployTrigger: checksPass`).
   A push that fails the checks is never deployed.
-- **Its own database:** a separate PostgreSQL database (`kynex-staging-db`), reachable only from the staging server, in
-  Singapore. It starts empty; test accounts are created at start-up.
+- **Its own database:** a separate free PostgreSQL database on Neon (project `kynex-staging`, Singapore if offered),
+  used by nothing else. It starts empty; test accounts are created at start-up. The connection link is a secret
+  (`DATABASE_URL`) and is encrypted in transit (`sslmode=require`).
+  Unlike a database inside Render, a Neon database is reachable from the internet to anyone holding that link, so the
+  link is treated like a password.
 
 ## Protection, in three layers
 1. **Staging gate:** every page and file asks for a name and password first (`STAGING_BASIC_AUTH`). Only `/healthz`
@@ -38,22 +41,32 @@ Replit from the original repository's `main`, and nothing here changes it.
 ## Rollback
 - **How:** in Render, open the service, then Events, then choose an earlier deploy, then "Rollback". The earlier build
   is served again within a minute.
+- **How far back:** on the free plan, only the two most recent earlier deploys (five on a paid plan). To go back further,
+  push a revert commit.
 - **The database is not rolled back.** Staging data is test data only.
 - **To pause automatic deploys:** set Auto-Deploy to Off in the service settings.
 
 ## Setting it up (owner, once, about 15 minutes)
-1. Sign in to render.com with GitHub. Allow Render to read **Exit0Hero/kynex** only.
-2. New, then **Blueprint**, then choose `Exit0Hero/kynex`. Render reads `render.yaml`.
-3. When asked, type the three secrets. Keep them in a password manager, never in chat or git.
+1. **Database:** sign in to neon.com (free plan, no card).
+   - Create a project `kynex-staging`, region Singapore (`aws-ap-southeast-1`) if listed, otherwise the nearest one.
+   - Copy its connection link (Connect, then the pooled link).
+2. Sign in to render.com with GitHub. Allow Render to read **Exit0Hero/kynex** only.
+3. New, then **Blueprint**, then choose `Exit0Hero/kynex`. Render reads `render.yaml`.
+4. When asked, type the four secrets. Keep them in a password manager, never in chat or git.
+   - `DATABASE_URL`: the Neon connection link from step 1.
    - `STAGING_BASIC_AUTH`: `name:password`, password 12+ characters.
    - `DEMO_PASSWORD`: 10+ characters.
    - `TEST_SIGN_IN_CODE`: the test sign-in code.
-4. Check the price Render shows before confirming. As planned it is about US$7 a month for the server (Starter) and
-   US$6 for the database (Basic 256 MB).
-5. Wait for the first deploy (about 5–10 minutes). Then open the link on the phone, enter the gate name and password,
+5. Check that Render shows the **Free** plan and US$0 before confirming.
+6. Wait for the first deploy (about 5–10 minutes). Then open the link on the phone, enter the gate name and password,
    and sign in with a test account.
 
-## Costs and limits
-- **Starter server:** always on (no sleeping), 512 MB memory.
-- **If the first build runs out of memory:** raise the plan to Standard for builds.
+## Costs and limits (free set-up)
+- **Server sleeps:** it stops after 15 minutes with no visits. The next visit waits about a minute while it wakes
+  (camera page included), then it is normal. 750 free hours a month, enough for one always-used service.
+- **Database:** Neon free, 1 GB and 100 compute hours a month, no expiry. It pauses after 5 minutes idle; the first
+  query then takes about a second.
+- **Memory:** 512 MB. If the first build runs out of memory, the free plan cannot be used; Starter (US$7 a month) is the
+  fix. Change `plan: free` to `plan: starter`.
+- **To remove the sleep:** Starter, US$7 a month, always on.
 - **Not covered:** the voice assistant and Kynex AI stay off on staging (no keys set).
