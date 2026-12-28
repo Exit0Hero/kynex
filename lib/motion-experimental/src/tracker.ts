@@ -92,6 +92,12 @@ export interface RepObservations {
   support?: "not-seen" | "possible" | "unknown";
   /** FIX-12: which signal measured the movement: the heel/toe landmarks directly, or a movement proxy. */
   source?: "direct" | "proxy";
+  /**
+   * Body turn at the rep's peak, degrees (0 = facing the camera, 90 = side-on; the value the view gate reads); null when
+   * unknown. 28 Dec 2026, diagnostics only: picture-plane measurements read low away from the intended view
+   * (docs/CAMERA_VIEW_SENSITIVITY.md). Never used to change a reading or a decision.
+   */
+  turnAtPeak?: number | null;
 }
 
 export interface HoldRecord {
@@ -452,9 +458,9 @@ export function inStartPosition(f: PoseFrame, position: Position, framing: Frami
 }
 
 /** Side-on exercises need the body turned at least this far from facing the camera (degrees). */
-const SIDE_MIN_TURN = 35;
+export const SIDE_MIN_TURN = 35;
 /** Facing exercises allow at most this much turn. */
-const FRONT_MAX_TURN = 55;
+export const FRONT_MAX_TURN = 55;
 /** How long the wrong orientation must persist before tracking pauses (avoids flicker). */
 const VIEW_DEBOUNCE_MS = 700;
 /** Phase 3: hysteresis (degrees) before a side-view variant hands back to the front definition. */
@@ -585,6 +591,8 @@ class SideMachine {
   splitClose = false;
   peakP = -Infinity;
   peakV = NaN;
+  /** Body turn when peakP was reached (RepObservations.turnAtPeak). */
+  peakTurn: number | null = null;
   atPeakSince: number | null = null;
   heldMs = 0;
   /** holdInterpolation: the previous measured sample of this rep (time, progress). */
@@ -686,6 +694,7 @@ class SideMachine {
     this.topP = -Infinity;
     this.peakP = -Infinity;
     this.peakV = NaN;
+    this.peakTurn = null;
     this.atPeakSince = null;
     this.heldMs = 0;
     this.holdPrev = null;
@@ -1612,6 +1621,7 @@ export class ExerciseTracker {
         if (p > m.peakP + PEAK_WINDOW) m.peakFaults.clear();
         m.peakP = p;
         m.peakV = v;
+        m.peakTurn = this.turn;
       }
       // PH3: live phase. Out while the movement still goes further; peak once it stops for LIVE_PEAK_MS; return below the window.
       if (p > m.topP + LIVE_RISE) {
@@ -1659,6 +1669,7 @@ export class ExerciseTracker {
           m.moveT = top;
           m.peakP = p;
           m.peakV = v;
+          m.peakTurn = this.turn;
           m.samples = nextSamples;
           m.feetS = nextFeet;
           m.rawS = nextRaw;
@@ -1817,6 +1828,7 @@ export class ExerciseTracker {
         ...(uncertainReason !== null ? { uncertainReason } : {}),
       };
       if (m.obs.length) rep.observations = aggregateObservations(m.obs);
+      rep.observations = { ...rep.observations, turnAtPeak: m.peakTurn === null ? null : Math.round(m.peakTurn) };
       if (uncertainReason !== null) {
         rep.index = this.uncertain.length + 1;
         this.uncertain.push(rep);

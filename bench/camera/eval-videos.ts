@@ -124,7 +124,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     personPct: Math.round((100 * person) / Math.max(1, j.frames.length)), requiredPct: Math.round((100 * required) / Math.max(1, j.frames.length)),
     trackerVisiblePct: Math.round(100 * res.visibleRatio),
     durationMs: 1000 * j.frames.length / j.fps,
-    predictions: res.reps.map(({ startMs, endMs, full, side, peak }) => ({ startMs, endMs, full, side, peak })),
+    predictions: res.reps.map(({ startMs, endMs, full, side, peak, observations }) => ({ startMs, endMs, full, side, peak, turnAtPeak: observations?.turnAtPeak ?? null })),
     placed: events.some(e => e.type === "placement" && e.ok), reacquisitions,
     flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
@@ -166,6 +166,22 @@ if (cov.length) {
     `| video | assessable % | ${keys.join(" | ")} | tracking gaps | re-acquired |`, `|---|---|${keys.map(() => "---").join("|")}|---|---|`,
     ...cov.map((r) => `| ${r.id} | ${Math.round(100 * r.coverage!.assessableShare)} | ${keys.map((k) => pct(r, k)).join(" | ")} | ${r.coverage!.trackingGaps} | ${r.coverage!.reacquisitions} |`),
     "", `Coverage consistency (C1): ${cov.length - bad.length}/${cov.length} clips add up exactly${bad.length ? `; mismatched: ${bad.map((r) => r.id).join(", ")}` : ""}.`);
+}
+// Body turn at each rep's peak (28 Dec 2026, bench/results/2026-12-28-view-at-peak): per exercise, how far from the
+// intended view real reps happened. Diagnostics only.
+{
+  const byEx = new Map<string, { view: string; turns: number[]; unknown: number }>();
+  for (const r of rows) for (const p of r.predictions as { turnAtPeak?: number | null }[]) {
+    const e = byEx.get(r.exercise) ?? { view: getExercise(r.exercise)?.view ?? "?", turns: [], unknown: 0 };
+    if (typeof p.turnAtPeak === "number") e.turns.push(p.turnAtPeak); else e.unknown++;
+    byEx.set(r.exercise, e);
+  }
+  if (byEx.size) {
+    const q = (xs: number[], f: number) => xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(f * xs.length))] : null;
+    md.push("", "### Body turn at each rep's peak (degrees; 0 = facing the camera, 90 = side-on; diagnostics only)", "",
+      "| exercise | intended view | reps | median | 10th pct | 90th pct | turn unknown |", "|---|---|---|---|---|---|---|",
+      ...[...byEx].map(([ex, e]) => `| ${ex} | ${e.view} | ${e.turns.length + e.unknown} | ${q(e.turns, 0.5) ?? "–"} | ${q(e.turns, 0.1) ?? "–"} | ${q(e.turns, 0.9) ?? "–"} | ${e.unknown} |`));
+  }
 }
 writeFileSync(outPath, md.join("\n") + "\n");
 writeFileSync(outPath.replace(/\.md$/, ".json"), JSON.stringify(rows, null, 1));
