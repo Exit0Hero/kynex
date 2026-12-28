@@ -68,3 +68,24 @@ test("storage denial leaves diagnostics off and still cleans the URL", () => {
   assert.equal(diagOn, false);
   assert.equal(cameraTestLink("https://localhost/?camaq=1", true), "https://localhost/");
 });
+
+test("diagnostics record the phone motion sensor only while on, and stop on sign-out", () => {
+  const listeners = new Map<string, (e: unknown) => void>();
+  const store = new Map<string, string>([[DIAG_KEY, "1"]]);
+  Object.assign(globalThis, {
+    window: { DeviceMotionEvent: class {}, addEventListener: (k: string, fn: (e: unknown) => void) => listeners.set(k, fn), removeEventListener: (k: string) => listeners.delete(k) },
+    localStorage: { getItem: (k: string) => store.get(k) ?? null },
+  });
+  bindDiagnostics(null);
+  bindDiagnostics({ ...tester, id: "motion" });
+  diagStart("experimental");
+  const fire = listeners.get("devicemotion");
+  assert.ok(fire, "listening while diagnostics are on");
+  fire!({ accelerationIncludingGravity: { x: 0.123, y: 9.81, z: 0.5 }, acceleration: { x: 0, y: 0.01, z: null }, rotationRate: { alpha: 1.234, beta: null, gamma: 0 } });
+  fire!({ accelerationIncludingGravity: { x: 1, y: 1, z: 1 }, acceleration: null, rotationRate: null }); // under 30 ms later: skipped
+  const run = (window as unknown as { __kynexDiag: { runs: { motion?: (number | null)[][] }[] } }).__kynexDiag.runs[0]!;
+  assert.equal(run.motion?.length, 1);
+  assert.deepEqual(run.motion![0]!.slice(1), [0.12, 9.81, 0.5, 0, 0.01, null, 1.23, null, 0]);
+  bindDiagnostics(null);
+  assert.equal(listeners.has("devicemotion"), false, "stops when signed out");
+});

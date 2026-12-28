@@ -56,6 +56,13 @@ interface DiagRun {
   ticks: number[];
   /** Main-thread tasks over 50 ms: [start, duration]. */
   longTasks: [number, number][];
+  /**
+   * Phone motion sensor, at most ~30 a second (28 Dec 2026, camera-movement rejection research):
+   * [now, gravity+acceleration x, y, z (m/s²), acceleration without gravity x, y, z, rotation rate alpha, beta, gamma
+   * (deg/s)], null where the phone gives none. Absent where the browser sends no motion events (iPhone without the
+   * motion permission, laptops). Recorded only with diagnostics on; used offline to tell a moved phone from body motion.
+   */
+  motion?: (number | null)[][];
 }
 
 const MAX_FRAMES = 20000;
@@ -78,6 +85,7 @@ export function bindDiagnostics(account: { id: string; role: string; testAccount
   epoch++;
   longTaskObserver?.disconnect();
   longTaskObserver = null;
+  stopMotion();
   pendingTrk = null;
   if (typeof window !== "undefined") delete (window as W).__kynexDiag;
   owner = allowed;
@@ -88,6 +96,7 @@ export function diagStart(engine: string, switches?: object | null) {
   if (!diagOn) return;
   const run: DiagRun = { engine, switches: switches ? { ...(switches as Record<string, boolean>) } : null, startedAt: performance.now(), running: null, ua: navigator.userAgent, videoSize: null, frames: [], events: [], videoFrames: [], ticks: [], longTasks: [] };
   store().runs.push(run);
+  watchMotion();
   try {
     longTaskObserver?.disconnect();
     longTaskObserver = new PerformanceObserver((list) => {
@@ -100,6 +109,35 @@ export function diagStart(engine: string, switches?: object | null) {
 }
 
 let longTaskObserver: PerformanceObserver | null = null;
+
+const MOTION_GAP_MS = 30;
+let motionListener: ((e: DeviceMotionEvent) => void) | null = null;
+const r2 = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+
+/** Starts recording the phone motion sensor into the current run (once per page; diagnostics only). */
+function watchMotion() {
+  if (motionListener || typeof window === "undefined" || typeof window.addEventListener !== "function" || !("DeviceMotionEvent" in window)) return;
+  let last = -Infinity;
+  motionListener = (e: DeviceMotionEvent) => {
+    if (!diagOn) return;
+    const r = current();
+    if (!r) return;
+    const now = performance.now();
+    if (now - last < MOTION_GAP_MS) return;
+    last = now;
+    const g = e.accelerationIncludingGravity, a = e.acceleration, w = e.rotationRate;
+    const row = [Math.round(now * 10) / 10, r2(g?.x), r2(g?.y), r2(g?.z), r2(a?.x), r2(a?.y), r2(a?.z), r2(w?.alpha), r2(w?.beta), r2(w?.gamma)];
+    if (row.slice(1).every((v) => v === null)) return;
+    const m = (r.motion ??= []);
+    if (m.length < MAX_FRAMES * 2) m.push(row);
+  };
+  window.addEventListener("devicemotion", motionListener);
+}
+
+function stopMotion() {
+  if (motionListener && typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("devicemotion", motionListener);
+  motionListener = null;
+}
 
 export function diagTick(t: number) {
   if (!diagOn) return;
