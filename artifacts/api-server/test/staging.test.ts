@@ -1,18 +1,28 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
+import { request } from "node:http";
 import { test } from "node:test";
 import express from "express";
-import { applyStaging, parseBasicAuth, stagingCommit } from "../src/staging.ts";
+import { applyStaging, GATE_COOKIE, parseBasicAuth, stagingCommit } from "../src/staging.ts";
 
 async function serve(env: NodeJS.ProcessEnv) {
   const app = express();
   applyStaging(app, env);
-  app.get("/page", (_req, res) => void res.send("page"));
+  app.get(["/page", "/favicon.ico"], (_req, res) => void res.send("page"));
   const server = app.listen(0);
   await new Promise<void>((resolve) => server.once("listening", resolve));
   return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
 }
 const basic = (s: string) => `Basic ${Buffer.from(s).toString("base64")}`;
+// fetch() always sends its own Sec-Fetch-Mode (cors), so page loads are sent with node:http.
+function pageLoad(url: string): Promise<{ status: number; challenge: string | undefined }> {
+  return new Promise((resolve, reject) => {
+    request(url, { headers: { "sec-fetch-mode": "navigate", accept: "text/html" } }, (res) => {
+      res.resume();
+      resolve({ status: res.statusCode ?? 0, challenge: res.headers["www-authenticate"] as string | undefined });
+    }).on("error", reject).end();
+  });
+}
 
 test("no staging settings: nothing changes", async () => {
   const s = await serve({});
@@ -23,12 +33,12 @@ test("no staging settings: nothing changes", async () => {
   s.close();
 });
 
-test("staging gate asks for the name and password, except /healthz", async () => {
+test("staging gate asks for the name and password on page loads, except open paths", async () => {
   const s = await serve({ STAGING_BASIC_AUTH: "kynex:correct-horse-9", KYNEX_COMMIT: "abc1234def" });
-  const open = await fetch(`${s.base}/page`);
+  const open = await pageLoad(`${s.base}/page`);
   assert.equal(open.status, 401);
-  assert.match(open.headers.get("www-authenticate") ?? "", /Basic/);
-  assert.equal(open.headers.get("x-kynex-commit"), "abc1234def");
+  assert.match(open.challenge ?? "", /Basic/);
+  assert.equal((await fetch(`${s.base}/page`)).headers.get("x-kynex-commit"), "abc1234def");
   assert.equal((await fetch(`${s.base}/page`, { headers: { authorization: basic("kynex:wrong-password-1") } })).status, 401);
   assert.equal((await fetch(`${s.base}/page`, { headers: { authorization: basic("other:correct-horse-9") } })).status, 401);
   assert.equal((await fetch(`${s.base}/page`, { headers: { authorization: basic("Kynex :correct-horse-9 ") } })).status, 200);
@@ -39,7 +49,30 @@ test("staging gate asks for the name and password, except /healthz", async () =>
   const health = await fetch(`${s.base}/healthz`);
   assert.equal(health.status, 200);
   assert.equal(await health.text(), "ok");
+  assert.equal((await fetch(`${s.base}/favicon.ico`)).status, 200);
   s.close();
+});
+
+test("background requests without the password never show the box", async () => {
+  const s = await serve({ STAGING_BASIC_AUTH: "kynex:correct-horse-9" });
+  const bg = await fetch(`${s.base}/page`, { headers: { "sec-fetch-mode": "cors" } });
+  assert.equal(bg.status, 401);
+  assert.equal(bg.headers.get("www-authenticate"), null);
+  s.close();
+});
+
+test("a correct password gives a gate cookie that lets later requests in; a changed password voids it", async () => {
+  const s = await serve({ STAGING_BASIC_AUTH: "kynex:correct-horse-9" });
+  const ok = await fetch(`${s.base}/page`, { headers: { authorization: basic("kynex:correct-horse-9") } });
+  const set = ok.headers.get("set-cookie") ?? "";
+  assert.match(set, new RegExp(`^${GATE_COOKIE}=[A-Za-z0-9_-]+; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax$`));
+  const jar = set.split(";")[0]!;
+  assert.equal((await fetch(`${s.base}/page`, { headers: { cookie: `a=1; ${jar}` } })).status, 200);
+  assert.equal((await fetch(`${s.base}/page`, { headers: { cookie: `${GATE_COOKIE}=forged` } })).status, 401);
+  s.close();
+  const s2 = await serve({ STAGING_BASIC_AUTH: "kynex:another-horse-10" });
+  assert.equal((await fetch(`${s2.base}/page`, { headers: { cookie: jar } })).status, 401);
+  s2.close();
 });
 
 test("gate settings are checked", () => {
