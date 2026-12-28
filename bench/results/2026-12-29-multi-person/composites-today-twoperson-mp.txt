@@ -1,0 +1,23 @@
+walker  crossing-slow-same | today V-4: wrongM 33 wrongReps 0 reps 1 | two-person V0: wrongM 0 wrongReps 0 reps 1 | MP V-7: wrongM 0 wrongReps 0 reps 0 discarded 0 (wrong 0) held 10 recover null
+walker  crossing-slow      | today V-4: wrongM 29 wrongReps 0 reps 1 | two-person V0: wrongM 29 wrongReps 0 reps 1 | MP V-7: wrongM 25 wrongReps 0 reps 0 discarded 0 (wrong 0) held 8 recover null
+same-ex crossing-slow-same | today V-4: wrongM 29 wrongReps 0 reps 1 | two-person V0: wrongM 0 wrongReps 0 reps 1 | MP V-7: wrongM 0 wrongReps 0 reps 1 discarded 0 (wrong 0) held 0 recover null
+same-ex larger             | today V-4: wrongM 0 wrongReps 0 reps 2 | two-person V0: wrongM 0 wrongReps 0 reps 2 | MP V-7: wrongM 0 wrongReps 0 reps 0 discarded 2 (wrong 0) held 0 recover null
+same-ex overlap            | today V-4: wrongM 0 wrongReps 0 reps 2 | two-person V0: wrongM 73 wrongReps 3 reps 3 | MP V-7: wrongM 73 wrongReps 0 reps 0 discarded 3 (wrong 3) held 0 recover null
+A-ke60  alone              | today V-4: wrongM 0 wrongReps 0 reps 2 | two-person V0: wrongM 0 wrongReps 0 reps 2 | MP V-7: wrongM 0 wrongReps 0 reps 2 discarded 0 (wrong 0) held 0 recover null
+A-ke60  background         | today V-4: wrongM 0 wrongReps 0 reps 2 | two-person V0: wrongM 0 wrongReps 0 reps 2 | MP V-7: wrongM 0 wrongReps 0 reps 2 discarded 0 (wrong 0) held 0 recover null
+A-ke60  crossing           | today V-4: wrongM 6 wrongReps 0 reps 1 | two-person V0: wrongM 0 wrongReps 0 reps 1 | MP V-7: wrongM 0 wrongReps 0 reps 0 discarded 0 (wrong 0) held 13 recover 67
+A-ke60  disappear          | today V-4: wrongM 0 wrongReps 0 reps 1 | two-person V0: wrongM 0 wrongReps 0 reps 1 | MP V-7: wrongM 0 wrongReps 0 reps 1 discarded 0 (wrong 0) held 0 recover null
+A-ke60  larger             | today V-4: wrongM 19 wrongReps 0 reps 0 | two-person V0: wrongM 19 wrongReps 0 reps 0 | MP V-7: wrongM 19 wrongReps 0 reps 0 discarded 0 (wrong 0) held 0 recover null
+A-ke60  overlap            | today V-4: wrongM 27 wrongReps 0 reps 0 | two-person V0: wrongM 51 wrongReps 0 reps 0 | MP V-7: wrongM 26 wrongReps 0 reps 0 discarded 0 (wrong 0) held 26 recover null
+A-ke60  reflection         | today V-4: wrongM 0 wrongReps 0 reps 2 | two-person V0: wrongM 0 wrongReps 0 reps 2 | MP V-7: wrongM 0 wrongReps 0 reps 2 discarded 0 (wrong 0) held 0 recover null
+A-ke60  substitution       | today V-4: wrongM 105 wrongReps 0 reps 0 | two-person V0: wrongM 105 wrongReps 0 reps 0 | MP V-7: wrongM 105 wrongReps 0 reps 0 discarded 0 (wrong 0) held 0 recover null
+B-ke60  alone              | today V-4: wrongM 0 wrongReps 0 reps 4 | two-person V0: wrongM 0 wrongReps 0 reps 4 | MP V-7: wrongM 0 wrongReps 0 reps 4 discarded 0 (wrong 0) held 0 recover null
+B-ke60  background         | today V-4: wrongM 0 wrongReps 0 reps 4 | two-person V0: wrongM 0 wrongReps 0 reps 4 | MP V-7: wrongM 0 wrongReps 0 reps 2 discarded 0 (wrong 0) held 63 recover null
+B-ke60  crossing           | today V-4: wrongM 16 wrongReps 0 reps 2 | two-person V0: wrongM 0 wrongReps 0 reps 3 | MP V-7: wrongM 0 wrongReps 0 reps 2 discarded 0 (wrong 0) held 7 recover 67
+B-ke60  disappear          | today V-4: wrongM 0 wrongReps 0 reps 2 | two-person V0: wrongM 0 wrongReps 0 reps 2 | MP V-7: wrongM 0 wrongReps 0 reps 2 discarded 0 (wrong 0) held 0 recover null
+B-ke60  larger             | today V-4: wrongM 0 wrongReps 0 reps 4 | two-person V0: wrongM 0 wrongReps 0 reps 4 | MP V-7: wrongM 0 wrongReps 0 reps 1 discarded 0 (wrong 0) held 107 recover null
+B-ke60  overlap            | today V-4: wrongM 37 wrongReps 0 reps 3 | two-person V0: wrongM 76 wrongReps 0 reps 2 | MP V-7: wrongM 76 wrongReps 0 reps 2 discarded 0 (wrong 0) held 0 recover null
+B-ke60  reflection         | today V-4: wrongM 0 wrongReps 0 reps 4 | two-person V0: wrongM 0 wrongReps 0 reps 4 | MP V-7: wrongM 0 wrongReps 0 reps 1 discarded 0 (wrong 0) held 81 recover null
+B-ke60  substitution       | today V-4: wrongM 105 wrongReps 1 reps 2 | two-person V0: wrongM 103 wrongReps 1 reps 2 | MP V-7: wrongM 103 wrongReps 0 reps 1 discarded 1 (wrong 1) held 0 recover null
+{"0":{"wrongM":248,"wrongRepsOut":3,"wrongRepsSwap":1,"reps":41,"disc":0,"discWrong":0},"-4":{"wrongM":196,"wrongRepsOut":0,"wrongRepsSwap":1,"reps":40,"disc":0,"discWrong":0},"-7":{"wrongM":219,"wrongRepsOut":0,"wrongRepsSwap":0,"reps":23,"disc":6,"discWrong":4}}
+lost reps (alone/background/reflection, MP vs today): B-ke60 background 4->2; B-ke60 reflection 4->1 | MP recovery median 67 ms of 67,67

@@ -40,11 +40,12 @@ const def = getExercise(process.env.EXERCISE ?? exercise!)!;
 type Pt = [number, number];
 const torso = (f: PoseFrame): Pt => { const i = f.image; return [(i[11]!.x + i[12]!.x + i[23]!.x + i[24]!.x) / 4, (i[11]!.y + i[12]!.y + i[23]!.y + i[24]!.y) / 4]; };
 
-export interface Row { detRunShare?: number | null; scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number; held?: number; recoverMs?: number | null }
+export interface Row { discardedReps?: number; discardedWrongReps?: number; detRunShare?: number | null; scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number; held?: number; recoverMs?: number | null }
 export interface Trace { k: number; one: boolean; n: number; reason: string; who: ReturnType<typeof scoreSelection>["who"] }
 export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[]; det?: PersonBox[][] }, V: number, trace?: Trace[]): Row {
   if (V !== 0 && doc.one.length !== doc.k) throw new Error("One-person replay needs both model outputs");
-  const sentinel = V < 0 ? new SceneSentinel() : null, schedule = V < 0 ? new SentinelSchedule() : null;
+  const mp = V === -7; // 29 Dec 2026 (bench/results/2026-12-29-multi-person/CRITERIA.md)
+  const sentinel = V < 0 && !mp ? new SceneSentinel() : null, schedule = V < 0 && !mp ? new SentinelSchedule() : null;
   if (sentinel && !doc.luma) throw new Error("composite has no luma: rebuild it with the current adaptive-composite.mjs");
   const gate = V === -2 ? new HybridGate() : null; gate?.ready(); // replays have detections from the first frame
   if (gate && !doc.det) throw new Error("composite has no det: rebuild it with DETECTOR= (adaptive-composite.mjs)");
@@ -52,6 +53,10 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   const dh = V === -5 ? new DetectorIdentityHold() : null;
   if (dh && !doc.det) throw new Error("composite has no det");
   const measuredPatientK: number[] = [];
+  // V = -7 (MP): two-person model every frame, continuity association, the attempt-2 hold fed with the OTHER poses'
+  // outline boxes on the same frame, and the whole-rep check (a rep spanning any doubt is discarded, never counted).
+  const mpHold = mp ? new DetectorIdentityHold() : null;
+  const doubtTimes: number[] = []; let discardedReps = 0, discardedWrongReps = 0;
   // 29 Dec 2026 (CRITERIA-schedule.md): DH_SCHED=every|P<n>|P<n>+T runs the detector only on scheduled/triggered frames.
   const sched = dh && process.env.DH_SCHED ? new DetectorSchedule(process.env.DH_SCHED) : null;
   const ran = new Set<number>(); let prevHold = false;
@@ -79,7 +84,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
     // identity guard; whatever MediaPipe returns is measured.
     // V = -4 (25 Dec 2026 jitter trial): one-person model WITH the identity guard, as the app runs with twoPersonDetection
     // off (SubjectContinuity multiple "withhold", select() on the single candidate).
-    const one = V === -3 || V === -4 || V === -5 ? true : gate ? gate.decide(t, { needsVerification: sc.needsVerification }) === "one" : sentinel
+    const one = mp ? false : V === -3 || V === -4 || V === -5 ? true : gate ? gate.decide(t, { needsVerification: sc.needsVerification }) === "one" : sentinel
       ? schedule!.decide(t, sentinel.update(Uint8Array.from(atob(doc.luma![k]!), (ch) => ch.charCodeAt(0)), region), region !== null && !sc.needsVerification) === "one"
       : V > 0 && !sc.needsVerification && t - last2 < V;
     const cand = (one ? doc.one[k]! : doc.two[k]!).map((a) => unpackDiagFrame(a));
@@ -88,7 +93,14 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
     const picked = V === -3 ? (cand[0] ?? null) : V === -4 || V === -5 ? sc1.select(cand) : one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
     // IL (identityLock): a held frame is tracked but never measured.
     if (sched && sched.decide(k, picked, { reacquired: sc1.needsReadiness || !!dh?.needsReadiness, holding: prevHold })) ran.add(k);
-    const dhHold = dh ? dh.hold(t, picked) : false;
+    let mpHeld = false;
+    if (mpHold) {
+      const boxes = cand.filter((c) => c !== picked).map((c) => patientRegion(c)?.box).filter((b): b is NonNullable<typeof b> => !!b).map((b) => [b[0], b[1], b[2], b[3], 1] as PersonBox);
+      mpHold.detector({ t, boxes });
+      mpHeld = mpHold.hold(t, picked);
+      if (mpHeld || sc.needsVerification || sc.needsReadiness || (picked && sc.held)) doubtTimes.push(t);
+    }
+    const dhHold = (dh ? dh.hold(t, picked) : false) || mpHeld;
     prevHold = dhHold;
     const sel = (picked && V !== -3 && sc.held) || dhHold ? null : picked;
     if (picked && !sel) held++;
@@ -109,6 +121,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       gap = 0;
       if (V !== -3 && (V === -4 || V === -5 ? sc1 : sc).needsReadiness) readiness.require();
       if (dh?.needsReadiness) { readiness.require(); dh.needsReadiness = false; }
+      if (mpHold?.needsReadiness) { readiness.require(); mpHold.needsReadiness = false; doubtTimes.push(t); }
       if (readiness.pending) integrity.reset();
       if (resetDisplay(previous, sel, readiness.pending)) smoother.reset();
       previous = sel;
@@ -123,6 +136,11 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       }
       if (f && who === "patient") measuredPatientK.push(k);
       for (const e of tracker.update(f)) {
+        if (e.type === "rep" && e.rep.full && mp && doubtTimes.some((d) => d >= e.rep.startMs && d <= e.rep.endMs)) {
+          discardedReps++;
+          if (wrongTimes.some((w) => w >= e.rep.startMs && w <= e.rep.endMs)) discardedWrongReps++;
+          continue;
+        }
         if (e.type === "rep" && e.rep.full) {
           reps++;
           if (lastSuspect >= e.rep.startMs && lastSuspect <= e.rep.endMs) suspectReps++;
@@ -140,7 +158,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   for (let k = 0; k < doc.k; k++) if (doc.truth[k]!.others.length) lastOther = k;
   const back = lastOther >= 0 && lastOther < doc.k - 1 ? measuredPatientK.find((k) => k > lastOther) : undefined;
   const recoverMs = back === undefined ? null : Math.round((back - lastOther) * DT);
-  return { detRunShare: sched ? sched.stats.runs / sched.stats.frames : dh ? 1 : null, scenario: doc.scenario, V, recoverMs, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles, held };
+  return { discardedReps, discardedWrongReps, detRunShare: sched ? sched.stats.runs / sched.stats.frames : dh ? 1 : null, scenario: doc.scenario, V, recoverMs, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles, held };
 }
 
 if (!process.env.NO_MAIN && (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || process.argv[1]?.endsWith("adaptive-replay.ts"))) {

@@ -25,6 +25,7 @@ import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import { resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
 import { DetectorIdentityHold } from "../../artifacts/web/src/lib/identity-hold.ts";
+import { patientRegion } from "../../artifacts/web/src/lib/hybrid-gate.ts";
 import { DetectorSchedule } from "../src/detector-schedule.ts";
 import { existsSync } from "node:fs";
 // GUARDS=subject,integrity,swap,jump[,adaptive]|none: the stages of artifacts/web/src/lib/pose.ts before smoothing, in
@@ -73,6 +74,11 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   // 29 Dec 2026 (CRITERIA-schedule.md): DH_SCHED=every|P<n>|P<n>+T; a frame without a person counts as tracking loss.
   const sched = dh && process.env.DH_SCHED ? new DetectorSchedule(process.env.DH_SCHED) : null;
   const ran = new Set<number>(); let prevHold = false;
+  // 29 Dec 2026 (bench/results/2026-12-29-multi-person/CRITERIA.md): MP=1 with a two-person extraction: the attempt-2
+  // hold fed with the other poses' outline boxes on the same frame, plus the whole-rep check (a rep spanning a doubt is
+  // discarded). Needs GUARDS with subject (continuity association).
+  const mpHold = process.env.MP === "1" ? new DetectorIdentityHold() : null;
+  const doubt: number[] = [];
   const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
@@ -83,7 +89,16 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     person++;
     let raw = unpackDiagFrame(a);
     if (subject) {
-      const chosen = subject.select([raw, ...(j.extra?.[fi] ?? []).map((e) => unpackDiagFrame(e))]);
+      const cands = [raw, ...(j.extra?.[fi] ?? []).map((e) => unpackDiagFrame(e))];
+      const chosen = subject.select(cands);
+      if (mpHold) {
+        const boxes = cands.filter((c) => c !== chosen).map((c) => patientRegion(c)?.box).filter((b): b is NonNullable<typeof b> => !!b).map((b) => [b[0], b[1], b[2], b[3], 1] as [number, number, number, number, number]);
+        mpHold.detector({ t: raw.t, boxes });
+        const held = mpHold.hold(raw.t, chosen);
+        if (held || !chosen || subject.held || subject.needsVerification || subject.needsReadiness) doubt.push(raw.t);
+        if (held) { withheld++; tr.miss(); continue; }
+        if (mpHold.needsReadiness) { mpHold.needsReadiness = false; doubt.push(raw.t); if (chosen) chosen.reacquired = true; }
+      }
       if (chosen && subject.held && process.env.IL_TRACE) ilHolds[subject.holdReason ?? "?"] = (ilHolds[subject.holdReason ?? "?"] ?? 0) + 1;
       if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
@@ -123,6 +138,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   if (process.env.SWAP_LOG && swap) console.error(`SWAP ${id} restored ${JSON.stringify(swap.restoredCounts)} uncertain ${JSON.stringify(swap.counts)}`);
   if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
   const res = tr.finish();
+  let mpDiscarded = 0;
+  if (mpHold) for (const r of res.reps) if (r.full && doubt.some((d) => d >= r.startMs && d <= r.endMs)) { (r as { full: boolean }).full = false; mpDiscarded++; }
   // MOVES=<file.jsonl> (27 Dec 2026, movement audit): every movement the engine saw in this clip, one line each, with its
   // outcome (completed, completed-deviation, partial, uncertain, or small = started but never an attempt).
   if (process.env.MOVES) {
@@ -146,7 +163,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     trackerVisiblePct: Math.round(100 * res.visibleRatio),
     durationMs: 1000 * j.frames.length / j.fps,
     predictions: res.reps.map(({ startMs, endMs, full, side, peak, observations }) => ({ startMs, endMs, full, side, peak, turnAtPeak: observations?.turnAtPeak ?? null })),
-    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions,
+    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions, ...(mpHold ? { mpDiscarded, mpHeld: mpHold.stats.heldFrames } : {}),
     flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
     faults, coverage: res.coverage, coverageSpanMs: Math.round(res.endedAt) - Math.round(res.startedAt), faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,

@@ -4,6 +4,7 @@
 //   pose      pose model only (today's patient camera)
 //   pose+det  pose model + EfficientDet-Lite0 (CPU) on every frame, one after the other on the main thread
 //   pose+P6   pose model + EfficientDet-Lite0 every 6th frame
+//   pose2     pose model with 2 people (29 Dec, multi-person candidate); choose with MODES=pose,pose2
 // Reports per-frame pose time, detector time, total main-thread time per frame (the frame budget at 15/30 fps), the
 // heaviest frame, JS heap, and whether the pose landmarks are identical across modes (the detector must not change them).
 //   PLAYWRIGHT_DIR=... CHROME=... CHROME_ARGS="--enable-gpu --use-angle=d3d11" DET_TFLITE=... node bench/camera/pipeline-cost.mjs <list.tsv> [max frames]
@@ -48,7 +49,7 @@ try {
     try {
       execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", path, "-vf", "fps=15", "-frames:v", String(MAX), "-q:v", "3", join(frames, "f%05d.jpg")]);
       const n = readdirSync(frames).filter((f) => f.endsWith(".jpg")).length;
-      const res = await p.evaluate(async (n) => {
+      const res = await p.evaluate(async ([n, modes]) => {
         const v = await import("/vision.mjs");
         const fs = await v.FilesetResolver.forVisionTasks("/wasm");
         const imgs = [];
@@ -56,8 +57,8 @@ try {
         const od = await v.ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: "/det.tflite", delegate: "CPU" }, runningMode: "IMAGE", scoreThreshold: 0.25, maxResults: 10, categoryAllowlist: ["person"] });
         const out = {};
         let ref = null;
-        for (const mode of ["pose", "pose+det", "pose+P6"]) {
-          const pl = await v.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: "/model.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+        for (const mode of modes) {
+          const pl = await v.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: "/model.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: mode === "pose2" ? 2 : 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
           const pose = [], det = [], main = [], lm = [];
           for (let i = 0; i < n; i++) {
             const a = performance.now();
@@ -75,7 +76,7 @@ try {
         }
         od.close(); imgs.forEach((x) => x.close());
         return out;
-      }, n);
+      }, [n, (process.env.MODES ?? "pose,pose+det,pose+P6").split(",")]);
       for (const [mode, r] of Object.entries(res)) console.log(`${id}\t${mode}\t${r.n}\t${r.pose.join("/")}\t${r.det ? r.det.join("/") : "-"}\t${r.main.join("/")}\t${r.fps}\t${r.heap}\t${r.same ?? "(reference)"}`);
     } finally { rmSync(frames, { recursive: true, force: true }); frames = null; }
   }

@@ -1,0 +1,7 @@
+clip	mode	frames	pose p50/p95/p99 ms	det p50/p95/p99 ms	main-thread p50/p95/p99/max ms	throughput fps	heap MB	landmarks same as pose-only
+dr-lunges-5	pose	187	8.2/9.5/10.7	-	8.2/9.5/10.7/1997.4	53	21	(reference)
+dr-lunges-5	pose2	187	13.5/15.7/17.5	-	13.5/15.7/17.5/174.9	68.6	31	false
+dr-shoulder-abduction-2	pose	300	8.6/10.4/14.5	-	8.6/10.4/14.5/231.8	104.5	21	(reference)
+dr-shoulder-abduction-2	pose2	300	14.2/16.6/20	-	14.2/16.6/20/198.6	67.1	35	false
+dr-squat-4	pose	246	8.6/10.7/13.6	-	8.6/10.7/13.6/182.4	104.1	30	(reference)
+dr-squat-4	pose2	246	14.2/15.9/17.4	-	14.2/15.9/17.4/169.2	66.6	44	false
