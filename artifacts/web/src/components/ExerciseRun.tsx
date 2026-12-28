@@ -1,7 +1,7 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RANGE_AGAIN, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_OTHER_SIDE, STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { placeText, RANGE_AGAIN, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_OTHER_SIDE, STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawHighlight, drawPose, snapHighlight, useCamera } from "../lib/pose.ts";
@@ -813,12 +813,15 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     const id = setTimeout(() => setJustReady(false), def.laterality === "alternating" ? 4500 : 2500);
     return () => clearTimeout(id);
   }, [ready]);
+  // What the counter says is not yet right ("You're a little far from the phone…", "Could you turn a little sideways…"), no metres.
+  const placeReason = (s as { place?: { reason?: Parameters<typeof placeText>[0] | null } } | null)?.place?.reason ?? null;
+  const placeHint = placeReason ? placeText(placeReason, framingIssue)[lang] : undefined;
   // One short line while lining up: never a distance (the project head, 28 Dec 2026). The phone first, then what the
   // camera says is missing ("Could you step back a little?"), then "Step into view".
   const liningUp = running && phase === "live" && !level.moved && !ready;
   const hint = !levelOk
     ? lang === "en" ? "First, stand the phone upright." : "पहले फ़ोन को सीधा खड़ा कीजिए।"
-    : framingHint ?? (!placed || !seen ? (everPlaced ? (lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए") : lang === "en" ? "Step into view" : "कैमरे के सामने आइए") : null);
+    : placeHint ?? framingHint ?? (!placed || !seen ? (everPlaced ? (lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए") : lang === "en" ? "Step into view" : "कैमरे के सामने आइए") : null);
   const lightHint =
     light === "covered"
       ? lang === "en" ? "I can't see the camera picture. Is the lens covered?" : "कैमरे की तस्वीर नहीं दिख रही। क्या लेंस ढका है?"
