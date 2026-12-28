@@ -1049,8 +1049,14 @@ export class ExerciseTracker {
     // First-rep range: one still second near the resting end of the movement is the person's rest. Without restAdapt
     // the start and return lines follow it too (re-learned at every still rest), within REST_MAX_P of the definition.
     const still = Math.max(REST_STILL_P, (this.def.metric.unit === "cm" ? 1 : REST_STEADY) / span);
-    if (hi - lo > still || sum / buf.length > REST_MAX_P) return;
-    if (!r.restAdapt) m.restP = Math.max(0, Math.min(REST_MAX_P, sum / buf.length));
+    // The lower quartile of the second, not its average: the first moments of the next movement are still inside the
+    // "still" band, and averaging them in read the rest a few percent of the range too high (28 Dec 2026: a first rep
+    // just over the minimum was then judged too small, and one just under it never started). The rest is the low end
+    // of the movement, so the lower quartile holds it while up to three quarters of the second is already moving.
+    const sorted = buf.map((x) => x.p).sort((a, b) => a - b);
+    const mid = sorted[Math.floor((sorted.length - 1) * 0.25)]!;
+    if (hi - lo > still || mid > REST_MAX_P) return;
+    if (!r.restAdapt) m.restP = Math.max(0, Math.min(REST_MAX_P, mid));
     m.restLearned = true;
   }
 
