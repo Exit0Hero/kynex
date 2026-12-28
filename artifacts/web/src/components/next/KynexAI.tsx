@@ -84,8 +84,11 @@ const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
  *
  * `compact` is for the camera screen: no bubble from the top (the top bar must stay), just a short dark
  * line above the button.
+ *
+ * `inPage`: the page itself shows what is asked and what was heard (sign-up, while talking), so the bubble does not
+ * drop over the question to say it twice. A problem with the microphone or the internet still shows.
  */
-export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; prompt?: KynexPrompt | null; compact?: boolean; line?: string | null }) {
+export function KynexAI({ lang, prompt, compact = false, inPage = false, line }: { inPage?: boolean; lang: Lang; prompt?: KynexPrompt | null; compact?: boolean; line?: string | null }) {
   const [, navigate] = useLocation();
   const ai = useAssistant();
   const journey = useJourney();
@@ -237,7 +240,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   ];
   const problem = ai.state === "nomic" || ai.state === "offline" || ai.state === "error";
   const showing = open === "prompt" && prompt && !talk ? prompt : null;
-  const bubble = !compact && !ai.card && (problem || talk || open !== null);
+  const bubble = !compact && !ai.card && (problem || (talk && !inPage) || open !== null);
   const mood: VoiceMood = problem ? "off" : !on ? "idle" : ai.state === "speaking" ? "speaking" : ai.state === "connecting" ? "thinking" : hearing ? "hearing" : ai.state === "waiting" || working ? "thinking" : "listening";
   const label =
     ai.state === "connecting" ? (en ? "starting" : "शुरू हो रहा है")
@@ -270,7 +273,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
       )}
       {!compact && on && !bubble && (
         <p className={`nx-note is-${mood}`} role="status">
-          {note && mood === "listening" ? (en ? "Listening. Tap to close." : "सुन रहा है। बंद करने के लिए टैप करें।") : label.charAt(0).toUpperCase() + label.slice(1)}
+          {note && !asking && mood === "listening" ? (en ? "Listening. Tap to close." : "सुन रहा है। बंद करने के लिए टैप करें।") : label.charAt(0).toUpperCase() + label.slice(1)}
         </p>
       )}
       {!compact && hint && !on && !bubble && <p className="nx-note">{en ? "Tap to talk to me" : "मुझसे बात करने के लिए टैप करें"}</p>}

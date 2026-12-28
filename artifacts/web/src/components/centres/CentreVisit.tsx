@@ -245,6 +245,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
   const heardRef = useRef(heard);
   heardRef.current = heard;
   useEffect(() => {
+    if (signup) return; // In sign-up this page is by tapping only: nothing speaks or listens before the choice.
     signupVoice.current = { said: (t) => heardRef.current(t), now: () => ({ moment: "Your visit", question, answered: [], still_to_ask: [], safety: false, kind: "talk" }) };
     // On this computer only, so the talk way can be walked through by a script exactly as the voice drives it.
     if (/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) (window as unknown as { __kynexSignupVoice?: typeof signupVoice }).__kynexSignupVoice = signupVoice;
@@ -260,7 +261,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
   const told = useRef<string | null>(null);
   const key = `${booked ? visit.startsAt : ""}:${asking}:${moving}:${slot?.startsAt ?? ""}`;
   useEffect(() => {
-    if (!voiceOn || told.current === key) return;
+    if (signup || !voiceOn || told.current === key) return;
     told.current = key;
     const own = byVoice.current;
     byVoice.current = false;
@@ -360,7 +361,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
             </button>
           </Sheet>
         )}
-        <KynexAI lang={lang} />
+        {!signup && <KynexAI lang={lang} />}
       </Page12>
     );
   }
@@ -482,7 +483,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
             {legend}
           </>
         )}
-        <KynexAI lang={lang} />
+        {!signup && <KynexAI lang={lang} />}
       </Page12>
     </div>
   );

@@ -387,6 +387,7 @@ function show(value: unknown, en: boolean, scale?: RulerKind, question?: Questio
 
 /** "Your age, height and weight": touch only, so Kynex is not on this screen (D-083). */
 export function BodyPage({
+  quiet,
   bar,
   questions,
   answers,
@@ -396,6 +397,8 @@ export function BodyPage({
   message,
   onNext,
 }: {
+  /** Before any voice (the 12-question sign-up): no Kynex mark beside the question. */
+  quiet?: boolean;
   bar: ReactNode;
   questions: Question[];
   answers: Record<string, unknown>;
@@ -427,7 +430,7 @@ export function BodyPage({
     >
       <p className="nx-topic">{questions[0]!.chapter}</p>
       <div className="flex items-start gap-2" aria-busy={saving}>
-        <VoiceMark className="mt-1 size-[30px] shrink-0" />
+        {!quiet && <VoiceMark className="mt-1 size-[30px] shrink-0" />}
         <h1 className="nx-q">{hasAge ? (en ? "Your age, height and weight" : "आपकी उम्र, कद और वज़न") : en ? "Your height and weight" : "आपका कद और वज़न"}</h1>
       </div>
       <div className="nx-s12-rulers mt-4 flex flex-col gap-2">

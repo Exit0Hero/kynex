@@ -4,7 +4,7 @@
  * only how they read on the screen.
  */
 import { isOwn } from "../detailed/api.ts";
-import type { Hurt, Id12, Q12, Spread, State12 } from "./api.ts";
+import type { Hurt, Id12, Leg, Q12, Spread, State12 } from "./api.ts";
 
 export type Lang = "en" | "hi";
 type Words = { en: string; hi: string };
@@ -168,6 +168,7 @@ const list = (items: string[], lang: Lang) => items.join(lang === "en" ? "; " : 
  * What Kynex says aloud for a question. Most are asked as they are written. The exact spot and the level of question 1
  * are asked with their choices, because the answer has to be one of them.
  */
+const PLACES_MORE: Words = { en: "Does it hurt anywhere else? If not, say no, or press Next.", hi: "क्या और कहीं भी दर्द है? अगर नहीं, तो नहीं बोलिए, या आगे दबाइए।" };
 export function spokenFor(q: Q12, answers: State12["answers"], lang: Lang): string {
   const en = lang === "en";
   if (q.id === "s1") {
@@ -176,22 +177,18 @@ export function spokenFor(q: Q12, answers: State12["answers"], lang: Lang): stri
     if (!hurts.length) return en ? "Where does it hurt?" : "दर्द कहाँ है?";
     if (p?.part === "spot") return en ? `Where exactly is it in your ${p.place.toLowerCase()}? You can say: ${list(SPOTS[p.place] ?? [], lang)}.` : `${opt(p.place, lang)} में दर्द ठीक कहाँ है? आप कह सकते हैं: ${list((SPOTS[p.place] ?? []).map((o) => opt(o, lang)), lang)}।`;
     if (p?.part === "level") return en ? `How bad is it in your ${p.place.toLowerCase()}? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move.` : `${opt(p.place, lang)} में दर्द कितना है? आप कह सकते हैं: ${list(LEVELS.map((o) => opt(o, lang)), lang)}।`;
+    // Everything here is answered (they touched it on the body): never ask where it hurts a second time.
+    return PLACES_MORE[lang];
   }
   return promptOf(q, lang);
 }
 
-/** The short line in the listening box: what the patient can say. */
+/** The short line in the listening box. The answers themselves are on the screen (approved 28 Dec 2026), so it never lists them. */
 export function sayHint(q: Q12, answers: State12["answers"], lang: Lang): string {
   const en = lang === "en";
-  if (q.id === "s1") {
-    const hurts = hurtsOf(answers.s1);
-    const p = pendingIn(hurts);
-    if (!hurts.length) return en ? "Take your time. I will wait until you have finished." : "आराम से बताइए। जब तक आप बोलेंगे, मैं सुनूँगा।";
-    return list((p?.part === "spot" ? (SPOTS[p.place] ?? []) : LEVELS).map((o) => opt(o, lang)), lang);
-  }
-  if (q.id === "s4") return en ? "Say how long, in your own words." : "अपने शब्दों में बताइए, कब से।";
-  const some = q.options.filter((o) => o !== q.none).map((o) => opt(o, lang));
-  return `${en ? (q.kind === "many" ? "Say all that apply: " : "You can say: ") : q.kind === "many" ? "जो भी सही हो, बताइए: " : "आप कह सकते हैं: "}${list(some, lang)}`;
+  if (q.id === "s1" && !hurtsOf(answers.s1).length) return en ? "Take your time. I will wait until you have finished." : "आराम से बताइए। जब तक आप बोलेंगे, मैं सुनूँगा।";
+  if (q.id === "s1" && !pendingIn(hurtsOf(answers.s1))) return PLACES_MORE[lang];
+  return q.kind === "many" ? (en ? "Say all that apply, or tap them." : "जो भी सही हो, सब बोलिए, या टैप कीजिए।") : T.sayOne[lang];
 }
 
 /** Talking, once several answers are kept (approved 24 Dec 2026): asked one time, so nothing is left out. */
@@ -213,8 +210,6 @@ export const closerAsk = (id: Id12, lang: Lang) => (CLOSER[id] ?? { en: "Which i
 /** The same, with its two answers, as Kynex says it. */
 export const closerAloud = (id: Id12, options: string[], lang: Lang) => `${closerAsk(id, lang)} ${options.map((o) => opt(o, lang)).join(lang === "en" ? ", or " : ", या ")}?`;
 
-/** "I have kept all three" */
-export const keptCount = (n: number, lang: Lang) => (lang === "hi" ? (n === 1 ? "यह जवाब सेव है" : `ये ${n} जवाब सेव हैं`) : `I have kept ${n === 1 ? "this" : n === 2 ? "both" : n === 3 ? "all three" : `all ${n}`}`);
 export const ownKept = (words: string, lang: Lang) => (lang === "en" ? `“${words}” is not on the list, so I kept your own words.` : `“${words}” लिस्ट में नहीं है, इसलिए आपके अपने शब्द रखे हैं।`);
 
 /**
@@ -268,23 +263,22 @@ export function toldFor(q: Pick<Q12, "id" | "kind" | "options">, told: State12["
 }
 
 /** "Numbness in my left leg, all the way to the foot": what the patient said of a leg or an arm, never more. */
+const FEELS: Record<Spread["feels"][number], Words> = { numb: { en: "numbness", hi: "सुन्नपन" }, tingling: { en: "tingling", hi: "झनझनाहट" }, weak: { en: "weakness", hi: "कमज़ोरी" }, pain: { en: "pain", hi: "दर्द" } };
 export function spreadText(s: Spread, lang: Lang, whose: "my" | "your" = "my"): string {
   const leg = s.limb === "leg";
   const both = s.side === "both";
   if (lang === "en") {
-    const FEEL = { numb: "numbness", tingling: "tingling", weak: "weakness", pain: "pain" };
     const part = s.whole ? (leg ? (both ? "legs" : "leg") : both ? "arms" : "arm") : leg ? (both ? "feet" : "foot") : both ? "hands" : "hand";
     const where = both ? `both ${whose} ${part}` : `${whose} ${s.side ? `${s.side} ` : ""}${part}`;
     const end = s.whole && s.end ? `, all the way to the ${leg ? (both ? "feet" : "foot") : both ? "hands" : "hand"}` : "";
-    const text = s.feels.length ? `${join(s.feels.map((f) => FEEL[f]), lang)} in ${where}${end}` : `it goes into ${where}${end}`;
+    const text = s.feels.length ? `${join(s.feels.map((f) => FEELS[f][lang]), lang)} in ${where}${end}` : `it goes into ${where}${end}`;
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
-  const FEEL = { numb: "सुन्नपन", tingling: "झनझनाहट", weak: "कमज़ोरी", pain: "दर्द" };
   const palm = !s.whole && !leg;
   const side = both ? "दोनों " : s.side === "left" ? (palm ? "बाईं " : "बाएँ ") : s.side === "right" ? (palm ? "दाईं " : "दाएँ ") : "";
   const part = s.whole ? (leg ? (both ? "पैरों" : "पैर") : both ? "हाथों" : "हाथ") : leg ? (both ? "पंजों" : "पंजे") : both ? "हथेलियों" : "हथेली";
   const end = s.whole && s.end ? `, ${leg ? "पंजे" : "हथेली"} तक` : "";
-  return s.feels.length ? `${side}${part} में ${join(s.feels.map((f) => FEEL[f]), lang)}${end}` : `तकलीफ़ ${side}${part} तक जाती है${end}`;
+  return s.feels.length ? `${side}${part} में ${join(s.feels.map((f) => FEELS[f][lang]), lang)}${end}` : `तकलीफ़ ${side}${part} तक जाती है${end}`;
 }
 /** The same in a word or two, for the round button under the body. */
 export function spreadShort(s: Spread, lang: Lang): string {
@@ -295,6 +289,49 @@ export function spreadShort(s: Spread, lang: Lang): string {
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
   return `${s.side === "both" ? "दोनों " : s.side === "left" ? "बायाँ " : s.side === "right" ? "दायाँ " : ""}${leg ? "पैर" : "हाथ"}`;
+}
+
+/**
+ * "DOES IT GO DOWN YOUR LEG?" (drawings approved 28 Dec 2026), asked right after question 1 when the pain is in the back.
+ * What the patient has already said is chosen for them and they confirm it. The wording and the four distances are
+ * still to be checked by a physio. Every choice names a side or a place, never a condition.
+ */
+export const LEG = {
+  ask: { en: "Does it go down your leg?", hi: "क्या दर्द पैर तक जाता है?" },
+  which: { en: "Which leg?", hi: "किस पैर में?" },
+  far: { en: "How far down?", hi: "कहाँ तक?" },
+  hint: { en: "Say which leg, and how far down. Or tap.", hi: "बताइए किस पैर में, और कहाँ तक। या टैप कीजिए।" },
+} satisfies Record<string, Words>;
+export const LEG_WHICH: Record<NonNullable<Leg["which"]>, Words> = {
+  left: { en: "Left leg", hi: "बायाँ पैर" },
+  right: { en: "Right leg", hi: "दायाँ पैर" },
+  both: { en: "Both legs", hi: "दोनों पैर" },
+  none: { en: "It does not", hi: "पैर में नहीं जाता" },
+};
+export const LEG_FAR: Record<NonNullable<Leg["far"]>, Words> = {
+  buttock: { en: "To the buttock", hi: "कूल्हे तक" },
+  thigh: { en: "To the thigh", hi: "जाँघ तक" },
+  knee: { en: "Below the knee", hi: "घुटने के नीचे तक" },
+  foot: { en: "To the foot", hi: "पंजे तक" },
+};
+/** Both parts are answered; "It does not" needs no second part. */
+export const legWhole = (l: Pick<Leg, "which" | "far"> | null) => !!l && (l.which === "none" || (!!l.which && !!l.far));
+/** What Kynex asks aloud: only the part still missing; when both are already known, whether that is right. */
+export function legAloud(l: Pick<Leg, "which" | "far"> | null, lang: Lang): string {
+  const en = lang === "en";
+  if (l?.which && l.which !== "none" && l.far) {
+    if (!en) return `आपने बताया था: ${LEG_WHICH[l.which].hi}, ${LEG_FAR[l.far].hi}। सही है?`;
+    return `You told me it goes down ${l.which === "both" ? "both your legs" : `your ${l.which} leg`}, ${LEG_FAR[l.far].en.toLowerCase()}. Is that right?`;
+  }
+  if (l?.which && l.which !== "none") return en ? "How far down does it go? To the buttock, to the thigh, below the knee, or to the foot?" : "कहाँ तक जाता है? कूल्हे तक, जाँघ तक, घुटने के नीचे तक, या पंजे तक?";
+  if (l?.far) return en ? "Which leg is it: the left, the right, or both?" : "किस पैर में: बाएँ, दाएँ, या दोनों में?";
+  return en ? "Does it go down your leg? If it does, tell me which leg, and how far down." : "क्या दर्द पैर तक जाता है? अगर हाँ, तो बताइए किस पैर में, और कहाँ तक।";
+}
+/** "Left leg, numbness, to the foot" */
+export function legLine(l: Leg, spread: Spread | null, lang: Lang): string {
+  if (!l.which || l.which === "none") return l.which ? LEG_WHICH.none[lang] : "";
+  const feels = spread?.limb === "leg" ? join(spread.feels.map((f) => FEELS[f][lang]), lang) : "";
+  return [LEG_WHICH[l.which][lang], feels, l.far ? (lang === "en" ? LEG_FAR[l.far].en.toLowerCase() : LEG_FAR[l.far].hi) : ""].filter(Boolean).join(", ");
 }
 
 /** The same thing marked as making the pain worse and better: Kynex does not guess, it asks once. */
@@ -321,6 +358,7 @@ export const T = {
   screenInstead: { en: "Answer on the screen instead", hi: "इसके बजाय स्क्रीन पर जवाब दीजिए" },
   later: { en: "Save and finish later", hi: "सेव करें, बाद में पूरा करें" },
   next: { en: "Next", hi: "आगे" },
+  sayOne: { en: "Say one, or tap it.", hi: "एक बोलिए, या टैप कीजिए।" },
   one: { en: "Choose one", hi: "एक चुनिए" },
   all: { en: "Choose all that apply", hi: "जो भी सही हो, सब चुनिए" },
   else: { en: "Something else", hi: "कुछ और" },
@@ -331,110 +369,120 @@ export const T = {
 
 const join = (items: string[], lang: Lang, last = lang === "en" ? "and" : "और") => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} ${last} ${items[items.length - 1]}`);
 
-/** A piece of a summary sentence: plain words, or an answer (shown bold and underlined). */
-export type Bit = string | { a: string };
+/** One line of the summary. A tap on it opens only that question, then comes back. */
+export interface Line {
+  label: string;
+  /** What the patient answered. A safety line has `yes` instead. */
+  answer?: string;
+  yes?: boolean;
+  open: Id12 | "leg" | "about";
+  /** The safety line to open the question at, when it comes in parts. */
+  line?: string;
+}
 export interface Group {
   title: string;
-  /** The first question to open when the patient taps this group to change it. */
-  open: Id12 | "about";
-  bits: Bit[];
+  lines: Line[];
 }
 
+/** The exact spot after its place: "Lower back, on one side". */
+const SPOT_AFTER: Record<string, string> = {
+  "Centre of the neck": "in the centre",
+  "One side": "on one side",
+  "One side of the spine": "on one side of the spine",
+  "The whole upper back": "all of it",
+  "Centre, or the whole lower back": "in the centre, or all of it",
+};
+const placeLine = (h: Hurt, lang: Lang) => [opt(h.place, lang), h.spot && (lang === "en" ? (SPOT_AFTER[h.spot] ?? firstLow(h.spot)) : opt(h.spot, lang))].filter(Boolean).join(", ");
+
 /**
- * "Here's what I understood": the 12 answers as plain sentences. It only repeats what the patient said. Nothing here
+ * "Here's what I understood" (approved 28 Dec 2026): one line for each answer, and every safety line with its own Yes or
+ * No. It only repeats what the patient said. Nothing here
  * names a condition or says how serious anything is.
  */
 export function summaryOf(state: State12, lang: Lang): Group[] {
   const en = lang === "en";
   const a = state.answers;
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const o = (v: unknown) => (isOwn(v) ? v.other : opt(String(v), lang));
-  /** Inside a sentence. */
-  const low = (v: unknown) => (isOwn(v) ? firstLow(v.other) : o(v).toLowerCase());
-  const many = (id: Id12) => (Array.isArray(a[id]) ? (a[id] as unknown[]) : []);
-  const noneOf = (id: Id12) => {
-    const q = state.questions.find((x) => x.id === id);
-    return many(id).length === 1 && many(id)[0] === q?.none;
-  };
-  /** Every choice of a question but its "None", as they read inside a sentence. */
-  const choicesOf = (id: Id12) => {
-    const q = state.questions.find((x) => x.id === id);
-    return (q?.options ?? []).filter((c) => c !== q?.none).map((c) => (en ? o(c).toLowerCase() : o(c)));
-  };
-  /** Every line of a safety question under Yes or No, so nothing is hidden behind "none of the nine". */
-  const eachLine = (ids: Id12[]): Bit[] => {
-    const asked = ids.flatMap((id) => {
-      const q = state.questions.find((x) => x.id === id);
-      return (q?.options ?? []).filter((c) => c !== q?.none).map((c) => ({ c, yes: many(id).includes(c) }));
-    });
-    const yes = asked.filter((x) => x.yes).map((x) => x.c);
-    const no = asked.filter((x) => !x.yes).map((x) => x.c);
-    const side = (word: string, items: unknown[]): Bit[] => (items.length ? [{ a: word }, `: ${items.map((v) => (en ? low(v) : o(v))).join("; ")}${en ? ". " : "। "}`] : []);
-    return [...side(en ? "Yes" : "हाँ", yes), ...side(en ? "No" : "नहीं", no)];
-  };
+  const listOf = (vs: unknown[], last?: string) => (en ? join(vs.map((v) => (isOwn(v) ? firstLow(v.other) : firstLow(o(v)))), lang, last) : join(vs.map(o), lang, last));
   const groups: Group[] = [];
+  const add = (title: string, lines: (Line | null | false | undefined | "")[]) => {
+    const mine = lines.filter((l): l is Line => !!l);
+    if (mine.length) groups.push({ title, lines: mine });
+  };
+  /** The answer to a question with several. "None" says nothing by itself, so it names what it was asked about. */
+  const many = (id: Id12, label: string, none?: string): Line | null => {
+    const v = a[id];
+    if (!Array.isArray(v)) return null;
+    const q = state.questions.find((x) => x.id === id);
+    const isNone = v.length === 1 && v[0] === q?.none;
+    const all = (q?.options ?? []).filter((c) => c !== q?.none);
+    return { label, open: id, answer: !isNone ? cap(en ? v.map((x) => (isOwn(x) ? firstLow(x.other) : firstLow(o(x)))).join(", ") : v.map(o).join(", ")) : (none ?? (en ? `No to ${listOf(all)}` : `${listOf(all, "या")}: नहीं`)) };
+  };
+  const one = (id: Id12, label: string, answer = a[id] === undefined ? "" : o(a[id])): Line | null => (a[id] === undefined ? null : { label, open: id, answer: cap(answer) });
 
   const hurts = hurtsOf(a.s1);
-  if (hurts.length) {
-    const bits: Bit[] = [];
-    for (const h of hurts) {
-      if (en) bits.push("My ", { a: h.place.toLowerCase() }, h.spot ? ": " : "", ...(h.spot ? [{ a: h.spot.charAt(0).toLowerCase() + h.spot.slice(1) }] : []), h.level ? ". " : "", ...(h.level ? [{ a: h.level }] : []), ". ");
-      else bits.push({ a: o(h.place) }, h.spot ? ": " : "", ...(h.spot ? [{ a: o(h.spot) }] : []), h.level ? "। " : "", ...(h.level ? [{ a: o(h.level) }] : []), "। ");
-    }
-    if (state.spread) bits.push({ a: spreadText(state.spread, lang) }, en ? "." : "।");
-    groups.push({ title: en ? "Where it hurts" : "दर्द कहाँ है", open: "s1", bits });
-  }
+  const { spread, leg } = state;
+  add(en ? "Where it hurts" : "दर्द कहाँ है", [
+    ...hurts.flatMap((h) => [{ label: en ? "Place" : "जगह", answer: placeLine(h, lang), open: "s1" as const }, !!h.level && { label: en ? "How bad" : "कितना", answer: opt(h.level, lang), open: "s1" as const }]),
+    leg?.done ? { label: en ? "Down the leg" : "पैर तक", answer: legLine(leg, spread, lang), open: "leg" } : spread?.limb === "leg" && { label: en ? "Down the leg" : "पैर तक", answer: spreadText(spread, lang), open: leg ? "leg" : "s1" },
+    spread?.limb === "arm" && { label: en ? "Down the arm" : "बाँह तक", answer: spreadText(spread, lang), open: "s1" },
+  ]);
 
-  if (a.s2 !== undefined || a.s3 !== undefined) {
-    const bits: Bit[] = [];
-    bits.push(...eachLine((["s2", "s3"] as const).filter((id) => Array.isArray(a[id]))));
-    if (typeof a.s3 === "string") bits.push(en ? "Heaviness, tingling, numbness or weakness in my arms or legs: " : "हाथों या पैरों में भारीपन, झनझनाहट, सुन्नपन या कमज़ोरी: ", { a: o(a.s3) }, en ? "." : "।");
-    groups.push({ title: T.safety[lang], open: "s2", bits });
-  }
+  add(en ? "The pain" : "दर्द के बारे में", [
+    one("s4", en ? "How long" : "कब से", howLongOf(state, lang)),
+    many("s7", en ? "How it began" : "शुरुआत कैसे हुई"),
+    one("s8", en ? "Since then" : "तब से अब तक"),
+    one("s9", en ? "Through the day" : "दिन भर में"),
+    many("s5", en ? "Makes it worse" : "किससे बढ़ता है"),
+    many("s6", en ? "Makes it better" : "किससे आराम मिलता है"),
+  ]);
 
-  if (a.s4 !== undefined || a.s7 !== undefined || a.s8 !== undefined || a.s9 !== undefined) {
-    const bits: Bit[] = [];
-    if (a.s4 !== undefined) bits.push(en ? "I have had it for " : "दर्द ", { a: en ? firstLow(howLongOf(state, lang)) : howLongOf(state, lang) }, en ? ". " : /(ज़्यादा|ज्यादा|कम)$/.test(howLongOf(state, lang)) ? " समय से है। " : " से है। ");
-    if (a.s7 !== undefined) {
-      if (noneOf("s7")) bits.push(en ? "It did not begin with bending, lifting or a fall. " : "यह झुकने, उठाने या गिरने से शुरू नहीं हुआ। ");
-      else bits.push(en ? "It began with " : "शुरुआत: ", { a: en ? join(many("s7").map(low), lang) : join(many("s7").map(o), lang) }, en ? ". " : "। ");
-    }
-    if (a.s8 !== undefined) bits.push(en ? "Since then it has " : "तब से हालत ", { a: en ? o(a.s8).toLowerCase() : o(a.s8) }, en ? ". " : "। ");
-    if (a.s9 !== undefined) bits.push(en ? "It " : "दर्द ", { a: en ? (a.s9 === "Always there" ? "is always there" : "comes and goes") : o(a.s9) }, en ? "." : "।");
-    groups.push({ title: en ? "The pain" : "दर्द के बारे में", open: a.s4 === undefined ? "s4" : "s4", bits });
-  }
+  // Every safety line under its own Yes or No, so nothing is hidden behind "none of the nine".
+  add(
+    T.safety[lang],
+    (["s2", "s3"] as const).flatMap((id): Line[] => {
+      const v = a[id];
+      const q = state.questions.find((x) => x.id === id);
+      if (v === undefined || !q) return [];
+      if (!Array.isArray(v)) return [{ label: S3_SHORT[lang], yes: v === "Yes", open: id }];
+      return q.options.filter((c) => c !== q.none).map((c) => ({ label: opt(c, lang), yes: v.includes(c), open: id, line: c }));
+    }),
+  );
 
-  if (a.s5 !== undefined || a.s6 !== undefined) {
-    const bits: Bit[] = [];
-    // "None of these" says nothing on its own: what it was asked about is named.
-    if (noneOf("s5")) bits.push(en ? "" : `${join(choicesOf("s5"), lang, "या")} `, { a: en ? "Not made worse" : "नहीं बढ़ता" }, en ? ` by ${join(choicesOf("s5"), lang, "or")}. ` : "। ");
-    else if (a.s5 !== undefined) bits.push(en ? "Worse with: " : "बढ़ता है: ", { a: en ? join(many("s5").map(low), lang) : join(many("s5").map(o), lang) }, en ? ". " : "। ");
-    if (noneOf("s6")) bits.push(en ? "" : `${join(choicesOf("s6"), lang, "या")} `, { a: en ? "Not made better" : "आराम नहीं मिलता" }, en ? ` by ${join(choicesOf("s6"), lang, "or")}.` : "।");
-    else if (a.s6 !== undefined) bits.push(en ? "Better with: " : "आराम मिलता है: ", { a: en ? join(many("s6").map(low), lang) : join(many("s6").map(o), lang) }, en ? "." : "।");
-    groups.push({ title: en ? "What changes it" : "किससे फ़र्क़ पड़ता है", open: "s5", bits });
-  }
-
-  if (a.s10 !== undefined || a.s11 !== undefined || a.s12 !== undefined) {
-    const bits: Bit[] = [];
-    if (a.s10 !== undefined) bits.push(en ? "Medicines: " : "दवाएँ: ", { a: noneOf("s10") ? (en ? "none" : "कोई नहीं") : en ? join(many("s10").map(low), lang) : join(many("s10").map(o), lang) }, en ? ". " : "। ");
-    if (a.s11 !== undefined) bits.push(en ? "Surgery in the last year: " : "पिछले एक साल में सर्जरी: ", { a: en ? o(a.s11).toLowerCase() : o(a.s11) }, en ? ". " : "। ");
-    if (noneOf("s12")) bits.push(en ? "A doctor has " : `डॉक्टर ने ${join(choicesOf("s12"), lang, "या")} `, { a: en ? "not" : "नहीं" }, en ? ` told me I have ${join(choicesOf("s12"), lang, "or")}.` : " बताया है।");
-    else if (a.s12 !== undefined) bits.push(en ? "A doctor has told me I have: " : "डॉक्टर ने बताया है: ", { a: join(many("s12").map(o), lang) }, en ? "." : "।");
-    groups.push({ title: en ? "Your health" : "आपकी सेहत", open: "s10", bits });
-  }
+  add(en ? "Your health" : "आपकी सेहत", [
+    many("s10", en ? "Medicines" : "दवाएँ", en ? "None" : "कोई नहीं"),
+    one("s11", en ? "Surgery in the last year" : "पिछले एक साल में सर्जरी", a.s11 === "No surgery" ? (en ? "None" : "कोई नहीं") : undefined),
+    many("s12", en ? "Told by a doctor" : "डॉक्टर ने बताया है"),
+  ]);
 
   const ab = state.about;
-  if (ab.gender || ab.age !== null || ab.heightCm !== null || ab.weightKg !== null) {
-    const bits: Bit[] = [];
-    const push = (text: string) => bits.push(bits.length ? ", " : "", { a: text });
-    if (ab.gender) push(GENDER[ab.gender][lang]);
-    if (ab.age !== null) push(String(ab.age));
-    if (ab.heightCm !== null) push(`${ab.heightCm} cm`);
-    if (ab.weightKg !== null) push(`${ab.weightKg} kg`);
-    bits.push(en ? "." : "।");
-    groups.push({ title: en ? "About you" : "आपके बारे में", open: "about", bits });
-  }
+  const mine = [ab.gender && GENDER[ab.gender][lang], ab.age !== null && String(ab.age), ab.heightCm !== null && `${ab.heightCm} cm`, ab.weightKg !== null && `${ab.weightKg} kg`].filter(Boolean);
+  add(en ? "About you" : "आपके बारे में", [mine.length > 0 && { label: en ? "Gender, age, height, weight" : "महिला या पुरुष, उम्र, कद, वज़न", answer: mine.join(", "), open: "about" }]);
   return groups;
 }
+/** Question 3 as one line, when it is a plain yes or no. */
+const S3_SHORT: Words = { en: "Heaviness, pain, tingling, numbness or weakness in the arms or legs", hi: "हाथों या पैरों में भारीपन, दर्द, झनझनाहट, सुन्नपन या कमज़ोरी" };
+
+/** "Can you hear me?" (approved 28 Dec 2026): only the first time on each phone, said aloud by Kynex's live voice. */
+export const VOLUME = {
+  ask: { en: "Can you hear me?", hi: "क्या आपको मेरी आवाज़ आ रही है?" },
+  phone: { en: "If my voice is too soft, please turn up the volume with the buttons on the side of your phone.", hi: "अगर आवाज़ धीमी लगे, तो अपने फ़ोन के side वाले button से volume बढ़ा लीजिए।" },
+  tablet: { en: "If my voice is too soft, please turn up the volume on your tablet.", hi: "अगर आवाज़ धीमी लगे, तो अपने tablet की volume बढ़ा लीजिए।" },
+  computer: { en: "If my voice is too soft, please turn up the volume on your computer.", hi: "अगर आवाज़ धीमी लगे, तो अपने computer की volume बढ़ा लीजिए।" },
+  yes: { en: "Yes, I can hear you", hi: "हाँ, आवाज़ आ रही है" },
+  again: { en: "Say it again", hi: "फिर से बोलिए" },
+} satisfies Record<string, Words>;
+
+/**
+ * Coming back to a sign-up that was left. The spoken line has no name in it, because it is one recording for everyone;
+ * until Fola has recorded it, it is only on the screen (lib/voice.ts).
+ */
+export const WELCOME_BACK = {
+  title: (name: string, lang: Lang) => (lang === "en" ? `Welcome back, ${name}. How would you like to carry on?` : `फिर से स्वागत है, ${name}। आगे कैसे करना चाहेंगे?`),
+  sub: (n: number, lang: Lang) => (lang === "en" ? `You have answered ${n} of 12. Talk to me, or tap your answers.` : `आपने 12 में से ${n} जवाब दे दिए हैं। मुझसे बात कीजिए, या जवाब टैप कीजिए।`),
+  aloud: { en: "Welcome back. How would you like to carry on? You can talk to me, or tap your answers on the screen.", hi: "फिर से स्वागत है। आगे कैसे करना चाहेंगे? आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब चुन सकते हैं।" } satisfies Words,
+};
 
 export const GENDER: Record<"female" | "male" | "other" | "prefer_not_to_say", Words> = {
   female: { en: "Female", hi: "महिला" },

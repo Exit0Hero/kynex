@@ -39,6 +39,9 @@ const has = (l: string, feel: Feel, part: string) => near(l, feel, part) || list
 /** Said plainly, by the patient, about the patient, now. */
 const plain = (c: Piece) => !c.denied && !c.other && !c.unsure && !c.ceased && !c.advised;
 
+/** How far down the leg, as the leg question offers it. */
+export type Far = "buttock" | "thigh" | "knee" | "foot";
+
 export interface Spread {
   limb: "leg" | "arm";
   side: "left" | "right" | "both" | null;
@@ -46,6 +49,8 @@ export interface Spread {
   whole: boolean;
   /** The foot, or the hand, was named: how far down it goes. */
   end: boolean;
+  /** How far down a leg, when it was named and is not the foot. */
+  far?: Exclude<Far, "foot">;
   feels: Feel[];
 }
 const isSpread = (v: unknown): v is Spread => typeof v === "object" && v !== null && ((v as Spread).limb === "leg" || (v as Spread).limb === "arm") && Array.isArray((v as Spread).feels);
@@ -76,11 +81,69 @@ export function spreadIn(text: string, before: Spread | null = null): Spread | n
       if (known && !same) continue;
       const end = limb === "leg" ? /\b(foot|feet|toes?)\b|पंजे|पैर की उ[ँं]गल/.test(l) : /\b(hands?(?! side)|fingers?)\b|हाथ की उ[ँं]गल/.test(l);
       const whole = limb === "leg" ? /\b(legs?|thighs?|calf|calves|shins?|taang\w*|pair\w*)\b|पैर|टाँग|टांग|जाँघ|पिंडल/.test(l) : /\b(arms?|haath\w*|baanh)\b|बाँह|बांह|हाथ/.test(l);
-      known = { limb, side: side ?? same?.side ?? null, whole: whole || !!same?.whole, end: end || !!same?.end, feels: FEELS.filter((f) => feels.includes(f) || !!same?.feels.includes(f)) };
+      const far = limb === "leg" && !end ? farIn(l) : null;
+      const reach = (far && far !== "foot" ? far : null) ?? (end ? null : same?.far);
+      known = { limb, side: side ?? same?.side ?? null, whole: whole || !!same?.whole, end: end || !!same?.end, feels: FEELS.filter((f) => feels.includes(f) || !!same?.feels.includes(f)), ...(reach ? { far: reach } : {}) };
     }
   }
   return known;
 }
+
+/**
+ * THE LEG QUESTION (drawings approved 28 Dec 2026): "Does it go down your leg?", asked once question 1 is answered and
+ * the pain is in the back. What was already said is chosen for them, and they confirm it. Its wording, its distances
+ * and when it is asked are still to be checked by a physio.
+ */
+export interface Leg {
+  which: "left" | "right" | "both" | "none" | null;
+  far: Far | null;
+  /** The patient has confirmed it. Until then it is only what was heard. */
+  done: boolean;
+}
+export const LEG_WHICH = ["left", "right", "both", "none"] as const;
+export const LEG_FAR = ["buttock", "thigh", "knee", "foot"] as const;
+const BACK = ["Upper back", "Lower back"];
+export const legWhole = (l: Pick<Leg, "which" | "far">) => l.which === "none" || (!!l.which && !!l.far);
+/** The furthest place named in these words. */
+function farIn(l: string): Far | null {
+  if (/\b(foot|feet|toes?|ankles?|panj\w*|eedi)\b|पंज|एड़ी|उ[ँं]गल|टखन/.test(l)) return "foot";
+  if (/\b(below|under|beneath|past) (?:(?:my|the|both) )*knees?\b|\b(calf|calves|shins?|pindl\w*)\b|\bghutn\w* (ke|se) (neeche|niche)\b|घुटन\S* (के|से) नीचे|पिंडल/.test(l)) return "knee";
+  if (/\bthighs?\b|\babove (?:(?:my|the|both) )*knees?\b|\bjaa?ngh\w*|जाँघ|जांघ/.test(l)) return "thigh";
+  if (/\b(buttocks?|bum|hips?|koo?lh\w*)\b|कूल्ह/.test(l)) return "buttock";
+  return null;
+}
+/** The answer to the leg question in the patient's own words. Null for what they did not say, or said unclearly. */
+export function legIn(text: string): Pick<Leg, "which" | "far"> {
+  const l = text.toLowerCase().replace(/[’‘]/g, "'").replace(/\b(that's|thats|that is|you're|you are|all) right\b/g, " ");
+  const unclear = { which: null, far: null };
+  if (/\b(maybe|perhaps|not sure|unsure|don't know|dont know|shayad|pata nahi)\b|शायद|पता नहीं/.test(l)) return unclear;
+  const left = /\bleft\b|\bbaa?y[aei]*n?\b|बाएँ|बाएं|बायाँ|बायां|बाईं/.test(l);
+  const right = /\bright\b|\bdaa?y[aei]*n?\b|दाएँ|दाएं|दायाँ|दायां|दाईं/.test(l);
+  const both = /\bboth\b|\bdono[n]?\b|दोनों/.test(l) || (left && right);
+  const far = farIn(l);
+  const no = /\b(no|not|nope|never|doesn't|doesnt|don't|dont|isn't|nahi|nahin|nahii)\b|नहीं|नही/.test(l);
+  if (no) {
+    // "No" alone is no. "No, it is the right leg" puts the side right. "Not the left, the right" is not guessed at.
+    if (!left && !right && !both) return far ? unclear : { which: "none", far: null };
+    if (both) return unclear;
+    return /\b(not|isn't|doesn't|doesnt) (?:\w+ ){0,4}?(left|right)\b/.test(l) || /(left|right)\b.{0,12}\b(nahi|nahin)\b|(बा|दा)\S+ .{0,12}नहीं/.test(l) ? unclear : { which: left ? "left" : "right", far };
+  }
+  return { which: both ? "both" : left ? "left" : right ? "right" : null, far };
+}
+/** What the leg question shows: the patient's confirmed answer, or else what they have already said. Null: not asked. */
+export function legOf(hurts: { place: string; spot?: string; level?: string }[], saved: Leg | null, spread: Spread | null): Leg | null {
+  const back = hurts.filter((h) => BACK.includes(h.place));
+  if (!back.length) return null;
+  if (saved?.done) return saved;
+  const said = spread?.limb === "leg" ? spread : null;
+  const spots = back.map((h) => h.spot);
+  const spot: Far | null = spots.includes("Spreads below the knee") ? "knee" : spots.includes("Spreads to the buttock") ? "buttock" : null;
+  return { which: saved?.which ?? said?.side ?? null, far: saved?.far ?? (said?.end ? "foot" : said?.far) ?? spot, done: false };
+}
+export const isLeg = (v: unknown): v is Leg => {
+  const x = v as Leg | null;
+  return typeof x === "object" && x !== null && (x.which === null || LEG_WHICH.includes(x.which)) && (x.far === null || LEG_FAR.includes(x.far)) && typeof x.done === "boolean";
+};
 
 /** The signs the app can say back, each with the one safety line it belongs to. Their words are in the app (words.ts). */
 export const SIGNS = {
@@ -165,6 +228,10 @@ const parse = (t: string | undefined): unknown => {
 export const spreadFrom = (t: string | undefined): Spread | null => {
   const v = parse(t);
   return isSpread(v) ? v : null;
+};
+export const legFrom = (t: string | undefined): Leg | null => {
+  const v = parse(t);
+  return isLeg(v) ? v : null;
 };
 export const toldFrom = (t: string | undefined): Record<string, Sign> => {
   const v = parse(t);

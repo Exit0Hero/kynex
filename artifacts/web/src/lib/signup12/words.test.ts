@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Q12, State12 } from "./api.ts";
-import { CLASH, clashAsk, closerAloud, closerAsk, GENDER, HI, howLongOf, keptCount, labelsOf, LEVELS, moreAsk, opt, ownKept, partAsk, pendingIn, pictureOf, promptOf, safetyParts, sayHint, spokenFor, SPOTS, spreadShort, spreadText, summaryOf, TOLD, toldAsk, toldFor } from "./words.ts";
+import { CLASH, clashAsk, closerAloud, closerAsk, GENDER, HI, howLongOf, labelsOf, LEG_FAR, LEG_WHICH, legAloud, legLine, legWhole, LEVELS, moreAsk, opt, ownKept, partAsk, pendingIn, pictureOf, promptOf, safetyParts, sayHint, spokenFor, SPOTS, spreadShort, spreadText, summaryOf, TOLD, toldAsk, toldFor } from "./words.ts";
 
 /**
  * The wording of the 12 sign-up questions. The choices themselves live on the server (questionnaire/twelve.ts); the
@@ -35,6 +35,8 @@ const state = (answers: State12["answers"]): State12 => ({
   placeDone: true,
   howLong: null,
   spread: null,
+  leg: null,
+  legAsk: false,
   told: [],
   clash: null,
   stop: null,
@@ -77,26 +79,46 @@ describe("the 12 questions in English and everyday Hinglish", () => {
     assert.match(spokenFor(s1, { s1: [{ place: "Lower back" }] }, "en"), /^Where exactly is it in your lower back\? You can say: .*Spreads below the knee\.$/);
     assert.match(spokenFor(s1, { s1: [{ place: "Lower back", spot: "One side" }] }, "en"), /^How bad is it in your lower back\? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move\.$/);
     assert.match(spokenFor(s1, { s1: [{ place: "Knee" }] }, "hi"), /^घुटना में दर्द कितना है\?/);
-    assert.match(sayHint(q("s9", "one", ["Comes and goes", "Always there"]), {}, "en"), /^You can say: Comes and goes; Always there$/);
-    assert.doesNotMatch(sayHint(q("s12", "many", ["Thyroid", "None of these"], "None of these"), {}, "en"), /None of these/);
+    // The answers are on the screen while talking, so the listening box only says how to answer.
+    assert.equal(sayHint(q("s9", "one", ["Comes and goes", "Always there"]), {}, "en"), "Say one, or tap it.");
+    assert.equal(sayHint(q("s12", "many", ["Thyroid", "None of these"], "None of these"), {}, "en"), "Say all that apply, or tap them.");
+    assert.match(sayHint(s1, {}, "en"), /^Take your time/);
+    // The places are complete (touched on the body while talking): where it hurts is never asked a second time.
+    const whole = { s1: [{ place: "Lower back", spot: "One side", level: "Some things are hard to do" }] };
+    assert.match(spokenFor(s1, whole, "en"), /^Does it hurt anywhere else\?/);
+    assert.match(sayHint(s1, whole, "en"), /^Does it hurt anywhere else\?/);
   });
 
-  test("the summary and the first picture only repeat what the patient said", () => {
+  /** The summary as plain text, one line each. */
+  const read = (x: State12, lang: "en" | "hi") => summaryOf(x, lang).flatMap((g) => g.lines.map((l) => `${g.title} | ${l.label} | ${l.yes === undefined ? l.answer : l.yes ? "YES" : "NO"}`));
+
+  test("the summary and the first picture only repeat what the patient said, one line for each answer", () => {
     const s = state({ s1: [{ place: "Lower back", spot: "One side", level: "Some things are hard to do" }], s2: ["None of these"], s3: "No", s4: "More than a year", s5: ["Sitting"], s7: ["Lifting"], s8: "Got worse", s9: "Always there", s10: ["I am not on any medicine"], s11: "No surgery", s12: ["Thyroid"] });
+    s.questions.push(q("s4", "one", []), q("s8", "one", []), q("s9", "one", []), q("s11", "one", []));
     for (const lang of ["en", "hi"] as const) {
-      const text = summaryOf(s, lang).map((g) => `${g.title}: ${g.bits.map((b) => (typeof b === "string" ? b : b.a)).join("")}`).join("\n");
-      assert.doesNotMatch(text, /undefined|NaN|\[object/, lang);
+      const text = read(s, lang).join("\n");
+      assert.doesNotMatch(text, /undefined|NaN|null|\[object/, lang);
       // No algorithm: no condition, no percentage, no grading of the pain.
       assert.doesNotMatch(text, /disc|sciatica|slip|spondyl|%|severe pain|moderate|mild|likely|probably|weeks of|recover/i, lang);
     }
-    const en = summaryOf(s, "en").map((g) => g.bits.map((b) => (typeof b === "string" ? b : b.a)).join("")).join(" ");
-    assert.match(en, /My lower back: one side\. Some things are hard to do\./);
-    assert.match(en, /No: loss of balance\./);
-    assert.doesNotMatch(en, /none of/i);
-    assert.match(en, /I have had it for more than a year\. It began with lifting\. Since then it has got worse\. It is always there\./);
-    assert.match(en, /Medicines: none\. Surgery in the last year: no surgery\. A doctor has told me I have: Thyroid\./);
-    assert.match(en, /Female, 52, 160 cm, 70 kg\./);
-    assert.deepEqual(summaryOf(s, "en").map((g) => g.open), ["s1", "s2", "s4", "s5", "s10", "about"]);
+    assert.deepEqual(read(s, "en"), [
+      "Where it hurts | Place | Lower back, on one side",
+      "Where it hurts | How bad | Some things are hard to do",
+      "The pain | How long | More than a year",
+      "The pain | How it began | Lifting",
+      "The pain | Since then | Got worse",
+      "The pain | Through the day | Always there",
+      "The pain | Makes it worse | Sitting",
+      "Safety check | Loss of balance | NO",
+      "Safety check | Heaviness, pain, tingling, numbness or weakness in the arms or legs | NO",
+      "Your health | Medicines | None",
+      "Your health | Surgery in the last year | None",
+      "Your health | Told by a doctor | Thyroid",
+      "About you | Gender, age, height, weight | Female, 52, 160 cm, 70 kg",
+    ]);
+    // Each line opens its own question, and a safety line the part of the question it is in.
+    assert.deepEqual(summaryOf(s, "en").flatMap((g) => g.lines.map((l) => l.open)), ["s1", "s1", "s4", "s7", "s8", "s9", "s5", "s2", "s3", "s10", "s11", "s12", "about"]);
+    assert.equal(summaryOf(s, "en")[2]!.lines[0]!.line, "Loss of balance");
     assert.deepEqual(pictureOf(s, "en"), { where: "Your lower back", howLong: "More than a year", worse: "Sitting" });
     assert.equal(pictureOf(state({ s1: [{ place: "Knee" }, { place: "Neck" }], s5: ["None of these"] }), "en").worse, "");
     assert.equal(Object.keys(GENDER).length, 4);
@@ -105,7 +127,7 @@ describe("the 12 questions in English and everyday Hinglish", () => {
   test("the patient's own words are shown as they said them, never as an object", () => {
     const own = state({ s1: [{ place: "Knee", level: "Some things are hard to do" }], s2: ["None of these"], s3: "No", s4: "More than a year", s5: ["Sitting", { other: "Climbing stairs" }], s6: [{ other: "Warm bath" }], s7: ["Lifting", { other: "Moving house" }] });
     for (const lang of ["en", "hi"] as const) {
-      const text = summaryOf(own, lang).map((g) => g.bits.map((b) => (typeof b === "string" ? b : b.a)).join("")).join(" ");
+      const text = read(own, lang).join(" ");
       assert.doesNotMatch(text, /\[object/i, lang);
       assert.match(text, /limbing stairs/);
       assert.match(text, /arm bath/);
@@ -122,21 +144,41 @@ describe("the 12 questions in English and everyday Hinglish", () => {
       questions: base.questions.map((x) => (x.id === "s2" ? { ...x, options: [...nine, "None of these"] } : x.id === "s12" ? { ...x, options: ["Severe osteoporosis", "Stroke", "Thyroid", "None of these"] } : x.id === "s5" ? { ...x, options: ["Sitting", "Standing", "None of these"] } : x)).concat({ ...base.questions.find((x) => x.id === "s5")!, id: "s6", options: ["Walking", "Lying down", "None of these"] }),
       howLong: "more than 6 years",
       spread: { limb: "leg", side: "left", whole: true, end: true, feels: ["numb"] },
+      leg: { which: "left", far: "foot", done: true },
     };
-    const read = (lang: "en" | "hi", x = s) => summaryOf(x, lang).map((g) => g.bits.map((b) => (typeof b === "string" ? b : b.a)).join("")).join(" ");
-    const en = read("en");
-    assert.match(en, /I have had it for more than 6 years\./);
-    assert.match(en, /Numbness in my left leg, all the way to the foot\./);
-    assert.match(en, /Yes: loss of balance\. No: fever, chills or night sweats; feeling dizzy or unsteady\./);
-    assert.match(en, /Not made worse by sitting or standing\. Not made better by walking or lying down\./);
-    assert.match(en, /A doctor has not told me I have severe osteoporosis \(weak bones\), stroke or thyroid\./);
-    assert.doesNotMatch(en, /none of/i);
-    const hi = read("hi");
+    const en = read(s, "en");
+    for (const line of [
+      "The pain | How long | More than 6 years",
+      "Where it hurts | Down the leg | Left leg, numbness, to the foot",
+      "Safety check | Fever, chills or night sweats | NO",
+      "Safety check | Loss of balance | YES",
+      "Safety check | Feeling dizzy or unsteady | NO",
+      "The pain | Makes it worse | No to sitting and standing",
+      "The pain | Makes it better | No to walking and lying down",
+      "Your health | Told by a doctor | No to severe osteoporosis (weak bones), stroke and thyroid",
+    ]) assert.ok(en.includes(line), line);
+    assert.doesNotMatch(en.join(" "), /none of/i);
+    assert.ok(read({ ...s, leg: { which: "none", far: null, done: true }, spread: null }, "en").includes("Where it hurts | Down the leg | It does not"));
+    const hi = read(s, "hi").join(" ");
     assert.doesNotMatch(hi, /undefined|more than|इनमें से/);
+    assert.match(hi, /बायाँ पैर, सुन्नपन, पंजे तक/);
     // Words kept in the other language are not mixed in: the choice is shown.
     assert.equal(howLongOf(s, "hi"), HI["More than a year"]);
-    assert.match(read("hi", { ...s, howLong: "6 साल से ज़्यादा" }), /दर्द 6 साल से ज़्यादा समय से है/);
+    assert.match(read({ ...s, howLong: "6 साल से ज़्यादा" }, "hi").join(" "), /कब से \| 6 साल से ज़्यादा/);
     assert.equal(pictureOf(s, "en").howLong, "More than 6 years");
+  });
+
+  test("the leg question: both parts, or \"It does not\"; aloud only what is missing is asked", () => {
+    assert.equal(legWhole(null), false);
+    assert.equal(legWhole({ which: "left", far: null }), false);
+    assert.equal(legWhole({ which: "none", far: null }), true);
+    assert.equal(legWhole({ which: "both", far: "thigh" }), true);
+    assert.match(legAloud(null, "en"), /^Does it go down your leg\?/);
+    assert.match(legAloud({ which: "left", far: null }, "en"), /^How far down/);
+    assert.match(legAloud({ which: null, far: "foot" }, "en"), /^Which leg/);
+    assert.equal(legAloud({ which: "left", far: "foot" }, "en"), "You told me it goes down your left leg, to the foot. Is that right?");
+    assert.equal(legLine({ which: "both", far: "knee", done: true }, null, "en"), "Both legs, below the knee");
+    for (const w of [...Object.values(LEG_WHICH), ...Object.values(LEG_FAR)]) assert.match(w.hi, /[\u0900-\u097F]/);
   });
 
   test("a leg or an arm reads as it was said, never more", () => {
@@ -186,7 +228,6 @@ describe("the 12 questions in English and everyday Hinglish", () => {
     assert.equal(moreAsk("s2", "en"), null);
     assert.equal(closerAsk("s4", "en"), "For the pain you have now, which is closer?");
     assert.equal(closerAloud("s4", ["2 to 6 weeks", "More than a year"], "en"), "For the pain you have now, which is closer? 2 to 6 weeks, or More than a year?");
-    assert.deepEqual([1, 2, 3, 4].map((n) => keptCount(n, "en")), ["I have kept this", "I have kept both", "I have kept all three", "I have kept all 4"]);
     assert.equal(ownKept("Climbing stairs", "en"), "“Climbing stairs” is not on the list, so I kept your own words.");
   });
 });

@@ -73,7 +73,8 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 - On the camera screen, a short line above the button instead.
 - The microphone stays on until the patient closes it.
 - Send (a note to the physio too), book, cancel, sign out and family access by voice need a yes.
-- Not on sign-up pages where there is nothing to say, and not while lining up the phone.
+- Not on sign-up pages where there is nothing to say (the basic details, where they live, the visit, the talk or tap choice), and not while lining up the phone.
+- While the sign-up questions are being talked through, the page itself shows what was heard and the answers, so the bubble does not drop over the question. The "Listening" tag stays above the voice button, never over Next.
 - **Fola is the only voice** (D-074). A line without a Fola clip stays silent, with its words on screen.
 
 ## Sign-up questions

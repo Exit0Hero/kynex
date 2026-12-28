@@ -51,6 +51,10 @@ export interface State12 {
   howLong: string | null;
   /** Which leg or arm the patient named, and how far down. */
   spread: Spread | null;
+  /** "Does it go down your leg?": the answer, or what was already said (`done` false). Null: the pain is not in the back. */
+  leg: Leg | null;
+  /** Question 1 is answered and the leg question is still to ask. */
+  legAsk: boolean;
   /** The safety signs they mentioned, each with its line. Nothing is answered from these. */
   told: { line: string; sign: string }[];
   /** The same thing marked as making the pain worse and better: asked once. */
@@ -59,6 +63,12 @@ export interface State12 {
   done: boolean;
 }
 
+/** The answer to the leg question. */
+export interface Leg {
+  which: "left" | "right" | "both" | "none" | null;
+  far: "buttock" | "thigh" | "knee" | "foot" | null;
+  done: boolean;
+}
 export interface Spread {
   limb: "leg" | "arm";
   side: "left" | "right" | "both" | null;
@@ -66,6 +76,8 @@ export interface Spread {
   whole: boolean;
   /** It goes to the foot, or the hand. */
   end: boolean;
+  /** How far down a leg, when it was named and is not the foot. */
+  far?: "buttock" | "thigh" | "knee";
   feels: ("numb" | "tingling" | "weak" | "pain")[];
 }
 /** For each line of a safety question: tapped, or spoken. */
@@ -110,6 +122,9 @@ export const LATER_KEY = ["signup12-later"] as const;
 export const fetch12 = () => call<State12>("/signup12", "GET");
 export const saveAbout = (about: Partial<Pick<About, "gender" | "age" | "heightCm" | "weightKg">>) => call<State12>("/signup12/about", "PUT", about);
 export const save12 = (id: Id12, value: unknown, how?: How) => call<State12>(`/signup12/answers/${id}`, "PUT", { value, how });
+/** While talking, question 1 is kept place by place, before the exact spot and how bad it is. */
+export const keepPlaces = (hurts: Hurt[]) => call<State12>("/signup12/answers/s1", "PUT", { value: hurts, partial: true });
+export const saveLeg = (leg: Leg) => call<State12>("/signup12/leg", "PUT", leg);
 export const dropSpread = () => call<State12>("/signup12/spread", "DELETE");
 export const settleClash = (answer: "worse" | "better" | "both") => call<State12>("/signup12/clash", "PUT", { answer });
 /** `more`: Kynex has just asked "Is there anything else?". `focus`: what Kynex has just asked. `labels`: its choices as they read on the screen, so a reply in those words is understood. */

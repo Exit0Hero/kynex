@@ -1295,7 +1295,15 @@ button.nx-or { min-height: 48px; padding: 0 var(--s-4); border-radius: 999px; ba
 .nx-s12-f .un button[aria-pressed="true"] { background: #fff; color: #28405d; font-weight: 600; box-shadow: 0 2px 6px rgb(0 0 0 / 0.12); }
 .nx-s12-chip { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(31 51 80 / 0.07); color: #28405d; flex: none; }
 .nx-s12-chip svg { width: 20px; height: 20px; }
-.nx-s12-sum .nx-sgrp b { color: var(--color-ink); font-weight: 600; text-decoration: underline; text-decoration-color: #f48020; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* "Here's what I understood" (28 Dec 2026): one line for each answer, and every safety line with its own Yes or No. */
+.nx-s12-sum { padding-bottom: var(--s-3); }
+.nx-s12-sum .nx-s12-grp { margin: var(--s-4) var(--s-1) var(--s-2); color: #b3540d; }
+.nx-s12-sum .nx-row small { margin: 0 0 var(--s-05); }
+.nx-s12-sum .nx-row b { font-weight: 600; }
+.nx-s12-sum .nx-row > svg { width: 22px; height: 22px; color: #8a94a0; flex: none; }
+.nx-s12-sum .nx-row.yn { min-height: 48px; font-size: var(--text-lead); }
+.nx-s12-sum .nx-row.yn .yes { color: #b3540d; }
+.nx-s12-sum .nx-row.yn .no { color: #2f7d51; }
 /* A page whose main button never needs scrolling to reach: the top and the foot stay put, only the middle moves. */
 .nx-s12-page { height: 100dvh; overflow: hidden; }
 .nx-s12-in { height: 100%; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding: var(--s-3) var(--s-4) 0; }
@@ -1304,6 +1312,12 @@ button.nx-or { min-height: 48px; padding: 0 var(--s-4); border-radius: 999px; ba
 .nx-s12-foot { flex: none; display: flex; flex-direction: column; padding: var(--s-2) 76px max(14px, env(safe-area-inset-bottom)) 0; }
 .nx-s12-foot .nx-txtb { padding: var(--s-2) var(--s-3) var(--s-05); }
 .nx-s12-foot:has(.nx-sb.mt-2) { padding-right: 0; }
+/* No round button on the page (the pages before the choice): its place beside the buttons is not kept free. */
+.nx-s12-page:not(:has(.nx-orb)) .nx-s12-foot { padding-right: 0; }
+/* What Kynex is doing ("Listening") stays inside the round button's own column, so it never lies over Next. */
+@media (max-width: 1023px) {
+  .nx-s12-page .nx-note { right: var(--s-05); width: 84px; padding: var(--s-1) var(--s-05); border-radius: 16px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+}
 @media (min-width: 1024px) { .nx-s12-in { padding-top: var(--s-8); } .nx-s12-foot { width: 100%; max-width: 420px; align-self: center; padding-right: 0; padding-bottom: var(--s-8); } }
 .nx-s12-mid .nx-topic { margin: var(--s-2) 0 var(--s-2); }
 .nx-s12-mid .nx-topic:empty { margin: var(--s-2) 0 0; }
@@ -1386,6 +1400,19 @@ button.nx-or { min-height: 48px; padding: 0 var(--s-4); border-radius: 999px; ba
 .nx-round .nx-sheet .nx-s12-opt { background: #eaeef3; border-color: transparent; box-shadow: none; }
 .nx-round .nx-sheet .nx-s12-opt[aria-pressed="true"] { background: #28405d; }
 .nx-round .rl-list .gap { height: 4px; }
+/* Two to a row: the leg question, and a long list while talking. */
+.nx-round .rl-list.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.nx-round .rl-list.two .nx-s12-opt { padding-left: var(--s-4); }
+.nx-round .rl-list.two .nx-s12-grp, .nx-round .rl-list.two .nx-s12-opt.own { grid-column: 1 / -1; }
+.nx-s12-leg .nx-s12-grp { margin: var(--s-4) var(--s-1) var(--s-2); }
+/* What was heard, small, above the answers in sight. */
+.nx-round .nx-heardc.in-sight { margin-top: var(--s-2); padding: var(--s-3) var(--s-4); font-size: var(--text-lead); line-height: 1.35; }
+/* A short phone: every answer still fits under what was heard. */
+@media (max-height: 700px) { .nx-round .nx-heardc.in-sight ~ div .nx-s12-opt { min-height: 46px; } }
+/* Talking: the body is smaller, so what was heard and the choices fit with it. */
+.nx-s12-body.talking .nx-bodies svg { height: clamp(150px, calc(100dvh - 430px), 300px); }
+.nx-s12-body.talking.small .nx-bodies svg { height: clamp(0px, calc(100dvh - 690px), 190px); }
+@media (max-height: 800px) { .nx-s12-body.talking.small { display: none; } }
 .nx-round .rl-lab { font-size: var(--text-body); color: var(--color-ink-soft); margin: var(--s-4) var(--s-1) var(--s-2) var(--s-6); }
 .nx-round .nx-heardc { border-radius: 30px; padding: var(--s-4) var(--s-6) var(--s-4); }
 /* The pain slider on a question: a white card of the same roundness as the rest. */

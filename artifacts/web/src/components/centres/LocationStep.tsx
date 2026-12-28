@@ -33,11 +33,12 @@ const CITIES: { id: RegionId; en: string; hi: string }[] = [
 ];
 
 /**
- * "WHERE DO YOU LIVE?" (drawings approved 26 Dec 2026). The first page of sign-up after talk or tap, not counted. It
+ * "WHERE DO YOU LIVE?" (drawings approved 26 Dec 2026). In sign-up after the basic details, not counted. It
  * decides the patient's journey: near a QI Spine centre they can choose to visit one; anywhere else, or if they
  * prefer, everything is done at home with the app.
  *
- * By touch or by talking, the same step: a city, an area or a PIN code. "Check another location" looks at one more
+ * In sign-up (`signup`) it comes before the talk or tap choice, so it is by tapping only and nothing speaks or listens
+ * (approved 28 Dec 2026). On its own page, by touch or by talking, it is the same step: a city, an area or a PIN code. "Check another location" looks at one more
  * place and never asks why; where they live stays what they said first. Nothing here is guessed: a name matched only
  * by its sound is read back, a name in several places is asked about, and "closest" is said only when it is known.
  * "I'd like to visit" opens that centre's booking calendar; the step ends once the visit is booked.
@@ -236,7 +237,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
   heardRef.current = heard;
   const question = page.is === "list" && asked.current === "visit" ? askVisit(open, lang) : ask(page, list);
   useEffect(() => {
-    if (booking) return; // The calendar listens for itself.
+    if (signup || booking) return; // Sign-up is by tapping here; the calendar listens for itself.
     signupVoice.current = {
       said: (t, exact) => heardRef.current(t, exact),
       now: () => ({ moment: "Where you live", question, answered: [], still_to_ask: [], safety: false, kind: way }),
@@ -255,6 +256,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
   const told = useRef<string | null>(null);
   const key = `${page.is}:${shown}:${list?.place.label ?? ""}`;
   useEffect(() => {
+    if (signup) return;
     if (booking) return void (told.current = null);
     if (!voiceOn || told.current === key) return;
     told.current = key;
@@ -354,7 +356,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
           </form>
         </Sheet>
       )}
-      <KynexAI lang={lang} />
+      {!signup && <KynexAI lang={lang} />}
     </>
   );
 
@@ -369,7 +371,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
             </button>,
           )}
         >
-          <KynexLine topic={L.about[lang]} text={L.where[lang]} />
+          <KynexLine quiet={signup} topic={L.about[lang]} text={L.where[lang]} />
           {field(L.field[lang])}
           {problem}
           <div className="nx-cpills">
@@ -384,7 +386,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
               {L.showAll[lang]}
             </button>
           ) : (
-            <p className="nx-sub mt-4">{L.anotherCity[lang]}</p>
+            <p className="nx-sub mt-4">{(signup ? L.anotherCityTap : L.anotherCity)[lang]}</p>
           )}
           {sheets}
         </Page12>
@@ -403,7 +405,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
           </button>,
         )}
       >
-        <KynexLine topic={L.about[lang]} text={L.right[lang]} />
+        <KynexLine quiet={signup} topic={L.about[lang]} text={L.right[lang]} />
         <div className="nx-g nx-heardc">
           <small>{L.youSaid[lang]}</small>“{page.said}”
         </div>
@@ -426,7 +428,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
   if (page.is === "which") {
     return (
       <Page12 round top={head(() => go({ is: "where" }))} foot={foot()}>
-        <KynexLine topic={L.about[lang]} text={L.which[lang]} />
+        <KynexLine quiet={signup} topic={L.about[lang]} text={L.which[lang]} />
         <div className="rl-list mt-4">
           {page.options.map((o) => (
             <button key={o.pin} type="button" className="nx-s12-opt" disabled={busy} onClick={() => void look(o.pin, false)}>
@@ -456,7 +458,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
             </>,
           )}
         >
-          <KynexLine topic={L.about[lang]} text={goodNews(r, lang)} sub={L.visitOne[lang]} />
+          <KynexLine quiet={signup} topic={L.about[lang]} text={goodNews(r, lang)} sub={L.visitOne[lang]} />
           {field(L.area[lang])}
           {problem}
           <button type="button" className="nx-txtb mt-1" onClick={() => go({ is: "list" })}>
@@ -478,7 +480,7 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
           </button>,
         )}
       >
-        <KynexLine topic={L.about[lang]} text={noneIn(page.place, lang)} sub={L.noneSub[lang]} />
+        <KynexLine quiet={signup} topic={L.about[lang]} text={noneIn(page.place, lang)} sub={L.noneSub[lang]} />
         {youSaid}
         <div className="nx-g nx-list mt-4">
           <Row12 icon="user" title={L.plan[lang]} />

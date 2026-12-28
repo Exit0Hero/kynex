@@ -4,11 +4,11 @@ import { Router } from "express";
 import { ageOn } from "../auth/age.ts";
 import { requireRole } from "../auth/sessions.ts";
 import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Question } from "../questionnaire/logic.ts";
-import { ABOUT, afterPlaces, check12, clash12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, settleClash, TWELVE_VERSION, twelveFor, type Answers12, type ClashAnswer, type Id12, type Q12 } from "../questionnaire/twelve.ts";
+import { ABOUT, afterPlaces, check12, clash12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, settleClash, TWELVE_VERSION, twelveFor, type Answers12, type ClashAnswer, type Hurt, type Id12, type Q12 } from "../questionnaire/twelve.ts";
 import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
 import { understandDetailed } from "../questionnaire/understand-detailed.ts";
 import { ack12, apply12, closer12, nothingMore, readClash, understand12 } from "../questionnaire/understand12.ts";
-import { listFrom, signsIn, spreadFrom, spreadIn, toldFrom } from "../questionnaire/told12.ts";
+import { isLeg, legFrom, legIn, legOf, legWhole, listFrom, signsIn, spreadFrom, spreadIn, toldFrom, type Leg } from "../questionnaire/told12.ts";
 import { answeredOnDay, dayOf, loadDetailed, openD, saveD } from "./detailed.ts";
 import { keep, loadState, saveAnswer } from "./questionnaire.ts";
 
@@ -29,11 +29,12 @@ const SHEET_GENDER: Partial<Record<Gender, string>> = { female: "Female", male: 
 /**
  * Kept beside the answers, in signup_said (28 Dec 2026):
  * - spread: which leg or arm the patient named, and how far down (told12.ts);
+ * - leg: the answer to "Does it go down your leg?", which leg and how far down (told12.ts);
  * - told: the safety signs they mentioned, so the line can be asked as "You told me ... Is that right?";
  * - both: the movements they have said make the pain worse AND better, so that is asked once;
  * - "s2.how", "s3.how": for each safety line, whether the answer was tapped or spoken.
  */
-const KEPT = { spread: "s1.spread", told: "s.told", both: "s56.both" } as const;
+const KEPT = { spread: "s1.spread", leg: "s1.leg", told: "s.told", both: "s56.both" } as const;
 const howKey = (id: Id12) => `${id}.how`;
 const jsonOf = (t: string | undefined): unknown => {
   try {
@@ -47,7 +48,7 @@ async function load(userId: string) {
   const { db } = await getDb();
   const rows = await db.select({ key: signupSaid.key, text: signupSaid.text }).from(signupSaid).where(and(eq(signupSaid.userId, userId), inArray(signupSaid.key, ["s4", howKey("s2"), howKey("s3"), ...Object.values(KEPT)])));
   const keptText = (key: string) => rows.find((r) => r.key === key)?.text;
-  const kept = { howLong: keptText("s4") || null, spread: spreadFrom(keptText(KEPT.spread)), told: toldFrom(keptText(KEPT.told)), both: listFrom(keptText(KEPT.both)), how: { s2: keptText(howKey("s2")), s3: keptText(howKey("s3")) } as Partial<Record<Id12, string>> };
+  const kept = { howLong: keptText("s4") || null, spread: spreadFrom(keptText(KEPT.spread)), leg: legFrom(keptText(KEPT.leg)), told: toldFrom(keptText(KEPT.told)), both: listFrom(keptText(KEPT.both)), how: { s2: keptText(howKey("s2")), s3: keptText(howKey("s3")) } as Partial<Record<Id12, string>> };
   const sheet = await loadState(userId);
   const answers: Answers12 = {};
   for (const id of IDS) if (sheet.answers[id] !== undefined) answers[id] = sheet.answers[id];
@@ -80,8 +81,12 @@ function aboutOf(s: Awaited<ReturnType<typeof load>>) {
 
 const aboutDone = (a: ReturnType<typeof aboutOf>) => !!a.gender && a.age !== null && a.heightCm !== null && a.weightKg !== null;
 
+/** What the leg question shows now; null when the pain is not in the back. */
+const legNow = (s: Awaited<ReturnType<typeof load>>) => legOf(Array.isArray(s.answers.s1) ? (s.answers.s1 as Hurt[]) : [], s.kept.leg, s.kept.spread);
+
 function view(s: Awaited<ReturnType<typeof load>>) {
   const about = aboutOf(s);
+  const leg = legNow(s);
   return {
     version: TWELVE_VERSION,
     questions: twelveFor(s.answers),
@@ -95,6 +100,10 @@ function view(s: Awaited<ReturnType<typeof load>>) {
     /** How long, as the patient said it ("more than 6 years"). Null: picked from the choices. */
     howLong: s.answers.s4 !== undefined ? s.kept.howLong : null,
     spread: s.kept.spread,
+    /** "Does it go down your leg?": the answer, or what was already said. Null: the pain is not in the back. */
+    leg,
+    /** Question 1 is answered and the leg question is still to ask. */
+    legAsk: !!leg && !leg.done && complete(twelveFor(s.answers)[0]!, s.answers.s1),
     told: Object.entries(s.kept.told).map(([line, sign]) => ({ line, sign })),
     /** The same thing marked as making the pain worse and better: asked once, never decided here. */
     clash: clash12(s.answers, s.kept.both),
@@ -191,11 +200,14 @@ signup12Router.put("/signup12/answers/:id", requireRole("patient"), async (req, 
   const s = await load(userId);
   if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
   const q = twelveFor(s.answers).find((x) => x.id === id)!;
-  const checked = check12(q, (req.body as { value?: unknown } | undefined)?.value);
+  // While talking, a place touched on the body is kept at once, before its exact spot and how bad it is.
+  const partial = id === "s1" && (req.body as { partial?: unknown } | undefined)?.partial === true;
+  const value = (req.body as { value?: unknown } | undefined)?.value;
+  const checked = partial && Array.isArray(value) && value.length === 0 ? ({ ok: true, value: null } as const) : check12(q, value, partial);
   if (!checked.ok) return void res.status(400).json({ error: checked.message });
   const who = { userId, clinicId: req.user!.clinicId };
   await save12(who, q, checked.value);
-  if (id === "s1") await tidyAfterPlaces(who, { ...s.answers, s1: checked.value });
+  if (id === "s1") await tidyAfterPlaces(who, { ...s.answers, s1: checked.value ?? undefined });
   // Picked by touch: the words an earlier spoken answer came from no longer describe it.
   const { db } = await getDb();
   await db.delete(signupSaid).where(and(eq(signupSaid.userId, userId), inArray(signupSaid.key, [id, howKey(id)])));
@@ -212,6 +224,26 @@ signup12Router.delete("/signup12/spread", requireRole("patient"), async (req, re
   const { db } = await getDb();
   await db.delete(signupSaid).where(and(eq(signupSaid.userId, req.user!.id), eq(signupSaid.key, KEPT.spread)));
   res.json(view(await load(req.user!.id)));
+});
+
+/** Keeps the answer to the leg question. "It does not" takes away a leg heard earlier, so the two never disagree. */
+async function keepLeg(who: { userId: string; clinicId: string }, s: Awaited<ReturnType<typeof load>>, leg: Leg, words = "") {
+  const kept: Leg = { which: leg.which, far: leg.which === "none" ? null : leg.far, done: leg.done && legWhole(leg) };
+  await keep(who, { key: KEPT.leg, kind: "leg", text: JSON.stringify(kept), words: words.slice(0, 300) });
+  if (kept.which !== "none" || !kept.done || s.kept.spread?.limb !== "leg") return;
+  const { db } = await getDb();
+  await db.delete(signupSaid).where(and(eq(signupSaid.userId, who.userId), eq(signupSaid.key, KEPT.spread)));
+}
+/** "Does it go down your leg?", answered on the screen. `done` false: only one of its two parts so far. */
+signup12Router.put("/signup12/leg", requireRole("patient"), async (req, res) => {
+  const leg = req.body as unknown;
+  if (!isLeg(leg) || (leg.done && !legWhole(leg))) return void res.status(400).json({ error: "Pick from the choices." });
+  const userId = req.user!.id;
+  const s = await load(userId);
+  if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
+  if (!legNow(s)) return void res.status(409).json({ error: "This is asked only when the pain is in the back." });
+  await keepLeg({ userId, clinicId: req.user!.clinicId }, s, leg);
+  res.json(view(await load(userId)));
 });
 
 /** Which is right, where one thing was marked as making the pain worse and better. */
@@ -234,6 +266,8 @@ signup12Router.put("/signup12/clash", requireRole("patient"), async (req, res) =
 
 /** How often one person can send words to be understood in an hour (each spoken turn is one). */
 const TURNS_PER_HOUR = 240;
+/** "Yes, that's right": nothing but agreement, with no "no" in it. */
+const plainYes = (t: string) => /^(yes|yeah|yep|yup|correct|right|haan|han|ji|sahi|bilkul|हाँ|हां|जी|सही|बिल्कुल)(?![\p{L}\p{M}])/iu.test(t.trim()) && !/\b(no|not|nahi|nahin|but|lekin)\b|नहीं|लेकिन/i.test(t);
 const turns = new Map<string, number[]>();
 
 /**
@@ -279,6 +313,26 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
   if (newSpread) await keep(who, { key: KEPT.spread, kind: "spread", text: JSON.stringify(spread), words: text.slice(0, 300) });
   const signs = signsIn(text).filter((x) => !s.kept.told[x.line]);
   if (signs.length) await keep(who, { key: KEPT.told, kind: "told", text: JSON.stringify({ ...s.kept.told, ...Object.fromEntries(signs.map((x) => [x.line, x.sign])) }), words: text.slice(0, 300) });
+  // Said again after the leg question was answered ("sorry, it is my right leg"): that answer follows.
+  if (newSpread && spread.limb === "leg" && s.kept.leg && focus !== "leg") {
+    const which = spread.side ?? s.kept.leg.which;
+    const far = spread.end ? "foot" : (spread.far ?? s.kept.leg.far);
+    await keepLeg(who, s, { which: which === "none" ? null : which, far, done: s.kept.leg.done }, text);
+  }
+  // "Does it go down your leg?" Both parts can be said at once or one after the other; a plain yes confirms what is shown.
+  if (focus === "leg") {
+    const shown = legNow({ ...s, kept: { ...s.kept, spread } });
+    const read = legIn(text);
+    const yes = !read.which && !read.far && !!shown && legWhole(shown) && plainYes(text);
+    if (shown && (read.which || read.far || yes)) {
+      // The side changes on its own; "to the foot" said before still stands unless they say otherwise.
+      const now: Leg = { which: read.which ?? (shown.which === "none" ? null : shown.which), far: read.far ?? shown.far, done: true };
+      await keepLeg(who, s, now, text);
+      const done = legWhole(now);
+      res.setHeader("Cache-Control", "no-store");
+      return void res.json({ state: view(await load(userId)), heard: { keys: done ? ["leg"] : [], ack: ack12([], false, lang, true), noted: true, closer: null, done: false } });
+    }
+  }
   /** Something was kept, even where the question just asked is still open. */
   const noted = newSpread || signs.length > 0;
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Id12 } from "../../lib/signup12/api.ts";
 import { opt, T, type Lang } from "../../lib/signup12/words.ts";
 import { ElseRow, ManyRow, OneRow, RoundList } from "../detailed/parts.tsx";
@@ -60,11 +60,26 @@ export function ChooseOne({ options, value, label, lang, busy, onPick }: { optio
  * "Choose all that apply", then Next. The choice that means "none" stands apart and is never chosen with another.
  * `own`: the patient's own words under "Something else"; null while that row is closed. `end` goes straight after the
  * last line, before "none" (the safety questions put their marker there).
+ * `two`: every line two to a row, "something else" and "none" included (a long list while talking).
  */
-export function ChooseAll({ groups, none, other, picked, own = null, label, lang, busy, end, onMic, onDone, onChange }: { groups: { title: string; options: string[] }[]; none: string | null; other?: boolean; picked: string[]; own?: string | null; label: string; lang: Lang; busy: boolean; end?: ReactNode; onMic?: () => void; onDone?: () => void; onChange: (picked: string[], own: string | null) => void }) {
+export function ChooseAll({ groups, none, other, picked, own = null, label, lang, busy, end, two, onMic, onDone, onChange }: { two?: boolean; groups: { title: string; options: string[] }[]; none: string | null; other?: boolean; picked: string[]; own?: string | null; label: string; lang: Lang; busy: boolean; end?: ReactNode; onMic?: () => void; onDone?: () => void; onChange: (picked: string[], own: string | null) => void }) {
   const rest = picked.filter((p) => p !== none);
   const toggle = (o: string) => (o === none ? onChange(picked.includes(o) ? [] : [o], null) : onChange(rest.includes(o) ? rest.filter((p) => p !== o) : [...rest, o], own));
   const row = (o: string) => <ManyRow key={o} text={opt(o, lang)} on={picked.includes(o)} busy={busy} onToggle={() => toggle(o)} />;
+  const something = other && <ElseRow label={T.else[lang]} hint={T.yourWords[lang]} value={own} busy={busy} micLabel={lang === "en" ? "Say it instead" : "बोलकर बताइए"} onMic={onMic} onDone={() => onDone?.()} onChange={(v) => onChange(v === null ? picked : rest, v)} />;
+  if (two)
+    return (
+      <div className="rl-list two" role="group" aria-label={label}>
+        {groups.map((g) => (
+          <Fragment key={g.title}>
+            {groups.length > 1 && <p className="nx-s12-grp">{g.title.split(", ").map((p) => opt(p, lang)).join(", ")}</p>}
+            {g.options.map(row)}
+          </Fragment>
+        ))}
+        {something}
+        {none && row(none)}
+      </div>
+    );
   return (
     <RoundList label={label}>
       {groups.map((g) => (
@@ -74,7 +89,7 @@ export function ChooseAll({ groups, none, other, picked, own = null, label, lang
           {g.options.map(row)}
         </div>
       ))}
-      {other && <ElseRow label={T.else[lang]} hint={T.yourWords[lang]} value={own} busy={busy} micLabel={lang === "en" ? "Say it instead" : "बोलकर बताइए"} onMic={onMic} onDone={() => onDone?.()} onChange={(v) => onChange(v === null ? picked : rest, v)} />}
+      {something}
       {end}
       {none && (
         <>

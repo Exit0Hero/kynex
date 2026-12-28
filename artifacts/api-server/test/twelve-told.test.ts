@@ -16,7 +16,7 @@ process.env.SIGN_IN_LIMIT = "1000";
 const { createApp } = await import("../src/app.ts");
 const { prepareDatabase } = await import("../src/setup.ts");
 const { getDb, schema } = await import("@kynex/db");
-const { signsIn, spreadIn, SIGNS } = await import("../src/questionnaire/told12.ts");
+const { legIn, signsIn, spreadIn, SIGNS } = await import("../src/questionnaire/told12.ts");
 const T = await import("../src/questionnaire/twelve.ts");
 const U = await import("../src/questionnaire/understand12.ts");
 
@@ -51,6 +51,8 @@ interface State {
   howLong: string | null;
   spread: { limb: string; side: string | null; whole: boolean; end: boolean; feels: string[] } | null;
   told: { line: string; sign: string }[];
+  leg: { which: string | null; far: string | null; done: boolean } | null;
+  legAsk: boolean;
   clash: { worse: string; better: string } | null;
 }
 interface Heard {
@@ -84,6 +86,76 @@ describe("the leg or arm the patient named", () => {
   });
   test("said again, the side is put right and nothing else is lost", () => {
     assert.deepEqual(spreadIn("Sorry, it is my right leg", spreadIn(NUMB_LEG)), { limb: "leg", side: "right", whole: true, end: true, feels: ["numb"] });
+  });
+});
+
+describe("does it go down your leg", () => {
+  test("which leg and how far, in their own words; a doubt is never taken as an answer", () => {
+    const cases: [string, string | null, string | null][] = [
+      ["Left leg, to the foot", "left", "foot"],
+      ["It goes down both legs to below the knee", "both", "knee"],
+      ["My right leg, just the thigh", "right", "thigh"],
+      ["from my buttock down to my calf", null, "knee"],
+      ["No", "none", null],
+      ["No, it does not", "none", null],
+      ["It doesn't go down my leg", "none", null],
+      ["No, it is the right leg", "right", null],
+      ["Not the left, the right", null, null],
+      ["It does not go below the knee", null, null],
+      ["Maybe the left leg", null, null],
+      ["Yes, that's right", null, null],
+      ["बाएँ पैर में, पंजे तक", "left", "foot"],
+      ["दोनों पैर, घुटने के नीचे तक", "both", "knee"],
+      ["पैर में नहीं जाता", "none", null],
+      ["daayein pair mein, jaangh tak", "right", "thigh"],
+    ];
+    for (const [text, which, far] of cases) assert.deepEqual(legIn(text), { which, far }, text);
+  });
+
+  test("asked once, after question 1, only when the pain is in the back; what was said is chosen and confirmed", async () => {
+    const cookie = await patient("+919811308811");
+    const s = (await said(cookie, NUMB_LEG, "s1")).state;
+    assert.equal(s.legAsk, false, "question 1 is not finished yet");
+    const one = await put(cookie, "s1", { value: LOWER });
+    assert.equal(one.legAsk, true);
+    assert.deepEqual(one.leg, { which: "left", far: "foot", done: false });
+    const yes = await said(cookie, "Yes, that's right", "leg");
+    assert.deepEqual(yes.heard.keys, ["leg"]);
+    assert.deepEqual(yes.state.leg, { which: "left", far: "foot", done: true });
+    assert.equal(yes.state.legAsk, false);
+    assert.deepEqual(yes.state.answers.s1, LOWER, "to my foot never adds a place that hurts");
+    // Put right later: the answer follows.
+    assert.equal((await said(cookie, "Sorry, it is my right leg")).state.leg?.which, "right");
+    // "It does not" takes away what was heard, so the two never disagree.
+    const no = (await (await call("PUT", "/signup12/leg", cookie, { which: "none", far: null, done: true })).json()) as State;
+    assert.equal(no.leg?.which, "none");
+    assert.equal(no.spread, null);
+  });
+
+  test("one part at a time, and a place away from the back is never asked", async () => {
+    const cookie = await patient("+919811308812");
+    const knee = await put(cookie, "s1", { value: [{ place: "Knee", level: LOWER[0]!.level }] });
+    assert.equal(knee.leg, null);
+    assert.equal(knee.legAsk, false);
+    assert.equal((await call("PUT", "/signup12/leg", cookie, { which: "left", far: "foot", done: true })).status, 409);
+    const spot = await put(cookie, "s1", { value: [{ ...LOWER[0], spot: "Spreads below the knee" }] });
+    assert.deepEqual(spot.leg, { which: null, far: "knee", done: false }, "the spot already says how far");
+    await put(cookie, "s1", { value: LOWER });
+    const half = await said(cookie, "The left one", "leg");
+    assert.deepEqual(half.heard.keys, []);
+    assert.equal(half.heard.noted, true);
+    assert.deepEqual(half.state.leg, { which: "left", far: null, done: false });
+    assert.deepEqual((await said(cookie, "To the thigh", "leg")).state.leg, { which: "left", far: "thigh", done: true });
+    for (const bad of [{ which: "left", far: null, done: true }, { which: "up", far: null, done: false }, {}]) assert.equal((await call("PUT", "/signup12/leg", cookie, bad)).status, 400);
+  });
+
+  test("while talking, a place touched on the body is kept before its spot and level", async () => {
+    const cookie = await patient("+919811308813");
+    const s = await put(cookie, "s1", { value: [{ place: "Neck" }], partial: true });
+    assert.deepEqual(s.answers.s1, [{ place: "Neck" }]);
+    assert.equal(s.next, "s1");
+    assert.equal((await put(cookie, "s1", { value: [], partial: true })).answers.s1, undefined);
+    assert.equal((await call("PUT", "/signup12/answers/s1", cookie, { value: [{ place: "Neck" }] })).status, 400);
   });
 });
 

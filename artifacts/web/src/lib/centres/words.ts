@@ -16,6 +16,8 @@ export const L = {
   field: { en: "City, area or PIN code", hi: "शहर, इलाक़ा या PIN code" },
   next: { en: "Next", hi: "आगे" },
   anotherCity: { en: "Another city? Say it, or type it above.", hi: "कोई और शहर? बोल दीजिए, या ऊपर लिखिए।" },
+  /** The same in sign-up, where this page is by tapping only. */
+  anotherCityTap: { en: "Another city? Type it above.", hi: "कोई और शहर? ऊपर लिखिए।" },
   visitOne: { en: "Would you like to visit one? Your area or PIN code finds the nearest.", hi: "क्या आप किसी centre पर आना चाहेंगे? इलाक़े या PIN code से सबसे पास वाला मिल जाएगा।" },
   area: { en: "Your area or PIN code", hi: "आपका इलाक़ा या PIN code" },
   find: { en: "Find my nearest", hi: "सबसे पास वाला ढूँढें" },

@@ -74,8 +74,8 @@ export function CvTitleBar({ title, en, onBack }: { title: string; en: boolean; 
   );
 }
 
-/** What Kynex is saying, with its mark beside it. */
-export function KynexLine({ topic, text, sub }: { topic: string; text: string; sub?: string }) {
+/** What Kynex is saying, with its mark beside it. `quiet`: a page before any voice, so only the words (28 Dec 2026). */
+export function KynexLine({ topic, text, sub, quiet }: { topic: string; text: string; sub?: string; quiet?: boolean }) {
   const ai = useAssistant();
   const mood = ai.state === "speaking" ? "speaking" : ai.state === "listening" ? (ai.heard ? "hearing" : "listening") : ai.state === "waiting" || ai.state === "connecting" ? "thinking" : "idle";
   return (
@@ -83,12 +83,12 @@ export function KynexLine({ topic, text, sub }: { topic: string; text: string; s
       <p className="nx-topic">{topic}</p>
       {/* A tap on Kynex's line while it is speaking: "let me answer now". */}
       <div className="flex items-start gap-2" onClick={() => ai.state === "speaking" && ai.hush()}>
-        <VoiceMark mood={ai.available ? mood : "idle"} className="mt-1 size-[30px] shrink-0" />
+        {!quiet && <VoiceMark mood={ai.available ? mood : "idle"} className="mt-1 size-[30px] shrink-0" />}
         <h1 className={`nx-q ${text.length > 64 ? "qs" : ""}`} aria-live="polite">
           {text}
         </h1>
       </div>
-      {sub && <p className="nx-sub ml-10 mt-2">{sub}</p>}
+      {sub && <p className={`nx-sub mt-2 ${quiet ? "" : "ml-10"}`}>{sub}</p>}
     </>
   );
 }
