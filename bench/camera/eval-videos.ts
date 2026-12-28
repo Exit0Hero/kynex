@@ -108,7 +108,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     const t0 = res.startedAt;
     const line = (o: { startMs: number; endMs: number; side: string | null; peak: number; progress: number }, outcome: string, extra: object) =>
       appendFileSync(process.env.MOVES!, JSON.stringify({ clip: id, exercise: m.ex, start: Math.round((o.startMs - t0) / 100) / 10, end: Math.round((o.endMs - t0) / 100) / 10, side: o.side, peak: Math.round(o.peak * 10) / 10, progress: Math.round(o.progress * 100) / 100, outcome, ...extra }) + "\n");
-    for (const r of res.reps) line(r, r.classification ?? (r.full ? "completed" : "partial"), { heldMs: Math.round(r.heldMs), faults: r.faults, reachedFull: r.analysis?.movement?.reachedFull, heldEnough: r.analysis?.movement?.heldEnough });
+    for (const r of res.reps) line(r, r.classification ?? (r.full ? "completed" : "partial"), { heldMs: Math.round(r.heldMs), faults: r.faults, unassessed: r.unassessed ?? [], reachedFull: r.analysis?.movement?.reachedFull, heldEnough: r.analysis?.movement?.heldEnough });
     for (const r of res.uncertain) line(r, "uncertain", { reason: r.uncertainReason, faults: r.faults });
     for (const m of res.small ?? []) line(m, "small", { reason: m.reason });
   }

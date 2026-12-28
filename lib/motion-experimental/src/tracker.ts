@@ -286,6 +286,13 @@ export interface TrackerOptions {
    * that fault's confirmation instead of resetting it. No limit changes.
    */
   formNeedsSight?: boolean;
+  /**
+   * 28 Dec 2026 (switch sideModeUnassessed, off by default; criteria
+   * bench/results/2026-12-28-form-sweep/CRITERIA-side-mode-unassessed.md, D-FORM-2): a rep closed in side-on mode lists
+   * every check of the front definition that the side variant does not run as "not assessed", so no form score is implied
+   * for checks that never ran. Reporting only.
+   */
+  sideModeUnassessed?: boolean;
   /** Start-only foot room (framing.ts START_FOOT_ROOM): first placement needs the counting ankles at or above this image y. */
   startFootRoom?: number;
   /**
@@ -1556,6 +1563,13 @@ export class ExerciseTracker {
    * back below the limit minus SIDE_MODE_HYSTERESIS for as long -> the front definition. Never switches during a rep or
    * hold, so one rep is measured one way. Turn from depth when available, else from the shoulder width in the picture.
    */
+  /** sideModeUnassessed (D-FORM-2): front-definition checks the current side-on variant does not run; empty otherwise. */
+  private notRunHere(): string[] {
+    if (!this.opts.sideModeUnassessed || this.def === this.frontDef) return [];
+    const run = new Set(this.def.faults.map((r) => r.id));
+    return this.frontDef.faults.map((r) => r.id).filter((id) => !run.has(id));
+  }
+
   private stepSideMode(f: PoseFrame): void {
     const t = bodyTurn(f) ?? imageTurn(f);
     if (t === null) return;
@@ -1872,6 +1886,7 @@ export class ExerciseTracker {
       const side = this.attributed ? votedSide(m.sideVotes, m.peakP) : this.def.laterality === "bilateral" ? null : m.side;
       const unassessed = [...m.checkSeenMs].filter(([id, [seen, unseen]]) => unseen > seen ||
         (this.opts.formNeedsSight && !m.faultsInRep.has(id) && !m.checkRun.get(id)?.enough)).map(([id]) => id);
+      for (const id of this.notRunHere()) if (!unassessed.includes(id)) unassessed.push(id);
       const rep: RepRecord = {
         index: this.reps.length + 1,
         side,
@@ -2024,7 +2039,8 @@ export class ExerciseTracker {
     const dir = OUT_DIRECTION[this.def.id];
     const turns = S.map((s) => s.turn).filter((v): v is number => typeof v === "number").map(Math.abs);
     const checks: RepAnalysis["form"]["checks"] = {};
-    for (const rule of this.def.faults) checks[rule.id] = rep.faults.includes(rule.id) ? "fault" : (rep.unassessed ?? []).includes(rule.id) ? "not-assessed" : "ok";
+    const listed = this.opts.sideModeUnassessed && this.def !== this.frontDef ? this.frontDef.faults : this.def.faults;
+    for (const rule of listed) checks[rule.id] = rep.faults.includes(rule.id) ? "fault" : (rep.unassessed ?? []).includes(rule.id) ? "not-assessed" : "ok";
     const a: RepAnalysis = {
       movement: { depth: x.reachedFull && x.heldEnough ? "full" : "partial", reachedFull: x.reachedFull, heldEnough: x.heldEnough },
       depth: Math.round(rep.progress * 1000) / 1000,

@@ -4,8 +4,8 @@ import type { CameraSwitches } from "./camera-switches.ts";
 /** Identical measurement options for practice and prescribed sessions.
  * Placement, clinical prescription, range and session bookkeeping remain the caller's responsibility. */
 export function trackerCameraOptions(
-  switches: Pick<CameraSwitches, "repPeakRefinement" | "measurementSideContinuity" | "jointJumpAdaptive"> & Partial<Pick<CameraSwitches, "calfStandingReference" | "reacquiredReference">>,
-): Pick<TrackerOptions, "resetCycleOnReacquisition" | "peakRefinement" | "sideContinuity" | "suspectGraceMs" | "repLocalReference" | "reacquiredReference"> {
+  switches: Pick<CameraSwitches, "repPeakRefinement" | "measurementSideContinuity" | "jointJumpAdaptive"> & Partial<Pick<CameraSwitches, "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed">>,
+): Pick<TrackerOptions, "resetCycleOnReacquisition" | "peakRefinement" | "sideContinuity" | "suspectGraceMs" | "repLocalReference" | "reacquiredReference" | "sideModeUnassessed"> {
   return {
     resetCycleOnReacquisition: true,
     ...(switches.repPeakRefinement ? { peakRefinement: true } : {}),
@@ -13,5 +13,6 @@ export function trackerCameraOptions(
     ...(switches.jointJumpAdaptive ? { suspectGraceMs: HOLD_MS } : {}),
     ...(switches.calfStandingReference ? { repLocalReference: "steadiest" as const } : {}),
     ...(switches.reacquiredReference ? { reacquiredReference: true } : {}),
+    ...(switches.sideModeUnassessed ? { sideModeUnassessed: true } : {}),
   };
 }
