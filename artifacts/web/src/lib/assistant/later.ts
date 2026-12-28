@@ -50,5 +50,12 @@ export function laterOpening(card: LaterQuestion): string {
  * Kynex never gives a verdict (project head, 23 Dec 2026: the algorithm is on hold, so nothing in the app names a
  * condition, a percentage, a severity or a number of treatment weeks, and neither does the voice).
  */
+/**
+ * No general medical talk (project head, 28 Dec 2026, after the phone test of 27 Dec: Kynex answered "I can't lie
+ * on my stomach" with "prolonged sitting can cause muscle tension or spinal strain" and a disclaimer).
+ */
+export const NO_MEDICAL_TALK =
+  "- Never explain or inform about a symptom, a body part, a cause, what might help or what to avoid, and never add a medical disclaimer of your own. If the patient tells you how they feel, listen, say one kind short line, and do what the screen in front of them needs. If they ask a medical question, say their physio will go through it with them.";
+
 export const NO_VERDICT =
   "- Never name a condition, never give a percentage or a score of how serious something is, never grade it (mild, moderate, severe and the like), and never say how many weeks treatment or recovery will take, even if the patient asks. Never work any of these out from what the patient tells you. Say their physio will go through it with them. Reading a question or a choice on the screen as it is written is fine.";

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from "wouter";
 import { AssistantLine, LineClosed } from "../../lib/assistant/line.ts";
 import { laterNow, laterOpening } from "../../lib/assistant/later.ts";
-import { CHOICE_PRESSED, kindOf, POP_UP_PRESSED, safetyPopUp, SAFETY_TICKS_BY_HAND, safetyPressed as safetyPressedNote, safetyTapRefusal, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
+import { CHOICE_PRESSED, kindOf, NET_ALREADY, netApplies, netTold, POP_UP_PRESSED, safetyPopUp, SAFETY_TICKS_BY_HAND, safetyPressed as safetyPressedNote, safetyTapRefusal, sameWords, signupNow, signupOpening, signupSaid } from "../../lib/assistant/signup.ts";
 import { answerOf, leadOf, mayPress } from "../../lib/assistant/yes-no.ts";
 import { openVisits } from "../../lib/centres/voice-visits.ts";
 import { signupVoice } from "../../lib/signup/voice.ts";
@@ -214,6 +214,26 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   const answer = useRef({ from: 0, typed: "" });
   /** The Home question card Kynex has already asked aloud in this conversation (asked once, never again). */
   const askedLater = useRef("");
+  /**
+   * The safety net on the sign-up questions (lib/assistant/signup.ts): what the voice did in the turn now running,
+   * so that words it did not hand over can be handed over by the app itself, once.
+   * `tools`: what it called. `near`: how much of the heard text arrived while Kynex was speaking or just after
+   * (its own voice coming back from the speaker). `before`: what Kynex said in the turn before.
+   * `handed`: the words the app last handed over itself, so the voice cannot save them a second time.
+   */
+  const net = useRef({ tools: [] as string[], near: 0, total: 0, before: "", handed: "", handedAt: 0 });
+  /** Kynex's own sound: playing now, and when it last stopped. */
+  const kynexSound = useRef({ on: false, endedAt: 0 });
+  /**
+   * A reply Kynex began on a sign-up question before handing the patient's words over. It is held back, unheard,
+   * until the turn ends: if the app then hands the words over itself, the reply is dropped (it stood in place of
+   * saving the answer: the general medical talk of the 27 Dec phone test); otherwise it is played.
+   */
+  const held = useRef<string[]>([]);
+  /** The words of that held reply: not shown on the screen either, unless it is played after all. */
+  const heldWords = useRef("");
+  /** Where the safety net stands in the turn now running (see `start`). */
+  const gate = useRef<"none" | "wait" | "drop" | "play">("none");
   const openedAt = useRef(0);
   /** The "Hey Kynex" listener and its quiet microphone (only while the assistant is off). */
   const wake = useRef<{ listener: WakeListener; mic: WakeMic } | null>(null);
@@ -235,6 +255,10 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
     pending.current = null;
     safetyPressed.current = "no";
     answer.current = { from: 0, typed: "" };
+    net.current = { tools: [], near: 0, total: 0, before: "", handed: "", handedAt: 0 };
+    held.current = [];
+    heldWords.current = "";
+    gate.current = "none";
     askedLater.current = "";
     if (openedAt.current) {
       try {
@@ -297,6 +321,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         case "signup_said":
           // Sign-up conversation (23 Dec 2026): the words are understood in one place, the Kynex server. If that
           // fails or is slow, Kynex is told to say so plainly; the patient carries on by touch, nothing lost.
+          // Words the app has just handed over itself are not saved a second time.
+          if (Date.now() - net.current.handedAt < 30_000 && sameWords(String(args.text ?? ""), net.current.handed)) return { ...NET_ALREADY };
           return { ...(await signupSaid(signupVoice.current, args.text, lastSaid.current)) };
         case "read_page": {
           setReading(true);
@@ -325,9 +351,10 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             // the words the voice service quotes. Anything else presses nothing and the line is read again.
             const want = answerOf(String(args.label ?? "")) ?? leadOf(String(args.label ?? ""));
             if (want) {
-              // The written record can be a moment behind the voice.
-              for (let i = 0; i < 7 && !patientWords().length; i++) await wait(100);
-              const why = mayPress(want, [...patientWords(), String(args.said ?? "")], String(args.label ?? ""));
+              // The written record can be a moment behind the voice. It alone decides: what the voice service
+              // says it heard can stop a press, never allow one (28 Dec 2026).
+              for (let i = 0; i < 15 && !patientWords().length; i++) await wait(100);
+              const why = mayPress(want, patientWords(), String(args.said ?? ""), String(args.label ?? ""));
               if (why) return { done: false, error: why };
             }
           }
@@ -458,16 +485,90 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           savePermission("microphone", "on");
           saveMicYes(me.id, true);
         }
-        a.onSpeaking = (speaking) => setState((s) => (s === "off" ? s : speaking ? "speaking" : "listening"));
+        a.onSpeaking = (speaking) => {
+          kynexSound.current = { on: speaking, endedAt: speaking ? kynexSound.current.endedAt : Date.now() };
+          setState((s) => (s === "off" ? s : speaking ? "speaking" : "listening"));
+        };
         // Anything at all from the service shows the line is alive.
         const alive = () => clearTimeout(timers.current.silent);
+        // THE SAFETY NET on a sign-up question (lib/assistant/signup.ts). The voice is meant to hand the patient's
+        // words over BEFORE it says anything. If it starts to speak first, it is answering by itself: its reply is
+        // held back, unheard and off the screen, while the app hands the words over itself.
+        //   "none": nothing unusual yet.   "wait": the app is handing the words over; the reply is held.
+        //   "drop": handed over; the rest of that reply is never played.   "play": not an answer; the reply plays.
+        const answering = () => !turn.current.fresh && !!turn.current.heard.trim() && netApplies(signupNow(), { heard: turn.current.heard, kynexSaid: "", duringKynex: 0, tools: net.current.tools });
+        const shown = (text: string) => {
+          turn.current.said += text;
+          lastSaid.current = turn.current.said;
+          setSaid(turn.current.said.trim());
+        };
+        /** The held reply is let through after all: heard and shown. */
+        const release = () => {
+          const pieces = held.current.splice(0);
+          for (const b of pieces) a.play(b);
+          if (heldWords.current) shown(heldWords.current);
+          heldWords.current = "";
+          if (pieces.length && turn.current.fresh) a.endTurn();
+        };
+        /** The app hands the heard words over itself, once, and Kynex is given what comes next. */
+        const handOver = (heard: string, kynexSaid: string, share: number, tools: string[]) => {
+          const mine = line.current;
+          // Not an answer to hand over, or words the app has already handed over: the reply simply plays.
+          const again = Date.now() - net.current.handedAt < 30_000 && sameWords(heard, net.current.handed);
+          if (again || !netApplies(signupNow(), { heard, kynexSaid, duringKynex: share, tools })) {
+            gate.current = "play";
+            return release();
+          }
+          const words = heard.trim();
+          net.current.handed = words;
+          net.current.handedAt = Date.now();
+          gate.current = "wait";
+          void signupSaid(signupVoice.current, words, kynexSaid).then((r) => {
+            if (!mine || line.current !== mine) return;
+            // The voice handed them over itself in the meantime.
+            if (gate.current !== "wait") return;
+            if (!r.ok) {
+              // Not an answer the page could take in: what Kynex said is played after all.
+              gate.current = turn.current.fresh ? "none" : "play";
+              return release();
+            }
+            // Taken in: what Kynex said in place of the answer is never played, and it is given what comes next.
+            held.current = [];
+            heldWords.current = "";
+            // The rest of that reply is dropped until the voice service has stopped it (it says so, or the turn
+            // ends); never for longer than a moment, so the next question is always heard.
+            gate.current = turn.current.fresh ? "none" : "drop";
+            if (gate.current === "drop") setTimeout(() => gate.current === "drop" && (gate.current = "none"), 1200);
+            turn.current = { heard: "", said: "", fresh: true };
+            a.hush();
+            mine.say(netTold(r));
+          });
+        };
+        /** The first sound or word of a reply that came before any hand-over: start the net, a moment later. */
+        const caught = () => {
+          if (gate.current !== "none") return;
+          gate.current = "wait";
+          setTimeout(() => {
+            if (gate.current !== "wait") return;
+            handOver(turn.current.heard, `${net.current.before} ${turn.current.said}`, net.current.total ? net.current.near / net.current.total : 0, net.current.tools);
+          }, 300);
+        };
         const opening = AssistantLine.open(lang, name, {
           onAudio: (b) => {
             alive();
             // Kynex never talks over a recorded exercise line.
-            if (!isSpeaking() && !videoTalking()) a.play(b);
+            if (isSpeaking() || videoTalking()) return;
+            if (gate.current === "drop") return;
+            if (gate.current === "wait" || (gate.current === "none" && answering())) {
+              held.current.push(b);
+              return caught();
+            }
+            a.play(b);
           },
-          onInterrupted: () => a.hush(),
+          onInterrupted: () => {
+            a.hush();
+            if (gate.current === "drop") gate.current = "none";
+          },
           onHeard: (text) => {
             alive();
             if (turn.current.fresh) {
@@ -475,6 +576,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
               answer.current.from = 0;
             }
             turn.current.heard += text;
+            net.current.total += text.length;
+            if (kynexSound.current.on || Date.now() - kynexSound.current.endedAt < 1200) net.current.near += text.length;
             if (isEcho(turn.current.heard, lastSaid.current)) return;
             // The patient has answered the line Kynex read out: their clear yes or no may now be pressed.
             if (safetyPressed.current === "asked") safetyPressed.current = "no";
@@ -489,9 +592,12 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             alive();
             clearTimeout(timers.current.wait);
             if (safetyPressed.current === "pressed") safetyPressed.current = "asked";
-            turn.current.said += text;
-            lastSaid.current = turn.current.said;
-            setSaid(turn.current.said.trim());
+            if (gate.current === "drop") return;
+            if (gate.current === "wait" || (gate.current === "none" && answering())) {
+              heldWords.current += text;
+              return caught();
+            }
+            shown(text);
           },
           onTurnDone: () => {
             a.endTurn();
@@ -499,11 +605,24 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
             if (h.trim() || k.trim()) setLog((l) => [...l, ...(h.trim() ? [{ who: "you" as const, text: h.trim() }] : []), ...(k.trim() ? [{ who: "kynex" as const, text: k.trim() }] : [])].slice(-30));
             turn.current = { heard: "", said: "", fresh: true };
             answer.current = { from: 0, typed: "" };
+            // The safety net, when the voice ended its turn having said nothing and handed nothing over.
+            const done = net.current;
+            net.current = { tools: [], near: 0, total: 0, before: k, handed: done.handed, handedAt: done.handedAt };
+            if (gate.current === "none") handOver(h, `${done.before} ${k}`, done.total ? done.near / done.total : 0, done.tools);
+            // A reply being held while the words are handed over stays held; anything else starts afresh.
+            if (gate.current !== "wait") gate.current = "none";
             setReading(false);
             setState((s) => (s === "waiting" ? "listening" : s));
           },
           onTool: async (n, args) => {
             alive();
+            net.current.tools.push(n);
+            // The voice is handing the words over itself (or pressing a button the patient named): anything it
+            // said first is let through.
+            if ((n === "signup_said" || n === "tap") && gate.current !== "drop") {
+              gate.current = "play";
+              release();
+            }
             const result = await toolRef.current(n, args);
             // On the local development build only: what Kynex asked the app to do, kept for tests.
             if (import.meta.env.DEV) devCalls.push({ tool: n, args, result });
@@ -834,7 +953,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
   // On the local development build only: type a request in place of speaking, to test without a microphone.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { __kynexAI?: unknown }).__kynexAI = { calls: devCalls, tool: (n: string, a: Record<string, unknown>) => toolRef.current(n, a), say: (t: string) => (t.startsWith("[screen]") || ((safetyPressed.current = "no"), (answer.current.typed = t)), line.current?.say(t)) };
+    (window as unknown as { __kynexAI?: unknown }).__kynexAI = { calls: devCalls, tool: (n: string, a: Record<string, unknown>) => toolRef.current(n, a), say: (t: string) => (t.startsWith("[screen]") || ((safetyPressed.current = "no"), (answer.current.typed = t), (turn.current = { heard: t, said: "", fresh: false })), line.current?.say(t)) };
   }, []);
 
   return (

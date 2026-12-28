@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { answerOf, mayPress, NO_WORDS_TO_CHECK, NOT_A_PLAIN_ANSWER, yesOrNo, type YesNo } from "./yes-no.ts";
+import { agrees, answerOf, mayPress, NO_WORDS_TO_CHECK, NOT_A_PLAIN_ANSWER, yesOrNo, type YesNo } from "./yes-no.ts";
 
 /**
  * Project head's rule, 23 Dec 2026: on the sign-up safety check a "no" is never saved as a "yes" (and a yes never
@@ -216,32 +216,57 @@ describe("sign-up safety check: a spoken answer is read as a plain yes, a plain 
     for (const [label, want] of [["Yes", "yes"], ["No", "no"], ["हाँ", "yes"], ["हां", "yes"], ["नहीं", "no"], [" yes ", "yes"]] as const) assert.equal(answerOf(label), want);
     for (const label of ["None of these", "Next", "Yes, that's right", "No surgery", "Weakness in your arms or legs", "इनमें से कोई नहीं", ""]) assert.equal(answerOf(label), null, label);
 
-    // The app's own record of the speech, and the words the voice service quotes.
-    assert.equal(mayPress("yes", ["Yes.", "Yes"]), null);
-    assert.equal(mayPress("no", ["No.", "No"]), null);
+    // THE APP'S OWN RECORD of the speech decides (28 Dec 2026). The words the voice service quotes come second in
+    // these calls: they can stop a press, never allow one.
+    assert.equal(mayPress("yes", ["Yes."], "Yes"), null);
+    assert.equal(mayPress("no", ["No."], "No"), null);
     assert.equal(mayPress("yes", ["Haan ji"]), null);
     assert.equal(mayPress("no", ["नहीं"]), null);
+    // With nothing in the app's own record, nothing is pressed, whatever the voice service says it heard.
+    assert.equal(mayPress("yes", [], "Yes"), NO_WORDS_TO_CHECK);
+    assert.equal(mayPress("no", [], "No"), NO_WORDS_TO_CHECK);
+    assert.equal(mayPress("no", ["", "  "], "Nahi, aisa kuch nahi"), NO_WORDS_TO_CHECK);
+    assert.equal(mayPress("yes", []), NO_WORDS_TO_CHECK);
+    // The app heard something, but not a plain answer: the voice service's "No" does not make it one.
+    assert.equal(mayPress("no", ["left leg"], "No"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("yes", ["in my left leg"], "Yes"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("no", ["a recent bad fall acts"], "No"), NOT_A_PLAIN_ANSWER);
     // A "no" is never saved as a "yes", whichever account holds it.
-    assert.equal(mayPress("yes", ["No.", "Yes"]), NOT_A_PLAIN_ANSWER);
-    assert.equal(mayPress("yes", ["Yes", "No, not at all"]), NOT_A_PLAIN_ANSWER);
-    assert.equal(mayPress("yes", ["No weakness", "Yes"]), NOT_A_PLAIN_ANSWER);
-    assert.equal(mayPress("yes", ["nahi hai", "haan"]), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("yes", ["No."], "Yes"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("yes", ["Yes"], "No, not at all"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("yes", ["No weakness"], "Yes"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("yes", ["nahi hai"], "haan"), NOT_A_PLAIN_ANSWER);
     assert.equal(mayPress("yes", ["Yes, I can't control it"]), NOT_A_PLAIN_ANSWER);
     // And a "yes" is never saved as a "no".
-    assert.equal(mayPress("no", ["Yes.", "No"]), NOT_A_PLAIN_ANSWER);
-    assert.equal(mayPress("no", ["No", "Yes, sometimes"]), NOT_A_PLAIN_ANSWER);
-    assert.equal(mayPress("no", ["haan hota hai", "nahi"]), NOT_A_PLAIN_ANSWER);
-    // Unsure in any account: nothing is pressed.
-    assert.equal(mayPress("yes", ["I think so", "Yes"]), NOT_A_PLAIN_ANSWER);
-    assert.equal(mayPress("no", ["I don't think so", "No"]), NOT_A_PLAIN_ANSWER);
-    assert.equal(mayPress("no", ["pata nahi", "nahi"]), NOT_A_PLAIN_ANSWER);
-    // The last words of an earlier answer arriving late do not block a plain answer, and do not make one.
-    assert.equal(mayPress("no", ["left leg", "No"]), null);
-    assert.equal(mayPress("yes", ["in my left leg"]), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("no", ["Yes."], "No"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("no", ["No"], "Yes, sometimes"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("no", ["haan hota hai"], "nahi"), NOT_A_PLAIN_ANSWER);
+    // Unsure in either account: nothing is pressed.
+    assert.equal(mayPress("yes", ["I think so"], "Yes"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("no", ["No"], "I don't think so"), NOT_A_PLAIN_ANSWER);
+    assert.equal(mayPress("no", ["pata nahi"], "nahi"), NOT_A_PLAIN_ANSWER);
     // A described symptom is not a plain yes: the line is read again.
     assert.equal(mayPress("yes", ["My legs feel weak"]), NOT_A_PLAIN_ANSWER);
-    // Nothing to check against: nothing is pressed.
-    assert.equal(mayPress("yes", []), NO_WORDS_TO_CHECK);
-    assert.equal(mayPress("no", ["", "  "]), NO_WORDS_TO_CHECK);
+    // A yes with a detail is still a yes, and so is the answer to "You told me you have leg numbness. Is that right?"
+    for (const s of ["Yes, sometimes", "Haan, thoda", "Yes, that's right", "That's right", "Right", "Correct", "Haan, sahi hai", "सही है"]) assert.equal(mayPress("yes", [s]), null, s);
+    for (const s of ["No, that's not right", "No, that is not correct", "That's not right", "Nahi, sahi nahi hai", "नहीं, सही नहीं है"]) assert.equal(mayPress("no", [s]), null, s);
+    assert.equal(mayPress("yes", ["No, that's not right"]), NOT_A_PLAIN_ANSWER);
+    // Told there is nothing to check, Kynex stays silent: it does not read the line again.
+    assert.match(NO_WORDS_TO_CHECK, /Say nothing at all now and do not read the line again\./);
+  });
+
+  test("ordinary talk: the everyday ways of agreeing are a yes, and a negative word anywhere is never one (28 Dec 2026)", () => {
+    // Phone test of 27 Dec: "10:30 is free. Would you like that?" "Yeah, that works." was not taken as a yes.
+    // This looser reader is for where they live, an offered time and carrying on. The safety lines, "Shall I book
+    // it?" and a cancel stay on the strict reader above.
+    for (const s of ["Yes", "Yeah, that works", "That works", "That works, yeah", "Okay", "OK", "Fine", "Sure", "Alright", "All right", "Sounds good", "Perfect", "Go ahead", "Please do", "Correct", "Right", "Haan", "Ji haan", "Theek hai", "Thik hai", "Chalega", "Bilkul", "Haan, kar do", "ठीक है", "चलेगा", "हाँ"]) assert.equal(agrees(s), "yes", s);
+    for (const s of ["No", "No thanks", "No, thank you", "Not now", "No need", "Nope", "Nahi", "Nahi chahiye", "Abhi nahi", "नहीं", "नहीं चाहिए"]) assert.equal(agrees(s), "no", s);
+    // A "no" or "not" anywhere is never a yes.
+    for (const s of ["No, that's fine", "Not okay", "That does not work", "No, I'd like to visit that one itself", "Okay, but not that day", "Theek nahi hai", "Fine, no problem"]) assert.notEqual(agrees(s), "yes", s);
+    for (const s of ["No, that's fine", "No, I'd like to visit that one itself", "Okay, but not that day"]) assert.equal(agrees(s), "unclear", s);
+    // Unsure, asking back, or something else altogether.
+    for (const s of ["", "Maybe", "I think so", "What time is that?", "Which one?", "Shayad", "Pata nahi", "Tomorrow at ten", "Marine Lines", "My back hurts"]) assert.equal(agrees(s), "unclear", s);
+    // The strict reader is unchanged: these are not a plain yes to a safety line or to "Shall I book it?".
+    for (const s of ["Okay", "Fine", "Sure", "That works", "Sounds good"]) assert.equal(yesOrNo(s), "unclear", s);
   });
 });

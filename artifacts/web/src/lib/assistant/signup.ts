@@ -35,6 +35,7 @@ export const SIGNUP_TALK = [
   "- Each time the patient answers, call signup_said with everything they said, word for word, in the language they used. Do not summarise, translate, tidy or add to it, and do not answer for them.",
   "- Then follow the result. If not_sure is set, ask that yes or no question first, and pass the patient's answer on with signup_said. Otherwise say ONE short, warm line that shows you understood (never a list, never a diagnosis, never what a symptom might mean, and never your own grading or description of the pain: no words such as severe, bad, terrible or mild), then ask next_question once, as it is written, and wait.",
   "- Never ask about anything listed in understood or answered.",
+  "- On a question screen, whatever the patient says about how they are, what hurts, what helps or what they can and cannot do IS their answer: hand it over with signup_said. Never reply to it yourself with an explanation, information, advice or a medical disclaimer.",
   "- If next_question is empty, say only a few words. The screen moves on by itself, and a [screen] message gives you the next question.",
   "- If the result says ok is false, nothing was saved. Do what its note says: tell the patient plainly in one short sentence, and that they can say it once more or carry on by touch on the screen. Nothing they answered before is lost. Never guess, and never say it is noted.",
   "- Use tap here only when the patient asks you to press a button they name, such as Back.",
@@ -45,12 +46,79 @@ export const SIGNUP_TALK = [
   "- THE CHECK AT THE END (kind review): the screen shows what was understood. Ask once whether it is right. If the patient corrects something, pass their words on with signup_said. Only on a clear yes, press the button Yes, that's right.",
   "- THE SAFETY CHECK (signup shows safety true, or a [screen] message says so): read each line exactly as written, one at a time, and wait. Press Yes or No with tap only when the patient gives a clear yes or no to that line, and pass their exact words in said. A yes with a detail is still a clear yes (yes, sometimes; yes, in my left leg; haan, thoda), and a plain no is a clear no (no; no, never; nahi, aisa kuch nahi): press it. One press answers one line only: after it, the next line is new and unanswered, and you wait for the patient's own yes or no to it. Never press None of these yourself. Never work the answer out from anything said earlier, and do not call signup_said. If the answer is not a clear yes or no, or the patient asks what the line means, do not explain or reword it: read that line once more exactly as written, and say they can also answer on the screen.",
   "- If a [screen] message says a check has come up over the safety screen, read it exactly as written and wait. Press its button that begins with Yes or the one that begins with No only on the patient's clear yes or clear no, with their exact words in said.",
+  "- A safety line can be worded as a check of something the patient said earlier (it begins You told me). Read it exactly as written. It still needs their own clear yes or no now: what they said earlier never answers it.",
+  "- If a press is refused because the patient has not answered yet, say nothing at all and wait. Do not read the line again.",
   "- A safety screen with tick boxes and no Yes and No buttons (the patient is answering on the screen): press nothing on it and do not read it out. If the patient speaks, tell them to tick the lines themselves, or to say talk and you will ask each one.",
 ];
 
 /** What Kynex is told after it presses the way the patient chose on the first screen. */
 export const CHOICE_PRESSED =
   "Pressed. Say only a few words, such as all right. The screen moves on by itself and a [screen] message gives you what comes next: wait for it, and do not ask a question of your own.";
+
+/**
+ * The safety net (project head, 28 Dec 2026, after the phone test of 27 Dec: the patient said what makes the pain
+ * worse, Kynex answered with general medical information, and the answer was never saved). On a sign-up question
+ * the patient's words are their answer. If the voice ends its turn without handing them over, the app hands over
+ * its own written record of them, once.
+ *
+ * Never on a safety line (those are answered only by a clear yes or no on the line), never on the first screen,
+ * and never Kynex's own voice coming back from the speaker: an echo of "sitting, bending, standing..." must not
+ * be saved as the patient's answer.
+ */
+const wordsOf = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+/** The share of these words that Kynex itself has just spoken, 0 to 1. */
+export function sharedWithKynex(heard: string, kynexSaid: string): number {
+  const h = wordsOf(heard);
+  const k = new Set(wordsOf(kynexSaid));
+  return h.length ? h.filter((w) => k.has(w)).length / h.length : 0;
+}
+export interface NetFacts {
+  /** The app's own record of what was heard in the turn that has just ended. */
+  heard: string;
+  /** What Kynex said in that turn and the one before. */
+  kynexSaid: string;
+  /** The share of the heard words that arrived while Kynex was speaking, or just after: 0 to 1. */
+  duringKynex: number;
+  /** The tools the voice called in that turn. */
+  tools: string[];
+}
+/** Should the app hand the heard words over itself? */
+export function netApplies(now: SignupNow | null, f: NetFacts): boolean {
+  if (!now || now.safety || kindOf(now) === "choice") return false;
+  // The voice did hand them over, or pressed something for the patient: nothing to catch.
+  if (f.tools.includes("signup_said") || f.tools.includes("tap")) return false;
+  const heard = f.heard.trim();
+  if (!heard) return false;
+  // Kynex's own voice coming back: a large piece of what it said, or mostly its words, heard while it spoke.
+  if (ownEcho(heard, f.kynexSaid)) return false;
+  if (sharedWithKynex(heard, f.kynexSaid) >= 0.7 && f.duringKynex >= 0.5) return false;
+  return true;
+}
+/** The same words must never be saved twice: the voice may still try to hand them over a moment later. */
+export function sameWords(a: string, b: string): boolean {
+  const x = wordsOf(a).join(" ");
+  const y = wordsOf(b).join(" ");
+  if (!x || !y) return false;
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  const small = x.length < y.length ? x : y;
+  const big = new Set((x.length < y.length ? y : x).split(" "));
+  const w = small.split(" ");
+  return w.filter((t) => big.has(t)).length / w.length >= 0.8;
+}
+export const NET_ALREADY: SignupHeard = {
+  ok: true,
+  understood: [],
+  not_sure: null,
+  next_question: null,
+  note: "These words were already taken in by the app itself. Do not pass them on again and do not ask about them. Follow the last [screen] message.",
+};
+/** What Kynex is told once the app has handed the words over itself. */
+export function netTold(r: SignupHeard): string {
+  const rule = "The patient's last words were their answer, and you did not hand them over, so the app has taken them in itself. On a sign-up question always call signup_said; never answer the patient with information of your own.";
+  if (r.not_sure) return `[screen] ${rule} Now ask this yes or no question, once, and wait: "${r.not_sure}"`;
+  if (r.next_question) return `[screen] ${rule} Now ask this, once, as it is written, and wait: "${r.next_question}"`;
+  return `[screen] ${rule} Say only a few words now, such as all right.${r.note ? ` ${r.note}` : ""}`;
+}
 
 /** Longest answer passed on in one go, in letters. */
 export const SIGNUP_MAX = 1200;
@@ -137,7 +205,7 @@ export function safetyPressed(next: string | null, yesNoLeft: boolean): string {
   return "Pressed, for the one line that was asked. No line is waiting for a yes or no now. Call look and tell the patient, in a few words, what the screen asks them to press themselves (for example Continue). Do not press it for them.";
 }
 export const SAFETY_WAIT =
-  "Nothing was pressed. You have already pressed the one answer the patient gave. The line now on the screen has not been answered: read it exactly as written and wait for the patient's own yes or no.";
+  "Nothing was pressed. You have already pressed the one answer the patient gave, and they have not answered the line now on the screen. Say nothing at all now and do not read the line again. Wait for the patient's own yes or no.";
 export const SAFETY_BY_HAND =
   "Nothing was pressed. On the safety check each line is answered one at a time by voice with a yes or a no, and this button is pressed only by the patient's own hand. Tell the patient they can press that button themselves, or answer the line being asked with yes or no.";
 
