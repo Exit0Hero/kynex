@@ -209,7 +209,7 @@ test("a counted rep that fell short of the whole range says so kindly; a tip, wh
   const c = new VoiceCoach();
   c.hear([{ type: "rep", rep: { faults: [] as string[], shortOfRange: true } as RepRecord }], 0, () => 1);
   assert.equal(c.takeCount(), 1);
-  assert.equal(c.take(100, false)?.text.en, "That one didn't go all the way, but I've counted it.", "the tip is added once its clip is recorded");
+  assert.equal(c.take(100, false)?.text.en, "That one didn't go all the way, but I've counted it. If it feels comfortable, go as far as your first one.", "always with what to do about it (the tip is recorded since 28 Dec 2026)");
   const c2 = new VoiceCoach();
   const elbow: FaultRule = { id: "elbow-bent", message: { en: "", hi: "" }, cue: { en: "Try keeping your elbow straight", hi: "" }, severity: "minor", phase: "active", test: () => true };
   c2.hear([{ type: "rep", rep: { faults: ["elbow-bent"], shortOfRange: true } as RepRecord }], 0, () => 1, [elbow]);
