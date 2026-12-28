@@ -59,3 +59,7 @@ This cannot be settled without the order of movements. Until it is, this session
   - The fix stays off for patients until the owner decides. Turning it on is a change to the patient engine.
 - **For the raise-vs-step rule:** it failed D1 (`bench/results/2026-12-27-calf-discrimination/RESULT-attempt1.md`).
 - **Not labelled:** whether the 54.9 s movement (knee bent, refused with the fix) was meant to count.
+
+## Follow-up phone check (28 Dec, 07:45)
+- **Session:** small, halfway and full raises, with a screen recording.
+- **Result:** fails the pre-set rules (P2, P4). See `bench/results/2026-12-27-calf-reference/RESULT-phone-check.md`.
