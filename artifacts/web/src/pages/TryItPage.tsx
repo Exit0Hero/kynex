@@ -1,7 +1,6 @@
 import {
   bodyPartNames,
   explainExercise,
-  ExerciseTracker,
   getExercise,
   VoiceCoach,
   type ExerciseDefinition,
@@ -10,6 +9,8 @@ import {
   type Side,
   type TrackerSnapshot,
 } from "@kynex/motion";
+import { RANGE_AGAIN, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_OTHER_SIDE, VoiceCoach as RoutedCoach } from "@kynex/motion-experimental";
+import { type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
@@ -19,10 +20,10 @@ import { canSpeak, isSpeaking, speak, speakCount, stopSpeaking, type Lang } from
 
 type Phase = "setup" | "live" | "done";
 
-/** Reps (or completed holds) so far. Alternating exercises count a rep when both sides have done one. */
+/** Counted reps (or completed holds), the same as the session: alternating exercises count a rep when both sides have done one. */
 function countOf(def: ExerciseDefinition, s: TrackerSnapshot): number {
   if (def.kind !== "reps") return s.holdsCompleted;
-  return def.laterality === "alternating" ? Math.min(s.reps.left, s.reps.right) : s.reps.total;
+  return def.laterality === "alternating" ? Math.min(s.reps.fullLeft, s.reps.fullRight) : s.reps.full;
 }
 const targetOf = (def: ExerciseDefinition) => (def.kind === "reps" ? (def.dose.reps ?? 10) : 1);
 const unit = (def: ExerciseDefinition) => (def.metric.unit === "deg" ? "°" : ` ${def.metric.unit}`);
@@ -53,10 +54,17 @@ export function TryItPage({ slug, patient = false }: { slug: string; patient?: b
       </main>
     );
   }
-  return <TryIt def={def} patient={patient} />;
+  return <TryItWithEngine def={def} patient={patient} />;
 }
 
-function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) {
+/** The same counter as the session (phone test, 27 Dec 2026: try-outs ran a different one, with no get-into-place step). */
+function TryItWithEngine({ def, patient }: { def: ExerciseDefinition; patient: boolean }) {
+  const engine = useMotionEngine();
+  if (!engine) return <main className="grid min-h-dvh place-items-center screen-dark text-white/80">…</main>;
+  return <TryIt def={engine.getExercise(def.id) ?? def} patient={patient} engine={engine} />;
+}
+
+function TryIt({ def, patient, engine }: { def: ExerciseDefinition; patient: boolean; engine: MotionEngine }) {
   const [lang] = useLang();
   const home = patient ? `/learn/${def.id}` : `/library/${def.id}`;
   const [phase, setPhase] = useState<Phase>("setup");
@@ -68,8 +76,10 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   const [noPersonSince, setNoPersonSince] = useState<number | null>(null);
   const [result, setResult] = useState<SessionResult | null>(null);
 
-  const tracker = useRef<ExerciseTracker | null>(null);
-  const coach = useRef(new VoiceCoach());
+  const routed = engine.choice === "experimental";
+  const makeCoach = (): VoiceCoach | RoutedCoach => (routed ? new RoutedCoach() : new VoiceCoach());
+  const tracker = useRef<InstanceType<MotionEngine["ExerciseTracker"]> | null>(null);
+  const coach = useRef<VoiceCoach | RoutedCoach>(makeCoach());
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const live = useRef({ lang, voiceOn, facing });
   const lastUi = useRef(0);
@@ -96,12 +106,17 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
       if (frame) {
         lastSeen.current = now;
         const events = tr.update(frame);
-        coach.current.hear(events, now, () => countOf(def, tr.snapshot()));
+        coach.current.hear(events, now, () => countOf(def, tr.snapshot()), def.faults);
         // The rep number is said at once, cutting short any line still playing.
         const n = coach.current.takeCount();
         if (n !== null && live.current.voiceOn) speakCount(n, live.current.lang);
         for (const e of events) {
-          const text = e.type === "fault" ? e.fault.message[live.current.lang] : e.type === "partial" ? e.cue[live.current.lang] : null;
+          const L = live.current.lang;
+          // The first rep learns the person's range (28 Dec 2026): the coach's own words on screen too.
+          const x = e as unknown as { type: string; remaining?: number };
+          const range =
+            x.type === "range-start" ? RANGE_FIRST : x.type === "range-set" ? ((x.remaining ?? 0) > 0 ? RANGE_OTHER_SIDE : RANGE_NOW_COUNT) : x.type === "range-retry" ? RANGE_AGAIN : null;
+          const text = range ? range[L] : e.type === "fault" ? e.fault.message[L] : e.type === "partial" ? e.cue[L] : null;
           // The same tip at most once every 10 s, so it never looks stuck on screen.
           if (text && now - (tipShownAt.current.get(text) ?? -Infinity) >= TIP_REPEAT_MS) {
             tipShownAt.current.set(text, now);
@@ -138,7 +153,7 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
     [def, target, say],
   );
 
-  const camera = useCamera(onFrame);
+  const camera = useCamera(onFrame, engine);
 
   // Keep the screen awake while the camera runs.
   useEffect(() => {
@@ -155,12 +170,15 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   }, [phase, stopCamera]);
 
   function begin() {
-    tracker.current = new ExerciseTracker(def, {
+    tracker.current = new engine.ExerciseTracker(def, {
+      // The same get-into-place step as the session (chin tuck was counted standing on 27 Dec).
+      placement: true,
+      framing: engine.framingFor(def),
       ...(side === "auto" ? {} : { side }),
       // Holds last as long as the usual dose says, the same as in a patient's session.
       ...(def.dose.holdSeconds ? { overrides: { hold: { targetSeconds: def.dose.holdSeconds } } } : {}),
     });
-    coach.current = new VoiceCoach();
+    coach.current = makeCoach();
     finished.current = false;
     lastSeen.current = performance.now();
     setSnap(null);
@@ -320,7 +338,9 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
   /* -------------------------------- Live -------------------------------- */
   const s = snap;
   const count = s ? countOf(def, s) : 0;
-  const value = s ? Object.values(s.values).find((v) => v !== null && v !== undefined) : undefined;
+  // The moving side's number (the first side's showed 0° while the other side moved), and none while nobody is seen.
+  const shown = (s as { shownValue?: number | null } | null)?.shownValue;
+  const value = noPersonSince !== null || !s ? undefined : shown !== undefined ? shown : Object.values(s.values).find((v) => v !== null && v !== undefined);
   const showTip = tip && performance.now() - tip.at < TIP_SHOW_MS ? tip.text : null;
   const status = statusLine(def, s, noPersonSince !== null, camera.status, lang);
 

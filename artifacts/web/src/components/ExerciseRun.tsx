@@ -1,7 +1,7 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { getVideoExercise, type FaultRule, HOLD_CUE, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { RANGE_AGAIN, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_OTHER_SIDE, STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
 import { drawHighlight, snapHighlight, useCamera } from "../lib/pose.ts";
@@ -170,7 +170,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     return () => clearTimeout(id);
   }, [wrong]);
   const tipShownAt = useRef(new Map<string, number>());
-  const tipsSaid = useRef(0);
+  // "Didn't go all the way" on screen at most twice a set, like the voice.
+  const nearShown = useRef(0);
   const levelHintRef = useRef<LevelHint | null>(null);
   const diagCounting = useRef(false);
   // Phone level: the bubble in the top bar. Counting waits until the phone is level once, and pauses if it is moved
@@ -410,7 +411,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ? orOld(sideNow && W(`${sideNow.en} Begin.`, `${sideNow.hi} शुरू कीजिए।`), W(`Now the ${SIDE_WORD[nextSide].en}. Begin.`, `अब ${SIDE_LABEL[nextSide].hi}। शुरू कीजिए।`), live.current.lang)
         : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"),
     );
-    tipsSaid.current = 0;
+    nearShown.current = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
 
@@ -523,11 +524,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               const next = { rule: e.fault, joints: shown, picture: same ? last.picture : snapHighlight(video, frame, shown, facing === "user"), at: now };
               wrongRef.current = next;
               setWrong(next);
-              // What is wrong and how to fix it is said at most twice a set (the user, 28 Dec 2026); the card still shows.
-              if (tipsSaid.current < 2) {
-                tipsSaid.current++;
-                sayInSet(e.fault.cue, now);
-              }
+              // What is wrong and how to fix it is said at most twice a set (the user, 28 Dec 2026): the coach's tip after the rep is
+              // the spoken one (TIP_PER_SET), so nothing is said here; the card shows what is wrong and what to do each time.
             }
             if (e.type === "placement" || e.type === "rep" || e.type === "partial") diagEvent(e.type, e.type === "placement" ? e.ok : e.rep.full);
             // Phase 3: per-rep analysis (experimental engine) and wrong-arm movements, for replay and review (diagnostics only).
@@ -545,8 +543,18 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             } else if (e.type === "rep" && e.rep.faults.length) {
               text = def.faults.find((f) => f.id === e.rep.faults[0])?.cue[L] ?? null;
             } else if (e.type === "rep" && (e.rep as { shortOfRange?: boolean }).shortOfRange) {
-              // Counted, but it did not go all the way (the head, 18 Dec): same words as the voice.
-              text = L === "en" ? "That one didn't go all the way, but I've counted it." : "यह पूरा तो नहीं गया, पर मैंने इसे गिन लिया है।";
+              // Counted, but it did not go all the way (the head, 18 Dec): same words as the voice, at most twice a set.
+              if (nearShown.current < 2) {
+                nearShown.current++;
+                text = L === "en" ? "That one didn't go all the way, but I've counted it." : "यह पूरा तो नहीं गया, पर मैंने इसे गिन लिया है।";
+              }
+            } else if (x.type === "range-start") {
+              // The first rep learns the person's range and is not counted (the user, 28 Dec 2026): the coach's own words.
+              text = RANGE_FIRST[L];
+            } else if (x.type === "range-set") {
+              text = ((x as { remaining?: number }).remaining ?? 0) > 0 ? RANGE_OTHER_SIDE[L] : RANGE_NOW_COUNT[L];
+            } else if (x.type === "range-retry") {
+              text = RANGE_AGAIN[L];
             } else if (x.type === "uncertain") {
               // The experimental engine could not judge an attempt (D-146): say so kindly, on screen only (no clip).
               text = L === "en" ? "I couldn't be sure about that one, no worries, keep going." : "इस बार मैं पक्का नहीं देख पाया, कोई बात नहीं, आगे बढ़िए।";
@@ -881,6 +889,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 )}
                 {!seen && <span className="mt-0.5 block text-[#ffb983]">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</span>}
                 {placed && s?.status === "calibrating" && <span className="mt-0.5 block">{lang === "en" ? "Hold still…" : "हिलिए मत…"}</span>}
+                {(s as { rangeLearning?: boolean } | null)?.rangeLearning && s?.status !== "calibrating" && <span className="nx-need mt-0.5 block">{RANGE_FIRST[lang].split(/(?<=[.।])\s/)[0]}</span>}
               </p>
               {/* Half a rep done: what to do next. Otherwise one short correction at a time, just below the count. */}
               {(prompt || showTip) && (
