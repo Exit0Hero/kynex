@@ -16,6 +16,7 @@ import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
 import { halvesOf, repTally } from "../lib/halves.ts";
+import { bothWays, sideLabel, sideNext, sideStart } from "../lib/guidance.ts";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
 import { CameraRecorder } from "../lib/videos.ts";
@@ -25,6 +26,8 @@ import { inSetGate, inSetPriority } from "../lib/voice-gate.ts";
 
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
+/** A new line is spoken once its Fola clip exists; until then the line said before takes its place. */
+const orOld = (line: { en: string; hi: string } | null, old: { en: string; hi: string }, lang: Lang) => (line && hasClips(line, lang) ? line : old);
 
 /** Shortest gap between two spoken in-set lines, in ms. */
 // Fewer spoken cues (approved 3 Dec): at least 6 s between in-set lines.
@@ -167,6 +170,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     return () => clearTimeout(id);
   }, [wrong]);
   const tipShownAt = useRef(new Map<string, number>());
+  const tipsSaid = useRef(0);
+  const levelHintRef = useRef<LevelHint | null>(null);
   const diagCounting = useRef(false);
   // Phone level: the bubble in the top bar. Counting waits until the phone is level once, and pauses if it is moved
   // a lot later. A device without a motion sensor (a computer) skips the check.
@@ -183,6 +188,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   });
   const phoneRef = useRef(phone.reading);
   phoneRef.current = phone.reading;
+  levelHintRef.current = phone.hint ?? null;
   const levelRef = useRef({ everOk: false });
   const noSensor = phone.state === "no-sensor";
   const levelOk = noSensor || (level.everOk && !level.moved);
@@ -397,7 +403,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     // Counting starts again from 1 in every set, so the coach must announce 1, 2, 3… again.
     coach.current.clear();
     tally.current = new SetTally();
-    say(lastSet ? W(`Now the ${SIDE_WORD[rounds[nr]!].en}. Begin.`, `अब ${SIDE_LABEL[rounds[nr]!].hi}। शुरू कीजिए।`) : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"));
+    const nextSide = rounds[nr];
+    const sideNow = lastSet && nextSide ? sideNext(def.id, nextSide) : null;
+    say(
+      lastSet && nextSide
+        ? orOld(sideNow && W(`${sideNow.en} Begin.`, `${sideNow.hi} शुरू कीजिए।`), W(`Now the ${SIDE_WORD[nextSide].en}. Begin.`, `अब ${SIDE_LABEL[nextSide].hi}। शुरू कीजिए।`), live.current.lang)
+        : W("Next set. Begin.", "अगला सेट। शुरू कीजिए।"),
+    );
+    tipsSaid.current = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [def, item.sets, newTracker, rounds, say]);
 
@@ -510,7 +523,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               const next = { rule: e.fault, joints: shown, picture: same ? last.picture : snapHighlight(video, frame, shown, facing === "user"), at: now };
               wrongRef.current = next;
               setWrong(next);
-              sayInSet(e.fault.cue, now);
+              // What is wrong and how to fix it is said at most twice a set (the user, 28 Dec 2026); the card still shows.
+              if (tipsSaid.current < 2) {
+                tipsSaid.current++;
+                sayInSet(e.fault.cue, now);
+              }
             }
             if (e.type === "placement" || e.type === "rep" || e.type === "partial") diagEvent(e.type, e.type === "placement" ? e.ok : e.rep.full);
             // Phase 3: per-rep analysis (experimental engine) and wrong-arm movements, for replay and review (diagnostics only).
@@ -555,7 +572,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           lostCount.current++;
           diagEvent("lost", true);
         }
-        const lostLine = W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।");
+        // A phone lying flat or tipped sees nobody: say how to stand the phone up first, never "step into view" (phone test, 27 Dec).
+        const lostLine = !levelOkRef.current
+          ? (levelHintRef.current && levelHintRef.current !== "stand-up" ? LEVEL_WORDS[levelHintRef.current] : W("Stand the phone up.", "फ़ोन को खड़ा कीजिए।"))
+          : W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।");
         if (coach.current instanceof RoutedCoach) coach.current.framing(lostLine, now, "tracking");
         else coach.current.offer("setup", lostLine, now);
         setSeen(false);
@@ -586,7 +606,14 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     });
     say(
       rounds[0]
-        ? W(`Start with the ${SIDE_WORD[rounds[0]].en}. Get into position.`, rounds[0] === "left" ? "लेफ़्ट साइड से शुरू कीजिए। पोज़िशन में आइए।" : "राइट साइड से शुरू कीजिए। पोज़िशन में आइए।")
+        ? orOld(
+            (() => {
+              const l = sideStart(def.id, rounds[0]);
+              return l && W(`${l.en} Get into position.`, `${l.hi} पोज़िशन में आइए।`);
+            })(),
+            W(`Start with the ${SIDE_WORD[rounds[0]].en}. Get into position.`, rounds[0] === "left" ? "लेफ़्ट साइड से शुरू कीजिए। पोज़िशन में आइए।" : "राइट साइड से शुरू कीजिए। पोज़िशन में आइए।"),
+            lang,
+          )
         : W("Get into position.", "अपनी पोज़िशन में आइए।"),
     );
     return () => {
@@ -700,14 +727,18 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     if (!ready || wasReady.current) return;
     wasReady.current = true;
     setJustReady(true);
-    const id = setTimeout(() => setJustReady(false), 2500);
+    // A left-and-right exercise: which way first, said once now (silent until its Fola clip exists; the words show on screen).
+    if (def.laterality === "alternating" && def.kind === "reps") say(bothWays(def.id));
+    const id = setTimeout(() => setJustReady(false), def.laterality === "alternating" ? 4500 : 2500);
     return () => clearTimeout(id);
   }, [ready]);
   // One short line under the bar while lining up.
   const liningUp = running && phase === "live" && !level.moved && !ready;
   const metres = framing === "upper" ? 2 : 3;
-  const hint =
-    framingHint ??
+  // The phone comes first: while it is not standing up, the line under the bar says so (not "stand 3 metres away").
+  const hint = !levelOk
+    ? lang === "en" ? "First, stand the phone up." : "पहले फ़ोन को खड़ा कीजिए।"
+    : framingHint ??
     (everPlaced
       ? lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए"
       : lang === "en"
@@ -721,7 +752,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         : null;
   const setLabel = [
     def.name[lang],
-    side ? SIDE_LABEL[side][lang] : null,
+    side ? sideLabel(def.id, side)[lang] : null,
     item.sets > 1 ? (lang === "en" ? `set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`) : null,
   ]
     .filter(Boolean)
@@ -802,7 +833,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ) : justReady && count === 0 ? (
           <p className="nx-shint" role="status">
             {lang === "en" ? "Perfect. Stay there." : "बहुत बढ़िया। वहीं रहिए।"}
-            {isAlt && <span className="mt-1 block text-[18px] font-semibold">{halfRule(def.id, lang)}</span>}
+            {isAlt && <span className="mt-1 block text-[18px] font-semibold">{bothWays(def.id)[lang]}</span>}
           </p>
         ) : (
           running &&
@@ -921,13 +952,6 @@ function halfPrompt(id: string, next: Side, lang: Lang): string {
   if (id === "neck-rotation") return lang === "en" ? `Now turn slowly to your ${word}` : `अब धीरे-धीरे ${word} की तरफ़ मुड़िए`;
   if (id === "neck-side-bend") return lang === "en" ? `Now tilt slowly to your ${word}` : `अब धीरे-धीरे ${word} की तरफ़ झुकिए`;
   return lang === "en" ? `Now the ${word} side` : `अब ${word} साइड कीजिए`;
-}
-
-/** Said once, up front, for a left-and-right exercise: what one rep is. */
-function halfRule(id: string, lang: Lang): string {
-  if (id === "neck-rotation") return lang === "en" ? "One rep = look left, then look right" : "एक रेप = पहले लेफ़्ट देखिए, फिर राइट";
-  if (id === "neck-side-bend") return lang === "en" ? "One rep = tilt left, then tilt right" : "एक रेप = पहले लेफ़्ट झुकिए, फिर राइट";
-  return lang === "en" ? "One rep = left side, then right side" : "एक रेप = पहले लेफ़्ट साइड, फिर राइट साइड";
 }
 
 /**

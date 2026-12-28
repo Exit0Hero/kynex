@@ -18,6 +18,8 @@ export const MUCH_BETTER = L("That's it. Much better.", "बस, ऐसे ह�
 const PERFECT_TEN = L("Ten! Perfect set! Every single rep with good form. Well done!", "दस! शानदार सेट! हर रेप सही फ़ॉर्म में। शाबाश!");
 const PERFECT = L("Perfect set! Every single rep with good form. Well done!", "शानदार सेट! हर रेप सही फ़ॉर्म में। शाबाश!");
 const goodOfTen = (n: number) => L(`Good set. ${n} out of 10 with good form.`, `अच्छा सेट। 10 में से ${n} सही फ़ॉर्म में।`);
+/** A set with no form problem but a rep that did not go all the way: no "Perfect set" (phone test, 27 Dec 2026). */
+const SHORT_SET = L("Good set. Next time, go a little further if it feels comfortable.", "अच्छा सेट। अगली बार, आराम से हो सके तो थोड़ा और आगे जाइए।");
 const GOOD_MOST = L("Good set. Most of your reps had good form.", "अच्छा सेट। ज़्यादातर रेप सही फ़ॉर्म में।");
 const TOUGH = L("That's the set done. Take your time. We'll work on the form together in the next one.", "सेट पूरा हुआ। आराम से। अगले सेट में हम मिलकर फ़ॉर्म सुधारेंगे।");
 const TOUGH_LAST = L("That's the set done. Take your time. We'll work on the form together next time.", "सेट पूरा हुआ। आराम से। अगली बार हम मिलकर फ़ॉर्म सुधारेंगे।");
@@ -41,11 +43,13 @@ const easyRest = (s: number, upbeat: boolean): Line => {
 
 /* ------------------------------------------------------------------ how the set went */
 
-export type Verdict = "perfect" | "good" | "tough" | "unchecked";
+export type Verdict = "perfect" | "short" | "good" | "tough" | "unchecked";
 
 interface TalliedRep {
   side?: Side | null;
   faults: readonly string[];
+  /** Counted, but it did not go all the way. */
+  shortOfRange?: boolean;
   /** Experimental engine: form checks it could not make on this rep. */
   unassessed?: readonly string[];
 }
@@ -54,6 +58,7 @@ interface TalliedRep {
 export class SetTally {
   private clean = { left: 0, right: 0, none: 0 };
   private flawed = false;
+  private short = false;
   private unchecked = false;
   /** Whether the latest rep had a problem (for "That's it. Much better."). */
   lastFlawed = false;
@@ -62,6 +67,7 @@ export class SetTally {
   /** A counted rep. */
   rep(r: TalliedRep): void {
     if (r.unassessed?.length) this.unchecked = true;
+    if (r.shortOfRange) this.short = true;
     this.lastFlawed = r.faults.length > 0;
     if (this.lastFlawed) this.flawed = true;
     else this.clean[r.side ?? "none"]++;
@@ -78,7 +84,7 @@ export class SetTally {
     const good = Math.min(perSet, alternating ? Math.min(this.clean.left, this.clean.right) : this.clean.left + this.clean.right + this.clean.none);
     // A form check that could not be made means no claim about form at all.
     if (this.unchecked) return { verdict: "unchecked", good };
-    if (!this.flawed && good >= perSet) return { verdict: "perfect", good };
+    if (!this.flawed && good >= perSet) return { verdict: this.short ? "short" : "perfect", good };
     return { verdict: good >= Math.ceil(perSet * 0.7) ? "good" : "tough", good };
   }
 }
@@ -126,6 +132,8 @@ function praise(o: SetEnd): Line | null {
   switch (o.verdict) {
     case "perfect":
       return o.perSet === 10 ? PERFECT_TEN : PERFECT;
+    case "short":
+      return SHORT_SET;
     case "good":
       return o.perSet === 10 ? goodOfTen(o.good) : GOOD_MOST;
     case "tough":
@@ -149,7 +157,7 @@ export function setEndLines(o: SetEnd, has: Has): { lines: Line[]; replacesCount
   }
   const lines = [said ?? SET_DONE];
   if (o.restSeconds > 0) {
-    const easy = easyRest(o.restSeconds, o.verdict === "perfect" || o.verdict === "good");
+    const easy = easyRest(o.restSeconds, o.verdict === "perfect" || o.verdict === "short" || o.verdict === "good");
     lines.push(has(easy) ? easy : plainRest(o.restSeconds));
   }
   if (o.nextSide) lines.push(THEN_SIDE[o.nextSide]);

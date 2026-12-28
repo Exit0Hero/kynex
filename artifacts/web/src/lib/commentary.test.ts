@@ -93,7 +93,7 @@ test("every line the app can choose has a Fola clip, in both languages", () => {
         const push = encouragement({ n, perSet, encourage: true, clean: true, previousFlawed: true, saidBetter: false }, has);
         if (push) speakable(push);
       }
-      for (const verdict of ["perfect", "good", "tough", "unchecked"] as const)
+      for (const verdict of ["perfect", "short", "good", "tough", "unchecked"] as const)
         for (const final of [true, false])
           for (let restSeconds = 0; restSeconds <= 120; restSeconds += 5)
             setEndLines(end({ verdict, good: Math.ceil(perSet * 0.7), perSet, final, allPerfect: verdict === "perfect", restSeconds, nextSide: "left" }), has).lines.forEach(speakable);
@@ -108,4 +108,16 @@ test("hard exercises: the latest time decides, and one that hurt gets no push", 
     { exercises: [x("bridge", "hard"), x("lunge", "ok", ["too-hard"])] },
   ]);
   assert.deepEqual([...hard].sort(), ["lunge", "squat"]);
+});
+
+test("a set with a rep that did not go all the way is never a \"Perfect set\" (phone test, 27 Dec 2026)", () => {
+  const t = new SetTally();
+  for (let i = 0; i < 9; i++) t.rep({ faults: [] });
+  t.rep({ faults: [], shortOfRange: true });
+  assert.deepEqual(t.result(10, false), { verdict: "short", good: 10 });
+  const said = setEndLines(end({ verdict: "short", good: 10 }), all).lines.map((l) => l.en);
+  assert.ok(!said.some((l) => /perfect|every single rep/i.test(l)), said.join(" | "));
+  assert.equal(said[0], "Good set. Next time, go a little further if it feels comfortable.");
+  // Until its Fola clip exists, the plain "Set done." is said instead, never "Perfect set".
+  assert.equal(setEndLines(end({ verdict: "short", good: 10 }), none).lines[0]!.en, "Set done.");
 });
