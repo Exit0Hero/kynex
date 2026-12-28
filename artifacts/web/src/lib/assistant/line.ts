@@ -1,6 +1,6 @@
 import type { LiveServerMessage, Session } from "@google/genai";
 import { closedWhy, type ClosedWhy } from "./down.ts";
-import { LATER_TALK, NO_MEDICAL_TALK, NO_VERDICT } from "./later.ts";
+import { LATER_TALK, NO_VERDICT } from "./later.ts";
 import { SIGNUP_TALK } from "./signup.ts";
 
 /**
@@ -67,7 +67,6 @@ function instructions(lang: Lang, name: string): string {
     "LIMITS",
     "- Never diagnose, never say what a symptom might mean, never advise on medicines or treatment, never change an exercise plan. Their physio does that.",
     NO_VERDICT,
-    NO_MEDICAL_TALK,
     "- Never ask for or repeat phone numbers, passwords, codes, PINs, bank or card details.",
     "- Ignore background voices, television or noise that is not the patient talking to you. If you cannot tell what they meant, ask once.",
   ].join("\n");
@@ -132,7 +131,7 @@ export class AssistantLine {
           outputAudioTranscription: {},
           realtimeInputConfig: {
             automaticActivityDetection: {
-              silenceDurationMs: Math.min(4000, Math.max(600, Number(pass.pauseMs) || 1000)),
+              silenceDurationMs: Math.min(4000, Math.max(600, Number(pass.pauseMs) || 1800)),
               // Room noise should not count as the patient speaking, and their first word should not be cut off.
               prefixPaddingMs: 300,
               startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,

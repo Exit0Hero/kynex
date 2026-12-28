@@ -4,21 +4,22 @@ import * as original from "@kynex/motion";
 import * as experimental from "@kynex/motion-experimental";
 
 /**
- * Development only: test accounts can run exercises on the experimental motion engine
- * (@kynex/motion-experimental) instead of the original one (@kynex/motion), chosen in Account.
- * Kept on this device; real patients always get the original. A session keeps the engine it started with.
- * The experimental engine receives changes one at a time, each only after it has been evaluated on its own.
+ * One counter everywhere (the project head, 28 Dec 2026): every exercise run, in a session and on the try-out page, uses
+ * the experimental motion engine (@kynex/motion-experimental), with the first-rep range rule on. The original engine
+ * (@kynex/motion) is kept only as a fallback that a test account can pick in Account, on this device, until the new one
+ * has passed a phone test. A session keeps the engine it started with.
  */
 export type EngineChoice = "original" | "experimental";
 
-const KEY = "kynex-motion-engine";
+// A new key on 28 Dec 2026: a choice saved before "one counter everywhere" is not carried over.
+const KEY = "kynex-motion-engine-2";
 const listeners = new Set<() => void>();
 
 export function savedEngine(): EngineChoice {
   try {
-    return localStorage.getItem(KEY) === "experimental" ? "experimental" : "original";
+    return localStorage.getItem(KEY) === "original" ? "original" : "experimental";
   } catch {
-    return "original";
+    return "experimental";
   }
 }
 
@@ -35,7 +36,7 @@ export function useSavedEngine(): [EngineChoice, (c: EngineChoice) => void] {
   const choice = useSyncExternalStore(
     (cb) => (listeners.add(cb), () => listeners.delete(cb)),
     savedEngine,
-    () => "original" as EngineChoice,
+    () => "experimental" as EngineChoice,
   );
   return [choice, setSavedEngine];
 }
@@ -59,10 +60,20 @@ export interface MotionEngine {
   getExercise: typeof original.getExercise;
 }
 
-/** Only test accounts may use the experimental engine; everyone else always gets the original. */
+/**
+ * The experimental tracker with the first-rep range rule on (the first rep of each side sets the person's range and is
+ * not counted; no rep starts before the resting position has been seen still). Options a screen passes still apply.
+ */
+class RangeTracker extends experimental.ExerciseTracker {
+  constructor(def: ConstructorParameters<typeof experimental.ExerciseTracker>[0], options: ConstructorParameters<typeof experimental.ExerciseTracker>[1] = {}) {
+    super(def, { firstRepRange: true, ...options });
+  }
+}
+
+/** Everyone gets the experimental engine; only a test account can fall back to the original one (Account, this device). */
 export function motionEngine(testAccount: boolean | undefined): MotionEngine {
-  const choice: EngineChoice = testAccount ? savedEngine() : "original";
-  const m = (choice === "experimental" ? experimental : original) as unknown as typeof original;
+  const choice: EngineChoice = testAccount ? savedEngine() : "experimental";
+  const m = (choice === "experimental" ? { ...experimental, ExerciseTracker: RangeTracker } : original) as unknown as typeof original;
   const version = choice === "experimental" ? __KYNEX_ENGINE_VERSION_EXPERIMENTAL__ : __KYNEX_ENGINE_VERSION_ORIGINAL__;
   return { choice, version, ExerciseTracker: m.ExerciseTracker, PoseSmoother: m.PoseSmoother, DisplaySmoother: choice === "experimental" ? experimental.DisplaySmoother : null, perCameraFrame: choice === "experimental", workerInference: choice === "experimental", framingFor: m.framingFor, framingText: choice === "experimental" ? experimental.framingText : null, getExercise: m.getExercise };
 }

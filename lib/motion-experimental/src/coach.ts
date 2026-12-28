@@ -65,8 +65,42 @@ export interface CoachOptions {
 const RANK: Record<CueKind, number> = { milestone: 3, count: 2, setup: 1, tip: 0 };
 /** A count line not spoken within this long is dropped. */
 const COUNT_MAX_WAIT_MS = 2500;
+/** "That one didn't go all the way" is said at most this often in a set, always with a tip (the project head, 28 Dec 2026). */
+export const NEAR_MISS_PER_SET = 2;
+/** Each form tip ("That one counts. One small tip: ...") is said at most this often in a set; the rep is still counted and noted. */
+export const TIP_PER_SET = 2;
 
 const t = (en: string, hi: string): LocalisedText => ({ en, hi });
+
+/** "Didn't go all the way" (18 Dec 2026) and, after it, what to do about it (28 Dec 2026). */
+export const NEAR_MISS = t("That one didn't go all the way, but I've counted it.", "यह पूरा तो नहीं गया, पर मैंने इसे गिन लिया है।");
+export const NEAR_MISS_TIP = t("If it feels comfortable, go as far as your first one.", "आराम से हो सके तो पहले वाले जितना जाइए।");
+/** First-rep range (28 Dec 2026). The words never say "baseline" and never press anyone to go further. */
+export const RANGE_FIRST = t(
+  "This first one is to learn your range of motion. Go only as far as feels comfortable.",
+  "यह पहला वाला आपकी रेंज समझने के लिए है। जितना आराम से हो सके, उतना ही कीजिए।",
+);
+export const RANGE_OTHER_SIDE = t("Got it. Now the other side.", "ठीक है। अब दूसरी साइड।");
+export const RANGE_NOW_COUNT = t("Got it. Now let's count.", "ठीक है। अब गिनती शुरू करते हैं।");
+export const RANGE_AGAIN = t("Let's try that once more. Go only as far as feels comfortable.", "एक बार फिर कीजिए। जितना आराम से हो सके, उतना ही कीजिए।");
+
+/**
+ * Lines written but not recorded yet, by their English text (D-074: a line with no Fola clip is silent). The coach does
+ * not choose these: it says the earlier line, or nothing, and the screen shows the words. Take a line off this list when
+ * its clip is on main: the web test lib/cue-voice.test.ts fails while the list and the recorded clips disagree, in
+ * either direction.
+ */
+export const AWAITING_CLIPS: ReadonlySet<string> = new Set([
+  NEAR_MISS_TIP.en,
+  RANGE_FIRST.en,
+  RANGE_OTHER_SIDE.en,
+  RANGE_NOW_COUNT.en,
+  RANGE_AGAIN.en,
+  "Try placing your hands at shoulder height",
+  "Try placing both hands at the same height",
+  "Try keeping your body in one straight line",
+]);
+const recorded = (line: LocalisedText): boolean => !AWAITING_CLIPS.has(line.en);
 
 export class VoiceCoach {
   private pending: Cue | null = null;
@@ -74,6 +108,10 @@ export class VoiceCoach {
   private lastSetupAt = -Infinity;
   private lastSaid = new Map<string, number>();
   private lastCount = 0;
+  /** How many times "didn't go all the way" has been said in this set (at most NEAR_MISS_PER_SET). */
+  private nearMisses = 0;
+  /** How many times each form tip has been said in this set (each at most TIP_PER_SET). */
+  private tipsSaid = new Map<string, number>();
   /** D-FB-1: why the person is out of place (placement, visibility, tracking); technique lines are held while any. */
   private causes = new Set<OutOfPlace>();
   /** The rep number waiting to be said at once (see takeCount). */
@@ -170,11 +208,18 @@ export class VoiceCoach {
     return n;
   }
 
+  /** A new set: the "at most twice a set" allowances start again. */
+  private newSet(): void {
+    this.nearMisses = 0;
+    this.tipsSaid.clear();
+  }
+
   /** Forget everything waiting (e.g. when the camera stops). */
   clear(): void {
     if (this.pending) this.log("suppressed", this.pending.kind, this.pending.text, "cleared");
     this.pending = null;
     this.lastCount = 0;
+    this.newSet();
     this.count = null;
   }
 
@@ -188,17 +233,42 @@ export class VoiceCoach {
       switch (e.type) {
         case "rep": {
           const n = count();
+          if (n === 1) this.newSet(); // a new set starts its own allowance
           if (n <= this.lastCount) break;
           this.lastCount = n;
           // The number is said at once (see takeCount); a correction, if the rep had a problem, follows it.
           this.count = n;
           const fix = cueOf(e.rep.faults);
           // A rep that counts, with one small tip after it (gentle wording; the lead-in and each tip are Fola clips).
-          if (fix) this.offer("count", t(`That one counts. One small tip: ${fix.en}`, `यह गिना गया। एक छोटी सी बात: ${fix.hi}`), now, true);
+          if (fix) {
+            const said = this.tipsSaid.get(fix.en) ?? 0;
+            if (recorded(fix) && said < TIP_PER_SET && this.offer("count", t(`That one counts. One small tip: ${fix.en}`, `यह गिना गया। एक छोटी सी बात: ${fix.hi}`), now, true)) this.tipsSaid.set(fix.en, said + 1);
+          }
           // A counted rep that fell short of the whole range (18 Dec 2026, "near-misses: yes"): said kindly when there is no tip.
-          else if (e.rep.shortOfRange) this.offer("count", t("That one didn't go all the way, but I've counted it.", "यह पूरा तो नहीं गया, पर मैंने इसे गिन लिया है।"), now, true);
+          // 28 Dec 2026: at most twice in a set, with what to do about it (never pressing anyone to go further).
+          else if (!fix && e.rep.shortOfRange && this.nearMisses < NEAR_MISS_PER_SET) {
+            const line = recorded(NEAR_MISS_TIP)
+              ? t(`${NEAR_MISS.en} ${NEAR_MISS_TIP.en}`, `${NEAR_MISS.hi} ${NEAR_MISS_TIP.hi}`)
+              : NEAR_MISS;
+            if (this.offer("count", line, now, true)) this.nearMisses++;
+          }
           break;
         }
+        // First-rep range (28 Dec 2026): the first movement of each side sets the person's range and is not counted.
+        // A line that is not recorded yet is not chosen (it would be silent): the screen shows its words.
+        case "range-start":
+          if (recorded(RANGE_FIRST)) this.offer("milestone", RANGE_FIRST, now);
+          break;
+        case "range-set": {
+          this.newSet();
+          const line = e.remaining > 0 ? RANGE_OTHER_SIDE : RANGE_NOW_COUNT;
+          if (recorded(line)) this.offer("milestone", line, now);
+          break;
+        }
+        case "range-retry":
+          // One line for both reasons (too small, or a form fault): it never asks for more than is comfortable.
+          if (recorded(RANGE_AGAIN)) this.offer("milestone", RANGE_AGAIN, now);
+          break;
         case "partial": {
           // Not counted: said kindly (17-18 Dec 2026 gentle wording; Fola clips gentle.stay_up and gentle.nearly_there).
           // Form is a note on a rep that counts, never a reason a rep did not, so no fault tip is said here.

@@ -209,7 +209,7 @@ test("a counted rep that fell short of the whole range says so kindly; a tip, wh
   const c = new VoiceCoach();
   c.hear([{ type: "rep", rep: { faults: [] as string[], shortOfRange: true } as RepRecord }], 0, () => 1);
   assert.equal(c.takeCount(), 1);
-  assert.equal(c.take(100, false)?.text.en, "That one didn't go all the way, but I've counted it.");
+  assert.equal(c.take(100, false)?.text.en, "That one didn't go all the way, but I've counted it.", "the tip is added once its clip is recorded");
   const c2 = new VoiceCoach();
   const elbow: FaultRule = { id: "elbow-bent", message: { en: "", hi: "" }, cue: { en: "Try keeping your elbow straight", hi: "" }, severity: "minor", phase: "active", test: () => true };
   c2.hear([{ type: "rep", rep: { faults: ["elbow-bent"], shortOfRange: true } as RepRecord }], 0, () => 1, [elbow]);
@@ -219,4 +219,45 @@ test("a counted rep that fell short of the whole range says so kindly; a tip, wh
   c3.hear([{ type: "rep", rep: { faults: [] as string[] } as RepRecord }], 0, () => 1);
   assert.equal(c3.takeCount(), 1);
   assert.equal(c3.take(100, false), null, "a full-range clean rep has no other line");
+});
+
+test("'didn't go all the way' is said at most twice in a set, always with the tip; a new set starts again (28 Dec 2026)", () => {
+  const c = new VoiceCoach();
+  const short = { faults: [] as string[], shortOfRange: true } as RepRecord;
+  const said: (string | undefined)[] = [];
+  for (let n = 1; n <= 4; n++) {
+    c.hear([{ type: "rep", rep: short }], n * 5000, () => n);
+    c.takeCount();
+    said.push(c.take(n * 5000 + 100, false)?.text.en);
+  }
+  assert.equal(said.filter((x) => x && /didn't go all the way/.test(x)).length, 2);
+  assert.deepEqual(said.slice(2), [undefined, undefined], "after two, the rep is just counted");
+  c.clear();
+  c.hear([{ type: "rep", rep: short }], 60000, () => 1);
+  c.takeCount();
+  assert.match(c.take(60100, false)!.text.en, /didn't go all the way/);
+});
+
+test("first-rep range: a line that is not recorded yet is not chosen (it would be silent); the screen shows its words", async () => {
+  const { AWAITING_CLIPS, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_AGAIN } = await import("../src/coach.ts");
+  const c = new VoiceCoach();
+  c.hear([{ type: "range-start", sides: 1 }], 0, () => 0);
+  assert.equal(c.take(0, false)?.text.en, AWAITING_CLIPS.has(RANGE_FIRST.en) ? undefined : RANGE_FIRST.en);
+  c.hear([{ type: "range-set", side: null, peak: 120, progress: 0.8, remaining: 0 }], 4000, () => 0);
+  assert.equal(c.take(4000, false)?.text.en, AWAITING_CLIPS.has(RANGE_NOW_COUNT.en) ? undefined : RANGE_NOW_COUNT.en);
+  c.hear([{ type: "range-retry", side: null, reason: "small" }], 8000, () => 0);
+  assert.equal(c.take(8000, false)?.text.en, AWAITING_CLIPS.has(RANGE_AGAIN.en) ? undefined : RANGE_AGAIN.en);
+  assert.ok(!/baseline|further/i.test(RANGE_FIRST.en + RANGE_AGAIN.en), "never 'baseline', never pressing to go further");
+});
+
+test("the same form tip is said at most twice in a set; the reps still count (28 Dec 2026)", () => {
+  const c = new VoiceCoach();
+  const elbow: FaultRule = { id: "elbow-bent", message: { en: "", hi: "" }, cue: { en: "Try keeping your elbow straight", hi: "x" }, severity: "minor", phase: "active", test: () => true };
+  const said: (string | undefined)[] = [];
+  for (let n = 1; n <= 4; n++) {
+    c.hear([{ type: "rep", rep: { faults: ["elbow-bent"] } as RepRecord }], n * 5000, () => n, [elbow]);
+    assert.equal(c.takeCount(), n, "the number is still said");
+    said.push(c.take(n * 5000 + 100, false)?.text.en);
+  }
+  assert.deepEqual(said.map((x) => !!x), [true, true, false, false]);
 });

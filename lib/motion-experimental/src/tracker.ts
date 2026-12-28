@@ -44,6 +44,8 @@ export interface RepRecord {
   full: boolean;
   /** A counted rep that peaked short of the whole range (below ALL_THE_WAY_RANGE): counted, and told so kindly. */
   shortOfRange?: boolean;
+  /** First-rep range: this rep's range as a share of the person's own first rep (1 = as far as the first one). */
+  ofOwnRange?: number;
   /** How long the end position was held, ms. */
   heldMs: number;
   faults: string[];
@@ -95,7 +97,13 @@ export type TrackerEvent =
   /** A hold ended before its target (e.g. the lifted foot touched down): the timer starts again. */
   | { type: "hold-broken"; seconds: number }
   /** Phase 3 (LR1): a one-arm exercise, and the other arm made a rep-sized movement while the set's arm stayed still. Not counted. */
-  | { type: "wrong-side"; expected: Side; moved: Side };
+  | { type: "wrong-side"; expected: Side; moved: Side }
+  /** First-rep range: the person is at rest and the next movement sets their range (said once per exercise run). */
+  | { type: "range-start"; sides: number }
+  /** First-rep range: this side's range is set; `remaining` sides still to learn (0 = counting starts now). */
+  | { type: "range-set"; side: Side | null; peak: number; progress: number; remaining: number }
+  /** First-rep range: the first rep was too small, or had a major form fault; it is asked for again. */
+  | { type: "range-retry"; side: Side | null; reason: "small" | "form"; fault?: string };
 
 export type TrackerStatus = "placing" | "calibrating" | "not-visible" | "wrong-view" | "ready" | "active" | "holding";
 
@@ -125,6 +133,10 @@ export interface TrackerSnapshot {
   calibrationProgress: number;
   /** Phase 3 (PH3): where the most advanced side is in its movement. */
   phase?: MovePhase;
+  /** First-rep range: true until every side's range is set (the movements so far are not counted). */
+  rangeLearning?: boolean;
+  /** The value of the side that is moving now (the most advanced side), for the number on screen. */
+  shownValue?: number | null;
 }
 
 export interface SessionResult {
@@ -146,6 +158,8 @@ export interface SessionResult {
   activeSeconds: number;
   secondaryBest: Record<string, number>;
   thresholds: { reps?: RepRule; hold?: HoldRule };
+  /** First-rep range: the range rep of each side (not counted, not in `reps`). */
+  range?: { side: Side | null; peak: number; progress: number; tries: number; belowMinimum?: boolean }[];
 }
 
 export interface TrackerOptions {
@@ -156,6 +170,12 @@ export interface TrackerOptions {
   baselineMs?: number;
   /** Minimum mean landmark visibility to track. */
   minVisibility?: number;
+  /**
+   * The first rep of each side sets the person's range and is not counted (see MIN_FIRST_RANGE). Also: no rep may start
+   * before the resting position has been learned from a still second. The app turns this on for every exercise run
+   * (web lib/engine.ts); it is off by default so the engine's own tests state it explicitly.
+   */
+  firstRepRange?: boolean;
   /**
    * Only count once the whole body is inside the on-screen box, in the exercise's starting
    * position (standing, lying...), for a moment. Leaving the box pauses counting.
@@ -302,6 +322,28 @@ export const IGNORE_BELOW_RANGE = 0.5;
  * kindly ("That one didn't go all the way, but I've counted it."). The old "full" line of the engine (85%).
  */
 export const ALL_THE_WAY_RANGE = 0.85;
+/**
+ * First-rep range (the project head, 28 Dec 2026: "the first rep [is] setting a baseline. Once the baseline is set, from
+ * that on, we start the count"). With TrackerOptions.firstRepRange the first movement on each side is not counted: it
+ * sets that person's own range for this exercise run, and counting and "all the way" are judged against it.
+ * - A first rep must cover at least MIN_FIRST_RANGE of the textbook range above the person's resting position and have
+ *   no major form fault; otherwise it is asked for ONCE more (three tries is too many for someone in pain), then the
+ *   better of the two is taken. A range that stayed under the minimum is marked (`belowMinimum`) for the physio.
+ * - The standard is never above the textbook target, so nobody is pushed beyond what they showed or what is asked.
+ * Draft engineering values, for the physio to review.
+ */
+export const MIN_FIRST_RANGE = 0.3;
+export const RANGE_MAX_TRIES = 2;
+/**
+ * The resting position is learned from one still second (in place, right view) no further than this share of the way to
+ * the target, and re-learned whenever the person rests still again. Reps close against it, so a straight arm that reads
+ * 150 degrees instead of 165 no longer merges several push-ups into one.
+ */
+export const REST_MAX_P = 0.4;
+/** "Still" for learning the rest: the metric moves by no more than this share of the range (or 8 degrees / 1 cm) in a second. */
+const REST_STILL_P = 0.12;
+/** While the rest has not been learned, how long before the person is asked to stay still, and how often after that. */
+const REST_NUDGE_MS = 4000;
 const HIDDEN_GRACE_FRAMES = 3;
 const FAULT_CUE_INTERVAL_MS = 3500;
 const HOLD_DROPOUT_MS = 400;
@@ -382,6 +424,11 @@ class SideMachine {
   lastStepT: number | null = null;
   /** Learned resting progress (RepRule.restAdapt): 0 = rests at the definition's `rest`. */
   restP = 0;
+  /** First-rep range: the rest has been seen still (no rep may start before); the person's own top (progress), tries so far. */
+  restLearned = false;
+  rangeRef: number | null = null;
+  rangeTries = 0;
+  rangeBest = -Infinity;
   /** Recent progress samples, for detecting a steady resting position. */
   recentP: { t: number; p: number }[] = [];
   /** Lowest progress since the bottom of the current rep, and when (turning-point detection). */
@@ -415,7 +462,7 @@ class SideMachine {
   corrS: { p: number; c: number }[] = [];
   /** FIX-15: side votes with their progress (RepRule.attributeSide). */
   sideVotes: { p: number; s: Side | null }[] = [];
-  readonly side: Side;
+  side: Side;
 
   constructor(side: Side) {
     this.side = side;
@@ -490,6 +537,16 @@ export class ExerciseTracker {
   private baselineDone: boolean;
   private reps: RepRecord[] = [];
   private uncertain: RepRecord[] = [];
+  /** First-rep range (TrackerOptions.firstRepRange; rep exercises only). */
+  private readonly rangeOn: boolean;
+  private ranges: { side: Side | null; peak: number; progress: number; tries: number; belowMinimum?: boolean }[] = [];
+  private noRangeRetry = false;
+  private rangeAnnounced = false;
+  private restWaitSince: number | null = null;
+  private restNudgedAt = -Infinity;
+  /** Balance on either leg: a front-view one-sided hold with no side given follows whichever foot is lifted. */
+  private autoSide = false;
+  private baselineTurns: number[] = [];
   /** FIX-10: corroboration reference values over the last 3 s (all frames). */
   private corrRecent: { t: number; v: number }[] = [];
   private holds: HoldRecord[] = [];
@@ -553,6 +610,7 @@ export class ExerciseTracker {
     // The trunk check (upright or lying) looks at shoulders and hips: skipped when the exercise does not track the hips.
     this.checkStart = this.countPts.includes(23) || this.countPts.includes(24);
     this.baselineDone = !def.metric.baselineOf;
+    this.rangeOn = !!options.firstRepRange && !!this.repRule;
     if (def.laterality === "alternating" && !this.repRule?.attributeSide) {
       this.machines = [new SideMachine("left"), new SideMachine("right")];
     }
@@ -561,7 +619,10 @@ export class ExerciseTracker {
   private ensureMachines(f: PoseFrame): void {
     if (this.machines.length) return;
     const side = this.lockedSide ?? nearSide(f);
-    if (this.def.laterality === "unilateral") this.lockedSide = side;
+    // Balance on either leg (28 Dec 2026): a one-sided hold seen from the front, with no side given, is not locked to the
+    // leg that happened to look nearer on the first frame; it follows the lifted foot (see sideFor).
+    this.autoSide = this.def.laterality === "unilateral" && !this.lockedSide && !!this.holdRule && !this.repRule && this.def.view === "front";
+    if (this.def.laterality === "unilateral" && !this.autoSide) this.lockedSide = side;
     this.machines = [new SideMachine(side)];
   }
 
@@ -573,6 +634,15 @@ export class ExerciseTracker {
 
   private sideFor(m: SideMachine, f: PoseFrame): Side {
     if ((this.def.laterality === "bilateral" || this.attributed) && !this.opts.side) return nearSide(f);
+    if (this.autoSide && m.holdStart === null) {
+      // Not holding: the side is whichever reads further toward the hold (the lifted foot). Kept while a hold is under way.
+      const ctx = { baseline: this.baseline.get(m.side) ?? null };
+      const l = this.def.metric.compute(f, "left", ctx), r = this.def.metric.compute(f, "right", ctx);
+      if (l !== null && r !== null && Number.isFinite(l) && Number.isFinite(r)) {
+        const gte = this.holdRule!.comparator === "gte";
+        m.side = (gte ? l >= r : l <= r) ? "left" : "right";
+      }
+    }
     return m.side;
   }
 
@@ -663,7 +733,17 @@ export class ExerciseTracker {
     // Neutral baseline capture.
     if (!this.baselineDone) {
       this.status = "calibrating";
+      // 28 Dec 2026 (phone test: chin tuck learned its start while the person still faced the phone): the start reading
+      // is taken only on frames in the right view. A wrong-view frame (not yet long enough to say "turn side-on")
+      // throws the reading away, so the 1.5 s begin after the person has turned.
+      if (this.turn !== null && this.wrongViewSince !== null) {
+        this.baselineStart = null;
+        this.baselineSamples.clear();
+        this.baselineTurns = [];
+        return events;
+      }
       if (this.baselineStart === null) this.baselineStart = f.t;
+      if (this.turn !== null) this.baselineTurns.push(this.turn);
       for (const m of this.machines) {
         const s = this.sideFor(m, f);
         const v = this.def.metric.baselineOf?.(f, s);
@@ -683,6 +763,9 @@ export class ExerciseTracker {
           if (!steadyStart(arr, mid, this.def.metric.unit) || Math.abs(mid) > (this.def.metric.baselineLimit ?? Infinity)) usable = false;
           taken.set(m.side, mid);
         }
+        // Still turning toward the right view (more than 20 degrees of body turn within the reading): not a start position.
+        if (this.baselineTurns.length && Math.max(...this.baselineTurns) - Math.min(...this.baselineTurns) > 20) usable = false;
+        this.baselineTurns = [];
         if (!usable) {
           // Moving, or not in the start position (e.g. still looking aside): take it again.
           this.baselineStart = f.t;
@@ -692,6 +775,8 @@ export class ExerciseTracker {
         }
         for (const [s, v] of taken) this.baseline.set(s, v);
         this.baselineDone = true;
+        // The start reading needed stillness already: the rest counts as learned (it keeps adapting while resting).
+        for (const m of this.machines) m.restLearned = true;
         events.push({ type: "baseline-ready" });
       }
       return events;
@@ -720,7 +805,53 @@ export class ExerciseTracker {
     }
     if (anyActive || anyHolding) this.activeMs += dt;
     this.status = anyHolding ? "holding" : anyActive ? "active" : "ready";
+    if (this.rangeOn && this.machines.some((m) => m.rangeRef === null)) {
+      if (this.machines.every((m) => m.restLearned)) {
+        this.restWaitSince = null;
+        if (!this.rangeAnnounced) {
+          this.rangeAnnounced = true;
+          events.push({ type: "range-start", sides: this.machines.length });
+        }
+      } else {
+        // The rest has not been seen still yet: no rep can start. Shown as "hold still"; said after a few seconds.
+        this.status = "calibrating";
+        this.restWaitSince ??= f.t;
+        if (f.t - Math.max(this.restWaitSince, this.restNudgedAt) >= REST_NUDGE_MS) {
+          this.restNudgedAt = f.t;
+          events.push({ type: "baseline-retry" });
+        }
+      }
+    }
     return events;
+  }
+
+  /** First-rep range: the progress a rep must reach to count for this side (the person's own range once it is set). */
+  private countLine(m: SideMachine): number {
+    const r = this.repRule!;
+    return this.rangeOn && m.rangeRef !== null ? m.restP + COUNT_FROM_RANGE * (m.rangeRef - m.restP) : r.full;
+  }
+
+  /** First-rep range: below this a counted rep "didn't go all the way". */
+  private allTheWayLine(m: SideMachine): number {
+    return this.rangeOn && m.rangeRef !== null ? m.restP + ALL_THE_WAY_RANGE * (m.rangeRef - m.restP) : ALL_THE_WAY_RANGE;
+  }
+
+  /**
+   * The person reported pain (or the app otherwise must not ask again): the range rep is never asked for a second time;
+   * whatever the next or the last try showed is taken.
+   */
+  endRangeTries(): void {
+    this.noRangeRetry = true;
+  }
+
+  /** Start a new range rep for every side (e.g. at the start of a new set, if the app wants the range learned again). */
+  relearnRange(): void {
+    for (const m of this.machines) {
+      m.rangeRef = null;
+      m.rangeTries = 0;
+      m.rangeBest = -Infinity;
+    }
+    this.rangeAnnounced = false;
   }
 
   /**
@@ -903,16 +1034,24 @@ export class ExerciseTracker {
   private learnRest(m: SideMachine, t: number, p: number): void {
     const r = this.repRule!;
     const span = Math.abs(r.target - r.rest);
-    if (!r.restAdapt || span === 0) return;
+    if ((!r.restAdapt && !this.rangeOn) || span === 0) return;
     const buf = m.recentP;
     buf.push({ t, p });
     while (buf.length && buf[0]!.t < t - REST_STEADY_MS) buf.shift();
     if (t - buf[0]!.t < REST_STEADY_MS * 0.9) return;
     let lo = Infinity, hi = -Infinity, sum = 0;
     for (const x of buf) { lo = Math.min(lo, x.p); hi = Math.max(hi, x.p); sum += x.p; }
-    const maxP = r.restAdapt / span;
-    if ((hi - lo) * span > REST_STEADY || hi > r.exit + maxP) return;
-    m.restP = Math.max(0, Math.min(maxP, sum / buf.length));
+    if (r.restAdapt) {
+      const maxP = r.restAdapt / span;
+      if (!((hi - lo) * span > REST_STEADY || hi > r.exit + maxP)) m.restP = Math.max(0, Math.min(maxP, sum / buf.length));
+    }
+    if (!this.rangeOn || m.phase !== "rest") return;
+    // First-rep range: one still second near the resting end of the movement is the person's rest. Without restAdapt
+    // the start and return lines follow it too (re-learned at every still rest), within REST_MAX_P of the definition.
+    const still = Math.max(REST_STILL_P, (this.def.metric.unit === "cm" ? 1 : REST_STEADY) / span);
+    if (hi - lo > still || sum / buf.length > REST_MAX_P) return;
+    if (!r.restAdapt) m.restP = Math.max(0, Math.min(REST_MAX_P, sum / buf.length));
+    m.restLearned = true;
   }
 
   /** Defect A: drop the rep under way (no rep, no partial) and wait for the rest zone before the next one. */
@@ -941,7 +1080,10 @@ export class ExerciseTracker {
     m.progress = p;
     this.learnRest(m, t, p);
     const exitP = r.exit + m.restP;
-    const enterP = Math.max(r.enter, exitP + REST_HYSTERESIS);
+    let enterP = Math.max(r.enter, exitP + REST_HYSTERESIS);
+    // First-rep range: once the person's own top is known, a movement starts by half of their own range at the latest,
+    // so a small but honest range is not shut out by the textbook start line.
+    if (this.rangeOn && m.rangeRef !== null) enterP = Math.max(exitP + 0.05, Math.min(enterP, m.restP + 0.5 * (m.rangeRef - m.restP)));
     // Phase 4 UN: stationary windows, independent of the rep state (analysis only).
     const sig: SignalSample = { t, v, p, ok: reliable(f, this.def.required(this.sideFor(m, f))) };
     this.stepStationary(m, sig, exitP);
@@ -963,7 +1105,7 @@ export class ExerciseTracker {
       }
       this.stepShadow(m, f, t, enterP, exitP, events);
       if (m.rearm && p <= exitP) m.rearm = false;
-      if (p >= enterP && !m.rearm) {
+      if (p >= enterP && !m.rearm && (!this.rangeOn || m.restLearned)) {
         m.phase = "active";
         m.startT = t;
         m.resetRep();
@@ -998,13 +1140,13 @@ export class ExerciseTracker {
       }
       m.livePhase = p < m.peakP - PEAK_WINDOW ? "return" : t - m.topT >= LIVE_PEAK_MS ? "peak" : m.livePhase === "return" ? "return" : "out";
       if (p >= m.peakP - PEAK_WINDOW) for (const id of m.activeFaultIds()) m.peakFaults.add(id);
-      if (p >= r.full) {
+      if (p >= this.countLine(m)) {
         if (m.atPeakSince === null) m.atPeakSince = t;
         m.heldMs = Math.max(m.heldMs, t - m.atPeakSince);
       } else {
         m.atPeakSince = null;
       }
-      if (r.restAdapt && m.peakP >= r.partial) {
+      if (r.restAdapt && m.peakP >= Math.min(r.partial, this.countLine(m))) {
         // Continuous reps without a pause at the top: the person came back up to a top within the
         // restAdapt band and is going down again, so that top ended the rep and starts the next.
         const maxP = r.restAdapt / Math.abs(r.target - r.rest);
@@ -1111,9 +1253,13 @@ export class ExerciseTracker {
     // D-MR-1 attempt 2: net feet travel between the start and the end of the rep, on reliable ankle frames only.
     const feetTravel = r.plantedFeet ? this.feetTravel(m, t) : null;
     const stepped = feetTravel !== null && feetTravel > r.plantedFeet;
-    if (dur >= r.minRepMs && m.peakP >= r.partial && !stepped) {
-      const reachedFull = m.peakP >= r.full;
-      const heldEnough = m.heldMs >= r.holdMs;
+    // First-rep range: while this side's range is not set, the movement is the range rep (or a try at it), not a rep.
+    const learning = this.rangeOn && m.rangeRef === null;
+    const line = this.countLine(m);
+    if (dur >= r.minRepMs && (learning || m.peakP >= (this.rangeOn ? line : r.partial)) && !stepped) {
+      const reachedFull = learning ? m.peakP - m.restP >= MIN_FIRST_RANGE : m.peakP >= line;
+      // The end hold is not asked of the range rep: it is about how far, not how long.
+      const heldEnough = learning || m.heldMs >= r.holdMs;
       // Form does not decide whether a rep counts (head's rule, 17 Dec 2026: "If it's done, it's done"). A fault at
       // the top of the movement, or for a large share of the rep, is written on the rep as a correction note;
       // depth and the end hold still decide whether the rep counts.
@@ -1152,7 +1298,8 @@ export class ExerciseTracker {
         peak: m.peakV,
         progress: m.peakP,
         full,
-        ...(full && m.peakP < ALL_THE_WAY_RANGE ? { shortOfRange: true } : {}),
+        ...(full && m.peakP < this.allTheWayLine(m) ? { shortOfRange: true } : {}),
+        ...(this.rangeOn && m.rangeRef !== null && m.rangeRef > m.restP ? { ofOwnRange: Math.round(((m.peakP - m.restP) / (m.rangeRef - m.restP)) * 100) / 100 } : {}),
         heldMs: m.heldMs,
         faults: [...repFaults],
         quality: qualityOf(repFaults, this.def.faults, full),
@@ -1165,6 +1312,25 @@ export class ExerciseTracker {
         rep.index = this.uncertain.length + 1;
         this.uncertain.push(rep);
         events.push({ type: "uncertain", rep, reason: uncertainReason });
+        m.resetRep();
+        return;
+      }
+      if (learning) {
+        m.rangeTries++;
+        m.rangeBest = Math.max(m.rangeBest, m.peakP);
+        const major = [...repFaults].find((id) => this.def.faults.find((x) => x.id === id)?.severity === "major");
+        const small = !reachedFull;
+        if ((small || major) && m.rangeTries < RANGE_MAX_TRIES && !this.noRangeRetry) {
+          events.push({ type: "range-retry", side, reason: small ? "small" : "form", ...(major && !small ? { fault: major } : {}) });
+          m.resetRep();
+          return;
+        }
+        // Never above the textbook target; never below the safe minimum (a tiny first rep must not become the standard).
+        m.rangeRef = Math.min(1, Math.max(small || major ? m.rangeBest : m.peakP, m.restP + MIN_FIRST_RANGE));
+        const belowMinimum = m.rangeBest - m.restP < MIN_FIRST_RANGE;
+        this.ranges.push({ side, peak: m.peakV, progress: Math.round(m.rangeBest * 100) / 100, tries: m.rangeTries, ...(belowMinimum ? { belowMinimum } : {}) });
+        if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
+        events.push({ type: "range-set", side, peak: m.peakV, progress: m.peakP, remaining: this.machines.filter((x) => x.rangeRef === null).length });
         m.resetRep();
         return;
       }
@@ -1385,10 +1551,16 @@ export class ExerciseTracker {
     let holdSeconds = 0;
     let phase: MovePhase = "rest";
     let phaseP = -Infinity;
+    let shownP = -Infinity;
+    let shownValue: number | null = null;
     const active = new Map<string, FaultRule>();
     for (const m of this.machines) {
       values[m.side] = m.value;
       if (Number.isFinite(m.best)) best[m.side] = m.best;
+      if (m.value !== null && m.progress >= shownP) {
+        shownP = m.progress;
+        shownValue = m.value;
+      }
       progress = Math.max(progress, m.progress);
       if (m.phase === "active" && m.progress > phaseP) {
         phaseP = m.progress;
@@ -1435,6 +1607,8 @@ export class ExerciseTracker {
       best,
       calibrationProgress,
       phase,
+      rangeLearning: this.rangeOn && (this.machines.length === 0 || this.machines.some((m) => m.rangeRef === null)),
+      shownValue,
     };
   }
 
@@ -1481,6 +1655,7 @@ export class ExerciseTracker {
       activeSeconds: Math.round(this.activeMs / 100) / 10,
       secondaryBest,
       thresholds: { reps: this.repRule ?? undefined, hold: this.holdRule ?? undefined },
+      ...(this.rangeOn ? { range: this.ranges.slice() } : {}),
     };
   }
 }

@@ -141,3 +141,48 @@ export function explainExercise(
 
   return { camera, inView, measures, measureNote, baseline, counting, checks, scoring };
 }
+
+/**
+ * Which side an exercise uses, for the screen and the voice to say before it starts (the project head, 28 Dec 2026:
+ * "on which [leg] we have to use ... which side to bend ... turn right/left, for neck turns").
+ * - "one-side": the whole set is done on one side (the plan's side, or the one the person picks); say it at the start.
+ * - "each-side-in-turn": left and right alternate; one rep = one left and one right. Either side may go first.
+ * - "none": both sides together, nothing to say.
+ * `part` is what moves. For single-leg balance the side is the LIFTED leg (the person stands on the other one).
+ */
+export type SidePart = "leg" | "arm" | "head turn" | "head tilt" | "body bend" | "body turn";
+export interface SideUse {
+  how: "one-side" | "each-side-in-turn" | "none";
+  part: SidePart | null;
+  /** True when the named side is the limb in the air and the person stands on the other one (balance). */
+  standsOnOther?: boolean;
+}
+const SIDE_PART: Record<string, SidePart> = {
+  "neck-rotation": "head turn",
+  "neck-side-bend": "head tilt",
+  "shoulder-flexion": "arm",
+  "shoulder-abduction": "arm",
+  "elbow-flexion": "arm",
+  "side-bend": "body bend",
+  "trunk-rotation": "body turn",
+  "bird-dog": "leg",
+  "straight-leg-raise": "leg",
+  "hip-abduction": "leg",
+  marching: "leg",
+  "hip-extension": "leg",
+  "forward-lunge": "leg",
+  "seated-knee-extension": "leg",
+  "hamstring-curl": "leg",
+  "single-leg-stance": "leg",
+  "glutes-all-fours-foam-pads": "leg",
+  "hamstring-stretch-belt": "leg",
+};
+export function sideUse(def: Pick<ExerciseDefinition, "id" | "laterality">): SideUse {
+  if (def.laterality === "bilateral") return { how: "none", part: null };
+  const part = SIDE_PART[def.id] ?? null;
+  return {
+    how: def.laterality === "unilateral" ? "one-side" : "each-side-in-turn",
+    part,
+    ...(def.id === "single-leg-stance" ? { standsOnOther: true } : {}),
+  };
+}
