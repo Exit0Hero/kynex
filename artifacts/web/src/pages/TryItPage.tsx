@@ -86,6 +86,11 @@ function TryIt({ def, patient, engine }: { def: ExerciseDefinition; patient: boo
   const lastSeen = useRef(0);
   const tipShownAt = useRef(new Map<string, number>());
   const finished = useRef(false);
+  // A covered lens, or a camera that stopped sending pictures: no old "Good", number or lines stay (phone test, 27 Dec 2026).
+  const lastCall = useRef(performance.now());
+  const coveredAt = useRef(-Infinity);
+  const covered = useRef(false);
+  const shadeCanvas = useRef<HTMLCanvasElement | null>(null);
   live.current = { lang, voiceOn, facing };
 
   const target = targetOf(def);
@@ -101,6 +106,13 @@ function TryIt({ def, patient, engine }: { def: ExerciseDefinition; patient: boo
       const video = camera.videoRef.current;
       if (!tr || !video || finished.current) return;
       const now = performance.now();
+      lastCall.current = now;
+      if (now - coveredAt.current > 1000 && video.videoWidth) {
+        coveredAt.current = now;
+        covered.current = brightness(video, (shadeCanvas.current ??= document.createElement("canvas"))) < 18;
+      }
+      // A covered lens is no picture: nothing is counted from it.
+      if (covered.current) frame = null;
       let state: "good" | "fault" | "idle" = "idle";
 
       if (frame) {
@@ -114,8 +126,15 @@ function TryIt({ def, patient, engine }: { def: ExerciseDefinition; patient: boo
           const L = live.current.lang;
           // The first rep learns the person's range (28 Dec 2026): the coach's own words on screen too.
           const x = e as unknown as { type: string; remaining?: number };
+          const y = x as { type: string; remaining?: number; revised?: boolean; reason?: string };
           const range =
-            x.type === "range-start" ? RANGE_FIRST : x.type === "range-set" ? ((x.remaining ?? 0) > 0 ? RANGE_OTHER_SIDE : RANGE_NOW_COUNT) : x.type === "range-retry" ? RANGE_AGAIN : null;
+            y.type === "range-start"
+              ? RANGE_FIRST
+              : y.type === "range-set"
+                ? y.revised ? null : (y.remaining ?? 0) > 0 ? RANGE_OTHER_SIDE : RANGE_NOW_COUNT
+                : y.type === "range-retry"
+                  ? y.reason === "waiting" ? RANGE_FIRST : RANGE_AGAIN
+                  : null;
           const text = range ? range[L] : e.type === "fault" ? e.fault.message[L] : e.type === "partial" ? e.cue[L] : null;
           // The same tip at most once every 10 s, so it never looks stuck on screen.
           if (text && now - (tipShownAt.current.get(text) ?? -Infinity) >= TIP_REPEAT_MS) {
@@ -154,6 +173,18 @@ function TryIt({ def, patient, engine }: { def: ExerciseDefinition; patient: boo
   );
 
   const camera = useCamera(onFrame, engine);
+
+  // No new picture for 1.5 s: clear the lines, the number and the "Good" (they showed with the lens covered on 27 Dec).
+  useEffect(() => {
+    if (camera.status !== "running") return;
+    const id = setInterval(() => {
+      if (performance.now() - lastCall.current < 1500) return;
+      setNoPersonSince((v) => v ?? performance.now());
+      const c = canvas.current;
+      c?.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+    }, 500);
+    return () => clearInterval(id);
+  }, [camera.status]);
 
   // Keep the screen awake while the camera runs.
   useEffect(() => {
@@ -500,4 +531,17 @@ function Toggle<T extends string>({ value, onChange, options }: { value: T; onCh
       ))}
     </div>
   );
+}
+
+/** Average brightness of the picture, 0 to 255 (a covered lens is near 0). */
+function brightness(video: HTMLVideoElement, c: HTMLCanvasElement): number {
+  c.width = 16;
+  c.height = 12;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return 255;
+  ctx.drawImage(video, 0, 0, 16, 12);
+  const d = ctx.getImageData(0, 0, 16, 12).data;
+  let all = 0;
+  for (let i = 0; i < d.length; i += 4) all += 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!;
+  return all / (16 * 12);
 }

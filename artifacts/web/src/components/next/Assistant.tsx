@@ -21,6 +21,7 @@ import { allowSound, soundAllowed, TalkAudio } from "../../lib/talk/audio.ts";
 import { isEcho } from "../../lib/talk/echo.ts";
 import { videoTalking } from "../../lib/media.ts";
 import { isSpeaking, stopSpeaking } from "../../lib/voice.ts";
+import { exercisePain } from "../../lib/exercise-pain.ts";
 
 /**
  * Kynex's voice, kept above every page so the microphone stays on while the patient moves around
@@ -422,6 +423,8 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           return { needs_yes: true, question: "Shall I tell your physio this?" };
         }
         case "report_extreme_pain":
+          // Nobody in pain is asked for a second first rep (28 Dec 2026): the camera screen, if up, stops the counter asking.
+          exercisePain();
           askYes(
             en ? "Shall I send this alert to your physio now?" : "क्या मैं यह अलर्ट अभी आपके फ़िज़ियो को भेज दूँ?",
             en ? `"${name} is reporting extreme pain." Your physio and the care team see it at once.` : `"${name} बहुत तेज़ दर्द बता रहे हैं।"`,

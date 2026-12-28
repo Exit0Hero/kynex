@@ -16,6 +16,7 @@ import { KynexAI } from "./next/KynexAI.tsx";
 import { onExerciseVoice } from "../lib/assistant/screen.ts";
 import { VideoStage } from "./next/VideoStage.tsx";
 import { halvesOf, repTally } from "../lib/halves.ts";
+import { onExercisePain } from "../lib/exercise-pain.ts";
 import { bothWays, sideLabel, sideNext, sideStart } from "../lib/guidance.ts";
 import { playSound } from "../lib/sounds.ts";
 import { TrackRecorder } from "../lib/track.ts";
@@ -200,7 +201,10 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
-  const [light, setLight] = useState<"ok" | "dark" | "backlit" | null>(null);
+  const [light, setLight] = useState<"ok" | "dark" | "covered" | "backlit" | null>(null);
+  // A covered lens or a camera that stopped sending pictures: nothing old stays on screen (phone test, 27 Dec 2026).
+  const coveredRef = useRef(false);
+  const lastCall = useRef(performance.now());
   const lightAt = useRef(-Infinity);
   const lightCanvas = useRef<HTMLCanvasElement | null>(null);
   // Good reps (or holds) per side, for the left / right counts on screen.
@@ -396,7 +400,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     const nr = lastSet ? r + 1 : r;
     const ns = lastSet ? 1 : s + 1;
     if (lastSet) newTracker(rounds[nr]);
-    else if (tracker.current) setStart.current = countOf(def, tracker.current.snapshot());
+    else if (tracker.current) {
+      setStart.current = countOf(def, tracker.current.snapshot());
+      // Every set starts with its own first rep, which learns the range (28 Dec 2026).
+      (tracker.current as { relearnRange?: () => void }).relearnRange?.();
+    }
     windows.current.push({ set: globalSet(nr, ns), side: rounds[nr] ?? null, start: performance.now(), end: 0 });
     setRound(nr);
     setSet(ns);
@@ -435,9 +443,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       const video = camera.videoRef.current;
       if (!video || finished.current) return;
       const now = performance.now();
+      lastCall.current = now;
       if (now - lightAt.current > 1000 && video.videoWidth) {
         lightAt.current = now;
-        setLight(lightOf(video, (lightCanvas.current ??= document.createElement("canvas"))));
+        const l = lightOf(video, (lightCanvas.current ??= document.createElement("canvas")));
+        coveredRef.current = l === "covered";
+        setLight(l);
+      }
+      // A covered lens is treated as no picture: nothing is counted from it and nothing old is drawn.
+      if (coveredRef.current) {
+        frame = null;
+        display = null;
       }
       if (frame) {
         if (lostSince.current !== null) {
@@ -552,9 +568,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               // The first rep learns the person's range and is not counted (the user, 28 Dec 2026): the coach's own words.
               text = RANGE_FIRST[L];
             } else if (x.type === "range-set") {
-              text = ((x as { remaining?: number }).remaining ?? 0) > 0 ? RANGE_OTHER_SIDE[L] : RANGE_NOW_COUNT[L];
+              // A normal rep that replaced a small range is just counted: nothing to say.
+              const set = x as { remaining?: number; revised?: boolean };
+              if (!set.revised) text = (set.remaining ?? 0) > 0 ? RANGE_OTHER_SIDE[L] : RANGE_NOW_COUNT[L];
             } else if (x.type === "range-retry") {
-              text = RANGE_AGAIN[L];
+              // Nothing moved at all: the first line again; a small or off-form try: once more.
+              text = (x as { reason?: string }).reason === "waiting" ? RANGE_FIRST[L] : RANGE_AGAIN[L];
             } else if (x.type === "uncertain") {
               // The experimental engine could not judge an attempt (D-146): say so kindly, on screen only (no clip).
               text = L === "en" ? "I couldn't be sure about that one, no worries, keep going." : "इस बार मैं पक्का नहीं देख पाया, कोई बात नहीं, आगे बढ़िए।";
@@ -635,6 +654,26 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   const finishRef = useRef(finish);
   finishRef.current = finish;
+
+  // No new picture for 1.5 s (a frozen camera): clear the drawn part and the card, and show "Step into view".
+  useEffect(() => {
+    if (camera.status !== "running") return;
+    const id = setInterval(() => {
+      if (performance.now() - lastCall.current < 1500) return;
+      setSeen(false);
+      if (wrongRef.current) {
+        wrongRef.current = null;
+        setWrong(null);
+      }
+      const v = camera.videoRef.current;
+      if (canvas.current && v) drawHighlight(canvas.current, v, null, { mirror: facing === "user", joints: [] });
+    }, 500);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.status, facing]);
+
+  // Pain reported while the exercise runs: never ask for a second first rep (28 Dec 2026).
+  useEffect(() => onExercisePain(() => (tracker.current as { endRangeTries?: () => void } | null)?.endRangeTries?.()), []);
 
   // What Kynex can do while the camera is up.
   useEffect(
@@ -753,7 +792,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ? `Stand about ${metres} metres away${def.view === "side" ? ", side-on" : ""}`
         : `लगभग ${metres} मीटर दूर${def.view === "side" ? ", बगल से" : ""} खड़े हों`);
   const lightHint =
-    light === "dark"
+    light === "covered"
+      ? lang === "en" ? "I can't see the camera picture. Is the lens covered?" : "कैमरे की तस्वीर नहीं दिख रही। क्या लेंस ढका है?"
+      : light === "dark"
       ? lang === "en" ? "A little dark. Turn on a light." : "रोशनी कम है। लाइट जला लीजिए।"
       : light === "backlit"
         ? lang === "en" ? "Too bright behind you. Turn a little." : "पीछे से तेज़ रोशनी है। थोड़ा मुड़ जाइए।"
@@ -889,6 +930,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 )}
                 {!seen && <span className="mt-0.5 block text-[#ffb983]">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</span>}
                 {placed && s?.status === "calibrating" && <span className="mt-0.5 block">{lang === "en" ? "Hold still…" : "हिलिए मत…"}</span>}
+                {(s as { rangeSmall?: boolean } | null)?.rangeSmall && <span className="mt-0.5 block">{lang === "en" ? "Small movement" : "छोटी मूवमेंट"}</span>}
                 {(s as { rangeLearning?: boolean } | null)?.rangeLearning && s?.status !== "calibrating" && <span className="nx-need mt-0.5 block">{RANGE_FIRST[lang].split(/(?<=[.।])\s/)[0]}</span>}
               </p>
               {/* Half a rep done: what to do next. Otherwise one short correction at a time, just below the count. */}
@@ -938,7 +980,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             {lang === "en" ? "Paused · tap to carry on" : "रुका हुआ · आगे बढ़ने के लिए टैप करें"}
           </button>
         )}
-        {wrong && phase === "live" && (
+        {wrong && seen && phase === "live" && (
           <div className="nx-wrong" role="alert">
             {wrong.picture && <img src={wrong.picture} alt="" />}
             <p>
@@ -998,7 +1040,7 @@ function Tutorial({ exerciseId, lang }: { exerciseId: string; lang: Lang }) {
 }
 
 /** Average brightness of the picture, and of its edges against its middle (a window behind the person). */
-function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" | "backlit" {
+function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" | "covered" | "backlit" {
   c.width = 32;
   c.height = 24;
   const ctx = c.getContext("2d", { willReadFrequently: true });
@@ -1015,6 +1057,7 @@ function lightOf(video: HTMLVideoElement, c: HTMLCanvasElement): "ok" | "dark" |
       else (edge += l), nEdge++;
     }
   const avg = all / (32 * 24);
+  if (avg < 18) return "covered";
   if (avg < 45) return "dark";
   if (edge / nEdge - mid / nMid > 70 && edge / nEdge > 180) return "backlit";
   return "ok";

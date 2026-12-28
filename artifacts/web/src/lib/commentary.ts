@@ -19,7 +19,7 @@ const PERFECT_TEN = L("Ten! Perfect set! Every single rep with good form. Well d
 const PERFECT = L("Perfect set! Every single rep with good form. Well done!", "शानदार सेट! हर बार सही फ़ॉर्म में। शाबाश!");
 const goodOfTen = (n: number) => L(`Good set. ${n} out of 10 with good form.`, `अच्छा सेट। 10 में से ${n} सही फ़ॉर्म में।`);
 /** A set with no form problem but a rep that did not go all the way: no "Perfect set" (phone test, 27 Dec 2026), and never a push to go further. */
-const SHORT_SET = L("Good set. Go only as far as feels comfortable.", "अच्छा सेट। उतना ही जाइए जितना आराम से हो सके।");
+const SHORT_SET = L("Good set. Go only as far as feels comfortable.", "अच्छा सेट। जितना आराम से हो सके, उतना ही कीजिए।");
 const GOOD_MOST = L("Good set. Most of your reps had good form.", "अच्छा सेट। ज़्यादातर बार सही फ़ॉर्म में।");
 const TOUGH = L("That's the set done. Take your time. We'll work on the form together in the next one.", "सेट पूरा हुआ। आराम से। अगले सेट में हम मिलकर फ़ॉर्म सुधारेंगे।");
 const TOUGH_LAST = L("That's the set done. Take your time. We'll work on the form together next time.", "सेट पूरा हुआ। आराम से। अगली बार हम मिलकर फ़ॉर्म सुधारेंगे।");
