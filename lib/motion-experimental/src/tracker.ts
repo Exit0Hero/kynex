@@ -210,7 +210,28 @@ export interface SessionResult {
   activeSeconds: number;
   secondaryBest: Record<string, number>;
   thresholds: { reps?: RepRule; hold?: HoldRule };
+  /** Assessment coverage (28 Dec 2026): how much of the session the camera could assess, and why not. Diagnostics only. */
+  coverage?: AssessmentCoverage;
 }
+
+/**
+ * Assessment coverage (directive engines 9 and 11, 28 Dec 2026; criteria bench/results/2026-12-28-assessment-coverage).
+ * Each frame-to-frame interval is given to the status the tracker was in after the earlier frame; the part of an
+ * interval beyond 200 ms (no pose frame arrived) is `untracked`. Whole milliseconds on the frames' clock, so the buckets
+ * add up to round(endedAt) - round(startedAt). Engineering diagnostics: no clinical meaning, never shown to patients.
+ */
+export interface AssessmentCoverage {
+  ms: Record<TrackerStatus | "untracked", number>;
+  /** (ready + active + holding) / total; 0 for an empty session. */
+  assessableShare: number;
+  /** Intervals with no pose frame for TRACKING_GAP_MS or more. */
+  trackingGaps: number;
+  /** Frames marked as a re-acquired person (identity not established: counting paused for re-placement). */
+  reacquisitions: number;
+}
+
+/** Longest frame-to-frame interval still counted as tracked time (the same cap as activeMs). */
+const COVERAGE_FRAME_MS = 200;
 
 export interface TrackerOptions {
   /** Side for unilateral exercises. Defaults to the side closest to the camera. */
@@ -780,6 +801,9 @@ export class ExerciseTracker {
   private frames = 0;
   private visibleFrames = 0;
   private activeMs = 0;
+  private coverageMs: Record<TrackerStatus | "untracked", number> = { placing: 0, calibrating: 0, "not-visible": 0, "wrong-view": 0, ready: 0, active: 0, holding: 0, untracked: 0 };
+  private trackingGaps = 0;
+  private reacquisitions = 0;
   private wasVisible = true;
   private lastVisibility = 0;
   private status: TrackerStatus = "ready";
@@ -947,6 +971,14 @@ export class ExerciseTracker {
     if (!Number.isFinite(f.t) || (this.frames > 0 && f.t <= this.lastT)) return events;
     if (this.firstT === null) this.firstT = f.t;
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
+    if (this.frames > 0) {
+      const iv = Math.round(f.t) - Math.round(this.lastT);
+      const seen = Math.min(iv, COVERAGE_FRAME_MS);
+      this.coverageMs[this.status] += seen;
+      this.coverageMs.untracked += iv - seen;
+      if (f.t - this.lastT >= TRACKING_GAP_MS) this.trackingGaps++;
+    }
+    if (f.reacquired) this.reacquisitions++;
     if (this.frames > 0 && (f.reacquired || f.t - this.lastT >= TRACKING_GAP_MS)) {
       // A new subject epoch can begin sooner than the normal gap timeout.
       // Practice has no placement pause to discard a half-finished cycle.
@@ -2245,6 +2277,19 @@ export class ExerciseTracker {
       activeSeconds: Math.round(this.activeMs / 100) / 10,
       secondaryBest,
       thresholds: { reps: this.repRule ?? undefined, hold: this.holdRule ?? undefined },
+      coverage: this.coverage(),
+    };
+  }
+
+  private coverage(): AssessmentCoverage {
+    const ms = { ...this.coverageMs };
+    const total = Object.values(ms).reduce((a, b) => a + b, 0);
+    const assessable = ms.ready + ms.active + ms.holding;
+    return {
+      ms,
+      assessableShare: total ? Math.round((assessable / total) * 1000) / 1000 : 0,
+      trackingGaps: this.trackingGaps,
+      reacquisitions: this.reacquisitions,
     };
   }
 }

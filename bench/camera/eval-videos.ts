@@ -11,7 +11,7 @@ import type { RecordedClip } from "../src/recorded-events.ts";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { PoseSmoother } from "../../lib/motion-experimental/src/filters.ts";
-import { ExerciseTracker, framingFor, headFramingEligible, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
+import { ExerciseTracker, framingFor, headFramingEligible, type SessionResult, type TrackerEvent } from "../../lib/motion-experimental/src/tracker.ts";
 // HEAD_FRAMING=1 (23 Dec 2026 investigation): neck exercises use head-and-shoulders framing and anchoring.
 const HEAD = process.env.HEAD_FRAMING === "1";
 const TRACE = process.env.TRACE;
@@ -41,7 +41,7 @@ const labels = parseCountLabels(labelsPath ? readFileSync(labelsPath, "utf8") : 
 export interface VideoRow extends RecordedClip {
   kind: string; seconds: number; frames: number; personPct: number; requiredPct: number; trackerVisiblePct: number;
   reacquisitions: number; flaggedPct: number; withheldPct: number; full: number; partial: number; uncertain: number; label: number | null; countErr: number | null;
-  faults: Record<string, number>; faultEvents: number; framingEvents: number; detectMed: number | null; detectP95: number | null; multiPerson: number;
+  faults: Record<string, number>; coverage?: SessionResult["coverage"]; coverageSpanMs: number; faultEvents: number; framingEvents: number; detectMed: number | null; detectP95: number | null; multiPerson: number;
 }
 const rows: VideoRow[] = [];
 for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()) {
@@ -128,7 +128,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     placed: events.some(e => e.type === "placement" && e.ok), reacquisitions,
     flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
-    faults, faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,
+    faults, coverage: res.coverage, coverageSpanMs: Math.round(res.endedAt) - Math.round(res.startedAt), faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,
     detectMed: (meta.detectMsMedian as number) ?? null, detectP95: (meta.detectMsP95 as number) ?? null, multiPerson: (meta.multiPerson as number) ?? 0,
   });
 }
@@ -154,6 +154,18 @@ if (lab.length) {
   const exactAny = lab.filter((r) => r.full + r.partial === r.label).length, absAny = lab.reduce((s, r) => s + Math.abs(r.full + r.partial - r.label!), 0);
   if (GUARDS.size) md.push("", `Guards: ${[...GUARDS].join(", ")}. Frames with a flagged joint (jump/swap): ${flaggedFrames} of ${guardedFrames} (${(100 * flaggedFrames / Math.max(1, guardedFrames)).toFixed(1)}%). Per clip: ${rows.filter((r) => r.flaggedPct > 0).map((r) => `${r.id} ${r.flaggedPct}%`).join(", ") || "none"}.`);
   md.push("", `Labelled videos: ${lab.length} (${labReps} labelled reps). Full reps only: exact ${exact}/${lab.length}, total |count error| ${abs}. Full + partial (every recorded attempt): exact ${exactAny}/${lab.length}, total |error| ${absAny}.`);
+}
+// Assessment coverage (28 Dec 2026, bench/results/2026-12-28-assessment-coverage): share of each clip's time in each
+// tracker status. Diagnostics only. C1: the buckets must add up to the clip's span exactly.
+const cov = rows.filter((r) => r.coverage);
+if (cov.length) {
+  const keys = ["placing", "calibrating", "not-visible", "wrong-view", "ready", "active", "holding", "untracked"] as const;
+  const pct = (r: VideoRow, k: (typeof keys)[number]) => (r.coverageSpanMs ? Math.round((100 * r.coverage!.ms[k]) / r.coverageSpanMs) : 0);
+  const bad = cov.filter((r) => Object.values(r.coverage!.ms).reduce((a, b) => a + b, 0) !== r.coverageSpanMs);
+  md.push("", "### Assessment coverage (% of each clip's time; diagnostics only)", "",
+    `| video | assessable % | ${keys.join(" | ")} | tracking gaps | re-acquired |`, `|---|---|${keys.map(() => "---").join("|")}|---|---|`,
+    ...cov.map((r) => `| ${r.id} | ${Math.round(100 * r.coverage!.assessableShare)} | ${keys.map((k) => pct(r, k)).join(" | ")} | ${r.coverage!.trackingGaps} | ${r.coverage!.reacquisitions} |`),
+    "", `Coverage consistency (C1): ${cov.length - bad.length}/${cov.length} clips add up exactly${bad.length ? `; mismatched: ${bad.map((r) => r.id).join(", ")}` : ""}.`);
 }
 writeFileSync(outPath, md.join("\n") + "\n");
 writeFileSync(outPath.replace(/\.md$/, ".json"), JSON.stringify(rows, null, 1));

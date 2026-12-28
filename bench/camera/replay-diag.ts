@@ -83,3 +83,8 @@ if (process.env.MOVES) {
 const live = run.events.filter((e) => e.kind === "rep-analysis").map((e) => (((e.value as { start: number }).start - t0) / 1000).toFixed(1));
 console.log(`live ${live.length}: ${live.join(" ")}`);
 console.log(`replay${brief ? " (brief resume on)" : ""} ${reps.length}: ${reps.join(" ")}${brief ? `  [brief resumes ${briefResumes}]` : ""}`);
+// Assessment coverage (28 Dec 2026): seconds in each tracker status over the replayed run (diagnostics only).
+{
+  const c = tracker.peek().coverage;
+  if (c) console.log(`coverage: assessable ${Math.round(c.assessableShare * 100)} % | ${Object.entries(c.ms).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)} s`).join(", ")} | tracking gaps ${c.trackingGaps}, re-acquired ${c.reacquisitions}`);
+}
