@@ -14,6 +14,8 @@ import { Link } from "wouter";
 import { LangSwitch } from "../components/LangSwitch.tsx";
 import { Card, Shell } from "../components/Shell.tsx";
 import { hasVideo } from "../lib/exercise-videos.ts";
+import { unlockSounds } from "../lib/sounds.ts";
+import { askMotionPermission } from "../lib/tilt.ts";
 import { useLang } from "../lib/lang.ts";
 import { CALIBRATION_LABELS, doseText, label, POSITION_LABELS, regionLabel, t, VIEW_LABELS } from "../lib/labels.ts";
 import { Tag } from "./LibraryPage.tsx";
@@ -60,7 +62,7 @@ export function ExercisePage({ me, slug }: { me: Me; slug: string }) {
       </div>
 
       {!video && (
-        <Link href={patient ? `/learn/${e.slug}/try` : `/library/${e.slug}/try`} className="btn-primary">
+        <Link href={patient ? `/learn/${e.slug}/try` : `/library/${e.slug}/try`} className="btn-primary" onClick={() => (unlockSounds(), askMotionPermission()) /* the camera opens at once: this tap lets the phone play sound and read the level */}>
           <span aria-hidden>●</span> {patient ? (lang === "en" ? "Try it with the camera" : "कैमरे के साथ आज़माइए") : t("tryIt", lang)}
         </Link>
       )}

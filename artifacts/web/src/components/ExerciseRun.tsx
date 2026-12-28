@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RANGE_AGAIN, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_OTHER_SIDE, STEPPING_TEST_LIMIT, toSavedAnalysis, VoiceCoach as RoutedCoach, type FramingIssue, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { diagEvent, diagTrack } from "../lib/camera-diag.ts";
-import { drawHighlight, snapHighlight, useCamera } from "../lib/pose.ts";
+import { drawHighlight, drawPose, snapHighlight, useCamera } from "../lib/pose.ts";
+import { markTalking } from "../lib/media.ts";
 import { MoveWatch, type LevelHint } from "../lib/level.ts";
 import { placementFor } from "../lib/placement.ts";
 import { buzz, useLevel } from "../lib/use-level.ts";
@@ -55,6 +56,8 @@ interface Props {
   cameraFallback?: string | null;
   /** The patient found this exercise hard last time: a little extra encouragement during the set. */
   encourage?: boolean;
+  /** "Try it with the camera": the same screen, marked "Practice · not saved", with the lines on the body and their key; nothing recorded. */
+  practice?: boolean;
 }
 
 /** One side = a round of all the sets. One-side-at-a-time exercises prescribed "both" do left, then right. */
@@ -118,7 +121,7 @@ function CameraRun(props: CameraProps) {
   return <CameraRunWith {...props} def={def} engine={engine} />;
 }
 
-function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, encourage = false, engine }: CameraProps & { engine: MotionEngine }) {
+function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, onManual, encourage = false, practice = false, engine }: CameraProps & { engine: MotionEngine }) {
   const { ExerciseTracker, framingFor, framingText } = engine;
   // D-FB-1 / D-DIAG-1 (experimental engine only): framing and tracking-loss guidance before technique feedback, and every
   // line traced in the camera diagnostics. The original engine keeps the original coach.
@@ -132,7 +135,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [set, setSet] = useState(1);
   const [restLeft, setRestLeft] = useState(0);
   const [snap, setSnap] = useState<TrackerSnapshot | null>(null);
-  const [tip, setTip] = useState<{ text: string; at: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; at: number; ms?: number } | null>(null);
   const [seen, setSeen] = useState(true);
   const [everPlaced, setEverPlaced] = useState(false);
   // The tutorial and the camera are both always on screen, as on a video call (project head, 17 Dec 2026): one is
@@ -204,6 +207,21 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const [light, setLight] = useState<"ok" | "dark" | "covered" | "backlit" | null>(null);
   // A covered lens or a camera that stopped sending pictures: nothing old stays on screen (phone test, 27 Dec 2026).
   const coveredRef = useRef(false);
+  const [headHigh, setHeadHigh] = useState(false);
+  const headHighRef = useRef(false);
+  const poseState = useRef<"good" | "fault" | "idle">("idle");
+  /** Plays the in-place or out-of-place sound once the voice is quiet (waits up to 4 s); the assistant's microphone is told it is us. */
+  const placeSound = (sound: "in" | "out") => {
+    const started = performance.now();
+    const tryPlay = () => {
+      if (isSpeaking() && performance.now() - started < 4000) return void setTimeout(tryPlay, 250);
+      const marker = document.createElement("audio");
+      markTalking(marker, true);
+      playSound(sound);
+      setTimeout(() => markTalking(marker, false), 700);
+    };
+    tryPlay();
+  };
   const lastCall = useRef(performance.now());
   const lightAt = useRef(-Infinity);
   const lightCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -456,6 +474,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         display = null;
       }
       if (frame) {
+        const nose = (display ?? frame).image[0];
+        const high = !!nose && (nose.visibility ?? 1) > 0.5 && nose.y < 0.18;
+        if (high !== headHighRef.current) {
+          headHighRef.current = high;
+          setHeadHigh(high);
+        }
         if (lostSince.current !== null) {
           lostMs.current += now - lostSince.current;
           lostSince.current = null;
@@ -508,7 +532,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             // Each meaning has its own sound; words only come after the rep (see VoiceCoach).
             // With the voice on, the spoken number is the rep sound; the beep is only for voice off.
             const sound = VoiceCoach.soundFor(e);
-            if (sound && !(sound === "rep" && live.current.voiceOn)) playSound(sound);
+            // In place / out of place (the project head, 28 Dec 2026): a short soft sound once each time, only with the sound on,
+            // never over the voice. The rep beep stays for when the voice is off, as approved.
+            if (sound === "in" || sound === "out") {
+              if (live.current.voiceOn) placeSound(sound);
+            } else if (sound && !(sound === "rep" && live.current.voiceOn)) playSound(sound);
             if (e.type === "rep" && e.rep.full && e.rep.side) sideDone.current[e.rep.side]++;
             // A rep with a form note still counts (project head, 17 Dec 2026): it is added to "need a correction", and
             // its card says "Counted." (the card is made here if the slip was only seen at the end of the rep).
@@ -581,10 +609,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             // The card already says it: no second copy under the count.
             if (text && text !== wrongRef.current?.rule.cue[L] && now - (tipShownAt.current.get(text) ?? -Infinity) >= 2000) {
               tipShownAt.current.set(text, now);
-              setTip({ text, at: now });
+              // The first-rep lines are the only guidance until their clips exist: they stay a little longer.
+              setTip({ text, at: now, ms: x.type.startsWith("range-") ? 6000 : 3500 });
             }
           }
           diagTrack(s.status, s.progress, s.reps.total);
+          poseState.current = s.activeFaults.length ? "fault" : s.status === "active" || s.status === "holding" ? "good" : "idle";
           if (inSet() >= perSet) {
             setSnap(s);
             endSet(now);
@@ -612,7 +642,11 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       // other number). It is still never said over a playing line, and the coach drops it if it waited too long.
       if (cue) sayInSet(cue.text, now, inSetPriority(cue, coach.current instanceof RoutedCoach));
       // Nothing is drawn on the body but the part that is going wrong (no tracking lines, project head, 12 Dec).
-      if (canvas.current) drawHighlight(canvas.current, video, display ?? frame, { mirror: facing === "user", joints: wrongRef.current?.joints ?? [] });
+      if (canvas.current) {
+        // Practice shows the lines on the body (the project head, 28 Dec 2026); the session shows only the part going wrong.
+        if (practice) drawPose(canvas.current, video, display ?? frame, { mirror: facing === "user", focus, state: poseState.current });
+        else drawHighlight(canvas.current, video, display ?? frame, { mirror: facing === "user", joints: wrongRef.current?.joints ?? [] });
+      }
     },
     // `camera` is created just below; only its stable video ref is read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -629,7 +663,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     void camera.start(facing).then(() => {
       if (!active || finished.current) return;
       const stream = camera.videoRef.current?.srcObject;
-      recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
+      if (!practice) recorder.current.start(stream instanceof MediaStream && stream.active ? stream : null);
     });
     say(
       rounds[0]
@@ -744,7 +778,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
 
   const s = snap;
   const count = s ? Math.max(0, countOf(def, s) - setStart.current) : 0;
-  const showTip = tip && performance.now() - tip.at < 3500 ? tip.text : null;
+  const showTip = tip && performance.now() - tip.at < (tip.ms ?? 3500) ? tip.text : null;
   const side = rounds[round];
   const placed = s?.placed ?? false;
   // Fix 2.2: the experimental engine says why the person is not in place.
@@ -779,18 +813,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
     const id = setTimeout(() => setJustReady(false), def.laterality === "alternating" ? 4500 : 2500);
     return () => clearTimeout(id);
   }, [ready]);
-  // One short line under the bar while lining up.
+  // One short line while lining up: never a distance (the project head, 28 Dec 2026). The phone first, then what the
+  // camera says is missing ("Could you step back a little?"), then "Step into view".
   const liningUp = running && phase === "live" && !level.moved && !ready;
-  const metres = framing === "upper" ? 2 : 3;
-  // The phone comes first: while it is not standing up, the line under the bar says so (not "stand 3 metres away").
   const hint = !levelOk
     ? lang === "en" ? "First, stand the phone upright." : "पहले फ़ोन को सीधा खड़ा कीजिए।"
-    : framingHint ??
-    (everPlaced
-      ? lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए"
-      : lang === "en"
-        ? `Stand about ${metres} metres away${def.view === "side" ? ", side-on" : ""}`
-        : `लगभग ${metres} मीटर दूर${def.view === "side" ? ", बगल से" : ""} खड़े हों`);
+    : framingHint ?? (!placed || !seen ? (everPlaced ? (lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए") : lang === "en" ? "Step into view" : "कैमरे के सामने आइए") : null);
   const lightHint =
     light === "covered"
       ? lang === "en" ? "I can't see the camera picture. Is the lens covered?" : "कैमरे की तस्वीर नहीं दिख रही। क्या लेंस ढका है?"
@@ -799,9 +827,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
       : light === "backlit"
         ? lang === "en" ? "Too bright behind you. Turn a little." : "पीछे से तेज़ रोशनी है। थोड़ा मुड़ जाइए।"
         : null;
-  const setLabel = [
-    def.name[lang],
-    side ? sideLabel(def.id, side)[lang] : null,
+  const subLine = [
+    side ? sideLabel(def.id, side)[lang] : def.kind === "reps" ? (lang === "en" ? `${perSet} reps` : `${perSet} बार`) : lang === "en" ? `${holdSeconds} seconds` : `${holdSeconds} सेकंड`,
     item.sets > 1 ? (lang === "en" ? `set ${set} of ${item.sets}` : `सेट ${set} / ${item.sets}`) : null,
   ]
     .filter(Boolean)
@@ -824,6 +851,23 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   }, [count, isAlt]);
   const shownHalves = flash ? { left: true, right: true, next: null } : halves;
   const prompt = halves?.next && !flash ? halfPrompt(def.id, halves.next, lang) : null;
+  const rangeSmall = !!(s as { rangeSmall?: boolean } | null)?.rangeSmall;
+  const statusAmber = need > 0;
+  const statusLine =
+    need > 0
+      ? lang === "en" ? (need === 1 ? "1 needs a correction" : `${need} need a correction`) : `${need} में सुधार चाहिए`
+      : placed && s?.status === "calibrating"
+        ? lang === "en" ? "Hold still…" : "हिलिए मत…"
+        : rangeSmall
+          ? lang === "en" ? "Small movement" : "छोटी मूवमेंट"
+          : rounds.length > 1
+            ? rounds.map((sd) => `${sd === "left" ? (lang === "en" ? "L" : "लेफ़्ट") : lang === "en" ? "R" : "राइट"} ${Math.min(perSet * item.sets, sideDone.current[sd!])}/${perSet * item.sets}`).join("   ")
+            : null;
+  const message = liningUp
+    ? (lightHint ?? hint)
+    : justReady && count === 0
+      ? `${lang === "en" ? "Perfect. Stay there." : "बहुत बढ़िया। वहीं रहिए।"}${isAlt ? ` ${bothWays(def.id)[lang]}` : ""}`
+      : prompt ?? showTip ?? (!seen ? (lang === "en" ? "Step into view" : "कैमरे के सामने आइए") : null);
   const camBig = stage === "cam";
   const swapStage = () => setStage((v) => (v === "cam" ? "tut" : "cam"));
 
@@ -874,20 +918,38 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             <NIco name="sound" />
           </button>
         </div>
-        {liningUp ? (
-          <p className="nx-shint" role="status">
-            {hint}
-            {lightHint && <span className="mt-1 block text-[15px] font-medium text-white/85">{lightHint}</span>}
-          </p>
-        ) : justReady && count === 0 ? (
-          <p className="nx-shint" role="status">
-            {lang === "en" ? "Perfect. Stay there." : "बहुत बढ़िया। वहीं रहिए।"}
-            {isAlt && <span className="mt-1 block text-[18px] font-semibold">{bothWays(def.id)[lang]}</span>}
-          </p>
-        ) : (
-          running &&
-          phase === "live" && (
-            <>
+        {/* One row under the top bar (approved 28 Dec 2026): the name and the reps or the side on the left, the count on the right;
+            under it (beside it on a computer) one short message that goes once it has been said. It turns see-through when the
+            person's head is near the top of the picture, so it never covers them. */}
+        {running && phase === "live" && (
+          <div className={`nx-top2 ${headHigh ? "thin" : ""}`}>
+            <div className="nx-info" role="status">
+              <b>{def.name[lang]}</b>
+              <span>{subLine}</span>
+              {practice && <i className="nx-ptag">{lang === "en" ? "Practice · not saved" : "प्रैक्टिस · सेव नहीं होगा"}</i>}
+              {statusLine && <em className={statusAmber ? "amber" : ""}>{statusLine}</em>}
+              {isAlt && shownHalves && !liningUp && (
+                <span className="nx-halves">
+                  {(["left", "right"] as const).map((sd) => (
+                    <i key={sd} className={shownHalves[sd] ? "done" : shownHalves.next === sd ? "now" : ""}>
+                      {shownHalves[sd] && <NIco name="check" />}
+                      {sd === "left" ? (lang === "en" ? "Left" : "लेफ़्ट") : lang === "en" ? "Right" : "राइट"}
+                    </i>
+                  ))}
+                </span>
+              )}
+              {practice && (
+                <span className="nx-key" aria-hidden>
+                  <i className="g" />
+                  {lang === "en" ? "Moving well" : "सही चल रहा है"}
+                  <i className="o" />
+                  {lang === "en" ? "Check the tip" : "सुझाव देखिए"}
+                  <i className="w" />
+                  {lang === "en" ? "Getting ready" : "तैयारी"}
+                </span>
+              )}
+            </div>
+            {!liningUp && !(justReady && count === 0) && (
               <div key={count} className={`nx-cnt ${count > 0 ? "sw" : ""}`} aria-live="polite" role={def.kind === "reps" ? undefined : "timer"}>
                 {isAlt && shownHalves && (
                   <svg className="nx-ring2" viewBox="0 0 92 92" aria-hidden>
@@ -898,49 +960,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 {def.kind === "reps" ? (
                   <span>{`${count}/${perSet}`}</span>
                 ) : (
-                  <span>
+                  <span className="nx-hold">
                     {holdLeft}
                     <small>{lang === "en" ? "seconds" : "सेकंड"}</small>
                   </span>
                 )}
               </div>
-              <p className="nx-setl">
-                {setLabel}
-                {rounds.length > 1 && (
-                  <span className="mt-0.5 block font-medium tabular-nums">
-                    {rounds
-                      .map((sd) => `${sd === "left" ? (lang === "en" ? "L" : "लेफ़्ट") : lang === "en" ? "R" : "राइट"} ${Math.min(perSet * item.sets, sideDone.current[sd!])}/${perSet * item.sets}`)
-                      .join("   ")}
-                  </span>
-                )}
-                {need > 0 && (
-                  <span className="nx-need mt-0.5 block">
-                    {lang === "en" ? (need === 1 ? "1 needs a correction" : `${need} need a correction`) : `${need} में सुधार चाहिए`}
-                  </span>
-                )}
-                {isAlt && shownHalves && (
-                  <span className="nx-halves mt-1.5">
-                    {(["left", "right"] as const).map((sd) => (
-                      <i key={sd} className={shownHalves[sd] ? "done" : shownHalves.next === sd ? "now" : ""}>
-                        {shownHalves[sd] && <NIco name="check" />}
-                        {sd === "left" ? (lang === "en" ? "Left" : "लेफ़्ट") : lang === "en" ? "Right" : "राइट"}
-                      </i>
-                    ))}
-                  </span>
-                )}
-                {!seen && <span className="mt-0.5 block text-[#ffb983]">{lang === "en" ? "Step into view" : "कैमरे के सामने आइए"}</span>}
-                {placed && s?.status === "calibrating" && <span className="mt-0.5 block">{lang === "en" ? "Hold still…" : "हिलिए मत…"}</span>}
-                {(s as { rangeSmall?: boolean } | null)?.rangeSmall && <span className="mt-0.5 block">{lang === "en" ? "Small movement" : "छोटी मूवमेंट"}</span>}
-                {(s as { rangeLearning?: boolean } | null)?.rangeLearning && s?.status !== "calibrating" && <span className="nx-need mt-0.5 block">{RANGE_FIRST[lang].split(/(?<=[.।])\s/)[0]}</span>}
+            )}
+            {message && (
+              <p className="nx-msg2" role="status">
+                <span>{message}</span>
               </p>
-              {/* Half a rep done: what to do next. Otherwise one short correction at a time, just below the count. */}
-              {(prompt || showTip) && (
-                <p role="status" className={`nx-pop ${isAlt ? "low" : ""}`}>
-                  {prompt ?? showTip}
-                </p>
-              )}
-            </>
-          )
+            )}
+          </div>
         )}
         {level.moved && phase === "live" && <PhoneMoved lang={lang} />}
         {camera.status === "loading" && <p className="absolute inset-0 grid place-items-center text-white/80">{lang === "en" ? "Starting camera…" : "कैमरा शुरू हो रहा है…"}</p>}

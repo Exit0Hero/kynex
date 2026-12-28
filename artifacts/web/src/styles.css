@@ -1590,3 +1590,36 @@ html[data-text="large"] .nx-sheet:has(.nt-times) { max-height: calc((100dvh - 32
   .nx-vok { margin-top: 0; }
   .nx-vcard { margin-top: var(--s-3); }
 }
+
+/* Exercise screen, 28 Dec 2026 (approved drawings v3): one row under the top bar with the name and the reps or side on the left and
+   the count on the right; one short message under it (beside it on a computer). Large type: the person is about 3 m away.
+   The row turns see-through while the person's head is near the top of the picture, so it never hides them. */
+.nx-top2 { position: absolute; z-index: 4; left: 12px; right: 12px; top: calc(max(14px, env(safe-area-inset-top)) + 68px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; transition: opacity 0.3s; }
+.nx-top2.thin { opacity: 0.35; }
+.nx-top2 .nx-info { flex: 1; min-width: 0; padding: 8px 16px 9px; border-radius: 20px; background: rgb(14 22 34 / 0.62); color: #fff; line-height: 1.15; }
+.nx-top2 .nx-info b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+.nx-top2 .nx-info > span:not(.nx-halves):not(.nx-key) { display: block; margin-top: 2px; font-size: 19px; font-weight: 700; color: rgb(255 255 255 / 0.94); }
+.nx-top2 .nx-info em { display: block; margin-top: 3px; font-size: 15px; font-style: normal; font-weight: 600; color: rgb(255 255 255 / 0.9); }
+.nx-top2 .nx-info em.amber { color: #ffb983; }
+.nx-top2 .nx-ptag { display: inline-block; margin-top: 6px; padding: 2px 11px; border: 1.5px dashed rgb(255 255 255 / 0.85); border-radius: 999px; font-size: 13px; font-style: normal; font-weight: 700; }
+.nx-top2 .nx-halves { margin-top: 6px; justify-content: flex-start; }
+.nx-top2 .nx-halves i { min-height: 30px; padding: 0 12px; font-size: 14px; }
+.nx-top2 .nx-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: rgb(255 255 255 / 0.9); }
+.nx-top2 .nx-key i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-left: 4px; }
+.nx-top2 .nx-key i:first-child { margin-left: 0; }
+.nx-top2 .nx-key i.g { background: #2f9e73; }
+.nx-top2 .nx-key i.o { background: #f2812e; }
+.nx-top2 .nx-key i.w { background: #fff; }
+.nx-top2 .nx-cnt { position: static; margin: 0; width: 76px; height: 76px; font-size: 25px; flex: none; transform: none; }
+.nx-top2 .nx-cnt .nx-hold { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; text-align: center; }
+.nx-top2 .nx-cnt .nx-hold small { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; }
+.nx-top2 .nx-msg2 { flex-basis: 100%; margin: 0; text-align: center; }
+.nx-top2 .nx-msg2 span { display: inline-block; max-width: 100%; padding: 8px 15px; border-radius: 16px; background: rgb(14 22 34 / 0.8); color: #fff; font-size: 17px; font-weight: 700; line-height: 1.25; }
+@media (min-width: 1024px) {
+  .nx-stage.cam-big { --rw: min(760px, calc(65% - 48px)); }
+  .nx-stage.tut-big { --rw: min(760px, calc(35% - 48px)); }
+  .nx-stage .nx-top2 { top: 98px; left: calc(var(--cx) - var(--rw) / 2); right: auto; width: var(--rw); flex-wrap: nowrap; transition: left 0.5s cubic-bezier(0.22, 0.8, 0.2, 1), width 0.5s cubic-bezier(0.22, 0.8, 0.2, 1), opacity 0.3s; }
+  .nx-stage.tut-big .nx-top2 { flex-wrap: wrap; }
+  .nx-stage .nx-top2 .nx-msg2 { flex: 1 1 0; text-align: left; }
+  .nx-stage.tut-big .nx-top2 .nx-msg2 { flex-basis: 100%; }
+}

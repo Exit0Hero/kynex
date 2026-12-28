@@ -696,7 +696,7 @@ function Thumb({ item, tone }: { item: PlanItem; tone: number }) {
 /* ------------------------------------------------------------------ result pieces */
 
 /** The green tick is for something done. Stopped with nothing counted: a quiet grey ring, no tick. */
-function DoneRing({ done = true }: { done?: boolean }) {
+export function DoneRing({ done = true }: { done?: boolean }) {
   return (
     <span className={`nx-ring mt-2 size-[112px] ${done ? "" : "quiet"}`}>
       <svg viewBox="0 0 40 40">
@@ -920,7 +920,7 @@ function After({
 /* ------------------------------------------------------------------ the frame of the session's light screens */
 
 /** A light, full-height screen of the session flow, with the Kynex button. `slim` keeps it narrow on a computer. */
-function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNode; slim?: boolean }) {
+export function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNode; slim?: boolean }) {
   return (
     <main className="min-h-dvh">
       <div className={`nx-page mx-auto flex min-h-dvh flex-col px-4 py-5 lg:px-6 lg:py-8 ${slim ? "max-w-[560px]" : "max-w-[1040px]"}`}>{children}</div>
