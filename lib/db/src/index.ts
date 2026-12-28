@@ -74,7 +74,7 @@ async function connect(): Promise<Connection> {
     };
   }
   if (process.env.NODE_ENV === "production") {
-    throw new Error("DATABASE_URL is not set. Add a PostgreSQL database on Replit before deploying.");
+    throw new Error("DATABASE_URL is not set. Set it to this server's PostgreSQL connection link (Replit: Database tab; Render staging: Environment, see docs/STAGING.md), then restart.");
   }
   // Local development only: a real Postgres engine compiled to WebAssembly,
   // stored in <repo>/.local-db so nothing needs installing.
