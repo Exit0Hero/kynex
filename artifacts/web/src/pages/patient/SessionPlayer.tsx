@@ -37,7 +37,8 @@ import { streakDays } from "../../lib/progress.ts";
 import { unlockSounds } from "../../lib/sounds.ts";
 import { askMotionPermission } from "../../lib/tilt.ts";
 import { saveVideo } from "../../lib/videos.ts";
-import { speak, stopSpeaking } from "../../lib/voice.ts";
+import { hasClips, speak, stopSpeaking } from "../../lib/voice.ts";
+import { nameAndDose } from "../../lib/guidance.ts";
 import { JUST_FINISHED_KEY, sessionMinutes } from "../PatientHome.tsx";
 
 type Lang = "en" | "hi";
@@ -168,6 +169,8 @@ interface Tally {
   target: number;
   /** Counted reps (or holds) with no form problem flagged; null when the camera was not used. */
   good: number | null;
+  /** Counted reps that did not go all the way (camera only). */
+  short?: number;
 }
 
 function tallyOf(item: PlanItem, out: RunOutput): Tally {
@@ -182,7 +185,7 @@ function tallyOf(item: PlanItem, out: RunOutput): Tally {
   // Every rep the camera counted is counted, whatever its form; the ones with a form note are "need a correction".
   if (r.mode === "camera" && isReps) {
     const t = repTally(r.reps, alternating);
-    return { counted: t.done, target, good: t.done - t.flawed };
+    return { counted: t.done, target, good: t.done - t.flawed, short: t.short };
   }
   const counted = isReps ? r.repsFull : r.holdsDone;
   const good = r.mode !== "camera" ? null : r.holds.filter((h) => h.completed && h.faults.length === 0).length;
@@ -249,7 +252,14 @@ function Player({
     if (getVideoExercise(items[index]!.exercise.slug)) return setStep({ kind: "run", index, mode: "manual" });
     // iPhones only share the motion sensor (for the phone level check) when asked inside a tap.
     askMotionPermission();
-    const def = getExercise(items[index]!.exercise.slug);
+    const item = items[index]!;
+    const def = getExercise(item.exercise.slug);
+    // First the exercise and how many (phone test, 27 Dec 2026: "what exercise am I doing?"). Until the whole line has Fola
+    // clips, the name alone is said (it has a clip).
+    if (def) {
+      const intro = nameAndDose(def.name, { reps: def.kind === "reps", perSet: item.reps ?? def.dose.reps ?? 10, sets: item.sets, holdSeconds: item.holdSeconds ?? def.dose.holdSeconds ?? 10 });
+      say(hasClips(intro, lang) ? intro : def.name);
+    }
     // The care note is not on screen, so it is said once here. The camera screen then says "Get into position".
     const care = def?.precautions.length ? def.precautions : null;
     if (care) say(W(`Take care. ${care.map((p) => p.en).join(" ")}`, `ध्यान रखिए। ${care.map((p) => p.hi).join(" ")}`));
@@ -767,6 +777,7 @@ function ExerciseSummary({ lang, item, out, t, streak, holds }: { lang: Lang; it
   const en = lang === "en";
   const camera = out.result.mode === "camera";
   const need = t.good === null ? 0 : Math.max(0, t.counted - t.good);
+  const short = t.short ?? 0;
   const def = getExercise(item.exercise.slug);
   const topId = Object.entries(out.result.faultCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
   const slip = camera && need > 0 && topId ? def?.faults.find((f) => f.id === topId) : undefined;
@@ -777,10 +788,12 @@ function ExerciseSummary({ lang, item, out, t, streak, holds }: { lang: Lang; it
         <div className="nx-g nx-sum">
           <p className="nx-sumnum">
             <b>{t.counted}</b>
-            <small>{holds ? (en ? (t.counted === 1 ? "hold done" : "holds done") : "होल्ड पूरे") : en ? (t.counted === 1 ? "rep done" : "reps done") : "रेप पूरे"}</small>
+            <small>{holds ? (en ? (t.counted === 1 ? "hold done" : "holds done") : "होल्ड पूरे") : en ? (t.counted === 1 ? "rep done" : "reps done") : "बार किया"}</small>
           </p>
           {camera && need > 0 && <span className="nx-needchip">{en ? (need === 1 ? "1 needs a correction" : `${need} need a correction`) : `${need} में सुधार चाहिए`}</span>}
-          {camera && need === 0 && <span className="nx-wellchip">{en ? `All ${t.counted} done well` : `सब ${t.counted} अच्छे से हुए`}</span>}
+          {/* A rep that did not go all the way is not "done well" (phone test, 27 Dec 2026). */}
+          {camera && need === 0 && short > 0 && <span className="nx-needchip">{en ? (short === 1 ? "1 didn't go all the way" : `${short} didn't go all the way`) : `${short} पूरे नहीं गए`}</span>}
+          {camera && need === 0 && short === 0 && <span className="nx-wellchip">{en ? `All ${t.counted} done well` : `सब ${t.counted} अच्छे से हुए`}</span>}
         </div>
       )}
       {slip && (

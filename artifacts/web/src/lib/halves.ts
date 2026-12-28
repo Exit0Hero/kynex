@@ -26,12 +26,16 @@ export function halvesOf(fullLeft: number, fullRight: number): Halves {
 export interface RepTally {
   done: number;
   flawed: number;
+  /** Counted reps that did not go all the way (progress under `allTheWay`). */
+  short: number;
 }
 
 interface LoggedRep {
   side: string | null;
   full: boolean;
   faults: readonly unknown[];
+  /** Share of the range reached (saved reps carry it). */
+  progress?: number;
 }
 
 /**
@@ -39,13 +43,18 @@ interface LoggedRep {
  * A left-and-right exercise counts a rep as a turn each way: the n-th good left and the n-th good right make rep n,
  * and the rep needs a correction if either half did.
  */
-export function repTally(reps: readonly LoggedRep[], alternating: boolean): RepTally {
+export function repTally(reps: readonly LoggedRep[], alternating: boolean, allTheWay = 0.85): RepTally {
   const counted = reps.filter((r) => r.full);
-  if (!alternating) return { done: counted.length, flawed: counted.filter((r) => r.faults.length > 0).length };
-  const left = counted.filter((r) => r.side === "left").map((r) => r.faults.length > 0);
-  const right = counted.filter((r) => r.side === "right").map((r) => r.faults.length > 0);
+  const isShort = (r: LoggedRep) => r.progress !== undefined && r.progress < allTheWay;
+  if (!alternating) return { done: counted.length, flawed: counted.filter((r) => r.faults.length > 0).length, short: counted.filter(isShort).length };
+  const left = counted.filter((r) => r.side === "left");
+  const right = counted.filter((r) => r.side === "right");
   const done = Math.min(left.length, right.length);
   let flawed = 0;
-  for (let i = 0; i < done; i++) if (left[i] || right[i]) flawed++;
-  return { done, flawed };
+  let short = 0;
+  for (let i = 0; i < done; i++) {
+    if (left[i]!.faults.length > 0 || right[i]!.faults.length > 0) flawed++;
+    if (isShort(left[i]!) || isShort(right[i]!)) short++;
+  }
+  return { done, flawed, short };
 }

@@ -74,7 +74,7 @@ const LEVEL_WORDS: Record<NonNullable<LevelHint>, { en: string; hi: string }> = 
   "tilt-left": W("Turn the phone to the left", "फ़ोन को लेफ़्ट की तरफ़ घुमाइए"),
   "tilt-back": W("Lean the phone back a little", "फ़ोन को थोड़ा पीछे झुकाइए"),
   "tilt-forward": W("Tip the phone forward a little", "फ़ोन को थोड़ा आगे झुकाइए"),
-  "stand-up": W("Stand the phone up", "फ़ोन को खड़ा कीजिए"),
+  "stand-up": W("Stand the phone upright", "फ़ोन को सीधा खड़ा कीजिए"),
 };
 
 /** A wrong part of the body stays reddish, with its card, this long after the mistake. */
@@ -574,7 +574,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         }
         // A phone lying flat or tipped sees nobody: say how to stand the phone up first, never "step into view" (phone test, 27 Dec).
         const lostLine = !levelOkRef.current
-          ? (levelHintRef.current && levelHintRef.current !== "stand-up" ? LEVEL_WORDS[levelHintRef.current] : W("Stand the phone up.", "फ़ोन को खड़ा कीजिए।"))
+          ? (levelHintRef.current && levelHintRef.current !== "stand-up" ? LEVEL_WORDS[levelHintRef.current] : W("Stand the phone upright.", "फ़ोन को सीधा खड़ा कीजिए।"))
           : W("I can't see you. Step into the camera view.", "आप नहीं दिख रहे। कैमरे के सामने आइए।");
         if (coach.current instanceof RoutedCoach) coach.current.framing(lostLine, now, "tracking");
         else coach.current.offer("setup", lostLine, now);
@@ -737,7 +737,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const metres = framing === "upper" ? 2 : 3;
   // The phone comes first: while it is not standing up, the line under the bar says so (not "stand 3 metres away").
   const hint = !levelOk
-    ? lang === "en" ? "First, stand the phone up." : "पहले फ़ोन को खड़ा कीजिए।"
+    ? lang === "en" ? "First, stand the phone upright." : "पहले फ़ोन को सीधा खड़ा कीजिए।"
     : framingHint ??
     (everPlaced
       ? lang === "en" ? "Step back into view" : "कैमरे के सामने वापस आइए"
@@ -866,7 +866,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
                 )}
                 {need > 0 && (
                   <span className="nx-need mt-0.5 block">
-                    {lang === "en" ? (need === 1 ? "1 needs a correction" : `${need} need a correction`) : `${need} रेप में सुधार चाहिए`}
+                    {lang === "en" ? (need === 1 ? "1 needs a correction" : `${need} need a correction`) : `${need} में सुधार चाहिए`}
                   </span>
                 )}
                 {isAlt && shownHalves && (
