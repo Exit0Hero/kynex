@@ -271,7 +271,8 @@ export function useCamera(
           hardenedRecovery: sw.hardenedReacquisition, strictRecovery: research,
         }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
-        const swapGuard = experimental && sw.limbSwapGuard && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups }) : null;
+        // H13 (28 Dec 2026): limbSwapRestore runs the guard in restore mode (a confident swap is put back, an unclear one hidden).
+        const swapGuard = experimental && (sw.limbSwapGuard || sw.limbSwapRestore) && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups, restore: sw.limbSwapRestore }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
         // P5.1: jointJumpSecondaryAssisted = time-aware guard whose holds are decided by the live secondary model.
         const assisted = sw.jointJumpSecondaryAssisted && sw.secondaryVerification;
@@ -411,6 +412,7 @@ export function useCamera(
             const d = swapGuard.apply(intact);
             checked = d.frame;
             if (diagOn && d.swapped.length) diagEvent("limb-swap", d.swapped);
+            if (diagOn && d.restored?.length) diagEvent("limb-swap-restored", d.restored);
           }
           let jumped: number[] = [];
           if (jumpGuard && checked) {

@@ -25,6 +25,8 @@ export interface PipelineOptions {
   trackerOptions?: Record<string, unknown>;
   /** Limb swap guard (lib/motion-experimental limb-swap.ts) applied before the filter. */
   swapGuard?: boolean;
+  /** H13 restore mode of the limb swap guard (switch limbSwapRestore). */
+  swapRestore?: boolean;
   /** "original": the reference engine (lib/motion) tracker and exercise definitions. Default "experimental". */
   engine?: "original" | "experimental";
 }
@@ -49,10 +51,10 @@ export interface PipelineOutput {
 }
 
 export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>, opts: PipelineOptions = {}): PipelineOutput {
-  if (opts.swapGuard) {
+  if (opts.swapGuard || opts.swapRestore) {
     // Only the groups whose sides matter for the exercise (one-sided or alternating).
     const d = getExercise(exercise);
-    const g = new LimbSwapGuard({ groups: d && d.laterality !== "bilateral" ? ["arms", "legs"] : [] });
+    const g = new LimbSwapGuard({ groups: d && d.laterality !== "bilateral" ? ["arms", "legs"] : [], restore: !!opts.swapRestore });
     const src = frames;
     frames = (function* () { for (const f of src) yield f ? g.apply(f).frame : f; })();
   }

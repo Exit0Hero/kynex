@@ -46,6 +46,8 @@ export interface ScenarioSpec {
   /** Override the nominal rep duration (ms), e.g. to probe the shortest rep that counts. */
   repMs?: number;
   perturb?: Perturbations;
+  /** Shoulder abduction only: "alternating" (default, right then left) or "left" (every raise on the left: one-sided). */
+  sides?: "alternating" | "left";
 }
 
 export interface Sequence {
@@ -82,7 +84,7 @@ export function generate(spec: ScenarioSpec): Sequence {
     const cls = u < 0.4 ? "deep" : u < 0.6 ? "nearFull" : u < 0.85 ? "partial" : "small";
     const [lo, hi] = (spec.exercise === "squat" ? SQUAT_FLEX : ABD)[cls];
     const dur = repMs * (0.85 + 0.3 * r());
-    plan.push({ start: t0, dur, peak: lo + (hi - lo) * r(), side: spec.exercise === "squat" ? null : i % 2 === 0 ? "right" : "left" });
+    plan.push({ start: t0, dur, peak: lo + (hi - lo) * r(), side: spec.exercise === "squat" ? null : spec.sides === "left" ? "left" : i % 2 === 0 ? "right" : "left" });
     t0 += dur + restMs * (0.8 + 0.4 * r());
   }
   const total = t0 + 1000;

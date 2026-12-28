@@ -58,7 +58,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
   const integrity = GUARDS.has("integrity") ? new PoseIntegrity() : null;
   const swapGroups = def.laterality !== "bilateral" ? (["arms", "legs"] as const) : [];
-  const swap = GUARDS.has("swap") && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups] }) : null;
+  // H13 (28 Dec 2026): GUARDS=...,swaprestore runs the guard in restore mode (switch limbSwapRestore).
+  const swap = (GUARDS.has("swap") || GUARDS.has("swaprestore")) && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups], restore: GUARDS.has("swaprestore") }) : null;
   const jump = GUARDS.has("jump") ? new JointJumpGuard({ adaptive: GUARDS.has("adaptive") }) : null;
   let clipFlagged = 0;
   const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
@@ -100,6 +101,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       for (const e of evs) console.error(`${TRACE === "*" ? id + " " : ""}${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
     }
   }
+  if (process.env.SWAP_LOG && swap) console.error(`SWAP ${id} restored ${JSON.stringify(swap.restoredCounts)} uncertain ${JSON.stringify(swap.counts)}`);
   if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
   const res = tr.finish();
   // MOVES=<file.jsonl> (27 Dec 2026, movement audit): every movement the engine saw in this clip, one line each, with its

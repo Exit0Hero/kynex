@@ -25,6 +25,8 @@ export function cameraTestLink(href: string, allowed: boolean): string | null {
   consume("camrr", v => setSwitchOverride("reacquiredReference", v === "1"));
   // 28 Dec 2026 D-FORM-2: ?camsu=1 on, ?camsu=0 off.
   consume("camsu", v => setSwitchOverride("sideModeUnassessed", v === "1"));
+  // 28 Dec 2026 H13 left/right restore: ?camlr=1 on, ?camlr=0 off.
+  consume("camlr", v => setSwitchOverride("limbSwapRestore", v === "1"));
   // 25 Dec 2026 jitter trial: ?cam1p=1 runs the model for one person (the original app's setting); ?cam1p=0 back.
   consume("cam1p", v => setSwitchOverride("twoPersonDetection", v !== "1"));
   consume("camworker", v => {

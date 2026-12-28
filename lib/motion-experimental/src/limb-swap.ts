@@ -53,8 +53,10 @@ function torso(f: PoseFrame): number | null {
 
 export interface SwapDecision {
   frame: PoseFrame;
-  /** Limb groups flagged as swapped in this frame (marked not observed). */
+  /** Limb groups flagged as swapped in this frame (marked not observed). In restore mode: the ambiguous ones. */
   swapped: LimbGroup[];
+  /** Restore mode (switch limbSwapRestore): groups whose left/right labels were exchanged back in this frame. */
+  restored?: LimbGroup[];
 }
 
 export interface LimbSwapOptions {
@@ -64,6 +66,13 @@ export interface LimbSwapOptions {
    * loses frames (attempt 1: squat missed reps 15 -> 19 at 15 fps).
    */
   groups?: readonly LimbGroup[];
+  /**
+   * H13 (28 Dec 2026, switch limbSwapRestore, off by default; criteria
+   * bench/results/2026-12-28-limb-swap-restore/CRITERIA.md): a confident exchange (the test above) is exchanged BACK in
+   * image and world instead of hidden, and the corrected frame becomes the reference; a jump that an exchange explains
+   * better than movement but not confidently (crossed < straight) is marked not observed (identity uncertain).
+   */
+  restore?: boolean;
 }
 
 export class LimbSwapGuard {
@@ -71,10 +80,14 @@ export class LimbSwapGuard {
   private ref = new Map<LimbGroup, { t: number; pts: Map<number, { x: number; y: number }> }>();
   private inEpisode = new Set<LimbGroup>();
   private readonly groups: ReadonlySet<LimbGroup>;
+  private readonly restore: boolean;
 
   constructor(opts: LimbSwapOptions = {}) {
     this.groups = new Set(opts.groups ?? ["arms", "legs"]);
+    this.restore = !!opts.restore;
   }
+  /** Diagnostics (restore mode): groups exchanged back since construction. */
+  readonly restoredCounts: Record<LimbGroup, number> = { arms: 0, legs: 0 };
   /** Diagnostics: swaps flagged per group since construction. */
   readonly counts: Record<LimbGroup, number> = { arms: 0, legs: 0 };
 
@@ -84,6 +97,7 @@ export class LimbSwapGuard {
   }
 
   apply(f: PoseFrame): SwapDecision {
+    if (this.restore) return this.applyRestore(f);
     const scale = torso(f);
     const ax = f.aspect || 1;
     const swapped: LimbGroup[] = [];
@@ -124,5 +138,60 @@ export class LimbSwapGuard {
     for (const g of swapped) for (const pr of g === "arms" ? ARM_PAIRS : LEG_PAIRS) for (const i of pr) hide.add(i);
     const mark = (pts: Point3[]) => pts.map((p, i) => (hide.has(i) ? { ...p, visibility: 0 } : p));
     return { frame: { ...f, image: mark(f.image), world: mark(f.world) }, swapped };
+  }
+
+  private applyRestore(f: PoseFrame): SwapDecision {
+    const scale = torso(f);
+    const ax = f.aspect || 1;
+    const swapped: LimbGroup[] = [], restored: LimbGroup[] = [];
+    let image = f.image, world = f.world;
+    for (const [group, pairs] of [["arms", ARM_PAIRS], ["legs", LEG_PAIRS]] as const) {
+      if (!this.groups.has(group)) continue;
+      const prev = this.ref.get(group);
+      let confident = false, ambiguous = false;
+      const maxAge = this.inEpisode.has(group) ? MAX_EPISODE_MS : MAX_REF_AGE_MS;
+      if (scale && prev && f.t - prev.t <= maxAge && f.t > prev.t) {
+        let straight = 0, crossed = 0, sep = 0, n = 0;
+        for (const [l, r] of pairs) {
+          const L = image[l], R = image[r], pl = prev.pts.get(l), pr = prev.pts.get(r);
+          if (!ok(L) || !ok(R) || !pl || !pr) continue;
+          const d = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * ax, a.y - b.y) / scale;
+          straight += d(L, pl) + d(R, pr);
+          crossed += d(L, pr) + d(R, pl);
+          sep += d(pl, pr);
+          n++;
+        }
+        if (n >= 2) {
+          straight /= 2 * n; crossed /= 2 * n; sep /= n;
+          confident = sep >= MIN_SEPARATION[group] && straight > MIN_JUMP[group] && crossed < SWAP_RATIO * straight;
+          ambiguous = !confident && straight > MIN_JUMP[group] && crossed < straight;
+        }
+      }
+      if (confident) {
+        if (image === f.image) { image = image.slice(); world = world.slice(); }
+        for (const [l, r] of pairs) {
+          [image[l], image[r]] = [image[r]!, image[l]!];
+          [world[l], world[r]] = [world[r]!, world[l]!];
+        }
+        restored.push(group);
+        this.restoredCounts[group]++;
+      } else if (ambiguous) {
+        swapped.push(group);
+        this.counts[group]++;
+        this.inEpisode.add(group);
+        continue; // identity uncertain: keep the last trusted reference
+      }
+      this.inEpisode.delete(group);
+      const pts = new Map<number, { x: number; y: number }>();
+      for (const pr of pairs) for (const i of pr) { const p = image[i]; if (ok(p)) pts.set(i, { x: p.x, y: p.y }); }
+      this.ref.set(group, { t: f.t, pts });
+    }
+    if (swapped.length) {
+      const hide = new Set<number>();
+      for (const g of swapped) for (const pr of g === "arms" ? ARM_PAIRS : LEG_PAIRS) for (const i of pr) hide.add(i);
+      image = image.map((p, i) => (hide.has(i) ? { ...p, visibility: 0 } : p));
+      world = world.map((p, i) => (hide.has(i) ? { ...p, visibility: 0 } : p));
+    }
+    return { frame: image === f.image && world === f.world ? f : { ...f, image, world }, swapped, restored };
   }
 }

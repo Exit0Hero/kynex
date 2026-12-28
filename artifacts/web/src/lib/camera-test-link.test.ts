@@ -16,7 +16,7 @@ Object.assign(globalThis, {
 });
 
 test("camera links consume every recognised key once, including camaq, without changing other routing", () => {
-  const url = "https://localhost/session?camdiag=1&camlegs=1&camworker=0&camfps=30&camaq=0&camstab=0&camhr=1&camef=1&camhy=1&cam1p=1&camcr=1&camrr=1&camsu=1&lang=hi#start";
+  const url = "https://localhost/session?camdiag=1&camlegs=1&camworker=0&camfps=30&camaq=0&camstab=0&camhr=1&camef=1&camhy=1&cam1p=1&camcr=1&camrr=1&camsu=1&camlr=1&lang=hi#start";
   assert.equal(cameraTestLink(url, false), null);
   assert.equal(storage.size, 0);
   const next = cameraTestLink(url, true);
@@ -30,6 +30,7 @@ test("camera links consume every recognised key once, including camaq, without c
   assert.equal(savedOverrides().calfStandingReference, true, "camcr=1 turns the calf standing reference on");
   assert.equal(savedOverrides().reacquiredReference, true, "camrr=1 turns the re-acquired reference on");
   assert.equal(savedOverrides().sideModeUnassessed, true, "camsu=1 turns the D-FORM-2 fix on");
+  assert.equal(savedOverrides().limbSwapRestore, true, "camlr=1 turns the H13 left/right restore on");
   assert.equal(savedOverrides().displayLegIdentity, true);
   assert.equal(storage.get(DIAG_KEY), "1");
   assert.equal(diagOn, false);
