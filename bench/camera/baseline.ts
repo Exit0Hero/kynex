@@ -37,7 +37,8 @@ for (const c of lab.filter((x) => x.split !== "neg")) {
 }
 const shares = clips.map((c) => c.coverage?.assessableShare).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
 
-const syn = node("bench/run-synthetic.ts", []);
+// Patient settings: measurement smoother keeping unsmoothed landmarks + rep peak refinement (on for every patient).
+const syn = node("bench/run-synthetic.ts", ["--filter", "experimental-refined"]);
 const all = syn.split("\n").find((l) => l.startsWith("| ALL"))?.split("|").map((s) => s.trim()) ?? [];
 
 const row = {
@@ -55,7 +56,7 @@ const row = {
     assessableShareMedian: shares.length ? shares[shares.length >> 1] : null,
     perExercise,
   },
-  synthetic: { tier: "SYNTHETIC (generator labels)", dataset: "seeds 101-110", sequences: Number(all[2]), precision: all[3], recall: all[4], falsePositives: Number(all[5]), missed: Number(all[6]), fullOkPct: Number(all[8]), peakErrMedP95: all[10], lagMedP95Ms: all[12] },
+  synthetic: { tier: "SYNTHETIC (generator labels)", dataset: "seeds 101-110", config: "patient (experimental-refined)", sequences: Number(all[2]), precision: all[3], recall: all[4], falsePositives: Number(all[5]), missed: Number(all[6]), fullOkPct: Number(all[8]), peakErrMedP95: all[10], lagMedP95Ms: all[12] },
   targets: { note: "proposed engineering targets (directive section 10), not clinical criteria", precisionPct: 95, recallPct: 95, falseRepsOnNegatives: 0 },
   limitations: "No time-stamped human rep annotations: event-level precision/recall on real video is not measurable yet. Exact-count share is a proxy.",
 };

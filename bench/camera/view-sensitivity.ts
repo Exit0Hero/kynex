@@ -18,7 +18,7 @@ import { makeFrame, type PoseParams } from "../../lib/motion-experimental/test/s
 const TURNS = [0, 15, 30, 45, 60, 75, 90];
 // The movement each exercise actually makes, where the generator can make it (approximations named). Anything else is
 // "not covered": the generator's arms move only sideways, the thigh cannot lift, and lying or kneeling poses are absent.
-const MOVES: Record<string, [string, PoseParams]> = {
+export const MOVES: Record<string, [string, PoseParams]> = {
   "neck-rotation": ["head turn 60 deg", { headYaw: 60 }],
   "shoulder-abduction": ["arm raise sideways 150 deg", { abdL: 150 }],
   "lower-traps-wall-band": ["both arms raised sideways 150 deg (approximation of the Y raise)", { abdL: 150, abdR: 150 }],
