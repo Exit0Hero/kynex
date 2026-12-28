@@ -92,13 +92,6 @@ export const RANGE_AGAIN = t("Let's try that once more. Go only as far as feels 
  */
 export const AWAITING_CLIPS: ReadonlySet<string> = new Set([
   NEAR_MISS_TIP.en,
-  RANGE_FIRST.en,
-  RANGE_OTHER_SIDE.en,
-  RANGE_NOW_COUNT.en,
-  RANGE_AGAIN.en,
-  "Try placing your hands at shoulder height",
-  "Try placing both hands at the same height",
-  "Try keeping your body in one straight line",
   "You're a little far from the phone. Could you come a little closer?",
 ]);
 const recorded = (line: LocalisedText): boolean => !AWAITING_CLIPS.has(line.en);
