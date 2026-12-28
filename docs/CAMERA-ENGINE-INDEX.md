@@ -11,6 +11,7 @@ other names; this index points to them instead of duplicating them. Update the p
 | CAMERA_EXPERIMENT_REGISTER | `docs/CAMERA-OPTIMISATION-REGISTER-2026-12-25.md` (register + "not to repeat"), `docs/CAMERA-PROGRESS-LEDGER.md`, `CAMERA_ROADMAP.md` |
 | CAMERA_REFERENCE_REGISTER | `docs/CAMERA_REFERENCE_REGISTER.md` |
 | EXERCISE_CAPABILITY_MATRIX | `docs/EXERCISE_CAPABILITY_MATRIX.md` (generated from the code; a bench test keeps it current) |
+| (measurement view limits) | `docs/CAMERA_VIEW_SENSITIVITY.md` (generated, synthetic) |
 | CAMERA_SAFETY_REGISTER | `docs/CAMERA_SAFETY_REGISTER.md` |
 | CAMERA_DEVICE_MATRIX | Phone results in `bench/results/2026-12-22-heavy-phone/`, `2026-12-25-phone-session/`, `docs/camera-evidence/`. One test phone so far (owner's, Adreno 740). Not yet a matrix: needs more devices. |
 | CAMERA_DEPLOYMENT_GUIDE | `docs/STAGING.md`, `render.yaml` |

@@ -44,6 +44,11 @@ real video cannot be measured: there are no time-stamped human rep annotations a
 1. **Assessability, not counting, causes most errors.** 21 of the 24 count errors come from 5 clips where the camera
    could assess the movement for 0-22 % of the time (never placed, wrong view). On the well-assessed clips the error
    is 3. 16 of 65 clips never pass placement. Affects every exercise. (Found with today's coverage measure.)
+   **Correction (Day 2, same day):** those 5 clips had already been classified on 25 Dec
+   (`bench/results/2026-12-25-protocol-benchmark/`) as recordings that break the app's setup rules (edited with camera
+   cuts, feet cropped, no still start), where refusing is the correct, safe behaviour. This is therefore not an engine
+   weakness to fix. On valid recordings the real counting errors are squat-7 (-1), lunges-7 (+1) and squat-3 (-1; a
+   borderline clip that reads 5 or 6 depending on whether the GPU or CPU produced the landmarks, not a regression).
 2. **No independent time-stamped ground truth.** Only 6 of 36 exercises have any labelled recording; labels are counts,
    not rep times; no angle reference beyond a partial marking set. Precision, recall and angle error targets in the
    directive cannot be measured until this exists.
