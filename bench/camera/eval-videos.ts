@@ -78,6 +78,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   // hold fed with the other poses' outline boxes on the same frame, plus the whole-rep check (a rep spanning a doubt is
   // discarded). Needs GUARDS with subject (continuity association).
   const mpHold = process.env.MP === "1" ? new DetectorIdentityHold() : null;
+  // 29 Dec 2026 (bench/results/2026-12-29-whole-rep/CRITERIA.md): WR=1 whole-rep check on the guard's own signals.
+  const wr = process.env.WR === "1";
   const doubt: number[] = [];
   const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
   const events: TrackerEvent[] = [];
@@ -85,7 +87,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const need = [...new Set(def.required("left").concat(def.required("right")))];
   for (const [fi, a] of j.frames.entries()) {
     if (dh && fi >= 3 && det![fi - 3] && (!sched || ran.has(fi - 3))) dh.detector({ t: unpackDiagFrame(j.frames[fi - 3]!.length > 1 ? j.frames[fi - 3]! : a).t, boxes: det![fi - 3]! });
-    if (a.length <= 1) { if (sched && sched.decide(fi, null, { reacquired: false, holding: prevHold })) ran.add(fi); if (subject) subject.select([]); tr.miss(); continue; }
+    if (a.length <= 1) { if (wr && a.length === 1) doubt.push(a[0]!); if (sched && sched.decide(fi, null, { reacquired: false, holding: prevHold })) ran.add(fi); if (subject) subject.select([]); tr.miss(); continue; }
     person++;
     let raw = unpackDiagFrame(a);
     if (subject) {
@@ -100,6 +102,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
         if (mpHold.needsReadiness) { mpHold.needsReadiness = false; doubt.push(raw.t); if (chosen) chosen.reacquired = true; }
       }
       if (chosen && subject.held && process.env.IL_TRACE) ilHolds[subject.holdReason ?? "?"] = (ilHolds[subject.holdReason ?? "?"] ?? 0) + 1;
+      if (wr && (!chosen || subject.held || subject.needsVerification || subject.needsReadiness)) doubt.push(raw.t);
       if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
     }
@@ -139,7 +142,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
   const res = tr.finish();
   let mpDiscarded = 0;
-  if (mpHold) for (const r of res.reps) if (r.full && doubt.some((d) => d >= r.startMs && d <= r.endMs)) { (r as { full: boolean }).full = false; mpDiscarded++; }
+  if (wr && process.env.WR_LOG) console.error(`WRLOG ${id} doubtFrames ${doubt.length} fullReps ${res.reps.filter((r) => r.full).length} repsWithDoubtInside ${res.reps.filter((r) => r.full && doubt.some((d) => d >= r.startMs && d <= r.endMs)).length}`);
+  if (mpHold || wr) for (const r of res.reps) if (r.full && doubt.some((d) => d >= r.startMs && d <= r.endMs)) { (r as { full: boolean }).full = false; mpDiscarded++; }
   // MOVES=<file.jsonl> (27 Dec 2026, movement audit): every movement the engine saw in this clip, one line each, with its
   // outcome (completed, completed-deviation, partial, uncertain, or small = started but never an attempt).
   if (process.env.MOVES) {
@@ -163,7 +167,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     trackerVisiblePct: Math.round(100 * res.visibleRatio),
     durationMs: 1000 * j.frames.length / j.fps,
     predictions: res.reps.map(({ startMs, endMs, full, side, peak, observations }) => ({ startMs, endMs, full, side, peak, turnAtPeak: observations?.turnAtPeak ?? null })),
-    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions, ...(mpHold ? { mpDiscarded, mpHeld: mpHold.stats.heldFrames } : {}),
+    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions, ...(mpHold || wr ? { mpDiscarded, mpHeld: mpHold?.stats.heldFrames ?? 0 } : {}),
     flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
     faults, coverage: res.coverage, coverageSpanMs: Math.round(res.endedAt) - Math.round(res.startedAt), faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,

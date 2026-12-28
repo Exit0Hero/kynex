@@ -41,14 +41,16 @@ function runOne(d: ExerciseDefinition, move: PoseParams, gap: { start: number; l
   const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
   const tr = new ExerciseTracker(d, { placement: true, resetCycleOnReacquisition: true, framing: framingFor(d), startFootRoom: START_FOOT_ROOM, peakRefinement: true, ...(process.env.SWEEP_OPTS ? JSON.parse(process.env.SWEEP_OPTS) : {}) } as never);
   let marked = false;
+  // WR=1 (29 Dec 2026, bench/results/2026-12-29-whole-rep/): a full rep spanning a missing frame is discarded.
+  const doubt: number[] = [];
   const end = repStart(REPS) + 1500;
   for (let t = 0; t <= end; t += 1000 / FPS) {
-    if (gap && t >= gap.start && t < gap.start + gap.len) { tr.miss(); continue; }
+    if (gap && t >= gap.start && t < gap.start + gap.len) { tr.miss(); doubt.push(t); continue; }
     let f = lift(makeFrame(t, pose(move, level(t))));
     if (gap && gap.reacquired && !marked && t >= gap.start + gap.len) { f = { ...f, reacquired: true }; marked = true; }
     tr.update(sm.apply(f));
   }
-  return tr.finish().reps.filter((r) => r.full);
+  return tr.finish().reps.filter((r) => r.full && !(process.env.WR === "1" && doubt.some((x) => x >= r.startMs && x <= r.endMs)));
 }
 
 export function sweep(): { controls: Record<string, number>; cases: GapCase[] } {

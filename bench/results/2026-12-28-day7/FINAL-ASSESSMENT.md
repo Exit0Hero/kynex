@@ -90,6 +90,7 @@ identical to their frozen results; no engine or app file changed since the Day 7
 | Scheduled / triggered detection | failed, 6 schedules x 2 detectors (29 Dec) | same |
 | Skeleton signals for takeover (study) | no usable signal (29 Dec) | `2026-12-29-identity-signals/` |
 | Native multi-person + whole-rep check | failed 6 of 8 rules, closed (29 Dec); whole-rep check itself removed every wrong-person rep | `2026-12-29-multi-person/` |
+| Whole-rep identity check on the one-person camera | **passed all frozen rules** (29 Dec): wrong-person reps 1 → 0, no single-person count changed; bench-only, awaiting the owner's decision on an off-by-default tracker option | `2026-12-29-whole-rep/` |
 | Heavy model, MoveNet, RTMW3D | rejected (too slow / no gain) | reference register |
 
 ## 8. Supervised clinical beta: readiness and blockers
@@ -122,8 +123,8 @@ handling or FDA status for TrueMotion is published.
 **P0 – patient safety**
 1. Real two-person recordings (protocol `docs/TWO-PERSON-RECORDING-PROTOCOL-2026-12-25.md`), with a locked held-out
    part: the only way to measure H1 honestly.
-2. New candidate: **whole-rep commit on today's one-person camera** (count a rep only if the guard reported no doubt,
-   gap or re-placement during it). The only identity idea that worked this week; frozen criteria first, two attempts.
+2. **Whole-rep check on today's camera:** passed its frozen rules on 29 Dec (bench-only). Next: an off-by-default
+   tracker option with unit tests, a phone check, then the owner's decision. It protects counted reps, not live frames.
 3. Owner's phone checks of H13 restore, D-FORM-2 and the gap fix, then the owner's decision on enabling them.
 4. Goniometer comparison for the main angles (squat depth, shoulder flexion/abduction, knee in lunge).
 5. Physiotherapist review of fault limits and doses.

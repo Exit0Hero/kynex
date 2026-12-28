@@ -57,6 +57,8 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   // outline boxes on the same frame, and the whole-rep check (a rep spanning any doubt is discarded, never counted).
   const mpHold = mp ? new DetectorIdentityHold() : null;
   const doubtTimes: number[] = []; let discardedReps = 0, discardedWrongReps = 0;
+  // 29 Dec 2026 (bench/results/2026-12-29-whole-rep/CRITERIA.md): WR=1 on V = -4: whole-rep check on the guard's own signals.
+  const wr = V === -4 && process.env.WR === "1";
   // 29 Dec 2026 (CRITERIA-schedule.md): DH_SCHED=every|P<n>|P<n>+T runs the detector only on scheduled/triggered frames.
   const sched = dh && process.env.DH_SCHED ? new DetectorSchedule(process.env.DH_SCHED) : null;
   const ran = new Set<number>(); let prevHold = false;
@@ -101,6 +103,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       if (mpHeld || sc.needsVerification || sc.needsReadiness || (picked && sc.held)) doubtTimes.push(t);
     }
     const dhHold = (dh ? dh.hold(t, picked) : false) || mpHeld;
+    if (wr && (!picked || sc1.needsVerification || sc1.needsReadiness)) doubtTimes.push(t);
     prevHold = dhHold;
     const sel = (picked && V !== -3 && sc.held) || dhHold ? null : picked;
     if (picked && !sel) held++;
@@ -136,7 +139,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       }
       if (f && who === "patient") measuredPatientK.push(k);
       for (const e of tracker.update(f)) {
-        if (e.type === "rep" && e.rep.full && mp && doubtTimes.some((d) => d >= e.rep.startMs && d <= e.rep.endMs)) {
+        if (e.type === "rep" && e.rep.full && (mp || wr) && doubtTimes.some((d) => d >= e.rep.startMs && d <= e.rep.endMs)) {
           discardedReps++;
           if (wrongTimes.some((w) => w >= e.rep.startMs && w <= e.rep.endMs)) discardedWrongReps++;
           continue;

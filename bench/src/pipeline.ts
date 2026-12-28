@@ -27,6 +27,8 @@ export interface PipelineOptions {
   swapGuard?: boolean;
   /** H13 restore mode of the limb swap guard (switch limbSwapRestore). */
   swapRestore?: boolean;
+  /** Whole-rep identity check (29 Dec 2026, bench/results/2026-12-29-whole-rep/): a full rep spanning a dropped frame is discarded. */
+  wholeRep?: boolean;
   /** "original": the reference engine (lib/motion) tracker and exercise definitions. Default "experimental". */
   engine?: "original" | "experimental";
 }
@@ -72,8 +74,11 @@ export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>
   const out: PoseFrame[] = [];
   let n = 0;
   const t0 = performance.now();
+  const doubt: number[] = []; let lastT: number | null = null, gap = false;
   for (const raw of frames) {
-    if (!raw) { tracker.miss(); continue; }
+    if (!raw) { tracker.miss(); gap = true; continue; }
+    if (gap && lastT !== null) doubt.push((lastT + raw.t) / 2);
+    gap = false; lastT = raw.t;
     const f = filter ? filter.apply(raw) : raw;
     n++;
     out.push(f);
@@ -89,6 +94,7 @@ export function runPipeline(exercise: string, frames: Iterable<PoseFrame | null>
   const reps: PredRep[] = [];
   for (const e of events) {
     if (e.type !== "rep" && e.type !== "partial") continue;
+    if (opts.wholeRep && e.rep.full && doubt.some((d) => d >= e.rep.startMs && d <= e.rep.endMs)) continue;
     reps.push({ startMs: e.rep.startMs, endMs: e.rep.endMs, full: e.rep.full, side: e.rep.side, peak: e.rep.peak });
   }
   return { reps, events, trace, frames: out, hostMsPerFrame };

@@ -26,6 +26,7 @@ const filterName = args.get("filter") ?? "experimental";
 const engine = (args.get("engine") ?? "experimental") as "original" | "experimental";
 const swapGuard = args.get("swap-guard") === "1";
 const swapRestore = args.get("swap-restore") === "1";
+const wholeRep = args.get("whole-rep") === "1";
 const sides = (args.get("sides") ?? "alternating") as "alternating" | "left";
 const ALL_P = { ...PERTURBATIONS, ...EXTRA_PERTURBATIONS };
 // experimental-refined: the engine's smoother keeping unsmoothed landmarks + tracker rep peak refinement.
@@ -42,14 +43,14 @@ for (const exercise of list("exercise", "squat,shoulder-abduction") as ScenarioS
         const scores: SequenceScore[] = [];
         for (const seed of seeds) {
           const seq = generate({ exercise, fps, speed, seed, perturb: ALL_P[perturb], ...(sides === "left" ? { sides } : {}) });
-          const out = runPipeline(exercise, seq.frames, { filter: makeFilter(), peakRefinement: refine, engine, swapGuard, swapRestore });
+          const out = runPipeline(exercise, seq.frames, { filter: makeFilter(), peakRefinement: refine, engine, swapGuard, swapRestore, wholeRep });
           scores.push(scoreSequence(out, seq.labels));
         }
         rows.push({ key: `${exercise} ${perturb} ${speed} ${fps}fps`, scores });
         all.push(...scores);
       }
 
-const meta = nodeMeta({ engine, pipeline: `engine=${engine} filter=${filterName}`, dataset: `synthetic seeds ${seedsArg}`, switches: { measurementSmoothing: filterName !== "none", repPeakRefinement: refine, limbSwapGuard: swapGuard, limbSwapRestore: swapRestore, sides } });
+const meta = nodeMeta({ engine, pipeline: `engine=${engine} filter=${filterName}`, dataset: `synthetic seeds ${seedsArg}`, switches: { measurementSmoothing: filterName !== "none", repPeakRefinement: refine, limbSwapGuard: swapGuard, limbSwapRestore: swapRestore, wholeRep, sides } });
 const name = args.get("name") ?? `synthetic-${filterName}`;
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "out");
 mkdirSync(outDir, { recursive: true });

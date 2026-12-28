@@ -1,0 +1,3 @@
+B-ke60 substitution: reps 2 -> 1, discarded 1 (wrong-person 1); wrong reps 1 -> 0
+{"today":{"wrongM":196,"wrongRepsAll":1,"wrongRepsSwap":1,"wrongFaults":0,"reps":40,"disc":0,"discWrong":0},"WR":{"wrongM":196,"wrongRepsAll":0,"wrongRepsSwap":0,"wrongFaults":0,"reps":39,"disc":1,"discWrong":1}}
+lost (alone/background/reflection): none
