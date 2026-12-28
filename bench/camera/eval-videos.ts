@@ -25,6 +25,7 @@ import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import { resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
 import { DetectorIdentityHold } from "../../artifacts/web/src/lib/identity-hold.ts";
+import { DetectorSchedule } from "../src/detector-schedule.ts";
 import { existsSync } from "node:fs";
 // GUARDS=subject,integrity,swap,jump[,adaptive]|none: the stages of artifacts/web/src/lib/pose.ts before smoothing, in
 // its order. Default "subject,integrity" = the patient defaults (EXPERIMENTAL_SWITCHES: subjectContinuity with
@@ -69,13 +70,16 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const det = detPath && existsSync(detPath) ? (JSON.parse(gunzipSync(readFileSync(detPath)).toString()) as { boxes: [number, number, number, number, number][][] }).boxes : null;
   const dh = det ? new DetectorIdentityHold() : null;
   if (process.env.DH && !det) console.error(`DH ${id}: no recorded boxes`);
+  // 29 Dec 2026 (CRITERIA-schedule.md): DH_SCHED=every|P<n>|P<n>+T; a frame without a person counts as tracking loss.
+  const sched = dh && process.env.DH_SCHED ? new DetectorSchedule(process.env.DH_SCHED) : null;
+  const ran = new Set<number>(); let prevHold = false;
   const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
   for (const [fi, a] of j.frames.entries()) {
-    if (dh && fi >= 3 && det![fi - 3]) dh.detector({ t: unpackDiagFrame(j.frames[fi - 3]!.length > 1 ? j.frames[fi - 3]! : a).t, boxes: det![fi - 3]! });
-    if (a.length <= 1) { if (subject) subject.select([]); tr.miss(); continue; }
+    if (dh && fi >= 3 && det![fi - 3] && (!sched || ran.has(fi - 3))) dh.detector({ t: unpackDiagFrame(j.frames[fi - 3]!.length > 1 ? j.frames[fi - 3]! : a).t, boxes: det![fi - 3]! });
+    if (a.length <= 1) { if (sched && sched.decide(fi, null, { reacquired: false, holding: prevHold })) ran.add(fi); if (subject) subject.select([]); tr.miss(); continue; }
     person++;
     let raw = unpackDiagFrame(a);
     if (subject) {
@@ -85,7 +89,9 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
     }
     if (dh) {
-      if (dh.hold(raw.t, raw)) { withheld++; tr.miss(); continue; }
+      if (sched && sched.decide(fi, raw, { reacquired: !!raw.reacquired || dh.needsReadiness, holding: prevHold })) ran.add(fi);
+      prevHold = dh.hold(raw.t, raw);
+      if (prevHold) { withheld++; tr.miss(); continue; }
       if (dh.needsReadiness) { raw = { ...raw, reacquired: true }; dh.needsReadiness = false; }
     }
     if (raw.reacquired) {
@@ -113,7 +119,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       for (const e of evs) console.error(`${TRACE === "*" ? id + " " : ""}${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
     }
   }
-  if (dh && process.env.DH_LOG) console.error(`DHLOG ${id} ${JSON.stringify(dh.stats)}`);
+  if (dh && process.env.DH_LOG) console.error(`DHLOG ${id} ${JSON.stringify(dh.stats)}${sched ? ` runs ${sched.stats.runs}/${sched.stats.frames} ${JSON.stringify(sched.stats.triggered)}` : ""}`);
   if (process.env.SWAP_LOG && swap) console.error(`SWAP ${id} restored ${JSON.stringify(swap.restoredCounts)} uncertain ${JSON.stringify(swap.counts)}`);
   if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
   const res = tr.finish();

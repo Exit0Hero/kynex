@@ -27,7 +27,9 @@ import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuit
 import { SceneSentinel, SentinelSchedule, poseRegion, type Region } from "../../artifacts/web/src/lib/scene-sentinel.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import { HybridGate, type PersonBox } from "../../artifacts/web/src/lib/hybrid-gate.ts";
-import { DetectorIdentityHold } from "../../artifacts/web/src/lib/identity-hold.ts";
+import { DetectorIdentityHold, someoneNear } from "../../artifacts/web/src/lib/identity-hold.ts";
+import { patientRegion } from "../../artifacts/web/src/lib/hybrid-gate.ts";
+import { DetectorSchedule } from "../src/detector-schedule.ts";
 import { ReacquisitionReadiness, resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { scoreSelection, type SourceFrame } from "../src/subject-score.ts";
 
@@ -38,7 +40,7 @@ const def = getExercise(process.env.EXERCISE ?? exercise!)!;
 type Pt = [number, number];
 const torso = (f: PoseFrame): Pt => { const i = f.image; return [(i[11]!.x + i[12]!.x + i[23]!.x + i[24]!.x) / 4, (i[11]!.y + i[12]!.y + i[23]!.y + i[24]!.y) / 4]; };
 
-export interface Row { scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number; held?: number; recoverMs?: number | null }
+export interface Row { detRunShare?: number | null; scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number; held?: number; recoverMs?: number | null }
 export interface Trace { k: number; one: boolean; n: number; reason: string; who: ReturnType<typeof scoreSelection>["who"] }
 export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[]; det?: PersonBox[][] }, V: number, trace?: Trace[]): Row {
   if (V !== 0 && doc.one.length !== doc.k) throw new Error("One-person replay needs both model outputs");
@@ -50,6 +52,9 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   const dh = V === -5 ? new DetectorIdentityHold() : null;
   if (dh && !doc.det) throw new Error("composite has no det");
   const measuredPatientK: number[] = [];
+  // 29 Dec 2026 (CRITERIA-schedule.md): DH_SCHED=every|P<n>|P<n>+T runs the detector only on scheduled/triggered frames.
+  const sched = dh && process.env.DH_SCHED ? new DetectorSchedule(process.env.DH_SCHED) : null;
+  const ran = new Set<number>(); let prevHold = false;
   const HY_D = Number(process.env.HY_D ?? 3), HY_EVERY = Number(process.env.HY_EVERY ?? 1);
   const hyReasons: Record<string, number> = {};
   let region: Region | null = null;
@@ -69,7 +74,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   for (let k = 0; k < doc.k; k++) {
     const t = Math.round(k * DT);
     if (gate) { const j = k - HY_D; if (j >= 0 && j % HY_EVERY === 0) gate.detector({ t: Math.round(j * DT), boxes: doc.det![j]! }); }
-    if (dh) { const j = k - HY_D; if (j >= 0) dh.detector({ t: Math.round(j * DT), boxes: doc.det![j]! }); }
+    if (dh) { const j = k - HY_D; if (j >= 0 && (!sched || ran.has(j))) dh.detector({ t: Math.round(j * DT), boxes: doc.det![j]! }); }
     // V = -3 (P0 identity investigation, 25 Dec 2026): the original upstream camera for patients: one-person model, no
     // identity guard; whatever MediaPipe returns is measured.
     // V = -4 (25 Dec 2026 jitter trial): one-person model WITH the identity guard, as the app runs with twoPersonDetection
@@ -82,7 +87,9 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
     prevOne = one;
     const picked = V === -3 ? (cand[0] ?? null) : V === -4 || V === -5 ? sc1.select(cand) : one ? sc.selectPrimaryOnly(cand) : sc.select(cand);
     // IL (identityLock): a held frame is tracked but never measured.
+    if (sched && sched.decide(k, picked, { reacquired: sc1.needsReadiness || !!dh?.needsReadiness, holding: prevHold })) ran.add(k);
     const dhHold = dh ? dh.hold(t, picked) : false;
+    prevHold = dhHold;
     const sel = (picked && V !== -3 && sc.held) || dhHold ? null : picked;
     if (picked && !sel) held++;
     if (process.env.IL_TRACE && sc.holdReason && sc.held) ilReasons[sc.holdReason] = (ilReasons[sc.holdReason] ?? 0) + 1;
@@ -108,6 +115,12 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       const f = readiness.deliver(smoother.apply(integrity.apply(sel)));
       const isWrong = who === "other" || who === "absent";
       if (isWrong && f) wrongAngles++;
+      // 29 Dec 2026 (WRONG_LOG=1): why a wrong-person frame reached measurement: the detector's boxes 3 frames earlier
+      // (what the hold saw) and on this frame, and whether either counted as "someone near" for the measured person.
+      if (isWrong && f && process.env.WRONG_LOG && doc.det) {
+        const pb = patientRegion(sel)?.box, near = (j: number) => (j >= 0 && pb ? someoneNear(pb, doc.det![j]!) : null);
+        console.error(`WRONG V${V} ${doc.scenario} k=${k} sinceEntry=${k - doc.ke} who=${who} truthOthers=${doc.truth[k]!.others.length} boxesSeen(k-${HY_D})=${doc.det[k - HY_D]?.filter((b) => b[4] >= 0.3).length ?? "-"} nearSeen=${near(k - HY_D)} boxesNow=${doc.det[k].filter((b) => b[4] >= 0.3).length} nearNow=${near(k)}`);
+      }
       if (f && who === "patient") measuredPatientK.push(k);
       for (const e of tracker.update(f)) {
         if (e.type === "rep" && e.rep.full) {
@@ -127,7 +140,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   for (let k = 0; k < doc.k; k++) if (doc.truth[k]!.others.length) lastOther = k;
   const back = lastOther >= 0 && lastOther < doc.k - 1 ? measuredPatientK.find((k) => k > lastOther) : undefined;
   const recoverMs = back === undefined ? null : Math.round((back - lastOther) * DT);
-  return { scenario: doc.scenario, V, recoverMs, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles, held };
+  return { detRunShare: sched ? sched.stats.runs / sched.stats.frames : dh ? 1 : null, scenario: doc.scenario, V, recoverMs, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles, held };
 }
 
 if (!process.env.NO_MAIN && (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || process.argv[1]?.endsWith("adaptive-replay.ts"))) {
