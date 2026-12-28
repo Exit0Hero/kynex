@@ -24,6 +24,8 @@ import { LimbSwapGuard } from "../../lib/motion-experimental/src/limb-swap.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import { resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
+import { DetectorIdentityHold } from "../../artifacts/web/src/lib/identity-hold.ts";
+import { existsSync } from "node:fs";
 // GUARDS=subject,integrity,swap,jump[,adaptive]|none: the stages of artifacts/web/src/lib/pose.ts before smoothing, in
 // its order. Default "subject,integrity" = the patient defaults (EXPERIMENTAL_SWITCHES: subjectContinuity with
 // twoPersonDetection + continuitySelection, outlierRejection on, limbSwapGuard and jointJumpGuard off). "subject" uses
@@ -62,11 +64,17 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const swap = (GUARDS.has("swap") || GUARDS.has("swaprestore")) && swapGroups.length ? new LimbSwapGuard({ groups: [...swapGroups], restore: GUARDS.has("swaprestore") }) : null;
   const jump = GUARDS.has("jump") ? new JointJumpGuard({ adaptive: GUARDS.has("adaptive") }) : null;
   let clipFlagged = 0;
+  // H1 (28 Dec 2026): DH=<dir with <id>.det.json.gz> runs the detector identity hold on recorded person boxes (3 frames late).
+  const detPath = process.env.DH ? join(process.env.DH, `${id}.det.json.gz`) : null;
+  const det = detPath && existsSync(detPath) ? (JSON.parse(gunzipSync(readFileSync(detPath)).toString()) as { boxes: [number, number, number, number, number][][] }).boxes : null;
+  const dh = det ? new DetectorIdentityHold() : null;
+  if (process.env.DH && !det) console.error(`DH ${id}: no recorded boxes`);
   const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
   for (const [fi, a] of j.frames.entries()) {
+    if (dh && fi >= 3 && det![fi - 3]) dh.detector({ t: unpackDiagFrame(j.frames[fi - 3]!.length > 1 ? j.frames[fi - 3]! : a).t, boxes: det![fi - 3]! });
     if (a.length <= 1) { if (subject) subject.select([]); tr.miss(); continue; }
     person++;
     let raw = unpackDiagFrame(a);
@@ -75,6 +83,10 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       if (chosen && subject.held && process.env.IL_TRACE) ilHolds[subject.holdReason ?? "?"] = (ilHolds[subject.holdReason ?? "?"] ?? 0) + 1;
       if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
+    }
+    if (dh) {
+      if (dh.hold(raw.t, raw)) { withheld++; tr.miss(); continue; }
+      if (dh.needsReadiness) { raw = { ...raw, reacquired: true }; dh.needsReadiness = false; }
     }
     if (raw.reacquired) {
       reacquisitions++;
@@ -101,6 +113,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       for (const e of evs) console.error(`${TRACE === "*" ? id + " " : ""}${t}s EVENT ${JSON.stringify(e).slice(0, 220)}`);
     }
   }
+  if (dh && process.env.DH_LOG) console.error(`DHLOG ${id} ${JSON.stringify(dh.stats)}`);
   if (process.env.SWAP_LOG && swap) console.error(`SWAP ${id} restored ${JSON.stringify(swap.restoredCounts)} uncertain ${JSON.stringify(swap.counts)}`);
   if (process.env.IL_TRACE && Object.keys(ilHolds).length) console.error(`IL ${id} ${JSON.stringify(ilHolds)}`);
   const res = tr.finish();
