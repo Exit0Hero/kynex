@@ -24,8 +24,9 @@ test("the words of the approved drawing, in English and Hinglish", () => {
 test("what Kynex says", () => {
   assert.equal(say.confirm(powai, MON, 630, "en"), "Monday, 10:30 in the morning, at Powai. Shall I book it?");
   assert.equal(say.confirm(powai, MON, 630, "hi"), "सोमवार सुबह 10:30 बजे, पवई में। Book कर दूँ?");
-  assert.equal(say.booked(powai, MON, 630, "en", true), "Your visit is booked. Monday 28 December, 10:30 in the morning, at Powai. Next, I have 12 short questions about your pain.");
-  assert.doesNotMatch(say.booked(powai, MON, 630, "en", false), /12 short/);
+  assert.equal(say.booked(powai, MON, 630, "en", true), "Your visit is booked. Monday 28 December, 10:30 in the morning, at Powai. Say continue when you are ready.");
+  // The 12 questions are not mentioned until the screen has moved on to them (phone test, 27 Dec 2026).
+  for (const lang of ["en", "hi"] as const) for (const signup of [true, false]) assert.doesNotMatch(say.booked(powai, MON, 630, lang, signup), /12 (short|छोटे)|question|सवाल/);
   assert.equal(say.taken(630, true, 660, "en"), "Sorry, 10:30 has just been taken. 11 o'clock is free. Would you like that?");
   assert.equal(say.taken(630, true, 660, "hi"), "Sorry, 10:30 बजे वाला time अभी-अभी किसी ने ले लिया। 11 बजे ख़ाली है। वो चलेगा?");
 });

@@ -1569,7 +1569,6 @@ html[data-text="large"] .nx-sheet:has(.nt-times) { max-height: calc((100dvh - 32
 .nx-vtest { text-align: center; font-size: var(--text-note); color: var(--color-ink-soft); margin-top: var(--s-3); }
 .nx-vlinks { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 var(--s-3); margin-top: var(--s-1); }
 .nx-vlinks button { min-height: 44px; padding: 0 var(--s-2); font-size: var(--text-lead); text-decoration: underline; color: #28405d; }
-.nx-vnext { font-size: var(--text-body); color: var(--color-ink-soft); text-align: center; margin-bottom: var(--s-2); }
 @media (max-width: 1023px) and (max-height: 720px) {
   .nx-vti { margin: var(--s-1) 0 var(--s-2); font-size: var(--text-head); }
   .nx-vcal { padding: var(--s-2) var(--s-1) var(--s-2); }

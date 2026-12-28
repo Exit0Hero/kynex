@@ -4,7 +4,7 @@ import { bookVisit, cancelVisit, fetchJourney, fetchTimes, JOURNEY_KEY, NotDone,
 import { bookButton, centreTitle, longDay, monthName, moveButton, nameOf, nowLine, PARTS, partOf, partTime, pill, say, V, WEEK, whyNot } from "../../lib/centres/visit-words.ts";
 import { readAsk, readWhen } from "../../lib/centres/when.ts";
 import { L, type Lang } from "../../lib/centres/words.ts";
-import { yesOrNo } from "../../lib/assistant/yes-no.ts";
+import { agrees, yesOrNo } from "../../lib/assistant/yes-no.ts";
 import { addDays, todayDay, weekdayOf } from "../../lib/format.ts";
 import { signupVoice, tellVoice, type SignupHeard } from "../../lib/signup/voice.ts";
 import { useTapPause } from "../../lib/use-tap-pause.ts";
@@ -170,7 +170,10 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
   async function heard(words: string): Promise<SignupHeard> {
     byVoice.current = true;
     const next = (next_question: string | null, note = "", ok = true): SignupHeard => ({ ok, understood: ok ? ["the visit"] : [], not_sure: null, next_question, note });
+    // Everyday agreement ("Okay", "That works") is enough to look at an offered time or to carry on. Booking the visit
+    // and cancelling it rest on the strict reading only.
     const yn = yesOrNo(words);
+    const fine = agrees(words);
     const ask = readAsk(words);
     const offer = async (d: string, minute: number, just: boolean) => {
       const s = await nearest(d, minute);
@@ -191,7 +194,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
         if (ask === "cancel") return setAsking(true), next(say.cancel(visit.day, visit.minute, lang));
         const w = readWhen(words, today, addDays(today, 60));
         if (ask === "change" && w.minute === undefined && !w.day) return change(), next(say.again(visit.day, visit.minute, lang));
-        if (signup && (yn === "yes" || ask === "next")) return void onDone(), next(null, "Say only a few words, such as all right: a [screen] message gives you what comes next.");
+        if (signup && (fine === "yes" || ask === "next")) return void onDone(), next(null, "Say only a few words, such as all right: a [screen] message gives you what comes next.");
         if (ask !== "change") return next(null, signup ? "The visit is booked. They can say change, cancel, or continue." : "The visit is booked. They can change or cancel it. If they asked for something else in the app, help them with that.");
         change();
       }
@@ -203,7 +206,7 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
       }
       const w = readWhen(words, today, times.data?.lastDay ?? addDays(today, 60));
       const nothing = !w.day && w.minute === undefined && w.part === undefined;
-      if (nothing && yn !== "no" && (yn === "yes" || ask === "book")) {
+      if (nothing && yn !== "no" && (yn === "yes" || ask === "book" || (!slot && fine === "yes"))) {
         const s = slot ?? offered.current;
         if (!s) return next(question);
         if (!slot) return choose(s), next(say.confirm(where, s.day, s.minute, lang));
@@ -212,11 +215,12 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
         if (r instanceof NotDone && r.why === "taken") return offer(s.day, s.minute, true);
         return r instanceof NotDone && r.why ? next(whyNot(r.why, s.minute, lang)) : next(null, failed, false);
       }
-      if (nothing && (yn === "no" || ask === "change")) {
+      if (nothing && (yn === "no" || (!slot && fine === "no") || ask === "change")) {
         setSlot(null);
         offered.current = null;
         return next(moving ? say.again(visit.day, visit.minute, lang) : say.when(where, lang));
       }
+      if (nothing && slot && fine === "yes") return next(question, "Booking needs their clear yes. Ask this once more, then wait.");
       if (nothing) return next(null, "That was not a day or a time. Ask them once, in one short sentence, for a day and a time. Never suggest one yourself. If they asked for something else in the app, help them with that.", false);
       setNote(undefined);
       const d = w.day ?? slot?.day ?? offered.current?.day ?? day;
@@ -286,7 +290,6 @@ export function CentreVisit({ centre, lang, signup = false, onBack, onDone }: { 
         top={bar(onBack, V.yours[lang])}
         foot={
           <>
-            {signup && <p className="nx-vnext">{V.next12[lang]}</p>}
             <button type="button" className="nx-pb" disabled={busy} onClick={() => void onDone()}>
               {(signup ? V.carryOn : V.home)[lang]}
             </button>

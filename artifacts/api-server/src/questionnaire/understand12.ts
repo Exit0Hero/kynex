@@ -11,7 +11,7 @@
  * answered by a clear yes or no on the screen, and "None of these" is only ever pressed by hand.
  */
 import { AREA_WORDS, clauses, DENIAL, directAnswer, negated, NUM, toNumber, type Lang, type Piece } from "./understand.ts";
-import { asQuestion, check12, isOwn, LEVELS, NO_MEDICINE, NONE, OWN_MAX, PLACES, Q4, SPINE, SPOTS, twelveFor, type Answers12, type Hurt, type Id12, type Q12 } from "./twelve.ts";
+import { asQuestion, check12, isOwn, LEVELS, NO_MEDICINE, NONE, OWN_MAX, PLACES, Q4, SPINE, SPOTS, twelveFor, type Answers12, type ClashAnswer, type Hurt, type Id12, type Q12 } from "./twelve.ts";
 
 export interface Found12 {
   id: Id12;
@@ -92,6 +92,8 @@ interface Length {
   band: string;
   n: number;
   unit: "year" | "month" | "week" | "day";
+  /** "More than six years". */
+  more: boolean;
 }
 /** Every length of time in a piece that can be how long it has hurt. "3 days a week" and "52 years old" are not. */
 function lengthsIn(c: Piece, asked: boolean): Length[] {
@@ -110,7 +112,7 @@ function lengthsIn(c: Piece, asked: boolean): Length[] {
     // "More than a year", "over a year", "ek saal se zyada": longer than the length itself.
     const more = /\b(more than|over|above)\s*$/.test(before) || /^\s*(se (zyada|upar|adhik)|से (ज़्यादा|ज्यादा|ऊपर|अधिक)|plus\b|\+)/.test(l.slice(m.index + m[0].length));
     const d = days + (more ? 0.5 : 0);
-    out.push({ band: d < 14 ? Q4[0]! : d <= 42 ? Q4[1]! : d <= 91 ? Q4[2]! : d <= 365 ? Q4[3]! : Q4[4]!, n, unit });
+    out.push({ band: d < 14 ? Q4[0]! : d <= 42 ? Q4[1]! : d <= 91 ? Q4[2]! : d <= 365 ? Q4[3]! : Q4[4]!, n, unit, more });
   }
   return out;
 }
@@ -182,6 +184,9 @@ function thingsIn(l: string): string[] {
   }
   return out;
 }
+
+/** What the patient says they can't do, as the thing that hurts: only movements, so "I can't say" is never one. */
+const CANT_DO: Record<string, string> = { sit: "sitting", stand: "standing", walk: "walking", bend: "bending", lie: "lying", lay: "lying", sleep: "sleeping", lift: "lifting", carry: "carrying", turn: "turning", twist: "twisting", climb: "climbing", run: "running", squat: "squatting", kneel: "kneeling", drive: "driving", jump: "jumping" };
 
 const MED_WORD = "(?:medicines?|medication|tablets?|pills?|drugs?|dawa\\w*|goli\\w*|दवा\\w*|गोली\\w*)";
 const END = "(?=$|[\\s,.!?।])";
@@ -280,14 +285,16 @@ export function understand12(input: string, lang: Lang, answers: Answers12, focu
       const [first] = lengthsIn(c, focus === "s4");
       if (exact) setNum("s4", exact, c.text);
       else if (first) {
-        const { n, unit } = first;
+        const { n, unit, more } = first;
         const word = en ? `${unit}${n === 1 ? "" : "s"}` : { year: "साल", month: "महीने", week: "हफ़्ते", day: "दिन" }[unit];
-        setNum("s4", first.band, c.text, `${n} ${word}`);
+        setNum("s4", first.band, c.text, more ? (en ? `more than ${n} ${word}` : `${n} ${word} से ज़्यादा`) : `${n} ${word}`);
       } else if (/\b(for|since) (many |several |so many )?years\b|\bsaalon se\b|सालों से/.test(l)) setNum("s4", "More than a year", c.text);
     }
 
     // Questions 5 and 6. What makes it worse, and what makes it better.
-    const worseTalk = /worse|more pain|pain(s)? (a lot )?more|hurts?|painful|aggravat|increas|flares?|badh\w*|zyada|बढ़|ज़्यादा|ज्यादा/.test(l);
+    // "The numbness starts to feel a lot once I'm standing for too long": what brings it on now, not how it began.
+    const bringsOn = /\b(starts?|begins?|comes? on|acts? up|gets? bad|(feel|feels|feeling) (it )?(a lot|more))\b.{0,30}\b(when|whenever|once|if|after|while)\b/.test(l);
+    const worseTalk = bringsOn || /worse|more pain|pain(s)? (a lot )?more|hurts?|painful|aggravat|increas|flares?|badh\w*|zyada|बढ़|ज़्यादा|ज्यादा/.test(l);
     const easeTalk = /\b(helps?|better|relief|eases?|relieves?|comfortable|aaram|theek (lagta|lagti|rehta|rehti|ho jata|ho jati))\b|आराम|ठीक (लगता|रहता)/.test(l);
     const movesIn = (part: string) =>
       MOVE_WORDS.filter(([re]) => {
@@ -296,7 +303,7 @@ export function understand12(input: string, lang: Lang, answers: Answers12, focu
       }).flatMap(([, options]) => options);
     const moves = movesIn(l);
     // "It started when I was lifting" is how it began, not what makes it worse.
-    const startTalk = /\b(start\w*|began|begin|first time|happen\w*|when i (was|bent|lifted|fell)|i was (lifting|bending|carrying|picking)|(i|maine) (lifted|bent|fell|slipped|picked up)|while (lifting|bending)|pulled|strain\w*|crank\w*|shuru|tab se)\b|शुरू|हुआ था/.test(l);
+    const startTalk = !bringsOn && /\b(start\w*|began|begin|first time|happen\w*|when i (was|bent|lifted|fell)|i was (lifting|bending|carrying|picking)|(i|maine) (lifted|bent|fell|slipped|picked up)|while (lifting|bending)|pulled|strain\w*|crank\w*|shuru|tab se)\b|शुरू|हुआ था/.test(l);
     if (moves.length && !(startTalk && focus !== "s5" && focus !== "s6")) {
       if (worseTalk && easeTalk) {
         // "Sitting makes it worse, walking makes it better": each half goes to its own question.
@@ -324,6 +331,22 @@ export function understand12(input: string, lang: Lang, answers: Answers12, focu
         const have = found.get(focus);
         const list: unknown[] = Array.isArray(have?.value) ? [...(have!.value as unknown[])] : [];
         found.set(focus, { id: focus, value: addOwn(list, said), words: have?.words || c.text, text: "" });
+      }
+    }
+    // "I can't lie on my stomach", said to "What makes it worse?": the "can't" is the answer itself.
+    if (focus === "s5" && own && !c.tangled && !c.ceased && !c.advised) {
+      const m = /\b(?:can['’]?t|cannot|can not|unable to|not able to) (?:even |really )?([a-z]+)\b([^,.;]*)/.exec(l);
+      const doing = m && CANT_DO[m[1]!];
+      if (m && doing) {
+        const rest = m[2]!.replace(/\s+(?:as well|also|too|either|at all|properly|anymore|any more|now)\b.*$/, "").trim();
+        const move = `${doing}${rest ? ` ${rest}` : ""}`;
+        // "On my stomach" is more than "Lying down", so it is kept in the patient's own words.
+        const listed = /^(on|down on) my\b/.test(rest) ? [] : movesIn(move).filter((o) => byId.get("s5")!.options.includes(o));
+        const have = found.get("s5");
+        const list: unknown[] = Array.isArray(have?.value) ? [...(have!.value as unknown[])] : [];
+        const said = move.charAt(0).toUpperCase() + move.slice(1);
+        const value = listed.length ? [...list, ...listed.filter((o) => !list.includes(o))] : move.length <= 60 ? addOwn(list, said) : list;
+        if (value.length) found.set("s5", { id: "s5", value, words: have?.words || c.text, text: "" });
       }
     }
     if (/\b(nothing|no particular thing|nothing (in particular|special|specific))\b.{0,30}\b(makes? it worse|worse|aggravat\w*|increases?)\b|kuch (bhi |khaas )?nahi.{0,12}(badh|zyada)/.test(l)) setNo("s5", [NONE], c.text);
@@ -503,6 +526,23 @@ function levelIn(c: Piece): string | undefined {
   if (hit(/\b(some|a few|few|certain|many) (things|activities|tasks)\b.{0,24}\b(hard|difficult|tough|mushkil)\b/) || hit(/\b(hard|difficult|tough) to do (some|a few|certain|many) (things|activities)\b/) || /कुछ काम (करने में )?मुश्किल|kuch (kaam|cheezein)( karne)?( mein| me)? mushkil/.test(l)) return LEVELS[1];
   if (hit(/\b(low|mild|slight|little|some discomfort|discomfort|manageable|halka|thoda)\b|हल्का|थोड़ी तकलीफ़|थोड़ी तकलीफ/)) return LEVELS[0];
   return undefined;
+}
+
+/**
+ * "Does standing make it worse, or better?": which one, from the patient's own words. "Worse at first, then better" is
+ * both. Null: not clear, so it is asked again.
+ */
+export function readClash(input: string): ClashAnswer | null {
+  const pieces = clauses(input.trim().slice(0, 400)).filter((c) => !c.other && !c.unsure);
+  const said = (re: RegExp) =>
+    pieces.some((c) => {
+      const m = re.exec(c.lower);
+      return !!m && !negated(c.lower, m.index);
+    });
+  if (said(/\b(both|dono)\b|दोनों/)) return "both";
+  const worse = said(/\b(worse|worsens?|increases?|more pain|hurts?|badh\w*)\b|बढ़/);
+  const better = said(/\b(better|helps?|relief|relieves?|eases?|aaram)\b|आराम/);
+  return worse && better ? "both" : worse ? "worse" : better ? "better" : null;
 }
 
 /** One short line that shows the words were understood. It never grades or describes the pain. */

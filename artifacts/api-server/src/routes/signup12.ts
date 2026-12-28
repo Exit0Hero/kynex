@@ -4,10 +4,11 @@ import { Router } from "express";
 import { ageOn } from "../auth/age.ts";
 import { requireRole } from "../auth/sessions.ts";
 import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Question } from "../questionnaire/logic.ts";
-import { ABOUT, afterPlaces, check12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, TWELVE_VERSION, twelveFor, type Answers12, type Id12, type Q12 } from "../questionnaire/twelve.ts";
+import { ABOUT, afterPlaces, check12, clash12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, settleClash, TWELVE_VERSION, twelveFor, type Answers12, type ClashAnswer, type Id12, type Q12 } from "../questionnaire/twelve.ts";
 import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
 import { understandDetailed } from "../questionnaire/understand-detailed.ts";
-import { ack12, apply12, closer12, nothingMore, understand12 } from "../questionnaire/understand12.ts";
+import { ack12, apply12, closer12, nothingMore, readClash, understand12 } from "../questionnaire/understand12.ts";
+import { listFrom, signsIn, spreadFrom, spreadIn, toldFrom } from "../questionnaire/told12.ts";
 import { answeredOnDay, dayOf, loadDetailed, openD, saveD } from "./detailed.ts";
 import { keep, loadState, saveAnswer } from "./questionnaire.ts";
 
@@ -25,8 +26,28 @@ type Gender = (typeof GENDERS)[number];
 /** The gender as the published sheet's question words it, where it has that choice. */
 const SHEET_GENDER: Partial<Record<Gender, string>> = { female: "Female", male: "Male", prefer_not_to_say: "Prefer not to say" };
 
+/**
+ * Kept beside the answers, in signup_said (28 Dec 2026):
+ * - spread: which leg or arm the patient named, and how far down (told12.ts);
+ * - told: the safety signs they mentioned, so the line can be asked as "You told me ... Is that right?";
+ * - both: the movements they have said make the pain worse AND better, so that is asked once;
+ * - "s2.how", "s3.how": for each safety line, whether the answer was tapped or spoken.
+ */
+const KEPT = { spread: "s1.spread", told: "s.told", both: "s56.both" } as const;
+const howKey = (id: Id12) => `${id}.how`;
+const jsonOf = (t: string | undefined): unknown => {
+  try {
+    return t ? JSON.parse(t) : null;
+  } catch {
+    return null;
+  }
+};
+
 async function load(userId: string) {
   const { db } = await getDb();
+  const rows = await db.select({ key: signupSaid.key, text: signupSaid.text }).from(signupSaid).where(and(eq(signupSaid.userId, userId), inArray(signupSaid.key, ["s4", howKey("s2"), howKey("s3"), ...Object.values(KEPT)])));
+  const keptText = (key: string) => rows.find((r) => r.key === key)?.text;
+  const kept = { howLong: keptText("s4") || null, spread: spreadFrom(keptText(KEPT.spread)), told: toldFrom(keptText(KEPT.told)), both: listFrom(keptText(KEPT.both)), how: { s2: keptText(howKey("s2")), s3: keptText(howKey("s3")) } as Partial<Record<Id12, string>> };
   const sheet = await loadState(userId);
   const answers: Answers12 = {};
   for (const id of IDS) if (sheet.answers[id] !== undefined) answers[id] = sheet.answers[id];
@@ -35,7 +56,7 @@ async function load(userId: string) {
     .from(safetyFlags)
     .where(and(eq(safetyFlags.userId, userId), eq(safetyFlags.stopped, 1), isNull(safetyFlags.acknowledgedAt), inArray(safetyFlags.questionId, IDS)));
   const [person] = await db.select({ origin: users.origin, journey: users.journey }).from(users).where(eq(users.id, userId));
-  return { sheet, answers, stop: stop ?? null, placeDone: person?.origin === "centre" || !!person?.journey };
+  return { sheet, answers, kept, stop: stop ?? null, placeDone: person?.origin === "centre" || !!person?.journey };
 }
 
 function aboutOf(s: Awaited<ReturnType<typeof load>>) {
@@ -71,6 +92,12 @@ function view(s: Awaited<ReturnType<typeof load>>) {
     aboutDone: aboutDone(about),
     /** "Where do you live?" is answered: they chose a centre or the app, or their clinic added them. */
     placeDone: s.placeDone,
+    /** How long, as the patient said it ("more than 6 years"). Null: picked from the choices. */
+    howLong: s.answers.s4 !== undefined ? s.kept.howLong : null,
+    spread: s.kept.spread,
+    told: Object.entries(s.kept.told).map(([line, sign]) => ({ line, sign })),
+    /** The same thing marked as making the pain worse and better: asked once, never decided here. */
+    clash: clash12(s.answers, s.kept.both),
     stop: s.stop,
     done: s.sheet.done,
   };
@@ -82,6 +109,7 @@ async function save12(who: { userId: string; clinicId: string }, q: Q12, value: 
   await db.delete(safetyFlags).where(and(eq(safetyFlags.userId, who.userId), eq(safetyFlags.questionId, q.id)));
   if (value === null) {
     await db.delete(questionnaireAnswers).where(and(eq(questionnaireAnswers.userId, who.userId), eq(questionnaireAnswers.questionId, q.id)));
+    if (q.safety) await db.delete(signupSaid).where(and(eq(signupSaid.userId, who.userId), eq(signupSaid.key, howKey(q.id))));
     return;
   }
   await db
@@ -147,6 +175,14 @@ signup12Router.put("/signup12/about", requireRole("patient"), async (req, res) =
   res.json(view(await load(userId)));
 });
 
+/** For each line of a safety question: was its answer tapped, or spoken? Only lines the question has. Null: not sent. */
+function howOf(q: Q12, raw: unknown): Record<string, "tap" | "voice"> | null {
+  if (!q.safety || typeof raw !== "object" || raw === null) return null;
+  const lines = q.kind === "one" ? [q.id as string] : q.options.filter((o) => o !== q.none);
+  const out = Object.fromEntries(lines.flatMap((l) => ((raw as Record<string, unknown>)[l] === "tap" || (raw as Record<string, unknown>)[l] === "voice" ? [[l, (raw as Record<string, "tap" | "voice">)[l]!]] : [])));
+  return Object.keys(out).length ? out : null;
+}
+
 /** Saves one of the 12, answered on the screen. */
 signup12Router.put("/signup12/answers/:id", requireRole("patient"), async (req, res) => {
   const id = String(req.params.id);
@@ -162,7 +198,37 @@ signup12Router.put("/signup12/answers/:id", requireRole("patient"), async (req, 
   if (id === "s1") await tidyAfterPlaces(who, { ...s.answers, s1: checked.value });
   // Picked by touch: the words an earlier spoken answer came from no longer describe it.
   const { db } = await getDb();
-  await db.delete(signupSaid).where(and(eq(signupSaid.userId, userId), eq(signupSaid.key, id)));
+  await db.delete(signupSaid).where(and(eq(signupSaid.userId, userId), inArray(signupSaid.key, [id, howKey(id)])));
+  // A line whose answer has not changed keeps the record of how it was first given.
+  const was = s.answers[id];
+  const same = (line: string) => (Array.isArray(was) && Array.isArray(checked.value) ? was.includes(line) === checked.value.includes(line) : was === checked.value);
+  const how = { ...Object.fromEntries(Object.entries(howOf(q, jsonOf(s.kept.how[id])) ?? {}).filter(([line]) => was !== undefined && same(line))), ...howOf(q, (req.body as { how?: unknown } | undefined)?.how) };
+  if (Object.keys(how).length) await keep(who, { key: howKey(id), kind: "how", text: JSON.stringify(how), words: "" });
+  res.json(view(await load(userId)));
+});
+
+/** The leg or arm heard earlier is not right: it is taken away. */
+signup12Router.delete("/signup12/spread", requireRole("patient"), async (req, res) => {
+  const { db } = await getDb();
+  await db.delete(signupSaid).where(and(eq(signupSaid.userId, req.user!.id), eq(signupSaid.key, KEPT.spread)));
+  res.json(view(await load(req.user!.id)));
+});
+
+/** Which is right, where one thing was marked as making the pain worse and better. */
+async function settle(who: { userId: string; clinicId: string }, s: Awaited<ReturnType<typeof load>>, answer: ClashAnswer) {
+  const clash = clash12(s.answers, s.kept.both);
+  if (!clash) return;
+  const change = settleClash(s.answers, clash, answer);
+  if ("both" in change) await keep(who, { key: KEPT.both, kind: "both", text: JSON.stringify([...s.kept.both, change.both]), words: "" });
+  else await save12(who, twelveFor(s.answers).find((q) => q.id === change.id)!, change.value);
+}
+signup12Router.put("/signup12/clash", requireRole("patient"), async (req, res) => {
+  const answer = (req.body as { answer?: unknown } | undefined)?.answer;
+  if (answer !== "worse" && answer !== "better" && answer !== "both") return void res.status(400).json({ error: "Pick one of the choices." });
+  const userId = req.user!.id;
+  const s = await load(userId);
+  if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
+  await settle({ userId, clinicId: req.user!.clinicId }, s, answer);
   res.json(view(await load(userId)));
 });
 
@@ -198,6 +264,23 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
   if (!s.sheet.set) return void res.status(409).json({ error: "The questions aren't ready yet." });
   if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
   const who = { userId, clinicId: req.user!.clinicId, setVersion: s.sheet.set.version };
+
+  // "You said standing makes it both worse and better. Which is right?"
+  if (focus === "clash") {
+    const which = readClash(text);
+    if (which) await settle(who, s, which);
+    res.setHeader("Cache-Control", "no-store");
+    return void res.json({ state: view(await load(userId)), heard: { keys: which ? ["clash"] : [], ack: ack12([], false, lang, !!which), noted: false, closer: null, done: false } });
+  }
+
+  // Which leg or arm, and any safety sign named in passing: kept, and never an answer (told12.ts).
+  const spread = spreadIn(text, s.kept.spread);
+  const newSpread = !!spread && JSON.stringify(spread) !== JSON.stringify(s.kept.spread);
+  if (newSpread) await keep(who, { key: KEPT.spread, kind: "spread", text: JSON.stringify(spread), words: text.slice(0, 300) });
+  const signs = signsIn(text).filter((x) => !s.kept.told[x.line]);
+  if (signs.length) await keep(who, { key: KEPT.told, kind: "told", text: JSON.stringify({ ...s.kept.told, ...Object.fromEntries(signs.map((x) => [x.line, x.sign])) }), words: text.slice(0, 300) });
+  /** Something was kept, even where the question just asked is still open. */
+  const noted = newSpread || signs.length > 0;
 
   // The 12.
   const asked = focus && is12(focus) ? focus : undefined;
@@ -242,7 +325,7 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
   const nothingHelped = beyondThe12.extras.some((x) => x.key === "x.helped" && x.text === "nothing");
   const keys = [...applied.map((a) => a.id as string), ...beyondThe12.answers.filter((a) => beyond.has(a.question.questionId)).map((a) => a.question.questionId)];
   res.setHeader("Cache-Control", "no-store");
-  res.json({ state: view(await load(userId)), heard: { keys, ack: ack12(found.filter((f) => applied.some((a) => a.id === f.id)), nothingHelped, lang, keys.length + beyondThe12.extras.length > 0), closer: closer ? { id: asked, options: closer } : null, done: more && nothingMore(text) } });
+  res.json({ state: view(await load(userId)), heard: { keys, ack: ack12(found.filter((f) => applied.some((a) => a.id === f.id)), nothingHelped, lang, noted || keys.length + beyondThe12.extras.length > 0), noted, closer: closer ? { id: asked, options: closer } : null, done: more && nothingMore(text) } });
 });
 
 /** Finishes the sign-up once About you and all twelve are answered and no safety stop is open. */

@@ -14,6 +14,12 @@ test("a reply is an answer only when it clearly is one; anything else is a place
   for (const w of ["only the app", "I will use only the app", "सिर्फ़ app से करना है", "continue with the app"]) assert.equal(is(w), "app", w);
   for (const w of ["no", "no thank you", "nahi", "नहीं"]) assert.equal(is(w), "no", w);
   for (const w of ["yes", "haan", "हाँ जी", "yes please"]) assert.equal(is(w), "yes", w);
+  // Everyday agreement (phone test, 27 Dec 2026). A no anywhere is never a yes.
+  for (const w of ["Okay", "Fine", "Sure", "That works", "Yeah, that works", "ठीक है"]) assert.equal(is(w), "yes", w);
+  for (const w of ["No, that's fine", "Not okay", "maybe"]) assert.notEqual(is(w), "yes", w);
+  for (const w of ["No visit", "No, I don't want to visit"]) assert.notEqual(is(w), "visit", w);
+  assert.equal(is("I live near Good Shepherd Church in Dadar"), "place");
+  for (const w of ["No, I'd like to visit that one itself", "नहीं, मुझे वहीं आना है"]) assert.equal(is(w), "visit", w);
   for (const w of ["I would like to visit", "मुझे आना है"]) assert.equal(is(w), "visit", w);
   for (const w of ["Chembur", "I stay in Dadar", "400071", "I'm not sure"]) assert.equal(is(w), "place", w);
   const b = readReply("Bandra is better for me", all);

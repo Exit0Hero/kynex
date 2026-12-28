@@ -92,6 +92,10 @@ describe("a safety line is never answered unseen", () => {
     assert.match(safety, /<SafetyChoose\s+key=\{part\}/);
     assert.match(safety, /<SafetyAsk\s+key=\{part\}/);
     assert.equal((safety.match(/last \? save\(orNone\(/g) ?? []).length, 2);
+    // A sign the patient mentioned is never filled in and never swept up by "None": it waits for its own yes or no.
+    assert.match(safety, /yn\[l\] === undefined && !told\[l\]/);
+    assert.match(safety, /here\.every\(\(l\) => now\[l\] !== undefined\)\) forward\(now\)/);
+    assert.match(safety, /if \(open\) return setCheck\(open\)/);
     assert.match(safety, /See the rest/);
     assert.match(safety, /बाकी देखें/);
     assert.match(read("./use-seen-last.ts"), /lastLineSeen\(/);

@@ -19,7 +19,6 @@ export const V = {
   test: { en: "Test booking. The centre has not been told yet.", hi: "Test booking. Centre को अभी ख़बर नहीं गई है।" },
   change: { en: "Change the time", hi: "Time बदलें" },
   cancel: { en: "Cancel the visit", hi: "Visit cancel करें" },
-  next12: { en: "Next: 12 short questions", hi: "अब 12 छोटे सवाल" },
   carryOn: { en: "Continue", hi: "आगे बढ़ें" },
   home: { en: "Go to my home", hi: "मेरे होम पर जाएँ" },
   cancelAsk: { en: "Cancel this visit?", hi: "यह visit cancel करनी है?" },
@@ -79,8 +78,8 @@ export const say = {
     lang === "en" ? `${DAY.en[wd(day)]}, ${spokenTime(minute, "en")}, at ${c.name}. Shall I book it?` : `${DAY.hi[wd(day)]} ${spokenTime(minute, "hi")}, ${c.nameHi} में। Book कर दूँ?`,
   booked: (c: Centre, day: string, minute: number, lang: Lang, signup: boolean) =>
     lang === "en"
-      ? `Your visit is booked. ${longDay(day, "en")}, ${spokenTime(minute, "en")}, at ${c.name}.${signup ? " Next, I have 12 short questions about your pain." : ""}`
-      : `आपकी visit book हो गई है। ${longDay(day, "hi")}, ${spokenTime(minute, "hi")}, ${c.nameHi} में।${signup ? " अब दर्द के बारे में 12 छोटे सवाल हैं।" : ""}`,
+      ? `Your visit is booked. ${longDay(day, "en")}, ${spokenTime(minute, "en")}, at ${c.name}.${signup ? " Say continue when you are ready." : ""}`
+      : `आपकी visit book हो गई है। ${longDay(day, "hi")}, ${spokenTime(minute, "hi")}, ${c.nameHi} में।${signup ? " तैयार हों तो “आगे” कहिए।" : ""}`,
   cancel: (day: string, minute: number, lang: Lang) => (lang === "en" ? `Do you want to cancel your visit on ${DAY.en[wd(day)]} at ${shortTime(minute, "en")}?` : `क्या ${DAY.hi[wd(day)]} ${shortTime(minute, "hi")} की visit cancel करनी है?`),
   cancelled: (lang: Lang) => (lang === "en" ? "Your visit is cancelled. You can choose another day and time whenever you like." : "आपकी visit cancel हो गई है। आप जब चाहें, दूसरा दिन और time चुन सकते हैं।"),
   /** Somebody took it a moment ago, or it was grey already: the nearest free time that day is offered. */

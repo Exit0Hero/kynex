@@ -47,15 +47,37 @@ export interface State12 {
   aboutDone: boolean;
   /** "Where do you live?" is answered (components/centres/LocationStep.tsx). */
   placeDone: boolean;
+  /** How long, as the patient said it ("more than 6 years"). Null: picked from the choices. */
+  howLong: string | null;
+  /** Which leg or arm the patient named, and how far down. */
+  spread: Spread | null;
+  /** The safety signs they mentioned, each with its line. Nothing is answered from these. */
+  told: { line: string; sign: string }[];
+  /** The same thing marked as making the pain worse and better: asked once. */
+  clash: { worse: string; better: string } | null;
   stop: { questionId: string; kind: string } | null;
   done: boolean;
 }
+
+export interface Spread {
+  limb: "leg" | "arm";
+  side: "left" | "right" | "both" | null;
+  /** The leg or arm itself was named; false: only the foot or the hand. */
+  whole: boolean;
+  /** It goes to the foot, or the hand. */
+  end: boolean;
+  feels: ("numb" | "tingling" | "weak" | "pain")[];
+}
+/** For each line of a safety question: tapped, or spoken. */
+export type How = Record<string, "tap" | "voice">;
 
 export interface Heard12 {
   state: State12;
   heard: {
     keys: string[];
     ack: string;
+    /** Something was kept (a leg, a sign) even where the question just asked is still open. */
+    noted: boolean;
     /** Two answers were heard where only one fits. Neither is saved: the patient says which is closer. */
     closer: { id: Id12; options: string[] } | null;
     /** After "Is there anything else?": the patient has nothing to add. */
@@ -71,7 +93,7 @@ export interface LaterCard {
   options: string[];
 }
 
-async function call<T>(path: string, method: "GET" | "POST" | "PUT", body?: unknown): Promise<T> {
+async function call<T>(path: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -87,7 +109,9 @@ export const KEY12 = ["signup12"] as const;
 export const LATER_KEY = ["signup12-later"] as const;
 export const fetch12 = () => call<State12>("/signup12", "GET");
 export const saveAbout = (about: Partial<Pick<About, "gender" | "age" | "heightCm" | "weightKg">>) => call<State12>("/signup12/about", "PUT", about);
-export const save12 = (id: Id12, value: unknown) => call<State12>(`/signup12/answers/${id}`, "PUT", { value });
+export const save12 = (id: Id12, value: unknown, how?: How) => call<State12>(`/signup12/answers/${id}`, "PUT", { value, how });
+export const dropSpread = () => call<State12>("/signup12/spread", "DELETE");
+export const settleClash = (answer: "worse" | "better" | "both") => call<State12>("/signup12/clash", "PUT", { answer });
 /** `more`: Kynex has just asked "Is there anything else?". `focus`: what Kynex has just asked. `labels`: its choices as they read on the screen, so a reply in those words is understood. */
 export const said12 = (text: string, lang: "en" | "hi", focus?: string, labels?: Record<string, string>, more = false) => call<Heard12>("/signup12/said", "POST", { text, lang, focus, labels, more });
 export const finish12 = () => call<State12>("/signup12/finish", "POST");

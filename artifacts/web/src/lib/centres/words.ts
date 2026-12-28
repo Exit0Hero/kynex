@@ -2,7 +2,7 @@
  * "Where do you live?" as the patient reads and hears it, in English and in everyday Hinglish (drawings approved
  * 26 Dec 2026, with the project head's changes: nothing about work, one neutral "Check another location").
  */
-import { yesOrNo } from "../assistant/yes-no.ts";
+import { agrees, yesOrNo } from "../assistant/yes-no.ts";
 import type { Centre, CentreSearch, FoundNear, NearCentre, PlaceShown } from "./api.ts";
 
 export type Lang = "en" | "hi";
@@ -116,6 +116,11 @@ export function readReply(words: string, centres: Centre[]): Reply {
   const yn = yesOrNo(words);
   if (named && !NOT_APP.test(t)) return { is: "centre", centre: named };
   if (yn !== "unclear") return { is: yn };
-  if (VISIT.test(t) && !NOT_APP.test(t)) return { is: "visit" };
+  // "No, I'd like to visit that one itself": the no answers "any other location?", and the rest asks for the visit.
+  const rest = t.replace(/^ (no|nahi|nahin|नहीं|नही|ना) (?=(i|we|let|mujhe|main|hum|मुझे|मैं|हम) )/u, " ");
+  if (VISIT.test(rest) && !NOT_APP.test(rest)) return { is: "visit" };
+  // Everyday agreement: "Okay", "That works". A long reply is a place, whatever small words are in it.
+  const fine = t.trim().split(" ").length <= 5 ? agrees(words) : "unclear";
+  if (fine !== "unclear") return { is: fine };
   return { is: "place" };
 }

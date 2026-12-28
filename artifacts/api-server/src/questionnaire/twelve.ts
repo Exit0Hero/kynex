@@ -271,6 +271,34 @@ export function afterPlaces(answers: Answers12): Partial<Record<Id12, unknown>> 
   return changes;
 }
 
+/** The same movement under its two names: question 5's own list for the neck and the upper back, and the general list. */
+const SAME_MOVE: Record<string, string> = { "Lying down or sleeping": "Lying down", "Bending forward": "Bending" };
+const moveOf = (o: string) => SAME_MOVE[o] ?? o;
+export type ClashAnswer = "worse" | "better" | "both";
+/**
+ * The same thing ticked as making the pain worse AND better (phone test of 27 Dec: standing). The app asks once which
+ * is right and never decides. `both`: the movements the patient has said do both. Null: nothing to ask.
+ */
+export function clash12(answers: Answers12, both: string[] = []): { worse: string; better: string } | null {
+  const picked = (id: Id12) => (Array.isArray(answers[id]) ? (answers[id] as unknown[]).filter((v): v is string => typeof v === "string" && v !== NONE) : []);
+  const helps = picked("s6");
+  for (const worse of picked("s5")) {
+    const better = helps.find((b) => moveOf(b) === moveOf(worse));
+    if (better && !both.includes(moveOf(worse))) return { worse, better };
+  }
+  return null;
+}
+/**
+ * What to change once the patient has said which is right: a new value for question 5 or 6 (null: nothing is left of
+ * that answer, so the question is asked again, never filled with "None"), or a movement to remember as doing both.
+ */
+export function settleClash(answers: Answers12, clash: { worse: string; better: string }, answer: ClashAnswer): { id: "s5" | "s6"; value: unknown } | { both: string } {
+  if (answer === "both") return { both: moveOf(clash.worse) };
+  const id = answer === "worse" ? "s6" : "s5";
+  const left = (answers[id] as unknown[]).filter((v) => v !== (answer === "worse" ? clash.better : clash.worse));
+  return { id, value: left.length ? left : null };
+}
+
 /** A question in the shape the understanding step's "direct answer" reader takes. */
 export function asQuestion(q: Q12): Question {
   return {

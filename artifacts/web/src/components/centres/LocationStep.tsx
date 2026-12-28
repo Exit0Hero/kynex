@@ -201,7 +201,9 @@ export function LocationStep({ lang, way, head, foot, signup = false, onDone }: 
       }
       const focus = open ?? (near[0]?.closest || near.length === 1 ? near[0]! : null);
       if (reply.is === "visit" || (reply.is === "yes" && asked.current === "visit")) {
-        if (page.is !== "area" && focus && asked.current === "visit") return pick(focus);
+        // They asked for the visit themselves and it is clear which centre: its calendar opens, with no second question.
+        const clear = reply.is === "visit" && (!!open || page.is === "list");
+        if (page.is !== "area" && focus && (asked.current === "visit" || clear)) return pick(focus);
         asked.current = "visit";
         if (page.is === "area") return next(L.visitOne[lang]);
         if (focus) setOpen(focus);
