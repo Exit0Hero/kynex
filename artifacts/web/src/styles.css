@@ -1633,3 +1633,17 @@ html[data-text="large"] .nx-sheet:has(.nt-news) { max-height: calc((100dvh - 28p
   .nx-stage .nx-top2 .nx-msg2 { flex: 1 1 0; text-align: left; }
   .nx-stage.tut-big .nx-top2 .nx-msg2 { flex-basis: 100%; }
 }
+/* 28 Dec 2026, phone practice screen: each key dot stays with its words; on a phone the message sits inside the row's box (in
+   place of the key and status line) so it stays clear of the person's head, also at 360 px and in Hindi. */
+.nx-top2 .nx-key { gap: 4px 10px; }
+.nx-top2 .nx-info .nx-key b { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
+.nx-top2 .nx-key b i { margin-left: 0; }
+.nx-top2 .nx-msg-in { display: block; margin-top: 5px; padding: 6px 10px; border-radius: 12px; background: rgb(255 255 255 / 0.12); font-size: 15px; font-weight: 700; line-height: 1.25; }
+.nx-top2 .nx-msg2 { display: none; }
+.nx-top2 .nx-info.has-msg .nx-key, .nx-top2 .nx-info.has-msg > em { display: none; }
+@media (min-width: 1024px) {
+  .nx-top2 .nx-msg-in { display: none; }
+  .nx-stage .nx-top2 .nx-msg2 { display: block; }
+  .nx-top2 .nx-info.has-msg .nx-key { display: flex; }
+  .nx-top2 .nx-info.has-msg > em { display: block; }
+}

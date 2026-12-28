@@ -926,9 +926,12 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             person's head is near the top of the picture, so it never covers them. */}
         {running && phase === "live" && (
           <div className={`nx-top2 ${headHigh ? "thin" : ""}`}>
-            <div className="nx-info" role="status">
+            <div className={`nx-info ${message ? "has-msg" : ""}`} role="status">
               <b>{def.name[lang]}</b>
               <span>{subLine}</span>
+              {/* On a phone the message sits inside this box, in place of the key and the status line, so it never reaches down
+                  to the person's head; on a computer it sits beside the row. */}
+              {message && <strong className="nx-msg-in">{message}</strong>}
               {practice && <i className="nx-ptag">{lang === "en" ? "Practice · not saved" : "प्रैक्टिस · सेव नहीं होगा"}</i>}
               {statusLine && <em className={statusAmber ? "amber" : ""}>{statusLine}</em>}
               {isAlt && shownHalves && !liningUp && (
@@ -943,12 +946,19 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               )}
               {practice && (
                 <span className="nx-key" aria-hidden>
-                  <i className="g" />
-                  {lang === "en" ? "Moving well" : "सही चल रहा है"}
-                  <i className="o" />
-                  {lang === "en" ? "Check the tip" : "सुझाव देखिए"}
-                  <i className="w" />
-                  {lang === "en" ? "Getting ready" : "तैयारी"}
+                  {/* Each dot stays with its words (a line break never splits them). */}
+                  <b>
+                    <i className="g" />
+                    {lang === "en" ? "Moving well" : "सही चल रहा है"}
+                  </b>
+                  <b>
+                    <i className="o" />
+                    {lang === "en" ? "Check the tip" : "सुझाव देखिए"}
+                  </b>
+                  <b>
+                    <i className="w" />
+                    {lang === "en" ? "Getting ready" : "तैयारी"}
+                  </b>
                 </span>
               )}
             </div>
