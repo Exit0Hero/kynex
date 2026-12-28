@@ -102,9 +102,9 @@ test("after pain is reported the first rep is never asked for again", () => {
 });
 
 test("a range that stays very small after the second try is taken at the safe minimum and marked for the physio", () => {
-  // The person stands with the knees a little bent (reads as a high rest), and bends only a little more: twice.
-  const frames = run(1500 + 4 * 2500 + 800, (t) => ({ kneeFlex: t < 1500 || t >= 1500 + 4 * 2500 ? 22 : wave((t - 1500) % 2500, 22, 50, 2500) }));
-  const { events, result } = feed("squat", frames);
+  // Sit to stand: the person only half rises from the chair, twice (about a quarter of the textbook range).
+  const frames = run(1500 + 4 * 3000 + 800, (t) => ({ turn: 90, kneeFlex: t < 1500 || t >= 1500 + 4 * 3000 ? 70 : wave((t - 1500) % 3000, 70, 50, 3000) }));
+  const { events, result } = feed("sit-to-stand", frames);
   const order = types(events).filter((x) => x.startsWith("range-"));
   assert.deepEqual(order, ["range-start", "range-retry", "range-set"]);
   assert.equal(result.range?.[0]?.belowMinimum, true);

@@ -193,7 +193,7 @@ export const VIDEO_TEXT: Record<string, VideoText> = {
     "laterality": "bilateral",
     "name": {
       "en": "Lower trapezius against the wall with a band",
-      "hi": "दीवार के सहारे बैंड से कंधों की कसरत"
+      "hi": "दीवार के सहारे बैंड से कंधों की एक्सरसाइज़"
     },
     "summary": {
       "en": "This strengthens the muscles between and below your shoulder blades, for better posture.",
@@ -234,7 +234,7 @@ export const VIDEO_TEXT: Record<string, VideoText> = {
     "laterality": "bilateral",
     "name": {
       "en": "Lower trapezius on the ball",
-      "hi": "बॉल पर कंधों की कसरत"
+      "hi": "बॉल पर कंधों की एक्सरसाइज़"
     },
     "summary": {
       "en": "This strengthens the muscles that hold your shoulder blades in place.",
@@ -279,7 +279,7 @@ export const VIDEO_TEXT: Record<string, VideoText> = {
     "laterality": "bilateral",
     "name": {
       "en": "Lat pull-downs with a light band",
-      "hi": "हल्के बैंड से पीठ की कसरत"
+      "hi": "हल्के बैंड से पीठ की एक्सरसाइज़"
     },
     "summary": {
       "en": "This strengthens the large muscles of your back that support your spine.",
