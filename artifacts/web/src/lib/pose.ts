@@ -379,6 +379,8 @@ export function useCamera(
           const selected = subject.select(candidates);
           if (research) researchSubject = { candidates: candidates.length, reason: subject.lastReason ?? "unknown", accepted: !!selected };
           if (selected && subject.needsReadiness) readiness.require(); // BG2/BG3: re-acquisition or recovery after >= 1 s
+          // 29 Dec 2026 whole-rep identity check (test only): the tracker discards a rep spanning a doubted frame.
+          if (selected && sw.wholeRepIdentity && (subject.needsVerification || subject.needsReadiness)) return Object.assign({ ...selected }, { identityDoubt: true });
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
           if (diagOn && state !== lastSubjectState) diagEvent("subject-state", state);
           // 13 Dec: candidate diagnostics (no images, no landmark dumps): count, each candidate's image centre, torso

@@ -44,6 +44,12 @@ export interface PoseFrame {
    * loss of at least 1 s and under BRIEF_GAP_MAX_MS. Never set together with `reacquired`.
    */
   briefGap?: boolean;
+  /**
+   * 29 Dec 2026 (bench/results/2026-12-29-whole-rep/): set by the web person-tracking layer on a delivered frame while
+   * the person guard is still verifying the patient or awaiting readiness. Used only by
+   * TrackerOptions.wholeRepIdentity; never set otherwise.
+   */
+  identityDoubt?: boolean;
 }
 
 export type Region =

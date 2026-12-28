@@ -5,11 +5,11 @@ import { EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES, parseOverrides, resolveSwitch
 test("defaults reproduce the previous bundles exactly", () => {
   assert.deepEqual(resolveSwitches("original"), {
     subjectContinuity: false, twoPersonDetection: false, outlierRejection: false, measurementSmoothing: true,
-    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false,
+    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false, wholeRepIdentity: false,
   });
   assert.deepEqual(resolveSwitches("experimental"), {
     subjectContinuity: true, twoPersonDetection: false, outlierRejection: true, measurementSmoothing: true,
-    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: true, repPeakRefinement: true, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false,
+    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: true, repPeakRefinement: true, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false, wholeRepIdentity: false,
   });
 });
 
@@ -31,8 +31,8 @@ test("malformed overrides are ignored, never thrown", () => {
 });
 
 test("label is stable and complete", () => {
-  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P0 OR1 MS1 DS1 CF1 WI1 CT0 CS1 PR1 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0");
-  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0");
+  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P0 OR1 MS1 DS1 CF1 WI1 CT0 CS1 PR1 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0 WR0");
+  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0 WR0");
 });
 
 test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts only; a device 'off' still wins", async () => {
@@ -62,6 +62,9 @@ test("calf standing reference is off for everyone by default and maps to the ste
   assert.equal(trackerCameraOptions({ ...resolveSwitches("experimental"), reacquiredReference: true }).reacquiredReference, true);
   assert.equal(resolveSwitches("experimental").sideModeUnassessed, false, "D-FORM-2 fix is off for everyone");
   assert.equal(resolveSwitches("experimental").limbSwapRestore, false, "H13 left/right restore is off for everyone");
+  assert.equal(resolveSwitches("experimental").wholeRepIdentity, false, "whole-rep identity check is off for everyone");
+  assert.equal(trackerCameraOptions(resolveSwitches("experimental")).wholeRepIdentity, undefined);
+  assert.equal(trackerCameraOptions({ ...resolveSwitches("experimental"), wholeRepIdentity: true }).wholeRepIdentity, true);
   assert.equal(trackerCameraOptions(resolveSwitches("experimental")).sideModeUnassessed, undefined);
   assert.equal(trackerCameraOptions({ ...resolveSwitches("experimental"), sideModeUnassessed: true }).sideModeUnassessed, true);
 });

@@ -71,7 +71,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   let held = 0; const ilReasons: Record<string, number> = {};
   const readiness = new ReacquisitionReadiness(false), integrity = new PoseIntegrity(), smoother = new PoseSmoother({ keepUnsmoothed: true });
   let previous: Stamp | null = null;
-  const tracker = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true });
+  const tracker = new ExerciseTracker(def, { placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true, ...(V === -4 && process.env.WR === "2" ? { wholeRepIdentity: true } : {}) });
   let last2 = -Infinity, wrong = 0, present = 0, delivered = 0, two = 0, est = 0, prevOne = false, reps = 0, firstTwoAfter: number | null = null;
   let gap = 0, interruptions = 0;
   let absent = 0, unknown = 0, suspectReps = 0, suspectFaults = 0, lastSuspect = -Infinity;
@@ -128,7 +128,9 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       if (readiness.pending) integrity.reset();
       if (resetDisplay(previous, sel, readiness.pending)) smoother.reset();
       previous = sel;
-      const f = readiness.deliver(smoother.apply(integrity.apply(sel)));
+      let f = readiness.deliver(smoother.apply(integrity.apply(sel)));
+      // WR=2: the tracker's own wholeRepIdentity option, fed exactly as the app feeds it (pose.ts).
+      if (f && V === -4 && process.env.WR === "2" && (sc1.needsVerification || sc1.needsReadiness)) f = Object.assign({ ...f }, { identityDoubt: true });
       const isWrong = who === "other" || who === "absent";
       if (isWrong && f) wrongAngles++;
       // 29 Dec 2026 (WRONG_LOG=1): why a wrong-person frame reached measurement: the detector's boxes 3 frames earlier

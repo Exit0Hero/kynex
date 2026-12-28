@@ -36,3 +36,16 @@ guard doubts), but none inside a counted rep, so no count changed.
 
 ## Next step (owner's decision, per CRITERIA.md)
 A tracker option `wholeRepIdentity`, off by default, with unit tests, then a phone check before any patient use.
+
+## Built as a switched-off option (29 Dec 2026, owner: "Yes, build it off")
+- Engine: `TrackerOptions.wholeRepIdentity` (`lib/motion-experimental/src/tracker.ts`), default off; frame flag
+  `PoseFrame.identityDoubt` (`types.ts`). A rep that would count is recorded as uncertain ("patient not confirmed for
+  the whole rep") if a frame was missing, re-acquired or doubted between its start and end. 7 unit tests
+  (`test/whole-rep-identity.test.ts`).
+- App: switch `wholeRepIdentity`, off for everyone including test accounts; test link `?camwr=1` / `?camwr=0`;
+  `pose.ts` flags a delivered frame while the person guard is verifying or awaiting readiness.
+- Same results as the bench version (`WR=2` replays the real option): composites wrong-person reps 1 → 0, nothing
+  lost alone/background/reflection; real clips 28/36, error 24, 65/65 same count; gap sweep 24 cases, 24 reps.
+- Switched off: 65 clips byte-identical; form, gap, occlusion sweeps, environment matrix and synthetic suite identical.
+- Before any patient use: the owner's phone check (`?camwr=1`), then the owner's decision. Real two-person
+  recordings are still needed to measure smooth takeovers inside a rep.

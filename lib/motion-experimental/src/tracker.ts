@@ -308,6 +308,14 @@ export interface TrackerOptions {
    */
   peakRefinement?: boolean;
   /**
+   * Whole-rep identity check (29 Dec 2026, bench/results/2026-12-29-whole-rep/, attempt 1 passed its frozen criteria
+   * on recordings; default off until the owner's phone check). A rep that would be counted is counted only if, between
+   * its start and its end, no camera frame was missing (miss()) and no frame was re-acquired or flagged
+   * PoseFrame.identityDoubt by the person guard. Otherwise it is recorded as uncertain ("patient not confirmed for the
+   * whole rep"): not counted, no "do it again". It protects counted reps, not live feedback during the rep. Reps only.
+   */
+  wholeRepIdentity?: boolean;
+  /**
    * Hold timing (27 Dec 2026, attempt 1, bench/results/2026-12-27-hold-timing/CRITERIA.md): the hold at the top starts
    * and ends where the movement crosses the full level, interpolated between the frames either side, instead of at the
    * first and last frame past it (which reads short by about one frame interval). The hold requirement is unchanged.
@@ -836,6 +844,9 @@ export class ExerciseTracker {
   private faultEpisodes: FaultEpisode[] = [];
   private firstT: number | null = null;
   private lastT = 0;
+  /** wholeRepIdentity: times of missing frames and identity doubts (bounded, oldest dropped). */
+  private identityDoubts: number[] = [];
+  private missPending = false;
   private frames = 0;
   private visibleFrames = 0;
   private activeMs = 0;
@@ -1000,6 +1011,7 @@ export class ExerciseTracker {
 
   /** Explicitly missing camera samples break timing evidence without fabricating a pose. */
   miss(): void {
+    if (this.opts.wholeRepIdentity) this.missPending = true;
     for (const m of this.machines) {
       m.lastInZoneFrame = -1;
       m.lastFormFrame = -1;
@@ -1011,6 +1023,13 @@ export class ExerciseTracker {
     // Never let a duplicated or delayed camera result rewind a live movement.
     if (!Number.isFinite(f.t) || (this.frames > 0 && f.t <= this.lastT)) return events;
     if (this.firstT === null) this.firstT = f.t;
+    if (this.opts.wholeRepIdentity) {
+      // A missing frame lies between the last frame seen and this one; a doubted or re-acquired frame is this one.
+      if (this.missPending && this.frames > 0) this.identityDoubts.push((this.lastT + f.t) / 2);
+      if (f.identityDoubt || f.reacquired) this.identityDoubts.push(f.t);
+      this.missPending = false;
+      if (this.identityDoubts.length > 1000) this.identityDoubts.splice(0, this.identityDoubts.length - 1000);
+    }
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
     if (this.frames > 0) {
       const iv = Math.round(f.t) - Math.round(this.lastT);
@@ -1879,7 +1898,8 @@ export class ExerciseTracker {
       if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
       const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
       const unsteady = r.steady && m.steadyHi - m.steadyLo > r.steady.maxRange;
-      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
+      const unconfirmed = !!this.opts.wholeRepIdentity && completed && this.identityDoubts.some((d) => d >= m.startT && d <= t);
+      const uncertainReason = forceUncertain !== undefined ? forceUncertain : unconfirmed ? "patient not confirmed for the whole rep" : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;

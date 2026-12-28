@@ -81,7 +81,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   // 29 Dec 2026 (bench/results/2026-12-29-whole-rep/CRITERIA.md): WR=1 whole-rep check on the guard's own signals.
   const wr = process.env.WR === "1";
   const doubt: number[] = [];
-  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
+  const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.WR === "2" ? { wholeRepIdentity: true } : {}), ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
@@ -105,6 +105,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       if (wr && (!chosen || subject.held || subject.needsVerification || subject.needsReadiness)) doubt.push(raw.t);
       if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
+      // WR=2: the tracker's own wholeRepIdentity option, fed exactly as the app feeds it (pose.ts).
+      if (process.env.WR === "2" && (subject.needsVerification || subject.needsReadiness)) raw = Object.assign({ ...raw }, { identityDoubt: true });
     }
     if (dh) {
       if (sched && sched.decide(fi, raw, { reacquired: !!raw.reacquired || dh.needsReadiness, holding: prevHold })) ran.add(fi);
