@@ -90,15 +90,15 @@ test("a first rep with a major form fault is asked for once more, then the bette
   assert.equal(retry.fault, "always");
 });
 
-test("after pain is reported the first rep is never asked for again", () => {
-  const def = getExercise("squat")!;
-  const always = { ...def, faults: [{ ...def.faults[0]!, id: "always", severity: "major" as const, test: () => true, uses: undefined, assessable: undefined }] };
-  const tr = new ExerciseTracker(always, { firstRepRange: true });
+test("after pain is reported nothing is asked: the minimum range is set at once, and a normal rep then counts and becomes the range", () => {
+  const tr = new ExerciseTracker(getExercise("squat")!, { firstRepRange: true });
   tr.endRangeTries();
   const events: TrackerEvent[] = [];
   for (const f of squats(() => 90, 3)) events.push(...tr.update(f));
   assert.ok(!types(events).includes("range-retry"));
-  assert.deepEqual(types(events).filter((x) => x === "range-set" || x === "rep"), ["range-set", "rep", "rep"]);
+  const sets = events.filter((e) => e.type === "range-set") as Extract<TrackerEvent, { type: "range-set" }>[];
+  assert.deepEqual(sets.map((e) => [!!e.small, !!e.revised]), [[true, false], [false, true]]);
+  assert.equal(tr.finish().reps.filter((r) => r.full).length, 3, "all three squats are counted");
 });
 
 /** Sit to stand from a seat that reads 110 degrees at the knee: half-rises to `top` degrees of knee bend, four times. */
@@ -127,12 +127,13 @@ test("a first rep just over the minimum is taken at once: no second try, no mark
   assert.equal(result.range?.[0]?.tries, 1);
 });
 
-test("a movement under about a quarter of the textbook range never becomes the standard: it does not register at all", () => {
-  // Rises to 124 degrees only: 22% of the textbook range above their rest. Known limit: it is neither taken nor asked again.
+test("a movement under the starting point never becomes the standard, but it is answered: one response, then the minimum range", () => {
+  // Rises to 124 degrees only: 22% of the textbook range above their rest (the starting point is 25%).
   const { events, result } = feed("sit-to-stand", halfRises(56));
-  assert.deepEqual(types(events).filter((x) => x.startsWith("range-") || x === "rep"), ["range-start"]);
-  assert.equal(result.range?.length, 0);
-  assert.equal(result.reps.length, 0);
+  const order = events.filter((e) => e.type.startsWith("range-")).map((e) => (e.type === "range-set" && e.small ? "range-set:small" : e.type));
+  assert.deepEqual(order, ["range-start", "range-retry", "range-set:small"]);
+  assert.equal(result.range?.[0]?.belowMinimum, true);
+  assert.ok((result.range?.[0]?.progress ?? 0) >= 0.3, "the standard is the safe minimum, not their small movement");
 });
 
 test("no rep starts before the person has been still: a sit-to-stand begun standing does not count the first sit-down", () => {

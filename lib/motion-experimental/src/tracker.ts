@@ -101,9 +101,13 @@ export type TrackerEvent =
   /** First-rep range: the person is at rest and the next movement sets their range (said once per exercise run). */
   | { type: "range-start"; sides: number }
   /** First-rep range: this side's range is set; `remaining` sides still to learn (0 = counting starts now). */
-  | { type: "range-set"; side: Side | null; peak: number; progress: number; remaining: number }
-  /** First-rep range: the first rep was too small, or had a major form fault; it is asked for again. */
-  | { type: "range-retry"; side: Side | null; reason: "small" | "form"; fault?: string };
+  | { type: "range-set"; side: Side | null; peak: number; progress: number; remaining: number; small?: boolean; revised?: boolean }
+  /**
+   * First-rep range: the one response of an exercise run. "small": the first rep (or two small clear movements) was too
+   * small; "form": it had a major form fault; "waiting": nothing has moved for RANGE_WAIT_MS. `small` on range-set: the
+   * range was set at the safe minimum; `revised`: a normal-sized rep replaced such a range (that rep is counted).
+   */
+  | { type: "range-retry"; side: Side | null; reason: "small" | "form" | "waiting"; fault?: string };
 
 export type TrackerStatus = "placing" | "calibrating" | "not-visible" | "wrong-view" | "ready" | "active" | "holding";
 
@@ -135,6 +139,8 @@ export interface TrackerSnapshot {
   phase?: MovePhase;
   /** First-rep range: true until every side's range is set (the movements so far are not counted). */
   rangeLearning?: boolean;
+  /** First-rep range: the range was set at the safe minimum because the movements stayed small (show "small movement"). */
+  rangeSmall?: boolean;
   /** The value of the side that is moving now (the most advanced side), for the number on screen. */
   shownValue?: number | null;
 }
@@ -159,7 +165,7 @@ export interface SessionResult {
   secondaryBest: Record<string, number>;
   thresholds: { reps?: RepRule; hold?: HoldRule };
   /** First-rep range: the range rep of each side (not counted, not in `reps`). */
-  range?: { side: Side | null; peak: number; progress: number; tries: number; belowMinimum?: boolean }[];
+  range?: { side: Side | null; peak: number; progress: number; tries: number; belowMinimum?: boolean; provisional?: boolean }[];
 }
 
 export interface TrackerOptions {
@@ -340,6 +346,27 @@ export const RANGE_MAX_TRIES = 2;
  * 150 degrees instead of 165 no longer merges several push-ups into one.
  */
 export const REST_MAX_P = 0.4;
+/**
+ * Small first movements (28 Dec 2026, after a check with made-up small squats: a person who can only move a little got
+ * no response at all). DRAFT values for the physio:
+ * - START_ABOVE_REST: with the first-rep range on, a movement starts once it is this share of the textbook range above
+ *   the person's own rest (about a quarter).
+ * - SMALL_MOVE_P: while the first rep is awaited, a movement at least this far above the rest (a tenth) that lasts at
+ *   least the exercise's shortest rep and comes back to rest is a "small clear movement". Smaller is treated as noise.
+ * - Two small clear movements, or RANGE_WAIT_MS in place with no first rep: the app responds ONCE per exercise run.
+ *   The same again after that: no more asking; the range is set at the safe minimum (MIN_FIRST_RANGE above the rest),
+ *   marked for the physio, and counting starts. That range is provisional: a later rep of NORMAL_REP_P or more above the
+ *   rest is counted, becomes the range, and takes the mark off.
+ */
+export const START_ABOVE_REST = 0.25;
+export const SMALL_MOVE_P = 0.1;
+export const SMALL_MOVES_TO_ACT = 2;
+export const RANGE_WAIT_MS = 15000;
+export const NORMAL_REP_P = 0.5;
+/** A small movement still open after this long is a change of resting posture, not a movement. */
+const SMALL_MOVE_MAX_MS = 8000;
+/** The person's own rest may read beyond the textbook rest by up to this share of the range. */
+const REST_BELOW_P = 0.3;
 /** "Still" for learning the rest: the metric moves by no more than this share of the range (or 8 degrees / 1 cm) in a second. */
 const REST_STILL_P = 0.12;
 /** While the rest has not been learned, how long before the person is asked to stay still, and how often after that. */
@@ -429,6 +456,13 @@ class SideMachine {
   rangeRef: number | null = null;
   rangeTries = 0;
   rangeBest = -Infinity;
+  /** The person's own rest (progress), not clamped to the textbook rest; null until learned. */
+  rest0: number | null = null;
+  /** A small movement under way while the first rep is awaited. */
+  small: { t: number; peak: number } | null = null;
+  /** The range was set at the safe minimum (movements stayed small); provisional until a normal-sized rep replaces it. */
+  rangeSmall = false;
+  rangeProvisional = false;
   /** Recent progress samples, for detecting a steady resting position. */
   recentP: { t: number; p: number }[] = [];
   /** Lowest progress since the bottom of the current rep, and when (turning-point detection). */
@@ -539,7 +573,11 @@ export class ExerciseTracker {
   private uncertain: RepRecord[] = [];
   /** First-rep range (TrackerOptions.firstRepRange; rep exercises only). */
   private readonly rangeOn: boolean;
-  private ranges: { side: Side | null; peak: number; progress: number; tries: number; belowMinimum?: boolean }[] = [];
+  private ranges: { side: Side | null; peak: number; progress: number; tries: number; belowMinimum?: boolean; provisional?: boolean }[] = [];
+  /** Small first movements: small clear movements seen, time waited, and whether the one response has been given. */
+  private smallMoves = 0;
+  private learnMs = 0;
+  private rangeAsked = false;
   private noRangeRetry = false;
   private rangeAnnounced = false;
   private restWaitSince: number | null = null;
@@ -776,7 +814,10 @@ export class ExerciseTracker {
         for (const [s, v] of taken) this.baseline.set(s, v);
         this.baselineDone = true;
         // The start reading needed stillness already: the rest counts as learned (it keeps adapting while resting).
-        for (const m of this.machines) m.restLearned = true;
+        for (const m of this.machines) {
+          m.restLearned = true;
+          m.rest0 ??= 0;
+        }
         events.push({ type: "baseline-ready" });
       }
       return events;
@@ -810,7 +851,22 @@ export class ExerciseTracker {
         this.restWaitSince = null;
         if (!this.rangeAnnounced) {
           this.rangeAnnounced = true;
+          this.smallMoves = 0;
+          this.learnMs = 0;
           events.push({ type: "range-start", sides: this.machines.length });
+        }
+        // Small first movements: the person is in place and at rest, and no first rep has registered.
+        if (!anyActive) this.learnMs += dt;
+        // After pain was reported nothing is asked and nothing is waited for: straight to the minimum range.
+        if (this.noRangeRetry) this.setMinimumRange(events);
+        else if (this.smallMoves >= SMALL_MOVES_TO_ACT || this.learnMs >= RANGE_WAIT_MS) {
+          const moved = this.smallMoves > 0;
+          this.smallMoves = 0;
+          this.learnMs = 0;
+          if (!this.rangeAsked) {
+            this.rangeAsked = true;
+            events.push({ type: "range-retry", side: null, reason: moved ? "small" : "waiting" });
+          } else this.setMinimumRange(events);
         }
       } else {
         // The rest has not been seen still yet: no rep can start. Shown as "hold still"; said after a few seconds.
@@ -828,12 +884,41 @@ export class ExerciseTracker {
   /** First-rep range: the progress a rep must reach to count for this side (the person's own range once it is set). */
   private countLine(m: SideMachine): number {
     const r = this.repRule!;
-    return this.rangeOn && m.rangeRef !== null ? m.restP + COUNT_FROM_RANGE * (m.rangeRef - m.restP) : r.full;
+    const b = this.restOf(m);
+    return this.rangeOn && m.rangeRef !== null ? b + COUNT_FROM_RANGE * (m.rangeRef - b) : r.full;
   }
 
   /** First-rep range: below this a counted rep "didn't go all the way". */
   private allTheWayLine(m: SideMachine): number {
-    return this.rangeOn && m.rangeRef !== null ? m.restP + ALL_THE_WAY_RANGE * (m.rangeRef - m.restP) : ALL_THE_WAY_RANGE;
+    // A range set at the safe minimum is not a measure of how far the person can go: nothing is called short of it.
+    if (m.rangeSmall) return -Infinity;
+    const b = this.restOf(m);
+    return this.rangeOn && m.rangeRef !== null ? b + ALL_THE_WAY_RANGE * (m.rangeRef - b) : ALL_THE_WAY_RANGE;
+  }
+
+  /** The person's own resting progress for the first-rep range (not clamped to the textbook rest once it is known). */
+  private restOf(m: SideMachine): number {
+    return m.rest0 ?? m.restP;
+  }
+
+  /**
+   * Small first movements: no more asking. Every side still without a range gets the safe minimum, marked for the physio
+   * and provisional (a later normal-sized rep replaces it), and counting starts.
+   */
+  private setMinimumRange(events: TrackerEvent[]): void {
+    const r = this.repRule!;
+    for (const m of this.machines) {
+      if (m.rangeRef !== null) continue;
+      const ref = Math.min(1, this.restOf(m) + MIN_FIRST_RANGE);
+      m.rangeRef = ref;
+      m.rangeSmall = true;
+      m.rangeProvisional = true;
+      m.small = null;
+      const side = this.def.laterality === "bilateral" || this.attributed ? null : m.side;
+      const peak = r.rest + ref * (r.target - r.rest);
+      this.ranges.push({ side, peak, progress: Math.round(ref * 100) / 100, tries: m.rangeTries, belowMinimum: true, provisional: true });
+      events.push({ type: "range-set", side, peak, progress: ref, remaining: 0, small: true });
+    }
   }
 
   /**
@@ -852,6 +937,15 @@ export class ExerciseTracker {
       m.rangeBest = -Infinity;
     }
     this.rangeAnnounced = false;
+    for (const m of this.machines) {
+      m.rangeSmall = false;
+      m.rangeProvisional = false;
+      m.small = null;
+    }
+    // The one spoken response stays used up for this exercise run (rangeAsked is not reset): a later set that again
+    // shows only small movements goes to the minimum range without asking.
+    this.smallMoves = 0;
+    this.learnMs = 0;
   }
 
   /**
@@ -1056,7 +1150,10 @@ export class ExerciseTracker {
     const sorted = buf.map((x) => x.p).sort((a, b) => a - b);
     const mid = sorted[Math.floor((sorted.length - 1) * 0.25)]!;
     if (hi - lo > still || mid > REST_MAX_P) return;
+    // Not while a small movement is under way: held for a second it would be taken for a new rest.
+    if (m.small !== null) return;
     if (!r.restAdapt) m.restP = Math.max(0, Math.min(REST_MAX_P, mid));
+    m.rest0 = Math.max(-REST_BELOW_P, Math.min(REST_MAX_P, mid));
     m.restLearned = true;
   }
 
@@ -1085,11 +1182,22 @@ export class ExerciseTracker {
     const p = this.progressOf(v);
     m.progress = p;
     this.learnRest(m, t, p);
-    const exitP = r.exit + m.restP;
+    let exitP = r.exit + m.restP;
     let enterP = Math.max(r.enter, exitP + REST_HYSTERESIS);
-    // First-rep range: once the person's own top is known, a movement starts by half of their own range at the latest,
-    // so a small but honest range is not shut out by the textbook start line.
-    if (this.rangeOn && m.rangeRef !== null) enterP = Math.max(exitP + 0.05, Math.min(enterP, m.restP + 0.5 * (m.rangeRef - m.restP)));
+    // First-rep range: the start and return lines sit above the person's OWN rest (START_ABOVE_REST, about a quarter of
+    // the textbook range); once their range is known, a movement starts by half of it at the latest, so a small but
+    // honest range is not shut out by the textbook start line.
+    if (this.rangeOn && m.rest0 !== null) {
+      const b = m.rest0, back = Math.min(r.exit, START_ABOVE_REST - REST_HYSTERESIS);
+      if (m.rangeRef === null) {
+        exitP = b + back;
+        enterP = b + START_ABOVE_REST;
+      } else {
+        const own = m.rangeRef - b;
+        exitP = b + Math.min(back, 0.25 * own);
+        enterP = b + Math.min(START_ABOVE_REST, 0.5 * own);
+      }
+    }
     // Phase 4 UN: stationary windows, independent of the rep state (analysis only).
     const sig: SignalSample = { t, v, p, ok: reliable(f, this.def.required(this.sideFor(m, f))) };
     this.stepStationary(m, sig, exitP);
@@ -1111,7 +1219,21 @@ export class ExerciseTracker {
       }
       this.stepShadow(m, f, t, enterP, exitP, events);
       if (m.rearm && p <= exitP) m.rearm = false;
+      // Small first movements: a clear movement that stays under the start line and comes back to rest.
+      if (this.rangeOn && m.rangeRef === null && m.restLearned && m.rest0 !== null && !m.rearm) {
+        if (m.small === null) {
+          if (p >= m.rest0 + SMALL_MOVE_P && p < enterP) m.small = { t, peak: p };
+        } else {
+          m.small.peak = Math.max(m.small.peak, p);
+          const d = t - m.small.t;
+          if (p <= m.rest0 + SMALL_MOVE_P / 2) {
+            if (d >= r.minRepMs) this.smallMoves++;
+            m.small = null;
+          } else if (d > SMALL_MOVE_MAX_MS) m.small = null;
+        }
+      } else m.small = null;
       if (p >= enterP && !m.rearm && (!this.rangeOn || m.restLearned)) {
+        m.small = null;
         m.phase = "active";
         m.startT = t;
         m.resetRep();
@@ -1263,7 +1385,7 @@ export class ExerciseTracker {
     const learning = this.rangeOn && m.rangeRef === null;
     const line = this.countLine(m);
     if (dur >= r.minRepMs && (learning || m.peakP >= (this.rangeOn ? line : r.partial)) && !stepped) {
-      const reachedFull = learning ? m.peakP - m.restP >= MIN_FIRST_RANGE : m.peakP >= line;
+      const reachedFull = learning ? m.peakP - this.restOf(m) >= MIN_FIRST_RANGE : m.peakP >= line;
       // The end hold is not asked of the range rep: it is about how far, not how long.
       const heldEnough = learning || m.heldMs >= r.holdMs;
       // Form does not decide whether a rep counts (head's rule, 17 Dec 2026: "If it's done, it's done"). A fault at
@@ -1305,7 +1427,7 @@ export class ExerciseTracker {
         progress: m.peakP,
         full,
         ...(full && m.peakP < this.allTheWayLine(m) ? { shortOfRange: true } : {}),
-        ...(this.rangeOn && m.rangeRef !== null && m.rangeRef > m.restP ? { ofOwnRange: Math.round(((m.peakP - m.restP) / (m.rangeRef - m.restP)) * 100) / 100 } : {}),
+        ...(this.rangeOn && m.rangeRef !== null && m.rangeRef > this.restOf(m) ? { ofOwnRange: Math.round(((m.peakP - this.restOf(m)) / (m.rangeRef - this.restOf(m))) * 100) / 100 } : {}),
         heldMs: m.heldMs,
         faults: [...repFaults],
         quality: qualityOf(repFaults, this.def.faults, full),
@@ -1318,6 +1440,9 @@ export class ExerciseTracker {
         rep.index = this.uncertain.length + 1;
         this.uncertain.push(rep);
         events.push({ type: "uncertain", rep, reason: uncertainReason });
+        // While the first rep is awaited, a movement that could not be confirmed is a small clear movement too, so the
+        // person still gets the one response and, after it, the minimum range (never "couldn't be sure" for ever).
+        if (learning) this.smallMoves++;
         m.resetRep();
         return;
       }
@@ -1326,17 +1451,23 @@ export class ExerciseTracker {
         m.rangeBest = Math.max(m.rangeBest, m.peakP);
         const major = [...repFaults].find((id) => this.def.faults.find((x) => x.id === id)?.severity === "major");
         const small = !reachedFull;
-        if ((small || major) && m.rangeTries < RANGE_MAX_TRIES && !this.noRangeRetry) {
+        // One response in total per exercise run: none if it was already given (or pain was reported).
+        if ((small || major) && m.rangeTries < RANGE_MAX_TRIES && !this.noRangeRetry && !this.rangeAsked) {
+          this.rangeAsked = true;
           events.push({ type: "range-retry", side, reason: small ? "small" : "form", ...(major && !small ? { fault: major } : {}) });
           m.resetRep();
           return;
         }
         // Never above the textbook target; never below the safe minimum (a tiny first rep must not become the standard).
-        m.rangeRef = Math.min(1, Math.max(small || major ? m.rangeBest : m.peakP, m.restP + MIN_FIRST_RANGE));
-        const belowMinimum = m.rangeBest - m.restP < MIN_FIRST_RANGE;
-        this.ranges.push({ side, peak: m.peakV, progress: Math.round(m.rangeBest * 100) / 100, tries: m.rangeTries, ...(belowMinimum ? { belowMinimum } : {}) });
+        m.rangeRef = Math.min(1, Math.max(small || major ? m.rangeBest : m.peakP, this.restOf(m) + MIN_FIRST_RANGE));
+        const belowMinimum = m.rangeBest - this.restOf(m) < MIN_FIRST_RANGE;
+        m.rangeSmall = belowMinimum;
+        m.rangeProvisional = belowMinimum;
+        this.smallMoves = 0;
+        this.learnMs = 0;
+        this.ranges.push({ side, peak: m.peakV, progress: Math.round(m.rangeBest * 100) / 100, tries: m.rangeTries, ...(belowMinimum ? { belowMinimum, provisional: true } : {}) });
         if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
-        events.push({ type: "range-set", side, peak: m.peakV, progress: m.peakP, remaining: this.machines.filter((x) => x.rangeRef === null).length });
+        events.push({ type: "range-set", side, peak: m.peakV, progress: m.peakP, remaining: this.machines.filter((x) => x.rangeRef === null).length, ...(belowMinimum ? { small: true } : {}) });
         m.resetRep();
         return;
       }
@@ -1345,6 +1476,16 @@ export class ExerciseTracker {
       if (this.isBetter(m.peakV, m.best)) m.best = m.peakV;
       if (full) events.push({ type: "rep", rep });
       else events.push({ type: "partial", rep, cue: reachedFull ? HOLD_CUE : PARTIAL_CUE });
+      // A range that was set at the safe minimum is provisional: a normal-sized rep is counted (the count is kept),
+      // becomes the person's range, and takes the "small movement" mark off.
+      if (m.rangeProvisional && full && m.peakP - this.restOf(m) >= NORMAL_REP_P) {
+        m.rangeRef = Math.min(1, m.peakP);
+        m.rangeProvisional = false;
+        m.rangeSmall = false;
+        this.ranges = this.ranges.filter((x) => !(x.provisional && x.side === side));
+        this.ranges.push({ side, peak: m.peakV, progress: Math.round(m.peakP * 100) / 100, tries: m.rangeTries });
+        events.push({ type: "range-set", side, peak: m.peakV, progress: m.peakP, remaining: 0, revised: true });
+      }
     }
     m.resetRep();
   }
@@ -1614,6 +1755,7 @@ export class ExerciseTracker {
       calibrationProgress,
       phase,
       rangeLearning: this.rangeOn && (this.machines.length === 0 || this.machines.some((m) => m.rangeRef === null)),
+      rangeSmall: this.machines.some((m) => m.rangeSmall),
       shownValue,
     };
   }

@@ -260,15 +260,20 @@ export class VoiceCoach {
           if (recorded(RANGE_FIRST)) this.offer("milestone", RANGE_FIRST, now);
           break;
         case "range-set": {
+          // A normal-sized rep that replaced a minimum range was counted like any rep: nothing more is said.
+          if (e.revised) break;
           this.newSet();
           const line = e.remaining > 0 ? RANGE_OTHER_SIDE : RANGE_NOW_COUNT;
           if (recorded(line)) this.offer("milestone", line, now);
           break;
         }
-        case "range-retry":
-          // One line for both reasons (too small, or a form fault): it never asks for more than is comfortable.
-          if (recorded(RANGE_AGAIN)) this.offer("milestone", RANGE_AGAIN, now);
+        case "range-retry": {
+          // The one response of an exercise run. Nothing has moved yet: the opening line again ("once more" would be
+          // odd). Otherwise one line for both reasons (too small, or a form fault): never asking for more than is comfortable.
+          const line = e.reason === "waiting" ? RANGE_FIRST : RANGE_AGAIN;
+          if (recorded(line)) this.offer("milestone", line, now);
           break;
+        }
         case "partial": {
           // Not counted: said kindly (17-18 Dec 2026 gentle wording; Fola clips gentle.stay_up and gentle.nearly_there).
           // Form is a note on a rep that counts, never a reason a rep did not, so no fault tip is said here.
