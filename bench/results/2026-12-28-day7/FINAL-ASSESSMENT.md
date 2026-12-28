@@ -1,77 +1,143 @@
-# Kynex camera: final sprint assessment (28 Dec 2026)
+# Kynex camera: final sprint assessment (28 Dec 2026, updated 29 Dec)
 
 For the project head. Evidence tiers in brackets: SYNTHETIC (computer-made movement), RECORDED (real videos replayed
-through the engine), PHONE (measured on the owner's phone), CLINICAL (checked against a clinical instrument; **none
-exists**).
+through the engine), LAPTOP (measured on the laptop, charger + Turbo), PHONE (measured on the owner's phone),
+CLINICAL (checked against a clinical instrument; **none exists**).
 
 ## 1. Bottom line
 The camera is clearly better than the original Kynex camera at not inventing reps and at counting squats and lunges,
-and it is stable and fast on the one phone tested. It is **not ready for unsupervised patients**. It could be ready for
-a **supervised clinical beta** once the four blockers in section 7 are closed. No figure here is a clinical
-measurement.
+and it is steady and fast on the one phone tested. **It is not ready for unsupervised patients.** It could support a
+**supervised clinical beta** (a clinician present, only the patient in view) once the blockers in section 8 are
+closed. The largest open risk is still that a second person in view can be measured as the patient: five ways of
+preventing this were tested this week, and all failed their frozen rules. No figure here is a clinical measurement.
 
-## 2. Improvements this sprint (before → after)
-| Area | Before | After | Tier | Status for patients |
-|---|---|---|---|---|
-| Invented reps on no-exercise videos | 2 (original) | 0 | RECORDED | on |
-| Squats/lunges counted exactly (65 clips) | 8 of 23 (original) | 15 of 23 | RECORDED (includes dev clips) | on |
-| Reps found, simulated suite | 95.4 % | 98.8 % | SYNTHETIC | on |
-| Peak depth error, simulated | 2.9 / 11.6 deg | 1.7 / 7.5 deg | SYNTHETIC | on |
-| Skeleton shake on phone (one-person mode) | 0.0152 | 0.0021 (about 7x steadier) | PHONE | on |
-| Phone frame time | 55.8 ms | 32.8 ms | PHONE | on |
-| Left/right leg swaps creating false reps (H13) | 30 false reps, 5.1 % wrong side | 0, 0.0 % | SYNTHETIC | **built, off** (phone check needed) |
-| Side-view squat faults that cannot be judged (D-FORM-2) | reported as "no fault" | reported as "not assessed" | SYNTHETIC + RECORDED | built, off |
-| Reacquired person's baseline (gap fix) | - | passed | SYNTHETIC | built, off |
-| Legs drawn on the wrong side (display only) | 15 swaps in lunges | 3 | RECORDED (phone files) | test accounts only |
-| Wrong person measured (composites) | 196 frames | 196 (fix failed twice) | RECORDED composites | **open risk** |
+## 2. Original Kynex camera vs our camera (same videos, same landmarks)
+| Measure | Original | Ours (patient setting) | Tier |
+|---|---|---|---|
+| Invented reps on 14 no-exercise videos | 2 | **0** | RECORDED |
+| Exact counts, 23 labelled exercise videos (includes development videos) | 8 | **15** | RECORDED |
+| Total count error on those | 47 | **24** | RECORDED |
+| Locked test set, 8 labelled videos never used for tuning: exact / error | 3 / 23 | 3 / **19** | RECORDED |
+| Reps found, 2,160 simulated sequences | 95.4 % | **98.8 %** | SYNTHETIC |
+| Invented reps, simulated | 0 | 0 | SYNTHETIC |
+| Peak depth error, simulated (median / 95th) | 2.9 / 11.6° | **1.7 / 7.5°** | SYNTHETIC |
+| Videos where ours is worse | - | 2 (dr-squat-13, dr-shoulder-flexion-1) | RECORDED |
 
-## 3. Real-device performance (PHONE, one phone: Adreno 740, Chrome; quoted from 25 Dec)
-About 33 ms per frame, 19 results a second, about 40 ms from camera to result, no slow-down over 6 minutes. Not
-measured: battery, heat and memory over 30 minutes; any second phone; any low-end phone.
+## 3. Before-and-after: what changed this sprint
+| Change | Before → after | Tier | Patients |
+|---|---|---|---|
+| One-person mode | still jitter 0.0152 → 0.0021 (7x steadier); frame 55.8 → 32.8 ms | PHONE | **on** |
+| Identity guard + pose integrity + peak refinement | 0 invented reps; recall 95.4 → 98.8 % | RECORDED, SYNTHETIC | **on** |
+| Re-placement after a returning person | interrupted rep dropped, baseline re-captured | UNIT, SYNTHETIC | **on** |
+| Left/right swap restore (H13) | false reps 30 → 0; wrong side 5.1 → 0 % | SYNTHETIC | built, **off** |
+| Side-view squat faults reported "not assessed" (D-FORM-2) | silent "no fault" → "not assessed" | SYNTHETIC + RECORDED | built, **off** |
+| Reacquired-person baseline (gap fix) | passed frozen rules | SYNTHETIC | built, **off** |
+| Leg drawing correction (display only) | drawn swaps in lunges 15 → 3 | RECORDED (phone files) | test accounts |
+| Robustness: distance, low-light proxy, speed, 10-60 fps | 0 invented reps in 120 conditions | SYNTHETIC | - |
+| 30-minute session | 200/200 reps, flat time and memory | SYNTHETIC | - |
+Full regression re-run 29 Dec: 65 clips, form/gap/occlusion sweeps, environment matrix and the synthetic suite are
+identical to their frozen results; no engine or app file changed since the Day 7 freeze.
 
-## 4. Exercise-specific accuracy (what the evidence supports)
-- **Squat:** the best-evidenced exercise; still misses whole clips (dr-squat-10, -12, -13 on the locked set).
-- **Forward lunge:** 5 of 6 clips exact (RECORDED); left/right side labels unreliable without the H13 fix.
-- **Glute bridge, shoulder abduction:** exact on the few labelled clips (2 and 1).
-- **Shoulder flexion:** 2 of 3 clips exact; one clip regressed versus the original.
-- **Calf raise:** 0 of 6 on the only labelled clip, every engine; calf counting is not usable yet.
-- **Neck, side bend, back extension, sit-to-stand:** simulation only; no labelled real clips.
-- **Range of motion:** no angle has been compared with a goniometer; angles near the edge of the allowed camera view
-  read about 60 % of the true value (SYNTHETIC).
+## 4. Real-device performance
+- **Phone (PHONE, one phone, Adreno 740, Chrome; 25 Dec, quoted):** about 33 ms per frame, 19 results/s
+  (browser-capped at about 19-20/s), about 40 ms camera-to-result, no slow-down over 6 minutes.
+- **Laptop (LAPTOP, charger + Turbo, 29 Dec):** pose model p50 / p95 / p99 = 8.2-9.1 / 9.5-11.8 / 10.7-14.5 ms per
+  frame; JS heap 21-30 MB; processor about 11 % busy, graphics about 20 %. A person detector on every frame would add
+  32-33 ms (pipeline about 22 fps); two-person mode would make the pose step 1.5-1.65x slower.
+- **Not measured:** battery, heat and memory over 30 minutes on a phone; any second or low-end phone; real dim rooms.
 
-## 5. Comparison with the original Kynex camera
-Same videos, same landmarks: fewer invented reps (2 → 0), more exact counts (8 → 15 of 23; on the 8-clip locked set
-3 → 3 exact, total error 23 → 19), more reps found in simulation (95.4 → 98.8 %). Worse on 2 clips (one squat, one
-shoulder flexion). One-person mode is much steadier and faster on the phone.
+## 5. Exercise-by-exercise accuracy (what the evidence supports)
+| Exercise | Real labelled videos | Result | Comment |
+|---|---|---|---|
+| Squat | 10 | 5 exact, error 14 | best evidenced; misses whole clips (dr-squat-10, -12, -13) |
+| Forward lunge | 6 | 5 exact, error 1 | side labels unreliable without H13 (off) |
+| Glute bridge | 2 | 2 exact | few clips |
+| Shoulder abduction | 1 | 1 exact | few clips |
+| Shoulder flexion | 3 | 2 exact, error 3 | one regression vs original |
+| Calf raise | 1 | 0 of 6 | **not usable yet** |
+| Neck, side bend, back extension, sit-to-stand | 0 | simulation only | no real evidence |
+| Range of motion (all) | - | never compared with a goniometer | angles near the edge of the allowed view read about 60 % of true (SYNTHETIC) |
 
-## 6. Comparison with TrueMotion (Hinge Health), public material only
-Kynex does not claim equivalence. What Hinge Health itself publishes (company blogs, May 2025 to Mar 2026):
-- 3D pose with 37 keypoints (later "100+ landmarks"), on the phone, 47 frames a second on a Pixel 3, rep counting,
-  form feedback and range-of-motion "Movement Analysis"; its own detector-tracker in place of a separate detector.
-- Its accuracy test is company-run and not peer reviewed: 5 people, 34 exercises, motion-capture reference; the
-  numbers are given only as a chart image. No rep-count accuracy, goniometer test, multi-person handling or FDA status
-  for TrueMotion is published.
+## 6. Unresolved safety risks
+1. **Wrong person measured (H1, open):** today 196 wrong-person frames on composites; 0 wrong reps outside same-spot
+   swaps, 1 in a swap. Every prevention tried failed (section 7).
+2. **No clinical reference for angles:** ROM must be shown as indicative only.
+3. **Left/right labels** on side-specific exercises (H13): fix built and off, awaiting a phone check.
+4. **Side-view faults silently "fine"** (D-FORM-2): fix built and off.
+5. **Calf raise counting** unusable; several exercises have no real evidence.
+6. **Fault limits and doses** have not had physiotherapist review.
+7. **Detector licensing** (COCO data; model card warns against medical use) if a detector is ever revisited.
 
-| | TrueMotion (claimed by the company) | Kynex (measured here) |
+## 7. Successful and failed experimental candidates
+| Candidate | Outcome | Where |
+|---|---|---|
+| One-person mode (O4) | passed; on for patients | `2026-12-25-jitter/` |
+| Identity guard, integrity, peak refinement, re-placement | passed; on | earlier rounds |
+| Left/right swap restore (H13) | passed S1-S8; off pending phone check | `2026-12-28-limb-swap-restore/` |
+| Side-mode "not assessed" (D-FORM-2) | passed (wording caveat); off | `2026-12-28-form-sweep/` |
+| Reacquired reference (gap) | passed; off | Day 4 |
+| Leg drawing correction | passed; test accounts | `2026-12-28-leg-label-rollout/` |
+| Display-scale smoother | rejected (22 Dec) | memory/register |
+| Worker inference | off for good (24 Dec) | register |
+| Adaptive two-person checks | failed twice (24 Dec) | `2026-12-24_adaptive-inference-port.md` |
+| Hybrid detector for speed (NanoDet) | closed after 2 (25 Dec) | register |
+| Hardened recovery | failed (25 Dec) | identity P0 doc |
+| Identity lock (two-person mode) | failed twice (25 Dec) | identity P0 doc |
+| Pose-aware identity | failed (25 Dec) | `2026-12-25_pose-aware-identity-criteria.md` |
+| Skeleton jitter filter fix | failed J1 (25 Dec) | jitter doc |
+| Detector identity hold, NanoDet | failed twice (28 Dec) | `2026-12-28-detector-hold/` |
+| Detector identity hold, EfficientDet-Lite0 | failed (29 Dec) | same |
+| Scheduled / triggered detection | failed, 6 schedules x 2 detectors (29 Dec) | same |
+| Skeleton signals for takeover (study) | no usable signal (29 Dec) | `2026-12-29-identity-signals/` |
+| Native multi-person + whole-rep check | failed 6 of 8 rules, closed (29 Dec); whole-rep check itself removed every wrong-person rep | `2026-12-29-multi-person/` |
+| Heavy model, MoveNet, RTMW3D | rejected (too slow / no gain) | reference register |
+
+## 8. Supervised clinical beta: readiness and blockers
+**Ready:** counting with no invented reps on our recordings; stable skeleton on the tested phone; safe behaviour when
+the person leaves and returns.
+**Blockers before a supervised beta:**
+1. Wrong-person risk: supervision rule (only the patient in view) and real two-person recordings to measure the risk.
+2. ROM shown as indicative only until a goniometer comparison exists.
+3. Physiotherapist review of fault limits and doses.
+4. Owner's phone checks of the off-by-default fixes (`?camlr=1`, `?camsu=1`, `?camrr=1`) and the leg drawing.
+**Further production blockers:** thin labelled data (8 locked videos, calf 1); one phone only; no battery/heat run;
+no real low-light/distance footage; staging not set up; PR #60 awaiting approval.
+
+## 9. Comparison with TrueMotion (Hinge Health), public material only
+Kynex does not claim equivalence. Hinge Health publishes (company blogs, May 2025 to Mar 2026): 3D pose with 37
+keypoints (later "100+ landmarks"), on the phone, 47 fps on a Pixel 3, rep counting, form feedback, range-of-motion
+"Movement Analysis", and its own detector-tracker. Its accuracy test is company-run, not peer reviewed (5 people,
+34 exercises, motion capture; figures only in a chart image). No rep-count accuracy, goniometer test, multi-person
+handling or FDA status for TrueMotion is published.
+
+| | TrueMotion (company claims) | Kynex (measured here) |
 |---|---|---|
 | Model | own 3D model, about 4 M parameters | Google MediaPipe Full, 33 points |
 | Phone speed | 47 fps, Pixel 3 | about 19 results/s on a newer phone (browser-capped) |
 | Accuracy evidence | 5-person motion-capture study (company) | none against a clinical reference |
 | Rep counting | claimed, no figures | measured on 65 real clips and 2,160 simulated |
-| Wrong-person safety | not published | known open risk |
+| Wrong-person safety | not published | known open risk, 5 preventions tested and failed |
 
-A fair reading: TrueMotion has a purpose-built 3D model and a reference study; Kynex has neither yet.
+## 10. Prioritised post-sprint roadmap
+**P0 – patient safety**
+1. Real two-person recordings (protocol `docs/TWO-PERSON-RECORDING-PROTOCOL-2026-12-25.md`), with a locked held-out
+   part: the only way to measure H1 honestly.
+2. New candidate: **whole-rep commit on today's one-person camera** (count a rep only if the guard reported no doubt,
+   gap or re-placement during it). The only identity idea that worked this week; frozen criteria first, two attempts.
+3. Owner's phone checks of H13 restore, D-FORM-2 and the gap fix, then the owner's decision on enabling them.
+4. Goniometer comparison for the main angles (squat depth, shoulder flexion/abduction, knee in lunge).
+5. Physiotherapist review of fault limits and doses.
 
-## 7. Supervised clinical beta: blockers
-1. **Wrong-person measurement (H1):** a second person crossing the patient can be measured as the patient. Both fixes
-   failed; supervision (only the patient in view) is the mitigation. Needs real two-person recordings.
-2. **No clinical reference:** no angle checked against a goniometer; ROM must be shown as indicative only.
-3. **Physiotherapist review** of fault limits and exercise doses (never set by engineering).
-4. **Owner's phone checks** of the built-but-off fixes (`?camlr=1`, `?camsu=1`, `?camrr=1`) and the leg-label display.
+**P1 – exercise accuracy**
+6. More labelled real videos per exercise (target at least 5 each), especially calf raise, neck, side bend, back
+   extension and sit-to-stand.
+7. Calf raise counting; the three squat clips missed by every engine; the shoulder-flexion regression.
 
-## 8. Further production blockers
-- Thin labelled real data: 8 locked-set clips; calf raise has 1; several exercises none.
-- Only one phone measured; no battery or 30-minute heat test.
-- Real low-light and distance footage not tested (simulated proxies only).
-- Detector licensing grey (COCO-trained) if a detector is ever added.
-- Render staging not set up; PR #60 not merged (waits for the owner's approval).
+**P2 – devices**
+8. A second phone and a low-end phone; a 30-minute phone run with battery, heat and memory.
+9. The browser frame cap (about 19-20 results/s on the phone).
+
+**P3 – product and release**
+10. Patient prompts for suspension and re-placement: mobile and PC mockups (D-055) and recorded Fola lines.
+11. Render staging; legal answer on COCO-trained weights if a detector is revisited.
+12. PR #60 merge after the owner's approval.
