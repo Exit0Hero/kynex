@@ -2200,6 +2200,8 @@ export interface NotificationSettings {
      */
   publicKey: string | null;
   care: boolean;
+  /** "The app has been updated". On until the patient turns it off; care off does not turn it off. */
+  updates: boolean;
   offers: boolean;
   /** False for anyone under 18 or whose age is not known: do not show the Offers switch. */
   offersAllowed: boolean;
@@ -2245,6 +2247,7 @@ export const UpdateNotificationSettingsRequestLanguage = {
 
 export interface UpdateNotificationSettingsRequest {
   care?: boolean;
+  updates?: boolean;
   offers?: boolean;
   /**
      * @minimum 0
@@ -2277,6 +2280,47 @@ export interface SaveNotificationDeviceRequest {
   p256dh: string;
   /** @maxLength 100 */
   auth: string;
+}
+
+export type UpdatePointIcon = typeof UpdatePointIcon[keyof typeof UpdatePointIcon];
+
+
+export const UpdatePointIcon = {
+  file: 'file',
+  list: 'list',
+  level: 'level',
+  users: 'users',
+  eye: 'eye',
+  pin: 'pin',
+  cal: 'cal',
+  bell: 'bell',
+  play: 'play',
+  chat: 'chat',
+  heart: 'heart',
+  mic: 'mic',
+  target: 'target',
+  chart: 'chart',
+} as const;
+
+export interface UpdatePoint {
+  icon: UpdatePointIcon;
+  en: string;
+  hi: string;
+}
+
+export interface WhatsNew {
+  /**
+     * The newest version in the list; send it back when they press OK. An id only, never shown.
+     * @nullable
+     */
+  version: string | null;
+  /** @maxItems 5 */
+  points: UpdatePoint[];
+}
+
+export interface UpdateSeenRequest {
+  /** @pattern ^\d{4}-\d{2}-\d{2}(-[2-9])?$ */
+  version: string;
 }
 
 export interface NotificationRun {
@@ -11258,6 +11302,246 @@ export const useRemoveNotificationDevice = <TError = SignedOutResponse | NotAllo
         TContext
       > => {
       return useMutation(getRemoveNotificationDeviceMutationOptions(options), queryClient);
+    }
+
+export type getWhatsNewResponse200 = {
+  data: WhatsNew
+  status: 200
+}
+
+export type getWhatsNewResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getWhatsNewResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getWhatsNewResponseSuccess = (getWhatsNewResponse200) & {
+  headers: Headers;
+};
+export type getWhatsNewResponseError = (getWhatsNewResponse401 | getWhatsNewResponse403) & {
+  headers: Headers;
+};
+
+export type getWhatsNewResponse = (getWhatsNewResponseSuccess | getWhatsNewResponseError)
+
+export const getGetWhatsNewUrl = () => {
+
+
+
+
+  return `/api/me/updates`
+}
+
+/**
+ * @summary What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up.
+ */
+export const getWhatsNew = async ( options?: RequestInit): Promise<getWhatsNewResponse> => {
+
+  const res = await fetch(getGetWhatsNewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getWhatsNewResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getWhatsNewResponse
+}
+
+
+
+
+
+export const getGetWhatsNewQueryKey = () => {
+    return [
+    `/api/me/updates`
+    ] as const;
+    }
+
+
+export const getGetWhatsNewQueryOptions = <TData = Awaited<ReturnType<typeof getWhatsNew>>, TError = SignedOutResponse | NotAllowedResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatsNew>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWhatsNewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWhatsNew>>> = ({ signal }) => getWhatsNew({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWhatsNew>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWhatsNewQueryResult = NonNullable<Awaited<ReturnType<typeof getWhatsNew>>>
+export type GetWhatsNewQueryError = SignedOutResponse | NotAllowedResponse
+
+
+/** @summary What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up. */
+export function useGetWhatsNew<TData = Awaited<ReturnType<typeof getWhatsNew>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatsNew>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWhatsNew>>,
+          TError,
+          Awaited<ReturnType<typeof getWhatsNew>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up. */
+export function useGetWhatsNew<TData = Awaited<ReturnType<typeof getWhatsNew>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatsNew>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWhatsNew>>,
+          TError,
+          Awaited<ReturnType<typeof getWhatsNew>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up. */
+export function useGetWhatsNew<TData = Awaited<ReturnType<typeof getWhatsNew>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatsNew>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up. */
+export function useGetWhatsNew<TData = Awaited<ReturnType<typeof getWhatsNew>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatsNew>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWhatsNewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type saveUpdateSeenResponse204 = {
+  data: void
+  status: 204
+}
+
+export type saveUpdateSeenResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type saveUpdateSeenResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type saveUpdateSeenResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type saveUpdateSeenResponseSuccess = (saveUpdateSeenResponse204) & {
+  headers: Headers;
+};
+export type saveUpdateSeenResponseError = (saveUpdateSeenResponse400 | saveUpdateSeenResponse401 | saveUpdateSeenResponse403) & {
+  headers: Headers;
+};
+
+export type saveUpdateSeenResponse = (saveUpdateSeenResponseSuccess | saveUpdateSeenResponseError)
+
+export const getSaveUpdateSeenUrl = () => {
+
+
+
+
+  return `/api/me/updates/seen`
+}
+
+/**
+ * @summary The patient pressed OK on the pop-up. It then stays away on all their devices.
+ */
+export const saveUpdateSeen = async (updateSeenRequest: UpdateSeenRequest, options?: RequestInit): Promise<saveUpdateSeenResponse> => {
+
+  const res = await fetch(getSaveUpdateSeenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateSeenRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: saveUpdateSeenResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as saveUpdateSeenResponse
+}
+
+
+
+
+
+export const getSaveUpdateSeenMutationKey = () => ['saveUpdateSeen'] as const;
+
+export const getSaveUpdateSeenMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveUpdateSeen>>, TError,SaveUpdateSeenMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof saveUpdateSeen>>, TError,SaveUpdateSeenMutationVariables, TContext> => {
+
+const mutationKey = getSaveUpdateSeenMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveUpdateSeen>>, SaveUpdateSeenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveUpdateSeen(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveUpdateSeenMutationResult = NonNullable<Awaited<ReturnType<typeof saveUpdateSeen>>>
+    export type SaveUpdateSeenMutationBody = UpdateSeenRequest
+    export type SaveUpdateSeenMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse
+    export type SaveUpdateSeenMutationVariables = {data: UpdateSeenRequest}
+
+    /** @summary The patient pressed OK on the pop-up. It then stays away on all their devices. */
+export const useSaveUpdateSeen = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveUpdateSeen>>, TError,SaveUpdateSeenMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveUpdateSeen>>,
+        TError,
+        SaveUpdateSeenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveUpdateSeenMutationOptions(options), queryClient);
     }
 
 export type runNotificationsResponse200 = {

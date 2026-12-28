@@ -127,6 +127,13 @@
       "when": 1798280929162,
       "tag": "0017_m9a_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798451796748,
+      "tag": "0018_m9b_app_updates",
+      "breakpoints": true
     }
   ]
 }

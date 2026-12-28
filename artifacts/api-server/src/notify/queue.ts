@@ -101,7 +101,7 @@ export async function queueOffer(offer: Omit<NewNotification, "userId"> & { kind
 export async function choicesFor(userId: string): Promise<Choices> {
   const { db } = await getDb();
   const [row] = await db.select().from(notificationSettings).where(eq(notificationSettings.userId, userId));
-  return row ? { care: row.care, offers: row.offers, reminderMinute: row.reminderMinute, quietStart: row.quietStart, quietEnd: row.quietEnd } : { ...STARTING_CHOICES };
+  return row ? { care: row.care, updates: row.updates, offers: row.offers, reminderMinute: row.reminderMinute, quietStart: row.quietStart, quietEnd: row.quietEnd } : { ...STARTING_CHOICES };
 }
 
 /** How many unread messages each of these people has in the app's list. */

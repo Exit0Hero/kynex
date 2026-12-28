@@ -1134,6 +1134,26 @@ paths:
         "204": {description: Forgotten}
         "401": {$ref: "#/components/responses/SignedOut"}
         "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/updates:
+    get:
+      operationId: getWhatsNew
+      summary: What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up.
+      tags: [notifications]
+      responses:
+        "200": {description: The points, content: {application/json: {schema: {$ref: "#/components/schemas/WhatsNew"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/updates/seen:
+    post:
+      operationId: saveUpdateSeen
+      summary: The patient pressed OK on the pop-up. It then stays away on all their devices.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/UpdateSeenRequest"}}}}
+      responses:
+        "204": {description: Saved}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
   /notifications/run:
     post:
       operationId: runNotifications
@@ -2751,11 +2771,12 @@ components:
     NotificationSettings:
       type: object
       additionalProperties: false
-      required: [on, publicKey, care, offers, offersAllowed, reminderMinute, quietStart, quietEnd, deviceSaved, saidYes, ask, inviteOffers, offer]
+      required: [on, publicKey, care, updates, offers, offersAllowed, reminderMinute, quietStart, quietEnd, deviceSaved, saidYes, ask, inviteOffers, offer]
       properties:
         on: {type: boolean, description: "The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page."}
         publicKey: {type: [string, "null"], description: "Null while this server cannot reach phones; then do not ask the patient to allow notifications."}
         care: {type: boolean}
+        updates: {type: boolean, description: "\"The app has been updated\". On until the patient turns it off; care off does not turn it off."}
         offers: {type: boolean}
         offersAllowed: {type: boolean, description: "False for anyone under 18 or whose age is not known: do not show the Offers switch."}
         reminderMinute: {type: [integer, "null"], description: "Minutes after midnight, India time. Null: no daily reminder."}
@@ -2786,6 +2807,7 @@ components:
       additionalProperties: false
       properties:
         care: {type: boolean}
+        updates: {type: boolean}
         offers: {type: boolean}
         reminderMinute: {type: [integer, "null"], minimum: 0, maximum: 1439}
         quietStart: {type: integer, minimum: 0, maximum: 1439}
@@ -2801,6 +2823,27 @@ components:
         endpoint: {type: string, maxLength: 1000}
         p256dh: {type: string, maxLength: 200}
         auth: {type: string, maxLength: 100}
+    WhatsNew:
+      type: object
+      additionalProperties: false
+      required: [version, points]
+      properties:
+        version: {type: [string, "null"], description: "The newest version in the list; send it back when they press OK. An id only, never shown."}
+        points: {type: array, maxItems: 5, items: {$ref: "#/components/schemas/UpdatePoint"}}
+    UpdatePoint:
+      type: object
+      additionalProperties: false
+      required: [icon, en, hi]
+      properties:
+        icon: {type: string, enum: [file, list, level, users, eye, pin, cal, bell, play, chat, heart, mic, target, chart]}
+        en: {type: string}
+        hi: {type: string}
+    UpdateSeenRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: string, pattern: '^\d{4}-\d{2}-\d{2}(-[2-9])?$'}
     NotificationRun:
       type: object
       additionalProperties: false

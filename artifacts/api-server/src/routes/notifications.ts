@@ -24,8 +24,8 @@ import { allowedEndpoint, pushReady, validDeviceKeys } from "../notify/web-push.
 
 const { notificationChoices, notificationSettings, notifications, pushDevices, sessions, users } = schema;
 
-/** The wording of the two switches. Change it when their words change, so each record says what the patient saw. */
-export const NOTIFICATION_WORDING = "2026-12-26";
+/** The wording of the switches. Change it when their words change, so each record says what the patient saw. */
+export const NOTIFICATION_WORDING = "2026-12-28";
 const LIST_LENGTH = 50;
 /** "Not now" is asked about once more after this, then never again. */
 const ASK_AGAIN_MS = 7 * 86_400_000;
@@ -140,7 +140,7 @@ notificationsRouter.put("/me/notification-settings", requireRole("patient"), asy
         .set({ hiddenOffers: sql`array_append(array_remove(${notificationSettings.hiddenOffers}, ${hideOffer}::text), ${hideOffer}::text)` })
         .where(eq(notificationSettings.userId, me.id));
     }
-    for (const purpose of ["care", "offers"] as const) {
+    for (const purpose of ["care", "updates", "offers"] as const) {
       const granted = change[purpose];
       if (granted === undefined) continue;
       await tx.insert(notificationChoices).values({ clinicId: me.clinicId, userId: me.id, purpose, granted, version: NOTIFICATION_WORDING, createdAt: clock.now() });

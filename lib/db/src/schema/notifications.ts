@@ -38,7 +38,7 @@ export const pushDevices = pgTable(
   (t) => [index("push_devices_user_idx").on(t.userId)],
 );
 
-/** What a patient chose. No row means the starting choices: care on, offers off, quiet 9 pm to 8 am, no reminder time. */
+/** What a patient chose. No row means the starting choices: care on, app updates on, offers off, quiet 9 pm to 8 am, no reminder time. */
 export const notificationSettings = pgTable("notification_settings", {
   userId: uuid("user_id")
     .primaryKey()
@@ -48,6 +48,8 @@ export const notificationSettings = pgTable("notification_settings", {
     .references(() => clinics.id),
   care: boolean("care").notNull().default(true),
   offers: boolean("offers").notNull().default(false),
+  /** "The app has been updated". Its own switch, on until the patient turns it off (approved 28 Dec 2026). */
+  updates: boolean("updates").notNull().default(true),
   /** The patient's own exercise time, minutes after midnight India time. Empty: no daily reminder. */
   reminderMinute: integer("reminder_minute"),
   quietStart: integer("quiet_start").notNull().default(1260),
@@ -62,7 +64,7 @@ export const notificationSettings = pgTable("notification_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Every time a patient turned care reminders or offers on or off, and the wording they saw. Rows are only added. */
+/** Every time a patient turned care reminders, app updates or offers on or off, and the wording they saw. Rows are only added. */
 export const notificationChoices = pgTable(
   "notification_choices",
   {
@@ -73,8 +75,8 @@ export const notificationChoices = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    /** care or offers. */
-    purpose: text("purpose").$type<"care" | "offers">().notNull(),
+    /** care, updates or offers. */
+    purpose: text("purpose").$type<"care" | "updates" | "offers">().notNull(),
     granted: boolean("granted").notNull(),
     version: text("version").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

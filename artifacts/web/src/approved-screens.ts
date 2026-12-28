@@ -141,6 +141,8 @@ export const APPROVED_SCREENS: ApprovedScreen[] = [
   { screen: "Notifications: the bell with its count", in: { "components/Shell.tsx": ["<Bell"], "components/notify/Bell.tsx": ["nt-n"] } },
   { screen: "Notifications: the list", in: { "App.tsx": ["<NotificationsPage"], "pages/patient/NotificationPages.tsx": ["Today", "This week", "nt-dot"] } },
   { screen: "Notifications: settings, with care and offers as separate switches", in: { "App.tsx": ["<NotificationSettingsPage"], "pages/patient/NotificationPages.tsx": ["Care reminders", "My exercise time", "Quiet hours", "Offers from QI Spine"], "pages/patient/V2Screens.tsx": ['href="/account/notifications"'] } },
+  { screen: "App updates: a switch of its own in Notifications, on to begin with (approved 28 Dec 2026)", in: { "pages/patient/NotificationPages.tsx": ["App updates", "When something new is in Kynex", "ऐप अपडेट"] } },
+  { screen: "What is new in Kynex: the pop-up on Home, once per person, 3 to 5 points and OK (approved 28 Dec 2026)", in: { "pages/PatientHome.tsx": ["useWhatsNewOnHome({", "<WhatsNewPopUp"], "components/notify/WhatsNewPopUp.tsx": ["What is new in Kynex", "Kynex में नया क्या है", "OK", "ठीक है"] } },
   { screen: "Offers: the invitation, one offer, and the offer opened, at the foot of Care only", in: { "pages/patient/V2Screens.tsx": ["<Offers"], "components/notify/Offers.tsx": ["Hear about services and products?", "Turn on offers", "No, thanks", "Hide", "See more", "Choose a time", "Turn off offers"] } },
 
   // The rest of the app

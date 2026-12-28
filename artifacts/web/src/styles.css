@@ -1528,6 +1528,16 @@ html[data-text="large"] .nx-sheet:has(.nt-times) { max-height: calc((100dvh - 32
 .nt-home { font-size: var(--text-ask-lg); }
 @media (min-width: 1024px) { .nt-home { font-size: var(--text-page-lg); } }
 
+/* What is new in Kynex (approved 28 Dec 2026). A long list scrolls inside its card and fades out below; the button stays. */
+.nx-sheet:has(.nt-news) { display: flex; flex-direction: column; max-height: calc(100dvh - 28px); }
+html[data-text="large"] .nx-sheet:has(.nt-news) { max-height: calc((100dvh - 28px) / 1.2544); }
+.nt-news { margin: var(--s-3) 0 var(--s-4); padding: var(--s-05) var(--s-4); border-radius: 26px; background: #fff; box-shadow: 0 6px 14px -12px rgb(31 51 80 / 0.24); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.nt-news.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent); mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
+.nt-news li { display: flex; align-items: center; gap: var(--s-3); min-height: 66px; padding: var(--s-3) 0; font-size: var(--text-title); line-height: 1.3; }
+.nt-news li + li { border-top: 1px solid rgb(31 51 80 / 0.09); }
+.nt-news i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgb(31 51 80 / 0.06); color: #28405d; }
+.nx-sheet:has(.nt-news) > .nx-pb { flex: none; }
+
 /* The booking calendar and the booked visit (drawings approved 26 Dec 2026): every day a circle, every time a pill. */
 .nx-vtop { display: flex; align-items: center; gap: var(--s-2); min-height: 46px; }
 .nx-vtop > span { display: inline-flex; align-items: center; gap: var(--s-2); margin: 0 auto; padding-right: 46px; font-size: var(--text-lead); font-weight: 600; color: #28405d; }

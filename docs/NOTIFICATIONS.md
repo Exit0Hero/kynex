@@ -120,6 +120,20 @@ There is no screen yet for staff to write an offer (staff screens wait, D-106).
 - `Keeper.tsx` saves the device again at each start and opens the right page when a notification is tapped.
 - Age for offers: date of birth, or else the age given in the sign-up. Not known means no offers.
 
+## App updates (approved 28 Dec 2026)
+
+- **The points** of a version are one file in `artifacts/api-server/updates` (its `README.md` has the layout). Drafted in English
+  and Hindi, read by the project head, then `"approved": true` and `node scripts/add-update.mjs <file>`. No approved file: no
+  pop-up and no notification. `src/updates/files.ts` checks them; a test fails on a mistake.
+- **The pop-up** "What is new in Kynex" (`lib/whats-new.ts`, `WhatsNewPopUp.tsx`) needs no settings and no job. Home only, once
+  per person on all devices, at most 5 points, last in the line of pop-ups. If another question came first, it waits for the next
+  opening. Nothing for the version someone signed up on. A page older than the server is loaded again once first.
+- **The notification** `app_update`: queued only where `REPLIT_DEPLOYMENT` is `1` (the published app), 30 minutes after the version
+  was first seen running, once per person and version, at most one a day, good for 48 hours. It has its own switch,
+  `updates`, on to begin with. Skipped when the pop-up was read already.
+- `app_updates` has one row per version, so restarts and a second server add nothing. Going back to an older version sends nothing.
+- NOT CHECKED: `REPLIT_DEPLOYMENT` in the real published app, a real phone, two real servers on a real PostgreSQL.
+
 ## Centre visits, the shop and the family
 
 - **A visit at a centre** is a row in `appointments` like any other, so it gets the same two reminders: 6 pm the evening

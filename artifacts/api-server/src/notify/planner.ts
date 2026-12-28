@@ -6,6 +6,7 @@ import { current } from "../family/links.ts";
 import { seesSamples } from "../shop/catalogue.ts";
 import { BOOK_A_VISIT } from "./offers.ts";
 import { LIMITS } from "./rules.ts";
+import { announceUpdates } from "../updates/live.ts";
 import { doneOn, enqueueAll, oneOf, why, type NewNotification } from "./queue.ts";
 
 const { appointments, familyCheers, familyLinks, notificationSettings, notifications, prescriptionItems, prescriptions, productSuggestions, sessions, shopProducts, users } = schema;
@@ -175,5 +176,10 @@ export async function planNotifications(): Promise<number> {
       failed(err);
     }
   }
+  // The one notification of a new version of the app. It queues by itself, because it also notes that it is done.
+  await announceUpdates(now).catch((err: unknown) => {
+    problems += 1;
+    console.error("Notifications: app updates failed.", why(err));
+  });
   return problems;
 }

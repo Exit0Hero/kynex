@@ -92,7 +92,7 @@ export function NotificationsPage({ me }: { me: Me }) {
 const QUIET_FROM = [20, 21, 22, 23].map((h) => h * 60);
 const QUIET_TO = [6, 7, 8, 9].map((h) => h * 60);
 
-/** Account > Notifications: two separate switches, their exercise time and the quiet hours (approved 26 Dec 2026). */
+/** Account > Notifications: separate switches (App updates since 28 Dec 2026), their exercise time and the quiet hours (approved 26 Dec 2026). */
 export function NotificationSettingsPage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
@@ -154,7 +154,7 @@ export function NotificationSettingsPage({ me }: { me: Me }) {
   );
   /** Why nothing would reach this phone or computer, and the button that helps when there is one. */
   const thisDevice =
-    s.deviceSaved || !(s.care || s.offers)
+    s.deviceSaved || !(s.care || s.updates || s.offers)
       ? null
       : !s.publicKey
         ? { text: en ? "Kynex cannot reach phones yet. New messages wait behind the bell." : "Kynex अभी फ़ोन पर मैसेज नहीं भेज सकता। नए मैसेज घंटी में मिलेंगे।", button: false }
@@ -182,9 +182,12 @@ export function NotificationSettingsPage({ me }: { me: Me }) {
         <section className="card nx-list">
           {toggle(en ? "Care reminders" : "केयर रिमाइंडर", en ? "Sessions, physio, visits, family" : "सेशन, फ़िज़ियो, विज़िट, परिवार", s.care, (care) => void save({ care }))}
           {s.care && row("clock", en ? "My exercise time" : "मेरी एक्सरसाइज़ का टाइम", s.reminderMinute === null ? (en ? "Choose" : "चुनिए") : clockText(s.reminderMinute, lang), () => setSheet("time"))}
-          {(s.care || s.offers) && row("moon", en ? "Quiet hours" : "साइलेंट टाइम", rangeText(s.quietStart, s.quietEnd, lang), () => setSheet("quiet"))}
+          {(s.care || s.updates || s.offers) && row("moon", en ? "Quiet hours" : "साइलेंट टाइम", rangeText(s.quietStart, s.quietEnd, lang), () => setSheet("quiet"))}
         </section>
         {s.care && <p className="nt-note">{en ? "At most 3 a day. Physio messages and visits always come." : "दिन में ज़्यादा से ज़्यादा 3। फ़िज़ियो के मैसेज और विज़िट की याद हमेशा आएगी।"}</p>}
+        <section className="card nx-list mt-4">
+          {toggle(en ? "App updates" : "ऐप अपडेट", en ? "When something new is in Kynex" : "जब Kynex में कुछ नया हो", s.updates, (updates) => void save({ updates }))}
+        </section>
         {s.offersAllowed && (
           <section className="card nx-list mt-4">
             {toggle(en ? "Offers from QI Spine" : "QI Spine के ऑफ़र", en ? "Services and products, at most one a week" : "सर्विस और प्रोडक्ट, हफ़्ते में ज़्यादा से ज़्यादा एक", s.offers, (offers) => void save({ offers }))}

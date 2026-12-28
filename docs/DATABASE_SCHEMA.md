@@ -249,6 +249,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0015 | 26 Dec 2026 | M9a | `0015_m9a_centres.sql` | users: home_pin, journey (centre or app), centre_id. appointments: centre_id, test, clinician_id may be empty for a centre visit, no two visits at one centre and time. Safe to re-run |
 | 0016 | 26 Dec 2026 | Shop and subscription | `0016_m9a_shop.sql` | Creates `shop_products`, `product_suggestions`, `basket_items`, `orders`, `order_items`, `subscription_plans`, `subscriptions`, `payments` (see `docs/SHOP.md`). Safe to re-run |
 | 0017 | 26 Dec 2026 | Notifications | `0017_m9a_notifications.sql` | Creates `push_devices`, `notification_settings`, `notification_choices`, `notifications`. Safe to re-run |
+| 0018 | 28 Dec 2026 | App updates | `0018_m9b_app_updates.sql` | Creates `app_updates` (when a version was first seen running, when announced) and `app_update_seen` (the newest one each patient read); adds `notification_settings.updates`. Safe to re-run |
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

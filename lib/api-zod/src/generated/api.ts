@@ -3396,6 +3396,7 @@ export const GetNotificationSettingsResponse = zod.object({
   "on": zod.boolean().describe('The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page.'),
   "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
   "care": zod.boolean(),
+  "updates": zod.boolean().describe('"The app has been updated". On until the patient turns it off; care off does not turn it off.'),
   "offers": zod.boolean(),
   "offersAllowed": zod.boolean().describe('False for anyone under 18 or whose age is not known: do not show the Offers switch.'),
   "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
@@ -3438,6 +3439,7 @@ export const updateNotificationSettingsBodyHideOfferMax = 60;
 
 export const UpdateNotificationSettingsBody = zod.object({
   "care": zod.boolean().optional(),
+  "updates": zod.boolean().optional(),
   "offers": zod.boolean().optional(),
   "reminderMinute": zod.int().min(updateNotificationSettingsBodyReminderMinuteMin).max(updateNotificationSettingsBodyReminderMinuteMax).nullish(),
   "quietStart": zod.int().min(updateNotificationSettingsBodyQuietStartMin).max(updateNotificationSettingsBodyQuietStartMax).optional(),
@@ -3451,6 +3453,7 @@ export const UpdateNotificationSettingsResponse = zod.object({
   "on": zod.boolean().describe('The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page.'),
   "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
   "care": zod.boolean(),
+  "updates": zod.boolean().describe('"The app has been updated". On until the patient turns it off; care off does not turn it off.'),
   "offers": zod.boolean(),
   "offersAllowed": zod.boolean().describe('False for anyone under 18 or whose age is not known: do not show the Offers switch.'),
   "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
@@ -3499,6 +3502,36 @@ export const SaveNotificationDeviceResponse = zod.void()
  * @summary Forget this device (the one this sign-in saved).
  */
 export const RemoveNotificationDeviceResponse = zod.void()
+
+
+/**
+ * @summary What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up.
+ */
+export const getWhatsNewResponsePointsMax = 5;
+
+
+
+export const GetWhatsNewResponse = zod.object({
+  "version": zod.string().nullable().describe('The newest version in the list; send it back when they press OK. An id only, never shown.'),
+  "points": zod.array(zod.object({
+  "icon": zod.enum(['file', 'list', 'level', 'users', 'eye', 'pin', 'cal', 'bell', 'play', 'chat', 'heart', 'mic', 'target', 'chart']),
+  "en": zod.string(),
+  "hi": zod.string()
+})).max(getWhatsNewResponsePointsMax)
+})
+
+
+/**
+ * @summary The patient pressed OK on the pop-up. It then stays away on all their devices.
+ */
+export const saveUpdateSeenBodyVersionRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}(-[2-9])?$');
+
+
+export const SaveUpdateSeenBody = zod.object({
+  "version": zod.string().regex(saveUpdateSeenBodyVersionRegExp)
+})
+
+export const SaveUpdateSeenResponse = zod.void()
 
 
 /**

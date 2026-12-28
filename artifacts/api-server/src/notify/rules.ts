@@ -6,6 +6,8 @@ export const LIMITS = {
   /** All kinds together. Physio messages and visit reminders still get through after this. */
   perDay: 3,
   offersPerWeek: 1,
+  /** "The app has been updated", however many versions are published that day. */
+  updatesPerDay: 1,
   /** "There is still time today" at most this often. */
   missedPerWeek: 2,
   /** Offers only between these times, whatever the quiet hours say (minutes after midnight, India). */
@@ -17,13 +19,14 @@ export const LIMITS = {
 
 export interface Choices {
   care: boolean;
+  updates: boolean;
   offers: boolean;
   reminderMinute: number | null;
   quietStart: number;
   quietEnd: number;
 }
-/** Until the patient chooses: care on (nothing reaches a phone before they allow it), offers off, quiet 9 pm to 8 am. */
-export const STARTING_CHOICES: Choices = { care: true, offers: false, reminderMinute: null, quietStart: 21 * 60, quietEnd: 8 * 60 };
+/** Until the patient chooses: care and app updates on (nothing reaches a phone before they allow it), offers off, quiet 9 pm to 8 am. */
+export const STARTING_CHOICES: Choices = { care: true, updates: true, offers: false, reminderMinute: null, quietStart: 21 * 60, quietEnd: 8 * 60 };
 
 /** Is this minute of the day inside the quiet hours? They usually run over midnight. Same start and end: none. */
 export const isQuiet = (minute: number, start: number, end: number) =>
@@ -49,8 +52,11 @@ export interface Situation {
   inSession: boolean;
   /** It no longer applies: the session is done, or the visit was cancelled or moved. */
   stale: boolean;
+  /** It may still apply, but not from this server: look again in a quarter of an hour. */
+  later: boolean;
   sentToday: number;
   offersThisWeek: number;
+  updatesToday: number;
   hasDevice: boolean;
 }
 
@@ -73,10 +79,13 @@ export function decide(s: Situation): Decision {
     if (s.recentSafety) return skip("recent_safety");
     if (!c.offers) return skip("offers_off");
     if (s.offersThisWeek >= LIMITS.offersPerWeek) return skip("limit");
+  } else if (t.group === "updates") {
+    if (!c.updates) return skip("updates_off");
+    if (s.updatesToday >= LIMITS.updatesPerDay) return skip("limit");
   } else if (!c.care && s.kind !== "test") return skip("care_off", true);
 
   // Nothing interrupts a session: look again in a quarter of an hour.
-  if (s.inSession) return { act: "wait", until: new Date(s.now.getTime() + 15 * 60_000) };
+  if (s.inSession || s.later) return { act: "wait", until: new Date(s.now.getTime() + 15 * 60_000) };
 
   const minute = minuteOf(s.now);
   // The exercise reminder comes at the time the patient picked, even inside their quiet hours. A test is asked for on the spot.

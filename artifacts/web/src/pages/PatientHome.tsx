@@ -9,6 +9,7 @@ import { QuickBook } from "../components/next/QuickBook.tsx";
 import type { KynexPrompt } from "../components/next/KynexAI.tsx";
 import { NIco } from "../components/next/NIco.tsx";
 import { askDue, AskReminders } from "../components/notify/AskReminders.tsx";
+import { WhatsNewPopUp } from "../components/notify/WhatsNewPopUp.tsx";
 import { useAssistant } from "../components/next/Assistant.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
@@ -22,6 +23,7 @@ import { greetOn } from "../lib/prefs.ts";
 import { useNotifySettings } from "../lib/notify.ts";
 import { doneSessions, painSeries } from "../lib/progress.ts";
 import { useWide } from "../lib/use-wide.ts";
+import { useWhatsNewOnHome } from "../lib/whats-new.ts";
 
 /** Set when a session has just been finished, so Home's Kynex offers a booking once (see SessionPlayer). */
 export const JUST_FINISHED_KEY = "kynex-just-finished";
@@ -98,11 +100,19 @@ export function PatientHome({ me }: { me: Me }) {
   // Once up it stays until the patient is through it: saving the yes ends "due", but an iPhone still has its steps to show.
   const [due, setDue] = useState(false);
   if (!due && askDue(notify)) setDue(true);
-  const micPopup = useAssistant().micPopup;
+  const { micPopup, state: voice } = useAssistant();
   const asking = !askedNow && !!t && !t.inProgress && !planPrompt && !sheet && !micPopup && due;
 
+  // "What is new in Kynex", the last in the line: never with another question, a visit offered, an unfinished session or Kynex talking.
+  const news = useWhatsNewOnHome({
+    enabled: !me.onboarding.questionnaireNeeded,
+    busy: !t || !!t.inProgress,
+    other: planPrompt || !!sheet || micPopup || asking || justFinished || !!t?.offers.length,
+    voice,
+  });
+
   return (
-    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt && !asking && (justFinished || greetOn()) ? prompt : null}>
+    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt && !asking && !news.holdGreeting && (justFinished || greetOn()) ? prompt : null}>
       {planPrompt && <PlanSheet />}
       {!t ? (
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
@@ -203,6 +213,7 @@ export function PatientHome({ me }: { me: Me }) {
         </>
       )}
       {asking && notify && <AskReminders settings={notify} onDone={() => setAskedNow(true)} />}
+      {news.shown && <WhatsNewPopUp news={news.shown} onDone={news.done} />}
       {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
       {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
     </Shell>

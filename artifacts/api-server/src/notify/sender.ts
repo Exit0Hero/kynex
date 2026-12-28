@@ -3,6 +3,7 @@ import { and, count, eq, gt, gte, inArray, lt, lte, min, notExists, or, sql } fr
 import { alias } from "drizzle-orm/pg-core";
 import { atMinute, clock, dayOf } from "../care/time.ts";
 import { ABOUT } from "../questionnaire/twelve.ts";
+import { checkUpdates } from "../updates/live.ts";
 import { ageFrom, doneOn, unreadCounts, why, withRecentSafety } from "./queue.ts";
 import { decide, STARTING_CHOICES, type Decision } from "./rules.ts";
 import { isKind, langOf, templateOf, TEMPLATES, type NotificationKind } from "./templates.ts";
@@ -82,16 +83,20 @@ export async function claim(now: Date, people: number, userId?: string): Promise
   });
 }
 
-/** Messages no longer worth sending: today's session is done, the visit was cancelled or moved, the suggestion is gone. */
-async function staleOnes(rows: Known[], now: Date): Promise<Set<string>> {
+/**
+ * Messages no longer worth sending: today's session is done, the visit was cancelled or moved, the suggestion is gone, the
+ * news of the app has been read. `later`: news of a version this server does not run.
+ */
+async function staleOnes(rows: Known[], now: Date): Promise<{ stale: Set<string>; later: Set<string> }> {
   const { db } = await getDb();
   const nudges = rows.filter((r) => r.kind === "exercise_reminder" || r.kind === "missed_session");
   const visits = rows.filter((r) => r.kind === "visit_reminder" && r.params.appointmentId);
   const products = rows.filter((r) => r.kind === "product_suggested" && r.params.suggestionId);
-  const [done, booked, suggested] = await Promise.all([
+  const [done, booked, suggested, news] = await Promise.all([
     doneOn(nudges.map((r) => r.userId), dayOf(now)),
     visits.length ? db.select({ id: appointments.id, status: appointments.status, startsAt: appointments.startsAt }).from(appointments).where(inArray(appointments.id, visits.map((r) => r.params.appointmentId!))) : [],
     products.length ? db.select({ id: productSuggestions.id, status: productSuggestions.status }).from(productSuggestions).where(inArray(productSuggestions.id, products.map((r) => r.params.suggestionId!))) : [],
+    checkUpdates(rows.filter((r) => r.kind === "app_update").map((r) => ({ id: r.id, userId: r.userId, version: r.params.version ?? "" }))),
   ]);
   const visitOf = new Map(booked.map((v) => [v.id, v]));
   const open = new Set(suggested.filter((s) => s.status === "open").map((s) => s.id));
@@ -99,7 +104,8 @@ async function staleOnes(rows: Known[], now: Date): Promise<Set<string>> {
     const v = visitOf.get(r.params.appointmentId!);
     return !v || !["booked", "confirmed"].includes(v.status) || v.startsAt.toISOString() !== r.params.startsAt || v.startsAt <= now;
   };
-  return new Set([...nudges.filter((r) => done.has(r.userId)), ...visits.filter(gone), ...products.filter((r) => !open.has(r.params.suggestionId!))].map((r) => r.id));
+  const stale = [...nudges.filter((r) => done.has(r.userId)), ...visits.filter(gone), ...products.filter((r) => !open.has(r.params.suggestionId!))].map((r) => r.id);
+  return { stale: new Set([...stale, ...news.stale]), later: news.later };
 }
 
 /** Everything the rules need to know, for one message each of a group of people. */
@@ -108,7 +114,7 @@ async function decideAll(rows: Known[], now: Date): Promise<{ row: Known; decisi
   const ids = rows.map((r) => r.userId);
   const today = atMinute(dayOf(now), 0);
   const week = new Date(now.getTime() - 7 * DAY);
-  const [people, counts, active, devices, safety, stale] = await Promise.all([
+  const [people, counts, active, devices, safety, { stale, later }] = await Promise.all([
     db
       .select({ id: users.id, language: users.language, dateOfBirth: users.dateOfBirth, said: questionnaireAnswers.value, choices: notificationSettings })
       .from(users)
@@ -120,6 +126,7 @@ async function decideAll(rows: Known[], now: Date): Promise<{ row: Known; decisi
         id: notifications.userId,
         today: count(sql`case when ${notifications.sentAt} >= ${today.toISOString()}::timestamptz then 1 end`),
         offers: count(sql`case when ${inArray(notifications.kind, OFFERS)} then 1 end`),
+        updates: count(sql`case when ${notifications.kind} = 'app_update' and ${notifications.sentAt} >= ${today.toISOString()}::timestamptz then 1 end`),
       })
       .from(notifications)
       .where(and(inArray(notifications.userId, ids), eq(notifications.status, "sent"), gte(notifications.sentAt, week), sql`${notifications.kind} <> 'test'`))
@@ -145,8 +152,10 @@ async function decideAll(rows: Known[], now: Date): Promise<{ row: Known; decisi
       recentSafety: safety.has(row.userId),
       inSession: exercising.has(row.userId),
       stale: stale.has(row.id),
+      later: later.has(row.id),
       sentToday: countOf.get(row.userId)?.today ?? 0,
       offersThisWeek: countOf.get(row.userId)?.offers ?? 0,
+      updatesToday: countOf.get(row.userId)?.updates ?? 0,
       hasDevice: mine.length > 0,
     });
     return { row, decision, devices: mine, language: person?.language ?? "en" };

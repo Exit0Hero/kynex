@@ -13,8 +13,11 @@ type Params = Record<string, string>;
 type Words = { title: string; body: string };
 
 export interface Template {
-  /** care = about their own recovery. offers = promotion, only with the separate Offers switch on. */
-  group: "care" | "offers";
+  /**
+   * care = about their own recovery. updates = the app itself has changed, with its own switch.
+   * offers = promotion, only with the separate Offers switch on.
+   */
+  group: "care" | "updates" | "offers";
   /** Stays in the list inside the app. Daily nudges don't: they would pile up. */
   listed: boolean;
   /** Always gets through the daily limit (someone is waiting for them). Quiet hours still hold it. */
@@ -99,6 +102,12 @@ export const TEMPLATES = {
     group: "offers", listed: true, important: false, hours: 72, needs: ["title", "titleHi"],
     lock: { en: same("An offer from Kynex", "Open Kynex to see it."), hi: same("Kynex की तरफ़ से एक ऑफ़र", "देखने के लिए Kynex खोलिए।") },
     list: { en: (p) => ({ title: `${p.title}`, body: "Offer from the Kynex shop" }), hi: (p) => ({ title: `${p.titleHi}`, body: "Kynex शॉप का ऑफ़र" }) },
+  },
+  /** The app itself has a new version (drawings approved 28 Dec 2026). The points are in the pop-up on Home, never here. */
+  app_update: {
+    group: "updates", listed: false, important: false, hours: 48, needs: ["version"],
+    lock: { en: same("The app has been updated", "Open Kynex to see what is new."), hi: same("ऐप अपडेट हो गया है", "नया क्या है, Kynex में देखिए।") },
+    list: { en: same("The app has been updated", "Open Kynex to see what is new."), hi: same("ऐप अपडेट हो गया है", "नया क्या है, Kynex में देखिए।") },
   },
   /** Only sent by the patient to their own phone, from "Send me a test". */
   test: {

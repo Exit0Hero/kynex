@@ -195,7 +195,7 @@ describe("the words", () => {
 describe("the rules", () => {
   const now = atMinute(DAY, 11 * 60);
   const s = (kind: keyof typeof TEMPLATES, more: object = {}) =>
-    decide({ now, kind, template: templateOf(kind), expiresAt: new Date(now.getTime() + 86_400_000), choices: STARTING_CHOICES, age: 60, recentSafety: false, inSession: false, stale: false, sentToday: 0, offersThisWeek: 0, hasDevice: true, ...more });
+    decide({ now, kind, template: templateOf(kind), expiresAt: new Date(now.getTime() + 86_400_000), choices: STARTING_CHOICES, age: 60, recentSafety: false, inSession: false, stale: false, later: false, sentToday: 0, offersThisWeek: 0, updatesToday: 0, hasDevice: true, ...more });
   const offersOn = { choices: { ...STARTING_CHOICES, offers: true } };
 
   test("quiet hours run over midnight", () => {
@@ -213,6 +213,15 @@ describe("the rules", () => {
   test("care off keeps the phone silent but the message in the app", () => {
     assert.deepEqual(s("physio_message", { choices: { ...STARTING_CHOICES, care: false } }), { act: "skip", reason: "care_off", list: true });
     assert.deepEqual(s("family_cheer", { ...offersOn, choices: { ...STARTING_CHOICES, care: false } }), { act: "skip", reason: "care_off", list: true });
+  });
+  test("app updates have a switch of their own, one a day, and count in the three a day", () => {
+    const only = (updates: boolean, care: boolean) => ({ choices: { ...STARTING_CHOICES, updates, care } });
+    assert.deepEqual(s("app_update"), { act: "send" });
+    assert.deepEqual(s("app_update", only(true, false)), { act: "send" });
+    assert.deepEqual(s("app_update", only(false, true)), { act: "skip", reason: "updates_off", list: false });
+    assert.deepEqual(s("app_update", { updatesToday: 1 }), { act: "skip", reason: "limit", list: false });
+    assert.deepEqual(s("app_update", { sentToday: LIMITS.perDay }), { act: "skip", reason: "limit", list: false });
+    for (const wait of [{ inSession: true }, { later: true }, { now: atMinute(DAY, 22 * 60) }]) assert.equal(s("app_update", wait).act, "wait");
   });
   test("nothing during a session, and quiet hours hold everything but the patient's own time", () => {
     assert.equal(s("physio_message", { inSession: true }).act, "wait");
