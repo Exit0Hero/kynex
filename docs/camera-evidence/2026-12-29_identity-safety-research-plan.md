@@ -14,7 +14,7 @@ code until it passes, and an off-by-default switch if it ever reaches the app.
 | Identity lock, IL (25 Dec) | temporal association in two-person mode | 248 → 1 wrong frames (pass) | paused too often (fail) | closed after 2 |
 | Pose-aware identity, PI (25 Dec) | pose similarity | - | count accuracy fell (fail) | closed after 1 |
 | Detector hold, NanoDet (28 Dec) | person boxes near the patient | 196 → 21 (fail, limit 19) | 2 clips lose reps (fail) | closed after 2 |
-| Detector hold, EfficientDet (29 Dec) | same, other detector | 196 → 22 (fail) | see RESULT-efficientdet.md | failed |
+| Detector hold, EfficientDet (29 Dec) | same, other detector | 196 → 22 (fail) | 9 clips pause wrongly; 23/36, error 47 (fail) | failed |
 | Scheduled / triggered detection (29 Dec) | when the detector runs | 28-122 (fail) | - | failed |
 
 **Common failure:** every signal that reacts to a real second person also reacts to something in single-person clips
@@ -50,7 +50,14 @@ Patient-facing prompts during a suspension need mobile and PC mockups (D-055) an
   front, a helper beside, swap on the spot, mirror, TV with a person on screen. Some kept back as a locked held-out set.
 - The 65 single-person clips stay the over-suspension test; composites stay development-only.
 
-## 5. Proposed order
+## 5. Step 1 result (29 Dec, `bench/results/2026-12-29-identity-signals/`)
+In one-person mode no signal from the patient's own skeleton separates a takeover from normal movement: takeovers are
+*smoother* than ordinary frame-to-frame motion (torso jump median 0.018 vs single-person 99.9th percentile 0.131), and
+bone-length ratios are too noisy (38 % of ordinary frames exceed the level a takeover reaches). So temporal
+association, pose-based continuity and spatial tracking need a second source of observation. Choosing which one
+(periodic two-person model, a detector, an appearance cue) is a cost/safety/privacy decision for the owner.
+
+## 6. Proposed order
 1. Offline signal study (no app change): for jump size, bone-ratio change and zone exit, compare takeover moments in
    the composites with the largest values in the 65 single-person clips. A signal is worth building only if the two
    don't overlap.

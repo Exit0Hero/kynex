@@ -27,3 +27,13 @@ No wrong reps in any row; median recovery 0.6 s in every row.
 
 These are **failed candidates under the tested configurations** (two detectors, 6 schedules, the attempt-2 hold
 rules). They stay bench-only; nothing is in the app.
+
+## Real single-person clips (DH-3 part of AS-2; limit ≥ 28 / 36 exact and total error ≤ 24)
+| Schedule | NanoDet exact / error (detector runs) | EfficientDet exact / error (detector runs) |
+|---|---|---|
+| Every frame | 27 / 35 (100 %) | 23 / 47 (100 %) |
+| P6 | 27 / 34 (17 %) | 24 / 43 (17 %) |
+| P6 + triggers | 27 / 34 (25 %) | 24 / 44 (28 %) |
+| P15 + triggers | 28 / 32 (15 %) | 24 / 42 (18 %) |
+Fewer runs mean slightly fewer false pauses, but no schedule meets the error limit, and the composite safety limit
+fails for all of them.

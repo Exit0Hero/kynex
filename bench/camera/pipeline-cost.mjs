@@ -40,7 +40,7 @@ await p.route("http://kx.local/**", (r) => {
   return r.fulfill({ status: 404, body: "" });
 });
 await p.goto("http://kx.local/");
-console.log("clip\tmode\tframes\tpose med/p95 ms\tdet med ms\tmain-thread med/p95/max ms\theap MB\tlandmarks same as pose-only");
+console.log("clip\tmode\tframes\tpose p50/p95/p99 ms\tdet p50/p95/p99 ms\tmain-thread p50/p95/p99/max ms\tthroughput fps\theap MB\tlandmarks same as pose-only");
 try {
   for (const [id, path] of rows) {
     if (!path || !existsSync(path)) continue;
@@ -71,12 +71,12 @@ try {
           const q = (xs, f) => { const s = [...xs].sort((x, y) => x - y); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(f * s.length))] * 10) / 10 : null; };
           const same = ref ? JSON.stringify(ref) === JSON.stringify(lm) : null;
           if (!ref) ref = lm;
-          out[mode] = { n, pose: [q(pose, 0.5), q(pose, 0.95)], det: q(det, 0.5), main: [q(main, 0.5), q(main, 0.95), q(main, 1)], heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, same };
+          out[mode] = { n, pose: [q(pose, 0.5), q(pose, 0.95), q(pose, 0.99)], det: det.length ? [q(det, 0.5), q(det, 0.95), q(det, 0.99)] : null, main: [q(main, 0.5), q(main, 0.95), q(main, 0.99), q(main, 1)], fps: Math.round(10000 * main.length / main.reduce((x, y) => x + y, 0)) / 10, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, same };
         }
         od.close(); imgs.forEach((x) => x.close());
         return out;
       }, n);
-      for (const [mode, r] of Object.entries(res)) console.log(`${id}\t${mode}\t${r.n}\t${r.pose.join("/")}\t${r.det ?? "-"}\t${r.main.join("/")}\t${r.heap}\t${r.same ?? "(reference)"}`);
+      for (const [mode, r] of Object.entries(res)) console.log(`${id}\t${mode}\t${r.n}\t${r.pose.join("/")}\t${r.det ? r.det.join("/") : "-"}\t${r.main.join("/")}\t${r.fps}\t${r.heap}\t${r.same ?? "(reference)"}`);
     } finally { rmSync(frames, { recursive: true, force: true }); frames = null; }
   }
 } finally { await b.close(); }

@@ -1,0 +1,16 @@
+single-person clips: 63; accepted frames: 15441; takeovers found in composites: 8
+jump  single-person: largest 0.196, 99.9th pct of frames 0.131 | takeovers (max over 5 frames): min 0.002 median 0.018 | takeovers above the single-person largest: 0/8
+scale single-person: largest 92.667, 99.9th pct of frames 0.951 | takeovers (max over 5 frames): min 0.005 median 0.024 | takeovers above the single-person largest: 0/8
+bones single-person: largest 8.087, 99.9th pct of frames 2.632 | takeovers (max over 5 frames): min 0.146 median 0.238 | takeovers above the single-person largest: 0/8
+  walker crossing-slow-same k=147: jump 0.017 scale 0.024 bones 0.203
+  walker crossing-slow k=151: jump 0.019 scale 0.031 bones 0.222
+  same-ex crossing-slow-same k=142: jump 0.012 scale 0.033 bones 0.240
+  A-ke60 crossing k=107: jump 0.033 scale 0.022 bones 0.238
+  A-ke60 larger k=77: jump 0.005 scale 0.005 bones 0.222
+  A-ke60 overlap k=80: jump 0.002 scale 0.005 bones 0.278
+  B-ke60 crossing k=84: jump 0.102 scale 0.270 bones 0.379
+  B-ke60 overlap k=130 (after a gap: the app re-places): jump 0.018 scale 0.005 bones 0.146
+bones > 0.15: takeovers caught 7/8 | single-person frames above 54.6% | single-person clips with any frame above 55/63
+bones > 0.2: takeovers caught 7/8 | single-person frames above 37.9% | single-person clips with any frame above 54/63
+bones > 0.25: takeovers caught 2/8 | single-person frames above 27.4% | single-person clips with any frame above 51/63
+bones > 0.3: takeovers caught 1/8 | single-person frames above 19.6% | single-person clips with any frame above 46/63
