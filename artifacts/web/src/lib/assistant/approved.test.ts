@@ -498,6 +498,9 @@ describe("voice: what was approved stays", () => {
     assert.match(assistant, /if \(gate\.current === "wait" \|\| \(gate\.current === "none" && answering\(\)\)\) \{\s+heldWords\.current \+= text;\s+return caught\(\);\s+\}\s+shown\(text\);/);
     assert.match(assistant, /void signupSaid\(signupVoice\.current, words, kynexSaid\)\.then\(\(r\) => \{[\s\S]{0,260}if \(!r\.ok\) \{[\s\S]{0,220}return release\(\);\s+\}[\s\S]{0,700}a\.hush\(\);\s+mine\.say\(netTold\(r\)\);/);
     assert.match(assistant, /if \(\(n === "signup_said" \|\| n === "tap"\) && gate\.current !== "drop"\) \{\s+gate\.current = "play";\s+release\(\);/);
+    // The words are kept from the moment the reply starts, so a turn that ends at once cannot lose them (found by
+    // the design session with an imitation voice line, 28 Dec: a reply that ended within 300 ms saved nothing).
+    assert.match(assistant, /const then = \{ heard: turn\.current\.heard, said: `\$\{net\.current\.before\} \$\{turn\.current\.said\}`, share: [^\n]+, tools: net\.current\.tools \};\s+setTimeout\(\(\) => \{\s+if \(gate\.current !== "wait"\) return;[\s\S]{0,200}const heard = !turn\.current\.fresh && turn\.current\.heard\.length >= then\.heard\.length \? turn\.current\.heard : then\.heard;\s+handOver\(heard, then\.said, then\.share, then\.tools\);/);
     // Once per answer, on this side too: the app never hands the same words over twice.
     assert.match(assistant, /const again = Date\.now\(\) - net\.current\.handedAt < 30_000 && sameWords\(heard, net\.current\.handed\);\s+if \(again \|\| !netApplies\(/);
     // A turn that ends with nothing said and nothing handed over is caught too, and the next question is never

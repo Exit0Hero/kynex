@@ -516,7 +516,7 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
           // Not an answer to hand over, or words the app has already handed over: the reply simply plays.
           const again = Date.now() - net.current.handedAt < 30_000 && sameWords(heard, net.current.handed);
           if (again || !netApplies(signupNow(), { heard, kynexSaid, duringKynex: share, tools })) {
-            gate.current = "play";
+            gate.current = turn.current.fresh ? "none" : "play";
             return release();
           }
           const words = heard.trim();
@@ -548,9 +548,14 @@ export function AssistantProvider({ me, children }: { me: Me; children: ReactNod
         const caught = () => {
           if (gate.current !== "none") return;
           gate.current = "wait";
+          // What was heard is kept as it stands now: the turn can end, and be cleared, before the moment is up
+          // (28 Dec 2026: a reply that ended within that moment lost the patient's words).
+          const then = { heard: turn.current.heard, said: `${net.current.before} ${turn.current.said}`, share: net.current.total ? net.current.near / net.current.total : 0, tools: net.current.tools };
           setTimeout(() => {
             if (gate.current !== "wait") return;
-            handOver(turn.current.heard, `${net.current.before} ${turn.current.said}`, net.current.total ? net.current.near / net.current.total : 0, net.current.tools);
+            // A moment for the last of the patient's words to arrive; if the turn is still running, they are in it.
+            const heard = !turn.current.fresh && turn.current.heard.length >= then.heard.length ? turn.current.heard : then.heard;
+            handOver(heard, then.said, then.share, then.tools);
           }, 300);
         };
         const opening = AssistantLine.open(lang, name, {
