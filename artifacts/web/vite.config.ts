@@ -39,7 +39,10 @@ const engineVersion = (dir: string) => {
   const pkg = JSON.parse(readFileSync(new URL(`../../lib/${dir}/package.json`, import.meta.url), "utf8")) as { name: string; version: string };
   return `${pkg.name}@${pkg.version}+${git(`log -1 --format=%h -- ../../lib/${dir}`) || "unknown"}${dirty(`../../lib/${dir}`)}`;
 };
-const appBuild = `${git("rev-parse --short HEAD") || "unknown"}${dirty("../..")} ${git("rev-parse --abbrev-ref HEAD") || "?"} ${new Date().toISOString().slice(0, 16)}Z`;
+// Hosted builds (staging, 28 Dec 2026) may have no git history: use the host's commit variable instead.
+const hostCommit = (process.env.KYNEX_COMMIT ?? process.env.RENDER_GIT_COMMIT ?? process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.SOURCE_COMMIT ?? "").slice(0, 7);
+const hostBranch = process.env.RENDER_GIT_BRANCH ?? process.env.RAILWAY_GIT_BRANCH ?? "";
+const appBuild = `${git("rev-parse --short HEAD") || hostCommit || "unknown"}${dirty("../..")} ${hostBranch || git("rev-parse --abbrev-ref HEAD") || "?"} ${new Date().toISOString().slice(0, 16)}Z`;
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), excludeDevelopmentPublic(), missingAssetsAre404(join(__dirname, "public"))],

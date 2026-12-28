@@ -260,7 +260,7 @@ export const diagRunCount = (): number => (diagOn ? store().runs.length : 0);
 export async function diagDownload(label: string): Promise<boolean> {
   if (!diagOn || !store().runs.length) return false;
   const started = epoch;
-  const body = JSON.stringify({ format: "kynex-camera-diag-runs/1", exportedAt: new Date().toISOString(), label, runs: store().runs });
+  const body = JSON.stringify({ format: "kynex-camera-diag-runs/1", exportedAt: new Date().toISOString(), appBuild: typeof __KYNEX_APP_BUILD__ === "string" ? __KYNEX_APP_BUILD__ : "unknown", label, runs: store().runs });
   let blob = new Blob([body], { type: "application/json" });
   let ext = "json";
   try {

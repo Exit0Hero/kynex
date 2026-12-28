@@ -1,0 +1,44 @@
+# Private staging for the PR #60 branch (28 Dec 2026). Render Blueprint: Render -> New -> Blueprint -> this repository.
+# Not production: production stays on Replit from the original repository's main. No secrets in this file; the three
+# marked sync:false are typed into Render's dashboard once. See docs/STAGING.md.
+services:
+  - type: web
+    name: kynex-staging
+    runtime: node
+    region: singapore
+    plan: starter
+    branch: consolidate/camera-reconciliation-2026-12-19
+    # Deploy only commits whose GitHub checks (.github/workflows/checks.yml) passed.
+    autoDeployTrigger: checksPass
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm run build
+    # NODE_ENV=production only at start: the build needs the development tools that install skips in production.
+    startCommand: NODE_ENV=production pnpm run start
+    healthCheckPath: /healthz
+    previews:
+      generation: off
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: COREPACK_ENABLE_DOWNLOAD_PROMPT
+        value: "0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kynex-staging-db
+          property: connectionString
+      # Name:password for the staging gate (browser sign-in box), password 12+ characters.
+      - key: STAGING_BASIC_AUTH
+        sync: false
+      # Shared password for the test accounts (admin@kynex.test, clinician1@kynex.test, ...), 10+ characters.
+      - key: DEMO_PASSWORD
+        sync: false
+      # Sign-in code for the listed demo test mobile numbers only (no SMS is set up, so no real number can sign in).
+      - key: TEST_SIGN_IN_CODE
+        sync: false
+
+databases:
+  - name: kynex-staging-db
+    region: singapore
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    # Reachable only from this Render account's services, not from the internet.
+    ipAllowList: []

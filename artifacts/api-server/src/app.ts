@@ -17,11 +17,14 @@ import { placesRouter } from "./routes/places.ts";
 import { sessionsRouter } from "./routes/sessions.ts";
 import { voiceRouter } from "./routes/voice.ts";
 import { applySecurity, sameSiteOnly } from "./security.ts";
+import { applyStaging } from "./staging.ts";
 
 /** Builds the server without starting it, so tests can call it directly. */
 export function createApp(): Express {
   const app = express();
   applySecurity(app);
+  // Private staging only (STAGING_BASIC_AUTH / deployed commit); does nothing where those are unset.
+  applyStaging(app);
   // A finished exercise carries its movement track (joint positions, a few hundred KB at most).
   app.use("/api/sessions", express.json({ limit: "4mb" }));
   app.use(express.json({ limit: "100kb" }));

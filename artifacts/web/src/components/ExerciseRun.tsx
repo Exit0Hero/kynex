@@ -1272,6 +1272,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
               <p>{evidence ? `${evidence.observed}/33 native points · ${evidence.view==="unknown"?"view withheld":evidence.view}` : "Awaiting evidence"}</p>
               {evidence?.confidence.rows.map(row => <p key={row.channel}>{row.channel}: {row.grade}</p>)}
               <p className="text-white/75">Diagnostic estimates only</p>
+              <p className="text-white/75" data-testid="app-build">Build {APP_BUILD}</p>
             </div>}
           </div>
         </div>
