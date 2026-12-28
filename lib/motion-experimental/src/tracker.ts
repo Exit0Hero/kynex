@@ -118,6 +118,8 @@ export type TrackerEvent =
   | { type: "partial"; rep: RepRecord; cue: LocalisedText }
   /** FIX-09 / FIX-10: an attempt that could not be confirmed; not counted, no "do it again". */
   | { type: "uncertain"; rep: RepRecord; reason: string }
+  /** wholeRepIdentity: a movement during which the patient was not confirmed throughout. Carries no measurement. */
+  | { type: "discarded"; startMs: number; endMs: number; side: Side | null; reason: string }
   | { type: "fault"; side: Side | null; fault: FaultRule }
   | { type: "hold-complete"; hold: HoldRecord }
   | { type: "visibility"; ok: boolean; missing: number[] }
@@ -193,6 +195,9 @@ export interface SmallMovement {
   reason: string;
 }
 
+/** wholeRepIdentity: when a discarded movement happened and why; deliberately no peak, range or form. */
+export interface DiscardedMovement { startMs: number; endMs: number; side: Side | null; reason: string }
+
 export interface SessionResult {
   exerciseId: string;
   startedAt: number;
@@ -201,6 +206,8 @@ export interface SessionResult {
   reps: RepRecord[];
   /** FIX-09: attempts that could not be confirmed (not counted, not partial). */
   uncertain: RepRecord[];
+  /** wholeRepIdentity: movements discarded because the patient was not confirmed throughout (no measurement kept). */
+  discarded?: DiscardedMovement[];
   /** Movements that started but did not become an attempt (see SmallMovement). At most 200 kept. */
   small?: SmallMovement[];
   holds: HoldRecord[];
@@ -313,6 +320,9 @@ export interface TrackerOptions {
    * its start and its end, no camera frame was missing (miss()) and no frame was re-acquired or flagged
    * PoseFrame.identityDoubt by the person guard. Otherwise it is recorded as uncertain ("patient not confirmed for the
    * whole rep"): not counted, no "do it again". It protects counted reps, not live feedback during the rep. Reps only.
+   * Measurement transaction (owner, 29 Dec): such a movement is "discarded": no rep, partial, unconfirmed or small
+   * record is kept, its peak and form results are dropped, and fault counts and episodes that began during it are rolled
+   * back. Only a `discarded` event (times, side, reason; no measurement) and SessionResult.discarded remain.
    */
   wholeRepIdentity?: boolean;
   /**
@@ -834,6 +844,7 @@ export class ExerciseTracker {
   private baselineDone: boolean;
   private reps: RepRecord[] = [];
   private uncertain: RepRecord[] = [];
+  private discarded: DiscardedMovement[] = [];
   private small: SmallMovement[] = [];
   /** FIX-10: corroboration reference values over the last 3 s (all frames). */
   private corrRecent: { t: number; v: number }[] = [];
@@ -1007,6 +1018,25 @@ export class ExerciseTracker {
     this.otherSince ??= f.t;
     if (f.t - this.otherSince >= SIDE_SWITCH_MS) { this.measured = other; this.otherSince = null; this.sideSwitches++; }
     return this.measured;
+  }
+
+  /** wholeRepIdentity: drop every measurement of a movement whose patient was not confirmed throughout. */
+  private discardMovement(m: SideMachine, t: number, events: TrackerEvent[]): void {
+    const side = this.def.laterality === "bilateral" ? null : m.side;
+    const reason = "patient not confirmed for the whole rep";
+    // Roll back the fault episodes that began during this movement (same side), and their counts.
+    this.faultEpisodes = this.faultEpisodes.filter((e) => {
+      const mine = e.startMs >= Math.min(m.moveT, m.startT) && e.startMs <= t && (e.side === null || e.side === side);
+      if (mine && this.faultCounts[e.faultId]) {
+        this.faultCounts[e.faultId]!--;
+        if (!this.faultCounts[e.faultId]) delete this.faultCounts[e.faultId];
+      }
+      return !mine;
+    });
+    if (this.discarded.length < 500) this.discarded.push({ startMs: Math.min(m.moveT, m.startT), endMs: t, side, reason });
+    this.lastRejection = reason;
+    events.push({ type: "discarded", startMs: Math.min(m.moveT, m.startT), endMs: t, side, reason });
+    m.resetRep();
   }
 
   /** Explicitly missing camera samples break timing evidence without fabricating a pose. */
@@ -1870,6 +1900,13 @@ export class ExerciseTracker {
     // D-MR-1 attempt 2: net feet travel between the start and the end of the rep, on reliable ankle frames only.
     const feetTravel = r.plantedFeet ? this.feetTravel(m, t) : null;
     const stepped = feetTravel !== null && feetTravel > r.plantedFeet;
+    // Attempt 2 (29 Dec 2026, bench/results/2026-12-29-whole-rep/RESULT-attempt2.md): the span starts where the movement
+    // left rest (moveT), not at the start threshold, so a loss on the way into the rep is inside it too.
+    const spanStart = Math.min(m.moveT, m.startT);
+    if (this.opts.wholeRepIdentity && m.peakP >= r.enter && this.identityDoubts.some((d) => d >= spanStart && d <= t)) {
+      this.discardMovement(m, t, events);
+      return;
+    }
     if (forceUncertain !== undefined || (longEnough && m.peakP >= r.partial && !stepped)) {
       const refined = this.refinePeak(m);
       const peakV = refined ? refined.peak : m.peakV;
@@ -1898,8 +1935,7 @@ export class ExerciseTracker {
       if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
       const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
       const unsteady = r.steady && m.steadyHi - m.steadyLo > r.steady.maxRange;
-      const unconfirmed = !!this.opts.wholeRepIdentity && completed && this.identityDoubts.some((d) => d >= m.startT && d <= t);
-      const uncertainReason = forceUncertain !== undefined ? forceUncertain : unconfirmed ? "patient not confirmed for the whole rep" : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
+      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
@@ -2374,6 +2410,7 @@ export class ExerciseTracker {
     return {
       exerciseId: this.def.id,
       uncertain: this.uncertain,
+      ...(this.opts.wholeRepIdentity ? { discarded: [...this.discarded] } : {}),
       small: this.small,
       startedAt: this.firstT ?? 0,
       endedAt: this.lastT,

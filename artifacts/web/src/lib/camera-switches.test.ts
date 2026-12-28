@@ -41,9 +41,13 @@ test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts onl
   assert.equal(TEST_ACCOUNT_DEFAULTS.displayLegIdentity, true);
   assert.equal(resolveSwitches("experimental", testAccountOverrides({})).displayLegIdentity, true);
   assert.equal(resolveSwitches("experimental", testAccountOverrides({ displayLegIdentity: false })).displayLegIdentity, false);
-  // Only leg identity and the async quality check differ from the patient defaults (stricter re-acquisition: opt-in only).
+  // Only leg identity, the async quality check and the whole-rep identity check differ from the patient defaults.
   const t = resolveSwitches("experimental", testAccountOverrides({}));
-  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
+  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality" && k !== "wholeRepIdentity") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
+  assert.equal(EXPERIMENTAL_SWITCHES.wholeRepIdentity, false, "29 Dec: whole-rep identity check, patients unchanged");
+  assert.equal(ORIGINAL_SWITCHES.wholeRepIdentity, false);
+  assert.equal(t.wholeRepIdentity, true, "29 Dec: whole-rep identity check on for test accounts");
+  assert.equal(resolveSwitches("experimental", testAccountOverrides({ wholeRepIdentity: false })).wholeRepIdentity, false, "?camwr=0 still wins");
   assert.equal(EXPERIMENTAL_SWITCHES.asyncQuality, false, "25 Dec: async quality check, patients unchanged");
   assert.equal(t.asyncQuality, true, "25 Dec: async quality check on for test accounts");
   assert.equal(EXPERIMENTAL_SWITCHES.hardenedReacquisition, false, "25 Dec: stricter re-acquisition failed its release gate, patients unchanged");

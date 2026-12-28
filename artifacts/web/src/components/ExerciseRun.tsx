@@ -46,13 +46,13 @@ import { summarise, type ExerciseSummary } from "../lib/exercise-summary.ts";
 import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
 import { RestTimer } from "../lib/rest-timer.ts";
-import { acceptedRepsOf, isHoldPartial, isSuccessSound, markOf, NO_MARK, partialTip, repFeedback, setCountOf, setTargetOf, SWITCH_TEXT, type CountMark } from "../lib/rep-feedback.ts";
+import { acceptedRepsOf, discardedTip, isHoldPartial, isSuccessSound, markOf, NO_MARK, partialTip, repFeedback, setCountOf, setTargetOf, SWITCH_TEXT, type CountMark } from "../lib/rep-feedback.ts";
 import { RoomHint, roomIssueOf } from "../lib/step-room.ts";
 import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
 import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
 import { FaceShadow, faceShadowWanted } from "../lib/face-shadow.ts";
 import { FaultHighlight, liveFaults, type LiveFault } from "../lib/fault-highlight.ts";
-import { smallOf, unconfirmedOf, type UnconfirmedRep } from "../lib/unconfirmed.ts";
+import { discardedCount, smallOf, unconfirmedOf, type UnconfirmedRep } from "../lib/unconfirmed.ts";
 import { NO_SEEN, seenLine, seenMarkOf, type SeenMark } from "../lib/seen-line.ts";
 
 /** Limb groups the left/right swap guard checks (camera switch limbSwapGuard). */
@@ -272,6 +272,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
   const recent = useRef(new ReplayBuffer());
   const lastPicture = useRef(-Infinity);
   const faultShown = useRef(new Map<string, number>());
+  const lastDiscardTip = useRef(-Infinity);
   const lastPopupAt = useRef(-Infinity);
   const [popup, setPopup] = useState<{ cue: string; joints: number[]; frames: ReplayFrame[] } | null>(null);
   const popupOn = useRef(false);
@@ -533,7 +534,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         kind: def.kind,
         target: setTargetOf(def, perSet) * item.sets * rounds.length,
         reps: counted.flatMap(({ r }) => r.reps as unknown as Parameters<typeof summarise>[0]["reps"]),
-        uncertain: counted.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
+        uncertain: counted.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0) + discardedCount(sets),
         holds: holds.map((h) => ({ completed: h.completed, seconds: h.seconds })),
         trackingLosses: episodes,
         lostSeconds,
@@ -568,7 +569,8 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             trackingLosses: episodes,
             lostSeconds: Math.round(lostSeconds * 10) / 10,
             cameraFallback: null,
-            uncertainAttempts: sets.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0),
+            // Whole-rep identity check: discarded movements are counted here as a number only (no times, range or form).
+            uncertainAttempts: sets.reduce((n, { r }) => n + ((r as { uncertain?: unknown[] }).uncertain?.length ?? 0), 0) + discardedCount(sets),
             // 26 Dec 2026 (owner: attempted, detected, range and tracking confidence kept apart): each unconfirmed movement.
             ...unconfirmedOf(sets.flatMap(({ r }) => (r as { uncertain?: UnconfirmedRep[] }).uncertain ?? []), (t) => track.current.rel(t)),
             // 27 Dec 2026: movements that started but never became an attempt (detected, not attempted).
@@ -885,6 +887,17 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             const x = e as unknown as { type: string; reason?: string; rep?: { index: number; side: string | null; startMs: number; endMs: number; analysis?: object; classification?: string } };
             if ((x.type === "rep" || x.type === "partial") && x.rep?.analysis) diagEvent("rep-analysis", { index: x.rep.index, side: x.rep.side, start: x.rep.startMs, end: x.rep.endMs, classification: x.rep.classification, ...x.rep.analysis });
             if (x.type === "uncertain") diagEvent("uncertain", { reason: x.reason, start: x.rep?.startMs, end: x.rep?.endMs });
+            // 29 Dec 2026 whole-rep identity check: a movement during which the patient was not confirmed throughout is
+            // discarded by the engine with no measurement. One calm line on screen (no sound, no Fola clip yet), at most
+            // once every 10 s so repeated interruptions don't nag; nothing before the start signal.
+            if (x.type === "discarded") {
+              const d = e as unknown as { startMs: number; endMs: number };
+              diagEvent("discarded", { reason: x.reason, start: d.startMs, end: d.endMs });
+              if (!beforeStart && now - lastDiscardTip.current >= 10000) {
+                lastDiscardTip.current = now;
+                setTip({ text: discardedTip(L), at: now, technique: true });
+              }
+            }
             if (x.type === "wrong-side") diagEvent("wrong-side", x);
             if (e.type === "placement" && e.ok && !everPlacedRef.current) {
               everPlacedRef.current = true;

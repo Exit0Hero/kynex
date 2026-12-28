@@ -32,6 +32,12 @@ export function partialTip(hold: boolean, lang: "en" | "hi"): string {
   return lang === "en" ? "Not the full range: go a little further." : "पूरी सीमा नहीं: थोड़ा और आगे जाइए।";
 }
 
+/** 29 Dec 2026 whole-rep identity check: the on-screen line after a movement discarded because tracking was interrupted.
+ * Says it is not the patient's fault and to repeat it. Text only: no Fola clip yet, so silent (D-074). */
+export function discardedTip(lang: "en" | "hi"): string {
+  return lang === "en" ? "Tracking was interrupted, so that one wasn't counted. Please do it again." : "कैमरा बीच में आपको खो बैठा, इसलिए वह गिना नहीं गया। कृपया उसे फिर से कीजिए।";
+}
+
 const alternating = (def: DefLike) => def.kind === "reps" && def.laterality === "alternating";
 
 /**

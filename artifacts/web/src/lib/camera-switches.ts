@@ -143,7 +143,7 @@ export interface CameraSwitches {
   limbSwapRestore: boolean;
   /** 29 Dec 2026 (bench/results/2026-12-29-whole-rep/): a rep counts only if the patient was confirmed for the whole of it
    * (no missing frame, no person-guard doubt or re-acquisition during it); otherwise it is recorded as uncertain and not
-   * counted (TrackerOptions.wholeRepIdentity). Test only (?camwr=1). */
+   * counted (TrackerOptions.wholeRepIdentity). On for test accounts (owner, 29 Dec); off for patients; ?camwr=0/1 overrides. */
   wholeRepIdentity: boolean;
 }
 
@@ -266,7 +266,9 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
  * Stage 1 (owner approval 24 Dec 2026, docs/camera-evidence/2026-12-24_leg-identity-activation-plan.md): defaults for
  * test and clinic-demo accounts only, applied under any saved device override. Real patients keep EXPERIMENTAL_SWITCHES.
  */
-export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true });
+export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, wholeRepIdentity: true });
+// 29 Dec 2026 (owner: "enable it only for authorized test accounts"): whole-rep identity check on for test accounts;
+// patients unchanged until the owner's final approval.
 
 /** Overrides for a test account's session: the stage 1 defaults, then any saved device override. */
 export function testAccountOverrides(saved: Partial<CameraSwitches> = savedOverrides()): Partial<CameraSwitches> {

@@ -41,3 +41,10 @@ test("27 Dec: small movements are saved under their own key with the engine's re
   const out = smallOf([{ startMs: 2000, endMs: 2500, side: "left", peak: 82.04, progress: 0.433, reason: "movement too small" }], (t) => t - 1000);
   assert.deepEqual(out, { small: [{ startMs: 1000, endMs: 1500, side: "left", peak: 82, progress: 0.43, reason: "movement too small" }] });
 });
+
+test("whole-rep identity check: discarded movements after the start signal are counted as a number only", async () => {
+  const { discardedCount } = await import("./unconfirmed.ts");
+  const r = { discarded: [{ startMs: 100, endMs: 900, side: null, reason: "patient not confirmed for the whole rep" }, { startMs: 3000, endMs: 4000, side: null, reason: "patient not confirmed for the whole rep" }] };
+  assert.equal(discardedCount([{ r, goT: 2000 }]), 1, "before the start signal: not counted");
+  assert.equal(discardedCount([{ r: {}, goT: 0 }]), 0, "engines without the list give 0");
+});

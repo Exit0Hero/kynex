@@ -64,3 +64,11 @@ test("low tracking confidence: an unconfirmed movement is shown as not confirmed
   assert.equal(seenLine(s, NO_SEEN, true, "en"), "3 seen · 1 not confirmed by the camera");
   assert.ok(DEVANAGARI.test(seenLine(s, NO_SEEN, true, "hi")!));
 });
+
+test("whole-rep identity check: the discarded line says tracking was interrupted, not the patient's fault, and to repeat", async () => {
+  const { discardedTip } = await import("./rep-feedback.ts");
+  assert.match(discardedTip("en"), /Tracking was interrupted/);
+  assert.match(discardedTip("en"), /do it again/);
+  assert.ok(!/wrong|fail|error/i.test(discardedTip("en")), "no blaming words");
+  assert.ok(DEVANAGARI.test(discardedTip("hi")));
+});

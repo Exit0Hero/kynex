@@ -46,3 +46,11 @@ export function unconfirmedLines(list: readonly SavedUnconfirmed[] | undefined):
     (u) => `${(u.startMs / 1000).toFixed(1)} s${u.side ? `, ${u.side}` : ""}: ${u.reason} (reached ${Math.round(u.progress * 100)} % of the goal)`,
   );
 }
+
+/**
+ * 29 Dec 2026 whole-rep identity check: how many movements the engine discarded after the start signal, as a number
+ * only. Discarded movements carry no measurement and none is saved (owner: no unverified measurement in records).
+ */
+export function discardedCount(sets: readonly { r: object; goT: number }[]): number {
+  return sets.reduce((n, { r, goT }) => n + ((r as { discarded?: { endMs: number }[] }).discarded ?? []).filter((d) => d.endMs >= goT).length, 0);
+}
