@@ -1,0 +1,22 @@
+controls: neck-rotation 6 (deepest 1.201); shoulder-abduction 6 (deepest 1.001); forward-bend 0 (deepest 0); side-bend 6 (deepest 1.001); back-extension 6 (deepest 1.001); sit-to-stand 6 (deepest 1.232); squat 6 (deepest 1.295); forward-lunge 0 (deepest 0); calf-raise 0 (deepest 0)
+cases 144; C1 failures 0; C2 failures 0
+
+reps counted (of 6), both drift directions summed (of 12): exercise | phase | 200ms | 500ms | 1000ms | 2000ms
+neck-rotation | lift | 12 | 12 | 12 | 0
+neck-rotation | top | 12 | 12 | 12 | 0
+neck-rotation | return | 12 | 12 | 12 | 12
+shoulder-abduction | lift | 12 | 12 | 12 | 12
+shoulder-abduction | top | 12 | 12 | 0 | 0
+shoulder-abduction | return | 12 | 12 | 12 | 12
+side-bend | lift | 12 | 12 | 12 | 0
+side-bend | top | 12 | 12 | 0 | 0
+side-bend | return | 12 | 12 | 12 | 12
+back-extension | lift | 12 | 12 | 12 | 0
+back-extension | top | 12 | 12 | 0 | 0
+back-extension | return | 12 | 12 | 12 | 12
+sit-to-stand | lift | 12 | 12 | 12 | 12
+sit-to-stand | top | 12 | 12 | 12 | 0
+sit-to-stand | return | 12 | 12 | 12 | 12
+squat | lift | 12 | 12 | 12 | 12
+squat | top | 12 | 12 | 0 | 0
+squat | return | 12 | 12 | 0 | 0

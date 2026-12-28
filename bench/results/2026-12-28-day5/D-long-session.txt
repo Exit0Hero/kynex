@@ -1,0 +1,2 @@
+squat: 30 min, performed 200, counted 200, losses 19 | ms/frame first 0.021 last 0.012 | heap MB at 5 min 9.857, end 10.34 | D1 pass D2 pass D3 pass
+side-bend: 30 min, performed 200, counted 200, losses 19 | ms/frame first 0.018 last 0.014 | heap MB at 5 min 10.107, end 10.35 | D1 pass D2 pass D3 pass
