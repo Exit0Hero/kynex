@@ -366,6 +366,9 @@ export const REST_MAX_P = 0.4;
  *   rest is counted, becomes the range, and takes the mark off.
  */
 export const START_ABOVE_REST = 0.25;
+/** Keep measuring the same side: how much clearer the other side must look, and for how long, before the side changes. */
+export const SIDE_MARGIN = 0.1;
+export const SIDE_SWITCH_MS = 500;
 export const SMALL_MOVE_P = 0.1;
 export const SMALL_MOVES_TO_ACT = 2;
 export const RANGE_WAIT_MS = 15000;
@@ -465,6 +468,8 @@ class SideMachine {
   rangeBest = -Infinity;
   /** The person's own rest (progress), not clamped to the textbook rest; null until learned. */
   rest0: number | null = null;
+  /** When this side was last in a movement (the rest is learned only from time wholly after it). */
+  lastActiveT = -Infinity;
   /** A small movement under way while the first rep is awaited. */
   small: { t: number; peak: number } | null = null;
   /** The range was set at the safe minimum (movements stayed small); provisional until a normal-sized rep replaces it. */
@@ -682,8 +687,44 @@ export class ExerciseTracker {
     return this.def.laterality === "alternating" && !!this.repRule?.attributeSide;
   }
 
+  /**
+   * Keep measuring the same side (28 Dec 2026). A both-sides exercise seen from the side is measured on the side nearer
+   * the camera. Picking that side afresh on every frame made the reading jump between the left and the right limb when
+   * the two looked about equally clear. Now the side is picked once and changed only when the other side has been
+   * clearly better seen (by SIDE_MARGIN) for SIDE_SWITCH_MS, and never in the middle of a rep or a hold. Draft values.
+   */
+  private measured: Side | null = null;
+  private otherSince: number | null = null;
+  private measuredAt = -Infinity;
+  /** The side being measured now, for a both-sides exercise (null before the first frame). */
+  get measuredSide(): Side | null {
+    return this.measured;
+  }
+  private steadySide(m: SideMachine, f: PoseFrame): Side {
+    if (this.measured !== null && f.t === this.measuredAt) return this.measured;
+    this.measuredAt = f.t;
+    const near = nearSide(f);
+    if (this.measured === null) return (this.measured = near);
+    if (near === this.measured) {
+      this.otherSince = null;
+      return this.measured;
+    }
+    if (m.phase === "active" || m.holdStart !== null) return this.measured;
+    const limb = (s: Side) => [LM[`${s}Shoulder`], LM[`${s}Hip`], LM[`${s}Knee`], LM[`${s}Ankle`], LM[`${s}Elbow`]];
+    if (visibility(f, limb(near)) <= visibility(f, limb(this.measured)) + SIDE_MARGIN) {
+      this.otherSince = null;
+      return this.measured;
+    }
+    this.otherSince ??= f.t;
+    if (f.t - this.otherSince >= SIDE_SWITCH_MS) {
+      this.measured = near;
+      this.otherSince = null;
+    }
+    return this.measured;
+  }
+
   private sideFor(m: SideMachine, f: PoseFrame): Side {
-    if ((this.def.laterality === "bilateral" || this.attributed) && !this.opts.side) return nearSide(f);
+    if ((this.def.laterality === "bilateral" || this.attributed) && !this.opts.side) return this.steadySide(m, f);
     if (this.autoSide && m.holdStart === null) {
       // Not holding: the side is whichever reads further toward the hold (the lifted foot). Kept while a hold is under way.
       const ctx = { baseline: this.baseline.get(m.side) ?? null };
@@ -719,6 +760,21 @@ export class ExerciseTracker {
     if (f.reacquired) {
       if (this.opts.placement && this.placed) this.pausePlacement(events, null);
       else for (const m of this.machines) m.rearm = true;
+      // 28 Dec 2026: the person was lost and found again, so they may stand differently now. The starting position is
+      // learned again before counting goes on: the start reading, the resting position and the measured side. The count
+      // so far and the person's range are kept.
+      this.baselineDone = !this.def.metric.baselineOf;
+      this.baselineStart = null;
+      this.baselineSamples.clear();
+      this.baselineTurns = [];
+      this.measured = null;
+      this.otherSince = null;
+      for (const m of this.machines) {
+        m.rearm = true;
+        m.restLearned = false;
+        m.recentP = [];
+        m.small = null;
+      }
     }
 
     // Placement gate: whole body in the box, in the starting position.
@@ -828,7 +884,7 @@ export class ExerciseTracker {
         // The start reading needed stillness already: the rest counts as learned (it keeps adapting while resting).
         for (const m of this.machines) {
           m.restLearned = true;
-          m.rest0 ??= 0;
+          m.rest0 = 0; // the reading is measured from this start reading, so the rest is at zero
         }
         events.push({ type: "baseline-ready" });
       }
@@ -889,7 +945,15 @@ export class ExerciseTracker {
           events.push({ type: "baseline-retry" });
         }
       }
-    }
+    } else if (this.rangeOn && !anyActive && this.machines.some((m) => !m.restLearned)) {
+      // The starting position is being learned again after the person came back: the same "hold still".
+      this.status = "calibrating";
+      this.restWaitSince ??= f.t;
+      if (f.t - Math.max(this.restWaitSince, this.restNudgedAt) >= REST_NUDGE_MS) {
+        this.restNudgedAt = f.t;
+        events.push({ type: "baseline-retry" });
+      }
+    } else this.restWaitSince = null;
     return events;
   }
 
@@ -1211,7 +1275,9 @@ export class ExerciseTracker {
       const maxP = r.restAdapt / span;
       if (!((hi - lo) * span > REST_STEADY || hi > r.exit + maxP)) m.restP = Math.max(0, Math.min(maxP, sum / buf.length));
     }
-    if (!this.rangeOn || m.phase !== "rest") return;
+    if (m.phase === "active") m.lastActiveT = t;
+    // Only a second that lies wholly in the rest phase: the end of the rep just finished is not rest.
+    if (!this.rangeOn || m.phase !== "rest" || t - m.lastActiveT < REST_STEADY_MS) return;
     // First-rep range: one still second near the resting end of the movement is the person's rest. Without restAdapt
     // the start and return lines follow it too (re-learned at every still rest), within REST_MAX_P of the definition.
     const still = Math.max(REST_STILL_P, (this.def.metric.unit === "cm" ? 1 : REST_STEADY) / span);
@@ -1227,6 +1293,16 @@ export class ExerciseTracker {
     if (!r.restAdapt) m.restP = Math.max(0, Math.min(REST_MAX_P, mid));
     m.rest0 = Math.max(-REST_BELOW_P, Math.min(REST_MAX_P, mid));
     m.restLearned = true;
+    // The range is kept across a re-learned rest while it is still right. If the new rest leaves less than a starting
+    // movement below the person's top, the range no longer fits and is learned again.
+    if (m.rangeRef !== null && m.rangeRef - m.rest0 < START_ABOVE_REST) {
+      m.rangeRef = null;
+      m.rangeTries = 0;
+      m.rangeBest = -Infinity;
+      m.rangeSmall = false;
+      m.rangeProvisional = false;
+      this.rangeAnnounced = false;
+    }
   }
 
   /** Defect A: drop the rep under way (no rep, no partial) and wait for the rest zone before the next one. */
@@ -1297,6 +1373,7 @@ export class ExerciseTracker {
           if (p >= m.rest0 + SMALL_MOVE_P && p < enterP) m.small = { t, peak: p };
         } else {
           m.small.peak = Math.max(m.small.peak, p);
+          m.lastActiveT = t; // a small movement is movement: the rest is learned only from time wholly after it
           const d = t - m.small.t;
           if (p <= m.rest0 + SMALL_MOVE_P / 2) {
             if (d >= r.minRepMs) this.smallMoves++;
