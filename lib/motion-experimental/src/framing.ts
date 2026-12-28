@@ -36,8 +36,11 @@ export function framingBox(position: Position): { x0: number; y0: number; x1: nu
 
 const TRUNK: number[] = [LM.leftShoulder, LM.rightShoulder, LM.leftHip, LM.rightHip];
 const LOWER: number[] = [LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle];
-/** Floor exercises keep the pre-2.2 box points (head to feet): not covered by the 2.2 evidence. */
-const FLOOR_POINTS = [LM.nose, ...TRUNK, ...LOWER];
+/**
+ * Floor exercises: shoulders to feet. The head is not needed for counting (the project head, 17 Dec and 28 Dec 2026:
+ * "let's not be very restrictive"), so it is no longer a reason to keep someone out of place.
+ */
+const FLOOR_POINTS = [...TRUNK, ...LOWER];
 
 const both = (def: ExerciseDefinition, ids: (side: "left" | "right") => number[]) => [...new Set([...ids("left"), ...ids("right")])];
 
@@ -134,7 +137,7 @@ export function framingText(issue: FramingIssue): LocalisedText {
  * upright exercises; experimental only, QI Spine sign-off pending). Floor exercises keep the whole body.
  */
 export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
-  if (def.position !== "standing" && def.position !== "seated") return t("Whole body in view", "पूरा शरीर कैमरे में");
+  if (def.position !== "standing" && def.position !== "seated") return t("Shoulders to feet in view", "कंधों से पैरों तक कैमरे में");
   if (framing === "upper") return t("Shoulders and hips in view", "कंधे और हिप्स कैमरे में");
   return def.position === "seated"
     ? t("Shoulders to knees in view", "कंधे से घुटने तक कैमरे में")
@@ -145,7 +148,7 @@ export function framingLabel(def: ExerciseDefinition, framing: "full" | "upper")
 export function framingInstruction(def: ExerciseDefinition, framing: "full" | "upper"): LocalisedText {
   const end = t(" Counting starts when the edge of the screen turns green.", " स्क्रीन का किनारा हरा होने पर गिनती शुरू होगी।");
   if (def.position !== "standing" && def.position !== "seated")
-    return t(`Lie where the camera sees all of you, head to feet.${end.en}`, `ऐसे लेटिए कि आप कैमरे में पूरे दिखें, सिर से पैर तक।${end.hi}`);
+    return t(`Lie where the camera sees you from your shoulders to your feet.${end.en}`, `ऐसे लेटिए कि आप कैमरे में कंधों से पैरों तक दिखें।${end.hi}`);
   const verb = def.position === "seated" ? t("Sit", "बैठिए") : t("Stand", "खड़े होइए");
   const parts =
     framing === "upper"
@@ -154,4 +157,53 @@ export function framingInstruction(def: ExerciseDefinition, framing: "full" | "u
         ? t("so it sees you from your shoulders to your knees", "ताकि कंधे से घुटने तक आप कैमरे में दिखें")
         : t("so it sees you from your shoulders to your feet", "ताकि कंधों से पैरों तक आप कैमरे में दिखें");
   return t(`${verb.en} in front of the phone ${parts.en}.${end.en}`, `फ़ोन के सामने ${verb.hi}, ${parts.hi}।${end.hi}`);
+}
+
+/**
+ * In the right place (28 Dec 2026, the project head: "the app needs to smartly understand the person is within the frame
+ * and the green highlight and sound needs to play"). Judged from what the camera sees, never from a distance in metres:
+ * the parts the exercise counts with are in the picture and not cut off at an edge, the body is large enough to measure,
+ * it faces the right way, it is in the exercise's starting posture, and it has been steady for a moment.
+ * When it is not right there is ONE reason, the one that helps most, in this order.
+ */
+export type PlaceReason = "too-close" | "not-in-view" | "too-far" | "turn-side" | "face-camera" | "get-in-position" | "hold-still";
+export interface PlaceState {
+  /** In the right place: the green edge and the "in place" sound. */
+  ok: boolean;
+  /** Why not (null when in place, or while everything is right and the steady moment is running). */
+  reason: PlaceReason | null;
+  /** For "too-close" and "not-in-view": the counting landmarks that are out of the picture. */
+  parts: number[];
+}
+/**
+ * Large enough to measure: the trunk (shoulders to hips; for an exercise that does not track the hips, the shoulder
+ * width) must be at least this share of the picture's height. DRAFT engineering value: below it the pose model's joints
+ * jitter by more than a small movement. Once in place a little smaller is allowed, so the green does not flicker.
+ */
+export const MIN_BODY_SIZE = 0.09;
+/** Steady: while the "in place" moment runs, the body may drift by no more than this share of its own size. */
+export const STEADY_DRIFT = 0.25;
+
+/** The body's size in the picture (share of the picture height) and its centre, from the shoulders and hips. */
+export function bodyInPicture(f: PoseFrame, withHips: boolean): { size: number; x: number; y: number } | null {
+  const a = f.aspect || 1;
+  const ls = f.image[LM.leftShoulder], rs = f.image[LM.rightShoulder], lh = f.image[LM.leftHip], rh = f.image[LM.rightHip];
+  if (!ls || !rs) return null;
+  const sx = ((ls.x + rs.x) / 2) * a, sy = (ls.y + rs.y) / 2;
+  if (!withHips || !lh || !rh) return { size: Math.hypot((ls.x - rs.x) * a, ls.y - rs.y), x: sx, y: sy };
+  const hx = ((lh.x + rh.x) / 2) * a, hy = (lh.y + rh.y) / 2;
+  return { size: Math.hypot(sx - hx, sy - hy), x: (sx + hx) / 2, y: (sy + hy) / 2 };
+}
+
+const PLACE_LINES: Record<Exclude<PlaceReason, "too-close" | "not-in-view">, LocalisedText> = {
+  "too-far": t("You're a little far from the phone. Could you come a little closer?", "आप फ़ोन से थोड़ा दूर हैं। क्या आप थोड़ा पास आ सकते हैं?"),
+  "turn-side": t("Could you turn a little sideways to the camera?", "क्या आप थोड़ा साइड में घूम सकते हैं?"),
+  "face-camera": t("Could you face the camera, please?", "क्या आप कैमरे की तरफ़ मुँह कर सकते हैं?"),
+  "get-in-position": t("Let's get you back into place, take your time.", "चलिए, आराम से अपनी पोज़िशन में आ जाइए।"),
+  "hold-still": t("Stay just as you are for a moment, please.", "एक पल ऐसे ही रुकिए, हिलिए मत।"),
+};
+/** The words for a reason: the same on screen and in the coach's voice. Nothing about metres. */
+export function placeText(reason: PlaceReason, issue: FramingIssue | null): LocalisedText {
+  if (reason === "too-close" || reason === "not-in-view") return issue ? framingText(issue) : t("I can't see all of you yet. Could you move back a little?", "आप अभी पूरे नहीं दिख रहे। क्या थोड़ा पीछे आ सकते हैं?");
+  return PLACE_LINES[reason];
 }

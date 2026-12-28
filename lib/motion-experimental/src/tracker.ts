@@ -1,5 +1,5 @@
 import { reliabilityOf } from "./reliability.ts";
-import { countingPoints, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
+import { bodyInPicture, countingPoints, type FramingIssue, formPoints, framingIssue, MIN_BODY_SIZE, outAt, type PlaceReason, type PlaceState, sameIssue, STEADY_DRIFT } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, visibility } from "./geometry.ts";
 import { LM, type Side } from "./landmarks.ts";
 import {
@@ -94,6 +94,11 @@ export type TrackerEvent =
   | { type: "placement"; ok: boolean; issue?: FramingIssue | null }
   /** Fix 2.2: while not in place, what is out of frame changed (and stayed changed for a second). */
   | { type: "framing"; issue: FramingIssue }
+  /**
+   * While not in place: the one reason that is not about the picture's edges (too far, turned the wrong way, not in the
+   * starting posture, still moving), once it has lasted a second. Edge reasons keep coming as "framing".
+   */
+  | { type: "place-reason"; reason: PlaceReason }
   /** A hold ended before its target (e.g. the lifted foot touched down): the timer starts again. */
   | { type: "hold-broken"; seconds: number }
   /** Phase 3 (LR1): a one-arm exercise, and the other arm made a rep-sized movement while the set's arm stayed still. Not counted. */
@@ -122,6 +127,8 @@ export interface TrackerSnapshot {
   placed: boolean;
   /** Fix 2.2: what keeps the person from being in place (null when in place or not known). */
   framing?: FramingIssue | null;
+  /** In the right place, and if not, the one reason that helps (28 Dec 2026). Words: framing.ts placeText. */
+  place?: PlaceState;
   /** Fix 2.2: form-check landmarks out of view now (form checks skip; counting goes on). */
   formUnseen?: number[];
   holdSeconds: number;
@@ -613,6 +620,11 @@ export class ExerciseTracker {
   private placeSince: number | null = null;
   /** Camera sprint C: placed at least once (re-placement uses REPLACE_IN_MS). */
   private everPlaced = false;
+  /** In the right place: the reason now, the reason last said, and where the body was when the steady moment began. */
+  private placeWhy: PlaceReason | null = null;
+  private whySince: number | null = null;
+  private whySaid: PlaceReason | null = null;
+  private steadyAt: { size: number; x: number; y: number } | null = null;
   /** Camera sprint C: time of the previous frame seen by the placement gate. */
   private placeLastT: number | null = null;
   private outSince: number | null = null;
@@ -961,8 +973,11 @@ export class ExerciseTracker {
     this.placeLastT = f.t;
     if (!this.placed) {
       if (this.everPlaced && gapBefore > REPLACE_MAX_GAP_MS) this.placeSince = null;
-      if (issue === null && (!this.checkStart || inStartPosition(f, pos))) {
+      const why = this.placeReason(f, issue);
+      this.placeWhy = why;
+      if (why === null) {
         this.issueSince = null;
+        this.whySince = null;
         this.placeSince ??= f.t;
         if (f.t - this.placeSince >= (this.everPlaced ? REPLACE_IN_MS : PLACE_IN_MS)) {
           // Camera sprint C (attempt 2): back in place, a rep starts only once the rest zone has been seen.
@@ -971,6 +986,8 @@ export class ExerciseTracker {
           this.everPlaced = true;
           this.outSince = null;
           this.announced = null;
+          this.whySaid = null;
+          this.steadyAt = null;
           events.push({ type: "placement", ok: true });
         }
       } else {
@@ -981,12 +998,24 @@ export class ExerciseTracker {
           if (f.t - this.issueSince >= PLACE_IN_MS) {
             this.announced = issue;
             this.issueSince = null;
+            this.whySaid = null;
             events.push({ type: "framing", issue });
           }
         } else this.issueSince = null;
+        // The same for a reason that is not about the picture's edges.
+        if (!issue && why !== this.whySaid) {
+          this.whySince ??= f.t;
+          if (f.t - this.whySince >= PLACE_IN_MS) {
+            this.whySaid = why;
+            this.whySince = null;
+            this.announced = null;
+            events.push({ type: "place-reason", reason: why });
+          }
+        } else this.whySince = null;
       }
       return this.placed;
     }
+    this.placeWhy = null;
     if (issue === null) {
       this.outSince = null;
       return true;
@@ -998,12 +1027,55 @@ export class ExerciseTracker {
     return false;
   }
 
+  /**
+   * In the right place? Null when everything is right (the steady moment then runs), otherwise the one reason that
+   * helps most. From the picture only: parts in view, body large enough, right way round, starting posture, steady.
+   */
+  private placeReason(f: PoseFrame, issue: FramingIssue | null): PlaceReason | null {
+    // Coming back after a pause: the same test as staying in place (in the picture, in the starting posture), so
+    // resuming is never stricter than staying. Size, direction and steadiness are asked only the first time.
+    if (this.everPlaced && !issue) return !this.checkStart || inStartPosition(f, this.def.position) ? null : "get-in-position";
+    if (issue) {
+      const e = issue.edges;
+      this.steadyAt = null;
+      return (e.includes("top") && e.includes("bottom")) || (e.includes("left") && e.includes("right")) ? "too-close" : "not-in-view";
+    }
+    const body = bodyInPicture(f, this.checkStart);
+    if (body && body.size < MIN_BODY_SIZE) {
+      this.steadyAt = null;
+      return "too-far";
+    }
+    const turn = bodyTurn(f);
+    if (turn !== null && (this.def.view === "side" ? turn < SIDE_MIN_TURN : turn > FRONT_MAX_TURN)) {
+      this.steadyAt = null;
+      return this.def.view === "side" ? "turn-side" : "face-camera";
+    }
+    if (this.checkStart && !inStartPosition(f, this.def.position)) {
+      this.steadyAt = null;
+      return "get-in-position";
+    }
+    // Steady for a moment: someone walking in is fully in view long before they have stopped. Walking shows as moving
+    // across the picture or changing size; moving up and down on the spot (a squat begun early) is not walking.
+    if (body) {
+      const a = this.steadyAt;
+      if (a && (Math.abs(body.x - a.x) > STEADY_DRIFT * a.size || Math.abs(body.size - a.size) > STEADY_DRIFT * a.size)) {
+        this.steadyAt = body;
+        return "hold-still";
+      }
+      this.steadyAt ??= body;
+    }
+    return null;
+  }
+
   /** Pause counting (out of place, or a person re-acquired): drop the rep or hold under way and wait for a fresh placement. */
   private pausePlacement(events: TrackerEvent[], issue: FramingIssue | null): void {
     this.placed = false;
     this.placeSince = null;
     this.issueSince = null;
     this.announced = issue;
+    this.whySince = null;
+    this.whySaid = null;
+    this.steadyAt = null;
     for (const m of this.machines) {
       m.phase = "rest";
       m.resetRep();
@@ -1743,6 +1815,7 @@ export class ExerciseTracker {
       },
       placed: this.placed,
       framing: this.placed ? null : this.framingNow,
+      place: { ok: this.placed, reason: this.placed ? null : this.placeWhy, parts: this.placed || !this.framingNow ? [] : this.framingNow.missing },
       formUnseen: this.formUnseen,
       holdSeconds,
       holdTarget: this.holdRule?.targetSeconds ?? 0,

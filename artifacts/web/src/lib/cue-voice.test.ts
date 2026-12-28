@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { EXERCISES } from "@kynex/motion";
-import { AWAITING_CLIPS, EXERCISES as EXPERIMENTAL, NEAR_MISS, NEAR_MISS_TIP, RANGE_AGAIN, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_OTHER_SIDE } from "@kynex/motion-experimental";
+import { AWAITING_CLIPS, EXERCISES as EXPERIMENTAL, NEAR_MISS, NEAR_MISS_TIP, placeText, RANGE_AGAIN, RANGE_FIRST, RANGE_NOW_COUNT, RANGE_OTHER_SIDE } from "@kynex/motion-experimental";
 import { clipsFor } from "./voice.ts";
 
 const manifest = JSON.parse(readFileSync(new URL("../../public/voice/manifest.json", import.meta.url), "utf8")) as Record<"en" | "hi", Record<string, string>>;
@@ -31,7 +31,9 @@ for (const [engine, list] of [["original", EXERCISES], ["experimental", EXPERIME
 // First-rep range and the near-miss tip (28 Dec 2026). Every line the coach can choose has a Fola recording; a line still
 // waiting for its recording is on AWAITING_CLIPS and is not chosen. The two must agree, in both directions.
 test("the coach's first-rep and near-miss lines: recorded, or on the waiting list, never both and never neither", () => {
-  for (const line of [NEAR_MISS_TIP, RANGE_FIRST, RANGE_OTHER_SIDE, RANGE_NOW_COUNT, RANGE_AGAIN])
+  // "In the right place" reasons that are not about the picture's edges (28 Dec 2026): the same rule.
+  const place = (["too-far", "turn-side", "face-camera", "get-in-position", "hold-still"] as const).map((r) => placeText(r, null));
+  for (const line of [NEAR_MISS_TIP, RANGE_FIRST, RANGE_OTHER_SIDE, RANGE_NOW_COUNT, RANGE_AGAIN, ...place])
     for (const lang of ["en", "hi"] as const) {
       const has = clipsFor(line[lang], manifest[lang]) !== null;
       assert.equal(has, !AWAITING_CLIPS.has(line.en), `${lang}: ${line[lang]} (${has ? "has a clip: take it off AWAITING_CLIPS" : "no clip: it must be on AWAITING_CLIPS"})`);

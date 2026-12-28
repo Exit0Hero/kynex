@@ -165,5 +165,5 @@ test("D-FB-2: set-up wording names the counting landmarks, not the whole body, f
     assert.ok(/[ऀ-ॿ]/.test(framingLabel(def, f).hi) && /[ऀ-ॿ]/.test(framingInstruction(def, f).hi), `${id} Hindi`);
   }
   const bridge = getExercise("glute-bridge")!;
-  assert.equal(framingLabel(bridge, "full").en, "Whole body in view", "floor exercises keep head to feet");
+  assert.equal(framingLabel(bridge, "full").en, "Shoulders to feet in view", "the head is not needed on the floor either (28 Dec 2026)");
 });

@@ -60,10 +60,10 @@ const REGIONS: Record<Placement["regions"], L> = {
 
 /** Short lines for the setup cards (one line each; details are behind "More"). */
 export function placementLines(p: Placement, lang: "en" | "hi") {
-  const [d0, d1] = p.distanceM;
+  // No distance line (the project head, 28 Dec 2026): the app shows by the green edge when the person is in the right
+  // place; distanceM stays only as a planning value for the drawings.
   return {
     mount: MOUNT[p.mount][lang],
-    distance: lang === "en" ? `${d0}–${d1} m away` : `${d0}–${d1} मीटर दूर`,
     orientation: p.orientation === "portrait" ? (lang === "en" ? "Upright (portrait)" : "सीधा (पोर्ट्रेट)") : lang === "en" ? "Sideways (landscape)" : "आड़ा (लैंडस्केप)",
     facing: p.facing === "side" ? (lang === "en" ? "Stand side-on to the phone" : "फ़ोन की तरफ़ बगल से") : lang === "en" ? "Face the phone" : "फ़ोन की तरफ़ मुँह",
     regions: REGIONS[p.regions][lang],

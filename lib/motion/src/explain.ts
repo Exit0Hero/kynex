@@ -64,16 +64,16 @@ function cameraPlacement(def: ExerciseDefinition): LocalisedText {
     case "prone":
     case "quadruped":
       return front
-        ? t("Face the camera, about 2 metres away. Put the phone on the floor or a low step, propped up (don't hold it).", "कैमरे की तरफ़ मुँह करें, लगभग 2 मीटर दूर। फ़ोन को ज़मीन या नीची सीढ़ी पर टिकाकर रखें (हाथ में न पकड़ें)।")
-        : t("Get down side-on to the camera, about 2 metres away, so it sees you from head to feet. Put the phone on the floor or a low step, propped up (don't hold it).", "कैमरे की तरफ़ बगल से, लगभग 2 मीटर दूर, ताकि सिर से पैर तक दिखें। फ़ोन को ज़मीन या नीची सीढ़ी पर टिकाकर रखें (हाथ में न पकड़ें)।");
+        ? t("Face the camera. Put the phone on the floor or a low step, propped up (don't hold it). Move back or closer until the edge of the screen turns green.", "कैमरे की तरफ़ मुँह करें। फ़ोन को ज़मीन या नीची सीढ़ी पर टिकाकर रखें (हाथ में न पकड़ें)। पीछे या पास आइए, जब तक स्क्रीन का किनारा हरा न हो जाए।")
+        : t("Get down side-on to the camera, so it sees you from head to feet. Put the phone on the floor or a low step, propped up (don't hold it). Move back or closer until the edge of the screen turns green.", "कैमरे की तरफ़ बगल से, ताकि सिर से पैर तक दिखें। फ़ोन को ज़मीन या नीची सीढ़ी पर टिकाकर रखें (हाथ में न पकड़ें)। पीछे या पास आइए, जब तक स्क्रीन का किनारा हरा न हो जाए।");
     case "seated":
       return front
-        ? t("Sit facing the camera, about 2 metres away. Prop the phone up at chest height (don't hold it).", "कैमरे की तरफ़ मुँह करके बैठें, लगभग 2 मीटर दूर। फ़ोन को छाती की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)।")
-        : t("Sit side-on to the camera, about 2 metres away. Prop the phone up at chest height (don't hold it).", "कैमरे की तरफ़ बगल से बैठें, लगभग 2 मीटर दूर। फ़ोन को छाती की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)।");
+        ? t("Sit facing the camera. Prop the phone up at chest height (don't hold it). Move back or closer until the edge of the screen turns green.", "कैमरे की तरफ़ मुँह करके बैठें। फ़ोन को छाती की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)। पीछे या पास आइए, जब तक स्क्रीन का किनारा हरा न हो जाए।")
+        : t("Sit side-on to the camera. Prop the phone up at chest height (don't hold it). Move back or closer until the edge of the screen turns green.", "कैमरे की तरफ़ बगल से बैठें। फ़ोन को छाती की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)। पीछे या पास आइए, जब तक स्क्रीन का किनारा हरा न हो जाए।");
     default:
       return front
-        ? t("Face the camera, about 2-3 metres away. Prop the phone up at waist height (don't hold it).", "कैमरे की तरफ़ मुँह करें, लगभग 2-3 मीटर दूर। फ़ोन को कमर की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)।")
-        : t("Turn side-on to the camera, about 2-3 metres away. Prop the phone up at waist height (don't hold it).", "कैमरे की तरफ़ बगल से खड़े हों, लगभग 2-3 मीटर दूर। फ़ोन को कमर की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)।");
+        ? t("Face the camera. Prop the phone up at waist height (don't hold it). Move back or closer until the edge of the screen turns green.", "कैमरे की तरफ़ मुँह करें। फ़ोन को कमर की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)। पीछे या पास आइए, जब तक स्क्रीन का किनारा हरा न हो जाए।")
+        : t("Turn side-on to the camera. Prop the phone up at waist height (don't hold it). Move back or closer until the edge of the screen turns green.", "कैमरे की तरफ़ बगल से खड़े हों। फ़ोन को कमर की ऊँचाई पर टिकाकर रखें (हाथ में न पकड़ें)। पीछे या पास आइए, जब तक स्क्रीन का किनारा हरा न हो जाए।");
   }
 }
 

@@ -23,7 +23,7 @@
  * - D-DIAG-1: `trace` (diagnostics) reports every line as generated, queued, suppressed (with the reason) or taken.
  */
 import { bodyPartNames } from "./explain.ts";
-import { framingText } from "./framing.ts";
+import { placeText, framingText } from "./framing.ts";
 import { HOLD_CUE, type TrackerEvent } from "./tracker.ts";
 import type { FaultRule, LocalisedText } from "./types.ts";
 
@@ -99,6 +99,7 @@ export const AWAITING_CLIPS: ReadonlySet<string> = new Set([
   "Try placing your hands at shoulder height",
   "Try placing both hands at the same height",
   "Try keeping your body in one straight line",
+  "You're a little far from the phone. Could you come a little closer?",
 ]);
 const recorded = (line: LocalisedText): boolean => !AWAITING_CLIPS.has(line.en);
 
@@ -295,6 +296,12 @@ export class VoiceCoach {
             this.offer("milestone", t("That's perfect. Begin whenever you're ready.", "बहुत बढ़िया। जब आप तैयार हों, शुरू कीजिए।"), now);
           } else this.framing(e.issue ? framingText(e.issue) : t("Let's get you back into place, take your time.", "चलिए, आराम से अपनी पोज़िशन में आ जाइए।"), now, "placement");
           break;
+        case "place-reason": {
+          // In the right place (28 Dec 2026): the one reason that is not about the picture's edges. No metres.
+          const line = placeText(e.reason, null);
+          if (recorded(line)) this.framing(line, now, "placement");
+          break;
+        }
         case "framing":
           // The reason changed while waiting to be placed (fix 2.2): say the new one.
           this.framing(framingText(e.issue), now, "placement");
