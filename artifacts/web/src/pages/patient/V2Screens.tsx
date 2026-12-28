@@ -530,7 +530,7 @@ export function LearnPage({ me }: { me: Me }) {
       <section id="learn-how" className="card-navy flex scroll-mt-4 items-center gap-3 overflow-hidden p-0">
         <div className="flex-1 p-5">
           <p className="text-xs font-bold text-[#FFB15C]">{en ? "HOW KYNEX WORKS" : "काइनेक्स कैसे काम करता है"}</p>
-          <p className="mt-1 text-title font-semibold">{en ? "Your camera counts each rep and checks your form" : "आपका कैमरा हर रेप गिनता है और तरीका जाँचता है"}</p>
+          <p className="mt-1 text-title font-semibold">{en ? "Your camera counts each rep and checks your form" : "आपका कैमरा हर बार गिनता है और तरीका जाँचता है"}</p>
           <p className="mt-1 text-sm text-[#B7C8D6]">{en ? "The video stays on your phone. Only the counts and scores reach your physio." : "वीडियो आपके फ़ोन पर रहता है। सिर्फ़ गिनती और स्कोर फ़िज़ियो तक जाते हैं।"}</p>
         </div>
         <img src="/art/lowback34.webp" alt="" className="-mb-6 h-[130px] max-w-none self-end" />

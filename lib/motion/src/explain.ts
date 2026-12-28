@@ -122,7 +122,7 @@ export function explainExercise(
     counting =
       lang === "en"
         ? `One rep = move from about ${n(reps.rest)} to ${n(reps.target)} and back. Reaching ${at(full)} or more counts as a full rep; ${at(partial)} or more counts as a partial rep (the app tells you to go further).${holdTxt}${perSide}`
-        : `एक रेप = लगभग ${n(reps.rest)} से ${n(reps.target)} तक जाना और वापस आना। ${at(full)} या उससे ज़्यादा = पूरा रेप; ${at(partial)} या उससे ज़्यादा = आधा रेप (ऐप आगे जाने को कहेगा)।${holdTxt}${perSide}`;
+        : `एक बार = लगभग ${n(reps.rest)} से ${n(reps.target)} तक जाना और वापस आना। ${at(full)} या उससे ज़्यादा = पूरा; ${at(partial)} या उससे ज़्यादा = आधा (ऐप आगे जाने को कहेगा)।${holdTxt}${perSide}`;
   } else if (hold) {
     const cmp = hold.comparator === "gte" ? (lang === "en" ? "at least" : "कम से कम") : lang === "en" ? "at most" : "ज़्यादा से ज़्यादा";
     counting =
@@ -135,7 +135,7 @@ export function explainExercise(
   const scoring = L(
     t(
       "Each rep or hold gets a form score out of 100: a major form problem takes off 25, a minor one 10, and a partial rep scores 75 at most.",
-      "हर रेप या होल्ड को 100 में से फ़ॉर्म स्कोर मिलता है: बड़ी गलती पर 25, छोटी पर 10 कम, और आधे रेप पर अधिकतम 75।",
+      "हर बार या होल्ड को 100 में से फ़ॉर्म स्कोर मिलता है: बड़ी गलती पर 25, छोटी पर 10 कम, और आधे पर अधिकतम 75।",
     ),
   );
 

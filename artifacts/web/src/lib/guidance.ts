@@ -85,7 +85,7 @@ export const COUNTING_STARTS = L("Thank you. Now we start counting.", "शुक
 
 /**
  * "Squat. 10 reps." (and "2 sets." when the physio set more than one); holds use the existing "Hold for N seconds".
- * Hinglish says "बार" ("10 बार"), never "रेप" after a number, which can be heard as another word (Fola session, 28 Dec 2026).
+ * Hinglish says "बार" ("10 बार"), never the other word for a repetition, which is also the word for rape (Fola session, 28 Dec 2026).
  */
 export function nameAndDose(name: Line, o: { reps: boolean; perSet: number; sets: number; holdSeconds: number }): Line {
   const sets = o.sets > 1 ? L(` ${o.sets} sets.`, ` ${o.sets} सेट।`) : L("", "");

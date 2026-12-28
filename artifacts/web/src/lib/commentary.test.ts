@@ -117,7 +117,7 @@ test("a set with a rep that did not go all the way is never a \"Perfect set\" (p
   assert.deepEqual(t.result(10, false), { verdict: "short", good: 10 });
   const said = setEndLines(end({ verdict: "short", good: 10 }), all).lines.map((l) => l.en);
   assert.ok(!said.some((l) => /perfect|every single rep/i.test(l)), said.join(" | "));
-  assert.equal(said[0], "Good set. Next time, go a little further if it feels comfortable.");
+  assert.equal(said[0], "Good set. Go only as far as feels comfortable.");
   // Until its Fola clip exists, the plain "Set done." is said instead, never "Perfect set".
   assert.equal(setEndLines(end({ verdict: "short", good: 10 }), none).lines[0]!.en, "Set done.");
 });

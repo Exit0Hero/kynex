@@ -7,7 +7,7 @@ import { PERMISSIONS, askBrowser, permissionsAskedHere, savePermission, type Per
 export const PERMISSION_HI: Record<PermissionId, { title: string; why: string; wontWork: string }> = {
   camera: {
     title: "Kynex को आपका कैमरा चाहिए",
-    why: "आपका फ़ॉर्म देखने और एक्सरसाइज़ के रेप्स गिनने के लिए।",
+    why: "आपका फ़ॉर्म देखने और एक्सरसाइज़ की गिनती करने के लिए।",
     wontWork: "इसके बिना एक्सरसाइज़ सेशन शुरू नहीं हो पाएँगे।",
   },
   microphone: {

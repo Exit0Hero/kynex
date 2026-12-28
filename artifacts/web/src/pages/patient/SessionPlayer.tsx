@@ -725,7 +725,7 @@ function Stats3({ lang, tallies, streak, holds = false }: { lang: Lang; tallies:
   return (
     <div className="nx-stats3">
       <div className="nx-g nx-stat">
-        <small>{holds ? (en ? "Holds done" : "होल्ड पूरे") : en ? "Reps counted" : "गिने गए रेप"}</small>
+        <small>{holds ? (en ? "Holds done" : "होल्ड पूरे") : en ? "Reps counted" : "गिनती"}</small>
         <b>
           {counted}
           <small>{en ? ` of ${target}` : ` / ${target}`}</small>

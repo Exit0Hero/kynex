@@ -1210,7 +1210,7 @@ function ManualRun({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish, cam
             <button type="button" onClick={tap} className="size-44 shrink-0 rounded-full bg-accent-500 text-3xl font-bold shadow-lg active:scale-95">
               +1
             </button>
-            <p className="text-sm text-white/70">{lang === "en" ? "Tap once after each rep." : "हर रेप के बाद एक बार टैप कीजिए।"}</p>
+            <p className="text-sm text-white/70">{lang === "en" ? "Tap once after each rep." : "हर बार करने के बाद एक बार टैप कीजिए।"}</p>
           </>
         ) : holdLeft !== null ? (
           <p className="text-8xl font-bold tabular-nums">{holdLeft}</p>

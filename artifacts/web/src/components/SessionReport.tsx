@@ -13,7 +13,7 @@ import { Badge, Button, feelingWord } from "./ui.tsx";
 type Lang = "en" | "hi";
 const W = (en: string, hi: string) => ({ en, hi });
 const T = {
-  full: W("Complete reps", "पूरे रेप"),
+  full: W("Complete reps", "पूरे हुए"),
   partial: W("Not complete", "अधूरे"),
   holds: W("Holds", "होल्ड"),
   score: W("Form score", "फ़ॉर्म स्कोर"),
@@ -23,7 +23,7 @@ const T = {
   last: W("last time", "पिछली बार"),
   feeling: W("How it felt", "कैसा लगा"),
   seen: W("Camera could see you", "कैमरे को दिखे"),
-  problemReps: W("Reps with a form problem", "जिन रेप में फ़ॉर्म की गलती थी"),
+  problemReps: W("Reps with a form problem", "जिनमें फ़ॉर्म की गलती थी"),
   see: W("See it", "देखिए"),
   video: W("Watch my video", "मेरा वीडियो देखिए"),
   hide: W("Hide video", "वीडियो छिपाइए"),
@@ -90,7 +90,7 @@ export function marksOf(e: ReportExercise, lang: Lang): Mark[] {
     startMs: r.startMs,
     endMs: r.endMs,
     tone: r.faults.length ? ("problem" as const) : r.full ? ("good" as const) : ("partial" as const),
-    label: `${lang === "en" ? "Rep" : "रेप"} ${i + 1}${r.side ? ` (${r.side})` : ""}${r.faults.length ? `: ${faultText(slug, r.faults, lang)}` : ""}${r.full ? "" : `${r.faults.length ? ";" : ":"} ${lang === "en" ? "didn't count, " : "गिना नहीं गया, "}${shortReason(slug, r, lang).text}`}`,
+    label: `${lang === "en" ? "Rep" : "बार"} ${i + 1}${r.side ? ` (${r.side})` : ""}${r.faults.length ? `: ${faultText(slug, r.faults, lang)}` : ""}${r.full ? "" : `${r.faults.length ? ";" : ":"} ${lang === "en" ? "didn't count, " : "गिना नहीं गया, "}${shortReason(slug, r, lang).text}`}`,
     joints: faultJoints(slug, r.faults, r.side),
   }));
   const holds = e.holds.map((h, i) => ({
@@ -174,7 +174,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
     e.status === "skipped"
       ? null
       : e.target.reps !== null
-        ? `${e.repsFull} / ${e.target.sets * e.target.reps * sides} ${lang === "en" ? "complete reps" : "पूरे रेप"}${sideNote}` +
+        ? `${e.repsFull} / ${e.target.sets * e.target.reps * sides} ${lang === "en" ? "complete reps" : "पूरे हुए"}${sideNote}` +
           (e.repsPartial ? (lang === "en" ? ` · ${e.repsPartial} not complete` : ` · ${e.repsPartial} अधूरे`) : "")
         : `${e.holdsDone} / ${e.target.sets * sides} ${lang === "en" ? "holds" : "होल्ड"}${sideNote}`;
   const longest = e.holds.length ? Math.max(...e.holds.map((h) => h.seconds)) : null;
@@ -297,7 +297,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
 
       {viewer === "patient" && groups.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold">{lang === "en" ? "Reps to improve" : "सुधारने वाले रेप"}</p>
+          <p className="text-sm font-semibold">{lang === "en" ? "Reps to improve" : "जिन्हें सुधारना है"}</p>
           <ul className="flex flex-col gap-2">
             {groups.map(([id, g]) => {
               const holdS = (def?.reps?.holdMs ?? 0) / 1000;
@@ -313,7 +313,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
                   {cue && <p className="text-sm text-ink-soft">{lang === "en" ? "Next time: " : "अगली बार: "}{cue}</p>}
                   {track && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-ink-soft">{e.target.reps !== null ? (lang === "en" ? "See rep" : "रेप देखिए") : lang === "en" ? "See hold" : "होल्ड देखिए"}</span>
+                      <span className="text-xs text-ink-soft">{e.target.reps !== null ? (lang === "en" ? "See rep" : "देखिए") : lang === "en" ? "See hold" : "होल्ड देखिए"}</span>
                       {g.items.map(({ i, n }) => (
                         <button
                           key={i}

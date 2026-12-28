@@ -30,10 +30,10 @@ export function keyPoints(def: ExerciseDefinition, lang: Lang, holdSeconds?: num
       out.push(
         lang === "en"
           ? `Hold the end position for ${s} seconds every rep, or it won't count.`
-          : `हर रेप में आख़िरी पोज़िशन ${s} सेकंड रोकिए, वरना वह नहीं गिना जाएगा।`,
+          : `हर बार आख़िरी पोज़िशन ${s} सेकंड रोकिए, वरना वह नहीं गिना जाएगा।`,
       );
     }
-    out.push(lang === "en" ? "Only complete reps count. If one isn't complete, you'll hear why: do it again." : "सिर्फ़ पूरे रेप गिने जाते हैं। अधूरा हो तो वजह सुनाई देगी: उसे फिर से कीजिए।");
+    out.push(lang === "en" ? "Only complete reps count. If one isn't complete, you'll hear why: do it again." : "सिर्फ़ पूरे किए गए ही गिने जाते हैं। अधूरा हो तो वजह सुनाई देगी: उसे फिर से कीजिए।");
   } else {
     const s = holdSeconds ?? def.hold?.targetSeconds ?? 20;
     const foot = def.id === "single-leg-stance";

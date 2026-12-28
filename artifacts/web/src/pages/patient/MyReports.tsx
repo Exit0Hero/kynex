@@ -32,7 +32,7 @@ export function MyReports({ me }: { me: Me }) {
                         ? en
                           ? "Stopped at the check-in"
                           : "जाँच पर रोका गया"
-                        : `${s.exercises} ${en ? "exercises" : "एक्सरसाइज़"} · ${s.repsFull} ${en ? "full reps" : "पूरे रेप"} · ${en ? "pain" : "दर्द"} ${s.painBefore ?? "–"} → ${s.painAfter ?? "–"}`}
+                        : `${s.exercises} ${en ? "exercises" : "एक्सरसाइज़"} · ${s.repsFull} ${en ? "full reps" : "बार पूरे"} · ${en ? "pain" : "दर्द"} ${s.painBefore ?? "–"} → ${s.painAfter ?? "–"}`}
                     </span>
                   </span>
                   <span className="flex gap-2">

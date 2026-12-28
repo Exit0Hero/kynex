@@ -187,7 +187,7 @@ export function VideoStage(p: Props) {
 
         {!resting &&
           (p.isReps ? (
-            <button type="button" key={p.count} className={`nx-cnt ${p.count > 0 ? "sw" : ""}`} onClick={p.onTap} aria-label={en ? `Count one rep. ${p.count} of ${p.perSet} done.` : `एक रेप गिनें। ${p.perSet} में से ${p.count} पूरे।`}>
+            <button type="button" key={p.count} className={`nx-cnt ${p.count > 0 ? "sw" : ""}`} onClick={p.onTap} aria-label={en ? `Count one rep. ${p.count} of ${p.perSet} done.` : `एक बार गिनें। ${p.perSet} में से ${p.count} पूरे।`}>
               {p.count}/{p.perSet}
             </button>
           ) : (
@@ -200,7 +200,7 @@ export function VideoStage(p: Props) {
           ))}
         <p className="nx-setl">
           {p.detail}
-          {!resting && p.isReps && <span className="mt-0.5 block">{en ? "Tap the circle after each rep" : "हर रेप के बाद घेरे को टैप करें"}</span>}
+          {!resting && p.isReps && <span className="mt-0.5 block">{en ? "Tap the circle after each rep" : "हर बार करने के बाद घेरे को टैप करें"}</span>}
           {!en && <span className="mt-0.5 block font-medium">वीडियो की आवाज़ अभी अंग्रेज़ी में है।</span>}
         </p>
 
@@ -242,7 +242,7 @@ export function VideoStage(p: Props) {
           big &&
           p.isReps && (
             <button type="button" className="nx-tapbar" onClick={p.onTap}>
-              {en ? "+1 rep done" : "+1 रेप पूरा"}
+              {en ? "+1 rep done" : "+1 बार पूरा"}
             </button>
           )
         )}

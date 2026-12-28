@@ -15,12 +15,12 @@ export const LAST_ONE = L("Last one.", "आख़िरी एक।");
 export const NINE_LAST_ONE = L("Nine. Last one.", "नौ। आख़िरी एक।");
 export const HALFWAY = L("Halfway there. Nice and steady.", "आधा हो गया। ऐसे ही, आराम से।");
 export const MUCH_BETTER = L("That's it. Much better.", "बस, ऐसे ही। अब बहुत बेहतर।");
-const PERFECT_TEN = L("Ten! Perfect set! Every single rep with good form. Well done!", "दस! शानदार सेट! हर रेप सही फ़ॉर्म में। शाबाश!");
-const PERFECT = L("Perfect set! Every single rep with good form. Well done!", "शानदार सेट! हर रेप सही फ़ॉर्म में। शाबाश!");
+const PERFECT_TEN = L("Ten! Perfect set! Every single rep with good form. Well done!", "दस! शानदार सेट! हर बार सही फ़ॉर्म में। शाबाश!");
+const PERFECT = L("Perfect set! Every single rep with good form. Well done!", "शानदार सेट! हर बार सही फ़ॉर्म में। शाबाश!");
 const goodOfTen = (n: number) => L(`Good set. ${n} out of 10 with good form.`, `अच्छा सेट। 10 में से ${n} सही फ़ॉर्म में।`);
-/** A set with no form problem but a rep that did not go all the way: no "Perfect set" (phone test, 27 Dec 2026). */
-const SHORT_SET = L("Good set. Next time, go a little further if it feels comfortable.", "अच्छा सेट। अगली बार, आराम से हो सके तो थोड़ा और आगे जाइए।");
-const GOOD_MOST = L("Good set. Most of your reps had good form.", "अच्छा सेट। ज़्यादातर रेप सही फ़ॉर्म में।");
+/** A set with no form problem but a rep that did not go all the way: no "Perfect set" (phone test, 27 Dec 2026), and never a push to go further. */
+const SHORT_SET = L("Good set. Go only as far as feels comfortable.", "अच्छा सेट। उतना ही जाइए जितना आराम से हो सके।");
+const GOOD_MOST = L("Good set. Most of your reps had good form.", "अच्छा सेट। ज़्यादातर बार सही फ़ॉर्म में।");
 const TOUGH = L("That's the set done. Take your time. We'll work on the form together in the next one.", "सेट पूरा हुआ। आराम से। अगले सेट में हम मिलकर फ़ॉर्म सुधारेंगे।");
 const TOUGH_LAST = L("That's the set done. Take your time. We'll work on the form together next time.", "सेट पूरा हुआ। आराम से। अगली बार हम मिलकर फ़ॉर्म सुधारेंगे।");
 const EXERCISE_20 = L(
@@ -29,7 +29,7 @@ const EXERCISE_20 = L(
 );
 const EXERCISE_ALL = L(
   "Exercise complete! Every rep with good form. Excellent work! Your physio will see this.",
-  "एक्सरसाइज़ पूरी हुई! हर रेप सही फ़ॉर्म में। बहुत बढ़िया! आपके फ़िज़ियो इसे देखेंगे।",
+  "एक्सरसाइज़ पूरी हुई! हर बार सही फ़ॉर्म में। बहुत बढ़िया! आपके फ़िज़ियो इसे देखेंगे।",
 );
 const SET_DONE = L("Set done.", "सेट पूरा।");
 const THEN_SIDE: Record<Side, Line> = { left: L("Then the left side.", "फिर लेफ़्ट साइड।"), right: L("Then the right side.", "फिर राइट साइड।") };
