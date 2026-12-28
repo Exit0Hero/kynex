@@ -278,6 +278,14 @@ export interface TrackerOptions {
    * of it for REFERENCE_MATCH_MS, instead of always needing a fresh 1.5 s capture. The fresh placement is still required.
    */
   reacquiredReference?: boolean;
+  /**
+   * 28 Dec 2026 (switch formNeedsSight, off by default; criteria
+   * bench/results/2026-12-28-form-sweep/CRITERIA-form-needs-sight.md): a rep reports a form check as passed only if the
+   * check was seen, during the movement, for one unbroken stretch long enough to confirm a fault (FAULT_DEBOUNCE_MS and
+   * FAULT_MIN_FRAMES); otherwise the check is "not assessed". Attempt 2: a frame on which a check cannot be judged pauses
+   * that fault's confirmation instead of resetting it. No limit changes.
+   */
+  formNeedsSight?: boolean;
   /** Start-only foot room (framing.ts START_FOOT_ROOM): first placement needs the counting ankles at or above this image y. */
   startFootRoom?: number;
   /**
@@ -613,6 +621,8 @@ class SideMachine {
   faultMs = new Map<string, number>();
   /** FA1: active time per fault rule with its landmarks seen / not seen, this rep. */
   checkSeenMs = new Map<string, [number, number]>();
+  /** formNeedsSight: per check, the current unbroken seen stretch this rep, and whether one was long enough. */
+  checkRun = new Map<string, { since: number | null; frames: number; enough: boolean }>();
   peakFaults = new Set<string>();
   secondary = new Map<string, SecondaryAcc>();
   value: number | null = null;
@@ -708,6 +718,7 @@ class SideMachine {
     this.faultsInRep.clear();
     this.faultMs.clear();
     this.checkSeenMs.clear();
+    this.checkRun.clear();
     this.peakFaults.clear();
     this.secondary.clear();
     this.troughP = Infinity;
@@ -1382,6 +1393,12 @@ export class ExerciseTracker {
         if (consecutive) c[seen ? 0 : 1] += dt;
         else c[1] += Math.max(0, elapsed);
         m.checkSeenMs.set(rule.id, c);
+        const run = m.checkRun.get(rule.id) ?? { since: null, frames: 0, enough: false };
+        if (!seen) { run.since = null; run.frames = 0; }
+        else if (!consecutive || run.since === null) { run.since = f.t; run.frames = 1; }
+        else run.frames++;
+        if (run.since !== null && f.t - run.since >= FAULT_DEBOUNCE_MS && run.frames >= FAULT_MIN_FRAMES) run.enough = true;
+        m.checkRun.set(rule.id, run);
       }
       if (hit) {
         if (st.since === null) st.since = f.t;
@@ -1405,6 +1422,8 @@ export class ExerciseTracker {
             events.push({ type: "fault", side: this.def.laterality === "bilateral" ? null : m.side, fault: rule });
           }
         }
+      } else if (this.opts.formNeedsSight && !seen && consecutive) {
+        // formNeedsSight attempt 2: a frame the check cannot judge pauses the confirmation instead of resetting it.
       } else {
         this.closeEpisode(st);
         st.since = null;
@@ -1851,7 +1870,8 @@ export class ExerciseTracker {
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
       const side = this.attributed ? votedSide(m.sideVotes, m.peakP) : this.def.laterality === "bilateral" ? null : m.side;
-      const unassessed = [...m.checkSeenMs].filter(([, [seen, unseen]]) => unseen > seen).map(([id]) => id);
+      const unassessed = [...m.checkSeenMs].filter(([id, [seen, unseen]]) => unseen > seen ||
+        (this.opts.formNeedsSight && !m.faultsInRep.has(id) && !m.checkRun.get(id)?.enough)).map(([id]) => id);
       const rep: RepRecord = {
         index: this.reps.length + 1,
         side,
