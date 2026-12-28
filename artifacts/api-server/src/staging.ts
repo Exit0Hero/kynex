@@ -46,7 +46,9 @@ export function applyStaging(app: Express, env: NodeJS.ProcessEnv = process.env)
     if (m) {
       const decoded = Buffer.from(m[1]!, "base64").toString("utf8");
       const i = decoded.indexOf(":");
-      if (i > 0 && same(decoded.slice(0, i), gate.user) && same(decoded.slice(i + 1), gate.password)) return next();
+      // Phones capitalise the first letter of the name box and may add a space: the name ignores both; the password
+      // ignores only spaces at either end (28 Dec 2026, owner could not get past the box on a phone).
+      if (i > 0 && same(decoded.slice(0, i).trim().toLowerCase(), gate.user.toLowerCase()) && same(decoded.slice(i + 1).trim(), gate.password)) return next();
     }
     res.setHeader("WWW-Authenticate", 'Basic realm="Kynex staging", charset="UTF-8"');
     res.setHeader("Cache-Control", "no-store");

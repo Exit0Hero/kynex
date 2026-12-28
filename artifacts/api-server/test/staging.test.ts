@@ -31,6 +31,8 @@ test("staging gate asks for the name and password, except /healthz", async () =>
   assert.equal(open.headers.get("x-kynex-commit"), "abc1234def");
   assert.equal((await fetch(`${s.base}/page`, { headers: { authorization: basic("kynex:wrong-password-1") } })).status, 401);
   assert.equal((await fetch(`${s.base}/page`, { headers: { authorization: basic("other:correct-horse-9") } })).status, 401);
+  assert.equal((await fetch(`${s.base}/page`, { headers: { authorization: basic("Kynex :correct-horse-9 ") } })).status, 200);
+  assert.equal((await fetch(`${s.base}/page`, { headers: { authorization: basic("kynex:Correct-horse-9") } })).status, 401);
   const ok = await fetch(`${s.base}/page`, { headers: { authorization: basic("kynex:correct-horse-9") } });
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get("x-robots-tag"), "noindex, nofollow");
