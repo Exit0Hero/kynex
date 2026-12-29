@@ -1,0 +1,15 @@
+# Post-sync regression, main 471ffd50 vs da03898, 2026-12-29T21:23:07Z
+- 65 real clips (patient setting): identical (exact 28/36, total |count error| 24)
+- 65 real clips (whole-rep check on): identical to da03898
+- form sweep (ROM/form): identical
+- tracking-gap sweep: identical
+- tracking-gap sweep with whole-rep check: identical
+- occlusion sweep: identical
+- 120-condition matrix: identical
+- 120-condition matrix, whole-rep on: identical
+- 2,160 synthetic (patient): identical
+- 2,160 synthetic (whole-rep on): identical
+- composites: {"today":{"wrongM":196,"wrongRepsAll":1,"wrongRepsSwap":1,"wrongFaults":0,"reps":40,"disc":0,"discWrong":0},"WR":{"wrongM":196,"wrongRepsAll":0,"wrongRepsSwap":0,"wrongFaults":0,"reps":39,"disc":0,"discWrong":0}}
+- composites: lost (alone/background/reflection): none
+- original engine on 65 clips: identical to da03898's original
+done
