@@ -90,9 +90,7 @@ export const RANGE_AGAIN = t("Let's try that once more. Go only as far as feels 
  * its clip is on main: the web test lib/cue-voice.test.ts fails while the list and the recorded clips disagree, in
  * either direction.
  */
-export const AWAITING_CLIPS: ReadonlySet<string> = new Set([
-  "You're a little far from the phone. Could you come a little closer?",
-]);
+export const AWAITING_CLIPS: ReadonlySet<string> = new Set<string>([]);
 const recorded = (line: LocalisedText): boolean => !AWAITING_CLIPS.has(line.en);
 
 export class VoiceCoach {
