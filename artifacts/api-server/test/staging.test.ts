@@ -87,3 +87,10 @@ test("deployed commit comes from KYNEX_COMMIT or the host's variable", () => {
   assert.equal(stagingCommit({ RENDER_GIT_COMMIT: "0123456789abcdef" }), "0123456789abcdef");
   assert.equal(stagingCommit({ KYNEX_COMMIT: "aaa", RENDER_GIT_COMMIT: "bbb" }), "aaa");
 });
+
+test("on Render the server will not start without the gate: staging is never left open", () => {
+  assert.throws(() => applyStaging(express(), { RENDER: "true" }), /STAGING_BASIC_AUTH is not set/);
+  assert.throws(() => applyStaging(express(), { RENDER: "true", RENDER_GIT_COMMIT: "abc" }), /STAGING_BASIC_AUTH is not set/);
+  assert.doesNotThrow(() => applyStaging(express(), { RENDER: "true", STAGING_BASIC_AUTH: "kynex:a-long-password" }));
+  assert.doesNotThrow(() => applyStaging(express(), {}), "elsewhere (Replit, laptop) nothing changes");
+});

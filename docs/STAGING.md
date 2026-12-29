@@ -55,6 +55,9 @@ Replit from the original repository's `main`, and nothing here changes it.
 4. When asked, type the four secrets. Keep them in a password manager, never in chat or git.
    - `DATABASE_URL`: the Neon connection link from step 1.
    - `STAGING_BASIC_AUTH`: `name:password`, password 12+ characters.
+     On Render the server will not start without it (30 Dec 2026), so staging can never be left open by mistake.
+     All four secrets need a value: a key with an empty value counts as missing (the first deploys failed with
+     "DATABASE_URL is not set" for that reason).
    - `DEMO_PASSWORD`: 10+ characters.
    - `TEST_SIGN_IN_CODE`: the test sign-in code.
 5. Check that Render shows the **Free** plan and US$0 before confirming.

@@ -12,6 +12,9 @@ import type { Express, Request } from "express";
  *   files (/favicon.ico, /manifest.webmanifest), which hold nothing private.
  * - The deployed commit (KYNEX_COMMIT, or the host's own variable) is sent on every response as X-Kynex-Commit.
  * A staging site also asks search engines not to index it.
+ * Fail closed on Render (30 Dec 2026): Render sets RENDER=true, and the only Render service is the private staging
+ * blueprint (render.yaml). There the server refuses to start without STAGING_BASIC_AUTH, so a missing secret can never
+ * leave staging open to anyone with the link. Replit production and local development are unchanged.
  */
 export function stagingCommit(env: NodeJS.ProcessEnv = process.env): string | null {
   const sha = env.KYNEX_COMMIT ?? env.RENDER_GIT_COMMIT ?? env.RAILWAY_GIT_COMMIT_SHA ?? env.SOURCE_COMMIT ?? env.GITHUB_SHA;
@@ -53,6 +56,9 @@ function isPageLoad(req: Request): boolean {
 export function applyStaging(app: Express, env: NodeJS.ProcessEnv = process.env) {
   const commit = stagingCommit(env);
   const gate = parseBasicAuth(env.STAGING_BASIC_AUTH);
+  if (!gate && env.RENDER) {
+    throw new Error("STAGING_BASIC_AUTH is not set. On Render this staging site must have its gate: add STAGING_BASIC_AUTH (name:password, password 12+ characters) under Environment, then redeploy. See docs/STAGING.md.");
+  }
   app.get("/healthz", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.type("text/plain").send("ok");
