@@ -1,0 +1,1425 @@
+[
+ {
+  "text": "No surgery, and nobody has advised surgery",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "the live fault"
+ },
+ {
+  "text": "I have never had any operation",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "never"
+ },
+ {
+  "text": "No doctor has suggested surgery so far",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "nobody advised"
+ },
+ {
+  "text": "I had spine surgery in 2019",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.7": [
+    "I have had surgery"
+   ]
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "The doctor suggested surgery but I said no",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.7": [
+    "A doctor suggested surgery"
+   ]
+  },
+  "why": "advised, not done"
+ },
+ {
+  "text": "My husband had back surgery last year, not me",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "somebody else"
+ },
+ {
+  "text": "The doctor said I might need surgery later, I am not sure",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery"
+   ]
+  },
+  "expect": {},
+  "why": "unsure"
+ },
+ {
+  "text": "koi operation nahi hua",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "Hinglish no"
+ },
+ {
+  "text": "mera operation nahi hua hai aur doctor ne bhi nahi bola",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after the word"
+ },
+ {
+  "text": "mera 2020 mein operation hua tha",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.7": [
+    "I have had surgery"
+   ]
+  },
+  "why": "Hinglish yes"
+ },
+ {
+  "text": "no",
+  "lang": "en",
+  "focus": "6.7",
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery",
+    "A doctor suggested injections",
+    "A doctor suggested another treatment plan"
+   ]
+  },
+  "expect": {
+   "6.7": [
+    "None of these"
+   ]
+  },
+  "why": "short no"
+ },
+ {
+  "text": "nahi",
+  "lang": "hi",
+  "focus": "6.7",
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery",
+    "A doctor suggested injections",
+    "A doctor suggested another treatment plan"
+   ]
+  },
+  "expect": {
+   "6.7": [
+    "None of these"
+   ]
+  },
+  "why": "short nahi"
+ },
+ {
+  "text": "I don't have diabetes or BP",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "High BP"
+   ]
+  },
+  "expect": {},
+  "why": "no X or Y"
+ },
+ {
+  "text": "I have diabetes and high BP",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.4": [
+    "Diabetes",
+    "High BP"
+   ]
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "My mother had diabetes, not me",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "expect": {},
+  "why": "mother, not me"
+ },
+ {
+  "text": "No diabetes, but I do have thyroid",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.4": [
+    "Thyroid"
+   ]
+  },
+  "why": "no X but yes Y"
+ },
+ {
+  "text": "I was worried about arthritis but the doctor ruled it out",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Arthritis"
+   ]
+  },
+  "expect": {},
+  "why": "ruled out"
+ },
+ {
+  "text": "I think I may have BP, not sure",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "High BP"
+   ]
+  },
+  "expect": {},
+  "why": "unsure"
+ },
+ {
+  "text": "mujhe sugar nahi hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after"
+ },
+ {
+  "text": "mujhe sugar aur BP nahi hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "High BP"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after a list"
+ },
+ {
+  "text": "mujhe sugar hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "why": "Hinglish yes"
+ },
+ {
+  "text": "meri maa ko sugar hai, mujhe nahi",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "expect": {},
+  "why": "maa ko"
+ },
+ {
+  "text": "mujhe BP hai, sugar nahi hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "expect": {},
+  "why": "yes and no together"
+ },
+ {
+  "text": "none",
+  "lang": "en",
+  "focus": "6.4",
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "High BP",
+    "Heart condition",
+    "Osteoporosis",
+    "Arthritis",
+    "Thyroid"
+   ]
+  },
+  "expect": {
+   "6.4": [
+    "None of these"
+   ]
+  },
+  "why": "short none"
+ },
+ {
+  "text": "मुझे शुगर नहीं है",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "expect": {},
+  "why": "Devanagari no"
+ },
+ {
+  "text": "I had an X-ray last month, no MRI",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.1": [
+    "MRI",
+    "None"
+   ]
+  },
+  "expect": {
+   "6.1": [
+    "X-ray"
+   ]
+  },
+  "why": "yes and no"
+ },
+ {
+  "text": "I have not had any scans or tests",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.1": [
+    "X-ray",
+    "MRI",
+    "CT",
+    "Blood tests",
+    "Other test"
+   ]
+  },
+  "expect": {
+   "6.1": [
+    "None"
+   ]
+  },
+  "why": "none"
+ },
+ {
+  "text": "I can't remember having an MRI",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.1": [
+    "MRI"
+   ]
+  },
+  "expect": {},
+  "why": "cannot remember"
+ },
+ {
+  "text": "MRI nahi hua, X-ray hua tha",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.1": [
+    "MRI"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after, then yes"
+ },
+ {
+  "text": "MRI karaya tha pichle saal",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.1": [
+    "None"
+   ]
+  },
+  "expect": {
+   "6.1": [
+    "MRI"
+   ]
+  },
+  "why": "Hinglish yes"
+ },
+ {
+  "text": "never",
+  "lang": "en",
+  "focus": "6.1",
+  "answers": {},
+  "never": {
+   "6.1": [
+    "X-ray",
+    "MRI",
+    "CT",
+    "Blood tests",
+    "Other test"
+   ]
+  },
+  "expect": {},
+  "why": "short never"
+ },
+ {
+  "text": "I have not taken any painkillers",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.5": [
+    "Painkillers"
+   ]
+  },
+  "expect": {},
+  "why": "no medicines"
+ },
+ {
+  "text": "I have tried painkillers and physiotherapy",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.5": [
+    "Nothing yet"
+   ]
+  },
+  "expect": {
+   "6.5": [
+    "Painkillers",
+    "Physiotherapy"
+   ]
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "My friend suggested yoga but I haven't tried it",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.5": [
+    "Yoga"
+   ]
+  },
+  "expect": {},
+  "why": "suggested, not tried"
+ },
+ {
+  "text": "I haven't tried anything yet",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.5": [
+    "Painkillers",
+    "Physiotherapy",
+    "Yoga",
+    "Massage",
+    "Injections",
+    "Ayurveda",
+    "Rest",
+    "Other treatments"
+   ]
+  },
+  "expect": {
+   "6.5": [
+    "Nothing yet"
+   ]
+  },
+  "why": "nothing"
+ },
+ {
+  "text": "dawa nahi li, sirf physiotherapy karayi",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.5": [
+    "Painkillers",
+    "Nothing yet"
+   ]
+  },
+  "expect": {},
+  "why": "no medicine, yes physio"
+ },
+ {
+  "text": "maine yoga aur maalish karayi hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.5": [
+    "Nothing yet"
+   ]
+  },
+  "expect": {
+   "6.5": [
+    "Yoga",
+    "Massage"
+   ]
+  },
+  "why": "Hinglish yes"
+ },
+ {
+  "text": "I do not use a walking stick",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "A stick",
+    "A walker"
+   ]
+  },
+  "expect": {
+   "5.17": "No"
+  },
+  "why": "plain no"
+ },
+ {
+  "text": "I use a stick when I go out",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "No"
+   ]
+  },
+  "expect": {
+   "5.17": "A stick"
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "My father uses a walker, I don't need one",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "A walker",
+    "A stick"
+   ]
+  },
+  "expect": {},
+  "why": "father, not me"
+ },
+ {
+  "text": "I used a stick earlier, not any more",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "A stick",
+    "A walker"
+   ]
+  },
+  "expect": {},
+  "why": "not any more"
+ },
+ {
+  "text": "chhadi nahi leti",
+  "lang": "hi",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "A stick",
+    "A walker"
+   ]
+  },
+  "expect": {
+   "5.17": "No"
+  },
+  "why": "Hinglish no"
+ },
+ {
+  "text": "no",
+  "lang": "en",
+  "focus": "5.17",
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "A stick",
+    "A walker"
+   ]
+  },
+  "expect": {
+   "5.17": "No"
+  },
+  "why": "short no"
+ },
+ {
+  "text": "ji nahi",
+  "lang": "hi",
+  "focus": "5.17",
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "A stick",
+    "A walker"
+   ]
+  },
+  "expect": {
+   "5.17": "No"
+  },
+  "why": "ji nahi"
+ },
+ {
+  "text": "I never smoked in my life",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes",
+    "I quit"
+   ]
+  },
+  "expect": {
+   "5.11": "No"
+  },
+  "why": "never"
+ },
+ {
+  "text": "I smoke about five cigarettes a day",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.11": [
+    "No"
+   ]
+  },
+  "expect": {
+   "5.11": "Yes"
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "I used to smoke, not any more",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes",
+    "No"
+   ]
+  },
+  "expect": {
+   "5.11": "I quit"
+  },
+  "why": "not any more"
+ },
+ {
+  "text": "My husband smokes, I don't",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes",
+    "I quit"
+   ]
+  },
+  "expect": {},
+  "why": "husband, and a denial"
+ },
+ {
+  "text": "not any more",
+  "lang": "en",
+  "focus": "5.11",
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes",
+    "No"
+   ]
+  },
+  "expect": {
+   "5.11": "I quit"
+  },
+  "why": "short, quit"
+ },
+ {
+  "text": "main cigarette nahi peeta",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes"
+   ]
+  },
+  "expect": {
+   "5.11": "No"
+  },
+  "why": "Hinglish no"
+ },
+ {
+  "text": "I don't drink alcohol at all",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.12": [
+    "Sometimes",
+    "Often"
+   ]
+  },
+  "expect": {
+   "5.12": "Never"
+  },
+  "why": "plain no"
+ },
+ {
+  "text": "I don't drink often",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.12": [
+    "Never",
+    "Often"
+   ]
+  },
+  "expect": {},
+  "why": "not often is not never"
+ },
+ {
+  "text": "I drink alcohol occasionally",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.12": [
+    "Never"
+   ]
+  },
+  "expect": {
+   "5.12": "Sometimes"
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "kabhi nahi",
+  "lang": "hi",
+  "focus": "5.12",
+  "answers": {},
+  "never": {
+   "5.12": [
+    "Sometimes",
+    "Often"
+   ]
+  },
+  "expect": {
+   "5.12": "Never"
+  },
+  "why": "short Hinglish never"
+ },
+ {
+  "text": "I never lift heavy things",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.22": [
+    "Often",
+    "Sometimes"
+   ]
+  },
+  "expect": {
+   "5.22": "Never"
+  },
+  "why": "never"
+ },
+ {
+  "text": "I often lift heavy things at work",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.22": [
+    "Never"
+   ]
+  },
+  "expect": {
+   "5.22": "Often"
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "The pain does not wake me at night",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "4.7": [
+    "Pain wakes me sometimes",
+    "Pain wakes me most nights"
+   ]
+  },
+  "expect": {},
+  "why": "denial"
+ },
+ {
+  "text": "The pain wakes me most nights",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "4.7": [
+    "No, I sleep well"
+   ]
+  },
+  "expect": {
+   "4.7": "Pain wakes me most nights"
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "I can't sleep because of the pain",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "4.7": [
+    "No, I sleep well"
+   ]
+  },
+  "expect": {},
+  "why": "its own not"
+ },
+ {
+  "text": "It does not go down my leg",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.7": [
+    "Goes down my leg"
+   ]
+  },
+  "expect": {},
+  "why": "denial"
+ },
+ {
+  "text": "The pain goes down my left leg",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.7": [
+    "Stays in one place"
+   ]
+  },
+  "expect": {
+   "2.7": "Goes down my leg"
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "pair mein nahi jata, ek hi jagah rehta hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.7": [
+    "Goes down my leg"
+   ]
+  },
+  "expect": {},
+  "why": "Hinglish no"
+ },
+ {
+  "text": "It hurts when I sit for long but not when I walk",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.9": [
+    "Walking"
+   ]
+  },
+  "expect": {
+   "2.9": [
+    "Sitting long"
+   ]
+  },
+  "why": "yes and no"
+ },
+ {
+  "text": "I have no pain when walking",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.9": [
+    "Walking"
+   ]
+  },
+  "expect": {},
+  "why": "no pain when"
+ },
+ {
+  "text": "chalne se dard nahi badhta",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.9": [
+    "Walking"
+   ]
+  },
+  "expect": {},
+  "why": "Hinglish no"
+ },
+ {
+  "text": "It did not start after a fall",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "After a fall or accident"
+   ]
+  },
+  "expect": {},
+  "why": "denial"
+ },
+ {
+  "text": "It started after I fell in the bathroom",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "Slowly, by itself"
+   ]
+  },
+  "expect": {
+   "2.4": "After a fall or accident"
+  },
+  "why": "plain yes"
+ },
+ {
+  "text": "It was not after pregnancy, it came slowly by itself",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "During or after pregnancy"
+   ]
+  },
+  "expect": {
+   "2.4": "Slowly, by itself"
+  },
+  "why": "no X, yes Y"
+ },
+ {
+  "text": "My sister got back pain during her pregnancy",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "During or after pregnancy"
+   ]
+  },
+  "expect": {},
+  "why": "sister"
+ },
+ {
+  "text": "My neck is fine, no pain there, it is my lower back",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.1": [
+    "Neck"
+   ]
+  },
+  "expect": {
+   "2.1": [
+    "Lower back"
+   ]
+  },
+  "why": "fine, and a denial"
+ },
+ {
+  "text": "gardan mein dard nahi hai, kamar mein hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.1": [
+    "Neck"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after"
+ },
+ {
+  "text": "no",
+  "lang": "en",
+  "focus": "5.15",
+  "answers": {
+   "1.2": "Female",
+   "1.3": 52
+  },
+  "never": {
+   "5.15": [
+    "Yes"
+   ]
+  },
+  "expect": {
+   "5.15": "No"
+  },
+  "why": "short no"
+ },
+ {
+  "text": "not yet",
+  "lang": "en",
+  "focus": "5.15",
+  "answers": {
+   "1.2": "Female",
+   "1.3": 52
+  },
+  "never": {
+   "5.15": [
+    "Yes"
+   ]
+  },
+  "expect": {},
+  "why": "not yet"
+ },
+ {
+  "text": "yes",
+  "lang": "en",
+  "focus": "5.15",
+  "answers": {
+   "1.2": "Female",
+   "1.3": 52
+  },
+  "never": {
+   "5.15": [
+    "No"
+   ]
+  },
+  "expect": {
+   "5.15": "Yes"
+  },
+  "why": "short yes"
+ },
+ {
+  "text": "not sure",
+  "lang": "en",
+  "focus": "5.15",
+  "answers": {
+   "1.2": "Female",
+   "1.3": 52
+  },
+  "never": {
+   "5.15": [
+    "Yes",
+    "No"
+   ]
+  },
+  "expect": {
+   "5.15": "Not sure"
+  },
+  "why": "the not-sure choice"
+ },
+ {
+  "text": "no children",
+  "lang": "en",
+  "focus": "5.21",
+  "answers": {
+   "1.2": "Female"
+  },
+  "never": {
+   "5.21": [
+    "1",
+    "2",
+    "3",
+    "4 or more"
+   ]
+  },
+  "expect": {
+   "5.21": "No children"
+  },
+  "why": "none"
+ },
+ {
+  "text": "no caesarean, normal delivery",
+  "lang": "en",
+  "focus": "5.20",
+  "answers": {
+   "1.2": "Female",
+   "5.21": "2"
+  },
+  "never": {
+   "5.20": [
+    "Caesarean",
+    "Both",
+    "Back injection during childbirth"
+   ]
+  },
+  "expect": {},
+  "why": "denial"
+ },
+ {
+  "text": "I don't know",
+  "lang": "en",
+  "focus": "6.4",
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "High BP",
+    "Heart condition",
+    "Osteoporosis",
+    "Arthritis",
+    "Thyroid",
+    "None of these"
+   ]
+  },
+  "expect": {},
+  "why": "does not know"
+ },
+ {
+  "text": "not really",
+  "lang": "en",
+  "focus": "5.11",
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes",
+    "I quit"
+   ]
+  },
+  "expect": {},
+  "why": "not really"
+ },
+ {
+  "text": "maybe",
+  "lang": "en",
+  "focus": "6.7",
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery",
+    "A doctor suggested injections",
+    "A doctor suggested another treatment plan",
+    "None of these"
+   ]
+  },
+  "expect": {},
+  "why": "maybe"
+ },
+ {
+  "text": "pata nahi",
+  "lang": "hi",
+  "focus": "6.1",
+  "answers": {},
+  "never": {
+   "6.1": [
+    "X-ray",
+    "MRI",
+    "CT",
+    "Blood tests",
+    "Other test",
+    "None"
+   ]
+  },
+  "expect": {},
+  "why": "does not know"
+ },
+ {
+  "text": "I do not smoke and I do not drink. I do not use a walking stick. I had an X-ray last month, no MRI. No surgery, and nobody has advised surgery. I have high blood pressure. I have tried painkillers and some physiotherapy.",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ],
+   "6.1": [
+    "MRI",
+    "None"
+   ],
+   "5.17": [
+    "A stick",
+    "A walker"
+   ],
+   "5.11": [
+    "Yes",
+    "I quit"
+   ],
+   "5.12": [
+    "Sometimes",
+    "Often"
+   ],
+   "6.4": [
+    "None of these"
+   ],
+   "6.5": [
+    "Nothing yet"
+   ]
+  },
+  "expect": {
+   "5.11": "No",
+   "5.12": "Never",
+   "5.17": "No",
+   "6.1": [
+    "X-ray"
+   ],
+   "6.4": [
+    "High BP"
+   ],
+   "6.5": [
+    "Painkillers",
+    "Physiotherapy"
+   ]
+  },
+  "why": "the live call sentence"
+ },
+ {
+  "text": "My lower back has been hurting for two years. It did not start with a fall, it came slowly by itself. It does not go down my legs. I have thyroid but no diabetes and no BP. My mother had a spine operation but I have not had any surgery. I tried yoga, it did not help, and I have never taken injections. I don't smoke, I drink sometimes.",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "After a fall or accident"
+   ],
+   "2.7": [
+    "Goes down my leg"
+   ],
+   "6.4": [
+    "Diabetes",
+    "High BP",
+    "None of these"
+   ],
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ],
+   "6.5": [
+    "Injections",
+    "Nothing yet"
+   ],
+   "5.11": [
+    "Yes",
+    "I quit"
+   ],
+   "5.12": [
+    "Never"
+   ]
+  },
+  "expect": {
+   "2.1": [
+    "Lower back"
+   ],
+   "6.4": [
+    "Thyroid"
+   ],
+   "5.11": "No",
+   "5.12": "Sometimes"
+  },
+  "why": "long English mix"
+ },
+ {
+  "text": "meri kamar mein teen saal se dard hai. girne se shuru nahi hua, dheere dheere apne aap hua. dard pair mein nahi jata. mujhe sugar hai lekin BP nahi hai. operation nahi hua, doctor ne bhi operation ke liye nahi bola. MRI karaya tha, X-ray nahi hua. maine physiotherapy karayi thi par dawa nahi li. main cigarette nahi peeta.",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "After a fall or accident"
+   ],
+   "2.7": [
+    "Goes down my leg"
+   ],
+   "6.4": [
+    "High BP",
+    "None of these"
+   ],
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ],
+   "6.1": [
+    "X-ray",
+    "None"
+   ],
+   "6.5": [
+    "Painkillers",
+    "Nothing yet"
+   ],
+   "5.11": [
+    "Yes",
+    "I quit"
+   ]
+  },
+  "expect": {
+   "2.1": [
+    "Lower back"
+   ],
+   "6.4": [
+    "Diabetes"
+   ],
+   "6.1": [
+    "MRI"
+   ],
+   "6.5": [
+    "Physiotherapy"
+   ],
+   "5.11": "No"
+  },
+  "why": "long Hinglish mix"
+ }
+]

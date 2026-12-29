@@ -84,16 +84,16 @@ export function summaryLines(s: ExerciseSummary, kind: SummaryInput["kind"], lan
   const en = lang === "en";
   const out: string[] = [];
   if (kind === "reps") {
-    out.push(en ? `${s.completed} of ${s.target} reps completed` : `${s.target} में से ${s.completed} रेप पूरे`);
+    out.push(en ? `${s.completed} of ${s.target} reps completed` : `${s.target} में से ${s.completed} बार पूरे`);
     // Windows Chrome test (11 Dec 2026): "with good form" overstated what was measured. A rep without a fault may have had
     // checks the camera could not make (not assessable from this view), so the line says what was observed.
     if (s.completed) out.push(en ? `${s.acceptable} with no form problems seen` : `${s.acceptable} में फ़ॉर्म की कोई समस्या नहीं दिखी`);
-    for (const d of s.deviations.slice(0, 4)) out.push(en ? `Rep ${d.rep}: ${d.what.join(", ")}` : `रेप ${d.rep}: ${d.what.join(", ")}`);
-    if (s.deviations.length > 4) out.push(en ? `…and ${s.deviations.length - 4} more reps with a form note` : `…और ${s.deviations.length - 4} रेप पर फ़ॉर्म नोट`);
+    for (const d of s.deviations.slice(0, 4)) out.push(en ? `Rep ${d.rep}: ${d.what.join(", ")}` : `बार ${d.rep}: ${d.what.join(", ")}`);
+    if (s.deviations.length > 4) out.push(en ? `…and ${s.deviations.length - 4} more reps with a form note` : `…और ${s.deviations.length - 4} बार फ़ॉर्म नोट`);
     if (s.partial) out.push(en ? `${s.partial} partial (not the full range)` : `${s.partial} अधूरे (पूरी सीमा नहीं)`);
     if (s.uncertain) out.push(en ? `${s.uncertain} movement${s.uncertain > 1 ? "s" : ""} the camera could not confirm (not counted, not your fault)` : `${s.uncertain} हरकत कैमरा पक्का नहीं कर सका (गिनी नहीं गई, आपकी गलती नहीं)`);
-    if (s.supportPossible.length) out.push(en ? `Possible support use (wall, door or chair) in rep ${s.supportPossible.join(", ")}` : `रेप ${s.supportPossible.join(", ")} में शायद सहारा लिया`);
-    if (s.measuredBy.proxy) out.push(en ? `${s.measuredBy.proxy} rep${s.measuredBy.proxy > 1 ? "s" : ""} measured from the ankle (feet not clearly seen)` : `${s.measuredBy.proxy} रेप टखने से नापे गए (पैर साफ़ नहीं दिखे)`);
+    if (s.supportPossible.length) out.push(en ? `Possible support use (wall, door or chair) in rep ${s.supportPossible.join(", ")}` : `बार ${s.supportPossible.join(", ")} में शायद सहारा लिया`);
+    if (s.measuredBy.proxy) out.push(en ? `${s.measuredBy.proxy} rep${s.measuredBy.proxy > 1 ? "s" : ""} measured from the ankle (feet not clearly seen)` : `${s.measuredBy.proxy} बार टखने से नापा गया (पैर साफ़ नहीं दिखे)`);
   } else {
     out.push(en ? `${s.holdsCompleted} hold${s.holdsCompleted === 1 ? "" : "s"} completed` : `${s.holdsCompleted} होल्ड पूरे`);
     if (s.bestHoldSeconds !== null) out.push(en ? `Longest: ${Math.round(s.bestHoldSeconds)} s` : `सबसे लंबा: ${Math.round(s.bestHoldSeconds)} सेकंड`);

@@ -431,7 +431,7 @@ paths:
   /me/profile:
     put:
       operationId: saveProfile
-      summary: Save the signup profile (name, date of birth, gender, city, language). Patients only.
+      summary: "Save the signup profile (name, date of birth, gender, city, language). Patients only. Date of birth, gender and city are required by the server unless the 12-question sign-up is switched on (KYNEX_NEW_SIGNUP=twelve)."
       tags: [me]
       requestBody:
         required: true
@@ -1166,6 +1166,17 @@ paths:
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/Conflict"}
+  /me/family/{memberId}/view:
+    get:
+      operationId: viewAsFamilyMember
+      summary: The patient sees exactly what this family member sees - their own recovery, cut down to what they allow (patient only, own Kin only).
+      tags: [family]
+      parameters: [{$ref: "#/components/parameters/FamilyMemberId"}]
+      responses:
+        "200": {description: What the family member sees, content: {application/json: {schema: {$ref: "#/components/schemas/FollowingMember"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /me/family/cheers/{cheerId}/thank:
     post:
       operationId: thankFamilyCheer
@@ -1209,6 +1220,102 @@ paths:
         "400": {$ref: "#/components/responses/Invalid"}
         "401": {$ref: "#/components/responses/SignedOut"}
         "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /me/notifications:
+    get:
+      operationId: listNotifications
+      summary: The patient's notifications, newest first, with how many are unread.
+      tags: [notifications]
+      responses:
+        "200": {description: Notifications, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationList"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/notifications/read:
+    post:
+      operationId: readNotifications
+      summary: Mark some notifications as read, or all of them when no ids are given.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ReadNotificationsRequest"}}}}
+      responses:
+        "200": {description: Notifications after the change, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationList"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/notifications/test:
+    post:
+      operationId: sendTestNotification
+      summary: Send a test notification to the signed-in patient's own phones. In production, test accounts only.
+      tags: [notifications]
+      responses:
+        "200": {description: What happened, content: {application/json: {schema: {$ref: "#/components/schemas/TestNotificationResult"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /me/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      summary: The patient's choices (care reminders, offers, reminder time, quiet hours) and whether this server can reach phones.
+      tags: [notifications]
+      responses:
+        "200": {description: Choices, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationSettings"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+    put:
+      operationId: updateNotificationSettings
+      summary: Change some of the choices. Turning care or offers on or off is also kept as a dated record.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/UpdateNotificationSettingsRequest"}}}}
+      responses:
+        "200": {description: Choices after the change, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationSettings"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/notification-devices:
+    post:
+      operationId: saveNotificationDevice
+      summary: Remember this browser so notifications can reach it. Signing out forgets it.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/SaveNotificationDeviceRequest"}}}}
+      responses:
+        "204": {description: Saved}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+    delete:
+      operationId: removeNotificationDevice
+      summary: Forget this device (the one this sign-in saved).
+      tags: [notifications]
+      responses:
+        "204": {description: Forgotten}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/updates:
+    get:
+      operationId: getWhatsNew
+      summary: What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up.
+      tags: [notifications]
+      responses:
+        "200": {description: The points, content: {application/json: {schema: {$ref: "#/components/schemas/WhatsNew"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /me/updates/seen:
+    post:
+      operationId: saveUpdateSeen
+      summary: The patient pressed OK on the pop-up. It then stays away on all their devices.
+      tags: [notifications]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/UpdateSeenRequest"}}}}
+      responses:
+        "204": {description: Saved}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /notifications/run:
+    post:
+      operationId: runNotifications
+      summary: For the scheduled job only (header x-kynex-run-key) - find what is due and send it.
+      tags: [notifications]
+      responses:
+        "200": {description: How many were handled, content: {application/json: {schema: {$ref: "#/components/schemas/NotificationRun"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
 components:
   parameters:
@@ -1410,7 +1517,7 @@ components:
     ClinicPatient:
       type: object
       additionalProperties: false
-      required: [id, displayName, mobile, email, origin, stage, openFlags]
+      required: [id, displayName, mobile, email, origin, stage, safetyNotAsked, signsMentioned, openFlags]
       properties:
         id:
           type: string
@@ -1429,6 +1536,12 @@ components:
           type: string
           enum: [profile, questionnaire, ready]
           description: "profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio."
+        safetyNotAsked:
+          type: boolean
+          description: "The sign-up was finished without the safety check, so no open flag does not mean no danger signs."
+        signsMentioned:
+          type: [string, "null"]
+          description: "What the patient said, in their own words, when they named a danger sign while talking and the safety check did not ask. Null when nothing was named."
         openFlags:
           type: array
           items:
@@ -1638,7 +1751,7 @@ components:
     ProfileRequest:
       type: object
       additionalProperties: false
-      required: [displayName, dateOfBirth, gender, city, language]
+      required: [displayName, language]
       properties:
         displayName:
           type: string
@@ -1705,7 +1818,7 @@ components:
           type: string
     FamilyRelation:
       type: string
-      enum: [spouse, son, daughter, friend, other]
+      enum: [spouse, son, daughter, mother, father, friend, other]
     FamilyPermissions:
       type: object
       additionalProperties: false
@@ -1841,11 +1954,15 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, origin, physioName, onboarding, testAccount]
+      required: [id, email, mobile, displayName, role, clinic, freshSince, language, dateOfBirth, gender, city, origin, physioName, onboarding, testAccount, assessmentDoneAt]
       properties:
         testAccount:
           type: boolean
-          description: "A ready-made test account (phase 1). Test accounts can start the journey again from the app."
+          description: "A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app."
+        assessmentDoneAt:
+          type: [string, "null"]
+          format: date-time
+          description: "Patients: when the assessment questions were finished, or null."
         origin:
           type: [string, "null"]
           enum: [direct, centre, null]
@@ -3144,3 +3261,122 @@ components:
               status: {type: string}
               createdAt: {type: string, format: date-time}
         prose: {type: string, description: The briefing prose; empty when no model is configured (the facts above still stand alone).}
+    NotificationItem:
+      type: object
+      additionalProperties: false
+      required: [id, kind, group, title, body, link, at, unread]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string}
+        group: {type: string, enum: [care, offers]}
+        title: {type: string}
+        body: {type: string}
+        link: {type: string}
+        at: {type: string, format: date-time}
+        unread: {type: boolean}
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [unread, items]
+      properties:
+        unread: {type: integer}
+        items: {type: array, items: {$ref: "#/components/schemas/NotificationItem"}}
+    ReadNotificationsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        ids: {type: array, maxItems: 100, items: {type: string, format: uuid}, description: Leave out for all.}
+    TestNotificationResult:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome: {type: string, enum: [sent, no_device, push_not_set_up, failed]}
+    NotificationSettings:
+      type: object
+      additionalProperties: false
+      required: [on, publicKey, care, updates, offers, offersAllowed, reminderMinute, quietStart, quietEnd, deviceSaved, saidYes, ask, inviteOffers, offer]
+      properties:
+        on: {type: boolean, description: "The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page."}
+        publicKey: {type: [string, "null"], description: "Null while this server cannot reach phones; then do not ask the patient to allow notifications."}
+        care: {type: boolean}
+        updates: {type: boolean, description: "\"The app has been updated\". On until the patient turns it off; care off does not turn it off."}
+        offers: {type: boolean}
+        offersAllowed: {type: boolean, description: "False for anyone under 18 or whose age is not known: do not show the Offers switch."}
+        reminderMinute: {type: [integer, "null"], description: "Minutes after midnight, India time. Null: no daily reminder."}
+        quietStart: {type: integer}
+        quietEnd: {type: integer}
+        deviceSaved: {type: boolean, description: This sign-in has a saved device.}
+        saidYes: {type: boolean, description: The patient said yes to Kynex's own question.}
+        ask: {type: string, enum: [none, first, finish], description: "Whether Home may ask now. first - Kynex's own question. finish - they said yes, but this device cannot be reached yet."}
+        inviteOffers: {type: boolean, description: "Offers have never been answered: Care may show the invitation."}
+        offer: {anyOf: [{$ref: "#/components/schemas/OfferCard"}, {type: "null"}]}
+    OfferCard:
+      type: object
+      additionalProperties: false
+      required: [id, seller, title, titleHi, line, lineHi, more, moreHi, action, link]
+      properties:
+        id: {type: string}
+        seller: {type: string, enum: [centre, shop]}
+        title: {type: string}
+        titleHi: {type: string}
+        line: {type: string}
+        lineHi: {type: string}
+        more: {type: string}
+        moreHi: {type: string}
+        action: {type: string, enum: [choose_time, see_product]}
+        link: {type: string}
+    UpdateNotificationSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        care: {type: boolean}
+        updates: {type: boolean}
+        offers: {type: boolean}
+        reminderMinute: {type: [integer, "null"], minimum: 0, maximum: 1439}
+        quietStart: {type: integer, minimum: 0, maximum: 1439}
+        quietEnd: {type: integer, minimum: 0, maximum: 1439}
+        ask: {type: string, enum: ["yes", not_now], description: The answer to Kynex's own question.}
+        hideOffer: {type: string, maxLength: 60}
+        language: {type: string, enum: [en, hi], description: "The language the app is set to, so messages on the phone match it."}
+    SaveNotificationDeviceRequest:
+      type: object
+      additionalProperties: false
+      required: [endpoint, p256dh, auth]
+      properties:
+        endpoint: {type: string, maxLength: 1000}
+        p256dh: {type: string, maxLength: 200}
+        auth: {type: string, maxLength: 100}
+    WhatsNew:
+      type: object
+      additionalProperties: false
+      required: [version, points]
+      properties:
+        version: {type: [string, "null"], description: "The newest version in the list; send it back when they press OK. An id only, never shown."}
+        points: {type: array, maxItems: 5, items: {$ref: "#/components/schemas/UpdatePoint"}}
+    UpdatePoint:
+      type: object
+      additionalProperties: false
+      required: [icon, en, hi]
+      properties:
+        icon: {type: string, enum: [file, list, level, users, eye, pin, cal, bell, play, chat, heart, mic, target, chart]}
+        en: {type: string}
+        hi: {type: string}
+    UpdateSeenRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: string, pattern: '^\d{4}-\d{2}-\d{2}(-[2-9])?$'}
+    NotificationRun:
+      type: object
+      additionalProperties: false
+      required: [on, sent, skipped, waiting, failed, more, problems]
+      properties:
+        on: {type: boolean, description: "False while KYNEX_PUSH is not on: nothing is looked at or sent"}
+        sent: {type: integer}
+        skipped: {type: integer}
+        waiting: {type: integer}
+        failed: {type: integer}
+        more: {type: boolean, description: "The time was up before everything was handled: call again"}
+        problems: {type: integer, description: "Parts of Kynex that could not be read"}

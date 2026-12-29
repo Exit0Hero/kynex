@@ -17,7 +17,7 @@ export function CallSheet({ en, clinic, onClose, onMessage }: { en: boolean; cli
       <h3 className="mt-3">{en ? "Call your physio?" : "फ़िज़ियो को कॉल करें?"}</h3>
       {number ? (
         <>
-          <p className="nx-sub mt-1.5">
+          <p className="nx-sub mt-2">
             {en ? `This rings the ${clinic} clinic on ` : `इससे ${clinic} क्लिनिक को कॉल जाएगा: `}
             <b>{clinicPhoneText()}</b>
             {en ? ". Your phone makes the call. Kynex does not listen to it or record it." : "। कॉल आपके फ़ोन से लगेगा। Kynex इसे न सुनता है, न रिकॉर्ड करता है।"}
@@ -34,7 +34,7 @@ export function CallSheet({ en, clinic, onClose, onMessage }: { en: boolean; cli
         </>
       ) : (
         <>
-          <p className="nx-sub mt-1.5">
+          <p className="nx-sub mt-2">
             {en ? "The clinic's number is coming soon. Until then, send your physio a message." : "क्लिनिक का नंबर जल्द आ रहा है। तब तक अपने फ़िज़ियो को संदेश भेजें।"}
           </p>
           <div className="nx-two">
@@ -48,7 +48,7 @@ export function CallSheet({ en, clinic, onClose, onMessage }: { en: boolean; cli
           </div>
         </>
       )}
-      <p className="nx-sub mt-3 !text-[13px]">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
+      <p className="nx-sub mt-3 !text-note">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
     </Sheet>
   );
 }

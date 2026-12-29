@@ -4,16 +4,26 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { OfferCard } from "../components/Booking.tsx";
 import { PlanSheet } from "../components/PlanSheet.tsx";
+import { KynexAsks } from "../components/Scans.tsx";
 import { QuickBook } from "../components/next/QuickBook.tsx";
 import type { KynexPrompt } from "../components/next/KynexAI.tsx";
 import { NIco } from "../components/next/NIco.tsx";
+import { askDue, AskReminders } from "../components/notify/AskReminders.tsx";
+import { WhatsNewPopUp } from "../components/notify/WhatsNewPopUp.tsx";
+import { useAssistant } from "../components/next/Assistant.tsx";
 import { Shell } from "../components/Shell.tsx";
 import { Badge, Loading } from "../components/ui.tsx";
 import { failed, must, ok } from "../lib/api.ts";
+import { CENTRE_VISIT, visitPath } from "../lib/centres/api.ts";
+import { useJourney } from "../lib/centres/use-journey.ts";
+import { useDetailed } from "../lib/detailed/api.ts";
 import { useLang } from "../lib/lang.ts";
 import { HOME_PICTURE } from "../lib/pictures.ts";
 import { greetOn } from "../lib/prefs.ts";
+import { useNotifySettings } from "../lib/notify.ts";
 import { doneSessions, painSeries } from "../lib/progress.ts";
+import { useWide } from "../lib/use-wide.ts";
+import { useWhatsNewOnHome } from "../lib/whats-new.ts";
 
 /** Set when a session has just been finished, so Home's Kynex offers a booking once (see SessionPlayer). */
 export const JUST_FINISHED_KEY = "kynex-just-finished";
@@ -30,6 +40,7 @@ export function PatientHome({ me }: { me: Me }) {
   const sessionsQ = useListMySessions({ query: { queryKey: getListMySessionsQueryKey() } });
   const sessions = ok(sessionsQ)?.sessions;
   const [sheet, setSheet] = useState<null | "physio" | "sos">(null);
+  const journey = useJourney();
   const en = lang === "en";
 
   const hour = new Date().getHours();
@@ -60,7 +71,7 @@ export function PatientHome({ me }: { me: Me }) {
     ? {
         key: offerKey,
         text: en ? `Well done today, ${firstName}. Would you like to book a session with your physio?` : `आज बहुत बढ़िया, ${firstName}। क्या आप अपने फ़िज़ियो के साथ सेशन बुक करना चाहेंगे?`,
-        choices: [{ label: en ? "Yes please" : "हाँ, ज़रूर", href: "/visits" }, { label: en ? "Not now" : "अभी नहीं" }],
+        choices: [{ label: en ? "Yes please" : "हाँ, ज़रूर", href: visitPath(journey) }, { label: en ? "Not now" : "अभी नहीं" }],
       }
     : {
         // The page already says "Good morning, Joel", so this is only asked aloud, never shown as a silent box.
@@ -76,10 +87,32 @@ export function PatientHome({ me }: { me: Me }) {
       };
 
   // One thing at a time: while the "build your plan" prompt is up, Kynex does not also speak.
+  // The detailed assessment, until it is done, stands first on a phone (approved 26 Dec 2026). On a computer, and for
+  // everything else Kynex asks, the card is at the top of the right-hand side.
+  const wide = useWide();
+  const detailed = useDetailed(!me.onboarding.questionnaireNeeded).data;
+  const asksFirst = !wide && !!detailed?.open && !detailed.done;
   const planPrompt = me.onboarding.questionnaireNeeded && !me.onboarding.planPromptHidden;
 
+  // After the first finished session: "Shall I remind you each day?". Never while another question is up.
+  const notify = useNotifySettings();
+  const [askedNow, setAskedNow] = useState(false);
+  // Once up it stays until the patient is through it: saving the yes ends "due", but an iPhone still has its steps to show.
+  const [due, setDue] = useState(false);
+  if (!due && askDue(notify)) setDue(true);
+  const { micPopup, state: voice } = useAssistant();
+  const asking = !askedNow && !!t && !t.inProgress && !planPrompt && !sheet && !micPopup && due;
+
+  // "What is new in Kynex", the last in the line: never with another question, a visit offered, an unfinished session or Kynex talking.
+  const news = useWhatsNewOnHome({
+    enabled: !me.onboarding.questionnaireNeeded,
+    busy: !t || !!t.inProgress,
+    other: planPrompt || !!sheet || micPopup || asking || justFinished || !!t?.offers.length,
+    voice,
+  });
+
   return (
-    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt && (justFinished || greetOn()) ? prompt : null}>
+    <Shell me={me} title={`${greeting},\n${firstName}`} subtitle={dateLine} prompt={t && !planPrompt && !asking && !news.holdGreeting && (justFinished || greetOn()) ? prompt : null}>
       {planPrompt && <PlanSheet />}
       {!t ? (
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
@@ -88,7 +121,12 @@ export function PatientHome({ me }: { me: Me }) {
           {t.offers.map((o) => (
             <OfferCard key={o.id} entry={o} />
           ))}
-          <div className="grid gap-3 lg:mt-3 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
+          {!planPrompt && asksFirst && (
+            <div className="mb-3 empty:hidden">
+              <KynexAsks lang={lang} />
+            </div>
+          )}
+          <div className="grid gap-3 lg:mt-3 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-4">
             <div className="flex flex-col gap-3">
               {t.plan && <WeekCard plan={t.plan} sessions={sessions ?? []} en={en} />}
               <section className="card nx-hero">
@@ -147,14 +185,16 @@ export function PatientHome({ me }: { me: Me }) {
             </div>
 
             <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-2.5">
+              {/* The detailed assessment, one question from Kynex (at most one a day), or its offer to add scan reports. */}
+              {!planPrompt && !asksFirst && <KynexAsks lang={lang} />}
+              <div className="grid grid-cols-2 gap-2">
                 <button type="button" className="nx-g nx-act" onClick={() => setSheet("physio")}>
                   <span className="t">
                     <NIco name="chat" />
                   </span>
                   <span>
                     <b>{en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}</b>
-                    <small>{en ? "Chat, video call or visit" : "चैट, वीडियो कॉल या विज़िट"}</small>
+                    <small>{journey?.way === "centre" ? (en ? "Chat, video call or visit" : "चैट, वीडियो कॉल या विज़िट") : en ? "Chat or video call" : "चैट या वीडियो कॉल"}</small>
                   </span>
                 </button>
                 <button type="button" className="nx-g nx-act sos" onClick={() => setSheet("sos")}>
@@ -172,6 +212,8 @@ export function PatientHome({ me }: { me: Me }) {
           </div>
         </>
       )}
+      {asking && notify && <AskReminders settings={notify} onDone={() => setAskedNow(true)} />}
+      {news.shown && <WhatsNewPopUp news={news.shown} onDone={news.done} />}
       {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
       {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
     </Shell>
@@ -207,9 +249,9 @@ function WeekCard({ plan, sessions, en }: { plan: Plan; sessions: SessionRow[]; 
   const doneText = en ? `${doneThisWeek} ${doneThisWeek === 1 ? "session" : "sessions"} this week` : `इस सप्ताह ${doneThisWeek} सेशन`;
   return (
     <section className="card p-4">
-      <div className="flex items-center justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <b className="text-[17px] font-semibold">{en ? "Your recovery plan" : "आपकी रिकवरी योजना"}</b>
+          <b className="text-title font-semibold">{en ? "Your recovery plan" : "आपकी रिकवरी योजना"}</b>
           <p className="nx-sub mt-0.5">
             {weekText} · {doneText}
           </p>
@@ -218,7 +260,7 @@ function WeekCard({ plan, sessions, en }: { plan: Plan; sessions: SessionRow[]; 
           <NIco name="chev" />
         </Link>
       </div>
-      <div className="mt-3.5 flex justify-between">
+      <div className="mt-3 flex justify-between">
         {days.map((d) => (
           <div key={d.key} className={`nx-day ${d.state} ${d.now ? "now" : ""}`}>
             {d.letter}
@@ -258,9 +300,9 @@ function PainCard({ sessions, en }: { sessions: SessionRow[]; en: boolean }) {
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   return (
     <Link href="/progress" className="card block p-4">
-      <span className="flex items-center justify-between gap-2.5">
+      <span className="flex items-center justify-between gap-2">
         <span>
-          <b className="text-[17px] font-semibold">{en ? "Your pain level" : "आपके दर्द का स्तर"}</b>
+          <b className="text-title font-semibold">{en ? "Your pain level" : "आपके दर्द का स्तर"}</b>
           <span className="nx-sub mt-0.5 block">{sub}</span>
         </span>
         <span className="text-[#8a94a0]">
@@ -281,10 +323,10 @@ function PainCard({ sessions, en }: { sessions: SessionRow[]; en: boolean }) {
               <path d={`${line} L296 104 L4 104Z`} fill="url(#nx-pain)" />
               <path d={line} fill="none" stroke="#f48020" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             </svg>
-            <span className="absolute right-0 top-3.5 text-[11.5px] text-[#8a94a0]">{en ? "Extreme" : "बहुत तेज़"}</span>
-            <span className="absolute bottom-2 right-0 text-[11.5px] text-[#8a94a0]">{en ? "No pain" : "दर्द नहीं"}</span>
+            <span className="absolute right-0 top-3.5 text-tiny text-[#8a94a0]">{en ? "Extreme" : "बहुत तेज़"}</span>
+            <span className="absolute bottom-2 right-0 text-tiny text-[#8a94a0]">{en ? "No pain" : "दर्द नहीं"}</span>
           </span>
-          <span className="flex justify-between text-[13px] text-ink-soft">
+          <span className="flex justify-between text-note text-ink-soft">
             <span>{en ? `${pts.length} sessions ago` : `${pts.length} सेशन पहले`}</span>
             <span>{en ? "Latest" : "ताज़ा"}</span>
           </span>
@@ -312,20 +354,22 @@ function CloseX({ onClose, en }: { onClose: () => void; en: boolean }) {
   );
 }
 
-/** "Talk to your physio": chat, video call or clinic visit. Chat opens the chat; a call or a visit is booked right here, as drawn. */
+/** "Talk to your physio": chat, video call or clinic visit. Chat opens the chat, a call is booked right here, a visit on the centre's calendar. */
 export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void }) {
   const [, navigate] = useLocation();
-  const [booking, setBooking] = useState<"video" | "clinic" | null>(null);
+  const [booking, setBooking] = useState(false);
+  const journey = useJourney();
   const opts = [
     { icon: "chat", t: en ? "Chat" : "चैट", d: en ? "Write to your physio" : "फ़िज़ियो को लिखें", mode: null },
     { icon: "video", t: en ? "Video call" : "वीडियो कॉल", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "video" },
-    { icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" },
+    // A visit is only for people on the centre journey (project head, 26 Dec 2026), on their centre's calendar.
+    ...(journey?.way === "centre" ? [{ icon: "cal", t: en ? "Visit the clinic" : "क्लिनिक आएँ", d: en ? "Pick a day and time" : "दिन और समय चुनें", mode: "clinic" } as const] : []),
   ] as const;
   if (booking) {
     return (
       <Sheet onClose={onClose} label={en ? "Talk to your physio" : "फ़िज़ियो से बात करें"}>
         <CloseX onClose={onClose} en={en} />
-        <QuickBook mode={booking} en={en} onBack={() => setBooking(null)} onDone={onClose} />
+        <QuickBook mode="video" en={en} onBack={() => setBooking(false)} onDone={onClose} />
       </Sheet>
     );
   }
@@ -335,7 +379,7 @@ export function PhysioSheet({ en, onClose }: { en: boolean; onClose: () => void 
       <h3 className="pr-10">{en ? "How would you like to reach your physio?" : "आप अपने फ़िज़ियो से कैसे बात करना चाहेंगे?"}</h3>
       <div className="mt-4">
         {opts.map((o) => (
-          <button key={o.t} type="button" className="nx-opt" onClick={() => (o.mode ? setBooking(o.mode) : navigate("/care/chat"))}>
+          <button key={o.t} type="button" className="nx-opt" onClick={() => (o.mode === "video" ? setBooking(true) : navigate(o.mode ? CENTRE_VISIT : "/care/chat"))}>
             <span className="nx-tn">
               <NIco name={o.icon} />
             </span>
@@ -380,8 +424,8 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
             <NIco name="check" />
           </b>
         </span>
-        <h3 className="mt-3.5 text-center">{en ? "Sent to your physio" : "आपके फ़िज़ियो को भेज दिया"}</h3>
-        <p className="nx-sub mt-1.5 text-center">
+        <h3 className="mt-3 text-center">{en ? "Sent to your physio" : "आपके फ़िज़ियो को भेज दिया"}</h3>
+        <p className="nx-sub mt-2 text-center">
           {en ? "Your physio and the care team can see it now. If it gets worse, call 112." : "आपके फ़िज़ियो और देखभाल टीम इसे अभी देख सकते हैं। अगर बढ़ जाए, तो 112 पर कॉल करें।"}
         </p>
         <button type="button" className="nx-pb mt-4" onClick={onClose}>
@@ -392,15 +436,15 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
   }
   return (
     <Sheet onClose={onClose} label={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"}>
-      <span className="mb-3.5 grid size-[60px] place-items-center rounded-full bg-[rgba(214,69,69,.12)] text-[#d64545]">
+      <span className="mb-3 grid size-[60px] place-items-center rounded-full bg-[rgba(214,69,69,.12)] text-[#d64545]">
         <NIco name="alert" size={30} />
       </span>
       <h3>{en ? "Shall I send this alert to your physio now?" : "क्या मैं यह अलर्ट अभी आपके फ़िज़ियो को भेज दूँ?"}</h3>
-      <p className="nx-sub mt-1.5">
+      <p className="nx-sub mt-2">
         {en ? `"${name} is reporting extreme pain." Your physio and the care team see it at once.` : `"${name} बहुत तेज़ दर्द बता रहे हैं।" आपके फ़िज़ियो और देखभाल टीम इसे तुरंत देखेंगे।`}
       </p>
       {error && <p className="mt-2 text-sm text-bad">{error}</p>}
-      <div className="mt-3.5 flex gap-2.5">
+      <div className="mt-3 flex gap-2">
         <button type="button" className="nx-pb red flex-1" disabled={state === "busy"} onClick={send}>
           {en ? "Yes, send" : "हाँ, भेजें"}
         </button>
@@ -408,7 +452,7 @@ export function ExtremePainSheet({ en, name, onClose }: { en: boolean; name: str
           {en ? "No" : "नहीं"}
         </button>
       </div>
-      <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
+      <p className="mt-3 text-center text-note text-[#6f7b89]">{en ? "In an emergency, call 112." : "इमरजेंसी में 112 पर कॉल करें।"}</p>
     </Sheet>
   );
 }
@@ -444,7 +488,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
   return (
     <section className="card p-5" aria-label={en ? "Your care plan" : "आपकी देखभाल योजना"}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[16.5px] font-semibold">{en ? "Your care plan" : "आपकी देखभाल योजना"}</h2>
+        <h2 className="text-title font-semibold">{en ? "Your care plan" : "आपकी देखभाल योजना"}</h2>
         <Badge tone="warn">{en ? "In progress" : "जारी"}</Badge>
       </div>
       <ol className="mt-3 flex flex-col">
@@ -460,7 +504,7 @@ function PlanTracker({ me, en }: { me: Me; en: boolean }) {
                 {i < steps.length - 1 && <span className={`w-0.5 flex-1 ${st.state === "done" ? "bg-good" : "bg-field"}`} />}
               </span>
               <span className="min-w-0 flex-1 pb-4">
-                <span className={`block text-[15px] font-semibold ${st.state === "next" ? "text-ink-soft" : ""}`}>{st.t}</span>
+                <span className={`block text-body font-semibold ${st.state === "next" ? "text-ink-soft" : ""}`}>{st.t}</span>
                 <span className="block text-xs text-ink-soft">{st.d}</span>
               </span>
               {"href" in st && st.href && <NIco name="chev" className="mt-0.5 text-[#8a94a0]" />}

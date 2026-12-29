@@ -1,6 +1,8 @@
 import { getGetSessionQueryKey, reviewSession, useGetSession, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
+import { SuggestedCards } from "../../components/shop/SuggestedCard.tsx";
+import { SuggestProduct } from "../../components/shop/SuggestProduct.tsx";
 import { SessionReportView } from "../../components/SessionReport.tsx";
 import { Card, Shell } from "../../components/Shell.tsx";
 import { Button, ErrorText, inputCls, Loading } from "../../components/ui.tsx";
@@ -29,7 +31,7 @@ export function SessionPage({ me, sessionId }: { me: Me; sessionId: string }) {
         failed(q) ? <p className="text-bad">{failed(q)}</p> : <Loading />
       ) : (
         <>
-          {staff && <ReviewBox sessionId={sessionId} reviewed={!!report.review} note={report.review?.note ?? ""} status={report.status} />}
+          {staff && <ReviewBox sessionId={sessionId} reviewed={!!report.review} note={report.review?.note ?? ""} status={report.status} patientId={report.patient.id} />}
           {!staff && report.status !== "in-progress" && report.endedAt && (
             <div className="rounded-2xl bg-white p-4 shadow-soft">
               <Button onClick={() => {
@@ -39,18 +41,23 @@ export function SessionPage({ me, sessionId }: { me: Me; sessionId: string }) {
               }}>
                 {lang === "en" ? "Download session PDF" : "सेशन PDF डाउनलोड करें"}
               </Button>
-              <p className="mt-2 text-xs text-ink-soft">{lang === "en" ? "English PDF: exercise totals, recorded reps and holds, camera observations, and the full-session timeline when available on this device. Keep this private." : "अंग्रेज़ी PDF: व्यायाम, रिकॉर्ड किए गए रेप और होल्ड, कैमरा अवलोकन और इस डिवाइस पर उपलब्ध सेशन टाइमलाइन। इसे निजी रखें।"}</p>
+              <p className="mt-2 text-xs text-ink-soft">{lang === "en" ? "English PDF: exercise totals, recorded reps and holds, camera observations, and the full-session timeline when available on this device. Keep this private." : "अंग्रेज़ी PDF: व्यायाम, रिकॉर्ड की गई गिनती और होल्ड, कैमरा अवलोकन और इस डिवाइस पर उपलब्ध सेशन टाइमलाइन। इसे निजी रखें।"}</p>
               <ErrorText>{pdfError}</ErrorText>
             </div>
           )}
-          <SessionReportView report={report} lang={staff ? "en" : lang} viewer={staff ? "doctor" : "patient"} showCapture={me.testAccount} />
+          <div className="sh-rep">
+            <div>
+              <SessionReportView report={report} lang={staff ? "en" : lang} viewer={staff ? "doctor" : "patient"} showCapture={me.testAccount} />
+            </div>
+            {!staff && <SuggestedCards sessionId={sessionId} lang={lang} />}
+          </div>
         </>
       )}
     </Shell>
   );
 }
 
-function ReviewBox({ sessionId, reviewed, note: initial, status }: { sessionId: string; reviewed: boolean; note: string; status: string }) {
+function ReviewBox({ sessionId, reviewed, note: initial, status, patientId }: { sessionId: string; reviewed: boolean; note: string; status: string; patientId: string }) {
   const act = useAction();
   const [note, setNote] = useState(initial);
   if (status === "in-progress") return null;
@@ -66,9 +73,12 @@ function ReviewBox({ sessionId, reviewed, note: initial, status }: { sessionId: 
           placeholder="Optional note for the patient (they see it on their report)"
         />
         <ErrorText>{act.error}</ErrorText>
-        <Button className="self-start" disabled={act.busy} onClick={() => act.run(() => must(reviewSession(sessionId, { note })))}>
-          {reviewed ? "Update the review" : "Mark as reviewed"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button disabled={act.busy} onClick={() => act.run(() => must(reviewSession(sessionId, { note })))}>
+            {reviewed ? "Update the review" : "Mark as reviewed"}
+          </Button>
+          <SuggestProduct patientId={patientId} sessionId={sessionId} />
+        </div>
       </div>
     </Card>
   );

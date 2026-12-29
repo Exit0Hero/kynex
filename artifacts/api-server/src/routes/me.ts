@@ -6,12 +6,14 @@ import { recordConsent } from "../auth/consent.ts";
 import { ageOn } from "../auth/age.ts";
 import { isTestAccount, resetPatientJourney } from "../auth/reset-journey.ts";
 import { requireRole } from "../auth/sessions.ts";
+import { MIN_AGE } from "../questionnaire/logic.ts";
+import { signupMode } from "../questionnaire/switch.ts";
 import { toMe } from "./auth.ts";
 
 const { users } = schema;
 
-/** The youngest age we let sign up. Adults only for now; QI Spine can change this. */
-export const MIN_AGE = 18;
+/** The youngest age we let sign up (18, in questionnaire/logic.ts). Adults only for now; QI Spine can change this. */
+export { MIN_AGE };
 const MAX_AGE = 120;
 
 export const meRouter = Router();
@@ -38,23 +40,37 @@ meRouter.post("/me/start-again", requireRole("patient"), async (req, res) => {
   res.json(GetMeResponse.parse(await toMe(req.user!)));
 });
 
-/** Patients save the profile: name, date of birth, gender, city and language. */
+/**
+ * Patients save the profile: name, date of birth, gender, city and language.
+ *
+ * Upstream (29 Dec 2026 sync) made date of birth, gender and city optional because its 12-question sign-up asks
+ * age (18 and over, questionnaire/logic.ts), gender and place in sign-up instead. In this fork they stay REQUIRED,
+ * with the adult-only date-of-birth check, for the sign-up patients have today; they are optional only while the
+ * 12-question sign-up is switched on (KYNEX_NEW_SIGNUP=twelve, questionnaire/switch.ts), whose "About you" refuses
+ * anyone under 18. A date of birth that is given is always checked.
+ */
 meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
   const parsed = SaveProfileBody.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: "Check the highlighted details and try again." });
   const body = parsed.data;
-  const age = ageOn(body.dateOfBirth, new Date());
-  if (age === undefined || age < MIN_AGE || age > MAX_AGE) {
+  const city = body.city?.trim() ?? "";
+  if (signupMode() !== "twelve" && (!body.dateOfBirth || !body.gender || !city)) {
+    return void res.status(400).json({ error: "Check the highlighted details and try again." });
+  }
+  const age = body.dateOfBirth ? ageOn(body.dateOfBirth, new Date()) : undefined;
+  if (body.dateOfBirth && (age === undefined || age < MIN_AGE || age > MAX_AGE)) {
     return void res.status(400).json({ error: `Enter your date of birth. Kynex is for people aged ${MIN_AGE} and over.` });
   }
   const { db } = await getDb();
+  const [before] = await db.select({ city: users.city }).from(users).where(eq(users.id, req.user!.id));
   await db
     .update(users)
     .set({
       displayName: body.displayName.trim(),
-      dateOfBirth: body.dateOfBirth,
-      gender: body.gender,
-      city: body.city.trim(),
+      ...(body.dateOfBirth ? { dateOfBirth: body.dateOfBirth } : {}),
+      ...(body.gender ? { gender: body.gender } : {}),
+      // A new place typed in Account: the PIN code from sign-up no longer describes it.
+      ...(city ? { city, ...(city !== before?.city ? { homePin: null } : {}) } : {}),
       language: body.language,
       profileSavedAt: new Date(),
       updatedAt: new Date(),

@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { readUpdates } from "../api-server/src/updates/files.ts";
 import { missingAssetsAre404 } from "./asset-guard.ts";
 
 /**
@@ -44,9 +46,13 @@ const hostCommit = (process.env.KYNEX_COMMIT ?? process.env.RENDER_GIT_COMMIT ??
 const hostBranch = process.env.RENDER_GIT_BRANCH ?? process.env.RAILWAY_GIT_BRANCH ?? "";
 const appBuild = `${git("rev-parse --short HEAD") || hostCommit || "unknown"}${dirty("../..")} ${hostBranch || git("rev-parse --abbrev-ref HEAD") || "?"} ${new Date().toISOString().slice(0, 16)}Z`;
 
+// The newest version whose "What is new" points are in this build, so an older page never shows points it does not have.
+const newestUpdate = readUpdates(fileURLToPath(new URL("../api-server/updates", import.meta.url)))[0]?.version ?? "";
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), excludeDevelopmentPublic(), missingAssetsAre404(join(__dirname, "public"))],
   define: {
+    __KYNEX_UPDATE__: JSON.stringify(newestUpdate),
     __KYNEX_APP_BUILD__: JSON.stringify(appBuild),
     __KYNEX_ENGINE_VERSION_ORIGINAL__: JSON.stringify(engineVersion("motion")),
     __KYNEX_ENGINE_VERSION_EXPERIMENTAL__: JSON.stringify(engineVersion("motion-experimental")),

@@ -6,8 +6,9 @@
  */
 import { askToFollow, getGetFollowingQueryKey, sendFamilyCheer, useGetFollowing, useSignOut, type FollowingMember, type Me } from "@kynex/api-client-react";
 import { useState } from "react";
+import { Link } from "wouter";
 import { LangSwitch } from "../../components/LangSwitch.tsx";
-import { LockedRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
+import { LockedRow, SoonRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { failed, must, ok, useAction } from "../../lib/api.ts";
@@ -27,12 +28,12 @@ export function FamilyHome({ me }: { me: Me }) {
   const current = list ? (list.length === 1 ? list[0] : list.find((f) => f.linkId === chosen)) : undefined;
   return (
     <div className="min-h-dvh">
-      <main className="nx-page mx-auto flex max-w-[860px] flex-col gap-3 px-4 pb-16 pt-5 lg:px-9 lg:pt-8">
+      <main className="nx-page mx-auto flex max-w-[860px] flex-col gap-3 px-4 pb-16 pt-5 lg:px-8 lg:pt-8">
         <header className="flex items-center justify-between gap-3">
           <span className="nx-brand !m-0" aria-label="Kynex">
             Kyn<span>ex</span>
           </span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <LangSwitch />
             <button type="button" className="nx-rb nx-g" aria-label={en ? "Sign out" : "साइन आउट"} disabled={signOut.isPending} onClick={() => signOut.mutate()}>
               <NIco name="logout" />
@@ -46,8 +47,8 @@ export function FamilyHome({ me }: { me: Me }) {
             <span className="nx-bigic mx-auto">
               <NIco name="lock" />
             </span>
-            <h1 className="mt-5 text-[24px] font-medium tracking-tight">{en ? "No one has added you yet" : "अभी किसी ने आपको नहीं जोड़ा"}</h1>
-            <p className="nx-sub mx-auto mt-2.5 max-w-[320px]">{en ? `Hello ${me.displayName}. When someone adds you to follow their recovery, it will show here.` : `नमस्ते ${nameLabel(me.displayName, en)}। जब कोई आपको अपनी रिकवरी देखने के लिए जोड़ेगा, वह यहाँ दिखेगी।`}</p>
+            <h1 className="mt-5 text-head font-medium tracking-tight">{en ? "No one has added you yet" : "अभी किसी ने आपको नहीं जोड़ा"}</h1>
+            <p className="nx-sub mx-auto mt-2 max-w-[320px]">{en ? `Hello ${me.displayName}. When someone adds you to follow their recovery, it will show here.` : `नमस्ते ${nameLabel(me.displayName, en)}। जब कोई आपको अपनी रिकवरी देखने के लिए जोड़ेगा, वह यहाँ दिखेगी।`}</p>
           </div>
         ) : !current ? (
           <>
@@ -57,7 +58,7 @@ export function FamilyHome({ me }: { me: Me }) {
                 <button key={f.linkId} type="button" className="nx-row" onClick={() => setChosen(f.linkId)}>
                   <span className="rl">
                     {en ? `${f.patientName}'s recovery` : `${f.patientName} की रिकवरी`}
-                    <small>{en ? `You are their ${relationLabel(f.relation, true).toLowerCase()}` : `आप उनके ${relationLabel(f.relation, false)} हैं`}</small>
+                    <small>{en ? `You are their ${relationLabel(f.relation as Relation, true).toLowerCase()}` : `आप उनके ${relationLabel(f.relation as Relation, false)} हैं`}</small>
                   </span>
                   <NIco name="chev" className="text-[#8a94a0]" />
                 </button>
@@ -73,10 +74,14 @@ export function FamilyHome({ me }: { me: Me }) {
   );
 }
 
-function Follow({ f, en, lang, onBack }: { f: FollowingMember; en: boolean; lang: "en" | "hi"; onBack?: () => void }) {
+/**
+ * One patient's recovery, as this family member sees it. `looking` is set when the patient opens it from their own Kin
+ * to see what the person sees: nothing can be asked for, and a cheer can be sent only where `cheer` is given (test app).
+ */
+export function Follow({ f, en, lang, onBack, looking }: { f: FollowingMember; en: boolean; lang: "en" | "hi"; onBack?: () => void; looking?: { cheer?: (text: (typeof CHEERS)[number]) => Promise<unknown> } }) {
   const act = useAction();
   const [sent, setSent] = useState<string | null>(null);
-  const relation = relationLabel(f.relation, en);
+  const relation = relationLabel(f.relation as Relation, en);
   const who = f.patientName;
   const back = onBack && (
     <button type="button" className="nx-sub self-start underline" onClick={onBack}>
@@ -92,11 +97,15 @@ function Follow({ f, en, lang, onBack }: { f: FollowingMember; en: boolean; lang
         <span className="nx-bigic mx-auto mt-4">
           <NIco name="lock" />
         </span>
-        <h1 className="mx-auto mt-5 max-w-[360px] text-[24px] font-medium leading-tight tracking-tight">
+        <h1 className="mx-auto mt-5 max-w-[360px] text-head font-medium leading-tight tracking-tight">
           {en ? `${who} has not shared their recovery with you yet` : `${who} ने अपनी रिकवरी अभी आपके साथ साझा नहीं की`}
         </h1>
-        <p className="nx-sub mx-auto mt-2.5 max-w-[340px]">
-          {f.requested
+        <p className="nx-sub mx-auto mt-2 max-w-[340px]">
+          {looking
+            ? en
+              ? `Nothing of their recovery is shown until ${who} says yes.`
+              : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`
+            : f.requested
             ? en
               ? `Your request is with ${who}. They will see it in their Kin list and can say yes or no.`
               : `आपका अनुरोध ${who} के पास है। वे उसे अपनी Kin लिस्ट में देखकर हाँ या ना कह सकते हैं।`
@@ -104,13 +113,15 @@ function Follow({ f, en, lang, onBack }: { f: FollowingMember; en: boolean; lang
               ? `You can ask ${who} to share their progress with you. They decide.`
               : `आप ${who} से अपनी प्रगति साझा करने को कह सकते हैं। फ़ैसला उनका है।`}
         </p>
-        <div className="mx-auto mt-6 max-w-[340px]">
-          <button type="button" className="nx-pb" disabled={f.requested || act.busy} onClick={() => void act.run(() => must(askToFollow(f.linkId)))}>
-            {f.requested ? (en ? "Request sent" : "अनुरोध भेज दिया") : en ? `Ask ${who} to share` : `${who} से साझा करने को कहें`}
-          </button>
-          <p className="nx-sub mt-3 !text-[13px]">{en ? `Nothing of their recovery is shown until ${who} says yes.` : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`}</p>
-          {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
-        </div>
+        {!looking && (
+          <div className="mx-auto mt-6 max-w-[340px]">
+            <button type="button" className="nx-pb" disabled={f.requested || act.busy} onClick={() => void act.run(() => must(askToFollow(f.linkId)))}>
+              {f.requested ? (en ? "Request sent" : "अनुरोध भेज दिया") : en ? `Ask ${who} to share` : `${who} से साझा करने को कहें`}
+            </button>
+            <p className="nx-sub mt-3 !text-note">{en ? `Nothing of their recovery is shown until ${who} says yes.` : `जब तक ${who} हाँ नहीं कहते, उनकी रिकवरी का कुछ नहीं दिखता।`}</p>
+            {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
+          </div>
+        )}
       </div>
     );
   }
@@ -137,10 +148,10 @@ function Follow({ f, en, lang, onBack }: { f: FollowingMember; en: boolean; lang
           {p ? (
             <>
               <section className="card nx-card">
-                <p className="nx-lbl !m-0 !mb-1.5">{en ? "Pain now" : "अभी दर्द"}</p>
+                <p className="nx-lbl !m-0 !mb-2">{en ? "Pain now" : "अभी दर्द"}</p>
                 {pain ? (
                   <div className="flex items-baseline gap-3">
-                    <b className="text-[34px] font-light">{en ? `${pain.painLatest} of 10` : `10 में से ${pain.painLatest}`}</b>
+                    <b className="text-page font-light">{en ? `${pain.painLatest} of 10` : `10 में से ${pain.painLatest}`}</b>
                     <span className="nx-sub">{trend}</span>
                   </div>
                 ) : (
@@ -203,6 +214,10 @@ function Follow({ f, en, lang, onBack }: { f: FollowingMember; en: boolean; lang
               ))
             )}
           </section>
+          <p className="nx-lbl">{en ? "Watch live" : "लाइव देखें"}</p>
+          <section className="card nx-list">
+            <SoonRow en={en} title={en ? `Watch ${who} do a session` : `${who} का सेशन लाइव देखें`} note={en ? `Only when ${who} says yes, each time` : `सिर्फ़ तब, जब ${who} हर बार हाँ कहें`} />
+          </section>
           <p className="nx-lbl">{en ? `Cheer ${who} on` : `${who} का हौसला बढ़ाएँ`}</p>
           {f.permissions.messages ? (
             <div className="nx-chips">
@@ -210,9 +225,9 @@ function Follow({ f, en, lang, onBack }: { f: FollowingMember; en: boolean; lang
                 <button
                   key={c}
                   type="button"
-                  disabled={act.busy}
+                  disabled={act.busy || (looking && !looking.cheer)}
                   onClick={async () => {
-                    const done = await act.run(() => must(sendFamilyCheer(f.linkId, { text: c })));
+                    const done = await act.run(() => (looking?.cheer ? looking.cheer(c) : must(sendFamilyCheer(f.linkId, { text: c }))));
                     if (done !== undefined) setSent(c);
                   }}
                 >
@@ -229,14 +244,22 @@ function Follow({ f, en, lang, onBack }: { f: FollowingMember; en: boolean; lang
             </div>
           )}
           {sent && (
-            <p role="status" className="nx-sub mt-2.5">
+            <p role="status" className="nx-sub mt-2">
               {en ? `Sent: “${sent}”` : `भेज दिया: “${cheerText(sent, false)}”`}
+              {looking && (
+                <>
+                  {" · "}
+                  <Link href="/kin" className="font-semibold text-ink underline">
+                    {en ? "See it in my Kin" : "मेरे परिवार में देखें"}
+                  </Link>
+                </>
+              )}
             </p>
           )}
           {act.error && <p role="alert" className="mt-2 text-sm text-bad">{act.error}</p>}
         </div>
       </div>
-      <p className="nx-sub mt-2 text-center !text-[13px]">{en ? `You see only what ${who} allows. They can change this at any time.` : `आप वही देखते हैं जो ${who} इजाज़त दें। वे इसे कभी भी बदल सकते हैं।`}</p>
+      <p className="nx-sub mt-2 text-center !text-note">{en ? `You see only what ${who} allows. They can change this at any time.` : `आप वही देखते हैं जो ${who} इजाज़त दें। वे इसे कभी भी बदल सकते हैं।`}</p>
     </>
   );
 }

@@ -93,8 +93,11 @@ export async function askBrowser(id: PermissionId): Promise<PermissionState> {
 /** Phones and tablets have a touch screen; a computer doesn't, and has no contacts list. */
 export const isPhoneOrTablet = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
-/** The permissions asked on this device: contacts only on phones and tablets. */
-export const permissionsAskedHere = () => PERMISSIONS.filter((p) => p.id !== "contacts" || isPhoneOrTablet());
+/**
+ * The permissions asked right after the sign-up: contacts only on phones and tablets. Notifications are not among
+ * them: Kynex asks after the first finished session (approved 26 Dec 2026, components/notify/AskReminders.tsx).
+ */
+export const permissionsAskedHere = () => PERMISSIONS.filter((p) => p.id !== "notifications" && (p.id !== "contacts" || isPhoneOrTablet()));
 
 /** Whether the pop-ups have been gone through on this device (for the permissions asked here). */
 export function permissionsDone(): boolean {

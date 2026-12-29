@@ -11,6 +11,7 @@ import { SessionPage } from "./pages/care/SessionPage.tsx";
 import { ExercisePage } from "./pages/ExercisePage.tsx";
 import { LibraryPage } from "./pages/LibraryPage.tsx";
 import { MyReports } from "./pages/patient/MyReports.tsx";
+import { CentreVisitPage } from "./pages/patient/CentreVisitPage.tsx";
 import { PatientVisits } from "./pages/patient/PatientVisits.tsx";
 import { SettingsPage } from "./pages/patient/SettingsPage.tsx";
 import { SecurityPage } from "./pages/patient/SecurityPage.tsx";
@@ -24,6 +25,8 @@ import { permissionsDone } from "./lib/permissions.ts";
 import { bindDiagnostics } from "./lib/camera-diag.ts";
 import { cameraTestLink } from "./lib/camera-test-link.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
+import { MovementTestsPage } from "./pages/patient/MovementTests.tsx";
+import { DetailedPage } from "./pages/patient/DetailedAssessment.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
 import { ClinicPatientsPage } from "./pages/care/ClinicPatientsPage.tsx";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
@@ -39,7 +42,12 @@ import { TalkPage } from "./pages/TalkPage.tsx";
 import { TryItPage } from "./pages/TryItPage.tsx";
 import { AccountPage, AchievementsPage, BandPage, CarePage, ChatPage, LearnPage, LifeGoalPage, PrivacyPage, ProgressPage, RecoveryBodyPage, StaffChatsPage } from "./pages/patient/V2Screens.tsx";
 import { KinMemberPage, KinPage } from "./pages/patient/KinPages.tsx";
+import { KinViewPage } from "./pages/patient/KinView.tsx";
+import { NotificationsKeeper } from "./components/notify/Keeper.tsx";
+import { NotificationSettingsPage, NotificationsPage } from "./pages/patient/NotificationPages.tsx";
 import { FamilyHome } from "./pages/family/FamilyHome.tsx";
+import { BasketPage, CheckoutPage, OrderPage, OrdersPage, PlacedPage, ProductPage, ShopPage } from "./pages/patient/ShopPages.tsx";
+import { MyPlanPage, PlanCheck, PlanChoose, PlanOffer, PlanStarted } from "./pages/patient/PlanPages.tsx";
 
 /**
  * Decides which screen to show: the status page at /status, otherwise the sign-in
@@ -146,6 +154,8 @@ function PatientRoutes({ me }: { me: Me }) {
     if (next) location.replace(next);
   }, [patient, user.testAccount]);
   return (
+    <>
+    {patient && <NotificationsKeeper me={user} />}
     <Switch>
       {/* "Talk to Kynex" voice trial: open to every signed-in tester while the app is in internal testing. */}
       <Route path="/talk">{<TalkPage me={user} />}</Route>
@@ -169,6 +179,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/care/chat">{<ChatPage me={user} />}</Route>}
       {patient && <Route path="/kin">{<KinPage me={user} />}</Route>}
       {patient && <Route path="/kin/:memberId">{(p) => <KinMemberPage me={user} memberId={p.memberId} />}</Route>}
+      {patient && <Route path="/kin/:memberId/view">{(p) => <KinViewPage memberId={p.memberId} />}</Route>}
       {patient && <Route path="/learn">{<LearnPage me={user} />}</Route>}
       {patient && <Route path="/learn/:slug">{(p) => <ExercisePage me={user} slug={p.slug} />}</Route>}
       {patient && <Route path="/learn/:slug/try">{(p) => <TryItPage slug={p.slug} patient />}</Route>}
@@ -178,6 +189,7 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/session">{<SessionPlayer me={user} />}</Route>}
       {patient && <Route path="/reports">{<MyReports me={user} />}</Route>}
       {patient && <Route path="/reports/:id">{(p) => <SessionPage me={user} sessionId={p.id} />}</Route>}
+      {patient && <Route path="/visit">{<CentreVisitPage me={user} />}</Route>}
       {patient && <Route path="/visits">{<PatientVisits me={user} />}</Route>}
       {patient && <Route path="/settings">{<SettingsPage me={user} />}</Route>}
       {patient && user.testAccount && (
@@ -189,12 +201,29 @@ function PatientRoutes({ me }: { me: Me }) {
       )}
       {patient && <Route path="/account/profile">{<ProfilePage editing={user} />}</Route>}
       {patient && <Route path="/account/security">{<SecurityPage me={user} />}</Route>}
+      {patient && <Route path="/notifications">{<NotificationsPage me={user} />}</Route>}
+      {patient && <Route path="/account/notifications">{<NotificationSettingsPage me={user} />}</Route>}
       {patient && <Route path="/permissions">{<PermissionsStatus me={user} />}</Route>}
       {patient && <Route path="/questionnaire">{<QuestionnairePage me={user} />}</Route>}
+      {patient && <Route path="/questionnaire/detailed">{<DetailedPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop">{<ShopPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop/p/:slug">{(p) => <ProductPage me={user} slug={p.slug} />}</Route>}
+      {patient && <Route path="/care/shop/basket">{<BasketPage />}</Route>}
+      {patient && <Route path="/care/shop/checkout">{<CheckoutPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop/placed/:id">{(p) => <PlacedPage id={p.id} />}</Route>}
+      {patient && <Route path="/care/shop/orders">{<OrdersPage me={user} />}</Route>}
+      {patient && <Route path="/care/shop/orders/:id">{(p) => <OrderPage me={user} id={p.id} />}</Route>}
+      {patient && <Route path="/plan">{<PlanOffer />}</Route>}
+      {patient && <Route path="/plan/choose">{<PlanChoose />}</Route>}
+      {patient && <Route path="/plan/check">{<PlanCheck />}</Route>}
+      {patient && <Route path="/plan/started">{<PlanStarted me={user} />}</Route>}
+      {patient && <Route path="/account/plan">{<MyPlanPage me={user} />}</Route>}
+      {patient && <Route path="/movement-tests">{<MovementTestsPage me={user} />}</Route>}
       <Route>
         <Home me={user} />
       </Route>
     </Switch>
+    </>
   );
 }
 

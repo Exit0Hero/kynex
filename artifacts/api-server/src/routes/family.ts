@@ -8,12 +8,14 @@ import {
   ThankFamilyCheerParams,
   UpdateFamilyMemberBody,
   UpdateFamilyMemberParams,
+  ViewAsFamilyMemberParams,
+  ViewAsFamilyMemberResponse,
 } from "@kynex/api-zod";
 import { getDb, schema } from "@kynex/db";
 import { and, eq, ne } from "drizzle-orm";
 import { Router } from "express";
 import { requireRole } from "../auth/sessions.ts";
-import { familyOverview, followingFor } from "../family/links.ts";
+import { familyOverview, followRow, followingFor } from "../family/links.ts";
 
 const { familyCheers, familyLinks, users } = schema;
 
@@ -127,6 +129,20 @@ familyRouter.post("/me/family/cheers/:cheerId/thank", requireRole("patient"), as
     .returning({ id: familyCheers.id });
   if (!done.length) return void res.status(404).json(NOT_FOUND);
   res.json(GetMyFamilyResponse.parse(await familyOverview(req.user!)));
+});
+
+/**
+ * What this person sees: the patient's own recovery, cut down to exactly what they have allowed this person
+ * (the same followRow the family member gets). Patient only, own Kin only.
+ */
+familyRouter.get("/me/family/:memberId/view", requireRole("patient"), async (req, res) => {
+  const params = ViewAsFamilyMemberParams.safeParse(req.params);
+  if (!params.success) return void res.status(404).json(NOT_FOUND);
+  const { db } = await getDb();
+  const [link] = await db.select().from(familyLinks).where(and(eq(familyLinks.id, params.data.memberId), eq(familyLinks.patientId, req.user!.id)));
+  if (!link) return void res.status(404).json(NOT_FOUND);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(ViewAsFamilyMemberResponse.parse(await followRow(link, req.user!.displayName)));
 });
 
 /* ------------------------------------------------------------------ the family member's side */

@@ -5,6 +5,9 @@ import { Avatar, Ico, type IconName } from "./icons.tsx";
 import { useLang } from "../lib/lang.ts";
 import { KynexAI, type KynexPrompt } from "./next/KynexAI.tsx";
 import { NIco, type NIcoName } from "./next/NIco.tsx";
+import { Bell } from "./notify/Bell.tsx";
+import { useNotifySettings } from "../lib/notify.ts";
+import { turnOffPush } from "../lib/push.ts";
 
 const ROLE_LABEL: Record<Me["role"], string> = { patient: "Patient", clinician: "Doctor", admin: "Admin", family: "Family" };
 
@@ -47,8 +50,10 @@ function isHere(path: string, href: string) {
 /** Sign-out button; reloads from scratch so nothing about this person stays in the page's memory. */
 export function SignOutButton({ className = "", label = "Sign out" }: { className?: string; label?: string }) {
   const signOut = useSignOut({ mutation: { onSettled: () => window.location.assign("/") } });
+  // This phone stops receiving at once. The server forgets it with the sign-in anyway, so signing out never waits long for it.
+  const leave = () => void Promise.race([turnOffPush().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]).then(() => signOut.mutate());
   return (
-    <button type="button" className={className} disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+    <button type="button" className={className} disabled={signOut.isPending} onClick={leave}>
       <Ico name="logout" size={18} />
       <span className="lbl">{label}</span>
     </button>
@@ -155,6 +160,7 @@ function PatientFrame({
 }) {
   const [lang] = useLang();
   const en = lang === "en";
+  const bell = !!useNotifySettings()?.on;
   const initial = (me.displayName.trim()[0] ?? "K").toUpperCase();
   const backBtn = "nx-rb nx-g -ml-0.5";
   return (
@@ -196,11 +202,12 @@ function PatientFrame({
             )}
             <div className="min-w-0 flex-1">
               {subtitle && <p className="nx-date">{subtitle}</p>}
-              <h1 className={back ? "truncate text-[22px] font-medium tracking-tight" : "nx-h1 mt-1"}>{title}</h1>
+              <h1 className={back ? "truncate text-[22px] font-medium tracking-tight" : `nx-h1 mt-1 ${bell && path === "/" ? "nt-home" : ""}`}>{title}</h1>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
             {aside}
+            {!back && <Bell />}
             {!back && (
               <Link href="/account" aria-label={en ? "Account" : "खाता"} data-tour="account" className="nx-av lg:hidden">
                 {initial}

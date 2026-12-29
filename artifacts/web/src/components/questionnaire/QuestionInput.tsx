@@ -24,7 +24,7 @@ export const BODY_AREAS = [
   "Ankle or foot",
 ];
 
-const CHIP = "min-h-12 rounded-2xl border-[1.5px] px-4 py-3 text-left text-[15px] font-semibold transition-colors";
+const CHIP = "min-h-12 rounded-2xl border-[1.5px] px-4 py-3 text-left text-body font-semibold transition-colors";
 const on = (selected: boolean) => (selected ? "border-accent-500 bg-[#FFF6EC] text-accent-700" : "border-field bg-white text-ink");
 
 /** Shows one question's answer control for its answer type, and saves when the answer changes. */
@@ -131,10 +131,10 @@ export function QuestionInput({
     return (
       <div className="flex flex-col gap-3">
         <BodyFigure picked={picked} onToggle={toggle} front={en ? "Front" : "सामने"} back={en ? "Back" : "पीछे"} />
-        <p className="text-center text-[13px] text-ink-soft">{en ? "Touch the body where it hurts, or pick the names." : "जहाँ दर्द है, शरीर पर या नाम पर टैप करें।"}</p>
+        <p className="text-center text-note text-ink-soft">{en ? "Touch the body where it hurts, or pick the names." : "जहाँ दर्द है, शरीर पर या नाम पर टैप करें।"}</p>
         <div className="flex flex-wrap justify-center gap-2">
           {BODY_AREAS.map((a) => (
-            <button key={a} type="button" aria-pressed={picked.includes(a)} onClick={() => toggle(a)} className={`min-h-10 rounded-full border px-3.5 text-[14.5px] ${picked.includes(a) ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}>
+            <button key={a} type="button" aria-pressed={picked.includes(a)} onClick={() => toggle(a)} className={`min-h-10 rounded-full border px-3 text-body ${picked.includes(a) ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}>
               {en ? a : (AREAS_HI[a] ?? a)}
             </button>
           ))}
@@ -173,7 +173,7 @@ function SliderInput({ min, max, ends, value, onSave, en, label }: { min: number
   const [draft, setDraft] = useState<number>(current ?? min);
   const [moved, setMoved] = useState(current !== undefined);
   return (
-    <div className="nx-g p-[18px]">
+    <div className="nx-g p-4">
       <p className="nx-num">
         <span>{moved ? draft : "–"}</span>
         <small>{moved ? `${en ? "of" : "/"} ${max}` : en ? "Slide to choose" : "चुनने के लिए सरकाएँ"}</small>
@@ -230,8 +230,8 @@ function GoalPicker({ choice, text, age, lang, onSave }: { choice?: string; text
   const en = lang === "en";
   const saveOwn = () => own.trim() && onSave({ choice: WRITE_OWN, text: own.trim() });
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="grid grid-cols-2 gap-2.5">
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {goals.map((g) => {
           const picked = !writing && choice === g.label;
           return (
@@ -245,7 +245,7 @@ function GoalPicker({ choice, text, age, lang, onSave }: { choice?: string; text
               <span className={`grid size-[38px] place-items-center rounded-xl ${picked ? "bg-accent-500 text-ink" : "bg-brand-50 text-brand-700"}`}>
                 <Ico name={g.icon} size={19} />
               </span>
-              <span className="text-[14.5px] font-semibold leading-tight">{en ? g.label : g.hi}</span>
+              <span className="text-body font-semibold leading-tight">{en ? g.label : g.hi}</span>
               <span className="text-xs leading-snug text-ink-soft">{en ? g.sub : g.subHi}</span>
             </button>
           );
@@ -269,7 +269,7 @@ function GoalPicker({ choice, text, age, lang, onSave }: { choice?: string; text
             onChange={(e) => setOwn(e.target.value)}
             onBlur={saveOwn}
             placeholder={en ? "For example: dance at my daughter's wedding" : "जैसे: बेटी की शादी में नाचना"}
-            className="resize-none rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-[15px] outline-none focus:border-accent-500"
+            className="resize-none rounded-[18px] border-[1.5px] border-field bg-white px-4 py-3 text-body outline-none focus:border-accent-500"
           />
           <span className="text-right text-xs text-ink-faint">{own.length}/100</span>
         </label>
@@ -295,7 +295,7 @@ function ActivitiesInput({ value, onSave }: { value: unknown; onSave: (v: unknow
             placeholder={`Activity ${i + 1}`}
             onChange={(e) => setDrafts((all) => all.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
             onBlur={save}
-            className="rounded-[18px] border-[1.5px] border-field bg-white px-4 py-2.5 outline-none focus:border-accent-500"
+            className="rounded-[18px] border-[1.5px] border-field bg-white px-4 py-2 outline-none focus:border-accent-500"
           />
           <label className="flex items-center gap-3 text-xs text-ink-faint">
             How hard is it now? {d.rating}/10

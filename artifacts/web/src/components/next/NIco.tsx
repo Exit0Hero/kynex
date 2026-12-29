@@ -18,6 +18,7 @@ const PATHS = {
     </>
   ),
   file: <path d="M7 3.500h7l4 4V20.500H7zM14 3.500v4h4M10 12.500h5M10 16h5" />,
+  bin: <path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10 10.500v6M14 10.500v6" />,
   lock: (
     <>
       <rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500" />
@@ -62,6 +63,12 @@ const PATHS = {
   ),
   sound: <path d="M4 10v4h3.500L12 18V6L7.500 10zM15.500 9c1.300 1.600 1.300 4.400 0 6M18 6.500c2.600 3 2.600 8 0 11" />,
   check: <path d="M5 12.500l4.500 4.500L19 7.500" />,
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
   play: <path d="M8 5.500v13l11-6.500z" />,
   clock: (
     <>
@@ -91,6 +98,13 @@ const PATHS = {
     </>
   ),
   bulb: <path d="M9.500 17.500h5M10.500 20.500h3M12 3.500a5.500 5.500 0 0 0-3.300 9.900c.5.4.8 1 .8 1.600v.5h5V15c0-.6.3-1.200.8-1.600A5.500 5.500 0 0 0 12 3.500z" />,
+  pin: (
+    <>
+      <path d="M12 21s6.500-6 6.500-11.200a6.500 6.500 0 0 0-13 0C5.500 15 12 21 12 21z" />
+      <circle cx="12" cy="9.800" r="2.300" />
+    </>
+  ),
+  go: <path d="M4 11.500l16-7-7 16-2-7z" />,
   place: (
     <>
       <path d="M4.500 3.500v17h16" />
@@ -134,10 +148,23 @@ const PATHS = {
     </>
   ),
   bell: <path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0" />,
+  /** The iPhone's own Share and Add to Home Screen signs. */
+  share: <path d="M12 15V3.500M8 7l4-3.500L16 7M7 11H5.500v9.500h13V11H17" />,
+  addbox: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="M12 8.500v7M8.500 12h7" />
+    </>
+  ),
   wave: <path d="M5 10v4M9 7v10M13 9.500v5M17 6v12M21 10.500v3" />,
+  pen: <path d="M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3" />,
+  pause: <path d="M9 6v12M15 6v12" />,
+  send: <path d="M12 19V5M6 11l6-6 6 6" />,
   dot: <circle cx="12" cy="12" r="3" />,
   minus: <path d="M5 12h14" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  bag: <path d="M5.5 8.5h13l1 11.500h-15zM9 10.500V7a3 3 0 0 1 6 0v3.500" />,
+  box: <path d="M12 3.500l8 4v9l-8 4-8-4v-9zM4 7.500l8 4 8-4M12 11.500v9" />,
 } as const;
 
 export type NIcoName = keyof typeof PATHS;

@@ -3,9 +3,9 @@
  * Patients add real people themselves, then choose which parts of recovery to share.
  */
 import { addFamilyMember, getGetMyFamilyQueryKey, thankFamilyCheer, updateFamilyMember, useGetMyFamily, type CreateFamilyMemberBody, type FamilyMember, type Me } from "@kynex/api-client-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link } from "wouter";
-import { KinAvatar, PERMISSIONS, SwitchRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
+import { KinAvatar, PERMISSIONS, SoonRow, SwitchRow, nameLabel, relationLabel, type Relation } from "../../components/next/KinParts.tsx";
 import { NIco } from "../../components/next/NIco.tsx";
 import { Shell } from "../../components/Shell.tsx";
 import { Loading } from "../../components/ui.tsx";
@@ -13,10 +13,20 @@ import { failed, must, ok, useAction } from "../../lib/api.ts";
 import { useLang } from "../../lib/lang.ts";
 import { Sheet } from "../PatientHome.tsx";
 
+/** Each family page opens at its top, so a new cheer or the first lines are never scrolled out of sight. */
+export function useFromTop() {
+  // Braces matter: newer Chrome returns a promise from scrollTo, which React would take for a clean-up function.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+}
+
 const RELATION_OPTIONS: { value: Relation; en: string; hi: string }[] = [
   { value: "spouse", en: "Spouse", hi: "जीवनसाथी" },
   { value: "son", en: "Son", hi: "बेटा" },
   { value: "daughter", en: "Daughter", hi: "बेटी" },
+  { value: "mother", en: "Mother", hi: "माँ" },
+  { value: "father", en: "Father", hi: "पिता" },
   { value: "friend", en: "Friend", hi: "दोस्त" },
   { value: "other", en: "Other", hi: "अन्य" },
 ];
@@ -53,19 +63,19 @@ function AddFamilyMemberSheet({
   return (
     <Sheet onClose={onClose} label={en ? "Add someone to your Kin" : "परिवार में किसी को जोड़ें"}>
       <h3>{en ? "Add someone to your Kin" : "परिवार में किसी को जोड़ें"}</h3>
-      <p className="nx-sub mt-1.5">
+      <p className="nx-sub mt-2">
         {en ? "They will see nothing until you choose to share it." : "जब तक आप साझा करने की अनुमति नहीं देंगे, उन्हें कुछ नहीं दिखेगा।"}
       </p>
-      <label className="mt-3 block text-[13.5px] font-semibold" htmlFor="kin-name">{en ? "Their name" : "उनका नाम"}</label>
+      <label className="mt-3 block text-note font-semibold" htmlFor="kin-name">{en ? "Their name" : "उनका नाम"}</label>
       <input id="kin-name" className="nx-fi" autoComplete="name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
-      <label className="mt-3 block text-[13.5px] font-semibold" htmlFor="kin-relation">{en ? "Relationship" : "रिश्ता"}</label>
+      <label className="mt-3 block text-note font-semibold" htmlFor="kin-relation">{en ? "Relationship" : "रिश्ता"}</label>
       <select id="kin-relation" className="nx-fi" value={relation} onChange={(event) => {
         const selected = RELATION_OPTIONS.find((option) => option.value === event.target.value);
         if (selected) setRelation(selected.value);
       }}>
         {RELATION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option[en ? "en" : "hi"]}</option>)}
       </select>
-      <label className="mt-3 block text-[13.5px] font-semibold" htmlFor="kin-mobile">{en ? "Mobile number" : "मोबाइल नंबर"}</label>
+      <label className="mt-3 block text-note font-semibold" htmlFor="kin-mobile">{en ? "Mobile number" : "मोबाइल नंबर"}</label>
       <input id="kin-mobile" className="nx-fi" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="98765 43210" value={mobile} onChange={(event) => setMobile(event.target.value)} />
       {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
       <button
@@ -76,7 +86,7 @@ function AddFamilyMemberSheet({
       >
         {en ? "Add person" : "व्यक्ति जोड़ें"}
       </button>
-      <button type="button" className="nx-sb grey mt-2.5" disabled={busy} onClick={onClose}>
+      <button type="button" className="nx-sb grey mt-2" disabled={busy} onClick={onClose}>
         {en ? "Not now" : "अभी नहीं"}
       </button>
     </Sheet>
@@ -85,9 +95,11 @@ function AddFamilyMemberSheet({
 
 /** The Kin tab: cheers from family, requests to answer and the real people the patient added. */
 export function KinPage({ me }: { me: Me }) {
+  useFromTop();
   const [lang] = useLang();
   const en = lang === "en";
-  const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey() } });
+  // Looks again every few seconds while the page is open, so a cheer sent from another phone shows by itself.
+  const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey(), refetchInterval: 8000 } });
   const kin = ok(q);
   const act = useAction();
   const [addOpen, setAddOpen] = useState(false);
@@ -110,12 +122,12 @@ export function KinPage({ me }: { me: Me }) {
                 <div className="flex items-center gap-3">
                   <KinAvatar name={m.name} />
                   <div className="min-w-0 flex-1">
-                    <b className="block text-[16px] font-semibold">{en ? `${m.name} would like to see your progress` : `${nameLabel(m.name, en)} आपकी प्रगति देखना चाहते हैं`}</b>
-                    <span className="nx-sub block !text-[13.5px]">{relationLabel(m.relation, en)}</span>
+                    <b className="block text-lead font-semibold">{en ? `${m.name} would like to see your progress` : `${nameLabel(m.name, en)} आपकी प्रगति देखना चाहते हैं`}</b>
+                    <span className="nx-sub block !text-note">{relationLabel(m.relation, en)}</span>
                   </div>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                  <button type="button" className="nx-pb !min-h-[48px] !text-[15.5px]" disabled={act.busy} onClick={() => void act.run(() => must(updateFamilyMember(m.id, { access: true })))}>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" className="nx-pb !min-h-[48px] !text-body" disabled={act.busy} onClick={() => void act.run(() => must(updateFamilyMember(m.id, { access: true })))}>
                     {en ? "Allow" : "इजाज़त दें"}
                   </button>
                   <button type="button" className="nx-sb grey" disabled={act.busy} onClick={() => void act.run(() => must(updateFamilyMember(m.id, { dismissRequest: true })))}>
@@ -147,7 +159,7 @@ export function KinPage({ me }: { me: Me }) {
                       </small>
                     </span>
                     {c.thanked ? (
-                      <span className="text-[14px] text-ink-soft">{en ? "Thanked" : "शुक्रिया कहा"}</span>
+                      <span className="text-body text-ink-soft">{en ? "Thanked" : "शुक्रिया कहा"}</span>
                     ) : (
                       <button type="button" className="nx-cb" disabled={act.busy} onClick={() => void act.run(() => must(thankFamilyCheer(c.id)))}>
                         {en ? "Say thanks" : "शुक्रिया कहें"}
@@ -177,13 +189,13 @@ export function KinPage({ me }: { me: Me }) {
                       {nameLabel(m.name, en)}
                       <small>{kinText(m, en)}</small>
                     </span>
-                    {!m.access && <b className="text-[14px] font-semibold text-[#d9731a]">{en ? "Off" : "बंद"}</b>}
+                    {!m.access && <b className="text-body font-semibold text-[#d9731a]">{en ? "Off" : "बंद"}</b>}
                     <NIco name="chev" className="text-[#8a94a0]" />
                   </Link>
                 ))
               )}
             </section>
-            <p className="nx-sub mx-1 mt-3 !text-[13px]">
+            <p className="nx-sub mx-1 mt-3 !text-note">
               {en ? "Your family sees only what you allow. Tap a person to give or take away access, at any time." : "परिवार वही देखता है जो आप इजाज़त दें। किसी पर टैप करके आप कभी भी पहुँच दे या हटा सकते हैं।"}
             </p>
           </div>
@@ -218,6 +230,7 @@ export function cheerText(text: string, en: boolean): string {
 
 /** One person: give or stop access, and choose what they can do. */
 export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
+  useFromTop();
   const [lang] = useLang();
   const en = lang === "en";
   const q = useGetMyFamily({ query: { queryKey: getGetMyFamilyQueryKey() } });
@@ -232,15 +245,27 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
         q.isPending ? <Loading /> : <p className="text-ink-soft">{en ? "This person is not in your Kin." : "यह व्यक्ति आपके परिवार में नहीं है।"}</p>
       ) : (
         <div className="mx-auto flex w-full max-w-[560px] flex-col">
-          <section className="card nx-card flex items-center gap-3.5">
+          <section className="card nx-card flex items-center gap-3">
             <KinAvatar name={member.name} size={56} />
             <div className="min-w-0 flex-1">
-              <b className="block text-[18px] font-semibold">{nameLabel(member.name, en)}</b>
+              <b className="block text-title font-semibold">{nameLabel(member.name, en)}</b>
               <span className="nx-sub block">
                 {relationLabel(member.relation, en)}
                 {member.joined ? ` · ${en ? "has opened Kynex" : "Kynex खोल चुके हैं"}` : ""}
               </span>
             </div>
+          </section>
+          <section className="card nx-list mt-3">
+            <Link href={`/kin/${member.id}/view`} className="nx-row">
+              <span className="chip">
+                <NIco name="eye" />
+              </span>
+              <span className="rl">
+                {en ? `See what ${member.name} sees` : `${nameLabel(member.name, en)} को क्या दिखता है, देखें`}
+                <small>{en ? `Open ${member.name}'s page` : `${nameLabel(member.name, en)} का पेज खोलें`}</small>
+              </span>
+              <NIco name="chev" className="text-[#8a94a0]" />
+            </Link>
           </section>
 
           <p className="nx-lbl">{en ? "Mobile number" : "मोबाइल नंबर"}</p>
@@ -274,15 +299,16 @@ export function KinMemberPage({ me, memberId }: { me: Me; memberId: string }) {
                 {PERMISSIONS.map((p) => (
                   <SwitchRow key={p.key} title={p[lang]} on={member.permissions[p.key]} disabled={act.busy} onChange={(on) => void change({ [p.key]: on })} />
                 ))}
+                <SoonRow en={en} title={en ? "Watch me live" : "मुझे लाइव देखें"} note={en ? "You will choose each time you start a session" : "हर बार सेशन शुरू करते समय आप चुनेंगे"} />
               </section>
             </>
           ) : (
-            <p className="nx-sub mx-1 mt-3 !text-[13.5px]">
+            <p className="nx-sub mx-1 mt-3 !text-note">
               {en ? `${member.name} sees nothing of your recovery until you turn this on.` : `जब तक आप चालू नहीं करते, ${nameLabel(member.name, en)} को आपकी रिकवरी का कुछ नहीं दिखता।`}
               {member.requested ? ` ${en ? `${member.name} has asked to see your progress.` : `${nameLabel(member.name, en)} ने आपकी प्रगति देखने को कहा है।`}` : ""}
             </p>
           )}
-          <p className="nx-sub mx-1 mt-3 !text-[13.5px]">{en ? "Your messages with your physio are never shown to your family." : "फ़िज़ियो के साथ आपके संदेश परिवार को कभी नहीं दिखते।"}</p>
+          <p className="nx-sub mx-1 mt-3 !text-note">{en ? "Your messages with your physio are never shown to your family." : "फ़िज़ियो के साथ आपके संदेश परिवार को कभी नहीं दिखते।"}</p>
 
           <div className="mt-5">
             {member.access ? (
@@ -343,10 +369,10 @@ function NumberSheet({
   return (
     <Sheet onClose={onClose} label={en ? `${first}'s mobile number` : `${name} का मोबाइल नंबर`}>
       <h3>{hasNumber ? (en ? `Change ${first}'s number` : `${name} का नंबर बदलें`) : en ? `${first}'s mobile number` : `${name} का मोबाइल नंबर`}</h3>
-      <p className="nx-sub mt-1.5">
+      <p className="nx-sub mt-2">
         {en ? `Kynex sends ${first} a 6-digit code on this number. ${first} sees only what you allow.` : `Kynex इस नंबर पर ${name} को 6 अंकों का कोड भेजता है। ${name} वही देखते हैं जो आप इजाज़त दें।`}
       </p>
-      <label className="mt-3 block text-[13.5px] font-semibold" htmlFor="kin-mobile">
+      <label className="mt-3 block text-note font-semibold" htmlFor="kin-mobile">
         {en ? "Mobile number" : "मोबाइल नंबर"}
       </label>
       <input id="kin-mobile" className="nx-fi" inputMode="tel" autoComplete="off" placeholder="98765 43210" value={value} onChange={(e) => setValue(e.target.value)} />
@@ -363,7 +389,7 @@ function NumberSheet({
       >
         {giveAccess ? (en ? "Save and give access" : "सेव करें और पहुँच दें") : en ? "Save" : "सेव करें"}
       </button>
-      <button type="button" className="nx-sb grey mt-2.5" onClick={onClose}>
+      <button type="button" className="nx-sb grey mt-2" onClick={onClose}>
         {en ? "Not now" : "अभी नहीं"}
       </button>
     </Sheet>

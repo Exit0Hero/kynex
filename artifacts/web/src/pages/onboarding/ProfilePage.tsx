@@ -10,15 +10,15 @@ import { Icon, Step } from "../SignIn.tsx";
 
 /** Mobile Screens v2: Male / Female only. */
 const GENDERS = [
-  { value: "male", label: "Male" },
-  { value: "female", label: "Female" },
+  { value: "male", label: "Male", labelHi: "पुरुष" },
+  { value: "female", label: "Female", labelHi: "महिला" },
 ] as const;
 
 type Gender = (typeof GENDERS)[number]["value"];
 
 const LANGUAGES = [
-  { value: "en", label: "English", sub: "English" },
-  { value: "hi", label: "हिन्दी", sub: "Hindi" },
+  { value: "en", label: "English", sub: "English", subHi: "अंग्रेज़ी" },
+  { value: "hi", label: "हिन्दी", sub: "Hindi", subHi: "हिंदी" },
 ] as const;
 
 const PIN = "M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z";
@@ -45,6 +45,7 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const [lang, setLang] = useLang();
+  const en = lang === "en";
   const fromClinic = !editing && me?.origin === "centre";
   const [name, setName] = useState(editing || fromClinic ? (start?.displayName ?? "") : "");
   const [dateOfBirth, setDateOfBirth] = useState(start?.dateOfBirth?.slice(0, 10) ?? "");
@@ -53,6 +54,10 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
   const [language, setLanguage] = useState<"en" | "hi">(editing ? lang : "en");
   const [message, setMessage] = useState<string>();
   const save = useSaveProfile();
+  // Fork: date of birth, gender and city are always asked here. The server keeps the adult-only check on this step
+  // (routes/me.ts MIN_AGE; upstream made them optional for app sign-ups, 6160fee/f31fb26d, not imported: needs the
+  // owner's product and clinical decision).
+  const birth = true;
   const ready = name.trim() && dateOfBirth && gender && city.trim();
   const age = ageFrom(dateOfBirth);
 
@@ -72,34 +77,36 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
       }
       setMessage(res.data.error);
     } catch {
-      setMessage("Can't reach Kynex right now. Check your connection and try again.");
+      setMessage(en ? "Can't reach Kynex right now. Check your connection and try again." : "Kynex से अभी कनेक्ट नहीं हो पा रहा। अपना इंटरनेट चेक करें और फिर कोशिश करें।");
     }
   }
 
-  const label = "text-[12.5px] font-semibold text-ink-faint";
+  const label = "text-note font-semibold text-ink-faint";
   const input = "w-full min-w-0 appearance-none bg-transparent outline-none placeholder:font-normal placeholder:text-[#a0a9b0]";
 
   const button = (
     <button type="submit" disabled={!ready || save.isPending} className="btn-primary">
-      {save.isPending ? "Saving…" : editing ? "Save changes" : "Continue"}
+      {save.isPending ? (en ? "Saving…" : "सेव हो रहा है…") : editing ? (en ? "Save changes" : "बदलाव सेव करें") : en ? "Continue" : "आगे बढ़ें"}
     </button>
   );
   // Built once per render as plain JSX (not a component), so typing never loses focus.
   const fields = (
     <>
-        <div className="-mt-1 flex flex-col gap-2.5">
-          <label className="field flex flex-col py-2.5">
-            <span className={label}>Full name</span>
+        <div className="-mt-1 flex flex-col gap-2">
+          <label className="field flex flex-col py-2">
+            <span className={label}>{en ? "Full name" : "पूरा नाम"}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required className={input} />
           </label>
+          {birth && (
+          <>
           <DateOfBirthField
-            label="Date of birth"
+            label={en ? "Date of birth" : "जन्म की तारीख़"}
             value={dateOfBirth}
             onChange={setDateOfBirth}
-            right={age !== undefined && <span className="shrink-0 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{age} years</span>}
+            right={age !== undefined && <span className="shrink-0 rounded-full bg-brand-100 px-2 py-1 text-xs font-bold text-brand-700">{age} {en ? "years" : "साल"}</span>}
           />
           <div>
-            <div className="mb-1.5 ml-1 text-xs font-semibold text-ink-faint">Gender</div>
+            <div className="mb-2 ml-1 text-xs font-semibold text-ink-faint">{en ? "Gender" : "लिंग"}</div>
             <div className="flex rounded-full bg-cream p-1">
               {GENDERS.map((g) => (
                 <button
@@ -107,23 +114,27 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
                   type="button"
                   aria-pressed={gender === g.value}
                   onClick={() => setGender(g.value)}
-                  className={`flex-1 rounded-full px-3 py-2.5 text-[15px] font-semibold ${gender === g.value ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,.1)]" : "text-ink-soft"}`}
+                  className={`flex-1 rounded-full px-3 py-3 text-body font-semibold ${gender === g.value ? "bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,.1)]" : "text-ink-soft"}`}
                 >
-                  {g.label}
+                  {en ? g.label : g.labelHi}
                 </button>
               ))}
             </div>
           </div>
-          <label className="field flex flex-col py-2.5">
-            <span className={label}>Where do you live?</span>
+          </>
+          )}
+          {birth && (
+          <label className="field flex flex-col py-2">
+            <span className={label}>{en ? "Where do you live?" : "आप कहाँ रहते हैं?"}</span>
             <span className="flex items-center gap-2">
               <Icon d={PIN} size={18} className="shrink-0 text-accent-600" />
-              <PlaceInput value={city} onChange={setCity} placeholder="Area, city or PIN code" className={input} />
+              <PlaceInput value={city} onChange={setCity} placeholder={en ? "Area, city or PIN code" : "इलाक़ा, शहर या PIN code"} className={input} />
             </span>
           </label>
+          )}
           <div>
-            <div className="mb-1.5 ml-1 mt-1 text-xs font-semibold text-ink-faint">Language</div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="mb-2 ml-1 mt-1 text-xs font-semibold text-ink-faint">{en ? "Language" : "भाषा"}</div>
+            <div className="grid grid-cols-2 gap-2">
               {LANGUAGES.map((l) => (
                 <button
                   key={l.value}
@@ -133,8 +144,8 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
                   className={`card flex items-center gap-2 px-4 py-3 text-left ${language === l.value ? "!border-2 !border-accent-500 !bg-[#FFF6EC]" : ""}`}
                 >
                   <span className="flex-1">
-                    <span className="block text-[16.5px] font-semibold">{l.label}</span>
-                    <span className="block text-xs text-ink-faint">{l.sub}</span>
+                    <span className="block text-title font-semibold">{l.label}</span>
+                    <span className="block text-xs text-ink-faint">{en ? l.sub : l.subHi}</span>
                   </span>
                   <span className={`grid size-6 place-items-center rounded-full border-2 ${language === l.value ? "border-accent-500 bg-accent-500 text-ink" : "border-[#C9C3B5]"}`}>
                     {language === l.value && <Icon d={CHECK} size={14} className="[stroke-width:3]" />}
@@ -142,7 +153,7 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
                 </button>
               ))}
             </div>
-            <p className="ml-1 mt-2 text-xs text-ink-faint">You can change this any time in Account.</p>
+            <p className="ml-1 mt-2 text-xs text-ink-faint">{en ? "You can change this any time in Account." : "आप इसे कभी भी अकाउंट में बदल सकते हैं।"}</p>
           </div>
         </div>
         {message && (
@@ -156,7 +167,7 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
   if (editing) {
     return (
       <form onSubmit={submit}>
-        <Shell me={editing} title="Edit profile" back={{ href: "/account", label: "Account" }}>
+        <Shell me={editing} title={en ? "Edit profile" : "प्रोफ़ाइल बदलें"} back={{ href: "/account", label: en ? "Account" : "अकाउंट" }}>
           <div className="card flex flex-col gap-4 p-5">{fields}</div>
           {button}
         </Shell>
@@ -166,20 +177,20 @@ export function ProfilePage({ editing, me }: { editing?: Me; me?: Me } = {}) {
   return (
     <form onSubmit={submit}>
       <Step footer={button}>
-        <div className="eyebrow">Step 3 of 4</div>
-        <h1 className="h-display text-[28px]">{fromClinic ? "Check your details" : "Tell us about you"}</h1>
+        <div className="eyebrow">{en ? "Step 3 of 4" : "स्टेप 3 / 4"}</div>
+        <h1 className="h-display text-ask">{fromClinic ? (en ? "Check your details" : "अपनी जानकारी चेक करें") : en ? "Tell us about you" : "हमें अपने बारे में बताएं"}</h1>
         {fromClinic && me && (
           <div className="card-navy flex items-center gap-3 p-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#FFB15C]">
               <Icon d={PERSON} size={22} />
             </span>
             <span>
-              <span className="block text-xs font-bold text-[#FFB15C]">Invited by {me.clinic.name}</span>
-              <span className="block text-[15px] font-semibold">{me.physioName ? `${me.physioName}, your physio` : "Your QI Spine clinic"}</span>
+              <span className="block text-xs font-bold text-[#FFB15C]">{en ? `Invited by ${me.clinic.name}` : `${me.clinic.name} ने बुलाया है`}</span>
+              <span className="block text-body font-semibold">{me.physioName ? (en ? `${me.physioName}, your physio` : `${me.physioName}, आपके फ़िज़ियो`) : en ? "Your QI Spine clinic" : "आपका QI Spine क्लिनिक"}</span>
             </span>
           </div>
         )}
-        {fromClinic && <p className="-mt-2 text-sm text-ink-soft">Your clinic filled these in. Correct anything that&apos;s wrong.</p>}
+        {fromClinic && <p className="-mt-2 text-sm text-ink-soft">{en ? "Your clinic filled these in. Correct anything that's wrong." : "ये जानकारी आपके क्लिनिक ने भरी है। कुछ ग़लत हो तो ठीक कर लें।"}</p>}
         {fields}
       </Step>
     </form>

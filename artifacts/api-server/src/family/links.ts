@@ -90,7 +90,31 @@ async function reportsOf(patientId: string) {
   }));
 }
 
-/** Only explicit patient permissions decide which recovery fields leave the server. */
+/**
+ * What a family member sees of one patient. Only explicit patient permissions decide which recovery fields leave the
+ * server: with access off, or a permission off, that part is null. Also used for the patient's own "see what they
+ * see" view (GET /me/family/:memberId/view, from upstream 55515559), so the preview can never show more than the member.
+ */
+export async function followRow(link: Link, patientName: string) {
+  const permissions = {
+    progress: link.access && link.permProgress,
+    reports: link.access && link.permReports,
+    messages: link.access && link.permMessages,
+  };
+  return {
+    linkId: link.id,
+    patientName,
+    relation: link.relation,
+    memberName: link.name,
+    access: link.access,
+    requested: link.requested && !link.access,
+    permissions,
+    progress: permissions.progress ? await progressOf(link.patientId, link.clinicId) : null,
+    reports: permissions.reports ? await reportsOf(link.patientId) : null,
+  };
+}
+
+/** Everyone a family member follows. */
 export async function followingFor(user: { id: string; mobile: string | null }) {
   const { db } = await getDb();
   const where = user.mobile ? or(eq(familyLinks.memberUserId, user.id), eq(familyLinks.mobile, user.mobile)) : eq(familyLinks.memberUserId, user.id);
@@ -107,22 +131,7 @@ export async function followingFor(user: { id: string; mobile: string | null }) 
         .set({ memberUserId: user.id, joinedAt: link.joinedAt ?? new Date(), updatedAt: new Date() })
         .where(eq(familyLinks.id, link.id));
     }
-    const permissions = {
-      progress: link.access && link.permProgress,
-      reports: link.access && link.permReports,
-      messages: link.access && link.permMessages,
-    };
-    following.push({
-      linkId: link.id,
-      patientName,
-      relation: link.relation,
-      memberName: link.name,
-      access: link.access,
-      requested: link.requested && !link.access,
-      permissions,
-      progress: permissions.progress ? await progressOf(link.patientId, link.clinicId) : null,
-      reports: permissions.reports ? await reportsOf(link.patientId) : null,
-    });
+    following.push(await followRow(link, patientName));
   }
   return { following };
 }

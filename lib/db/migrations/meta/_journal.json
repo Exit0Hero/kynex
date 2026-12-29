@@ -106,6 +106,48 @@
       "when": 1798070400000,
       "tag": "0014_form_events",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798100000000,
+      "tag": "0015_m7a_signup_said",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798100184499,
+      "tag": "0016_m8a_scan_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798280129135,
+      "tag": "0017_m9a_centres",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798280319677,
+      "tag": "0018_m9a_shop",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798280929162,
+      "tag": "0019_m9a_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798451796748,
+      "tag": "0020_m9b_app_updates",
+      "breakpoints": true
     }
   ]
 }

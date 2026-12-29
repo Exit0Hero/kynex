@@ -32,7 +32,7 @@ export function PlanSheet() {
         <span className="grid size-[54px] place-items-center rounded-[17px] bg-accent-50 text-accent-600">
           <Ico name="list" size={26} />
         </span>
-        <h2 id="plan-sheet-title" className="mt-3 text-[21px] font-bold tracking-tight">
+        <h2 id="plan-sheet-title" className="mt-3 text-sub font-bold tracking-tight">
           {en ? "Let's build your plan" : "आइए आपकी योजना बनाएँ"}
         </h2>
         <p className="text-sm text-ink-soft">

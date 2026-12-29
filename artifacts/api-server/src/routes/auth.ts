@@ -287,6 +287,7 @@ export async function toMe(user: Omit<SignedInUser, "sessionId"> & { sessionId?:
     origin: patient ? ((profile?.origin === "centre" ? "centre" : "direct") as "centre" | "direct") : null,
     physioName: patient ? await physioOf(user.id) : null,
     testAccount: patient && isTestAccount(user.mobile),
+    assessmentDoneAt: patient ? (profile?.questionnaireDoneAt?.toISOString() ?? null) : null,
     // Staff never see the signup steps.
     onboarding: {
       consented: patient ? await hasFullConsent(user.id) : true,

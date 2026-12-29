@@ -1,4 +1,5 @@
-import { boolean, date, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, date, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { clinics } from "./clinics.ts";
 import { users } from "./users.ts";
 
@@ -71,9 +72,12 @@ export const appointments = pgTable(
     clinicId: uuid("clinic_id")
       .notNull()
       .references(() => clinics.id),
-    clinicianId: uuid("clinician_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+    /** Empty only for a visit booked at a QI Spine centre (`centreId`), where the centre decides who sees them. */
+    clinicianId: uuid("clinician_id").references(() => users.id, { onDelete: "cascade" }),
+    /** The QI Spine centre of a visit the patient booked on the centre calendar (an id from centres/list.ts). */
+    centreId: text("centre_id"),
+    /** Booked while the centre's times were made up for testing: the centre was never told. Removed before launch. */
+    test: boolean("test").notNull().default(false),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -98,6 +102,11 @@ export const appointments = pgTable(
     index("appointments_clinician_time_idx").on(t.clinicianId, t.startsAt),
     index("appointments_patient_time_idx").on(t.patientId, t.startsAt),
     index("appointments_clinic_time_idx").on(t.clinicId, t.startsAt),
+    // Two people can never hold the same time at the same centre: the database itself refuses the second.
+    uniqueIndex("appointments_centre_time_unique")
+      .on(t.centreId, t.startsAt)
+      .where(sql`centre_id is not null and status in ('booked', 'confirmed', 'arrived')`),
+    check("appointments_who_check", sql`clinician_id is not null or centre_id is not null`),
   ],
 );
 

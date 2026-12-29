@@ -43,7 +43,8 @@ export const SignInBody = zod.object({
 })
 
 export const SignInResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -102,7 +103,8 @@ export const VerifySignInCodeBody = zod.object({
 })
 
 export const VerifySignInCodeResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -139,7 +141,8 @@ export const SignInWithInviteBody = zod.object({
 })
 
 export const SignInWithInviteResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -344,6 +347,8 @@ export const ListClinicPatientsResponse = zod.object({
   "email": zod.string().nullable().describe('The patient\'s email for invites, if the clinic has it.'),
   "origin": zod.enum(['direct', 'centre']),
   "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
+  "safetyNotAsked": zod.boolean().describe('The sign-up was finished without the safety check, so no open flag does not mean no danger signs.'),
+  "signsMentioned": zod.string().nullable().describe('What the patient said, in their own words, when they named a danger sign while talking and the safety check did not ask. Null when nothing was named.'),
   "openFlags": zod.array(zod.object({
   "id": zod.uuid(),
   "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert']),
@@ -384,6 +389,8 @@ export const AddClinicPatientResponse = zod.object({
   "email": zod.string().nullable().describe('The patient\'s email for invites, if the clinic has it.'),
   "origin": zod.enum(['direct', 'centre']),
   "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
+  "safetyNotAsked": zod.boolean().describe('The sign-up was finished without the safety check, so no open flag does not mean no danger signs.'),
+  "signsMentioned": zod.string().nullable().describe('What the patient said, in their own words, when they named a danger sign while talking and the safety check did not ask. Null when nothing was named.'),
   "openFlags": zod.array(zod.object({
   "id": zod.uuid(),
   "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert']),
@@ -435,7 +442,8 @@ export const AcceptConsentBody = zod.object({
 })
 
 export const AcceptConsentResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -465,7 +473,8 @@ export const AcceptConsentResponse = zod.object({
  * @summary Remind me later on the dashboard sheet. Hidden for 24 hours. Patients only.
  */
 export const DismissPlanPromptResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -495,7 +504,8 @@ export const DismissPlanPromptResponse = zod.object({
  * @summary Test accounts only: clear consent, profile, questionnaire, safety stops, plan and sessions so the journey can be tried again. Patients only.
  */
 export const StartAgainResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -522,7 +532,7 @@ export const StartAgainResponse = zod.object({
 
 
 /**
- * @summary Save the signup profile (name, date of birth, gender, city, language). Patients only.
+ * @summary Save the signup profile (name, date of birth, gender, city, language). Patients only. Date of birth, gender and city are required by the server unless the 12-question sign-up is switched on (KYNEX_NEW_SIGNUP=twelve).
  */
 export const saveProfileBodyDisplayNameMax = 80;
 
@@ -532,14 +542,15 @@ export const saveProfileBodyCityMax = 80;
 
 export const SaveProfileBody = zod.object({
   "displayName": zod.string().min(1).max(saveProfileBodyDisplayNameMax),
-  "dateOfBirth": zod.iso.date(),
-  "gender": zod.enum(['female', 'male', 'other', 'prefer_not_to_say']),
-  "city": zod.string().min(1).max(saveProfileBodyCityMax),
+  "dateOfBirth": zod.iso.date().optional(),
+  "gender": zod.enum(['female', 'male', 'other', 'prefer_not_to_say']).optional(),
+  "city": zod.string().min(1).max(saveProfileBodyCityMax).optional(),
   "language": zod.enum(['en', 'hi'])
 })
 
 export const SaveProfileResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -575,7 +586,8 @@ export const SignOutResponse = zod.void()
  * @summary Who is signed in on this device?
  */
 export const GetMeResponse = zod.object({
-  "testAccount": zod.boolean().describe('A ready-made test account (phase 1). Test accounts can start the journey again from the app.'),
+  "testAccount": zod.boolean().describe('A ready-made test account (this fork has no open testing). Test accounts can start the journey again from the app.'),
+  "assessmentDoneAt": zod.iso.datetime({"offset":true}).nullable().describe('Patients: when the assessment questions were finished, or null.'),
   "origin": zod.union([zod.literal('direct'),zod.literal('centre'),zod.literal(null)]).nullable().describe('Patients: centre = added by a QI Spine clinic; direct = joined through the app. Staff: null.'),
   "physioName": zod.string().nullable().describe('Patients: the name of their physio (care team), if one is assigned.'),
   "language": zod.enum(['en', 'hi']),
@@ -3645,7 +3657,7 @@ export const GetMyFamilyResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "maskedMobile": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3659,7 +3671,7 @@ export const GetMyFamilyResponse = zod.object({
   "cheers": zod.array(zod.object({
   "id": zod.uuid(),
   "from": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
   "createdAt": zod.iso.datetime({"offset":true}),
   "thanked": zod.boolean()
@@ -3679,7 +3691,7 @@ export const addFamilyMemberBodyMobileMax = 20;
 
 export const AddFamilyMemberBody = zod.object({
   "name": zod.string().min(1).max(addFamilyMemberBodyNameMax),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "mobile": zod.string().min(addFamilyMemberBodyMobileMin).max(addFamilyMemberBodyMobileMax)
 })
 
@@ -3687,7 +3699,7 @@ export const AddFamilyMemberResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "maskedMobile": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3701,7 +3713,7 @@ export const AddFamilyMemberResponse = zod.object({
   "cheers": zod.array(zod.object({
   "id": zod.uuid(),
   "from": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
   "createdAt": zod.iso.datetime({"offset":true}),
   "thanked": zod.boolean()
@@ -3734,7 +3746,7 @@ export const UpdateFamilyMemberResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "maskedMobile": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3748,11 +3760,50 @@ export const UpdateFamilyMemberResponse = zod.object({
   "cheers": zod.array(zod.object({
   "id": zod.uuid(),
   "from": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
   "createdAt": zod.iso.datetime({"offset":true}),
   "thanked": zod.boolean()
 }))
+})
+
+
+/**
+ * @summary The patient sees exactly what this family member sees - their own recovery, cut down to what they allow (patient only, own Kin only).
+ */
+export const ViewAsFamilyMemberParams = zod.object({
+  "memberId": zod.uuid()
+})
+
+export const ViewAsFamilyMemberResponse = zod.object({
+  "linkId": zod.uuid(),
+  "patientName": zod.string(),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
+  "memberName": zod.string(),
+  "access": zod.boolean(),
+  "requested": zod.boolean(),
+  "permissions": zod.object({
+  "progress": zod.boolean(),
+  "reports": zod.boolean(),
+  "messages": zod.boolean()
+}),
+  "progress": zod.union([zod.object({
+  "painFirst": zod.int().nullable(),
+  "painLatest": zod.int().nullable(),
+  "streakDays": zod.int(),
+  "sessionsDone": zod.int(),
+  "todayDone": zod.int(),
+  "todayPlanned": zod.int()
+}),zod.null()]),
+  "reports": zod.union([zod.array(zod.object({
+  "id": zod.uuid(),
+  "day": zod.iso.date().describe('A clinic day (India time), YYYY-MM-DD.'),
+  "startedAt": zod.iso.datetime({"offset":true}),
+  "status": zod.enum(['in-progress', 'completed', 'stopped', 'red-flag']),
+  "exercises": zod.int(),
+  "painBefore": zod.int().nullable(),
+  "painAfter": zod.int().nullable()
+})),zod.null()])
 })
 
 
@@ -3767,7 +3818,7 @@ export const ThankFamilyCheerResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "maskedMobile": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3781,7 +3832,7 @@ export const ThankFamilyCheerResponse = zod.object({
   "cheers": zod.array(zod.object({
   "id": zod.uuid(),
   "from": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "text": zod.enum(['Proud of you', 'Keep going', 'Well done today']),
   "createdAt": zod.iso.datetime({"offset":true}),
   "thanked": zod.boolean()
@@ -3796,7 +3847,7 @@ export const GetFollowingResponse = zod.object({
   "following": zod.array(zod.object({
   "linkId": zod.uuid(),
   "patientName": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "memberName": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3837,7 +3888,7 @@ export const AskToFollowResponse = zod.object({
   "following": zod.array(zod.object({
   "linkId": zod.uuid(),
   "patientName": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "memberName": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3882,7 +3933,7 @@ export const SendFamilyCheerResponse = zod.object({
   "following": zod.array(zod.object({
   "linkId": zod.uuid(),
   "patientName": zod.string(),
-  "relation": zod.enum(['spouse', 'son', 'daughter', 'friend', 'other']),
+  "relation": zod.enum(['spouse', 'son', 'daughter', 'mother', 'father', 'friend', 'other']),
   "memberName": zod.string(),
   "access": zod.boolean(),
   "requested": zod.boolean(),
@@ -3909,4 +3960,215 @@ export const SendFamilyCheerResponse = zod.object({
   "painAfter": zod.int().nullable()
 })),zod.null()])
 }))
+})
+
+
+/**
+ * @summary The patient's notifications, newest first, with how many are unread.
+ */
+export const ListNotificationsResponse = zod.object({
+  "unread": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.string(),
+  "group": zod.enum(['care', 'offers']),
+  "title": zod.string(),
+  "body": zod.string(),
+  "link": zod.string(),
+  "at": zod.iso.datetime({"offset":true}),
+  "unread": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Mark some notifications as read, or all of them when no ids are given.
+ */
+export const readNotificationsBodyIdsMax = 100;
+
+
+
+export const ReadNotificationsBody = zod.object({
+  "ids": zod.array(zod.uuid()).max(readNotificationsBodyIdsMax).optional().describe('Leave out for all.')
+})
+
+export const ReadNotificationsResponse = zod.object({
+  "unread": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "kind": zod.string(),
+  "group": zod.enum(['care', 'offers']),
+  "title": zod.string(),
+  "body": zod.string(),
+  "link": zod.string(),
+  "at": zod.iso.datetime({"offset":true}),
+  "unread": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Send a test notification to the signed-in patient's own phones. In production, test accounts only.
+ */
+export const SendTestNotificationResponse = zod.object({
+  "outcome": zod.enum(['sent', 'no_device', 'push_not_set_up', 'failed'])
+})
+
+
+/**
+ * @summary The patient's choices (care reminders, offers, reminder time, quiet hours) and whether this server can reach phones.
+ */
+export const GetNotificationSettingsResponse = zod.object({
+  "on": zod.boolean().describe('The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page.'),
+  "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
+  "care": zod.boolean(),
+  "updates": zod.boolean().describe('"The app has been updated". On until the patient turns it off; care off does not turn it off.'),
+  "offers": zod.boolean(),
+  "offersAllowed": zod.boolean().describe('False for anyone under 18 or whose age is not known: do not show the Offers switch.'),
+  "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
+  "quietStart": zod.int(),
+  "quietEnd": zod.int(),
+  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.'),
+  "saidYes": zod.boolean().describe('The patient said yes to Kynex\'s own question.'),
+  "ask": zod.enum(['none', 'first', 'finish']).describe('Whether Home may ask now. first - Kynex\'s own question. finish - they said yes, but this device cannot be reached yet.'),
+  "inviteOffers": zod.boolean().describe('Offers have never been answered: Care may show the invitation.'),
+  "offer": zod.union([zod.object({
+  "id": zod.string(),
+  "seller": zod.enum(['centre', 'shop']),
+  "title": zod.string(),
+  "titleHi": zod.string(),
+  "line": zod.string(),
+  "lineHi": zod.string(),
+  "more": zod.string(),
+  "moreHi": zod.string(),
+  "action": zod.enum(['choose_time', 'see_product']),
+  "link": zod.string()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Change some of the choices. Turning care or offers on or off is also kept as a dated record.
+ */
+export const updateNotificationSettingsBodyReminderMinuteMin = 0;
+export const updateNotificationSettingsBodyReminderMinuteMax = 1439;
+
+export const updateNotificationSettingsBodyQuietStartMin = 0;
+export const updateNotificationSettingsBodyQuietStartMax = 1439;
+
+export const updateNotificationSettingsBodyQuietEndMin = 0;
+export const updateNotificationSettingsBodyQuietEndMax = 1439;
+
+export const updateNotificationSettingsBodyHideOfferMax = 60;
+
+
+
+export const UpdateNotificationSettingsBody = zod.object({
+  "care": zod.boolean().optional(),
+  "updates": zod.boolean().optional(),
+  "offers": zod.boolean().optional(),
+  "reminderMinute": zod.int().min(updateNotificationSettingsBodyReminderMinuteMin).max(updateNotificationSettingsBodyReminderMinuteMax).nullish(),
+  "quietStart": zod.int().min(updateNotificationSettingsBodyQuietStartMin).max(updateNotificationSettingsBodyQuietStartMax).optional(),
+  "quietEnd": zod.int().min(updateNotificationSettingsBodyQuietEndMin).max(updateNotificationSettingsBodyQuietEndMax).optional(),
+  "ask": zod.enum(['yes', 'not_now']).optional().describe('The answer to Kynex\'s own question.'),
+  "hideOffer": zod.string().max(updateNotificationSettingsBodyHideOfferMax).optional(),
+  "language": zod.enum(['en', 'hi']).optional().describe('The language the app is set to, so messages on the phone match it.')
+})
+
+export const UpdateNotificationSettingsResponse = zod.object({
+  "on": zod.boolean().describe('The master switch on this server (KYNEX_PUSH). While false the app shows no bell, no question, no offers and no settings page.'),
+  "publicKey": zod.string().nullable().describe('Null while this server cannot reach phones; then do not ask the patient to allow notifications.'),
+  "care": zod.boolean(),
+  "updates": zod.boolean().describe('"The app has been updated". On until the patient turns it off; care off does not turn it off.'),
+  "offers": zod.boolean(),
+  "offersAllowed": zod.boolean().describe('False for anyone under 18 or whose age is not known: do not show the Offers switch.'),
+  "reminderMinute": zod.int().nullable().describe('Minutes after midnight, India time. Null: no daily reminder.'),
+  "quietStart": zod.int(),
+  "quietEnd": zod.int(),
+  "deviceSaved": zod.boolean().describe('This sign-in has a saved device.'),
+  "saidYes": zod.boolean().describe('The patient said yes to Kynex\'s own question.'),
+  "ask": zod.enum(['none', 'first', 'finish']).describe('Whether Home may ask now. first - Kynex\'s own question. finish - they said yes, but this device cannot be reached yet.'),
+  "inviteOffers": zod.boolean().describe('Offers have never been answered: Care may show the invitation.'),
+  "offer": zod.union([zod.object({
+  "id": zod.string(),
+  "seller": zod.enum(['centre', 'shop']),
+  "title": zod.string(),
+  "titleHi": zod.string(),
+  "line": zod.string(),
+  "lineHi": zod.string(),
+  "more": zod.string(),
+  "moreHi": zod.string(),
+  "action": zod.enum(['choose_time', 'see_product']),
+  "link": zod.string()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Remember this browser so notifications can reach it. Signing out forgets it.
+ */
+export const saveNotificationDeviceBodyEndpointMax = 1000;
+
+export const saveNotificationDeviceBodyP256dhMax = 200;
+
+export const saveNotificationDeviceBodyAuthMax = 100;
+
+
+
+export const SaveNotificationDeviceBody = zod.object({
+  "endpoint": zod.string().max(saveNotificationDeviceBodyEndpointMax),
+  "p256dh": zod.string().max(saveNotificationDeviceBodyP256dhMax),
+  "auth": zod.string().max(saveNotificationDeviceBodyAuthMax)
+})
+
+export const SaveNotificationDeviceResponse = zod.void()
+
+
+/**
+ * @summary Forget this device (the one this sign-in saved).
+ */
+export const RemoveNotificationDeviceResponse = zod.void()
+
+
+/**
+ * @summary What is new in the app since this patient last read it, for the pop-up on Home. Empty when there is nothing, or they have just signed up.
+ */
+export const getWhatsNewResponsePointsMax = 5;
+
+
+
+export const GetWhatsNewResponse = zod.object({
+  "version": zod.string().nullable().describe('The newest version in the list; send it back when they press OK. An id only, never shown.'),
+  "points": zod.array(zod.object({
+  "icon": zod.enum(['file', 'list', 'level', 'users', 'eye', 'pin', 'cal', 'bell', 'play', 'chat', 'heart', 'mic', 'target', 'chart']),
+  "en": zod.string(),
+  "hi": zod.string()
+})).max(getWhatsNewResponsePointsMax)
+})
+
+
+/**
+ * @summary The patient pressed OK on the pop-up. It then stays away on all their devices.
+ */
+export const saveUpdateSeenBodyVersionRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}(-[2-9])?$');
+
+
+export const SaveUpdateSeenBody = zod.object({
+  "version": zod.string().regex(saveUpdateSeenBodyVersionRegExp)
+})
+
+export const SaveUpdateSeenResponse = zod.void()
+
+
+/**
+ * @summary For the scheduled job only (header x-kynex-run-key) - find what is due and send it.
+ */
+export const RunNotificationsResponse = zod.object({
+  "on": zod.boolean().describe('False while KYNEX_PUSH is not on: nothing is looked at or sent'),
+  "sent": zod.int(),
+  "skipped": zod.int(),
+  "waiting": zod.int(),
+  "failed": zod.int(),
+  "more": zod.boolean().describe('The time was up before everything was handled: call again'),
+  "problems": zod.int().describe('Parts of Kynex that could not be read')
 })

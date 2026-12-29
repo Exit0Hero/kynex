@@ -41,11 +41,25 @@ Columns: `id`, `clinic_id`, `patient_id` (users, cascade), `code_hash` (unique),
 ### family_links and family_cheers (Kin, migration 0013)
 
 Patients add real people to Kin; no placeholder identities are created. `family_links`: `id`, `clinic_id`, `patient_id` (users, cascade), `name`,
-`relation` (`spouse`, `son`, `daughter`, `friend`, `other`), `mobile` (E.164), `member_user_id` (the family member's own `users` account, linked on sign-in),
+`relation` (`spouse`, `son`, `daughter`, `mother`, `father`, `friend`, `other`; mother and father added in the 29 Dec 2026 upstream sync), `mobile` (E.164), `member_user_id` (the family member's own `users` account, linked on sign-in),
 `access`, `requested`, `requested_at`, `perm_progress`, `perm_reports`, `perm_messages`, `allowed_at`, `joined_at`, `created_at`, `updated_at`.
 Access and each sharing permission default off. A patient may add multiple people, but a mobile number can appear only once for that patient.
 `family_cheers`: `id`, `clinic_id`, `link_id` (cascade), `patient_id` (cascade), `text` (one of three fixed cheers), `thanked_at`, `created_at`.
 Family members sign in with their mobile number and one-time code. The server sends only data covered by the patient's current permissions.
+
+### signup_said (sign-up conversation, 23 Dec 2026)
+
+What the patient told Kynex in their own words while signing up. One row per thing known, unique on (`user_id`, `key`):
+`id`, `clinic_id`, `user_id` (users, cascade), `key`, `kind`, `text`, `words`, `about`, `created_at`, `updated_at`.
+- `kind = said`: goes with a question (`key` is the question id, such as `2.3`). The answer itself stays in
+  `questionnaire_answers`; this row keeps how it reads in the patient's words (`text`, "6 years") and the words it came
+  from (`words`). It is removed when the patient picks that answer by touch.
+- `kind = extra`: something worth keeping that no question asks (`key` is one of `x.exercise`, `x.helped`, `x.test`,
+  `x.side`, `x.eases`).
+- `kind = unsure`: a word Kynex could not place, waiting for the patient's yes or no (`about` is the key a yes confirms).
+Wiped with the rest of the journey when a test patient starts again (or an admin resets the patient).
+
+> **The 12 sign-up questions (23 Dec 2026).** Their answers are rows of `questionnaire_answers` too, with `question_id` "s1" to "s12". For these rows `set_version` is the version of the 12 (`TWELVE_VERSION` in `artifacts/api-server/src/questionnaire/twelve.ts`), not of the question sheet, so each answer says which wording it was given against; `answered_at` is the date. Question 1 is a list of `{ place, spot, level }`; "tick all" questions are lists of the choices; the rest are one choice. A warning answer to question 2 or 3 adds a row to `safety_flags` (`urgent_call` with `stopped = 1` for the two that stop the sign-up, `alert` for the others). What the patient said aloud is in `signup_said`, as before; its `kind` "later" with key `later.notnow` records the day a Home question was put off.
 
 ### sign_in_codes (M1b)
 One row per one-time code sent to a mobile number. Not tied to a clinic.
@@ -186,6 +200,8 @@ Leave (with a doctor) or clinic holiday (no doctor), from/to dates and a reason.
 |---|---|---|
 | id | uuid | primary key |
 | clinic_id, clinician_id, patient_id, visit_type_id | uuid | |
+| centre_id | text | a visit booked at a QI Spine centre (id from centres/list.ts); clinician_id is then empty. Two active visits can never share a centre and a time: a unique index refuses the second |
+| test | boolean | booked while the centre's times were made up; delete these rows before launch |
 | starts_at, ends_at | timestamptz | |
 | status | text | booked, confirmed, arrived, completed, no-show, cancelled |
 | series_id | uuid | shared by a repeating series |
@@ -197,6 +213,20 @@ Leave (with a doctor) or clinic holiday (no doctor), from/to dates and a reason.
 ### waitlist (M5b)
 A patient waiting for a slot between two dates (any time, morning or afternoon). When a visit is cancelled or moved, the
 first matching entry is `offered` that time (held up to 12 hours); declined or expired offers move on to the next person.
+
+### scan_reports, scan_report_files (24 Dec 2026)
+A scan or test report the patient added (`type`: xray, mri, ct, blood or other) and its files in order: a photo of each
+page, or a PDF (`mime` is worked out from the file itself; `content` holds the file). Only the patient can open or remove
+it; the care team's view is not built yet. Removing a report, or starting again, deletes its files. The patient's
+agreement is a row in `consents` (`purpose` = `scan_reports`). Limits: 10 MB a file, 20 pages a report, 20 reports, 60 MB in all.
+The files sit in the database for the test build; a separate private file store is better before launch.
+
+### Notifications (26 Dec 2026)
+
+`push_devices`: one phone or browser allowed to receive notifications, tied to that device's sign-in (signing out deletes it).
+`notification_settings`: a patient's choices; no row means care on, offers off, quiet 9 pm to 8 am, no reminder time. Also what Home needs to ask at the right time: `said_yes`, `not_now_count`, `asked_at`; and `hidden_offers`.
+`notification_choices`: every on/off of care or offers with its date and wording; rows are only added.
+`notifications`: the send queue and the list inside the app. The words are not stored, only what fills them in. See `docs/NOTIFICATIONS.md`.
 
 ## Migrations
 
@@ -216,6 +246,18 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0011 | 8 Dec 2026 | Camera range level | `0011_camera_range_level.sql` | Adds the camera range-level field; retained from the integrated fork history |
 | 0012 | 12 Dec 2026 | Cognitive care AI | `0012_ai_cognitive_care.sql` | Creates the AI conversations, memories, escalations and knowledge tables; safe to re-run |
 | 0013 | 18 Dec 2026 | Kin (family access) | `0013_family_links.sql` | Creates dynamic family links and cheers. Role `family` uses the existing text column. Safe to re-run |
+| 0014 | 24 Dec 2026 | Camera form events | `0014_form_events.sql` | Adds `session_exercises.form_events` (nullable jsonb). Safe to re-run |
+| 0015 | 23 Dec 2026 | Sign-up conversation | `0015_m7a_signup_said.sql` | Creates `signup_said`. Safe to re-run. Upstream's `0012_m7a_signup_said.sql`, renumbered in the 29 Dec 2026 sync |
+| 0016 | 24 Dec 2026 | Scan reports | `0016_m8a_scan_reports.sql` | Creates `scan_reports` and `scan_report_files`. Safe to re-run. Upstream's `0013` |
+| 0017 | 26 Dec 2026 | M9a | `0017_m9a_centres.sql` | users: home_pin, journey (centre or app), centre_id. appointments: centre_id, test, clinician_id may be empty for a centre visit, no two visits at one centre and time. Safe to re-run. Upstream's `0015` |
+| 0018 | 26 Dec 2026 | Shop and subscription | `0018_m9a_shop.sql` | Creates `shop_products`, `product_suggestions`, `basket_items`, `orders`, `order_items`, `subscription_plans`, `subscriptions`, `payments` (see `docs/SHOP.md`). Safe to re-run. Upstream's `0016` |
+| 0019 | 26 Dec 2026 | Notifications | `0019_m9a_notifications.sql` | Creates `push_devices`, `notification_settings`, `notification_choices`, `notifications`. Safe to re-run. Upstream's `0017` |
+| 0020 | 28 Dec 2026 | App updates | `0020_m9b_app_updates.sql` | Creates `app_updates` (when a version was first seen running, when announced) and `app_update_seen` (the newest one each patient read); adds `notification_settings.updates`. Safe to re-run. Upstream's `0018` |
+
+Not imported from upstream (29 Dec 2026 sync): `0011_m6a_family.sql` (fixed-slot family; superseded by our `0013`) and
+`0014_m9a_family_six.sql` (`family_links.decided_by`, used only by open testing, which this fork does not have).
+Upstream's migrations were renumbered after ours and given journal times later than `0014_form_events`, because the
+migrator only applies a file whose journal time is newer than the last one applied.
 
 **Rule from M2 on:** write every migration so it can run on a database that already has its tables
 (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, constraints added inside `DO $$ … EXCEPTION WHEN duplicate_object`).

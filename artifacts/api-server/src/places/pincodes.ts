@@ -12,7 +12,7 @@ import { config } from "../config.ts";
  * file, search answers "not set up" and patients type their area as plain text.
  */
 export type Place = { id: string; main: string; secondary: string; label: string };
-type Row = { main: string; key: string; district: string; districtKey: string; state: string; pin: string };
+export type Row = { main: string; key: string; district: string; districtKey: string; state: string; pin: string };
 
 let rows: Row[] | null | undefined; // undefined = not loaded yet; null = no file
 
@@ -76,6 +76,9 @@ async function load(): Promise<Row[] | null> {
   console.log(`PIN code directory ready (${rows.length} areas).`);
   return rows;
 }
+
+/** Every area in the directory, or null without the file. Used to place a PIN code near our centres. */
+export const directory = () => load();
 
 const toPlace = (r: Row): Place => {
   const where = [r.district, r.state].filter(Boolean).join(", ");

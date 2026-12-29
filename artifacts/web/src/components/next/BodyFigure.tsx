@@ -25,7 +25,9 @@ const AREAS: Record<string, { f?: Dot[]; b?: Dot[] }> = {
   "Ankle or foot": { f: both(60, 226, 7), b: both(60, 226, 7) },
 };
 
-export function BodyFigure({ picked, onToggle, front, back }: { picked: string[]; onToggle: (area: string) => void; front: string; back: string }) {
+/** `only`: the places that can be picked (the 12-question sign-up offers nine). Left out, every area is offered. */
+export function BodyFigure({ picked, onToggle, front, back, only }: { picked: string[]; onToggle: (area: string) => void; front: string; back: string; only?: string[] }) {
+  const areas = Object.entries(AREAS).filter(([name]) => !only || only.includes(name));
   const shape = (
     <>
       <ellipse cx="50" cy="15" rx="9.8" ry="12.6" />
@@ -52,13 +54,13 @@ export function BodyFigure({ picked, onToggle, front, back }: { picked: string[]
             </defs>
             <g fill={`url(#nxb${view})`}>{shape}</g>
             <g clipPath={`url(#nxc${view})`}>
-              {Object.entries(AREAS).flatMap(([name, a]) =>
+              {areas.flatMap(([name, a]) =>
                 picked.includes(name) ? (a[view] ?? []).map((d, i) => <circle key={`${name}${i}`} cx={d[0]} cy={d[1]} r={d[2] * 1.8} fill={`url(#nxg${view})`} />) : [],
               )}
             </g>
-            {Object.entries(AREAS).flatMap(([name, a]) =>
+            {areas.flatMap(([name, a]) =>
               (a[view] ?? []).map((d, i) => (
-                <g key={`${name}${i}`} onClick={() => onToggle(name)} style={{ cursor: "pointer" }}>
+                <g key={`${name}${i}`} {...(only ? { role: "button", "aria-label": name, "aria-pressed": picked.includes(name) } : {})} onClick={() => onToggle(name)} style={{ cursor: "pointer" }}>
                   <circle cx={d[0]} cy={d[1]} r={picked.includes(name) ? 2.5 : 1.8} fill="#fff" stroke={picked.includes(name) ? "#f48020" : "rgba(40,64,93,.5)"} strokeWidth={picked.includes(name) ? 1.3 : 0.7} />
                   <circle cx={d[0]} cy={d[1]} r={d[2]} fill="transparent" />
                 </g>
@@ -69,5 +71,40 @@ export function BodyFigure({ picked, onToggle, front, back }: { picked: string[]
         </figure>
       ))}
     </div>
+  );
+}
+
+/**
+ * The small figure beside the sentence in the sign-up conversation: one view, nothing to tap, the places that hurt
+ * glowing. It shows the back when a place can only be seen from behind (the lower back), otherwise the front.
+ */
+export function BodyMark({ picked, label, height = 150 }: { picked: string[]; label: string; height?: number }) {
+  const view: "f" | "b" = picked.some((p) => AREAS[p] && !AREAS[p]!.f) || picked.length === 0 ? "b" : "f";
+  const shape = (
+    <>
+      <ellipse cx="50" cy="15" rx="9.8" ry="12.6" />
+      <path d={HALF} />
+      <path transform="translate(100,0) scale(-1,1)" d={HALF} />
+    </>
+  );
+  return (
+    <svg className="nx-bodymark" viewBox="8 0 84 238" style={{ height }} role="img" aria-label={label}>
+      <defs>
+        <linearGradient id="nxbm" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#dfe7f4" />
+          <stop offset="1" stopColor="#a7badb" />
+        </linearGradient>
+        <radialGradient id="nxgm">
+          <stop offset="0" stopColor="#f48020" stopOpacity=".95" />
+          <stop offset=".55" stopColor="#f48020" stopOpacity=".5" />
+          <stop offset="1" stopColor="#f48020" stopOpacity="0" />
+        </radialGradient>
+        <clipPath id="nxcm">{shape}</clipPath>
+      </defs>
+      <g fill="url(#nxbm)">{shape}</g>
+      <g clipPath="url(#nxcm)">
+        {Object.entries(AREAS).flatMap(([name, a]) => (picked.includes(name) ? (a[view] ?? a.f ?? a.b ?? []).map((d, i) => <circle key={`${name}${i}`} cx={d[0]} cy={d[1]} r={d[2] * 1.9} fill="url(#nxgm)" />) : []))}
+      </g>
+    </svg>
   );
 }

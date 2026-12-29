@@ -59,12 +59,12 @@ export function SecurityPage({ me }: { me: Me }) {
         </p>
       )}
       <section className="card px-4 py-1">
-        <div className="flex items-center gap-3.5 border-b border-[#EFEBE2] py-3.5">
+        <div className="flex items-center gap-3 border-b border-[#EFEBE2] py-3">
           <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700">
             <Ico name="lock" size={20} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">{en ? "Open with a PIN" : "पिन से खोलें"}</span>
+            <span className="block text-body font-semibold">{en ? "Open with a PIN" : "पिन से खोलें"}</span>
             <span className="block text-xs text-ink-soft">{pinOn ? (en ? "On · asked each time you open Kynex" : "चालू · हर बार खोलने पर") : en ? "Not set yet" : "अभी नहीं बना"}</span>
           </span>
           {!pinOn && (
@@ -74,20 +74,20 @@ export function SecurityPage({ me }: { me: Me }) {
           )}
         </div>
         {pinOn && (
-          <button type="button" onClick={() => setSettingPin(true)} className="flex w-full items-center gap-3.5 border-b border-[#EFEBE2] py-3.5 text-left">
+          <button type="button" onClick={() => setSettingPin(true)} className="flex w-full items-center gap-3 border-b border-[#EFEBE2] py-3 text-left">
             <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700">
               <Ico name="edit" size={20} />
             </span>
-            <span className="flex-1 text-[15px] font-semibold">{en ? "Change PIN" : "पिन बदलें"}</span>
+            <span className="flex-1 text-body font-semibold">{en ? "Change PIN" : "पिन बदलें"}</span>
             <Ico name="chev" size={18} className="text-ink-faint" />
           </button>
         )}
-        <div className="flex items-center gap-3.5 py-3.5">
+        <div className="flex items-center gap-3 py-3">
           <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700">
             <Ico name="finger" size={20} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">{en ? "Fingerprint or face" : "फ़िंगरप्रिंट या चेहरा"}</span>
+            <span className="block text-body font-semibold">{en ? "Fingerprint or face" : "फ़िंगरप्रिंट या चेहरा"}</span>
             <span className="block text-xs text-ink-soft">
               {bioAvailable === false
                 ? en

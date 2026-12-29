@@ -27,7 +27,7 @@ import { answerText, applicable, byId, checkAnswer, isDue, nextUnanswered, QUEST
 type Phase = "intro" | "starting" | "talking" | "done";
 
 const FIRST = QUESTIONS[0]!.id;
-const CARD = "min-h-14 rounded-2xl border-[1.5px] px-4 py-3 text-left text-[16px] font-semibold transition-colors";
+const CARD = "min-h-14 rounded-2xl border-[1.5px] px-4 py-3 text-left text-lead font-semibold transition-colors";
 const picked = (on: boolean) => (on ? "border-accent-500 bg-[#FFF6EC] text-accent-700" : "border-field bg-white text-ink");
 
 export function TalkPage({ me }: { me: Me }) {
@@ -481,12 +481,12 @@ export function TalkPage({ me }: { me: Me }) {
         </Link>
         <div className="flex flex-col items-center gap-3 text-center lg:mt-4 lg:gap-5">
           <VoiceMark className="size-24 lg:size-36" />
-          <h1 className="h-display text-[30px]">{en ? "Talk to Kynex" : "काइनेक्स से बात करें"}</h1>
-          <p className="text-[17px] text-ink-soft">
+          <h1 className="h-display text-ask-lg">{en ? "Talk to Kynex" : "काइनेक्स से बात करें"}</h1>
+          <p className="text-title text-ink-soft">
             {en ? "A short conversation about what is troubling you. Speak, or tap the answers on the screen, whichever is easiest right now." : "आपकी तकलीफ़ के बारे में एक छोटी सी बातचीत। बोलकर बताएँ, या स्क्रीन पर जवाब टैप करें, जो अभी आसान लगे।"}
           </p>
         </div>
-        <div className="grid grid-cols-3 gap-2.5 lg:mt-2">
+        <div className="grid grid-cols-3 gap-2 lg:mt-2">
           {(
             [
               { icon: "mic", t: en ? "Speak" : "बोलें" },
@@ -494,17 +494,17 @@ export function TalkPage({ me }: { me: Me }) {
               { icon: "edit", t: en ? "Type" : "लिखें" },
             ] as { icon: IconName; t: string }[]
           ).map((w) => (
-            <div key={w.t} className="card flex flex-col items-center gap-1.5 p-3 lg:gap-2 lg:p-4">
+            <div key={w.t} className="card flex flex-col items-center gap-2 p-3 lg:gap-2 lg:p-4">
               <span className="grid size-10 place-items-center rounded-2xl bg-accent-50 text-accent-600 lg:size-12">
                 <Ico name={w.icon} size={22} />
               </span>
-              <span className="text-[15px] font-semibold">{w.t}</span>
+              <span className="text-body font-semibold">{w.t}</span>
             </div>
           ))}
         </div>
         <div className="flex flex-col gap-2 lg:mt-2">
           <p className="text-sm font-semibold text-ink-soft">{en ? "Language" : "भाषा"}</p>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             {(["en", "hi"] as Lang[]).map((l) => (
               <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} className={`${CARD} !text-center ${picked(lang === l)}`}>
                 {l === "en" ? "English" : "हिंदी"}
@@ -532,7 +532,7 @@ export function TalkPage({ me }: { me: Me }) {
         <div className="flex items-center gap-4">
           <VoiceMark className="size-14" mood={speaking ? "speaking" : "idle"} />
           <div>
-            <h1 className="h-display text-[26px]">{en ? "All your answers are in" : "आपके सभी जवाब मिल गए"}</h1>
+            <h1 className="h-display text-ask">{en ? "All your answers are in" : "आपके सभी जवाब मिल गए"}</h1>
             <p className="text-sm text-ink-soft">
               {en ? `${by("voice")} by voice · ${by("tap")} by tap · ${by("typed")} typed` : `${by("voice")} बोलकर · ${by("tap")} टैप से · ${by("typed")} लिखकर`}
             </p>
@@ -546,9 +546,9 @@ export function TalkPage({ me }: { me: Me }) {
             </p>
           </div>
           {casePicture(answers, lang, age).map((l) => (
-            <div key={l.label} className={`rounded-2xl px-3.5 py-2.5 ${l.tone === "alert" ? "bg-bad-soft" : "bg-brand-50"}`}>
+            <div key={l.label} className={`rounded-2xl px-3 py-2 ${l.tone === "alert" ? "bg-bad-soft" : "bg-brand-50"}`}>
               <span className={`block text-xs font-semibold ${l.tone === "alert" ? "text-bad" : "text-brand-700"}`}>{l.label}</span>
-              <span className="block text-[15px] font-semibold">{l.value}</span>
+              <span className="block text-body font-semibold">{l.value}</span>
             </div>
           ))}
         </section>
@@ -562,7 +562,7 @@ export function TalkPage({ me }: { me: Me }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold text-ink-faint">{q.short[lang]}</span>
-                  <span className="block text-[15px] font-semibold">{answerText(q, a, lang) || "–"}</span>
+                  <span className="block text-body font-semibold">{answerText(q, a, lang) || "–"}</span>
                   {a?.said && <span className="block text-sm text-ink-soft">&ldquo;{a.said}&rdquo;</span>}
                 </span>
               </div>
@@ -573,7 +573,7 @@ export function TalkPage({ me }: { me: Me }) {
           <section className="card flex flex-col gap-2 p-4">
             <p className="eyebrow">{en ? "Other things you told us" : "आपने और क्या बताया"}</p>
             {notes.map((n, i) => (
-              <p key={i} className="text-[15px]">
+              <p key={i} className="text-body">
                 {n}
               </p>
             ))}
@@ -624,7 +624,7 @@ export function TalkPage({ me }: { me: Me }) {
           </Link>
         </div>
 
-        <h1 className="h-display text-[26px] leading-tight lg:text-[32px]">{question[lang]}</h1>
+        <h1 className="h-display text-ask leading-tight lg:text-ask-lg">{question[lang]}</h1>
 
         <AnswerInput key={question.id} q={question} lang={lang} saved={answers[question.id]} onAnswer={(v) => tapped(question, v)} />
 
@@ -644,12 +644,12 @@ export function TalkPage({ me }: { me: Me }) {
       <div className="order-2 flex-1 lg:hidden" />
 
       {/* Kynex: the voice, what it said and what it heard */}
-      <section className="card sticky bottom-3 z-10 order-4 flex flex-col gap-3 p-3.5 lg:static lg:order-1 lg:gap-5 lg:p-8">
+      <section className="card sticky bottom-3 z-10 order-4 flex flex-col gap-3 p-3 lg:static lg:order-1 lg:gap-5 lg:p-8">
         {typing && <TypeBox en={en} onSend={sendTyped} />}
-        <div className="flex items-center gap-3.5 lg:flex-col lg:gap-5 lg:text-center">
+        <div className="flex items-center gap-3 lg:flex-col lg:gap-5 lg:text-center">
         <VoiceMark className="size-14 lg:size-40" mood={mood} />
         <div className="min-w-0 flex-1 lg:flex-none">
-          <p className="text-[15px] font-semibold">{status}</p>
+          <p className="text-body font-semibold">{status}</p>
           {said && <p className="line-clamp-1 text-sm text-ink-soft lg:line-clamp-4">{said}</p>}
           {heard && (
             <p className="mt-1 line-clamp-2 text-sm text-brand-700 lg:line-clamp-4">
@@ -698,7 +698,7 @@ function TypeBox({ en, onSend }: { en: boolean; onSend: (text: string) => void }
         maxLength={300}
         onChange={(e) => setText(e.target.value)}
         placeholder={en ? "Type your answer" : "अपना जवाब लिखें"}
-        className="min-h-12 flex-1 rounded-full border-[1.5px] border-field bg-white px-5 text-[16px] outline-none focus:border-accent-500"
+        className="min-h-12 flex-1 rounded-full border-[1.5px] border-field bg-white px-5 text-lead outline-none focus:border-accent-500"
       />
       <button type="submit" aria-label={en ? "Send" : "भेजें"} className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-500 text-ink">
         <Ico name="send" size={20} />
@@ -713,6 +713,7 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
   const [draft, setDraft] = useState<string[]>(saved?.choices ?? []);
   const [text, setText] = useState(saved?.text ?? "");
   const [other, setOther] = useState(saved?.other ?? "");
+  const [score, setScore] = useState<number | null>(saved?.number ?? null);
   // Never force an option: the patient can always write something else.
   const otherBox = (
     <input
@@ -720,12 +721,20 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
       maxLength={200}
       onChange={(e) => setOther(e.target.value)}
       placeholder={en ? "Something else? Write it here" : "कुछ और? यहाँ लिखें"}
-      className="min-h-12 rounded-2xl border-[1.5px] border-field bg-white px-4 text-[16px] outline-none focus:border-accent-500"
+      className="min-h-12 rounded-2xl border-[1.5px] border-field bg-white px-4 text-lead outline-none focus:border-accent-500"
     />
   );
 
   if (q.kind === "scale") {
-    return <PainScale value={saved?.number ?? null} onChange={(n) => onAnswer({ number: n })} lang={lang} />;
+    // The slider only shows the number; the button hands it in, so sliding past a number never answers with it.
+    return (
+      <div className="flex flex-col gap-3">
+        <PainScale value={score} onChange={setScore} lang={lang} label={q[lang]} />
+        <button type="button" disabled={score === null} onClick={() => score !== null && onAnswer({ number: score })} className="btn-primary">
+          {en ? "Next" : "आगे"}
+        </button>
+      </div>
+    );
   }
 
   if (q.kind === "text") {
@@ -737,7 +746,7 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
           maxLength={800}
           onChange={(e) => setText(e.target.value)}
           placeholder={en ? "Say it, or write it here" : "बोलकर बताएँ, या यहाँ लिखें"}
-          className="resize-none rounded-[20px] border-[1.5px] border-field bg-white px-4 py-3 text-[16px] outline-none focus:border-accent-500"
+          className="resize-none rounded-[20px] border-[1.5px] border-field bg-white px-4 py-3 text-lead outline-none focus:border-accent-500"
         />
         <button type="button" disabled={!text.trim()} onClick={() => onAnswer({ text: text.trim() })} className="btn-primary">
           {en ? "Save" : "सेव करें"}
@@ -789,7 +798,7 @@ function AnswerInput({ q, lang, saved, onAnswer }: { q: TalkQuestion; lang: Lang
           type="button"
           aria-pressed={chosen === c.id}
           onClick={() => onAnswer({ choices: [c.id] })}
-          className={`${CARD} ${q.kind === "yesno" ? "flex min-h-24 flex-col items-center justify-center gap-2 text-center text-[19px]" : ""} ${picked(chosen === c.id)}`}
+          className={`${CARD} ${q.kind === "yesno" ? "flex min-h-24 flex-col items-center justify-center gap-2 text-center text-sub" : ""} ${picked(chosen === c.id)}`}
         >
           {q.kind === "yesno" && <YesNoMark yes={c.id === "yes"} />}
           {c[lang]}

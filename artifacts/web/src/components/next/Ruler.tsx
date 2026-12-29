@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLang } from "../../lib/lang.ts";
 import { soundSettings } from "../../lib/sounds.ts";
 import { NIco } from "./NIco.tsx";
 
@@ -26,64 +27,58 @@ function click() {
   }
 }
 
-/** A height or weight on a sliding scale, shown in cm or ft, kg or lb. The answer is always kept in cm or kg. */
-export function Ruler({
-  kind,
-  min,
-  max,
-  value,
-  onChange,
-  label,
-}: {
-  kind: "height" | "weight";
-  min: number;
-  max: number;
-  value: number | null;
-  onChange: (value: number) => void;
-  label: string;
-}) {
+export type RulerKind = "age" | "height" | "weight";
+
+const UNITS: Record<RulerKind, [string, string?]> = { age: ["years"], height: ["cm", "ft"], weight: ["kg", "lb"] };
+/** The small unit labels in Hindi; cm, kg and lb stay as they are written everywhere. */
+const UNIT_HI: Record<string, string> = { years: "साल", ft: "फ़ुट", in: "इंच" };
+
+/** Age, height or weight on a sliding scale. Height can be read in cm or ft, weight in kg or lb; the answer is always kept in cm or kg. */
+export function Ruler({ kind, caption, min, max, value, onChange, label }: { kind: RulerKind; caption: string; min: number; max: number; value: number; onChange: (v: number) => void; label: string }) {
+  const [lang] = useLang();
   const [other, setOther] = useState(false);
-  const current = value ?? min;
+  const unit = (u: string) => (lang === "hi" ? (UNIT_HI[u] ?? u) : u);
   const set = (v: number) => {
     const next = Math.max(min, Math.min(max, Math.round(v)));
     if (next !== value) click();
     onChange(next);
   };
-  const inches = Math.round(current / 2.54);
-  const units = kind === "height" ? ["cm", "ft"] : ["kg", "lb"];
+  const inches = Math.round(value / 2.54);
+  const [main, alt] = UNITS[kind];
   return (
     <div className="nx-g nx-rul">
-      <div className="flex justify-end">
-        <div className="nx-un">
-          {units.map((u, i) => (
-            <button key={u} type="button" aria-pressed={other === (i === 1)} onClick={() => setOther(i === 1)}>
-              {u}
-            </button>
-          ))}
-        </div>
+      <div className="flex min-h-[29px] items-center justify-between">
+        <span className="text-note uppercase tracking-[.07em] text-ink-soft">{caption}</span>
+        {alt && (
+          <div className="nx-un">
+            {[main, alt].map((u, i) => (
+              <button key={u} type="button" aria-pressed={other === (i === 1)} onClick={() => setOther(i === 1)}>
+                {unit(u)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <p className="nx-rulv">
-        {value === null ? (
-          <span className="text-ink-faint">–</span>
-        ) : kind === "height" && other ? (
+        {kind === "height" && other ? (
           <>
             {Math.floor(inches / 12)}
-            <small>ft</small> {inches % 12}
-            <small>in</small>
+            <small>{unit("ft")}</small> {inches % 12}
+            <small>{unit("in")}</small>
           </>
         ) : (
           <>
-            {kind === "weight" && other ? Math.round(current * 2.2046) : current}
-            <small>{other ? units[1] : units[0]}</small>
+            {kind === "weight" && other ? Math.round(value * 2.2046) : value}
+            <small>{unit(other && alt ? alt : main)}</small>
           </>
         )}
       </p>
-      <div className="mt-1 flex items-center gap-2">
-        <button type="button" aria-label="-1" className="nx-rb !size-10 bg-white/70" onClick={() => set(current - 1)}>
+      <div className="flex items-center gap-2">
+        <button type="button" aria-label={`${caption} -1`} className="nx-rb !size-9 bg-white/70" onClick={() => set(value - 1)}>
           <NIco name="minus" />
         </button>
-        <input className="nx-tick" type="range" min={min} max={max} value={current} aria-label={label} aria-valuetext={value === null ? (kind === "height" ? "Choose height" : "Choose weight") : `${current} ${units[0]}`} onChange={(e) => set(Number(e.target.value))} />
-        <button type="button" aria-label="+1" className="nx-rb !size-10 bg-white/70" onClick={() => set(current + 1)}>
+        <input className="nx-tick" type="range" min={min} max={max} value={value} aria-label={label} aria-valuetext={`${value} ${unit(main)}`} onChange={(e) => set(Number(e.target.value))} />
+        <button type="button" aria-label={`${caption} +1`} className="nx-rb !size-9 bg-white/70" onClick={() => set(value + 1)}>
           <NIco name="plus" />
         </button>
       </div>

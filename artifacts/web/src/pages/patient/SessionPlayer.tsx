@@ -447,7 +447,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
         <div className="flex flex-1 flex-col items-center pt-2 text-center">
           <DoneRing />
           <h1 className="nx-h2 mt-4">{stopped ? (en ? "Exercise stopped" : "व्यायाम रोका गया") : en ? "Exercise complete" : "व्यायाम पूरा"}</h1>
-          <p className="nx-sub mt-1.5">
+          <p className="nx-sub mt-2">
             {stopped
               ? en ? `What you did of ${def.name.en} is kept.` : `${def.name.hi} में जो किया, वह सेव है।`
               : en ? `Nice work, ${name}. ${def.name.en} is done.` : `बहुत बढ़िया, ${name}। ${def.name.hi} पूरा हुआ।`}
@@ -482,7 +482,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
               )}
             </div>
           )}
-          <p className="nx-lbl !mb-2 !mt-[18px] self-start">{en ? "How did it feel?" : "कैसा लगा?"}</p>
+          <p className="nx-lbl !mb-2 !mt-4 self-start">{en ? "How did it feel?" : "कैसा लगा?"}</p>
           <div className="nx-g nx-fsel" role="radiogroup" aria-label={en ? "How did it feel?" : "कैसा लगा?"}>
             {FEELINGS.map((f) => (
               <button key={f.key} type="button" role="radio" aria-checked={feeling === f.key} className={feeling === f.key ? "on" : ""} onClick={() => setFeeling(feeling === f.key ? "" : f.key)}>
@@ -501,7 +501,7 @@ function Player({ items, offset, total, resumeId, lang, name, allowResearch }: {
                       type="button"
                       aria-pressed={on}
                       onClick={() => setTags((x) => (on ? x.filter((y) => y !== f.key) : [...x, f.key]))}
-                      className={`min-h-10 rounded-full border px-3.5 text-sm ${on ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}
+                      className={`min-h-10 rounded-full border px-3 text-sm ${on ? "border-[#28405d] bg-[#28405d] font-semibold text-white" : "border-white bg-white/60"}`}
                     >
                       {f[lang]}
                     </button>
@@ -594,17 +594,17 @@ function StartScreen({
   return (
     <Flow lang={lang}>
       <TopBar left={<RoundLink label={en ? "Back to Home" : "होम पर वापस"} icon="back" onClick={() => navigate("/")} />} caption={en ? "Today's session" : "आज का सेशन"} />
-      <div className="grid lg:mt-[18px] lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-[18px]">
+      <div className="grid lg:mt-4 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-4">
         <div>
           {resuming ? (
             <>
               <h1 className="nx-h2 mt-3">{en ? "Welcome back. Let's carry on." : "वापसी पर स्वागत है। आगे बढ़ते हैं।"}</h1>
-              <p className="nx-sub mt-1.5">{en ? "What you did earlier is kept." : "आपने पहले जो किया, वह सेव है।"}</p>
+              <p className="nx-sub mt-2">{en ? "What you did earlier is kept." : "आपने पहले जो किया, वह सेव है।"}</p>
             </>
           ) : (
             <>
               <h1 className="nx-h2 mt-3">{en ? "How is your pain right now?" : "अभी आपका दर्द कितना है?"}</h1>
-              <div className="nx-g mt-3 px-[18px] pb-3.5 pt-4">
+              <div className="nx-g mt-3 px-4 pb-3 pt-4">
                 <PainSlider value={pain} onChange={setPain} lang={lang} label={en ? "Pain right now, 0 to 10" : "अभी का दर्द, 0 से 10"} />
               </div>
             </>
@@ -677,7 +677,7 @@ function StartScreen({
             <button type="button" disabled={busy} className="nx-pb mt-4" onClick={() => (setConfirm(false), onStart(pain!, flags))}>
               {en ? "Yes, that's right" : "हाँ, यह सही है"}
             </button>
-            <button type="button" className="nx-sb mt-2.5" onClick={() => setConfirm(false)}>
+            <button type="button" className="nx-sb mt-2" onClick={() => setConfirm(false)}>
               {en ? "No, change my answer" : "नहीं, जवाब बदलें"}
             </button>
           </div>
@@ -737,7 +737,7 @@ function Stats3({ lang, tallies, streak, holds = false }: { lang: Lang; tallies:
   return (
     <div className="nx-stats3">
       <div className="nx-g nx-stat">
-        <small>{holds ? (en ? "Holds done" : "होल्ड पूरे") : en ? "Reps counted" : "गिने गए रेप"}</small>
+        <small>{holds ? (en ? "Holds done" : "होल्ड पूरे") : en ? "Reps counted" : "गिनती"}</small>
         <b>
           {counted}
           <small>{en ? ` of ${target}` : ` / ${target}`}</small>
@@ -807,7 +807,7 @@ function After({
   const en = lang === "en";
   return (
     <Flow lang={lang} slim>
-      <div className="flex flex-1 flex-col items-center pt-2.5 text-center">
+      <div className="flex flex-1 flex-col items-center pt-2 text-center">
         <DoneRing />
         <h1 className="nx-h2 mt-[18px]">{en ? "Session complete" : "सेशन पूरा"}</h1>
         <p className="nx-sub mt-1.5">{en ? `Well done, ${name}. Your physio can see today's session.` : `बहुत बढ़िया, ${name}। आपके फ़िज़ियो आज का सेशन देख सकते हैं।`}</p>
@@ -819,7 +819,7 @@ function After({
               <div key={r.name.en}>
                 <p className="font-semibold">{r.name[lang]}</p>
                 {r.sides.map((x) => (
-                  <div key={x.side} className="mt-1.5">
+                  <div key={x.side} className="mt-2">
                     <div className="flex justify-between text-sm">
                       <span>{x.side === "left" ? (en ? "Left" : "बायाँ") : en ? "Right" : "दायाँ"}</span>
                       <span className="text-ink-soft">{en ? `${x.good} of ${x.total} good` : `${x.total} में से ${x.good} सही`}</span>
@@ -833,20 +833,20 @@ function After({
             ))}
           </section>
         )}
-        <div className="nx-g mt-3 w-full p-[18px] text-left">
-          <p className="text-[17px]">{en ? "How is your pain now?" : "अब आपका दर्द कितना है?"}</p>
+        <div className="nx-g mt-3 w-full p-4 text-left">
+          <p className="text-title">{en ? "How is your pain now?" : "अब आपका दर्द कितना है?"}</p>
           <div className="mt-2">
             <PainSlider value={pain} onChange={setPain} lang={lang} label={en ? "Pain now, 0 to 10" : "अब का दर्द, 0 से 10"} />
           </div>
           {painBefore !== null && pain !== null && (
-            <p className="mt-3 text-center text-[15px] text-ink-soft">
+            <p className="mt-3 text-center text-body text-ink-soft">
               {en ? `Before ${painBefore}, now ${pain}` : `पहले ${painBefore}, अब ${pain}`}
             </p>
           )}
         </div>
         {more ? (
           <textarea
-            className="mt-3 w-full rounded-[22px] border border-field bg-white/80 p-3.5 text-base text-ink outline-none"
+            className="mt-3 w-full rounded-[22px] border border-field bg-white/80 p-3 text-base text-ink outline-none"
             rows={3}
             maxLength={2000}
             value={comment}
@@ -879,7 +879,7 @@ function After({
 function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNode; slim?: boolean }) {
   return (
     <main className="min-h-dvh">
-      <div className={`nx-page mx-auto flex min-h-dvh flex-col px-4 py-5 lg:px-7 lg:py-[30px] ${slim ? "max-w-[560px]" : "max-w-[1040px]"}`}>{children}</div>
+      <div className={`nx-page mx-auto flex min-h-dvh flex-col px-4 py-5 lg:px-6 lg:py-8 ${slim ? "max-w-[560px]" : "max-w-[1040px]"}`}>{children}</div>
       <KynexAI lang={lang} />
     </main>
   );
@@ -887,9 +887,9 @@ function Flow({ lang, children, slim = false }: { lang: Lang; children: ReactNod
 
 function TopBar({ left, caption }: { left: ReactNode; caption: string }) {
   return (
-    <div className="flex min-h-[46px] items-center gap-2.5">
+    <div className="flex min-h-[46px] items-center gap-2">
       {left}
-      <p className="flex-1 text-center text-[13px] uppercase tracking-[.08em] text-ink-soft">{caption}</p>
+      <p className="flex-1 text-center text-note uppercase tracking-[.08em] text-ink-soft">{caption}</p>
       <span className="w-[46px]" />
     </div>
   );
@@ -928,8 +928,8 @@ export function SymptomForm({ lang, sessionId, onClose }: { lang: Lang; sessionI
     <div className="card flex flex-col gap-3 p-4 text-ink">
       <p className="font-semibold">{lang === "en" ? "What are you feeling?" : "आप क्या महसूस कर रहे हैं?"}</p>
       <textarea className={inputCls} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
-      <p className="text-sm font-medium">{lang === "en" ? "Pain now (optional)" : "अभी दर्द (वैकल्पिक)"}</p>
-      <PainScale value={pain} onChange={setPain} lang={lang} />
+      <p className="text-sm font-medium">{lang === "en" ? "Pain now (optional)" : "अभी दर्द कितना है (चाहें तो बताइए)"}</p>
+      <PainScale value={pain} onChange={setPain} lang={lang} label={lang === "en" ? "Pain now, 0 to 10" : "अभी दर्द, 0 से 10"} />
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-2">
         <Button

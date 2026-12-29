@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { CENTRE_VISIT } from "../../lib/centres/api.ts";
+import { useJourney } from "../../lib/centres/use-journey.ts";
 import { soundSettings } from "../../lib/sounds.ts";
+import { speak, stopSpeaking } from "../../lib/voice.ts";
 import { VoiceMark, type VoiceMood } from "../VoiceMark.tsx";
 import { useAssistant } from "./Assistant.tsx";
 import { NIco } from "./NIco.tsx";
@@ -17,6 +20,11 @@ export interface KynexPrompt {
   aloud?: string;
   /** Without a voice this greeting would only repeat the page, so it is not shown as a silent box. */
   voiceOnly?: boolean;
+  /**
+   * `aloud` has a recorded Fola clip (lib/voice.ts). It is played whenever the live voice cannot ask, that is, when the
+   * microphone has not been allowed yet: the question is heard without the phone asking for anything.
+   */
+  recorded?: boolean;
 }
 
 let ctx: AudioContext | null = null;
@@ -58,11 +66,13 @@ function markSeen(key: string): void {
   }
 }
 
+/** Said only by people on the centre journey (project head, 26 Dec 2026). */
+const VISIT_SAY = ["Book a visit", "विज़िट बुक करो"];
 const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
   { en: ["Move around", ["Open my progress", "Show my family"]], hi: ["कहीं भी जाएँ", ["मेरी प्रगति दिखाओ", "मेरा परिवार दिखाओ"]] },
   { en: ["Today", ["Start today's session", "My pain is four"]], hi: ["आज", ["आज का सेशन शुरू करो", "मेरा दर्द चार है"]] },
   { en: ["During exercise", ["Pause", "Skip the rest", "Stop"]], hi: ["एक्सरसाइज़ के समय", ["रुको", "आराम छोड़ो", "बंद करो"]] },
-  { en: ["Your physio", ["Book a visit", "I have extreme pain"]], hi: ["आपके फ़िज़ियो", ["विज़िट बुक करो", "बहुत तेज़ दर्द है"]] },
+  { en: ["Your physio", [VISIT_SAY[0]!, "I have extreme pain"]], hi: ["आपके फ़िज़ियो", [VISIT_SAY[1]!, "बहुत तेज़ दर्द है"]] },
   { en: ["Reading", ["Read this page to me"]], hi: ["पढ़कर सुनाएँ", ["यह पेज पढ़कर सुनाओ"]] },
   { en: ["Microphone", ["Stop listening"]], hi: ["माइक", ["सुनना बंद करो"]] },
 ];
@@ -74,10 +84,14 @@ const SAY: { en: [string, string[]]; hi: [string, string[]] }[] = [
  *
  * `compact` is for the camera screen: no bubble from the top (the top bar must stay), just a short dark
  * line above the button.
+ *
+ * `inPage`: the page itself shows what is asked and what was heard (sign-up, while talking), so the bubble does not
+ * drop over the question to say it twice. A problem with the microphone or the internet still shows.
  */
-export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; prompt?: KynexPrompt | null; compact?: boolean; line?: string | null }) {
+export function KynexAI({ lang, prompt, compact = false, inPage = false, line }: { inPage?: boolean; lang: Lang; prompt?: KynexPrompt | null; compact?: boolean; line?: string | null }) {
   const [, navigate] = useLocation();
   const ai = useAssistant();
+  const journey = useJourney();
   const en = lang === "en";
   const [open, setOpen] = useState<null | "menu" | "prompt">(null);
   const [talk, setTalk] = useState(false);
@@ -91,19 +105,25 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   const [working, setWorking] = useState(false);
   const [path] = useLocation();
   // On a question page the bubble must not hide the question.
-  const asking = path === "/questionnaire" || path === "/session";
+  const asking = path.startsWith("/questionnaire") || path === "/session";
   const on = ai.state !== "off" && ai.state !== "nomic" && ai.state !== "offline" && ai.state !== "error";
 
   useEffect(() => {
-    if (!prompt || compact || seenToday(prompt.key)) return;
+    if (!prompt || compact) return;
     const key = prompt.key;
+    const seen = seenToday(key);
+    // A recorded question is asked every time its screen opens; everything else once a day.
+    if (seen && !prompt.recorded) return;
     let gone = false;
+    const playClip = () => soundSettings().on && speak(prompt.aloud ?? prompt.text, lang);
     const later: ReturnType<typeof setTimeout>[] = [];
     later.push(
       setTimeout(() => {
+        if (seen) return void playClip();
         markSeen(key);
         void ai.greet(prompt.aloud ?? prompt.text).then((spoken) => {
           if (gone || (spoken && prompt.voiceOnly)) return;
+          if (prompt.recorded) playClip();
           if (prompt.voiceOnly) {
             setHint(true);
             later.push(setTimeout(() => setHint(false), 8000));
@@ -117,6 +137,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
     return () => {
       gone = true;
       later.forEach(clearTimeout);
+      if (prompt.recorded) stopSpeaking();
     };
   }, [prompt?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -196,6 +217,8 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   };
   const press = () => {
     tapSound();
+    // The recorded question gives way: the live voice must not start on top of it.
+    if (prompt?.recorded) stopSpeaking();
     if (on) return close();
     if (!ai.available) return setOpen((o) => (o ? null : "menu"));
     setHint(false);
@@ -210,13 +233,14 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
   const menu: { label: string; href: string }[] = [
     { label: en ? "Start today's session" : "आज का सेशन शुरू करें", href: "/session" },
     { label: en ? "Talk to my physio" : "फ़िज़ियो से बात करें", href: "/care" },
-    { label: en ? "Book a visit" : "विज़िट बुक करें", href: "/visits" },
+    // A visit is only for people on the centre journey (project head, 26 Dec 2026).
+    ...(journey?.way === "centre" ? [{ label: en ? "Book a visit" : "विज़िट बुक करें", href: CENTRE_VISIT }] : []),
     { label: en ? "My progress" : "मेरी प्रगति", href: "/progress" },
     { label: en ? "My family" : "मेरा परिवार", href: "/kin" },
   ];
   const problem = ai.state === "nomic" || ai.state === "offline" || ai.state === "error";
   const showing = open === "prompt" && prompt && !talk ? prompt : null;
-  const bubble = !compact && !ai.card && (problem || talk || open !== null);
+  const bubble = !compact && !ai.card && (problem || (talk && !inPage) || open !== null);
   const mood: VoiceMood = problem ? "off" : !on ? "idle" : ai.state === "speaking" ? "speaking" : ai.state === "connecting" ? "thinking" : hearing ? "hearing" : ai.state === "waiting" || working ? "thinking" : "listening";
   const label =
     ai.state === "connecting" ? (en ? "starting" : "शुरू हो रहा है")
@@ -249,7 +273,7 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
       )}
       {!compact && on && !bubble && (
         <p className={`nx-note is-${mood}`} role="status">
-          {note && mood === "listening" ? (en ? "Listening. Tap to close." : "सुन रहा है। बंद करने के लिए टैप करें।") : label.charAt(0).toUpperCase() + label.slice(1)}
+          {note && !asking && mood === "listening" ? (en ? "Listening. Tap to close." : "सुन रहा है। बंद करने के लिए टैप करें।") : label.charAt(0).toUpperCase() + label.slice(1)}
         </p>
       )}
       {!compact && hint && !on && !bubble && <p className="nx-note">{en ? "Tap to talk to me" : "मुझसे बात करने के लिए टैप करें"}</p>}
@@ -334,16 +358,16 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
         <div className="nx-dim" role="dialog" aria-modal="true" aria-label={ai.card.question}>
           <div className="nx-sheet">
             <h3 className={ai.card.done ? "text-center" : ""}>{ai.card.question}</h3>
-            {ai.card.detail && <p className="nx-sub mt-1.5">{ai.card.detail}</p>}
+            {ai.card.detail && <p className="nx-sub mt-2">{ai.card.detail}</p>}
             {ai.card.done ? (
               <button type="button" className="nx-pb mt-4" onClick={ai.closeCard}>{en ? "Close" : "बंद करें"}</button>
             ) : (
               <>
-                <div className="mt-3.5 flex gap-2.5">
+                <div className="mt-3 flex gap-2">
                   <button type="button" className="nx-pb flex-1" onClick={() => ai.answerCard(true)}>{en ? "Yes" : "हाँ"}</button>
                   <button type="button" className="nx-sb grey flex-1" onClick={() => ai.answerCard(false)}>{en ? "No" : "नहीं"}</button>
                 </div>
-                <p className="mt-3 text-center text-[13px] text-[#6f7b89]">{en ? "Press, or just say yes or no." : "दबाइए, या हाँ या नहीं कहिए।"}</p>
+                <p className="mt-3 text-center text-note text-[#6f7b89]">{en ? "Press, or just say yes or no." : "दबाइए, या हाँ या नहीं कहिए।"}</p>
               </>
             )}
           </div>
@@ -356,10 +380,10 @@ export function KynexAI({ lang, prompt, compact = false, line }: { lang: Lang; p
             <h3>{en ? "What can I say?" : "मैं क्या कह सकता हूँ?"}</h3>
             {SAY.map((g) => (
               <div key={g.en[0]}>
-                <p className="nx-lbl !mb-1.5 !mt-4">{g[lang][0]}</p>
+                <p className="nx-lbl !mb-2 !mt-4">{g[lang][0]}</p>
                 <div className="flex flex-wrap gap-2">
-                  {g[lang][1].map((s) => (
-                    <button key={s} type="button" className="rounded-full bg-white px-3.5 py-2 text-sm shadow-sm" onClick={() => ai.ask(s)}>
+                  {g[lang][1].filter((s) => journey?.way === "centre" || !VISIT_SAY.includes(s)).map((s) => (
+                    <button key={s} type="button" className="rounded-full bg-white px-3 py-2 text-sm shadow-sm" onClick={() => ai.ask(s)}>
                       “{s}”
                     </button>
                   ))}

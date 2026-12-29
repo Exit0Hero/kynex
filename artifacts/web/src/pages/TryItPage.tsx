@@ -326,8 +326,8 @@ function TryIt({ def, patient }: { def: ExerciseDefinition; patient: boolean }) 
           <div className="grid grid-cols-2 gap-3">
             {def.kind === "reps" ? (
               <>
-                <Stat label={lang === "en" ? "Full reps" : "पूरे रेप"} value={String(result?.reps.filter((r) => r.full).length ?? 0)} />
-                <Stat label={lang === "en" ? "Partial reps" : "आधे रेप"} value={String(result?.reps.filter((r) => !r.full).length ?? 0)} />
+                <Stat label={lang === "en" ? "Full reps" : "पूरे हुए"} value={String(result?.reps.filter((r) => r.full).length ?? 0)} />
+                <Stat label={lang === "en" ? "Partial reps" : "आधे हुए"} value={String(result?.reps.filter((r) => !r.full).length ?? 0)} />
               </>
             ) : (
               <>

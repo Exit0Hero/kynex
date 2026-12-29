@@ -208,3 +208,35 @@ describe("patient-controlled Kin access", () => {
     assert.equal(hidden.cheers.length, 0);
   });
 });
+
+describe("the patient's own preview of what one person sees (GET /me/family/:memberId/view, upstream 55515559)", () => {
+  test("shows exactly what the member would get, only to the patient who owns the link", async () => {
+    const patient = await signIn(PATIENT);
+    const added = await addMember(patient.cookie, "Kamal", "father", "+919888800005");
+    assert.equal(added.status, 201);
+    const { members } = (await added.json()) as { members: { id: string; relation: string }[] };
+    const member = members.at(-1)!;
+    assert.equal(member.relation, "father");
+
+    // Nothing shared yet: the preview shows nothing of the recovery either.
+    let view = await call("GET", `/me/family/${member.id}/view`, patient.cookie);
+    assert.equal(view.status, 200);
+    let body = (await view.json()) as { access: boolean; progress: unknown; reports: unknown; permissions: Record<string, boolean> };
+    assert.equal(body.access, false);
+    assert.equal(body.progress, null);
+    assert.equal(body.reports, null);
+    assert.deepEqual(body.permissions, { progress: false, reports: false, messages: false });
+
+    await call("PUT", `/me/family/${member.id}`, patient.cookie, { access: true, progress: true });
+    view = await call("GET", `/me/family/${member.id}/view`, patient.cookie);
+    body = (await view.json()) as { access: boolean; progress: unknown; reports: unknown; permissions: Record<string, boolean> };
+    assert.notEqual(body.progress, null);
+    assert.equal(body.reports, null);
+    assert.deepEqual(body.permissions, { progress: true, reports: false, messages: false });
+
+    const other = await signIn(OTHER_PATIENT);
+    assert.equal((await call("GET", `/me/family/${member.id}/view`, other.cookie)).status, 404);
+    const family = await signIn(FAMILY_PROGRESS);
+    assert.equal((await call("GET", `/me/family/${member.id}/view`, family.cookie)).status, 403);
+  });
+});

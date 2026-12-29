@@ -25,6 +25,8 @@ export const config = {
     : path.resolve(here, "../seed/knowledge"),
   /** India Post's All India Pincode Directory (data.gov.in), for "Where do you live?". Optional. */
   pincodesFile: path.resolve(here, "../seed/pincodes.csv.gz"),
+  /** What is new in each version, one file each (docs/NOTIFICATIONS.md, "App updates"). */
+  updatesFolder: path.resolve(here, "../updates"),
   version: process.env.npm_package_version ?? "0.1.0",
 
   /**

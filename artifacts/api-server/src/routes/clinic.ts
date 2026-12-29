@@ -4,8 +4,9 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
 import { issueInvite } from "../auth/invite-codes.ts";
 import { requireRole, type SignedInUser } from "../auth/sessions.ts";
+import { KEPT, NOT_ASKED } from "./signup12.ts";
 
-const { safetyFlags, users } = schema;
+const { questionnaireAnswers, safetyFlags, signupSaid, users } = schema;
 
 export const clinicRouter = Router();
 
@@ -47,6 +48,14 @@ clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (r
   const byUser = new Map<string, typeof flags>();
   for (const f of flags) byUser.set(f.userId, [...(byUser.get(f.userId) ?? []), f]);
 
+  // No flag must never read as "no danger signs": where the sign-up did not ask, the clinic is told so.
+  const unasked = ids.length ? await db.select({ id: signupSaid.userId }).from(signupSaid).where(and(inArray(signupSaid.userId, ids), eq(signupSaid.key, NOT_ASKED.key))) : [];
+  const notAsked = new Set(unasked.map((r) => r.id));
+  // A danger sign named while talking, in the patient's own words, for as long as the safety questions have no answer.
+  const told = ids.length ? await db.select({ id: signupSaid.userId, words: signupSaid.words }).from(signupSaid).where(and(inArray(signupSaid.userId, ids), eq(signupSaid.key, KEPT.told))) : [];
+  const answered = told.length ? await db.select({ id: questionnaireAnswers.userId, q: questionnaireAnswers.questionId }).from(questionnaireAnswers).where(and(inArray(questionnaireAnswers.userId, told.map((r) => r.id)), inArray(questionnaireAnswers.questionId, ["s2", "s3"]))) : [];
+  const mentioned = new Map(told.filter((r) => r.words && answered.filter((a) => a.id === r.id).length < 2).map((r) => [r.id, r.words]));
+
   const patients = rows.map((r) => ({
     id: r.id,
     displayName: r.displayName,
@@ -54,6 +63,8 @@ clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (r
     email: r.email,
     origin: r.origin === "centre" ? ("centre" as const) : ("direct" as const),
     stage: stageOf(r),
+    safetyNotAsked: notAsked.has(r.id),
+    signsMentioned: mentioned.get(r.id) ?? null,
     openFlags: (byUser.get(r.id) ?? []).map((f) => ({
       id: f.id,
       kind: f.kind,
@@ -103,6 +114,8 @@ clinicRouter.post("/clinic/patients", requireRole("clinician", "admin"), async (
         email: parsed.data.email?.trim().toLowerCase() || null,
         origin: "centre",
         stage: "profile",
+        safetyNotAsked: false,
+        signsMentioned: null,
         openFlags: [],
       },
       invite: { code: invite.code, expiresAt: invite.expiresAt.toISOString() },

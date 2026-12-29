@@ -13,6 +13,16 @@ These are the project head's standing rules. They apply to all development, in t
 >    feature branch, open a PR, and merge only with the owner's approval. The camera engine rules in AGENTS.md and
 >    CAMERA_ROADMAP.md (frozen criteria, at most two attempts, `lib/motion/` untouched) also apply.
 
+## How results reach the project head (28 Dec 2026, absolute rule)
+
+The project head reads only the main chat, "Kynex Dev 1.0", and must never see the workings of any session there.
+
+- **Nothing is reported until every session has finished its task.** One finished session is not a reason to report. Until then the main chat gives no progress, no partial results and no repeated questions.
+- When all have finished, the main chat sends one report, in this shape and nothing else:
+  - **Done list:** session name, then what is done, with the files themselves shown.
+  - **Pending list:** session name, then what the project head has to check or decide, with the files themselves shown.
+- A side session sends the main chat one short message when its whole task is finished, or when it is stuck and only the project head can answer. Everything else goes in its own notes file.
+
 ## Layout changes need mobile and PC mockups first (D-055, 5 Dec 2026)
 
 Any change that alters a layout (what's on a screen, where it sits, its size, or how views swap or overlay) must come with mockups in **both the mobile layout and the PC layout**, by default and unasked.

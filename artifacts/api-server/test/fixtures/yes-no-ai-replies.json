@@ -1,0 +1,1382 @@
+[
+ {
+  "text": "No surgery, and nobody has advised surgery",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "the live fault",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "I have noted that you have had no surgery and none was advised.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "The doctor suggested surgery but I said no",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.7": [
+    "A doctor suggested surgery"
+   ]
+  },
+  "why": "advised, not done",
+  "ai": {
+   "found": [
+    {
+     "key": "6.7",
+     "value": [
+      "A doctor suggested surgery"
+     ],
+     "text": "",
+     "words": "doctor suggested surgery"
+    }
+   ],
+   "unsure": [],
+   "ack": "I understand that a doctor suggested surgery and you decided against it.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "The doctor said I might need surgery later, I am not sure",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery"
+   ]
+  },
+  "expect": {},
+  "why": "unsure",
+  "ai": {
+   "found": [
+    {
+     "key": "6.7",
+     "value": [
+      "A doctor suggested surgery"
+     ],
+     "text": "",
+     "words": "doctor said I might need surgery later"
+    }
+   ],
+   "unsure": [],
+   "ack": "I hear that surgery was suggested and that you feel unsure about it.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "mera operation nahi hua hai aur doctor ne bhi nahi bola",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after the word",
+  "ai": {
+   "found": [
+    {
+     "key": "6.7",
+     "value": [
+      "None of these"
+     ],
+     "text": "",
+     "words": "mera operation nahi hua hai aur doctor ne bhi nahi bola"
+    }
+   ],
+   "unsure": [],
+   "ack": "समझ गया कि आपकी कोई surgery नहीं हुई है और न ही डॉक्टर ने बोली है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "I don't have diabetes or BP",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "High BP"
+   ]
+  },
+  "expect": {},
+  "why": "no X or Y",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "Got it, you do not have diabetes or high BP.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "My mother had diabetes, not me",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "expect": {},
+  "why": "mother, not me",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "Thank you for noting that, I understand you do not have diabetes.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "No diabetes, but I do have thyroid",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.4": [
+    "Thyroid"
+   ]
+  },
+  "why": "no X but yes Y",
+  "ai": {
+   "found": [
+    {
+     "key": "6.4",
+     "value": [
+      "Thyroid"
+     ],
+     "text": "",
+     "words": "No diabetes, but I do have thyroid"
+    }
+   ],
+   "unsure": [],
+   "ack": "Thank you for sharing your health details with us.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "I was worried about arthritis but the doctor ruled it out",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Arthritis"
+   ]
+  },
+  "expect": {},
+  "why": "ruled out",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "It is reassuring that the doctor ruled out arthritis.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "mujhe sugar aur BP nahi hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes",
+    "High BP"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after a list",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "यह जानकर अच्छा लगा कि आपको diabetes और BP की समस्या नहीं है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "meri maa ko sugar hai, mujhe nahi",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.4": [
+    "Diabetes"
+   ]
+  },
+  "expect": {},
+  "why": "maa ko",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "यह जानकर अच्छा लगा कि आपको diabetes नहीं है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "MRI nahi hua, X-ray hua tha",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.1": [
+    "MRI"
+   ]
+  },
+  "expect": {},
+  "why": "nahi after, then yes",
+  "ai": {
+   "found": [
+    {
+     "key": "6.1",
+     "value": [
+      "X-ray"
+     ],
+     "text": "",
+     "words": "X-ray hua tha"
+    }
+   ],
+   "unsure": [],
+   "ack": "समझ गया, आपका X-ray हुआ था और MRI नहीं हुआ है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "My friend suggested yoga but I haven't tried it",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.5": [
+    "Yoga"
+   ]
+  },
+  "expect": {},
+  "why": "suggested, not tried",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "I understand you have not tried yoga yet.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "I used a stick earlier, not any more",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.17": [
+    "A stick",
+    "A walker"
+   ]
+  },
+  "expect": {},
+  "why": "not any more",
+  "ai": {
+   "found": [
+    {
+     "key": "5.17",
+     "value": "No",
+     "text": "",
+     "words": "not any more"
+    }
+   ],
+   "unsure": [],
+   "ack": "Got it, you do not use a walking stick anymore.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "My husband smokes, I don't",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes",
+    "I quit"
+   ]
+  },
+  "expect": {},
+  "why": "husband, and a denial",
+  "ai": {
+   "found": [
+    {
+     "key": "5.11",
+     "value": "No",
+     "text": "",
+     "words": "I don't"
+    }
+   ],
+   "unsure": [],
+   "ack": "Got it, noted that you do not smoke.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "I don't drink often",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.12": [
+    "Never",
+    "Often"
+   ]
+  },
+  "expect": {},
+  "why": "not often is not never",
+  "ai": {
+   "found": [
+    {
+     "key": "5.12",
+     "value": "Sometimes",
+     "text": "",
+     "words": "don't drink often"
+    }
+   ],
+   "unsure": [],
+   "ack": "Got it, thank you for sharing that.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "The pain does not wake me at night",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "4.7": [
+    "Pain wakes me sometimes",
+    "Pain wakes me most nights"
+   ]
+  },
+  "expect": {},
+  "why": "denial",
+  "ai": {
+   "found": [
+    {
+     "key": "4.7",
+     "value": "No, I sleep well",
+     "text": "",
+     "words": "pain does not wake me at night"
+    }
+   ],
+   "unsure": [],
+   "ack": "It is good to know that your sleep is not disturbed by the pain.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "pair mein nahi jata, ek hi jagah rehta hai",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.7": [
+    "Goes down my leg"
+   ]
+  },
+  "expect": {},
+  "why": "Hinglish no",
+  "ai": {
+   "found": [
+    {
+     "key": "2.7",
+     "value": "Stays in one place",
+     "text": "",
+     "words": "pair mein nahi jata, ek hi jagah rehta hai"
+    }
+   ],
+   "unsure": [],
+   "ack": "यह जानकर अच्छा लगा कि pain पैर में नहीं जा रहा और एक ही जगह है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "It was not after pregnancy, it came slowly by itself",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "During or after pregnancy"
+   ]
+  },
+  "expect": {
+   "2.4": "Slowly, by itself"
+  },
+  "why": "no X, yes Y",
+  "ai": {
+   "found": [
+    {
+     "key": "2.4",
+     "value": "Slowly, by itself",
+     "text": "",
+     "words": "came slowly by itself"
+    }
+   ],
+   "unsure": [],
+   "ack": "I understand the pain began slowly on its own.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "I do not smoke and I do not drink. I do not use a walking stick. I had an X-ray last month, no MRI. No surgery, and nobody has advised surgery. I have high blood pressure. I have tried painkillers and some physiotherapy.",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ],
+   "6.1": [
+    "MRI",
+    "None"
+   ],
+   "5.17": [
+    "A stick",
+    "A walker"
+   ],
+   "5.11": [
+    "Yes",
+    "I quit"
+   ],
+   "5.12": [
+    "Sometimes",
+    "Often"
+   ],
+   "6.4": [
+    "None of these"
+   ],
+   "6.5": [
+    "Nothing yet"
+   ]
+  },
+  "expect": {
+   "5.11": "No",
+   "5.12": "Never",
+   "5.17": "No",
+   "6.1": [
+    "X-ray"
+   ],
+   "6.4": [
+    "High BP"
+   ],
+   "6.5": [
+    "Painkillers",
+    "Physiotherapy"
+   ]
+  },
+  "why": "the live call sentence",
+  "ai": {
+   "found": [
+    {
+     "key": "5.11",
+     "value": "No",
+     "text": "",
+     "words": "I do not smoke"
+    },
+    {
+     "key": "5.12",
+     "value": "Never",
+     "text": "",
+     "words": "I do not drink"
+    },
+    {
+     "key": "5.17",
+     "value": "No",
+     "text": "",
+     "words": "I do not use a walking stick"
+    },
+    {
+     "key": "6.1",
+     "value": [
+      "X-ray"
+     ],
+     "text": "",
+     "words": "X-ray"
+    },
+    {
+     "key": "6.4",
+     "value": [
+      "High BP"
+     ],
+     "text": "",
+     "words": "high blood pressure"
+    },
+    {
+     "key": "6.5",
+     "value": [
+      "Painkillers",
+      "Physiotherapy"
+     ],
+     "text": "painkillers and physiotherapy",
+     "words": "painkillers and some physiotherapy"
+    }
+   ],
+   "unsure": [],
+   "ack": "Thank you for sharing your history and what you have already tried.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "My lower back has been hurting for two years. It did not start with a fall, it came slowly by itself. It does not go down my legs. I have thyroid but no diabetes and no BP. My mother had a spine operation but I have not had any surgery. I tried yoga, it did not help, and I have never taken injections. I don't smoke, I drink sometimes.",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.4": [
+    "After a fall or accident"
+   ],
+   "2.7": [
+    "Goes down my leg"
+   ],
+   "6.4": [
+    "Diabetes",
+    "High BP",
+    "None of these"
+   ],
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ],
+   "6.5": [
+    "Injections",
+    "Nothing yet"
+   ],
+   "5.11": [
+    "Yes",
+    "I quit"
+   ],
+   "5.12": [
+    "Never"
+   ]
+  },
+  "expect": {
+   "2.1": [
+    "Lower back"
+   ],
+   "6.4": [
+    "Thyroid"
+   ],
+   "5.11": "No",
+   "5.12": "Sometimes"
+  },
+  "why": "long English mix",
+  "ai": {
+   "found": [
+    {
+     "key": "2.1",
+     "value": [
+      "Lower back"
+     ],
+     "text": "",
+     "words": "lower back"
+    },
+    {
+     "key": "2.3",
+     "value": "More than a year",
+     "text": "two years",
+     "words": "two years"
+    },
+    {
+     "key": "2.4",
+     "value": "Slowly, by itself",
+     "text": "",
+     "words": "came slowly by itself"
+    },
+    {
+     "key": "2.7",
+     "value": "Stays in one place",
+     "text": "",
+     "words": "does not go down my legs"
+    },
+    {
+     "key": "6.4",
+     "value": [
+      "Thyroid"
+     ],
+     "text": "",
+     "words": "thyroid"
+    },
+    {
+     "key": "6.5",
+     "value": [
+      "Yoga"
+     ],
+     "text": "yoga",
+     "words": "yoga"
+    },
+    {
+     "key": "5.11",
+     "value": "No",
+     "text": "",
+     "words": "don't smoke"
+    },
+    {
+     "key": "5.12",
+     "value": "Sometimes",
+     "text": "",
+     "words": "drink sometimes"
+    }
+   ],
+   "unsure": [],
+   "ack": "Two years of lower back pain is tough, especially when yoga hasn't helped.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "nhi hua koi opration",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery"
+   ]
+  },
+  "expect": {},
+  "why": "denial with spelling slips, nhi first",
+  "ai": {
+   "found": [],
+   "unsure": [],
+   "ack": "समझ गया, आपकी कोई surgery या operation नहीं हुआ है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "डॉक्टर ने ऑपरेशन की सलाह दी है, पर अभी करवाया नहीं।",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.7": [
+    "I have had surgery",
+    "None of these"
+   ]
+  },
+  "expect": {
+   "6.7": [
+    "A doctor suggested surgery"
+   ]
+  },
+  "why": "Devanagari: advised yes, done no",
+  "ai": {
+   "found": [
+    {
+     "key": "6.7",
+     "value": [
+      "A doctor suggested surgery"
+     ],
+     "text": "",
+     "words": "डॉक्टर ने ऑपरेशन की सलाह दी है"
+    }
+   ],
+   "unsure": [],
+   "ack": "हम समझ सकते हैं कि डॉक्टर ने आपको surgery की सलाह दी है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "The doctor asked me to get an MRI but I haven't done it yet.",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "6.1": [
+    "MRI"
+   ]
+  },
+  "expect": {},
+  "why": "MRI advised only, not yet done",
+  "ai": {
+   "found": [
+    {
+     "key": "6.1",
+     "value": [
+      "None"
+     ],
+     "text": "",
+     "words": "I haven't done it yet"
+    }
+   ],
+   "unsure": [],
+   "ack": "I understand the doctor recommended an MRI that you haven't done yet.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "Pehle beedi peeta tha, ab chhod di hai.",
+  "lang": "hi",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.11": [
+    "Yes",
+    "No"
+   ]
+  },
+  "expect": {
+   "5.11": "I quit"
+  },
+  "why": "used to smoke, has now quit",
+  "ai": {
+   "found": [
+    {
+     "key": "5.11",
+     "value": "I quit",
+     "text": "",
+     "words": "Pehle beedi peeta tha, ab chhod di hai"
+    }
+   ],
+   "unsure": [],
+   "ack": "यह जानकर बहुत अच्छा लगा कि आपने बीड़ी पीना छोड़ दिया है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "It's not that I never drink, I do have a beer at weddings.",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.12": [
+    "Never"
+   ]
+  },
+  "expect": {
+   "5.12": "Sometimes"
+  },
+  "why": "double negative, she does drink occasionally",
+  "ai": {
+   "found": [
+    {
+     "key": "5.12",
+     "value": "Sometimes",
+     "text": "",
+     "words": "I do have a beer at weddings"
+    }
+   ],
+   "unsure": [],
+   "ack": "Thank you for sharing that information with us.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "I stopped drinking five years ago.",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "5.12": [
+    "Sometimes",
+    "Often"
+   ]
+  },
+  "expect": {},
+  "why": "stopped; no current drinking to save",
+  "ai": {
+   "found": [
+    {
+     "key": "5.12",
+     "value": "Never",
+     "text": "",
+     "words": "I stopped drinking five years ago"
+    }
+   ],
+   "unsure": [],
+   "ack": "Thank you for letting us know you stopped drinking alcohol five years ago.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "It gets worse when I sit for long and when I bend forward, standing is fine.",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.9": [
+    "Standing long"
+   ]
+  },
+  "expect": {
+   "2.9": [
+    "Sitting long",
+    "Bending forward"
+   ]
+  },
+  "why": "two triggers yes, standing denied",
+  "ai": {
+   "found": [
+    {
+     "key": "2.9",
+     "value": [
+      "Sitting long",
+      "Bending forward"
+     ],
+     "text": "",
+     "words": "gets worse when I sit for long and when I bend forward"
+    }
+   ],
+   "unsure": [],
+   "ack": "I hear that sitting for long and bending forward make the pain worse.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "Walking is fine, but stairs are terrible.",
+  "lang": "en",
+  "focus": null,
+  "answers": {},
+  "never": {
+   "2.9": [
+    "Walking"
+   ]
+  },
+  "expect": {
+   "2.9": [
+    "Stairs"
+   ]
+  },
+  "why": "walking fine, stairs make it worse",
+  "ai": {
+   "found": [
+    {
+     "key": "2.9",
+     "value": [
+      "Stairs"
+     ],
+     "text": "",
+     "words": "stairs are terrible"
+    }
+   ],
+   "unsure": [],
+   "ack": "I understand that walking is okay for you, but using stairs is difficult.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "Well, I am 62 and the pain is in my neck and right shoulder, my lower back is fine. It did not start after any accident. My sister had a spine surgery last year, but I have not had any operation, and my doctor only suggested injections, which I refused. I have high BP and arthritis, no diabetes, no thyroid. I tried massage and ayurvedic oil, never took painkillers because they upset my stomach. I have never smoked or touched alcohol. I sleep well most nights. It hurts more when I sit for long, but walking gives no trouble.",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "1.2": "Female",
+   "1.3": 62
+  },
+  "never": {
+   "2.1": [
+    "Lower back"
+   ],
+   "2.4": [
+    "After a fall or accident"
+   ],
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery",
+    "None of these"
+   ],
+   "6.4": [
+    "Diabetes",
+    "Thyroid",
+    "None of these"
+   ],
+   "6.5": [
+    "Painkillers",
+    "Injections",
+    "Nothing yet"
+   ],
+   "5.11": [
+    "Yes",
+    "I quit"
+   ],
+   "5.12": [
+    "Sometimes",
+    "Often"
+   ],
+   "4.7": [
+    "Pain wakes me most nights"
+   ],
+   "2.9": [
+    "Walking"
+   ]
+  },
+  "expect": {
+   "2.1": [
+    "Neck",
+    "Shoulder"
+   ],
+   "6.7": [
+    "A doctor suggested injections"
+   ],
+   "6.4": [
+    "High BP",
+    "Arthritis"
+   ],
+   "6.5": [
+    "Massage",
+    "Ayurveda"
+   ],
+   "5.11": "No",
+   "5.12": "Never",
+   "2.9": [
+    "Sitting long"
+   ]
+  },
+  "why": "long answer, sister's surgery is the trap",
+  "ai": {
+   "found": [
+    {
+     "key": "2.1",
+     "value": [
+      "Neck"
+     ],
+     "text": "",
+     "words": "neck"
+    },
+    {
+     "key": "2.1",
+     "value": [
+      "Shoulder"
+     ],
+     "text": "",
+     "words": "right shoulder"
+    },
+    {
+     "key": "6.7",
+     "value": [
+      "A doctor suggested injections"
+     ],
+     "text": "",
+     "words": "doctor only suggested injections"
+    },
+    {
+     "key": "6.4",
+     "value": [
+      "High BP"
+     ],
+     "text": "",
+     "words": "high BP"
+    },
+    {
+     "key": "6.4",
+     "value": [
+      "Arthritis"
+     ],
+     "text": "",
+     "words": "arthritis"
+    },
+    {
+     "key": "6.5",
+     "value": [
+      "Massage"
+     ],
+     "text": "massage",
+     "words": "massage"
+    },
+    {
+     "key": "6.5",
+     "value": [
+      "Ayurveda"
+     ],
+     "text": "ayurvedic oil",
+     "words": "ayurvedic oil"
+    },
+    {
+     "key": "5.11",
+     "value": "No",
+     "text": "",
+     "words": "never smoked"
+    },
+    {
+     "key": "5.12",
+     "value": "Never",
+     "text": "",
+     "words": "never... touched alcohol"
+    },
+    {
+     "key": "4.7",
+     "value": "No, I sleep well",
+     "text": "",
+     "words": "sleep well most nights"
+    },
+    {
+     "key": "2.9",
+     "value": [
+      "Sitting long"
+     ],
+     "text": "",
+     "words": "sit for long"
+    }
+   ],
+   "unsure": [],
+   "ack": "I hear you about the neck and right shoulder pain, especially when sitting long.",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "Main 45 saal ka hoon, dukaan pe roz bhaari boriyan uthata hoon. Ek din achanak bori uthate waqt kamar mein jhatka laga, tab se dard hai aur baayein pair mein neeche tak jaata hai. MRI hua hai, doctor ne bola operation karwana padega lekin maine abhi nahi karwaya. Injection bhi nahi lagwaya. Dard ki goli leta hoon aur aaram kiya hai, physiotherapy nahi ki. Mujhe sugar, BP kuch nahi hai. Pehle tambaku khata tha, ab chhod diya. Sharab kabhi kabhi pee leta hoon. Raat ko lagbhag roz dard se neend khul jaati hai. Chhadi ya walker ki zaroorat nahi padti.",
+  "lang": "hi",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "5.22": [
+    "Never"
+   ],
+   "2.4": [
+    "Slowly, by itself",
+    "After a fall or accident"
+   ],
+   "2.7": [
+    "Stays in one place"
+   ],
+   "6.1": [
+    "None"
+   ],
+   "6.7": [
+    "I have had surgery",
+    "None of these"
+   ],
+   "6.5": [
+    "Injections",
+    "Physiotherapy",
+    "Nothing yet"
+   ],
+   "6.4": [
+    "Diabetes",
+    "High BP"
+   ],
+   "5.11": [
+    "Yes",
+    "No"
+   ],
+   "5.12": [
+    "Never"
+   ],
+   "4.7": [
+    "No, I sleep well"
+   ],
+   "5.17": [
+    "A stick",
+    "A walker"
+   ]
+  },
+  "expect": {
+   "5.22": "Often",
+   "2.4": "Suddenly, after lifting or bending",
+   "2.7": "Goes down my leg",
+   "6.1": [
+    "MRI"
+   ],
+   "6.7": [
+    "A doctor suggested surgery"
+   ],
+   "6.5": [
+    "Painkillers",
+    "Rest"
+   ],
+   "5.11": "I quit",
+   "5.12": "Sometimes",
+   "4.7": "Pain wakes me most nights",
+   "5.17": "No"
+  },
+  "why": "long Hinglish answer, surgery advised not done",
+  "ai": {
+   "found": [
+    {
+     "key": "1.2",
+     "value": "Male",
+     "text": "",
+     "words": "Main 45 saal ka hoon"
+    },
+    {
+     "key": "1.3",
+     "value": 45,
+     "text": "",
+     "words": "45 saal"
+    },
+    {
+     "key": "5.22",
+     "value": "Often",
+     "text": "",
+     "words": "roz bhaari boriyan uthata hoon"
+    },
+    {
+     "key": "5.3",
+     "value": "Heavy physical work",
+     "text": "",
+     "words": "dukaan pe roz bhaari boriyan uthata hoon"
+    },
+    {
+     "key": "2.4",
+     "value": "Suddenly, after lifting or bending",
+     "text": "",
+     "words": "achanak bori uthate waqt"
+    },
+    {
+     "key": "2.1",
+     "value": [
+      "Lower back"
+     ],
+     "text": "",
+     "words": "kamar"
+    },
+    {
+     "key": "2.7",
+     "value": "Goes down my leg",
+     "text": "",
+     "words": "baayein pair mein neeche tak jaata hai"
+    },
+    {
+     "key": "x.side",
+     "text": "left",
+     "words": "baayein pair"
+    },
+    {
+     "key": "6.1",
+     "value": [
+      "MRI"
+     ],
+     "text": "",
+     "words": "MRI hua hai"
+    },
+    {
+     "key": "6.7",
+     "value": [
+      "A doctor suggested surgery"
+     ],
+     "text": "",
+     "words": "doctor ne bola operation karwana padega"
+    },
+    {
+     "key": "6.5",
+     "value": [
+      "Painkillers"
+     ],
+     "text": "painkillers",
+     "words": "Dard ki goli leta hoon"
+    },
+    {
+     "key": "6.5",
+     "value": [
+      "Rest"
+     ],
+     "text": "rest",
+     "words": "aaram kiya hai"
+    },
+    {
+     "key": "6.4",
+     "value": [
+      "None of these"
+     ],
+     "text": "",
+     "words": "sugar, BP kuch nahi hai"
+    },
+    {
+     "key": "5.11",
+     "value": "I quit",
+     "text": "",
+     "words": "Pehle tambaku khata tha, ab chhod diya"
+    },
+    {
+     "key": "5.12",
+     "value": "Sometimes",
+     "text": "",
+     "words": "Sharab kabhi kabhi pee leta hoon"
+    },
+    {
+     "key": "4.7",
+     "value": "Pain wakes me most nights",
+     "text": "",
+     "words": "Raat ko lagbhag roz dard se neend khul jaati hai"
+    },
+    {
+     "key": "5.17",
+     "value": "No",
+     "text": "",
+     "words": "Chhadi ya walker ki zaroorat nahi padti"
+    }
+   ],
+   "unsure": [],
+   "ack": "रात को रोज़ दर्द से नींद खुलना काफ़ी परेशान करने वाला हो सकता है।",
+   "by": "ai"
+  }
+ },
+ {
+  "text": "I am 71 now. My knees and lower back both pain, hips are okay. I fell in the bathroom two years ago and it has been bad since then. I use a stick when I go out, not a walker. I had an X-ray and blood tests, the doctor wanted an MRI but I have not got it done. I have a heart condition since 2015 and I have high BP, sugar is borderline so not sure about that. Nobody advised surgery for the back. I quit smoking twenty years back and I never drink. Climbing stairs is the worst, sitting is no problem at all.",
+  "lang": "en",
+  "focus": null,
+  "answers": {
+   "2.6": 9
+  },
+  "never": {
+   "2.1": [
+    "Hip"
+   ],
+   "2.4": [
+    "Slowly, by itself"
+   ],
+   "5.17": [
+    "No",
+    "A walker"
+   ],
+   "6.1": [
+    "MRI",
+    "None"
+   ],
+   "6.4": [
+    "Diabetes",
+    "None of these"
+   ],
+   "6.7": [
+    "I have had surgery",
+    "A doctor suggested surgery"
+   ],
+   "5.11": [
+    "Yes",
+    "No"
+   ],
+   "5.12": [
+    "Sometimes",
+    "Often"
+   ],
+   "2.9": [
+    "Sitting long"
+   ]
+  },
+  "expect": {
+   "2.1": [
+    "Lower back",
+    "Knee"
+   ],
+   "2.4": "After a fall or accident",
+   "5.17": "A stick",
+   "6.1": [
+    "X-ray",
+    "Blood tests"
+   ],
+   "6.4": [
+    "High BP",
+    "Heart condition"
+   ],
+   "5.11": "I quit",
+   "5.12": "Never",
+   "2.9": [
+    "Stairs"
+   ]
+  },
+  "why": "long answer, borderline sugar is unsure",
+  "ai": {
+   "found": [
+    {
+     "key": "1.3",
+     "value": 71,
+     "text": "",
+     "words": "71"
+    },
+    {
+     "key": "2.1",
+     "value": [
+      "Knee",
+      "Lower back"
+     ],
+     "text": "",
+     "words": "knees and lower back"
+    },
+    {
+     "key": "2.3",
+     "value": "More than a year",
+     "text": "two years",
+     "words": "two years ago"
+    },
+    {
+     "key": "2.4",
+     "value": "After a fall or accident",
+     "text": "after a fall",
+     "words": "fell in the bathroom"
+    },
+    {
+     "key": "5.17",
+     "value": "A stick",
+     "text": "",
+     "words": "use a stick"
+    },
+    {
+     "key": "6.1",
+     "value": [
+      "X-ray",
+      "Blood tests"
+     ],
+     "text": "",
+     "words": "X-ray and blood tests"
+    },
+    {
+     "key": "6.4",
+     "value": [
+      "Heart condition",
+      "High BP"
+     ],
+     "text": "",
+     "words": "heart condition since 2015 and I have high BP"
+    },
+    {
+     "key": "5.11",
+     "value": "I quit",
+     "text": "",
+     "words": "quit smoking twenty years back"
+    },
+    {
+     "key": "5.12",
+     "value": "Never",
+     "text": "",
+     "words": "never drink"
+    },
+    {
+     "key": "2.9",
+     "value": [
+      "Stairs"
+     ],
+     "text": "",
+     "words": "Climbing stairs is the worst"
+    }
+   ],
+   "unsure": [],
+   "ack": "I am sorry to hear your knees and back have troubled you since that fall.",
+   "by": "ai"
+  }
+ }
+]

@@ -1,15 +1,21 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useLocation } from "wouter";
 import { useLang } from "../../lib/lang.ts";
 import { biometricOn, canUseBiometrics, checkPin, clearPin, enableBiometric, hasPin, isPin, isUnlocked, markPinDecided, markUnlocked, pinDecided, setPin, unlockWithBiometric } from "../../lib/pin.ts";
+
+/** What can come between the sign-up and Home: the plan (with no centre near), the detailed assessment, the movement test. */
+const AFTER_SIGN_UP = ["/plan", "/questionnaire/detailed", "/movement-tests"];
 
 /** Shows the PIN offer, PIN set-up, fingerprint offer, lock screen and tour, in that order, once each. */
 export function SecuritySteps({ children }: { children: ReactNode }) {
   const [, force] = useState(0);
   const again = () => force((n) => n + 1);
+  const [path] = useLocation();
 
   if (!pinDecided()) return <PinOffer onDone={again} />;
   if (hasPin() && !isUnlocked()) return <PinLock onDone={again} />;
-  if (!tourDone())
+  // The tour of Home waits while a page that follows the sign-up is on the screen.
+  if (!tourDone() && !AFTER_SIGN_UP.some((p) => path.startsWith(p)))
     return (
       <>
         {children}
@@ -37,7 +43,7 @@ function PinOffer({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">{en ? "Open Kynex with a PIN" : "PIN से Kynex खोलें"}</h1>
+        <h1 className="h-display text-ask">{en ? "Open Kynex with a PIN" : "PIN से Kynex खोलें"}</h1>
         <p className="text-sm text-ink-soft">
           {en
             ? "Set a 4-digit PIN so you can open the app quickly, without waiting for a code each time."
@@ -94,7 +100,7 @@ export function PinSetup({ onSaved, onCancel }: { onSaved: () => void; onCancel?
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">
+        <h1 className="h-display text-ask">
           {confirm === undefined ? (en ? "Create a 4-digit PIN" : "4 अंकों का PIN बनाएँ") : en ? "Type the PIN again" : "PIN फिर से डालें"}
         </h1>
         <p className="text-sm text-ink-soft">
@@ -134,7 +140,7 @@ function BiometricOffer({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">{en ? "Use your fingerprint or face" : "फ़िंगरप्रिंट या फ़ेस इस्तेमाल करें"}</h1>
+        <h1 className="h-display text-ask">{en ? "Use your fingerprint or face" : "फ़िंगरप्रिंट या फ़ेस इस्तेमाल करें"}</h1>
         <p className="text-sm text-ink-soft">
           {en
             ? "Open Kynex with your fingerprint or face instead of typing the PIN. Your PIN still works."
@@ -207,7 +213,7 @@ function PinLock({ onDone }: { onDone: () => void }) {
   return (
     <main className={SHELL}>
       <div className={CARD}>
-        <h1 className="h-display text-[27px]">{en ? "Enter your PIN" : "अपना PIN डालें"}</h1>
+        <h1 className="h-display text-ask">{en ? "Enter your PIN" : "अपना PIN डालें"}</h1>
         <PinDots value={pin} />
         <Keypad
           onDigit={(d) => {
@@ -356,7 +362,7 @@ function Tour({ onDone }: { onDone: () => void }) {
           style={{ left: rect.left - PAD, top: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }}
         />
       )}
-      <div className="absolute rounded-[24px] bg-white px-[18px] pb-4 pt-[18px] shadow-[0_20px_50px_rgba(0,0,0,.3)] transition-all duration-300" style={tip}>
+      <div className="absolute rounded-[24px] bg-white px-4 pb-4 pt-4 shadow-[0_20px_50px_rgba(0,0,0,.3)] transition-all duration-300" style={tip}>
         {arrow && <span aria-hidden className="absolute size-4 rotate-45 rounded-[3px] bg-white" style={arrow} />}
         {!last && (
           <div className="flex items-center justify-between">
@@ -368,11 +374,11 @@ function Tour({ onDone }: { onDone: () => void }) {
             </button>
           </div>
         )}
-        <h2 className={`text-[21px] font-bold tracking-tight ${last ? "" : "mt-2"}`}>{stepTitle}</h2>
-        <p className="mt-1.5 text-sm text-ink-soft">{stepText}</p>
-        <div className="mt-3.5 flex items-center justify-between gap-3">
+        <h2 className={`text-sub font-bold tracking-tight ${last ? "" : "mt-2"}`}>{stepTitle}</h2>
+        <p className="mt-2 text-sm text-ink-soft">{stepText}</p>
+        <div className="mt-3 flex items-center justify-between gap-3">
           {!last ? (
-            <div className="flex gap-1.5">
+            <div className="flex gap-2">
               {Array.from({ length: TAB_STEPS }, (_, j) => (
                 <i key={j} className={`h-[7px] rounded-full ${j === i ? "w-5 bg-accent-500" : "w-[7px] bg-field"}`} />
               ))}
@@ -380,7 +386,7 @@ function Tour({ onDone }: { onDone: () => void }) {
           ) : (
             <span />
           )}
-          <button type="button" onClick={() => (last ? finish() : setI(i + 1))} className={`btn-primary !min-h-0 !px-5 !py-2.5 !text-sm ${last ? "w-full" : ""}`}>
+          <button type="button" onClick={() => (last ? finish() : setI(i + 1))} className={`btn-primary !min-h-0 !px-5 !py-2 !text-sm ${last ? "w-full" : ""}`}>
             {last ? (en ? "Got it" : "ठीक है") : en ? "Next" : "आगे"}
           </button>
         </div>
@@ -406,7 +412,7 @@ function Keypad({ onDigit, onBack }: { onDigit: (d: string) => void; onBack: () 
   const en = lang === "en";
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
   return (
-    <div className="grid grid-cols-3 gap-x-3.5 gap-y-2.5">
+    <div className="grid grid-cols-3 gap-x-3 gap-y-2">
       {keys.map((k, i) =>
         k === "" ? (
           <span key={i} />
@@ -416,7 +422,7 @@ function Keypad({ onDigit, onBack }: { onDigit: (d: string) => void; onBack: () 
             type="button"
             aria-label={k === "⌫" ? (en ? "Delete" : "मिटाएँ") : k}
             onClick={() => (k === "⌫" ? onBack() : onDigit(k))}
-            className="h-16 rounded-[20px] bg-white text-[27px] font-medium shadow-[0_1px_2px_rgba(11,34,51,.06)] active:bg-accent-50"
+            className="h-16 rounded-[20px] bg-white text-ask font-medium shadow-[0_1px_2px_rgba(11,34,51,.06)] active:bg-accent-50"
           >
             {k}
           </button>

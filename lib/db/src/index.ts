@@ -28,6 +28,7 @@ export {
   type VisitMode,
   type WaitlistStatus,
 } from "./schema/bookings.ts";
+export { ORDER_STATUSES, type OrderAddress, type OrderStatus } from "./schema/shop.ts";
 export { LocalDbLockedError, lockPathFor, processAlive, readLock, stopPathFor } from "./local-lock.ts";
 export {
   AI_APPROVAL_STATUSES,

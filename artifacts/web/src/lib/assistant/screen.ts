@@ -9,9 +9,12 @@
  * - anything that sends, books, cancels, removes or signs out needs a spoken or tapped "yes" first;
  * - phone numbers, codes, PINs, passwords and consent ticks are never filled or pressed by voice.
  */
+import { answerOf } from "./yes-no.ts";
 
 /** Pressing these needs the patient's "yes" first. */
 const NEEDS_YES = /(yes, send|send to|send$|sign out|cancel|delete|remove|start again|book|confirm|withdraw|turn off)/i;
+/** An address and a payment are done by hand: Kynex closes its microphone on these pages (components/next/Assistant.tsx). */
+export const touchOnlyPage = (path: string) => path === "/care/shop/checkout" || path === "/plan/check";
 /** Never pressed by voice. */
 const TOUCH_ONLY = /(agree|consent|allow qi spine|may be used|set a pin|change pin|fingerprint|call 112)/i;
 const PRIVATE_FIELD = /^(password|tel)$/;
@@ -150,16 +153,62 @@ export function kinNumberSheetOpen(): boolean {
   return !!el && visible(el);
 }
 
-/** Presses the button or link whose words match best. Exact words first, then "starts with", then "contains". */
-export function tap(label: string): TapResult {
-  const want = words(label).toLowerCase();
-  if (!want) return { done: false, error: "No button named." };
+/**
+ * Which button the words mean: exact words first, then "starts with", then "contains", always in WHOLE words.
+ * (23 Dec 2026: a spoken "no" with no No button on the screen pressed "Report extreme pain: alert your physio now",
+ * because "now" contains the letters "no". A piece of a word is never a match.)
+ */
+export function matchLabel(labels: string[], wanted: string, exactOnly = false): number {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  const want = plain(wanted);
+  if (!want) return -1;
+  const all = labels.map(plain);
+  const exact = all.indexOf(want);
+  if (exact >= 0 || exactOnly) return exact;
+  const starts = all.findIndex((l) => `${l} `.startsWith(`${want} `));
+  return starts >= 0 ? starts : all.findIndex((l) => ` ${l} `.includes(` ${want} `));
+}
+
+/**
+ * The safety line being asked now: the words beside the Yes and No buttons, as the screen shows them. The sign-up
+ * page puts Yes and No only on the one line it is asking, so this is the line Kynex must read, exactly as written.
+ * Null if the screen has no Yes button, or the words beside it cannot be told apart from the rest of the page.
+ */
+export function askedLine(): string | null {
+  const yes = pressables().find((el) => answerOf(labelOf(el)) === "yes");
+  let row = yes?.parentElement ?? null;
+  for (let up = 0; row && up < 3; up++, row = row.parentElement) {
+    const copy = row.cloneNode(true) as HTMLElement;
+    // The buttons themselves and small labels over the line ("Kynex is asking") are not part of the line.
+    copy.querySelectorAll("button, [role='button'], small").forEach((x) => x.remove());
+    const line = words(copy.textContent ?? "");
+    if (line) return line.length <= 160 ? line : null;
+  }
+  return null;
+}
+
+/** The pop-up that is open over the page, if any: its words and its buttons. */
+export function popUp(): { text: string; buttons: string[] } | null {
+  if (scope() === document.body) return null;
+  const seen = look();
+  return { text: seen.text.slice(0, 600), buttons: seen.buttons };
+}
+
+/** A tick box, switch or choice that stays chosen: pressing it says something about the patient. */
+const isTick = (el: HTMLElement) => el.hasAttribute("aria-pressed") || el.hasAttribute("aria-checked") || /^(checkbox|switch|radio)$/.test(el.getAttribute("role") ?? "");
+
+/**
+ * Presses the button or link whose words match best (see matchLabel). `exactOnly`: only a button with exactly
+ * these words (the sign-up safety check, where a "yes" must never land on a nearby button). `ticksByHand`: if
+ * given, a tick box is not pressed and this is the reason returned (the safety check: a tick says yes to a line,
+ * so by voice only a Yes or No button is ever pressed there).
+ */
+export function tap(label: string, exactOnly = false, ticksByHand = ""): TapResult {
+  if (!words(label)) return { done: false, error: "No button named." };
   const all = pressables().map((el) => ({ el, label: labelOf(el) }));
-  const found =
-    all.find((x) => x.label.toLowerCase() === want) ??
-    all.find((x) => x.label.toLowerCase().startsWith(want)) ??
-    all.find((x) => x.label.toLowerCase().includes(want));
+  const found = all[matchLabel(all.map((x) => x.label), label, exactOnly)];
   if (!found) return { done: false, error: "There is no button with those words on this screen. Call look to see what is there." };
+  if (ticksByHand && isTick(found.el) && !answerOf(found.label)) return { done: false, error: ticksByHand };
   if (TOUCH_ONLY.test(found.label)) return { done: false, error: "This one is done by touch only. Ask the patient to press it." };
   const press = () => {
     found.el.scrollIntoView({ block: "center" });
@@ -169,7 +218,7 @@ export function tap(label: string): TapResult {
   // that give, allow or stop access (approved voice screens, 11 Dec 2026; the head's D-117, 17 Dec 2026).
   const kin = kinChangeOf(found.el, found.label);
   if (kin) return { needs_yes: true, label: found.label, run: press, kin };
-  if (NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
+  if (found.el.hasAttribute("data-needs-yes") || NEEDS_YES.test(found.label)) return { needs_yes: true, label: found.label, run: press };
   press();
   return { done: true, pressed: found.label };
 }

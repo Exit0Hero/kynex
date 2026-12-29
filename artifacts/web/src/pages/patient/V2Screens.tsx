@@ -32,8 +32,13 @@ import { ok } from "../../lib/api.ts";
 import { getVideoExercise } from "@kynex/motion";
 import { dateTimeText } from "../../lib/format.ts";
 import { goalLabel } from "../../lib/goals.ts";
+import { Offers } from "../../components/notify/Offers.tsx";
+import { useNotifySettings } from "../../lib/notify.ts";
 import { CallSheet } from "../../components/next/CallSheet.tsx";
 import { useLang } from "../../lib/lang.ts";
+import { CareScans, useScans } from "../../components/Scans.tsx";
+import { AccountShopRows, CareShop } from "../../components/shop/Rows.tsx";
+import { clearVideos } from "../../lib/videos.ts";
 import { biometricOn, hasPin } from "../../lib/pin.ts";
 import { bodyArt, doneSessions, goalStages, painSeries, STAGE_HI, streakDays } from "../../lib/progress.ts";
 import { SymptomForm } from "./SessionPlayer.tsx";
@@ -66,7 +71,7 @@ function Tile({ icon, tone = "orange", size = 52 }: { icon: IconName; tone?: "or
 }
 
 function Row({ href, children, onClick }: { href?: string; children: ReactNode; onClick?: () => void }) {
-  const cls = "flex w-full items-center gap-3.5 border-b border-[#EFEBE2] py-3.5 text-left last:border-b-0";
+  const cls = "flex w-full items-center gap-3 border-b border-[#EFEBE2] py-3 text-left last:border-b-0";
   if (href) return <Link href={href} className={cls}>{children}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cls}>{children}</button>;
   return <div className={cls}>{children}</div>;
@@ -139,7 +144,7 @@ export function ProgressPage({ me }: { me: Me }) {
         ? en ? `Pain down from ${first} to ${latest}.` : `दर्द ${first} से घटकर ${latest}।`
         : latest > first
           ? en ? `Pain is ${latest}. It was ${first}. Tell your physio.` : `दर्द ${latest} है। पहले ${first} था। फ़िज़ियो को बताएँ।`
-          : en ? `Pain steady at ${latest}.` : `दर्द ${latest} पर स्थिर।`;
+          : en ? `Pain steady at ${latest}.` : `दर्द ${latest} पर टिका हुआ।`;
 
   const pts = pain.slice(-8);
   const xy = pts.map((v, i) => [4 + (i * 292) / Math.max(1, pts.length - 1), 98 - v * 8.8] as const);
@@ -159,28 +164,28 @@ export function ProgressPage({ me }: { me: Me }) {
                   {total > 0 && <circle className="p" cx="20" cy="20" r="15.9" pathLength={100} style={{ stroke: "#f48020", strokeDashoffset: 100 - Math.min(100, (week / total) * 100) }} />}
                 </svg>
                 <span className="relative text-center leading-tight">
-                  <span className="block text-[22px] font-medium">{week || "–"}</span>
-                  <span className="block text-[11px] text-ink-soft">{total ? (en ? `of ${total} weeks` : `/ ${total} सप्ताह`) : en ? "week" : "सप्ताह"}</span>
+                  <span className="block text-sub font-medium">{week || "–"}</span>
+                  <span className="block text-tiny text-ink-soft">{total ? (en ? `of ${total} weeks` : `/ ${total} सप्ताह`) : en ? "week" : "सप्ताह"}</span>
                 </span>
               </span>
               <div className="min-w-0">
-                <b className="text-[19px] font-semibold">{en ? "Your recovery" : "आपकी रिकवरी"}</b>
+                <b className="text-sub font-semibold">{en ? "Your recovery" : "आपकी रिकवरी"}</b>
                 <p className="nx-sub mt-1">{painLine}</p>
               </div>
             </section>
             <div className="grid grid-cols-2 gap-3">
               <div className="card nx-stat">
-                <small className="!flex items-center gap-1.5"><NIco name="flame" size={16} />{en ? "In a row" : "लगातार"}</small>
+                <small className="!flex items-center gap-2"><NIco name="flame" size={16} />{en ? "In a row" : "लगातार"}</small>
                 <b>{streak} <small>{en ? (streak === 1 ? "day" : "days") : "दिन"}</small></b>
               </div>
               <div className="card nx-stat">
-                <small className="!flex items-center gap-1.5"><NIco name="check" size={16} />{en ? "Sessions" : "सेशन"}</small>
+                <small className="!flex items-center gap-2"><NIco name="check" size={16} />{en ? "Sessions" : "सेशन"}</small>
                 <b>{done.length} <small>{en ? "done" : "पूरे"}</small></b>
               </div>
             </div>
             {pts.length >= 2 && (
               <section className="card nx-card">
-                <b className="text-[17px] font-semibold">{en ? "Pain before each session" : "हर सेशन से पहले दर्द"}</b>
+                <b className="text-title font-semibold">{en ? "Pain before each session" : "हर सेशन से पहले दर्द"}</b>
                 <svg className="mt-2 block h-[104px] w-full" viewBox="0 0 300 104" preserveAspectRatio="none" role="img" aria-label={en ? "Pain before each session" : "हर सेशन से पहले का दर्द"}>
                   <defs>
                     <linearGradient id="nx-prog" x1="0" y1="0" x2="0" y2="1">
@@ -191,7 +196,7 @@ export function ProgressPage({ me }: { me: Me }) {
                   <path d={`${line} L296 104 L4 104Z`} fill="url(#nx-prog)" />
                   <path d={line} fill="none" stroke="#f48020" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
                 </svg>
-                <div className="flex justify-between text-[13px] text-ink-soft">
+                <div className="flex justify-between text-note text-ink-soft">
                   <span>{en ? `${pts.length} sessions ago · ${pts[0]}` : `${pts.length} सेशन पहले · ${pts[0]}`}</span>
                   <span>{en ? `Latest · ${latest}` : `ताज़ा · ${latest}`}</span>
                 </div>
@@ -203,7 +208,7 @@ export function ProgressPage({ me }: { me: Me }) {
               <NRow icon="target" href="/progress/goal" title={en ? "Life goal" : "जीवन लक्ष्य"} note={goal ? `${goal} · ${en ? `stage ${Math.max(1, reached)} of 5` : `चरण ${Math.max(1, reached)} / 5`}` : en ? "Pick your goal" : "अपना लक्ष्य चुनें"} />
               <NRow icon="user" href="/progress/body" title={en ? "Recovery body" : "रिकवरी बॉडी"} note={en ? "The areas you are working on" : "जिन हिस्सों पर आप काम कर रहे हैं"} />
               <NRow icon="file" href="/reports" title={en ? "Session reports" : "सेशन रिपोर्ट"} note={en ? "What happened, session by session" : "हर सेशन में क्या हुआ"} />
-              <NRow icon="check" href="/progress/achievements" title={en ? "Achievements" : "उपलब्धियाँ"} note={en ? "Badges for sessions and streaks" : "सेशन और लगातार दिनों के बैज"} />
+              <NRow icon="check" href="/progress/achievements" title={en ? "Achievements" : "अचीवमेंट्स"} note={en ? "Badges for sessions and streaks" : "सेशन और लगातार दिनों के बैज"} />
             </section>
           </div>
         </div>
@@ -237,7 +242,7 @@ export function RecoveryBodyPage({ me }: { me: Me }) {
         <section className="card-dark -mt-4 flex items-center justify-between gap-3 p-5">
           <div>
             <p className="text-xs font-bold text-[#FFB15C]">{en ? "YOUR SESSIONS" : "आपके सेशन"}</p>
-            <p className="text-[16.5px] font-semibold">{en ? `${done} completed so far` : `अब तक ${done} पूरे`}</p>
+            <p className="text-title font-semibold">{en ? `${done} completed so far` : `अब तक ${done} पूरे`}</p>
             <p className="mt-1 text-sm text-[#A9B7C3]">{en ? "Healing areas glow warmer as your physio records your recovery." : "जैसे-जैसे आपके फ़िज़ियो रिकवरी दर्ज करेंगे, हिस्से गर्म रंग में चमकेंगे।"}</p>
           </div>
           <Ring pct={Math.min(1, done / 20)} size={56} stroke={6} label={String(done)} className="text-[#F7F5EF]" />
@@ -266,18 +271,18 @@ export function AchievementsPage({ me }: { me: Me }) {
   ];
   const next = badges.find((b) => !b.got);
   return (
-    <Shell me={me} title={en ? "Achievements" : "उपलब्धियाँ"} back={{ href: "/progress", label: en ? "Progress" : "प्रगति" }}>
+    <Shell me={me} title={en ? "Achievements" : "अचीवमेंट्स"} back={{ href: "/progress", label: en ? "Progress" : "प्रगति" }}>
       <section className="card-navy flex items-center gap-4 p-4">
         <Medal icon="star" locked={done === 0} size={60} />
         <div>
           <p className="text-xs font-bold text-[#FFB15C]">{en ? `${badges.filter((b) => b.got).length} OF ${badges.length} BADGES` : `${badges.length} में से ${badges.filter((b) => b.got).length} बैज`}</p>
-          <p className="text-[16.5px] font-semibold">{next ? (en ? `Next: ${next.label}` : `अगला: ${next.label}`) : en ? "All badges earned" : "सभी बैज मिल गए"}</p>
+          <p className="text-title font-semibold">{next ? (en ? `Next: ${next.label}` : `अगला: ${next.label}`) : en ? "All badges earned" : "सभी बैज मिल गए"}</p>
         </div>
       </section>
       <SectionTitle>{en ? "Badges" : "बैज"}</SectionTitle>
-      <div className="grid grid-cols-3 gap-2.5 md:grid-cols-6">
+      <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
         {badges.map((b) => (
-          <div key={b.label} className="card flex flex-col items-center gap-2 px-2 py-3.5 text-center">
+          <div key={b.label} className="card flex flex-col items-center gap-2 px-2 py-3 text-center">
             <Medal icon={b.icon} locked={!b.got} />
             <span className="text-xs font-semibold">{b.label}</span>
           </div>
@@ -314,7 +319,7 @@ export function LifeGoalPage({ me }: { me: Me }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="eyebrow !text-accent-600">{en ? "The mist is lifting" : "धुंध छँट रही है"}</p>
-          <h2 className="mt-1 text-[21px] font-bold tracking-tight">{goal ?? (en ? "Pick your goal" : "अपना लक्ष्य चुनें")}</h2>
+          <h2 className="mt-1 text-sub font-bold tracking-tight">{goal ?? (en ? "Pick your goal" : "अपना लक्ष्य चुनें")}</h2>
         </div>
         <Ring pct={reached / 5} size={58} stroke={6} label={`${reached}/5`} color="#FF7800" track="rgba(11,34,51,.08)" />
       </div>
@@ -352,11 +357,13 @@ export function LifeGoalPage({ me }: { me: Me }) {
 export function CarePage({ me }: { me: Me }) {
   const [lang] = useLang();
   const en = lang === "en";
+  const [, navigate] = useLocation();
   const todayQ = useGetToday({ query: { queryKey: getGetTodayQueryKey() } });
   const today = ok(todayQ);
-  const [, navigate] = useLocation();
   const [sheet, setSheet] = useState<null | "physio" | "sos" | "call">(null);
   const [symptom, setSymptom] = useState(false);
+  const [reports, setReports] = useState(false);
+  const scans = useScans().data;
   const physio = today?.plan?.updatedByName;
   const next = today?.nextAppointment;
   const firstName = me.displayName.split(/\s+/)[0] ?? me.displayName;
@@ -365,25 +372,25 @@ export function CarePage({ me }: { me: Me }) {
       <div className="nx-cols">
         <div className="flex flex-col gap-3">
           <section className="card nx-card">
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3">
               <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#28405d] text-white">
                 <NIco name="user" />
               </span>
               <div className="min-w-0">
-                <b className="block truncate text-[18px] font-semibold">{physio ?? (en ? "Your physio" : "आपके फ़िज़ियो")}</b>
+                <b className="block truncate text-title font-semibold">{physio ?? (en ? "Your physio" : "आपके फ़िज़ियो")}</b>
                 <p className="nx-sub mt-0.5">{next ? `${en ? "Next visit" : "अगली विज़िट"}: ${dateTimeText(next.startsAt, lang, true)}` : me.clinic.name}</p>
               </div>
             </div>
             <div className="nx-two" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-              <button type="button" className="nx-pb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => navigate("/care/chat")}>
+              <button type="button" className="nx-pb !min-h-[50px] !px-1 !text-body" onClick={() => navigate("/care/chat")}>
                 <NIco name="chat" />
                 {en ? "Message" : "संदेश"}
               </button>
-              <button type="button" className="nx-sb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => setSheet("physio")}>
+              <button type="button" className="nx-sb !min-h-[50px] !px-1 !text-body" onClick={() => setSheet("physio")}>
                 <NIco name="cal" />
                 {en ? "Book" : "बुक करें"}
               </button>
-              <button type="button" className="nx-sb !min-h-[50px] !px-2 !text-[14.5px]" onClick={() => setSheet("call")}>
+              <button type="button" className="nx-sb !min-h-[50px] !px-1 !text-body" onClick={() => setSheet("call")}>
                 <NIco name="phone" />
                 {en ? "Call" : "कॉल"}
               </button>
@@ -392,6 +399,14 @@ export function CarePage({ me }: { me: Me }) {
           <section className="card nx-list">
             <NRow icon="alert" red onClick={() => setSheet("sos")} title={en ? "Report extreme pain" : "बहुत तेज़ दर्द बताएँ"} note={en ? "Alert your physio now" : "फ़िज़ियो को अभी बताएँ"} />
             <NRow icon="file" onClick={() => setSymptom(true)} title={en ? "Report a symptom" : "लक्षण बताएँ"} note={en ? "Tell your physio what changed" : "क्या बदला, फ़िज़ियो को बताएँ"} />
+            {scans && (
+              <NRow
+                icon="lens"
+                onClick={() => setReports(true)}
+                title={en ? "Scan reports" : "स्कैन रिपोर्ट"}
+                note={scans.reports.length === 0 ? (en ? "Add an X-ray, an MRI or another report" : "X-ray, MRI या कोई और रिपोर्ट जोड़ें") : en ? `${scans.reports.length} added` : `${scans.reports.length} जोड़ी गई`}
+              />
+            )}
             <NRow icon="users" title={en ? `${me.clinic.name} care team` : `${me.clinic.name} देखभाल टीम`} note={en ? "Reviews your sessions and symptoms" : "आपके सेशन और लक्षण देखती है"} />
           </section>
           {symptom && <SymptomForm lang={lang} sessionId={null} onClose={() => setSymptom(false)} />}
@@ -401,8 +416,8 @@ export function CarePage({ me }: { me: Me }) {
           <div className="nx-learn">
             {(
               [
-                ["play", "/learn?show=mine", en ? "Your exercises" : "आपके व्यायाम"],
-                ["list", "/learn?show=all", en ? "All exercises" : "सभी व्यायाम"],
+                ["play", "/learn?show=mine", en ? "Your exercises" : "आपकी एक्सरसाइज़"],
+                ["list", "/learn?show=all", en ? "All exercises" : "सभी एक्सरसाइज़"],
                 ["book", "/learn?show=how", en ? "How Kynex works" : "Kynex कैसे काम करता है"],
               ] as const
             ).map(([icon, href, label]) => (
@@ -417,11 +432,14 @@ export function CarePage({ me }: { me: Me }) {
           <div className="nx-urgent">
             <NIco name="alert" />
             <span>
-              <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "Severe pain or a new symptom. In an emergency, call 112." : "तेज़ दर्द या नया लक्षण। आपात स्थिति में 112 पर कॉल करें।"}
+              <b>{en ? "Urgent help." : "तुरंत मदद।"}</b> {en ? "Severe pain or a new symptom. In an emergency, call 112." : "तेज़ दर्द या नया लक्षण। इमरजेंसी में 112 पर कॉल करें।"}
             </span>
           </div>
+          <Offers me={me} />
+          <CareShop lang={lang} />
         </div>
       </div>
+      {reports && scans && <CareScans lang={lang} scans={scans} onClose={() => setReports(false)} />}
       {sheet === "physio" && <PhysioSheet en={en} onClose={() => setSheet(null)} />}
       {sheet === "call" && <CallSheet en={en} clinic={me.clinic.name} onClose={() => setSheet(null)} onMessage={() => navigate("/care/chat")} />}
       {sheet === "sos" && <ExtremePainSheet en={en} name={firstName} onClose={() => setSheet(null)} />}
@@ -441,17 +459,17 @@ export function ChatPage({ me }: { me: Me }) {
     <Shell me={me} title={physio} subtitle={me.clinic.name} back={{ href: "/care", label: en ? "Care" : "देखभाल" }}>
       <div className="flex min-h-[50dvh] flex-col">
         <p className="text-center text-xs text-ink-faint">{en ? "Today" : "आज"}</p>
-        <div className="mt-3 max-w-[84%] rounded-[22px_22px_22px_6px] border border-[#ECE8DE] bg-white px-4 py-3 text-[15.5px]">
+        <div className="mt-3 max-w-[84%] rounded-[22px_22px_22px_6px] border border-[#ECE8DE] bg-white px-4 py-3 text-body">
           {en
             ? "Chat with your physio opens in the next update. Until then, use Urgent help on the Care page for anything that can't wait."
-            : "फ़िज़ियो से चैट अगले अपडेट में खुलेगी। तब तक जो इंतज़ार नहीं कर सकता, उसके लिए देखभाल पेज पर तुरंत मदद का उपयोग करें।"}
+            : "फ़िज़ियो से चैट अगले अपडेट में खुलेगी। तब तक जो इंतज़ार नहीं कर सकता, उसके लिए देखभाल पेज पर तुरंत मदद का इस्तेमाल करें।"}
         </div>
         <div className="flex-1" />
         <div className="mt-6 flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-full border border-line bg-white text-ink-faint">
             <Ico name="plus" size={20} />
           </span>
-          <input disabled placeholder={en ? "Message" : "संदेश"} className="field min-w-0 flex-1 py-3 text-[15px] disabled:opacity-60" />
+          <input disabled placeholder={en ? "Message" : "संदेश"} className="field min-w-0 flex-1 py-3 text-body disabled:opacity-60" />
           <span className="grid size-[50px] place-items-center rounded-full bg-accent-500 text-ink opacity-50">
             <Ico name="mic" size={22} />
           </span>
@@ -488,32 +506,32 @@ export function LearnPage({ me }: { me: Me }) {
   const item = (e: (typeof shown)[number]) => (
     <Row key={e.slug} href={`/learn/${e.slug}`}>
       <span className="flex h-14 w-12 shrink-0 justify-center overflow-hidden rounded-[14px] bg-[#F4EFE6]">
-        <img src={bodyArt(e.region)} alt="" className="-mt-1.5 h-[112px] max-w-none" />
+        <img src={bodyArt(e.region)} alt="" className="-mt-2 h-[112px] max-w-none" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">{e.name[lang]}</span>
+        <span className="block text-body font-semibold">{e.name[lang]}</span>
         <span className="line-clamp-1 block text-xs text-ink-soft">{e.summary[lang]}</span>
       </span>
-      {!getVideoExercise(e.slug) && <span className="shrink-0 rounded-full bg-accent-50 px-2.5 py-1 text-[11.5px] font-bold text-accent-600">{en ? "Try it" : "आज़माइए"}</span>}
+      {!getVideoExercise(e.slug) && <span className="shrink-0 rounded-full bg-accent-50 px-2 py-1 text-tiny font-bold text-accent-600">{en ? "Try it" : "आज़माइए"}</span>}
       <Ico name="chev" size={18} className="text-ink-faint" />
     </Row>
   );
   return (
     <Shell me={me} title={en ? "Learn" : "सीखें"} aside={<LangSwitch />}>
-      <label className="field flex items-center gap-2.5 py-3">
+      <label className="field flex items-center gap-2 py-3">
         <Ico name="search" size={18} className="text-ink-faint" />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={en ? "Search exercises" : "व्यायाम खोजें"}
-          className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:font-normal placeholder:text-[#a0a9b0]"
+          placeholder={en ? "Search exercises" : "एक्सरसाइज़ खोजें"}
+          className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:font-normal placeholder:text-[#a0a9b0]"
         />
       </label>
-      <section id="learn-how" className="card-navy flex scroll-mt-4 items-center gap-3.5 overflow-hidden p-0">
+      <section id="learn-how" className="card-navy flex scroll-mt-4 items-center gap-3 overflow-hidden p-0">
         <div className="flex-1 p-5">
           <p className="text-xs font-bold text-[#FFB15C]">{en ? "HOW KYNEX WORKS" : "काइनेक्स कैसे काम करता है"}</p>
-          <p className="mt-1 text-[16.5px] font-semibold">{en ? "Your camera counts each rep and checks your form" : "आपका कैमरा हर रेप गिनता है और तरीका जाँचता है"}</p>
-          <p className="mt-1 text-sm text-[#B7C8D6]">{en ? "The video stays on your phone. Only the counts and scores reach your physio." : "वीडियो आपके फ़ोन पर रहता है। केवल गिनती और स्कोर फ़िज़ियो तक जाते हैं।"}</p>
+          <p className="mt-1 text-title font-semibold">{en ? "Your camera counts each rep and checks your form" : "आपका कैमरा हर बार गिनता है और तरीका जाँचता है"}</p>
+          <p className="mt-1 text-sm text-[#B7C8D6]">{en ? "The video stays on your phone. Only the counts and scores reach your physio." : "वीडियो आपके फ़ोन पर रहता है। सिर्फ़ गिनती और स्कोर फ़िज़ियो तक जाते हैं।"}</p>
         </div>
         <img src="/art/lowback34.webp" alt="" className="-mb-6 h-[130px] max-w-none self-end" />
       </section>
@@ -523,12 +541,12 @@ export function LearnPage({ me }: { me: Me }) {
         <div className="grid gap-4 lg:grid-cols-2">
           {yours.length > 0 && (
             <div id="learn-mine" className="flex scroll-mt-4 flex-col gap-2">
-              <SectionTitle>{en ? "Your exercises" : "आपके व्यायाम"}</SectionTitle>
+              <SectionTitle>{en ? "Your exercises" : "आपकी एक्सरसाइज़"}</SectionTitle>
               <section className="card px-4 py-1">{yours.map(item)}</section>
             </div>
           )}
           <div id="learn-all" className="flex scroll-mt-4 flex-col gap-2">
-            <SectionTitle>{en ? "All exercises" : "सभी व्यायाम"}</SectionTitle>
+            <SectionTitle>{en ? "All exercises" : "सभी एक्सरसाइज़"}</SectionTitle>
             <section className="card px-4 py-1">{others.length ? others.map(item) : <p className="py-4 text-sm text-ink-soft">{en ? "Nothing matches." : "कुछ नहीं मिला।"}</p>}</section>
           </div>
         </div>
@@ -556,6 +574,7 @@ export function AccountPage({ me }: { me: Me }) {
   const [large, setLarge] = useState(largeText);
   const [greet, setGreetState] = useState(greetOn);
   const [wake, setWakeState] = useState(wakeOn);
+  const notify = useNotifySettings()?.on;
   const [sounds, setSounds] = useState(() => soundSettings().on);
   const toggle = (title: string, note: string, on: boolean, change: (v: boolean) => void) => (
     <button type="button" role="switch" aria-checked={on} className="nx-row" onClick={() => change(!on)}>
@@ -570,10 +589,10 @@ export function AccountPage({ me }: { me: Me }) {
     <Shell me={me} title={en ? "Account" : "खाता"} back={{ href: "/", label: en ? "Home" : "होम" }}>
       <div className="nx-cols">
         <div className="flex flex-col">
-          <Link href="/account/profile" className="card nx-card flex items-center gap-3.5" aria-label={en ? "Edit profile" : "प्रोफ़ाइल बदलें"}>
-            <span className="nx-av !size-14 !text-[19px]">{(me.displayName.trim()[0] ?? "K").toUpperCase()}</span>
+          <Link href="/account/profile" className="card nx-card flex items-center gap-3" aria-label={en ? "Edit profile" : "प्रोफ़ाइल बदलें"}>
+            <span className="nx-av !size-14 !text-sub">{(me.displayName.trim()[0] ?? "K").toUpperCase()}</span>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[18px] font-semibold">{me.displayName}</b>
+              <b className="block truncate text-title font-semibold">{me.displayName}</b>
               <span className="nx-sub mt-0.5 block truncate">{line}</span>
             </span>
             <NIco name="chev" className="text-[#8a94a0]" />
@@ -623,13 +642,15 @@ export function AccountPage({ me }: { me: Me }) {
           <p className="nx-lbl !mt-1">{en ? "Privacy and security" : "गोपनीयता और सुरक्षा"}</p>
           <section className="card nx-list">
             <NRow icon="lock" href="/account/security" title={en ? "PIN and fingerprint" : "पिन और फ़िंगरप्रिंट"} note={hasPin() ? (biometricOn() ? (en ? "PIN on · fingerprint on" : "पिन चालू · फ़िंगरप्रिंट चालू") : en ? "PIN on" : "पिन चालू") : en ? "Set a PIN" : "पिन बनाएँ"} />
-            <NRow icon="cam" href="/permissions" title={en ? "App permissions" : "ऐप अनुमतियाँ"} note={en ? "Camera, microphone, notifications" : "कैमरा, माइक, सूचनाएँ"} />
+            <NRow icon="cam" href="/permissions" title={en ? "App permissions" : "ऐप परमिशन"} note={en ? "Camera, microphone, notifications" : "कैमरा, माइक, सूचनाएँ"} />
+            {notify && <NRow icon="bell" href="/account/notifications" title={en ? "Notifications" : "नोटिफ़िकेशन"} note={en ? "Reminders, offers and quiet hours" : "रिमाइंडर, ऑफ़र और साइलेंट टाइम"} />}
             <NRow icon="shield" href="/privacy" title={en ? "Privacy and consent" : "गोपनीयता और सहमति"} />
             <NRow icon="list" href="/questionnaire" title={en ? "My answers" : "मेरे जवाब"} note={en ? "What I told Kynex for my physio" : "फ़िज़ियो के लिए मैंने क्या बताया"} />
           </section>
           <p className="nx-lbl">{en ? "More" : "और"}</p>
           <section className="card nx-list">
             <NRow icon="heart" href="/account/band" title={en ? "Your band" : "आपका बैंड"} note={en ? "Sleep, steps and heart rate" : "नींद, कदम और धड़कन"} />
+            <AccountShopRows lang={lang} />
           </section>
         </div>
       </div>
@@ -661,10 +682,10 @@ export function AccountPage({ me }: { me: Me }) {
 
 /** Test accounts only: wipe the journey and go back to the first sign-up step. */
 function StartAgainCard({ en }: { en: boolean }) {
-  const startAgain = useStartAgain({ mutation: { onSuccess: () => window.location.assign("/") } });
+  const startAgain = useStartAgain({ mutation: { onSuccess: () => void clearVideos().finally(() => (replayIntro(true), window.location.assign("/"))) } });
   return (
     <section className="flex flex-col gap-2 rounded-3xl border border-dashed border-field p-4">
-      <p className="text-[15px] font-semibold">{en ? "Test account" : "टेस्ट खाता"}</p>
+      <p className="text-body font-semibold">{en ? "Test account" : "टेस्ट खाता"}</p>
       <p className="text-sm text-ink-soft">
         {en
           ? "Clear consent, profile, questionnaire, plan and sessions, and try the whole journey again."
@@ -711,7 +732,7 @@ export function BandPage({ me }: { me: Me }) {
           <Row key={r.t}>
             <Tile icon={r.icon} tone="blue" size={40} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">{r.t}</span>
+              <span className="block text-body font-semibold">{r.t}</span>
               <span className="block text-xs text-ink-soft">{r.d}</span>
             </span>
             <Badge tone="plain">{en ? "Soon" : "जल्द"}</Badge>
@@ -748,7 +769,7 @@ export function PrivacyPage({ me }: { me: Me }) {
         ].map((r) => (
           <Row key={r.t}>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">{r.t}</span>
+              <span className="block text-body font-semibold">{r.t}</span>
               <span className="block text-xs text-ink-soft">{r.d}</span>
             </span>
             <Badge tone="good">{en ? "Given" : "दी गई"}</Badge>
@@ -763,7 +784,7 @@ export function PrivacyPage({ me }: { me: Me }) {
         ].map((r) => (
           <Row key={r.t}>
             <Ico name={r.icon} size={20} className="text-ink-soft" />
-            <span className="flex-1 text-[15px] font-semibold">{r.t}</span>
+            <span className="flex-1 text-body font-semibold">{r.t}</span>
             <span className="text-xs text-ink-faint">{en ? "Coming soon" : "जल्द"}</span>
           </Row>
         ))}
@@ -784,7 +805,7 @@ export function StaffChatsPage({ me }: { me: Me }) {
     <Shell me={me} title="Chats" wide>
       <section className="card flex flex-col items-center gap-3 p-8 text-center">
         <Tile icon="chat" size={64} />
-        <p className="text-[18px] font-bold">Patient chat opens in the next update</p>
+        <p className="text-title font-bold">Patient chat opens in the next update</p>
         <p className="max-w-md text-sm text-ink-soft">Messages from your patients will appear here, newest first, with unread ones on top.</p>
       </section>
     </Shell>

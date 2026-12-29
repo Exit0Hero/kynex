@@ -2,7 +2,7 @@ import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from "dri
 import { clinics } from "./clinics.ts";
 import { users } from "./users.ts";
 
-export const FAMILY_RELATIONS = ["spouse", "son", "daughter", "friend", "other"] as const;
+export const FAMILY_RELATIONS = ["spouse", "son", "daughter", "mother", "father", "friend", "other"] as const;
 export type FamilyRelation = (typeof FAMILY_RELATIONS)[number];
 
 export const FAMILY_CHEERS = ["Proud of you", "Keep going", "Well done today"] as const;

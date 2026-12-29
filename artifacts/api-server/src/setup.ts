@@ -4,6 +4,8 @@ import { seedKnowledge } from "./ai/knowledge/seed.ts";
 import { config } from "./config.ts";
 import { syncExerciseLibrary } from "./library/sync.ts";
 import { ensureQuestions } from "./questions/publish.ts";
+import { ensureShop } from "./shop/catalogue.ts";
+import { recordUpdates } from "./updates/live.ts";
 
 /**
  * Brings the database up to date (new tables from lib/db/migrations), copies the camera
@@ -34,6 +36,8 @@ export async function prepareDatabase() {
     console.log(`Exercise library ready (${count} exercises).`);
   });
   await step("test accounts", () => ensureTestAccounts(process.env.DEMO_PASSWORD));
+  await step("shop samples", ensureShop);
+  await step("app updates", recordUpdates);
   await step("questionnaire questions", async () => {
     console.log(await ensureQuestions());
   });

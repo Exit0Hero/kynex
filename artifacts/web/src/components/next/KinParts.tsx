@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 
 /** Small pieces shared by the patient's Kin pages and the family member's pages. */
 
-export type Relation = "spouse" | "son" | "daughter" | "friend" | "other";
+/** Relationships a patient can choose for a person they add (upstream added mother and father, 26 Dec 2026). */
+export type Relation = "spouse" | "son" | "daughter" | "mother" | "father" | "friend" | "other";
 
 const RELATION: Record<Relation, { en: string; hi: string }> = {
   spouse: { en: "Spouse", hi: "जीवनसाथी" },
   son: { en: "Son", hi: "बेटा" },
   daughter: { en: "Daughter", hi: "बेटी" },
+  mother: { en: "Mother", hi: "माँ" },
+  father: { en: "Father", hi: "पिता" },
   friend: { en: "Friend", hi: "दोस्त" },
   other: { en: "Other", hi: "अन्य" },
 };
@@ -41,6 +44,20 @@ export function SwitchRow({ title, note, on, onChange, disabled }: { title: stri
       </span>
       <span className="nx-tog" aria-hidden />
     </button>
+  );
+}
+
+/** "Watch me live": drawn and agreed, not built yet (D-138). Shows as a switch that cannot be turned on, with "Coming soon". */
+export function SoonRow({ title, note, en }: { title: string; note?: string; en: boolean }) {
+  return (
+    <div className="nx-row" aria-disabled="true" style={{ opacity: 0.72 }}>
+      <span className="rl">
+        {title}
+        {note && <small>{note}</small>}
+      </span>
+      <span className="whitespace-nowrap rounded-full bg-[rgba(244,128,32,.13)] px-2 py-1 text-note font-semibold text-[#b85a0b]">{en ? "Coming soon" : "जल्द आ रहा है"}</span>
+      <span className="nx-tog" aria-hidden />
+    </div>
   );
 }
 
