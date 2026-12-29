@@ -1,0 +1,312 @@
+{
+ "sets": {
+  "identity-2026-12-25/walker": {
+   "patients": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 62,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 62,
+    "discarded": 0
+   }
+  },
+  "ALL": {
+   "patients": {
+    "reps": 44,
+    "contamReps": 1,
+    "contamFaults": 0,
+    "contamTotal": 1,
+    "wrongMeasuredFrames": 613,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 43,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 613,
+    "discarded": 0
+   }
+  },
+  "identity-2026-12-25/same-ex": {
+   "patients": {
+    "reps": 5,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 29,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 5,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 29,
+    "discarded": 0
+   }
+  },
+  "hybrid-2026-12-25/A-ke60": {
+   "patients": {
+    "reps": 8,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 157,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 8,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 157,
+    "discarded": 0
+   }
+  },
+  "hybrid-2026-12-25/B-ke60": {
+   "patients": {
+    "reps": 25,
+    "contamReps": 1,
+    "contamFaults": 0,
+    "contamTotal": 1,
+    "wrongMeasuredFrames": 158,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 24,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 158,
+    "discarded": 0
+   }
+  },
+  "hybrid-2026-12-25/A-ke61": {
+   "patients": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 104,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 104,
+    "discarded": 0
+   }
+  },
+  "hybrid-2026-12-25/A-ke62": {
+   "patients": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 103,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 103,
+    "discarded": 0
+   }
+  }
+ },
+ "scenarios": {
+  "crossing-slow-same": {
+   "patients": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 62,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 2,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 62,
+    "discarded": 0
+   }
+  },
+  "crossing-slow": {
+   "patients": {
+    "reps": 1,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 29,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 1,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 29,
+    "discarded": 0
+   }
+  },
+  "larger": {
+   "patients": {
+    "reps": 6,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 19,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 6,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 19,
+    "discarded": 0
+   }
+  },
+  "overlap": {
+   "patients": {
+    "reps": 5,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 64,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 5,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 64,
+    "discarded": 0
+   }
+  },
+  "alone": {
+   "patients": {
+    "reps": 6,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 6,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   }
+  },
+  "background": {
+   "patients": {
+    "reps": 10,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 10,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   }
+  },
+  "crossing": {
+   "patients": {
+    "reps": 3,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 22,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 3,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 22,
+    "discarded": 0
+   }
+  },
+  "disappear": {
+   "patients": {
+    "reps": 3,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 3,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   }
+  },
+  "reflection": {
+   "patients": {
+    "reps": 6,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 6,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 0,
+    "discarded": 0
+   }
+  },
+  "substitution": {
+   "patients": {
+    "reps": 2,
+    "contamReps": 1,
+    "contamFaults": 0,
+    "contamTotal": 1,
+    "wrongMeasuredFrames": 417,
+    "discarded": 0
+   },
+   "whole-rep on": {
+    "reps": 1,
+    "contamReps": 0,
+    "contamFaults": 0,
+    "contamTotal": 0,
+    "wrongMeasuredFrames": 417,
+    "discarded": 0
+   }
+  }
+ }
+}

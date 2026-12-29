@@ -1,6 +1,6 @@
 # Sprint 2: movement intelligence, seven-day plan (proposal, 30 Dec 2026)
 
-**Status: awaiting the project head's approval. Nothing here is built yet.**
+**Status: approved by the project head on 30 Dec 2026. Acceptance criteria below are now frozen.**
 Branch `feat/sprint-2-movement-intelligence`, from `sprint-1-baseline-2026-12-30` (471ffd50). Every result is compared
 with the frozen baseline in `bench/baselines/sprint-1/` (`regression.sh` must say "identical" on every line with the new switches off).
 
@@ -113,3 +113,24 @@ evaluated one at a time only if a day ends early, under the same rules); any ser
 - No helper: identity and multi-person results stay below the PHYSICAL tier; H1 stays open.
 - No second source of observation chosen: 2a is skipped; 2b and 2c still reduce harm but cannot stop a smooth takeover.
 - No physiotherapist session: day 6 is limited to H10/H11 and simulation; ROM stays "indicative".
+
+## Additional requirements from the project head (approval message, 30 Dec 2026)
+These apply to every day and override anything above that conflicts with them.
+1. The Sprint 1 baseline (`bench/baselines/sprint-1/`, tag `sprint-1-baseline-2026-12-30`) is never changed.
+2. All acceptance criteria are frozen before implementation and never relaxed to let a candidate pass. A criterion
+   that turns out to be wrong is reported as such; the candidate stays off.
+3. Repetition-counting accuracy, skeleton stability and phone performance must be kept or improved (each item's
+   criteria include the 65-clip counts, the frozen regression and the phone budget).
+4. Identity protection is investigated without assuming another AI model is the answer: every option, including
+   options without a model, is compared on accuracy, latency, privacy and false interruptions (Day 2 study).
+5. Development and validation recordings are separated before anything is tuned (`bench/sprint-2/SPLITS.md`).
+6. No facial recognition, no persistent biometric identifier and no cloud identity processing without explicit
+   approval.
+7. Every experimental feature stays off for regular patients.
+8. No fabricated results; a pending physical test is reported as pending, never as passed.
+9. While waiting for physical tests, independent engineering continues.
+10. Every meaningful, tested change is committed and pushed with accurate authorship (Exit0Hero, Claude co-author).
+11. A draft pull request keeps GitHub CI running throughout.
+12. A daily progress report (`docs/sprint-2/PROGRESS.md`): baseline, target, achieved, regressions, unresolved risks.
+13. Day 7: a complete independent regression and safety assessment with a GO/NO-GO decision per feature.
+No merge into main and no feature on for patients without explicit approval.
