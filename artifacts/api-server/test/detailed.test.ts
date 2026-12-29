@@ -24,6 +24,9 @@ const U = await import("../src/questionnaire/understand-detailed.ts");
 const { getDb, schema } = await import("@kynex/db");
 const { eq } = await import("drizzle-orm");
 
+/** Owner, 29 Dec 2026: age comes only from the date of birth on the profile (test patients are born 1 May 1980). */
+const DOB_AGE = (() => { const t = new Date(); return t.getFullYear() - 1980 - (t.getMonth() < 4 ? 1 : 0); })();
+
 let base = "";
 let close: () => void = () => {};
 before(async () => {
@@ -46,7 +49,7 @@ async function patient(mobile: string, city = "Mumbai") {
   const res = await call("POST", "/auth/code/verify", undefined, { mobile, code: "123456" });
   const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   assert.equal((await call("POST", "/me/consent", cookie, { terms: true, healthDetails: true, improveKynex: true })).status, 200);
-  assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", city, language: "en" })).status, 200);
+  assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", dateOfBirth: "1980-05-01", gender: "female", city, language: "en" })).status, 200);
   return cookie;
 }
 const LOW = "Low: some discomfort";
@@ -130,7 +133,7 @@ describe("answering on the screen", () => {
     assert.equal((await put(early, "d1", 3)).status, 409);
     const c = await finished("+919811400002");
     let s = await get(c);
-    assert.deepEqual([s.open, s.next, s.done, s.age, s.journey], [true, "d1", false, 40, "centre"]);
+    assert.deepEqual([s.open, s.next, s.done, s.age, s.journey], [true, "d1", false, DOB_AGE, "centre"]); // age from the date of birth (owner, 29 Dec 2026)
     for (const id of D.DETAILED_IDS) {
       const res = await put(c, id, GOOD[id]);
       assert.equal(res.status, 200, `${id}: ${res.status === 200 ? "" : await res.text()}`);

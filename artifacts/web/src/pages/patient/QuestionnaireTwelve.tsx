@@ -173,7 +173,8 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     }
   };
   const put = (s: State12) => qc.setQueryData(KEY12, s);
-  const numbersDone = (s: State12) => s.about.age !== null && s.about.heightCm !== null && s.about.weightKg !== null;
+  // Height and weight each set or "I don't know"; age is the profile's date of birth (owner, 29 Dec 2026).
+  const numbersDone = (s: State12) => s.about.heightCm !== null && s.about.weightKg !== null;
   /** Where someone coming back carries on: the first thing still to answer. */
   const firstOpen = (s: State12): At => (!s.about.gender ? "gender" : !numbersDone(s) ? "body" : !s.done && !s.placeDone ? "place" : s.legAsk && !s.done ? "leg" : (s.next ?? (s.clash && !s.done ? "clash" : "summary")));
   /**
@@ -701,12 +702,10 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     const a = state.about;
     const ruler = (id: string, type: string, prompt: string, r: { min: number; max: number }) => ({ questionId: id, answerType: type, prompt, chapter: en ? "About you" : "आपके बारे में", minValue: r.min, maxValue: r.max }) as unknown as Question;
     const rulers = [
-      ...(a.ageKnown ? [] : [ruler(ABOUT_IDS.age, "Number: age", "How old are you?", a.ranges.age)]),
       ruler(ABOUT_IDS.heightCm, "Number: height", "How tall are you?", a.ranges.heightCm),
       ruler(ABOUT_IDS.weightKg, "Number: weight", "How much do you weigh?", a.ranges.weightKg),
     ];
     const known: Record<string, unknown> = {};
-    if (a.age !== null) known[ABOUT_IDS.age] = a.age;
     if (a.heightCm !== null) known[ABOUT_IDS.heightCm] = a.heightCm;
     if (a.weightKg !== null) known[ABOUT_IDS.weightKg] = a.weightKg;
     return (
@@ -721,7 +720,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
           message={message}
           onNext={(values) => {
             const v = Object.fromEntries(values.map(([x, n]) => [x.questionId, n]));
-            void run("body", () => saveAbout({ ...(a.ageKnown ? {} : { age: v[ABOUT_IDS.age] }), heightCm: v[ABOUT_IDS.heightCm], weightKg: v[ABOUT_IDS.weightKg] }), (s) => onward(s, "body"));
+            void run("body", () => saveAbout({ heightCm: v[ABOUT_IDS.heightCm], weightKg: v[ABOUT_IDS.weightKg] }), (s) => onward(s, "body"));
           }}
         />
     );

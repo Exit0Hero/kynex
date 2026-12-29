@@ -1,3 +1,4 @@
+import { measureText } from "../body-measures.ts";
 import type { Question } from "@kynex/api-client-react";
 import { goalLabel } from "../goals.ts";
 import { AREAS_HI, optionText, questionText } from "../questions-hi.ts";
@@ -265,6 +266,8 @@ export function phrase(q: Question, value: unknown, lang: Lang, profile: SignupP
 
 /** The same, standing alone on the profile ("52 years", "160 cm"). */
 export function fact(q: Question, value: unknown, lang: Lang, profile: SignupProfile): string {
+  // A height or weight answered "I don't know" reads "Not known", never "unknown cm" (owner, 29 Dec 2026).
+  if ((q.answerType === "Number: height" || q.answerType === "Number: weight") && typeof value !== "number") return measureText(value, "", lang === "en");
   const text = phrase(q, value, lang, profile);
   if (q.answerType === "Number: age") return `${text} ${lang === "en" ? "years" : "साल"}`;
   if (q.answerType === "Number: height") return `${text} cm`;

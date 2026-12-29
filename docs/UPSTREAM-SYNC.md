@@ -8,6 +8,7 @@ push to upstream.
 
 | Date | Upstream `main` tip reviewed | Common ancestor | Upstream-only commits | Selected import |
 |---|---|---|---:|---|
+| 29-30 Dec 2026 (merge) | `b8f0624` | `b8809e7` | 136 | Real merge commit `420fcff` on `sync/upstream-2026-12-29`; see "Merge of 29-30 Dec 2026" below |
 | 19 Dec 2026 (full sync) | `0759b10` | `b8809e7` | 56 | All compatible app, voice, assistant and UI changes; see "Full sync, 19 Dec 2026" below; branch `sync/full-upstream-2026-12-19` |
 | 19 Dec 2026 | `c5d1b29341e0dc6b562764bcd09a1e5d744b982c` | `b8809e7d2b67f484a9072ad3f8804d9dc099039e` | 49 | `cc7a4ba` (Kin, adapted) and a limited Hindi-localization subset of `904d728`; pending review PR |
 
@@ -262,3 +263,39 @@ Upstream re-keyed 161 Hindi lines (D-100 Hinglish) and re-recorded 159 clips und
 
 ### Verification (UNIT/SIMULATED tier only)
 `pnpm check` passes (typecheck, tests, production build): lib/motion 41/41, lib/motion-experimental 1107/1107, artifacts/web 440 passed, 12 skipped, 0 failed of 452, api-server 219/219. `pnpm bench:typecheck` passes; `pnpm bench:test` 7/7. Protected paths (`lib/motion*`, migrations, `bench/`, pose, engine, subject continuity, ExerciseRun, SessionReport, voice.ts) are byte-identical to `origin/main` apart from the previously approved `0013_family_links` migration. Not verified on a phone. Independent verification and the per-commit reconciliation of all 56 commits: `docs/UPSTREAM-RECONCILIATION-2026-12-19.md`.
+
+
+## Merge of 29-30 Dec 2026 (`sync/upstream-2026-12-29`)
+
+A real merge commit this time (`420fcff`), so later syncs see what was already reviewed. Starting point: the accepted camera
+sprint, backup branch `backup/camera-sprint-2026-12-29` and tag `camera-sprint-2026-12-29` (da03898). 445 conflict hunks in
+91 files; each was resolved against the upstream version the file was last imported from (0759b10), not only the ancestor.
+
+**Camera:** our engine, pipeline and camera screens are unchanged from the sprint. `lib/motion` stays at the sprint version (upstream's
+moves 11 exercises onto the camera, which would switch on the inactive exercises), except the Hindi word fix. 22 newer upstream
+camera changes are listed, not taken, in `docs/camera-evidence/2026-12-29_upstream-camera-overlap.md`. 13 tests are TODO for that
+reason (12 approved upstream camera screens, 1 first-rep retry); they are the only pending tests.
+
+**Imported:** 12-question sign-up (off unless `KYNEX_NEW_SIGNUP=twelve`), conversation sign-up, detailed 22-question assessment,
+scan reports, 21 centres with search and centre-visit booking, shop with product suggestions and subscription (test pay provider
+only, test accounts only, `KYNEX_TEST_PAY=off` hides it), notifications and What's New (nothing sent unless `KYNEX_PUSH=on` with
+keys), the reminder job, Hinglish wording, the approved text sizes, new Fola clips (union manifest), wake-word fixes, Kin "see what
+they see" (view only), mother/father relations, the Hindi word fix (`patient-words.test.ts`).
+
+**Not imported (fork rules):** open testing (`open-testing.ts`, `starter.ts`, WelcomeBack, any number + 123456, wipe on restart,
+starter plans), Hey Kynex on by default, fixed family slots, demo family, sample family photos and videos, sample cheer, family
+migrations `0011_m6a` and `0014_m9a`. Auto-merged files that silently brought these back were reverted (sign-in codes, test
+accounts, `me.ts`, `sessions.ts`, `setup.ts`, the notification planner).
+
+**Migrations:** ours unchanged (0010-0014); upstream's renumbered 0015-0020 with later journal times; checked by upgrading a
+da03898 database (15 → 21 applied) and re-applying; nothing dropped or rewritten; `appointments.clinician_id` may now be empty.
+
+**Defaults kept for patients:** sign-up as before (12 questions opt-in), safety questions on (`KYNEX_SAFETY_CHECK`), Hey Kynex opt-in.
+Taken from upstream and worth a look: centre booking with made-up free times is on (`KYNEX_SAMPLE_CENTRE_TIMES`, marked as test),
+and the voice pause is 1000 ms (was 1800).
+
+**Sign-up measurements (owner, 29 Dec 2026), fixed after the merge:** upstream's sliders started at age 40, 162 cm, 65 kg and saved
+those if untouched. Now height and weight are only a number the patient set or an explicit "unknown"; age comes only from the
+date of birth; date of birth and gender are asked once, on the profile, for every sign-up; nothing calculates from height or
+weight. Existing fork records hold only typed values (the fork's earlier sign-up never pre-filled). Tests:
+`api-server/test/body-measures.test.ts`, `web/src/lib/body-measures.test.ts`.

@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
 import { ageOn } from "../auth/age.ts";
 import { requireRole } from "../auth/sessions.ts";
-import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Question } from "../questionnaire/logic.ts";
+import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Question, MEASURE_UNKNOWN } from "../questionnaire/logic.ts";
 import { ABOUT, afterPlaces, allTwelve, check12, clash12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, settleClash, TWELVE_VERSION, twelveFor, type Answers12, type ClashAnswer, type Hurt, type Id12, type Q12 } from "../questionnaire/twelve.ts";
 import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
 import { understandDetailed } from "../questionnaire/understand-detailed.ts";
@@ -65,6 +65,8 @@ async function load(userId: string) {
 function aboutOf(s: Awaited<ReturnType<typeof load>>) {
   const { profile, answers, all } = s.sheet;
   const num = (id: string) => (typeof answers[id] === "number" ? (answers[id] as number) : null);
+  /** Height or weight: the number the patient set, "unknown" when they said they don't know, null when not answered. */
+  const measure = (id: string): number | typeof MEASURE_UNKNOWN | null => (answers[id] === MEASURE_UNKNOWN ? MEASURE_UNKNOWN : num(id));
   const range = (id: string, min: number, max: number) => {
     const q = all.find((x) => x.questionId === id && x.active);
     return { min: q?.minValue ?? min, max: q?.maxValue ?? max };
@@ -72,16 +74,18 @@ function aboutOf(s: Awaited<ReturnType<typeof load>>) {
   const born = profile.dateOfBirth ? (ageOn(profile.dateOfBirth, new Date()) ?? null) : null;
   return {
     gender: (GENDERS as readonly string[]).includes(profile.gender ?? "") ? profile.gender : null,
-    age: born ?? num(ABOUT.age),
+    // Owner, 29 Dec 2026: age only from the confirmed date of birth; an age typed in an older sign-up is not used.
+    age: born,
     /** The age comes from a date of birth the clinic entered, so it is shown and not asked. */
     ageKnown: born !== null,
-    heightCm: num(ABOUT.height),
-    weightKg: num(ABOUT.weight),
+    heightCm: measure(ABOUT.height),
+    weightKg: measure(ABOUT.weight),
     ranges: { age: { min: 18, max: range(ABOUT.age, 18, 100).max }, heightCm: range(ABOUT.height, 120, 220), weightKg: range(ABOUT.weight, 30, 200) },
   };
 }
 
-const aboutDone = (a: ReturnType<typeof aboutOf>) => !!a.gender && a.age !== null && a.heightCm !== null && a.weightKg !== null;
+/** Gender, then height and weight each set or answered "I don't know". Age is the profile's date of birth, not a step here. */
+const aboutDone = (a: ReturnType<typeof aboutOf>) => !!a.gender && a.heightCm !== null && a.weightKg !== null;
 
 /** What the leg question shows now; null when the pain is not in the back. */
 const legNow = (s: Awaited<ReturnType<typeof load>>) => legOf(Array.isArray(s.answers.s1) ? (s.answers.s1 as Hurt[]) : [], s.kept.leg, s.kept.spread);
@@ -162,17 +166,20 @@ signup12Router.put("/signup12/about", requireRole("patient"), async (req, res) =
   const who = { userId, clinicId: req.user!.clinicId, setVersion: s.sheet.set.version };
   const about = aboutOf(s);
 
+  // Age is never taken here: it comes from the date of birth on the profile (owner, 29 Dec 2026). A sent age is ignored.
   const numbers: [unknown, string, { min: number; max: number }, string][] = [
-    [body.age, ABOUT.age, about.ranges.age, "age"],
     [body.heightCm, ABOUT.height, about.ranges.heightCm, "height in cm"],
     [body.weightKg, ABOUT.weight, about.ranges.weightKg, "weight in kg"],
   ];
-  const toSave: [Question, number][] = [];
+  const toSave: [Question, number | typeof MEASURE_UNKNOWN][] = [];
   for (const [raw, id, range, name] of numbers) {
     if (raw === undefined) continue;
-    if (id === ABOUT.age && about.ageKnown) continue; // the clinic's date of birth stands
     const q = s.sheet.all.find((x) => x.questionId === id && x.active);
     if (!q) return void res.status(409).json({ error: "The questions aren't ready yet." });
+    if (raw === MEASURE_UNKNOWN) {
+      toSave.push([q, MEASURE_UNKNOWN]);
+      continue;
+    }
     const n = typeof raw === "number" && Number.isInteger(raw) ? raw : NaN;
     if (!(n >= range.min && n <= range.max)) return void res.status(400).json({ error: `Enter your ${name} as a number from ${range.min} to ${range.max}.` });
     const checked = checkAnswer(q, n);

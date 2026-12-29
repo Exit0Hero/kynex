@@ -8,7 +8,9 @@ import { useAssistant } from "../next/Assistant.tsx";
 import { BodyMark } from "../next/BodyFigure.tsx";
 import { RoundBack } from "../next/Flow.tsx";
 import { NIco } from "../next/NIco.tsx";
-import { Ruler, type RulerKind } from "../next/Ruler.tsx";
+import { type RulerKind } from "../next/Ruler.tsx";
+import { type Measure, savedMeasure, UNKNOWN } from "../../lib/body-measures.ts";
+import { MeasureRuler } from "../next/MeasureRuler.tsx";
 import { QuestionInput } from "../questionnaire/QuestionInput.tsx";
 import { VoiceMark } from "../VoiceMark.tsx";
 
@@ -309,13 +311,16 @@ export function Picker({
   );
 }
 
-function Scale({ kind, question, saved, age, en, busy, onSave }: { kind: RulerKind; question: Question; saved: unknown; age?: number; en: boolean; busy: boolean; onSave: (n: number) => void }) {
-  const [value, setValue] = useState(typeof saved === "number" ? saved : kind === "age" && age !== undefined ? age : START[kind].at);
+function Scale({ kind, question, saved, age, en, busy, onSave }: { kind: RulerKind; question: Question; saved: unknown; age?: number; en: boolean; busy: boolean; onSave: (n: number | typeof UNKNOWN) => void }) {
+  // Owner, 29 Dec 2026: the ruler's starting point is never saved. "Done" works once the patient has moved it; "I don't know"
+  // saves "unknown". Age is not offered a default either (it normally comes from the date of birth and is not asked).
+  void age;
+  const [value, setValue] = useState<Measure>(() => savedMeasure(saved));
   const words: Record<RulerKind, string> = en ? { age: "Age", height: "Height", weight: "Weight" } : { age: "उम्र", height: "कद", weight: "वज़न" };
   return (
     <>
-      <Ruler kind={kind} caption={words[kind]} min={kind === "age" ? Math.max(question.minValue ?? 18, 18) : (question.minValue ?? START[kind].min)} max={question.maxValue ?? START[kind].max} value={value} onChange={setValue} label={question.prompt} />
-      <button type="button" className="nx-sb mt-3" disabled={busy} onClick={() => onSave(value)}>
+      <MeasureRuler kind={kind} caption={words[kind]} min={kind === "age" ? Math.max(question.minValue ?? 18, 18) : (question.minValue ?? START[kind].min)} max={question.maxValue ?? START[kind].max} start={START[kind].at} value={value} onChange={setValue} label={question.prompt} en={en} />
+      <button type="button" className="nx-sb mt-3" disabled={busy || value === null} onClick={() => value !== null && onSave(value)}>
         {en ? "Done" : "हो गया"}
       </button>
     </>

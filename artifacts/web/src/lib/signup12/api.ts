@@ -33,8 +33,8 @@ export interface About {
   gender: Gender | null;
   age: number | null;
   ageKnown: boolean;
-  heightCm: number | null;
-  weightKg: number | null;
+  heightCm: number | "unknown" | null;
+  weightKg: number | "unknown" | null;
   ranges: { age: Range; heightCm: Range; weightKg: Range };
 }
 

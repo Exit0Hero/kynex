@@ -41,6 +41,11 @@ export interface SafetyResult {
 }
 
 const MAX_TEXT = 80;
+/** A height or weight the patient said they don't know. Stored as this word; it is never a number and never used in a calculation. */
+export const MEASURE_UNKNOWN = "unknown";
+/** A stored height or weight as a number, or undefined when it is unknown or unanswered. Never a default. */
+export const measuredNumber = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
 /** The youngest age we let sign up (also checked on the profile). */
 export const MIN_AGE = 18;
 const MAX_GOAL_TEXT = 100;
@@ -130,6 +135,8 @@ export function checkAnswer(q: Question, value: unknown): { ok: true; value: unk
 
     case "Number: height":
     case "Number: weight": {
+      // Owner, 29 Dec 2026: "I don't know" is stored as "unknown", never as a made-up number (MEASURE_UNKNOWN).
+      if (value === MEASURE_UNKNOWN) return { ok: true, value: MEASURE_UNKNOWN };
       const n = typeof value === "number" && Number.isInteger(value) ? value : NaN;
       return inRange(n, q.minValue, q.maxValue) ? { ok: true, value: n } : { ok: false, message: `Enter a number from ${q.minValue} to ${q.maxValue}.` };
     }

@@ -40,7 +40,7 @@ async function patient(mobile: string) {
   const res = await call("POST", "/auth/code/verify", undefined, { mobile, code: "123456" });
   const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   assert.equal((await call("POST", "/me/consent", cookie, { terms: true, healthDetails: true, improveKynex: true })).status, 200);
-  assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", city: "Mumbai", language: "en" })).status, 200);
+  assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", dateOfBirth: "1980-05-01", gender: "female", city: "Mumbai", language: "en" })).status, 200);
   return cookie;
 }
 interface View {

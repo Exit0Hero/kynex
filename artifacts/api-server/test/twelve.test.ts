@@ -21,6 +21,9 @@ const { prepareDatabase } = await import("../src/setup.ts");
 const T = await import("../src/questionnaire/twelve.ts");
 const U = await import("../src/questionnaire/understand12.ts");
 
+/** Owner, 29 Dec 2026: age comes only from the date of birth on the profile (test patients are born 1 May 1980). */
+const DOB_AGE = (() => { const t = new Date(); return t.getFullYear() - 1980 - (t.getMonth() < 4 ? 1 : 0); })();
+
 let base = "";
 let close: () => void = () => {};
 before(async () => {
@@ -43,7 +46,7 @@ async function patient(mobile: string) {
   const res = await call("POST", "/auth/code/verify", undefined, { mobile, code: "123456" });
   const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   assert.equal((await call("POST", "/me/consent", cookie, { terms: true, healthDetails: true, improveKynex: true })).status, 200);
-  assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", city: "Mumbai", language: "en" })).status, 200);
+  assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", dateOfBirth: "1980-05-01", gender: "female", city: "Mumbai", language: "en" })).status, 200);
   return cookie;
 }
 interface Q {
@@ -161,15 +164,17 @@ describe("answering the 12 on the screen", () => {
     assert.equal(s.done, false);
   });
 
-  test("About you is entered directly: gender, age, height and weight", async () => {
+  test("About you is entered directly: gender, height and weight; age is the profile's date of birth", async () => {
     const cookie = await patient("+919811300002");
-    assert.equal((await call("PUT", "/signup12/about", cookie, { age: 12 })).status, 400, "under 18 is refused");
+    // Fork (owner, 29 Dec 2026): a separate age is never taken; the date of birth (18 and over, checked on the profile) stands.
+    assert.equal((await call("PUT", "/signup12/about", cookie, { age: 12 })).status, 200, "a sent age is ignored");
+    assert.equal((await get(cookie)).about.age, DOB_AGE, "and changes nothing");
     assert.equal((await call("PUT", "/signup12/about", cookie, { heightCm: 20 })).status, 400);
     assert.equal((await call("PUT", "/signup12/about", cookie, { gender: "robot" })).status, 400);
     const res = await call("PUT", "/signup12/about", cookie, { gender: "other", age: 52, heightCm: 160, weightKg: 70 });
     assert.equal(res.status, 200);
     const s = (await res.json()) as State;
-    assert.deepEqual({ gender: s.about.gender, age: s.about.age, heightCm: s.about.heightCm, weightKg: s.about.weightKg }, { gender: "other", age: 52, heightCm: 160, weightKg: 70 });
+    assert.deepEqual({ gender: s.about.gender, age: s.about.age, heightCm: s.about.heightCm, weightKg: s.about.weightKg }, { gender: "other", age: DOB_AGE, heightCm: 160, weightKg: 70 });
     assert.equal(s.aboutDone, true);
     assert.equal(s.next, "s1", "About you is not one of the 12");
   });
@@ -289,7 +294,7 @@ describe("answering the 12 by talking", () => {
   test("what is said beyond the 12 is kept, so the app does not ask it later", async () => {
     const cookie = await patient("+919811300014");
     const r = await say(cookie, "I am 52 years old, 160 cm and 70 kg. I want to walk to the temple again and I can exercise 4 days a week.", "1.3");
-    assert.deepEqual({ age: r.state.about.age, h: r.state.about.heightCm, w: r.state.about.weightKg }, { age: 52, h: 160, w: 70 });
+    assert.deepEqual({ age: r.state.about.age, h: r.state.about.heightCm, w: r.state.about.weightKg }, { age: DOB_AGE, h: 160, w: 70 }); // age: the date of birth stands over a spoken age
     const sheet = (await (await call("GET", "/questionnaire", cookie)).json()) as { answers: Record<string, unknown> };
     assert.deepEqual(sheet.answers["7.1"], { choice: "Walk to the temple" });
     assert.equal(sheet.answers["7.3"], "4 days");

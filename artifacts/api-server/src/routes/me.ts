@@ -43,18 +43,17 @@ meRouter.post("/me/start-again", requireRole("patient"), async (req, res) => {
 /**
  * Patients save the profile: name, date of birth, gender, city and language.
  *
- * Upstream (29 Dec 2026 sync) made date of birth, gender and city optional because its 12-question sign-up asks
- * age (18 and over, questionnaire/logic.ts), gender and place in sign-up instead. In this fork they stay REQUIRED,
- * with the adult-only date-of-birth check, for the sign-up patients have today; they are optional only while the
- * 12-question sign-up is switched on (KYNEX_NEW_SIGNUP=twelve, questionnaire/switch.ts), whose "About you" refuses
- * anyone under 18. A date of birth that is given is always checked.
+ * Upstream (29 Dec 2026 sync) made date of birth, gender and city optional because its 12-question sign-up asks age,
+ * gender and place instead. In this fork date of birth and gender are ALWAYS required, with the adult-only check (owner,
+ * 29 Dec 2026): age is worked out from the confirmed date of birth and never asked separately, and gender is asked once,
+ * here. Only the city may wait while the 12-question sign-up is on (KYNEX_NEW_SIGNUP=twelve), which asks the place later.
  */
 meRouter.put("/me/profile", requireRole("patient"), async (req, res) => {
   const parsed = SaveProfileBody.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: "Check the highlighted details and try again." });
   const body = parsed.data;
   const city = body.city?.trim() ?? "";
-  if (signupMode() !== "twelve" && (!body.dateOfBirth || !body.gender || !city)) {
+  if (!body.dateOfBirth || !body.gender || (signupMode() !== "twelve" && !city)) {
     return void res.status(400).json({ error: "Check the highlighted details and try again." });
   }
   const age = body.dateOfBirth ? ageOn(body.dateOfBirth, new Date()) : undefined;

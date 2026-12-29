@@ -44,7 +44,7 @@ async function patient(mobile: string) {
   // the 12-question sign-up is on (routes/me.ts), so it is saved under that setting; these checks then run without it.
   process.env.KYNEX_NEW_SIGNUP = "twelve";
   try {
-    assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", city: "Mumbai", language: "en", gender: "female" })).status, 200);
+    assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", dateOfBirth: "1980-05-01", city: "Mumbai", language: "en", gender: "female" })).status, 200);
   } finally {
     delete process.env.KYNEX_NEW_SIGNUP;
   }
@@ -72,9 +72,9 @@ describe("one switch chooses the sign-up, and the question sheet stays as it was
     const cookie = await patient("+919811200002");
     const state = (await (await call("GET", "/questionnaire", cookie)).json()) as State;
     const ids = state.questions.map((q) => q.questionId);
-    // A woman with no age given: the same list the sign-up of 17 and 18 Dec asked, in the same order.
-    // Fork: 1.2 is not asked when the account already holds the gender (questionnaire/logic.ts isVisible).
-    assert.deepEqual(ids, ["1.3", "5.1", "5.2", "2.1", "2.3", "2.5", "2.6", "2.8", "2.9", "2.11", "5.21", "4.12", "4.7", "5.10", "5.3", "5.22", "5.11", "5.12", "6.1", "6.7", "6.4", "6.5", "7.1", "7.3", "7.4"]);
+    // A woman born in 1980: the list the sign-up of 17 and 18 Dec asked, in the same order. Fork: 1.2 and 1.3 are not asked,
+    // because the profile always holds gender and date of birth (owner, 29 Dec 2026); over 45, the menopause question (5.15) shows.
+    assert.deepEqual(ids, ["5.1", "5.2", "2.1", "2.3", "2.5", "2.6", "2.8", "2.9", "2.11", "5.15", "5.21", "4.12", "4.7", "5.10", "5.3", "5.22", "5.11", "5.12", "6.1", "6.7", "6.4", "6.5", "7.1", "7.3", "7.4"]);
     assert.ok(!ids.includes("2.4") && !ids.includes("2.7"), "how it started and where the pain goes are not asked");
     const options = (id: string) => state.questions.find((q) => q.questionId === id)!.options;
     assert.deepEqual(options("6.5"), ["Painkillers", "Physiotherapy", "Yoga", "Massage", "Injections", "Ayurveda", "Rest", "Nothing yet"]);

@@ -1,3 +1,5 @@
+import { allAnswered, type Measure, measureText, savedMeasure } from "../../lib/body-measures.ts";
+import { MeasureRuler } from "../../components/next/MeasureRuler.tsx";
 import {
   getGetMeQueryKey,
   getGetQuestionnaireQueryKey,
@@ -147,7 +149,7 @@ export function QuestionnaireClassic({ me }: { me: Me }) {
   }
 
   /** The scales are saved together on "Next": what is shown is what is kept, moved or not. */
-  async function saveBody(values: [Question, number][]) {
+  async function saveBody(values: [Question, Exclude<Measure, null>][]) {
     for (const [question, value] of values) if (!(await save(question, value))) return;
     go(at + 1);
   }
@@ -383,7 +385,7 @@ function show(value: unknown, en: boolean, scale?: RulerKind, question?: Questio
     const o = value as { choice?: string; text?: string; steps?: number };
     return o.text || (o.choice ? goalLabel(o.choice, en ? "en" : "hi") : "") || (o.steps !== undefined ? String(o.steps) : "");
   }
-  if (scale) return `${value} ${scale === "age" ? (en ? "years" : "साल") : scale === "height" ? "cm" : "kg"}`;
+  if (scale) return measureText(value, scale === "age" ? (en ? "years" : "साल") : scale === "height" ? "cm" : "kg", en);
   return word(String(value));
 }
 
@@ -408,24 +410,20 @@ export function BodyPage({
   en: boolean;
   saving: boolean;
   message?: string;
-  onNext: (values: [Question, number][]) => void;
+  onNext: (values: [Question, Exclude<Measure, null>][]) => void;
 }) {
-  const [values, setValues] = useState<Record<string, number>>(() =>
-    Object.fromEntries(
-      questions.map((q) => {
-        const kind = SCALES[q.answerType]!;
-        const saved = answers[q.questionId];
-        return [q.questionId, typeof saved === "number" ? saved : kind === "age" && age !== undefined ? age : START[kind].at];
-      }),
-    ),
-  );
+  // Owner, 29 Dec 2026: age comes from the date of birth (never a ruler here), and a ruler's starting position is never saved:
+  // each height or weight is set by moving its ruler or answered "I don't know" before Next works (lib/body-measures.ts).
+  void age;
+  const scales = questions.filter((q) => SCALES[q.answerType] && SCALES[q.answerType] !== "age");
+  const [values, setValues] = useState<Record<string, Measure>>(() => Object.fromEntries(scales.map((q) => [q.questionId, savedMeasure(answers[q.questionId])])));
   const words: Record<RulerKind, string> = en ? { age: "Age", height: "Height", weight: "Weight" } : { age: "उम्र", height: "कद", weight: "वज़न" };
-  const hasAge = questions.some((q) => SCALES[q.answerType] === "age");
+  const ready = allAnswered(scales.map((q) => values[q.questionId] ?? null));
   return (
     <Page12
       top={bar}
       foot={
-        <button type="button" className="nx-pb" disabled={saving} onClick={() => onNext(questions.map((q) => [q, values[q.questionId]!]))}>
+        <button type="button" className="nx-pb" disabled={saving || !ready} onClick={() => onNext(scales.map((q) => [q, values[q.questionId] as Exclude<Measure, null>]))}>
           {en ? "Next" : "आगे"}
         </button>
       }
@@ -433,21 +431,23 @@ export function BodyPage({
       <p className="nx-topic">{questions[0]!.chapter}</p>
       <div className="flex items-start gap-2" aria-busy={saving}>
         {!quiet && <VoiceMark className="mt-1 size-[30px] shrink-0" />}
-        <h1 className="nx-q">{hasAge ? (en ? "Your age, height and weight" : "आपकी उम्र, कद और वज़न") : en ? "Your height and weight" : "आपका कद और वज़न"}</h1>
+        <h1 className="nx-q">{en ? "Your height and weight" : "आपका कद और वज़न"}</h1>
       </div>
       <div className="nx-s12-rulers mt-4 flex flex-col gap-2">
-        {questions.map((q) => {
+        {scales.map((q) => {
           const kind = SCALES[q.answerType]!;
           return (
-            <Ruler
+            <MeasureRuler
               key={q.questionId}
               kind={kind}
               caption={words[kind]}
-              min={kind === "age" ? Math.max(q.minValue ?? 18, 18) : (q.minValue ?? START[kind].min)}
+              min={q.minValue ?? START[kind].min}
               max={q.maxValue ?? START[kind].max}
-              value={values[q.questionId]!}
+              start={START[kind].at}
+              value={values[q.questionId] ?? null}
               onChange={(v) => setValues((all) => ({ ...all, [q.questionId]: v }))}
               label={q.prompt}
+              en={en}
             />
           );
         })}

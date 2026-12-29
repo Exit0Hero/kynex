@@ -45,7 +45,7 @@ async function patient(mobile: string) {
   // (routes/me.ts), so it is saved under that setting and the conversation setting is put back straight after.
   process.env.KYNEX_NEW_SIGNUP = "twelve";
   try {
-    assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", city: "Mumbai", language: "en", gender: "female" })).status, 200);
+    assert.equal((await call("PUT", "/me/profile", cookie, { displayName: "Asha Verma", dateOfBirth: "1980-05-01", city: "Mumbai", language: "en", gender: "female" })).status, 200);
   } finally {
     process.env.KYNEX_NEW_SIGNUP = "conversation";
   }
