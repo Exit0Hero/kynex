@@ -57,3 +57,8 @@ screen) runs and passes. **These 13 TODO items are the only pending ones; every 
 The most patient-relevant upstream items are the **first-rep range** rule, the **covered-lens / frozen-camera** handling
 and the **approved v3 exercise screens**. Each should be evaluated as a candidate against the frozen regression suite
 (65 real clips, 2,160 synthetic, 120 conditions, whole-rep scenarios) before any of it reaches patients.
+
+
+## Project head's decision (30 Dec 2026)
+The 22 upstream camera changes listed here stay out of this release. Each will be evaluated on its own in Sprint 2, under
+the usual rules (frozen criteria first, at most two attempts). The 13 TODO tests stay pending until then.

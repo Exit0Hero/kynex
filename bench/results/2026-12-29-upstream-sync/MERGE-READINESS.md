@@ -20,11 +20,21 @@ Summary of results: `EXECUTIVE-SUMMARY.md`. PR #60 is **not merged**; merging in
 Commits up to `25ba546` are authored "Claude" (as through the sprint); they are not rewritten, because no history is changed.
 From this report on, commits are authored by Exit0Hero (GitHub private address), with Claude as co-author.
 
-## Before merging into main (project head)
-1. Approve or change the new height and weight screen (D-055 mockups).
-2. Decide on the 22 upstream camera changes and the 13 pending tests.
-3. Accept or change the upstream defaults kept: sample centre times, 1 s voice pause; safety questions kept on.
-4. Keep or delete the two unused Hindi clips with the banned word.
-5. Still open after merging, whatever is decided: H1 (second person), two-person and palm-over-lens phone tests, no
+## Project head's decisions (30 Dec 2026)
+- The 22 excluded upstream camera changes stay out of this release; Sprint 2 evaluates them one by one.
+- Sample centre times: test accounts only (done: made-up taken times now reach test accounts only; bookings stay marked
+  `test`; `api-server/test/centre-sample-times.test.ts`).
+- Voice pause stays 1 second, subject to product testing. All safety questions stay on.
+- The two unused Hindi clips were removed after confirming nothing refers to them (`voice/hi/coach.perfect_ten.mp3`,
+  `voice/hi/fork.coach.exercise_all.mp3`; the English `coach.perfect_ten` clip is still used).
+- Movement Lab and diagnostics stay restricted to test accounts; unvalidated exercises and experimental features stay off
+  for regular patients.
+- The project head reviews the height and weight screen and tests the app. Sprint 2 has not started.
+- Remaining risks and test exceptions: `docs/CAMERA_SAFETY_REGISTER.md`, "Status at the release review".
+
+## Still open before merging into main
+1. The project head's review of the height and weight screen (D-055) and of the app.
+2. The project head's explicit approval to merge.
+3. Still open after merging, whatever is decided: H1 (second person), two-person and palm-over-lens phone tests, no
    goniometer check, no physiotherapist review of limits and doses. The whole-rep check and all experimental features stay
    off for regular patients.

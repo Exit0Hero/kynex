@@ -2,7 +2,7 @@ import { getDb, schema } from "@kynex/db";
 import { eq } from "drizzle-orm";
 import { Router } from "express";
 import { requireRole } from "../auth/sessions.ts";
-import { bookCentre, cancelCentre, centreDays, isDay } from "../bookings/centre-visits.ts";
+import { bookCentre, cancelCentre, centreDays, isDay, seesSampleTimes } from "../bookings/centre-visits.ts";
 import { today } from "../care/time.ts";
 import { journeyOf } from "../centres/journey.ts";
 import { allCentres, centreById, findCentres } from "../centres/search.ts";
@@ -61,7 +61,7 @@ centresRouter.get("/centres/:id/times", patient, async (req, res) => {
   const from = isDay(req.query.from) ? req.query.from : today();
   const to = isDay(req.query.to) && req.query.to >= from ? req.query.to : from;
   res.setHeader("Cache-Control", "no-store");
-  res.json(await centreDays(centre.id, from, to));
+  res.json(await centreDays(centre.id, from, to, seesSampleTimes(req.user)));
 });
 
 const WHY = {

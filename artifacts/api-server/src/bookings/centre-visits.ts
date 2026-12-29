@@ -1,6 +1,7 @@
 import { getDb, schema } from "@kynex/db";
 import { and, asc, eq, gt, gte, inArray, isNotNull, lt, ne } from "drizzle-orm";
 import { createHash } from "node:crypto";
+import { isTestAccount } from "../auth/reset-journey.ts";
 import type { SignedInUser } from "../auth/sessions.ts";
 import { logActivity } from "../care/activity.ts";
 import { addDays, atMinute, clock, dayOf, describeTime, minuteOf, today, weekdayOf } from "../care/time.ts";
@@ -23,9 +24,14 @@ export const CENTRE_DAY = { firstMinute: 9 * 60, lastMinute: 19 * 60 + 30, stepM
  * up from the centre, the day and the time: the same for everybody, every time the page opens. Bookings made meanwhile
  * are marked `test` and the screen says so. Before launch: connect the real times, set KYNEX_SAMPLE_CENTRE_TIMES=off,
  * and delete the rows of `appointments` where `test` is true.
+ * Fork (project head, 30 Dec 2026): the made-up taken times are shown to test accounts only. Everyone else sees the real
+ * rules (closed, past, booked) and nothing invented; their bookings are still marked `test` while this switch is on.
  */
 export const sampleTimes = () => process.env.KYNEX_SAMPLE_CENTRE_TIMES !== "off";
-const madeUpTaken = (centreId: string, day: string, minute: number) => sampleTimes() && createHash("sha256").update(`${centreId}|${day}|${minute}`).digest()[0]! % 5 < 2;
+/** Whether this person sees the made-up taken times: the switch is on and they are a test account. */
+export const seesSampleTimes = (user: { role: string; mobile: string | null } | null | undefined) =>
+  sampleTimes() && !!user && user.role === "patient" && isTestAccount(user.mobile);
+const madeUpTaken = (samples: boolean, centreId: string, day: string, minute: number) => samples && createHash("sha256").update(`${centreId}|${day}|${minute}`).digest()[0]! % 5 < 2;
 
 export type SlotState = "free" | "taken" | "past" | "closed";
 export const isDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toJSON()?.slice(0, 10) === d;
@@ -38,14 +44,14 @@ const minutes = () => {
 };
 
 /** Why a time cannot be booked, before looking at other people's bookings. */
-function ruleState(centreId: string, day: string, minute: number): SlotState {
+function ruleState(samples: boolean, centreId: string, day: string, minute: number): SlotState {
   if (weekdayOf(day) === CENTRE_DAY.closedWeekday || day > lastDay()) return "closed";
   if (atMinute(day, minute).getTime() < clock.now().getTime() + RULES.minNoticeMinutes * 60_000) return "past";
-  return madeUpTaken(centreId, day, minute) ? "taken" : "free";
+  return madeUpTaken(samples, centreId, day, minute) ? "taken" : "free";
 }
 
 /** Every time of each day from `from` to `to` (at most six weeks), with whether it can be booked. */
-export async function centreDays(centreId: string, from: string, to: string) {
+export async function centreDays(centreId: string, from: string, to: string, samples = false) {
   const { db } = await getDb();
   const end = to > addDays(from, 41) ? addDays(from, 41) : to;
   const rows = await db
@@ -57,7 +63,7 @@ export async function centreDays(centreId: string, from: string, to: string) {
   for (let day = from; day <= end; day = addDays(day, 1)) {
     const slots = minutes().map((minute) => {
       const at = atMinute(day, minute);
-      const state = ruleState(centreId, day, minute);
+      const state = ruleState(samples, centreId, day, minute);
       return { minute, startsAt: at.toISOString(), state: state === "free" && booked.has(at.getTime()) ? ("taken" as const) : state };
     });
     days.push({ day, open: slots.some((s) => s.state === "free"), slots });
@@ -96,7 +102,7 @@ export async function bookCentre(user: SignedInUser, centre: Centre, start: Date
   const day = dayOf(start);
   const minute = minuteOf(start);
   if (!minutes().includes(minute) || atMinute(day, minute).getTime() !== start.getTime()) return { ok: false, why: "closed" };
-  const state = ruleState(centre.id, day, minute);
+  const state = ruleState(seesSampleTimes(user), centre.id, day, minute);
   if (state !== "free") return { ok: false, why: state };
   const { db } = await getDb();
   const ends = new Date(start.getTime() + CENTRE_DAY.stepMinutes * 60_000);
