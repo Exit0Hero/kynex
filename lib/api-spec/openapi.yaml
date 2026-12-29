@@ -1336,7 +1336,7 @@ components:
     ClinicPatient:
       type: object
       additionalProperties: false
-      required: [id, displayName, mobile, email, origin, stage, safetyNotAsked, openFlags]
+      required: [id, displayName, mobile, email, origin, stage, safetyNotAsked, signsMentioned, openFlags]
       properties:
         id:
           type: string
@@ -1358,6 +1358,9 @@ components:
         safetyNotAsked:
           type: boolean
           description: "The sign-up was finished without the safety check, so no open flag does not mean no danger signs."
+        signsMentioned:
+          type: [string, "null"]
+          description: "What the patient said, in their own words, when they named a danger sign while talking and the safety check did not ask. Null when nothing was named."
         openFlags:
           type: array
           items:

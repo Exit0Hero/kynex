@@ -175,6 +175,11 @@ export interface ClinicPatient {
   stage: ClinicPatientStage;
   /** The sign-up was finished without the safety check, so no open flag does not mean no danger signs. */
   safetyNotAsked: boolean;
+  /**
+     * What the patient said, in their own words, when they named a danger sign while talking and the safety check did not ask. Null when nothing was named.
+     * @nullable
+     */
+  signsMentioned: string | null;
   openFlags: ClinicPatientOpenFlagsItem[];
 }
 

@@ -79,7 +79,8 @@ describe("the 12 questions in English and everyday Hinglish", () => {
     assert.equal(pendingIn([{ place: "Knee", level: LEVELS[0] }, { place: "Neck", spot: "One side", level: LEVELS[1] }]), null);
     assert.match(spokenFor(s1, { s1: [{ place: "Lower back" }] }, "en"), /^Where exactly is it in your lower back\? You can say: .*Spreads below the knee\.$/);
     assert.match(spokenFor(s1, { s1: [{ place: "Lower back", spot: "One side" }] }, "en"), /^How bad is it in your lower back\? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move\.$/);
-    assert.match(spokenFor(s1, { s1: [{ place: "Knee" }] }, "hi"), /^घुटना में दर्द कितना है\?/);
+    assert.match(spokenFor(s1, { s1: [{ place: "Knee" }] }, "hi"), /^घुटने में दर्द कितना है\?/);
+    for (const [place, said] of [["Hip", "कूल्हे"], ["Shoulder", "कंधे"], ["Ankle", "टखने"], ["Elbow", "कोहनी"], ["Neck", "गर्दन"]] as const) assert.ok(spokenFor(s1, { s1: [{ place, ...(place === "Neck" ? { spot: "One side" } : {}) }] }, "hi").startsWith(`${said} में दर्द कितना`), place);
     // The answers are on the screen while talking, so the listening box only says how to answer.
     assert.equal(sayHint(q("s9", "one", ["Comes and goes", "Always there"]), {}, "en"), "Say one, or tap it.");
     assert.equal(sayHint(q("s12", "many", ["Thyroid", "None of these"], "None of these"), {}, "en"), "Say all that apply, or tap them.");

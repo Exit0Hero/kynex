@@ -162,6 +162,10 @@ export function pendingIn(hurts: Hurt[]): { place: string; part: "spot" | "level
   return null;
 }
 
+/** Hindi changes the end of some places before "में": "घुटना", but "घुटने में". */
+const IN_HI: Record<string, string> = { Hip: "कूल्हे", Shoulder: "कंधे", Knee: "घुटने", Ankle: "टखने" };
+const inHi = (place: string) => `${IN_HI[place] ?? opt(place, "hi")} में`;
+
 const list = (items: string[], lang: Lang) => items.join(lang === "en" ? "; " : "; ");
 
 /**
@@ -175,8 +179,8 @@ export function spokenFor(q: Q12, answers: State12["answers"], lang: Lang): stri
     const hurts = hurtsOf(answers.s1);
     const p = pendingIn(hurts);
     if (!hurts.length) return en ? "Where does it hurt?" : "दर्द कहाँ है?";
-    if (p?.part === "spot") return en ? `Where exactly is it in your ${p.place.toLowerCase()}? You can say: ${list(SPOTS[p.place] ?? [], lang)}.` : `${opt(p.place, lang)} में दर्द ठीक कहाँ है? आप कह सकते हैं: ${list((SPOTS[p.place] ?? []).map((o) => opt(o, lang)), lang)}।`;
-    if (p?.part === "level") return en ? `How bad is it in your ${p.place.toLowerCase()}? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move.` : `${opt(p.place, lang)} में दर्द कितना है? आप कह सकते हैं: ${list(LEVELS.map((o) => opt(o, lang)), lang)}।`;
+    if (p?.part === "spot") return en ? `Where exactly is it in your ${p.place.toLowerCase()}? You can say: ${list(SPOTS[p.place] ?? [], lang)}.` : `${inHi(p.place)} दर्द ठीक कहाँ है? आप कह सकते हैं: ${list((SPOTS[p.place] ?? []).map((o) => opt(o, lang)), lang)}।`;
+    if (p?.part === "level") return en ? `How bad is it in your ${p.place.toLowerCase()}? You can say: some discomfort; some things are hard to do; I can't do my regular activities; or I am in bed and can't move.` : `${inHi(p.place)} दर्द कितना है? आप कह सकते हैं: ${list(LEVELS.map((o) => opt(o, lang)), lang)}।`;
     // Everything here is answered (they touched it on the body): never ask where it hurts a second time.
     return PLACES_MORE[lang];
   }

@@ -35,7 +35,7 @@ const SHEET_GENDER: Partial<Record<Gender, string>> = { female: "Female", male: 
  * - "s.safety": "Not asked", for a sign-up finished without the safety check (safetyAsked in questionnaire/switch.ts);
  * - "s2.how", "s3.how": for each safety line, whether the answer was tapped or spoken.
  */
-const KEPT = { spread: "s1.spread", leg: "s1.leg", told: "s.told", both: "s56.both" } as const;
+export const KEPT = { spread: "s1.spread", leg: "s1.leg", told: "s.told", both: "s56.both" } as const;
 export const NOT_ASKED = { key: "s.safety", text: "Not asked" } as const;
 const howKey = (id: Id12) => `${id}.how`;
 const jsonOf = (t: string | undefined): unknown => {
@@ -48,9 +48,9 @@ const jsonOf = (t: string | undefined): unknown => {
 
 async function load(userId: string) {
   const { db } = await getDb();
-  const rows = await db.select({ key: signupSaid.key, text: signupSaid.text }).from(signupSaid).where(and(eq(signupSaid.userId, userId), inArray(signupSaid.key, ["s4", howKey("s2"), howKey("s3"), ...Object.values(KEPT)])));
+  const rows = await db.select({ key: signupSaid.key, text: signupSaid.text, words: signupSaid.words }).from(signupSaid).where(and(eq(signupSaid.userId, userId), inArray(signupSaid.key, ["s4", howKey("s2"), howKey("s3"), ...Object.values(KEPT)])));
   const keptText = (key: string) => rows.find((r) => r.key === key)?.text;
-  const kept = { howLong: keptText("s4") || null, spread: spreadFrom(keptText(KEPT.spread)), leg: legFrom(keptText(KEPT.leg)), told: toldFrom(keptText(KEPT.told)), both: listFrom(keptText(KEPT.both)), how: { s2: keptText(howKey("s2")), s3: keptText(howKey("s3")) } as Partial<Record<Id12, string>> };
+  const kept = { howLong: keptText("s4") || null, spread: spreadFrom(keptText(KEPT.spread)), leg: legFrom(keptText(KEPT.leg)), told: toldFrom(keptText(KEPT.told)), toldWords: rows.find((r) => r.key === KEPT.told)?.words ?? "", both: listFrom(keptText(KEPT.both)), how: { s2: keptText(howKey("s2")), s3: keptText(howKey("s3")) } as Partial<Record<Id12, string>> };
   const sheet = await loadState(userId);
   const answers: Answers12 = {};
   for (const id of IDS) if (sheet.answers[id] !== undefined) answers[id] = sheet.answers[id];
@@ -323,7 +323,7 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
   const newSpread = !!spread && JSON.stringify(spread) !== JSON.stringify(s.kept.spread);
   if (newSpread) await keep(who, { key: KEPT.spread, kind: "spread", text: JSON.stringify(spread), words: text.slice(0, 300) });
   const signs = signsIn(text).filter((x) => !s.kept.told[x.line]);
-  if (signs.length) await keep(who, { key: KEPT.told, kind: "told", text: JSON.stringify({ ...s.kept.told, ...Object.fromEntries(signs.map((x) => [x.line, x.sign])) }), words: text.slice(0, 300) });
+  if (signs.length) await keep(who, { key: KEPT.told, kind: "told", text: JSON.stringify({ ...s.kept.told, ...Object.fromEntries(signs.map((x) => [x.line, x.sign])) }), words: [s.kept.toldWords, text.slice(0, 300)].filter(Boolean).join(" / ") });
   // Said again after the leg question was answered ("sorry, it is my right leg"): that answer follows.
   if (newSpread && spread.limb === "leg" && s.kept.leg && focus !== "leg") {
     const which = spread.side ?? s.kept.leg.which;

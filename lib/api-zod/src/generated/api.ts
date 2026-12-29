@@ -348,6 +348,7 @@ export const ListClinicPatientsResponse = zod.object({
   "origin": zod.enum(['direct', 'centre']),
   "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
   "safetyNotAsked": zod.boolean().describe('The sign-up was finished without the safety check, so no open flag does not mean no danger signs.'),
+  "signsMentioned": zod.string().nullable().describe('What the patient said, in their own words, when they named a danger sign while talking and the safety check did not ask. Null when nothing was named.'),
   "openFlags": zod.array(zod.object({
   "id": zod.uuid(),
   "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert']),
@@ -389,6 +390,7 @@ export const AddClinicPatientResponse = zod.object({
   "origin": zod.enum(['direct', 'centre']),
   "stage": zod.enum(['profile', 'questionnaire', 'ready']).describe('profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio.'),
   "safetyNotAsked": zod.boolean().describe('The sign-up was finished without the safety check, so no open flag does not mean no danger signs.'),
+  "signsMentioned": zod.string().nullable().describe('What the patient said, in their own words, when they named a danger sign while talking and the safety check did not ask. Null when nothing was named.'),
   "openFlags": zod.array(zod.object({
   "id": zod.uuid(),
   "kind": zod.enum(['urgent_call', 'call_112', 'review_before_exercise', 'alert']),

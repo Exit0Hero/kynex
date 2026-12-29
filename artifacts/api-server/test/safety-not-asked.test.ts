@@ -113,6 +113,15 @@ describe("the sign-up without the safety check", () => {
     assert.deepEqual(r.state.told.map((t) => t.line), [T.BLADDER]);
     assert.equal(r.state.stop, null);
     assert.equal("s2" in r.state.answers, false);
+    // A second one does not replace the words of the first, and the clinic reads both, in the patient's own words.
+    await call("POST", "/signup12/said", cookie, { text: "I also lose my balance", lang: "en", focus: "s4" });
+    const signIn = await call("POST", "/auth/sign-in", undefined, { email: "admin@kynex.test", password: "test-password-123" });
+    const clinic = (signIn.headers.get("set-cookie") ?? "").split(";")[0];
+    const { patients } = (await (await call("GET", "/clinic/patients", clinic)).json()) as { patients: { mobile: string; signsMentioned: string | null; openFlags: unknown[] }[] };
+    const mine = patients.find((p) => p.mobile === "+919833300002")!;
+    assert.equal(mine.signsMentioned, "My lower back hurts and I can't control my bladder / I also lose my balance");
+    assert.equal(mine.openFlags.length, 0, "it is shown, and is not a flag");
+    assert.equal(patients.find((p) => p.mobile === "+919833300001")!.signsMentioned, null);
   });
 
   test("an answer given while it was still asked stays, with its flag, and is shown as answered", async () => {
