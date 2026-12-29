@@ -85,7 +85,13 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const events: TrackerEvent[] = [];
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
-  for (const [fi, a] of j.frames.entries()) {
+  // 29 Dec 2026 (bench/results/2026-12-29-whole-rep/RESULT-solo-interruptions.md): INJECT='{"spans":"<baseline.json>",
+  // "pos":0.5,"ms":300}' blanks the frames of every second counted rep of the baseline run, from pos (share of the rep's
+  // duration, measured from its start) for ms milliseconds: a tracking loss inserted into real recordings.
+  const inj = process.env.INJECT ? JSON.parse(process.env.INJECT) as { spans: string; pos: number; ms: number } : null;
+  const injWin = inj ? ((JSON.parse(readFileSync(inj.spans, "utf8")) as { id: string; predictions: { startMs: number; endMs: number; full: boolean }[] }[]).find((x) => x.id === id)?.predictions.filter((p) => p.full).filter((_, k) => k % 2 === 1).map((p) => { const a0 = p.startMs + inj.pos * (p.endMs - p.startMs); return [a0, a0 + inj.ms] as const; }) ?? []) : [];
+  for (let [fi, a] of j.frames.entries()) {
+    if (injWin.length && a.length > 1) { const tt = unpackDiagFrame(a).t; if (injWin.some(([x, y]) => tt >= x && tt < y)) a = [tt]; }
     if (dh && fi >= 3 && det![fi - 3] && (!sched || ran.has(fi - 3))) dh.detector({ t: unpackDiagFrame(j.frames[fi - 3]!.length > 1 ? j.frames[fi - 3]! : a).t, boxes: det![fi - 3]! });
     if (a.length <= 1) { if (wr && a.length === 1) doubt.push(a[0]!); if (sched && sched.decide(fi, null, { reacquired: false, holding: prevHold })) ran.add(fi); if (subject) subject.select([]); tr.miss(); continue; }
     person++;
