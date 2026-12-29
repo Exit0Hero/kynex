@@ -16,8 +16,9 @@ code committed as 9f023ae a minute later).
 | 4 hand wave at the start of squat 3 | 5 (1 blocked) | 5 | 0 | blocked rep discarded | **not exercised** (same) |
 | 5 step out 5 s and back | 6 | 6 (3 + 3) | 0 | all count, 0 discards | pass (tracking lost and regained between reps) |
 | 6-8 helper, swaps | - | - | - | - | **not tested** |
-| 9 shoulder abduction | 6 in the protocol | 10 | 0 | all count | 10 counted; owner to confirm whether 10 raises were done (the plan was 1 set of 10) |
+| 9 shoulder abduction | 10 (owner confirmed; the plan was 1 set of 10) | 10 | 0 | all count, 0 discards | pass |
 
+- **Rep accuracy (solo parts 1, 2, 5, 9):** 36 of 36 counted (26 squats + 10 raises).
 - **False discards:** 0 in 36 squats and 10 raises (pass mark 0). The "tracking was interrupted" line never appeared.
 - **Angles (ROM):** replaying all six sessions with the check off and on gives identical outcomes and depths for every
   movement (46 of 46).
