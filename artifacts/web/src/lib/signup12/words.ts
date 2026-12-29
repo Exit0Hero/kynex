@@ -354,6 +354,7 @@ export function howLongOf(state: Pick<State12, "answers" | "howLong">, lang: Lan
 /** UI words used on more than one screen. */
 export const T = {
   safety: { en: "Safety check", hi: "सुरक्षा जाँच" },
+  notAsked: { en: "Not asked", hi: "नहीं पूछा गया" },
   talkInstead: { en: "Talk to Kynex instead", hi: "इसके बजाय Kynex से बात कीजिए" },
   screenInstead: { en: "Answer on the screen instead", hi: "इसके बजाय स्क्रीन पर जवाब दीजिए" },
   later: { en: "Save and finish later", hi: "सेव करें, बाद में पूरा करें" },
@@ -375,7 +376,8 @@ export interface Line {
   /** What the patient answered. A safety line has `yes` instead. */
   answer?: string;
   yes?: boolean;
-  open: Id12 | "leg" | "about";
+  /** Null: nothing to open (a question that is not asked at the moment). */
+  open: Id12 | "leg" | "about" | null;
   /** The safety line to open the question at, when it comes in parts. */
   line?: string;
 }
@@ -438,16 +440,23 @@ export function summaryOf(state: State12, lang: Lang): Group[] {
     many("s6", en ? "Makes it better" : "किससे आराम मिलता है"),
   ]);
 
-  // Every safety line under its own Yes or No, so nothing is hidden behind "none of the nine".
+  // Every safety line under its own Yes or No, so nothing is hidden behind "none of the nine". While the safety check is
+  // switched off it says "Not asked", never "none"; what was answered before that is still shown, and cannot be opened.
+  const off = state.notAsked;
   add(
     T.safety[lang],
-    (["s2", "s3"] as const).flatMap((id): Line[] => {
-      const v = a[id];
-      const q = state.questions.find((x) => x.id === id);
-      if (v === undefined || !q) return [];
-      if (!Array.isArray(v)) return [{ label: S3_SHORT[lang], yes: v === "Yes", open: id }];
-      return q.options.filter((c) => c !== q.none).map((c) => ({ label: opt(c, lang), yes: v.includes(c), open: id, line: c }));
-    }),
+    [
+      ...(["s2", "s3"] as const).flatMap((id): Line[] => {
+        const v = a[id];
+        const asked = state.questions.find((x) => x.id === id);
+        const q = asked ?? off.find((x) => x.id === id && x.answered);
+        if (v === undefined || !q) return [];
+        const open = asked ? id : null;
+        if (!Array.isArray(v)) return [{ label: S3_SHORT[lang], yes: v === "Yes", open }];
+        return q.options.filter((c) => c !== q.none).map((c) => ({ label: opt(c, lang), yes: v.includes(c), open, line: c }));
+      }),
+      off.some((q) => !q.answered) && { label: off.every((q) => !q.answered) ? (en ? "Warning signs" : "ख़तरे के लक्षण") : en ? "Other warning signs" : "बाक़ी ख़तरे के लक्षण", answer: T.notAsked[lang], open: null },
+    ],
   );
 
   add(en ? "Your health" : "आपकी सेहत", [
@@ -480,7 +489,7 @@ export const VOLUME = {
  */
 export const WELCOME_BACK = {
   title: (name: string, lang: Lang) => (lang === "en" ? `Welcome back, ${name}. How would you like to carry on?` : `फिर से स्वागत है, ${name}। आगे कैसे करना चाहेंगे?`),
-  sub: (n: number, lang: Lang) => (lang === "en" ? `You have answered ${n} of 12. Talk to me, or tap your answers.` : `आपने 12 में से ${n} जवाब दे दिए हैं। मुझसे बात कीजिए, या जवाब टैप कीजिए।`),
+  sub: (n: number, of: number, lang: Lang) => (lang === "en" ? `You have answered ${n} of ${of}. Talk to me, or tap your answers.` : `आपने ${of} में से ${n} जवाब दे दिए हैं। मुझसे बात कीजिए, या जवाब टैप कीजिए।`),
   aloud: { en: "Welcome back. How would you like to carry on? You can talk to me, or tap your answers on the screen.", hi: "फिर से स्वागत है। आगे कैसे करना चाहेंगे? आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब चुन सकते हैं।" } satisfies Words,
 };
 

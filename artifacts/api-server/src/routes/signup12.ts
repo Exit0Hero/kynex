@@ -4,7 +4,7 @@ import { Router } from "express";
 import { ageOn } from "../auth/age.ts";
 import { requireRole } from "../auth/sessions.ts";
 import { checkAnswer, isVisible, withResolvedOptions, type Answers, type Question } from "../questionnaire/logic.ts";
-import { ABOUT, afterPlaces, check12, clash12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, settleClash, TWELVE_VERSION, twelveFor, type Answers12, type ClashAnswer, type Hurt, type Id12, type Q12 } from "../questionnaire/twelve.ts";
+import { ABOUT, afterPlaces, allTwelve, check12, clash12, complete, FROM_SAID, IDS, is12, LATER, next12, safety12, settleClash, TWELVE_VERSION, twelveFor, type Answers12, type ClashAnswer, type Hurt, type Id12, type Q12 } from "../questionnaire/twelve.ts";
 import { applyUnderstanding, understandByRules, type Lang } from "../questionnaire/understand.ts";
 import { understandDetailed } from "../questionnaire/understand-detailed.ts";
 import { ack12, apply12, closer12, nothingMore, readClash, understand12 } from "../questionnaire/understand12.ts";
@@ -32,9 +32,11 @@ const SHEET_GENDER: Partial<Record<Gender, string>> = { female: "Female", male: 
  * - leg: the answer to "Does it go down your leg?", which leg and how far down (told12.ts);
  * - told: the safety signs they mentioned, so the line can be asked as "You told me ... Is that right?";
  * - both: the movements they have said make the pain worse AND better, so that is asked once;
+ * - "s.safety": "Not asked", for a sign-up finished without the safety check (safetyAsked in questionnaire/switch.ts);
  * - "s2.how", "s3.how": for each safety line, whether the answer was tapped or spoken.
  */
 const KEPT = { spread: "s1.spread", leg: "s1.leg", told: "s.told", both: "s56.both" } as const;
+export const NOT_ASKED = { key: "s.safety", text: "Not asked" } as const;
 const howKey = (id: Id12) => `${id}.how`;
 const jsonOf = (t: string | undefined): unknown => {
   try {
@@ -90,8 +92,15 @@ function view(s: Awaited<ReturnType<typeof load>>) {
   return {
     version: TWELVE_VERSION,
     questions: twelveFor(s.answers),
+    /**
+     * The safety questions while they are switched off. `answered`: given earlier, when they were still asked, so the
+     * summary goes on showing it. Not answered: the summary says "Not asked".
+     */
+    notAsked: allTwelve(s.answers)
+      .filter((q) => q.safety && !twelveFor(s.answers).some((x) => x.id === q.id))
+      .map((q) => ({ ...q, answered: complete(q, s.answers[q.id]) })),
     answers: s.answers,
-    /** The first question still to answer, or null when all twelve are answered. */
+    /** The first question still to answer, or null when all of them are answered. */
     next: next12(s.answers)?.id ?? null,
     about,
     aboutDone: aboutDone(about),
@@ -121,6 +130,7 @@ async function save12(who: { userId: string; clinicId: string }, q: Q12, value: 
     if (q.safety) await db.delete(signupSaid).where(and(eq(signupSaid.userId, who.userId), eq(signupSaid.key, howKey(q.id))));
     return;
   }
+  if (q.safety) await db.delete(signupSaid).where(and(eq(signupSaid.userId, who.userId), eq(signupSaid.key, NOT_ASKED.key)));
   await db
     .insert(questionnaireAnswers)
     .values({ clinicId: who.clinicId, userId: who.userId, questionId: q.id, setVersion: TWELVE_VERSION, value })
@@ -199,7 +209,8 @@ signup12Router.put("/signup12/answers/:id", requireRole("patient"), async (req, 
   const userId = req.user!.id;
   const s = await load(userId);
   if (s.stop) return void res.status(409).json({ error: "Please call your clinic before going on." });
-  const q = twelveFor(s.answers).find((x) => x.id === id)!;
+  const q = twelveFor(s.answers).find((x) => x.id === id);
+  if (!q) return void res.status(409).json({ error: "This question isn't asked at the moment." });
   // While talking, a place touched on the body is kept at once, before its exact spot and how bad it is.
   const partial = id === "s1" && (req.body as { partial?: unknown } | undefined)?.partial === true;
   const value = (req.body as { value?: unknown } | undefined)?.value;
@@ -382,7 +393,7 @@ signup12Router.post("/signup12/said", requireRole("patient"), async (req, res) =
   res.json({ state: view(await load(userId)), heard: { keys, ack: ack12(found.filter((f) => applied.some((a) => a.id === f.id)), nothingHelped, lang, noted || keys.length + beyondThe12.extras.length > 0), noted, closer: closer ? { id: asked, options: closer } : null, done: more && nothingMore(text) } });
 });
 
-/** Finishes the sign-up once About you and all twelve are answered and no safety stop is open. */
+/** Finishes the sign-up once About you and every question that is asked are answered and no safety stop is open. */
 signup12Router.post("/signup12/finish", requireRole("patient"), async (req, res) => {
   const userId = req.user!.id;
   const s = await load(userId);
@@ -391,6 +402,8 @@ signup12Router.post("/signup12/finish", requireRole("patient"), async (req, res)
   const missing = twelveFor(s.answers).find((q) => !complete(q, s.answers[q.id]));
   // Named in its own words, with its id so the app can open it with one tap. Never a code.
   if (missing) return void res.status(400).json({ error: `One question still needs an answer: “${missing.prompt}”`, missing: missing.id });
+  // The record says it in words, so nobody reads the missing answers as "none".
+  if (allTwelve(s.answers).some((q) => q.safety && !twelveFor(s.answers).some((x) => x.id === q.id) && s.answers[q.id] === undefined)) await keep({ userId, clinicId: req.user!.clinicId }, { ...NOT_ASKED, kind: "note", words: "" });
   const { db } = await getDb();
   await db.update(users).set({ questionnaireDoneAt: new Date(), updatedAt: new Date() }).where(eq(users.id, userId));
   res.json(view(await load(userId)));

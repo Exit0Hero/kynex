@@ -9,6 +9,7 @@ delete process.env.KYNEX_OPEN_TESTING;
 delete process.env.SMS_PROVIDER;
 delete process.env.GEMINI_API_KEY;
 delete process.env.KYNEX_NEW_SIGNUP;
+process.env.KYNEX_SAFETY_CHECK = "on"; // these checks cover the safety questions too; without them: safety-not-asked.test.ts
 process.env.LOCAL_DB_DIR = "memory://";
 process.env.DEMO_PASSWORD = "test-password-123";
 process.env.SIGN_IN_LIMIT = "1000";

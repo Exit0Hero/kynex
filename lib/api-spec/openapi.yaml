@@ -1336,7 +1336,7 @@ components:
     ClinicPatient:
       type: object
       additionalProperties: false
-      required: [id, displayName, mobile, email, origin, stage, openFlags]
+      required: [id, displayName, mobile, email, origin, stage, safetyNotAsked, openFlags]
       properties:
         id:
           type: string
@@ -1355,6 +1355,9 @@ components:
           type: string
           enum: [profile, questionnaire, ready]
           description: "profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio."
+        safetyNotAsked:
+          type: boolean
+          description: "The sign-up was finished without the safety check, so no open flag does not mean no danger signs."
         openFlags:
           type: array
           items:

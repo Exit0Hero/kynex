@@ -16,6 +16,18 @@ export const signupMode = (): SignupMode => (process.env.KYNEX_NEW_SIGNUP === "o
 /** True only for the earlier conversation, which brought two sheet questions back and added two choices. */
 export const newSignup = (): boolean => signupMode() === "conversation";
 
+/**
+ * THE SAFETY CHECK IN THE SIGN-UP (questions 2 and 3 of the 12), one switch: the setting KYNEX_SAFETY_CHECK.
+ *
+ * - Not set, or anything else (project head, 29 Dec 2026: "we are removing the safety question and the safety checks
+ *   for the time being. We can keep it later on"): the two questions are not asked, by talking or by tapping, and the
+ *   sign-up is ten questions. Wherever their answers would show it says "Not asked", never "None" or "No".
+ * - "on": they are asked again, as before. Nothing of them has been deleted.
+ *
+ * Answers and safety flags given while they were asked stay as they are. Only the sign-up is affected.
+ */
+export const safetyAsked = (): boolean => process.env.KYNEX_SAFETY_CHECK === "on";
+
 /** What the conversation added to the question sheet: two questions switched back on, and two catch-all choices. */
 const ONLY_IN_CONVERSATION: Record<string, string> = { "2.4": "How did it start?", "2.7": "Does the pain travel anywhere?" };
 const ADDED_CHOICES: Record<string, string> = { "6.5": "Other treatments", "6.1": "Other test" };

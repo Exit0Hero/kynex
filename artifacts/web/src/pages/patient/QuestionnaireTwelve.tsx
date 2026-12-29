@@ -13,7 +13,7 @@ import { NIco } from "../../components/next/NIco.tsx";
 import { KynexLine, useCalm } from "../../components/signup/parts.tsx";
 import { OneRow, RoundList } from "../../components/detailed/parts.tsx";
 import { PermissionFlow } from "../../components/permissions/PermissionFlow.tsx";
-import { Bar12, ChooseAll, ChooseOne, Message, numberOf, Page12, Row12, SwitchWay } from "../../components/signup12/parts.tsx";
+import { Bar12, ChooseAll, ChooseOne, countOf, Message, numberOf, Page12, Row12, SwitchWay } from "../../components/signup12/parts.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { micSaidYes, putMicOff, saveMicYes } from "../../lib/assistant/mic-ask.ts";
 import { agrees, hasNegative } from "../../lib/assistant/yes-no.ts";
@@ -41,12 +41,12 @@ import { ConfirmStop, StopScreen } from "./QuestionnaireConversation.tsx";
 type Way = "talk" | "tap";
 /**
  * The screen the patient is on. First, and not counted, by tapping only: gender; age, height and weight on the rulers;
- * where they live, the centres near them and the visit; then "The QI Spine way". Then talk or tap is asked, and the 12
+ * where they live, the centres near them and the visit. Then talk or tap is asked, and the questions
  * follow ("leg" belongs to question 1, "clash" to question 6). Then "You are not alone", and "Here's what I understood".
  */
-type At = "gender" | "body" | "place" | "way" | Id12 | "leg" | "clash" | "alone" | "summary";
+type At = "gender" | "body" | "place" | Id12 | "leg" | "clash" | "alone" | "summary";
 /** The pages before the choice: no Kynex button, no spoken lines, and nothing listens. */
-const SILENT: At[] = ["gender", "body", "place", "way"];
+const SILENT: At[] = ["gender", "body", "place"];
 
 /** Read by the detailed assessment, which carries on the same way. The sign-up itself asks every time. */
 const WAY_KEY = "kynex.signup.way";
@@ -67,18 +67,22 @@ const GENDER_Q = { questionId: "1.2", prompt: "To begin, are you…" };
  * THE ORDER (drawings approved 28 Dec 2026): the basic details, where they live and the visit, by tapping and without
  * any voice; then "How would you like to take the assessment?", asked every time; then, only for talking, the
  * microphone pop-up (skipped if it is already allowed) and, the first time on each phone, "Can you hear me?"; then the
- * 12, counted "1 of 12"; then the summary, one line for each answer. Both ways ask the same 12. Talking: Kynex asks,
+ * questions, counted "1 of 10"; then the summary, one line for each answer. Both ways ask the same questions. Talking: Kynex asks,
  * takes in everything that is said and does not ask for it again; the answers are on the screen too, what was said is
  * ticked, and they can be tapped. On the screen: one question at a time. The way can be changed at any time and the
  * answers are kept. If the microphone is refused, the screen way starts.
  *
  * Kept from the sign-up of before, at the project head's word (screen recording, 23 Dec 2026), and not counted: gender,
- * the rulers for age, height and weight, "The QI Spine way", "You are not alone" after question 12, and the front and
+ * the rulers for age, height and weight, "You are not alone" after question 12, and the front and
  * back body figure for question 1.
  *
  * THE ROUND STYLE (drawings of 24 Dec 2026, approved 26 Dec): every answer is the same pill and every mark a circle;
  * "Something else" on questions 5 to 7; question 2 in two parts that count as one; and, talking, the answers
  * kept with "Is there anything else?", and "which is closer?" when two answers are heard where one fits.
+ *
+ * TAKEN OUT for the time being (project head, 29 Dec 2026): "The QI Spine way", and the safety check, questions 2 and 3.
+ * The server's switch KYNEX_SAFETY_CHECK brings the safety check back (api-server, questionnaire/switch.ts); it is asked
+ * here whenever the server sends it, and the count follows what is sent. Until then the summary says "Not asked".
  *
  * Questions 2 and 3 are the safety questions: each line is answered by a clear yes or no on the screen, never taken
  * from what was said, and "None of these" is only pressed by hand. Then "Here's what I understood", the first picture
@@ -215,8 +219,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     return x ? spokenFor(x, s.answers, lang) : null;
   };
   /**
-   * The next screen going forward. The two pages that only inform come up once on the way: "The QI Spine way" before
-   * the choice, "You are not alone" after question 12.
+   * The next screen going forward. "You are not alone" only informs, and comes up once, after question 12.
    */
   const onward = (s: State12, from: At): At => {
     if (review || s.done) {
@@ -224,14 +227,14 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
       if (from === "s1" && s.legAsk) return "leg";
       return s.clash ? "clash" : from === "clash" && s.next ? s.next : "summary";
     }
-    if (from === "gender") return !numbersDone(s) ? "body" : s.placeDone ? "way" : "place";
-    if (from === "body") return !s.about.gender ? "gender" : s.placeDone ? "way" : "place";
-    if (from === "place") return s.placeDone ? "way" : "place";
-    if (from === "way") return orHeld(s, s.next ?? "alone");
+    const first = () => (s.placeDone ? orHeld(s, s.next ?? "alone") : "place");
+    if (from === "gender") return !numbersDone(s) ? "body" : first();
+    if (from === "body") return !s.about.gender ? "gender" : first();
+    if (from === "place") return first();
     if (from === "alone" || from === "summary") return "summary";
     // Nothing was left of question 5 or 6 once the patient said which is right: it is asked again.
     if (from === "clash" || from === "leg") return orHeld(s, s.next ?? "alone");
-    const later = s.questions.find((x) => x.n > numberOf(from) && s.answers[x.id] === undefined);
+    const later = s.questions.find((x) => numberOf(x.id) > numberOf(from) && s.answers[x.id] === undefined);
     return orHeld(s, later ? later.id : (s.next ?? "alone"));
   };
 
@@ -315,7 +318,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     const nextAsk = next === "clash" || next === "leg" ? askedAloud(s, next) : nextQ && nextQ.id !== cur?.id ? spokenFor(nextQ, s.answers, lang) : askedAloud(s, next);
     return {
       ok: got,
-      understood: res.heard.keys.map((k) => (/^s\d+$/.test(k) ? `question ${k.slice(1)}` : k === "clash" ? "which is right, worse or better" : k === "leg" ? "the leg, and how far down" : "something the app asks later")),
+      understood: res.heard.keys.map((k) => (/^s\d+$/.test(k) ? `question ${s.questions.find((x) => x.id === k)?.n ?? ""}` : k === "clash" ? "which is right, worse or better" : k === "leg" ? "the leg, and how far down" : "something the app asks later")),
       not_sure: null,
       next_question: nextQ?.safety || next === "alone" || next === "summary" ? null : nextAsk,
       note: !got
@@ -353,7 +356,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     signupVoice.current = {
       said: (text, heard) => saidRef.current(text, heard),
       now: () => ({
-        moment: volume ? "Volume check" : at === "summary" ? "Here is what I understood" : at === "leg" ? "Which leg" : at === "clash" ? "Worse or better" : cur?.safety ? "Safety check" : `Question ${cur ? cur.n : ""} of 12`,
+        moment: volume ? "Volume check" : at === "summary" ? "Here is what I understood" : at === "leg" ? "Which leg" : at === "clash" ? "Worse or better" : cur?.safety ? "Safety check" : `Question ${cur ? cur.n : ""} of ${state.questions.length}`,
         // On a safety question: the one line being asked, exactly as it reads on the screen.
         question: volume ? volumeLine : at === "summary" ? null : cur?.safety ? (safetyLine.current ?? promptOf(cur, lang)) : askedAloud(state, at),
         answered: state.questions.filter((x) => state.answers[x.id] !== undefined).map((x) => `question ${x.n}`),
@@ -384,7 +387,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     fromVoice.current = false;
     if (cur?.safety) return;
     if (at === "alone") return tellVoice(ai, `[screen] The page "You are not alone" is on the screen. It only gives information. Say one short line inviting the patient to read it and press Continue, then wait.`);
-    if (at === "summary") return tellVoice(ai, "[screen] The screen shows what was understood from the 12 questions. Ask the patient to check it and press Yes, that's right, or to tell you what to change.");
+    if (at === "summary") return tellVoice(ai, "[screen] The screen shows what was understood from the questions. Ask the patient to check it and press Yes, that's right, or to tell you what to change.");
     // The voice's own tool result already carries the next question.
     if (byVoice) return;
     const ask = askedAloud(state, at);
@@ -555,8 +558,10 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     );
   }
 
+  const total = state.questions.length;
+  const place = (id: Id12) => state.questions.find((x) => x.id === id)?.n ?? 1;
   const answeredNs = (but?: At) => state.questions.filter((x) => state.answers[x.id] !== undefined && x.id !== but).map((x) => x.n);
-  const before = (onBack: () => void) => <Bar12 at={null} done={[]} label={en ? "Before we begin" : "शुरू करने से पहले"} en={en} onBack={onBack} />;
+  const before = (onBack: () => void) => <Bar12 at={null} total={total} done={[]} label={en ? "Before we begin" : "शुरू करने से पहले"} en={en} onBack={onBack} />;
 
   // "Here's what I understood"; and, once the sign-up is finished, the same page under Account ("My answers").
   if (at === "summary") {
@@ -589,7 +594,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     };
     return (
       <Page12
-        top={<Bar12 at={null} done={answeredNs()} label={en ? "12 of 12" : "12 / 12"} en={en} onBack={() => (state.done ? navigate("/account") : go("alone"))} />}
+        top={<Bar12 at={null} total={total} done={answeredNs()} label={countOf(total, total, en)} en={en} onBack={() => (state.done ? navigate("/account") : go("alone"))} />}
         foot={
           state.done ? undefined : (
             <button type="button" className="nx-pb" disabled={busy} onClick={() => void finish()}>
@@ -605,22 +610,38 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
             <section key={g.title}>
               <h2 className="nx-s12-grp">{g.title}</h2>
               <div className="nx-g nx-list">
-                {g.lines.map((l, i) => (
-                  <button key={i} type="button" className={`nx-row ${l.yes === undefined ? "" : "yn"}`} onClick={() => open(l.open, l.line)}>
-                    <span className="rl">
-                      {l.yes === undefined ? (
-                        <>
-                          <small>{l.label}</small>
-                          <b>{l.answer}</b>
-                        </>
-                      ) : (
-                        l.label
-                      )}
-                    </span>
-                    {l.yes !== undefined && <b className={l.yes ? "yes" : "no"}>{l.yes ? (en ? "Yes" : "हाँ") : en ? "No" : "नहीं"}</b>}
-                    <NIco name="chev" />
-                  </button>
-                ))}
+                {g.lines.map((l, i) => {
+                  const to = l.open;
+                  const row = `nx-row ${l.yes === undefined ? "" : "yn"}`;
+                  const inside = (
+                    <>
+                      <span className="rl">
+                        {l.yes === undefined ? (
+                          <>
+                            <small>{l.label}</small>
+                            <b>{l.answer}</b>
+                          </>
+                        ) : (
+                          l.label
+                        )}
+                      </span>
+                      {l.yes !== undefined && <b className={l.yes ? "yes" : "no"}>{l.yes ? (en ? "Yes" : "हाँ") : en ? "No" : "नहीं"}</b>}
+                    </>
+                  );
+                  // Not asked at the moment: it is only shown, and nothing opens.
+                  if (!to)
+                    return (
+                      <div key={i} className={row}>
+                        {inside}
+                      </div>
+                    );
+                  return (
+                    <button key={i} type="button" className={row} onClick={() => open(to, l.line)}>
+                      {inside}
+                      <NIco name="chev" />
+                    </button>
+                  );
+                })}
               </div>
             </section>
           ))}
@@ -726,22 +747,6 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     );
   }
 
-  // "The QI Spine way" only informs. It is the last page before the choice.
-  if (at === "way") {
-    return (
-      <Page12
-        top={before(() => go(me.origin === "centre" ? "body" : "place"))}
-        foot={
-          <button type="button" className="nx-pb" onClick={() => go(onward(state, at))}>
-            {en ? "Continue" : "आगे बढ़ें"}
-          </button>
-        }
-      >
-        <InfoPage info="way" en={en} name={firstName} />
-      </Page12>
-    );
-  }
-
   const plainTop = (onBack: () => void) => (
     <div className="flex min-h-[46px] items-center">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
@@ -815,10 +820,10 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   if (way === null) {
     const n = state.questions.filter((x) => state.answers[x.id] !== undefined).length;
     return (
-      <Page12 round top={plainTop(() => (returning ? navigate("/") : go("way")))}>
+      <Page12 round top={plainTop(() => (returning ? navigate("/") : go(me.origin === "centre" ? "body" : "place")))}>
         <div className="mt-4">
           <KynexLine topic="" text={returning ? WELCOME_BACK.title(firstName, lang) : firstAsk} />
-          <p className="nx-sub mt-2 text-title leading-snug">{returning ? WELCOME_BACK.sub(n, lang) : en ? "You can talk to me, or tap your answers on the screen. It is the same assessment either way." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब चुन सकते हैं। दोनों में assessment एक ही है।"}</p>
+          <p className="nx-sub mt-2 text-title leading-snug">{returning ? WELCOME_BACK.sub(n, total, lang) : en ? "You can talk to me, or tap your answers on the screen. It is the same assessment either way." : "आप मुझसे बात कर सकते हैं, या स्क्रीन पर जवाब चुन सकते हैं। दोनों में assessment एक ही है।"}</p>
         </div>
         <div className="nx-s12-ways">
           <button type="button" className="nx-g nx-s12-way" onClick={() => void toTalk()}>
@@ -861,7 +866,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
   if (at === "alone") {
     return (
       <Page12
-        top={<Bar12 at={null} done={answeredNs()} label={en ? "12 of 12" : "12 / 12"} en={en} onBack={() => go("s12")} />}
+        top={<Bar12 at={null} total={total} done={answeredNs()} label={countOf(total, total, en)} en={en} onBack={() => go("s12")} />}
         foot={
           <button type="button" className="nx-pb" onClick={() => go(onward(state, at))}>
             {en ? "Continue" : "आगे बढ़ें"}
@@ -889,7 +894,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     const ask = clashAsk(state.clash, lang);
     const choices = ["worse", "better", "both"] as const;
     return (
-      <Page12 round top={head(<Bar12 at={6} done={answeredNs()} fill={1} label={en ? "6 of 12" : "6 / 12"} en={en} onBack={() => go("s6", true)} />)} foot={foot()}>
+      <Page12 round top={head(<Bar12 at={place("s6")} total={total} done={answeredNs()} fill={1} label={countOf(place("s6"), total, en)} en={en} onBack={() => go("s6", true)} />)} foot={foot()}>
         <KynexLine topic="" text={ask} sub={way === "tap" ? T.one[lang] : undefined} />
         {way === "talk" && heardCard(choices.map((c) => CLASH[c][lang]).join("; "))}
         {way === "talk" && missed}
@@ -914,7 +919,7 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
     return (
       <Page12
         round
-        top={head(<Bar12 at={1} done={answeredNs("s1").filter((x) => x !== 1)} fill={0.85} label={en ? "1 of 12" : "1 / 12"} en={en} onBack={() => (review ? (setReview(false), go("summary")) : go("s1", true))} />)}
+        top={head(<Bar12 at={1} total={total} done={answeredNs("s1").filter((x) => x !== 1)} fill={0.85} label={countOf(1, total, en)} en={en} onBack={() => (review ? (setReview(false), go("summary")) : go("s1", true))} />)}
         foot={foot(
           <button type="button" className="nx-pb" disabled={busy || !legWhole(leg)} onClick={() => void run("leg", () => saveLeg({ ...leg, done: true }), (s) => onward(s, "leg"))}>
             {T.next[lang]}
@@ -933,9 +938,9 @@ export function QuestionnaireTwelve({ me }: { me: Me }) {
 
   if (!cur) return <Loading />;
   const n = cur.n;
-  const onBack = () => (review ? (setReview(false), go("summary")) : n === 1 ? setWay(null) : go(`s${n - 1}` as Id12, true));
+  const onBack = () => (review ? (setReview(false), go("summary")) : n === 1 ? setWay(null) : go(state.questions[n - 2]!.id, true));
   /** `fill`: how far into this question, for one asked in parts. */
-  const barAt = (fill: number, back = onBack) => <Bar12 at={n} done={answeredNs(at)} fill={fill} label={en ? `${n} of 12` : `${n} / 12`} en={en} onBack={back} />;
+  const barAt = (fill: number, back = onBack) => <Bar12 at={n} total={total} done={answeredNs(at)} fill={fill} label={countOf(n, total, en)} en={en} onBack={back} />;
   const bar = barAt(0.5);
   const topic = cur.safety ? T.safety[lang] : "";
 

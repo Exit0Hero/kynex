@@ -40,7 +40,10 @@ export interface About {
 
 export interface State12 {
   version: number;
+  /** The questions that are asked, numbered in the order they are asked. */
   questions: Q12[];
+  /** The safety questions while they are switched off (server: safetyAsked), and whether one was answered before that. */
+  notAsked: (Q12 & { answered: boolean })[];
   answers: Partial<Record<Id12, unknown>>;
   next: Id12 | null;
   about: About;

@@ -4,8 +4,9 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
 import { issueInvite } from "../auth/invite-codes.ts";
 import { requireRole, type SignedInUser } from "../auth/sessions.ts";
+import { NOT_ASKED } from "./signup12.ts";
 
-const { safetyFlags, users } = schema;
+const { safetyFlags, signupSaid, users } = schema;
 
 export const clinicRouter = Router();
 
@@ -47,6 +48,10 @@ clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (r
   const byUser = new Map<string, typeof flags>();
   for (const f of flags) byUser.set(f.userId, [...(byUser.get(f.userId) ?? []), f]);
 
+  // No flag must never read as "no danger signs": where the sign-up did not ask, the clinic is told so.
+  const unasked = ids.length ? await db.select({ id: signupSaid.userId }).from(signupSaid).where(and(inArray(signupSaid.userId, ids), eq(signupSaid.key, NOT_ASKED.key))) : [];
+  const notAsked = new Set(unasked.map((r) => r.id));
+
   const patients = rows.map((r) => ({
     id: r.id,
     displayName: r.displayName,
@@ -54,6 +59,7 @@ clinicRouter.get("/clinic/patients", requireRole("clinician", "admin"), async (r
     email: r.email,
     origin: r.origin === "centre" ? ("centre" as const) : ("direct" as const),
     stage: stageOf(r),
+    safetyNotAsked: notAsked.has(r.id),
     openFlags: (byUser.get(r.id) ?? []).map((f) => ({
       id: f.id,
       kind: f.kind,
@@ -103,6 +109,7 @@ clinicRouter.post("/clinic/patients", requireRole("clinician", "admin"), async (
         email: parsed.data.email?.trim().toLowerCase() || null,
         origin: "centre",
         stage: "profile",
+        safetyNotAsked: false,
         openFlags: [],
       },
       invite: { code: invite.code, expiresAt: invite.expiresAt.toISOString() },

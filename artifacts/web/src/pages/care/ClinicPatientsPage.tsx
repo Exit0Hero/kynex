@@ -123,6 +123,7 @@ export function ClinicPatientsPage({ me }: { me: Me }) {
                         ? `${FLAG[p.openFlags[0]!.kind] ?? "Safety flag"} · question ${p.openFlags[0]!.questionId}`
                         : `${STAGE[p.stage]} · ${p.origin === "centre" ? "Centre" : "Direct"} · ${p.mobile ?? "No mobile"}`}
                     </span>
+                    {p.safetyNotAsked && <span className="block text-sm text-ink-soft">Safety check: not asked</span>}
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                     <Badge tone={flagged ? "bad" : p.stage === "ready" ? "warn" : "brand"}>{flagged ? "Alert" : p.stage === "ready" ? "Review" : "Signing up"}</Badge>

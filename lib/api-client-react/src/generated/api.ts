@@ -173,6 +173,8 @@ export interface ClinicPatient {
   origin: ClinicPatientOrigin;
   /** profile = signing up; questionnaire = direct patient still to answer; ready = ready for their physio. */
   stage: ClinicPatientStage;
+  /** The sign-up was finished without the safety check, so no open flag does not mean no danger signs. */
+  safetyNotAsked: boolean;
   openFlags: ClinicPatientOpenFlagsItem[];
 }
 

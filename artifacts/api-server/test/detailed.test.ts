@@ -49,8 +49,6 @@ async function patient(mobile: string, city = "Mumbai") {
 const LOW = "Low: some discomfort";
 /** A knee patient's answers to everything after question 1, none of them worrying. */
 const REST: [string, unknown][] = [
-  ["s2", ["None of these"]],
-  ["s3", "No"],
   ["s4", "3 to 12 months"],
   ["s5", ["Walking"]],
   ["s6", ["Sitting"]],

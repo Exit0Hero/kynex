@@ -1,7 +1,8 @@
 /**
  * THE 12 SIGN-UP QUESTIONS (project head, 23 Dec 2026: "This is the list of questions"; choices approved the same day).
  *
- * Exactly twelve, counted "1 of 12", asked either by talking to Kynex or by tapping on the screen. Gender, age, height
+ * Twelve, of which ten are asked: questions 2 and 3, the safety check, are switched off for the time being (project head,
+ * 29 Dec 2026; safetyAsked in switch.ts). Counted "1 of 10" (or "1 of 12" with them), asked either by talking to Kynex or by tapping on the screen. Gender, age, height
  * and weight are one short "About you" screen before question 1 and are not counted.
  *
  * NO ALGORITHM HERE (the head: "Let's not use the algo right now. Just have this logic: let's have this information
@@ -13,6 +14,7 @@
  * question or a choice changes, so a saved answer always says which wording it was given against.
  */
 import type { Question, SafetyResult } from "./logic.ts";
+import { safetyAsked } from "./switch.ts";
 
 /** 2 (26 Dec 2026): questions 5, 6 and 7 also take an answer in the patient's own words ("Something else"). */
 export const TWELVE_VERSION = 2;
@@ -95,7 +97,7 @@ export interface Hurt {
 
 export interface Q12 {
   id: Id12;
-  /** 1 to 12. */
+  /** Its place among the questions that are asked: 1, 2, 3... */
   n: number;
   /** The question in plain English. The app holds the wording the patient sees, in both languages. */
   prompt: string;
@@ -123,8 +125,14 @@ export function placesOf(answers: Answers12): string[] {
 /** What makes it worse, what makes it better, what brought it on: no list can name everything. */
 const OWN_WORDS = [5, 6, 7];
 
-/** The twelve questions for this patient. Questions 3 and 5 take their choices from the places ticked in question 1. */
-export function twelveFor(answers: Answers12): Q12[] {
+/** The questions asked of this patient, numbered in the order they are asked. The safety check only when it is on. */
+export const twelveFor = (answers: Answers12): Q12[] =>
+  allTwelve(answers)
+    .filter((q) => !q.safety || safetyAsked())
+    .map((q, i) => ({ ...q, n: i + 1 }));
+
+/** All twelve, asked or not. Questions 3 and 5 take their choices from the places ticked in question 1. */
+export function allTwelve(answers: Answers12): Q12[] {
   const places = placesOf(answers);
   const spine = (SPINE as readonly string[]).filter((p) => places.includes(p)) as SpinePlace[];
   const q = (n: number, prompt: string, kind: Q12["kind"], options: string[], none: string | null = null, safety = false, groups: Q12["groups"] = []): Q12 => ({
@@ -177,7 +185,7 @@ export function complete(q: Q12, value: unknown): boolean {
   return Array.isArray(value) && value.length > 0 && value.every((v) => (typeof v === "string" ? q.options.includes(v) : q.other && isOwn(v)));
 }
 
-/** The first question still to ask, or null when all twelve are answered. */
+/** The first question still to ask, or null when all of them are answered. */
 export function next12(answers: Answers12): Q12 | null {
   return twelveFor(answers).find((q) => !complete(q, answers[q.id])) ?? null;
 }

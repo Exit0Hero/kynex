@@ -4,6 +4,9 @@ import { describe, test } from "node:test";
 import { IDS, twelveFor, type Answers12, type Hurt, type Id12 } from "../src/questionnaire/twelve.ts";
 import { apply12, understand12 } from "../src/questionnaire/understand12.ts";
 
+// These sentences cover the safety questions as well, so they are switched on here (safetyAsked, questionnaire/switch.ts).
+process.env.KYNEX_SAFETY_CHECK = "on";
+
 /**
  * A "NO" IS NEVER SAVED AS A "YES", FOR EVERY LINE OF THE 12 SIGN-UP QUESTIONS (project head, 23 Dec 2026).
  *

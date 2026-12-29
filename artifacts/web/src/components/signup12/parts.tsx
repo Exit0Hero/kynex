@@ -7,7 +7,7 @@ import { NIco, type NIcoName } from "../next/NIco.tsx";
 
 /**
  * The pieces the screens of the 12 sign-up questions share (approved 23 Dec 2026, version 4 drawings): the bar with
- * twelve marks, the rows to tap or tick, and the button that changes from talking to tapping and back.
+ * one mark for each question, the rows to tap or tick, and the button that changes from talking to tapping and back.
  */
 
 /**
@@ -28,13 +28,16 @@ export function Page12({ top, children, foot, round }: { top: ReactNode; childre
   );
 }
 
-/** Back, twelve short marks (one for each question: answered, or the one on the screen) and "n of 12". `fill`: how far into the one on the screen. */
-export function Bar12({ at, done, fill = 0.5, label, en, onBack }: { at: number | null; done: number[]; fill?: number; label: string; en: boolean; onBack: () => void }) {
+/** "3 of 10" */
+export const countOf = (n: number, total: number, en: boolean) => (en ? `${n} of ${total}` : `${n} / ${total}`);
+
+/** Back, one short mark for each question (answered, or the one on the screen) and "n of 10". `total`: how many are asked. `fill`: how far into the one on the screen. */
+export function Bar12({ at, total, done, fill = 0.5, label, en, onBack }: { at: number | null; total: number; done: number[]; fill?: number; label: string; en: boolean; onBack: () => void }) {
   return (
     <div className="flex min-h-[46px] items-center gap-2">
       <RoundBack label={en ? "Back" : "पीछे"} onClick={onBack} />
-      <div className="nx-segs nx-s12-segs" role="progressbar" aria-valuemin={0} aria-valuemax={12} aria-valuenow={done.length} aria-label={en ? "The 12 questions" : "12 सवाल"}>
-        {Array.from({ length: 12 }, (_, i) => (
+      <div className="nx-segs nx-s12-segs" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done.length} aria-label={en ? `The ${total} questions` : `${total} सवाल`}>
+        {Array.from({ length: total }, (_, i) => (
           <i key={i}>
             <b style={{ width: done.includes(i + 1) ? "100%" : at === i + 1 ? `${fill * 100}%` : "0%" }} />
           </i>
@@ -134,4 +137,5 @@ export function Message({ children }: { children: ReactNode }) {
 }
 
 /** The number of a question from its id ("s4" is 4). */
+/** Its number in the list of twelve: only for what comes before what. What the patient sees is `n` (Q12). */
 export const numberOf = (id: Id12) => Number(id.slice(1));

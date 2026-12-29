@@ -79,8 +79,9 @@ Calm, light and medical, led by a physio: a patient over 50 should understand ea
 
 ## Sign-up questions
 
-- The first two screens are **About you**: "To begin, are you…" (Male, Female, Prefer not to say), then **age, height and weight** together on sliding scales. "The QI Spine way" follows them.
+- The first two screens are **About you**: "To begin, are you…" (Male, Female, Prefer not to say), then **age, height and weight** together on sliding scales.
 - Gender and age are asked there, not on the profile step (clinic patients still check them on the profile step).
+- The safety check (questions 2 and 3) and "The QI Spine way" were taken out on 29 Dec 2026. The safety check comes back with KYNEX_SAFETY_CHECK=on. The count and the bar always show the real number of questions. Where a safety answer would show, it says "Not asked", never "None" or "No".
 
 ## Before the camera
 

@@ -28,6 +28,7 @@ const about = { gender: "female" as const, age: 52, ageKnown: false, heightCm: 1
 const state = (answers: State12["answers"]): State12 => ({
   version: 1,
   questions: [q("s1", "places", PLACES), q("s2", "many", ["Loss of balance", "None of these"], "None of these", true), q("s3", "one", ["Yes", "No"], null, true), q("s5", "many", ["Sitting", "None of these"], "None of these"), q("s7", "many", ["Lifting", "None of these"], "None of these"), q("s10", "many", ["Painkillers", "I am not on any medicine"], "I am not on any medicine"), q("s12", "many", ["Thyroid", "None of these"], "None of these")],
+  notAsked: [],
   answers,
   next: null,
   about,
@@ -122,6 +123,20 @@ describe("the 12 questions in English and everyday Hinglish", () => {
     assert.deepEqual(pictureOf(s, "en"), { where: "Your lower back", howLong: "More than a year", worse: "Sitting" });
     assert.equal(pictureOf(state({ s1: [{ place: "Knee" }, { place: "Neck" }], s5: ["None of these"] }), "en").worse, "");
     assert.equal(Object.keys(GENDER).length, 4);
+  });
+
+  test("while the safety check is switched off the summary says Not asked, never none, and nothing opens from it", () => {
+    const s = state({ s1: [{ place: "Knee", level: "Some things are hard to do" }], s10: ["I am not on any medicine"] });
+    const safety = s.questions.filter((x) => x.safety);
+    const off = { ...s, questions: s.questions.filter((x) => !x.safety), notAsked: safety.map((x) => ({ ...x, answered: false })) };
+    const group = (x: State12, lang: "en" | "hi") => read(x, lang).filter((l) => /^(Safety check|सुरक्षा जाँच) /.test(l));
+    assert.deepEqual(group(off, "en"), ["Safety check | Warning signs | Not asked"]);
+    assert.deepEqual(group(off, "hi"), ["सुरक्षा जाँच | ख़तरे के लक्षण | नहीं पूछा गया"]);
+    assert.deepEqual(summaryOf(off, "en").find((g) => g.title === "Safety check")!.lines.map((l) => l.open), [null]);
+    // Answered while it was still asked: shown as it was given, and only the rest is "Not asked".
+    const before = { ...off, answers: { ...off.answers, s2: ["Loss of balance"] }, notAsked: safety.map((x) => ({ ...x, answered: x.id === "s2" })) };
+    assert.deepEqual(group(before, "en"), ["Safety check | Loss of balance | YES", "Safety check | Other warning signs | Not asked"]);
+    assert.deepEqual(summaryOf(before, "en").find((g) => g.title === "Safety check")!.lines.map((l) => l.open), [null, null]);
   });
 
   test("the patient's own words are shown as they said them, never as an object", () => {
