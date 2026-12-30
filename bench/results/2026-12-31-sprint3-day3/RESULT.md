@@ -48,4 +48,4 @@ every component on, waist height and turn 0.
 
 ## Checks
 - `pnpm check` exit 0: engine 1332 pass, web 895, api 487, frozen engine 41.
-- G1 Sprint 1 regression and G2 Sprint 2 suites: see the commit that follows this one.
+- G1 Sprint 1 regression: 12 of 12 identical (65 clips 28/36, error 24). G2 Sprint 2 suites: 25 of 25 identical.
