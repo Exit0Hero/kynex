@@ -69,3 +69,15 @@ Real phones and a goniometer comparison are still needed (PHYSICAL, CLINICAL).
   Neither has been compared with a hand-held angle tool. Protocol 1 results are never compared with protocol 2.
 - CHANGE_DEG for the neck was chosen for protocol 1 and is still provisional.
 - Evidence: SIMULATED and INTEGRATION (laptop, recorded footage). PHYSICAL: pending.
+
+## Own shoulder line first, white drawing: protocol 3 (31 Dec 2026, owner's decision)
+- Step one of the neck test learns the person's own shoulder line, once both shoulders are inside the picture and steady
+  for about a second. It does not have to be level. Only more than 30 degrees (phone far from upright) is refused.
+  Protocol 2 refused more than 12. Uneven shoulders up to 12 degrees change the result by at most 2 (simulated).
+- An upright head may be straight to the shoulder line or to the picture, so uneven shoulders are not called a tilt.
+- The camera cannot tell uneven shoulders from a tilted phone, so the slope is not shown, saved or reported.
+- The whole camera picture is shown for the neck: filling a tall screen cut the shoulders off.
+- **Defect found and fixed:** the picture used to warm up the tracker (`warmPose`) left it looking in the wrong place. A
+  whole body was squeezed onto the face for about 7 s, shoulders at mouth height (3 of 3 runs; 0 of 3 after the fix).
+  Results saved from builds f46a61bb and 2c5bbcfa may be affected; e2ef8994 had the same warm-up.
+- Evidence: SIMULATED and INTEGRATION (laptop, recorded footage, six of six tries). PHYSICAL: pending.

@@ -7,8 +7,11 @@ import { bodyTurn, facing, img, mid2, RAD, signedLean, visibility, wrap, type V2
 import { idx, LM, type Side } from "../landmarks.ts";
 import type { PoseFrame } from "../types.ts";
 
-/** 2 (31 Dec 2026): the neck is a lever on the shoulder line; before, the tilt of the ear line. Never compared. */
-export const MOBILITY_PROTOCOL = 2;
+/**
+ * 2 (31 Dec 2026): the neck is a lever on the shoulder line; before, the tilt of the ear line. 3 (same day): each
+ * person's own shoulder line is learned first and need not be level. Different versions are never compared.
+ */
+export const MOBILITY_PROTOCOL = 3;
 export type MobilityJoint = "neck" | "shoulder" | "hip" | "ankle";
 /** One movement in front of the camera. The neck gives both sides; the forward bend has no side. */
 export interface MobilityStep { joint: MobilityJoint; side: Side | null }
@@ -75,7 +78,7 @@ function headTurned(f: PoseFrame): boolean {
  * provisional: the camera's shoulder points are the joints, lower than the base of the neck), and ends midway
  * between the ears. The phone's own tilt cancels out, because everything is relative to the shoulders.
  */
-const NECK_BASE = 0.15;
+export const NECK_BASE = 0.15;
 export interface NeckLever { left: V2; right: V2; middle: V2; base: V2; head: V2; /** Slope of the shoulder line, degrees. */ line: number; /** From the right angle, positive toward the patient's left. */ angle: number }
 /** Points in square units (x times the picture's aspect), or null when they fall together. `line` = a steadier slope to use. */
 export function neckLever(f: PoseFrame, line?: number): NeckLever | null {
@@ -94,8 +97,15 @@ function neckSeen(f: PoseFrame): boolean {
   const ears = [visibility(f, [LM.leftEar]), visibility(f, [LM.rightEar])];
   return seen(f, [LM.nose, LM.leftShoulder, LM.rightShoulder]) && Math.max(...ears) >= SEEN && Math.min(...ears) >= 0.2;
 }
-/** The shoulder line at the start may slope this much in the picture, and may move this much from there. */
-const SHOULDERS_LEVEL = 12, SHOULDERS_MOVE = 15;
+/**
+ * Shoulders need not be level: many people's are not. Each person's own line is learned first, once both shoulders have
+ * been steady for SHOULDERS_MS. Only a slope no body has (the phone held far from upright) is refused.
+ */
+const SHOULDERS_LEVEL = 30, SHOULDERS_MS = 1200;
+/** Steady: the line turns less than this between the two halves of that time, with less scatter, and does not travel. */
+const LINE_DRIFT = 1.5, LINE_SPREAD = 3, SHOULDERS_TRAVEL = 0.08;
+/** During a try the shoulders may move this much from the person's own line. */
+const SHOULDERS_MOVE = 15;
 /** The shoulder line is steadied over about this long; the head is not, so the movement is not delayed. */
 const LINE_MS = 200;
 
@@ -162,6 +172,9 @@ export interface MobilityLive {
   missed: number;
   /** Why each of those was lost, in order. */
   lost: MobilityBlock[];
+  /** Neck: what is being learned before the first try, and how far along (0..1). */
+  setup: "shoulders" | "head" | null;
+  hold: number;
 }
 
 interface Sample { t: number; a: number }
@@ -182,9 +195,10 @@ function heldPeak(s: readonly Sample[]): number | null {
 }
 
 const average = (v: readonly number[]) => v.reduce((a, b) => a + b, 0) / v.length;
-function isStill(a: readonly number[]): boolean {
-  const m = average(a), half = Math.floor(a.length / 2);
-  return Math.abs(average(a.slice(0, half)) - average(a.slice(half))) <= STILL_DRIFT && Math.sqrt(average(a.map((x) => (x - m) ** 2))) <= STILL_SPREAD;
+const drift = (a: readonly number[]) => Math.abs(average(a.slice(0, Math.floor(a.length / 2))) - average(a.slice(Math.floor(a.length / 2))));
+function isStill(a: readonly number[], maxDrift = STILL_DRIFT, maxSpread = STILL_SPREAD): boolean {
+  const m = average(a);
+  return drift(a) <= maxDrift && Math.sqrt(average(a.map((x) => (x - m) ** 2))) <= maxSpread;
 }
 
 /** Runs one step: waits for the start position, then measures up to three tries (three each side for the neck). */
@@ -195,7 +209,9 @@ export class MobilityMeasurer {
   private lastBlock: MobilityBlock = "not-seen";
   /** Neck: the steadied slope of the shoulder line, and its slope at the start. */
   private line: { t: number; deg: number } | null = null;
-  private restLine = 0;
+  /** Neck: this person's own shoulder line, and the steady moments it is being learned from. */
+  private level: number | null = null;
+  private steady: { t: number; line: number; x: number; y: number; width: number }[] = [];
   private still: { t: number; a: number; foot: number; knee: number }[] = [];
   private rest: { angle: number; foot: number } | null = null;
   private dir: 1 | -1 = 1;
@@ -234,7 +250,34 @@ export class MobilityMeasurer {
     return this.step.joint === "neck" ? this.count("left") >= MOBILITY_TRIES && this.count("right") >= MOBILITY_TRIES : this.count(this.step.side) >= MOBILITY_TRIES;
   }
   private state(phase: MobilityLive["phase"], block: MobilityBlock | null, angle: number | null, side: Side | null): MobilityLive {
-    return { phase: this.finished ? "done" : phase, block, angle, side, tries: [...this.tries], missed: this.lostWhy.length, lost: [...this.lostWhy] };
+    return { phase: this.finished ? "done" : phase, block, angle, side, tries: [...this.tries], missed: this.lostWhy.length, lost: [...this.lostWhy], ...this.setup() };
+  }
+
+  private setup(): Pick<MobilityLive, "setup" | "hold"> {
+    if (this.step.joint !== "neck" || this.rest) return { setup: null, hold: 1 };
+    const s = this.level === null ? this.steady : this.still;
+    const need = (this.level === null ? SHOULDERS_MS : STILL_MS) * 0.85;
+    return { setup: this.level === null ? "shoulders" : "head", hold: s.length ? Math.min(1, (s[s.length - 1]!.t - s[0]!.t) / need) : 0 };
+  }
+  /** Learns the person's own shoulder line; true once it is known. */
+  private learnShoulders(f: PoseFrame): boolean {
+    if (this.level !== null) return true;
+    const n = neckLever(f);
+    if (!n) return false;
+    const s = this.steady;
+    s.push({ t: f.t, line: n.line, x: n.middle.x, y: n.middle.y, width: Math.hypot(n.left.x - n.right.x, n.left.y - n.right.y) });
+    while (s.length && f.t - s[0]!.t > SHOULDERS_MS) s.shift();
+    if (s.length < 5) return false;
+    const travel = Math.hypot(drift(s.map((p) => p.x)), drift(s.map((p) => p.y))) / average(s.map((p) => p.width));
+    if (!isStill(s.map((p) => p.line), LINE_DRIFT, LINE_SPREAD) || travel > SHOULDERS_TRAVEL) {
+      s.splice(0, Math.ceil(s.length / 3)); // moving: keep only the latest part, so the wait starts again smoothly
+      return false;
+    }
+    if (f.t - s[0]!.t < SHOULDERS_MS * 0.85) return false;
+    this.level = average(s.map((p) => p.line));
+    this.line = { t: f.t, deg: this.level };
+    this.steady = [];
+    return false;
   }
 
   private blockOf(f: PoseFrame): MobilityBlock | null {
@@ -243,10 +286,12 @@ export class MobilityMeasurer {
     if (joint === "neck") {
       if (!neckSeen(f)) return "not-seen";
       if (turn !== null && turn > 30) return "face-camera";
-      if (headTurned(f)) return "head-turned";
       const now = neckLever(f)?.line ?? NaN;
-      if (!this.rest) return Math.abs(now) > SHOULDERS_LEVEL ? "shoulders-level" : null;
-      return Math.abs(wrap(now - this.restLine)) > SHOULDERS_MOVE ? "shoulders-still" : null;
+      // The person's own line is learned only with both shoulders inside the picture, never from guessed points.
+      if (this.level === null && [LM.leftShoulder, LM.rightShoulder].some((i) => f.image[i]!.x < 0.01 || f.image[i]!.x > 0.99 || f.image[i]!.y > 0.99)) return "not-seen";
+      if (this.level === null) return Math.abs(now) > SHOULDERS_LEVEL ? "shoulders-level" : null;
+      if (headTurned(f)) return "head-turned";
+      return Math.abs(wrap(now - this.level)) > SHOULDERS_MOVE ? "shoulders-still" : null;
     }
     // Once the start position is known the view is fixed; hips twist a little during a movement.
     if (!this.rest) {
@@ -267,6 +312,7 @@ export class MobilityMeasurer {
     this.lastUsable = now;
     const { joint } = this.step;
     if (joint === "neck") {
+      if (!this.learnShoulders(f)) return (this.live = this.state("placing", null, null, null));
       const slope = neckLever(f)?.line ?? 0, k = this.line ? 1 - Math.exp(-Math.max(0, f.t - this.line.t) / LINE_MS) : 1;
       this.line = { t: f.t, deg: this.line ? this.line.deg + k * wrap(slope - this.line.deg) : slope };
     }
@@ -279,9 +325,10 @@ export class MobilityMeasurer {
       while (this.still.length && f.t - this.still[0]!.t > STILL_MS) this.still.shift();
       const as = this.still.map((s) => s.a);
       const mean = average(as);
-      if (Math.abs(mean) > REST[joint]) return (this.live = this.state("placing", "stand-straight", null, null));
+      // Uneven shoulders under an upright head, or level shoulders on a tilted phone, are both a straight start.
+      const off = joint === "neck" ? Math.min(Math.abs(mean), Math.abs(mean + this.level!)) : Math.abs(mean);
+      if (off > REST[joint]) return (this.live = this.state("placing", "stand-straight", null, null));
       if (f.t - this.still[0]!.t >= STILL_MS * 0.85 && as.length >= 5 && isStill(as)) {
-        this.restLine = this.line?.deg ?? 0;
         // Only the neck is measured from its start: nobody's resting right angle is exactly 90. The other three
         // are measured against the body itself, so a stooped start is not hidden.
         this.rest = { angle: joint === "neck" ? mean : 0, foot: average(this.still.map((s) => s.foot)) };
@@ -317,9 +364,10 @@ export class MobilityMeasurer {
   /** No usable reading: a long gap during a try discards that try. */
   private lost(block: MobilityBlock | null, now: number): MobilityLive {
     this.still = [];
+    this.steady = [];
     if (block) this.lastBlock = block;
     if (this.lastUsable !== null && now - this.lastUsable > GAP_MS) this.line = null;
-    if (this.lastUsable !== null && now - this.lastUsable > RESTART_MS) this.rest = null;
+    if (this.lastUsable !== null && now - this.lastUsable > RESTART_MS) this.rest = this.level = null;
     if (this.moving && now - this.moving.lastGood > GAP_MS) this.drop();
     return this.state(this.moving ? "moving" : this.rest ? "ready" : "placing", block, null, null);
   }

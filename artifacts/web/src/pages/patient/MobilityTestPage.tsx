@@ -12,6 +12,7 @@ import { cameraErrorText } from "../../lib/camera-errors.ts";
 import { APP_BUILD, useMotionEngine } from "../../lib/engine.ts";
 import { anchorFor } from "../../lib/mobility-camera.ts";
 import { useLang } from "../../lib/lang.ts";
+import { NeckOverlay } from "../../lib/neck-overlay.ts";
 import { drawPose, fillsScreen, useCamera, warmPose } from "../../lib/pose.ts";
 import { playSound } from "../../lib/sounds.ts";
 
@@ -59,12 +60,13 @@ function Live({ steps }: { steps: Step[] }) {
   const [between, setBetween] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [lostWhy, setLostWhy] = useState<mobility.MobilityBlock | null>(null);
-  const [fill, setFill] = useState(true);
+  const [fill, setFill] = useState(steps[0]!.joint !== "neck");
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<boolean | null>(null);
   const [unsent, setUnsent] = useState(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const run = useRef({ at: 0, m: new mobility.MobilityMeasurer(steps[0]!), results: [] as MobilityResult[], key: "", tries: 0, lastTryAt: performance.now(), resumeAt: 0, over: false, block: null as mobility.MobilityBlock | null, blockAt: 0, lost: 0, lostAt: -Infinity });
+  const run = useRef({ at: 0, m: new mobility.MobilityMeasurer(steps[0]!), results: [] as MobilityResult[], key: "", tries: 0, lastTryAt: performance.now(), resumeAt: 0, over: false, block: null as mobility.MobilityBlock | null, blockAt: 0, lost: 0, lostAt: -Infinity, setup: null as mobility.MobilityLive["setup"] });
+  const neckOverlay = useRef(new NeckOverlay());
   const step = steps[at]!;
   const joints = useMemo(() => [...new Set(steps.map((s) => s.joint))], [steps]);
 
@@ -99,7 +101,8 @@ function Live({ steps }: { steps: Step[] }) {
       const video = camera.videoRef.current, c = canvas.current;
       if (!video || !c || r.over) return;
       const now = performance.now();
-      const covers = fillsScreen(c.clientWidth, c.clientHeight, video.videoWidth, video.videoHeight);
+      // The neck shows the whole camera picture: filling a tall screen cuts off the shoulders.
+      const covers = r.m.step.joint !== "neck" && fillsScreen(c.clientWidth, c.clientHeight, video.videoWidth, video.videoHeight);
       setFill(covers);
       const s = r.m.step;
       const waiting = now < r.resumeAt;
@@ -107,7 +110,13 @@ function Live({ steps }: { steps: Step[] }) {
       if (!waiting) setBetween(false);
       // The neck has its own drawing: dots on the face would look as if the face were measured.
       drawPose(c, video, s.joint === "neck" ? null : frame, { mirror: true, focus: mobility.mobilityJoints(s.joint, r.m.measuredSide), state: live.angle !== null ? "good" : "idle", fill: covers });
-      if (frame) drawLabels(c, video, frame, s, r.m.measuredSide, live.angle, covers, r.m.neckFrame);
+      if (frame && s.joint === "neck") drawNeck(neckOverlay.current, c, video, frame, live, r.m.neckFrame, covers, now);
+      else if (frame) drawLabels(c, video, frame, s, r.m.measuredSide, live.angle, covers);
+      if (s.joint === "neck" && live.setup !== r.setup) {
+        // A light touch when the shoulder line is set, where the phone can.
+        if (r.setup === "shoulders") navigator.vibrate?.(30);
+        r.setup = live.setup;
+      }
       if (live.tries.length !== r.tries) {
         r.tries = live.tries.length;
         r.lastTryAt = now;
@@ -127,7 +136,7 @@ function Live({ steps }: { steps: Step[] }) {
         r.blockAt = now;
       }
       if (live.block && now - r.blockAt < BLOCK_SHOWN_MS) return;
-      const key = `${live.phase}|${live.block}|${live.side}|${live.tries.length}|${live.missed}`;
+      const key = `${live.phase}|${live.block}|${live.side}|${live.tries.length}|${live.missed}|${live.setup}`;
       if (key !== r.key) {
         r.key = key;
         setState(live);
@@ -330,7 +339,7 @@ function sayText(s: Step, l: mobility.MobilityLive, starting: boolean, en: boole
     case "head-turned":
       return en ? "Keep your face toward the camera" : "चेहरा कैमरे की ओर रखिए";
     case "shoulders-level":
-      return en ? "Hold the phone straight, with both shoulders level" : "फ़ोन सीधा पकड़िए और दोनों कंधे बराबर रखिए";
+      return en ? "Hold the phone upright" : "फ़ोन सीधा खड़ा पकड़िए";
     case "shoulders-still":
       return en ? "Keep your shoulders still. Move only your neck" : "कंधे स्थिर रखिए। सिर्फ़ गर्दन हिलाइए";
     case "turn-side":
@@ -343,6 +352,8 @@ function sayText(s: Step, l: mobility.MobilityLive, starting: boolean, en: boole
     case "heel-up":
       return en ? "Keep your heel on the floor" : "एड़ी ज़मीन पर रखिए";
   }
+  if (l.setup === "shoulders") return en ? "Relax your shoulders and stay still" : "कंधे ढीले छोड़िए और स्थिर रहिए";
+  if (l.setup === "head") return en ? "Shoulders set. Now look straight ahead" : "कंधे सेट हैं। अब सीधे सामने देखिए";
   if (l.phase === "placing") return en ? "Good. Hold still for a moment" : "अच्छा। एक पल स्थिर रहिए";
   switch (s.joint) {
     case "neck": {
@@ -365,6 +376,7 @@ function progress(s: Step, l: mobility.MobilityLive, en: boolean): string {
   const of = (side: Step["side"]) => l.tries.filter((t) => t.side === side);
   const best = l.tries.length ? Math.round(Math.max(...l.tries.map((t) => t.angle))) : null;
   const n = mobility.MOBILITY_TRIES;
+  if (l.setup === "shoulders") return en ? "Finding your own shoulder line. It does not have to be level." : "आपके कंधों की अपनी लाइन देख रहे हैं। बराबर होना ज़रूरी नहीं।";
   const head =
     s.joint === "neck"
       ? en ? `Left ${of("left").length} of ${n} · Right ${of("right").length} of ${n}` : `बाएँ ${of("left").length}/${n} · दाएँ ${of("right").length}/${n}`
@@ -372,8 +384,23 @@ function progress(s: Step, l: mobility.MobilityLive, en: boolean): string {
   return best === null ? head : `${head} · ${en ? "best so far" : "अब तक सबसे ज़्यादा"} ${best}°`;
 }
 
+function drawNeck(o: NeckOverlay, c: HTMLCanvasElement, video: HTMLVideoElement, frame: PoseFrame, live: mobility.MobilityLive, neck: mobility.MobilityMeasurer["neckFrame"], covers: boolean, now: number) {
+  const ctx = c.getContext("2d"), vw = video.videoWidth, vh = video.videoHeight;
+  if (!ctx || !vw || !vh) return;
+  const scale = covers ? Math.max(c.width / vw, c.height / vh) : Math.min(c.width / vw, c.height / vh);
+  const ox = (c.width - vw * scale) / 2, oy = (c.height - vh * scale) / 2, dpr = c.width / c.clientWidth;
+  // Finer when the person stands further away.
+  const wide = Math.abs(frame.image[11]!.x - frame.image[12]!.x) * vw * scale;
+  const u = dpr * Math.min(1, Math.max(0.55, wide / (dpr * 220)));
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  o.draw(ctx, { frame, now, live, neck, u, width: c.width, height: c.height, at: (p) => ({ x: ox + (1 - p.x / frame.aspect) * vw * scale, y: oy + p.y * vh * scale }) });
+  ctx.restore();
+}
+
 /** Angle labels over the picture: large and orange on the joint being measured, small elsewhere. Same fit as the lines. */
-function drawLabels(c: HTMLCanvasElement, video: HTMLVideoElement, f: PoseFrame, s: Step, near: "left" | "right", angle: number | null, covers: boolean, neck: mobility.MobilityMeasurer["neckFrame"]) {
+function drawLabels(c: HTMLCanvasElement, video: HTMLVideoElement, f: PoseFrame, s: Step, near: "left" | "right", angle: number | null, covers: boolean) {
   const ctx = c.getContext("2d"), vw = video.videoWidth, vh = video.videoHeight;
   if (!ctx || !vw || !vh) return;
   const scale = covers ? Math.max(c.width / vw, c.height / vh) : Math.min(c.width / vw, c.height / vh);
@@ -400,11 +427,6 @@ function drawLabels(c: HTMLCanvasElement, video: HTMLVideoElement, f: PoseFrame,
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  if (s.joint === "neck") {
-    drawNeck();
-    ctx.restore();
-    return;
-  }
   const main = mobility.mainLabelAt(f, s.joint, near);
   if (main && angle !== null) put(main, angle, true);
   for (const l of mobility.liveLabels(f, "side", near)) {
@@ -413,58 +435,4 @@ function drawLabels(c: HTMLCanvasElement, video: HTMLVideoElement, f: PoseFrame,
     put(l.at, l.deg, false);
   }
   ctx.restore();
-
-  /**
-   * The neck as it is measured: the shoulder line is the fixed base, the dashed line is upright (a right angle on both
-   * sides), and the neck is the lever. The two small numbers are the angles to each shoulder, the large one the movement.
-   */
-  function drawNeck() {
-    const n = [0, 11, 12].every((i) => (f.image[i]?.visibility ?? 0) >= 0.5) && mobility.neckLever(f, neck?.line);
-    if (!ctx || !n) return;
-    const at = (p: { x: number; y: number }) => ({ x: ox + (1 - p.x / f.aspect) * vw * scale, y: oy + p.y * vh * scale });
-    const R = Math.PI / 180, ux = Math.cos(n.line * R), uy = Math.sin(n.line * R);
-    const half = Math.hypot(n.left.x - n.right.x, n.left.y - n.right.y) / 2;
-    const along = (d: number) => at({ x: n.middle.x + ux * d, y: n.middle.y + uy * d });
-    const stroke = (p: { x: number; y: number }, q: { x: number; y: number }, dashed = false) => {
-      for (const [width, colour] of [[8, "rgb(13 21 32 / 0.6)"], [dashed ? 3 : 5, dashed ? "#fff" : "#35d68a"]] as const) {
-        if (dashed && width === 8) continue;
-        ctx.lineWidth = width * u;
-        ctx.strokeStyle = colour;
-        ctx.setLineDash(dashed ? [8 * u, 8 * u] : []);
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(q.x, q.y);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-    };
-    ctx.lineCap = "round";
-    const long = Math.hypot(n.head.x - n.base.x, n.head.y - n.base.y);
-    stroke(along(-half), along(half));
-    stroke(at(n.middle), at(n.base));
-    const up = neck?.upright;
-    if (up !== null && up !== undefined) {
-      const a = up * R;
-      stroke(at(n.base), at({ x: n.base.x + (ux * Math.sin(a) + uy * Math.cos(a)) * long, y: n.base.y + (uy * Math.sin(a) - ux * Math.cos(a)) * long }), true);
-    }
-    stroke(at(n.base), at(n.head));
-    if (angle === null || up === null || up === undefined) return;
-    const moved = Math.round(n.angle - up);
-    const label = (p: { x: number; y: number }, deg: number, big: boolean) => {
-      const w = (big ? 78 : 46) * u, h = (big ? 40 : 24) * u;
-      const x = Math.min(c.width - w / 2 - 4 * u, Math.max(w / 2 + 4 * u, p.x)), y = Math.min(c.height - h, Math.max(h, p.y));
-      ctx.fillStyle = big ? "#f48020" : "rgb(28 46 73 / 0.85)";
-      ctx.beginPath();
-      ctx.roundRect(x - w / 2, y - h / 2, w, h, 9 * u);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.font = `600 ${(big ? 25 : 14) * u}px "Plus Jakarta Sans", system-ui, sans-serif`;
-      ctx.fillText(`${deg}°`, x, y);
-    };
-    const m = at(n.middle), l = along(half * 0.62), q = along(-half * 0.62);
-    label({ x: l.x, y: l.y - 22 * u }, 90 - moved, false);
-    label({ x: q.x, y: q.y - 22 * u }, 90 + moved, false);
-    // Below the line, so the face stays clear.
-    label({ x: m.x, y: m.y + 34 * u }, Math.abs(moved), true);
-  }
 }

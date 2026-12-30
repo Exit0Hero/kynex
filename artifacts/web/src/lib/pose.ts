@@ -101,6 +101,16 @@ export async function warmPose(sw: CameraSwitches): Promise<void> {
     warmed.set(model, true);
     lastTs = Math.max(performance.now(), lastTs + 1);
     model.detectForVideo(picture, lastTs, () => {});
+    // The tracker keeps looking where it last saw somebody. Empty pictures make it let go of the drawing: without them it
+    // squeezed a whole body onto the patient's face for the first seconds (31 Dec 2026).
+    const empty = document.createElement("canvas");
+    empty.width = picture.naturalWidth;
+    empty.height = picture.naturalHeight;
+    empty.getContext("2d")?.fillRect(0, 0, empty.width, empty.height);
+    for (let i = 0; i < 3; i++) {
+      lastTs += 33;
+      model.detectForVideo(empty, lastTs, () => {});
+    }
   } catch { /* the camera start reports any real problem */ }
 }
 

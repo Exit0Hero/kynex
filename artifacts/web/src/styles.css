@@ -1685,6 +1685,11 @@ html[data-text="large"] .nx-sheet:has(.nt-news) { max-height: calc((100dvh - 28p
   .nx-top2 .nx-info.has-msg > em { display: block; }
 }
 /* mobility test (31 Dec 2026): one instruction card with the stop button under it */
+/* Camera mobility test: dark glass, so the white drawing leads. */
+.nx-mob .nx-sbar.ok { background: rgb(14 22 34 / 0.5); border-color: rgb(255 255 255 / 0.22); box-shadow: none; }
+.nx-mob .nx-mobcard .say { background: rgb(14 22 34 / 0.62); color: #fff; border: 1px solid rgb(255 255 255 / 0.18); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.nx-mob .nx-mobcard .say p { color: rgb(255 255 255 / 0.82); }
+.nx-mob .nx-mobcard .skip { color: #ffc48f; }
 .nx-mobcard { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
 .nx-mobcard .say { padding: 14px 18px; border-radius: 22px; background: rgb(255 255 255 / 0.94); color: var(--color-ink); }
 .nx-mobcard .say b { display: block; font-size: 19px; font-weight: 600; line-height: 1.25; }

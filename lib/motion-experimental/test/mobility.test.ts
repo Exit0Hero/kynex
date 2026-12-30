@@ -4,7 +4,7 @@ import { LM, mobility, type Point3, type PoseFrame } from "../src/index.ts";
 
 // Pass marks M1-M6: docs/mobility/2026-12-31-mobility-baseline-design.md. SIMULATED evidence only.
 type Side = "left" | "right";
-interface Pose { neck?: number; arm?: number; bend?: number; ankle?: number; knee?: number; heel?: number; look?: number; ears?: number; roll?: number }
+interface Pose { neck?: number; arm?: number; bend?: number; ankle?: number; knee?: number; heel?: number; look?: number; ears?: number; roll?: number; uneven?: number }
 const R = Math.PI / 180, ASPECT = 9 / 16;
 const polar = (o: { x: number; y: number }, deg: number, len: number, dir: number) => ({ x: o.x + Math.sin(deg * R) * len * dir, y: o.y + Math.cos(deg * R) * len });
 
@@ -15,7 +15,8 @@ function frame(t: number, view: "front" | "side", p: Pose, near: Side = "right",
   if (view === "front") {
     const cx = 0.28;
     for (const [s, k] of [["left", 1], ["right", -1]] as const) {
-      put(LM[`${s}Shoulder`], { x: cx + 0.08 * k, y: 0.3 });
+      const un = (p.uneven ?? 0) * R; // positive: the patient's left shoulder is lower
+      put(LM[`${s}Shoulder`], { x: cx + Math.cos(un) * 0.08 * k, y: 0.3 + Math.sin(un) * 0.08 * k });
       put(LM[`${s}Elbow`], { x: cx + 0.1 * k, y: 0.43 });
       put(LM[`${s}Wrist`], { x: cx + 0.1 * k, y: 0.55 });
       put(LM[`${s}Hip`], { x: cx + 0.05 * k, y: 0.55 });
@@ -72,14 +73,15 @@ function rng(seed: number) {
 
 const KEY = { neck: "neck", shoulder: "arm", hip: "bend", ankle: "ankle" } as const;
 interface Run { fps?: number; peak: number; tries?: number; near?: Side; extra?: (deg: number) => Pose; o?: (deg: number, i: number) => { noise?: () => number; hide?: number[] }; spike?: number }
-/** Still 1.5 s, then tries: 1.5 s up, 0.6 s held, 1.5 s down, 0.7 s still. */
+/** Still 1.5 s (neck 2.6 s: shoulders first, then the head), then tries: 1.5 s up, 0.6 s held, 1.5 s down, 0.7 s still. */
 function run(step: mobility.MobilityStep, r: Run) {
   const m = new mobility.MobilityMeasurer(step);
   const fps = r.fps ?? 30, view = step.joint === "neck" ? "front" : "side";
-  const cycle = 4.3, total = 1.5 + cycle * (r.tries ?? 3);
+  const lead = step.joint === "neck" ? 2.6 : 1.5;
+  const cycle = 4.3, total = lead + cycle * (r.tries ?? 3);
   const blocks = new Set<string>();
   for (let i = 0; i / fps < total; i++) {
-    const s = i / fps - 1.5, c = s < 0 ? -1 : s % cycle;
+    const s = i / fps - lead, c = s < 0 ? -1 : s % cycle;
     const k = c < 0 ? 0 : c < 1.5 ? c / 1.5 : c < 2.1 ? 1 : c < 3.6 ? 1 - (c - 2.1) / 1.5 : 0;
     let deg = r.peak * (0.5 - Math.cos(Math.PI * k) / 2);
     const spiked = r.spike && c >= 1.8 && c < 1.8 + 1 / fps;
@@ -165,7 +167,7 @@ describe("mobility measurement (simulated)", () => {
     for (const [tilted, want] of [[12, "stand-straight"], [3, null]] as const) {
       const m = new mobility.MobilityMeasurer({ joint: "neck", side: null });
       let l = m.snapshot();
-      for (let i = 0; i < 60; i++) l = m.update(frame(i * 33, "front", { neck: tilted }));
+      for (let i = 0; i < 90; i++) l = m.update(frame(i * 33, "front", { neck: tilted }));
       assert.equal(l.block, want);
       assert.equal(l.phase, want ? "placing" : "ready");
     }
@@ -186,8 +188,38 @@ describe("mobility measurement (simulated)", () => {
     assert.equal(m.snapshot().lost[0], "shoulders-still");
     const uneven = new mobility.MobilityMeasurer({ joint: "neck", side: null });
     let l = uneven.snapshot();
-    for (let i = 0; i < 40; i++) l = uneven.update(frame(i * 33, "front", { roll: 16 }));
+    for (let i = 0; i < 40; i++) l = uneven.update(frame(i * 33, "front", { roll: 36 }));
     assert.equal(l.block, "shoulders-level");
+  });
+  test("protocol 3: uneven shoulders are learned as they are and do not change the neck result", () => {
+    for (const uneven of [-12, -6, 6, 12]) {
+      const { m, blocks } = run({ joint: "neck", side: null }, { peak: 35, extra: () => ({ uneven }) });
+      near(m.best("left"), 35, 2, `shoulders ${uneven}`);
+      assert.equal(blocks.size, 0, "nobody is told to level their shoulders");
+    }
+  });
+  test("protocol 3: a shoulder outside the picture is never used to learn the line", () => {
+    const m = new mobility.MobilityMeasurer({ joint: "neck", side: null });
+    for (let i = 0; i < 90; i++) {
+      const f = frame(i * 33, "front", {});
+      for (const p of f.image) p.x += 0.4;
+      m.update(f);
+    }
+    assert.equal(m.snapshot().block, "not-seen");
+    assert.equal(m.snapshot().setup, "shoulders");
+  });
+  test("protocol 3: the shoulders are learned first, and only once they are steady", () => {
+    const m = new mobility.MobilityMeasurer({ joint: "neck", side: null });
+    let t = 0;
+    for (; t < 3000; t += 33) m.update(frame(t, "front", { uneven: 10 * Math.sin(t / 250) }));
+    assert.equal(m.snapshot().setup, "shoulders", "rocking shoulders are not a steady line");
+    const seen: (string | null)[] = [];
+    for (const end = t + 3000; t < end; t += 33) {
+      const l = m.update(frame(t, "front", { uneven: 5 }));
+      assert.ok(l.hold >= 0 && l.hold <= 1);
+      if (seen.at(-1) !== l.setup) seen.push(l.setup);
+    }
+    assert.deepEqual(seen, ["shoulders", "head", null]);
   });
   test("M6: an arm past vertical reads above 180", () => {
     near(run({ joint: "shoulder", side: "left" }, { peak: 205 }).m.best("left"), 205, 2, "past vertical");
@@ -195,10 +227,11 @@ describe("mobility measurement (simulated)", () => {
   test("nobody in view: nothing is measured, and a long absence needs a fresh start", () => {
     const m = new mobility.MobilityMeasurer({ joint: "neck", side: null });
     assert.equal(m.update(null, 0).block, "no-person");
-    for (let i = 0; i < 45; i++) m.update(frame(i * 33, "front", {}));
+    for (let i = 0; i < 80; i++) m.update(frame(i * 33, "front", {}));
     assert.equal(m.snapshot().phase, "ready");
-    m.update(null, 1500);
-    assert.equal(m.update(null, 6000).phase, "placing");
+    m.update(null, 2700);
+    assert.equal(m.update(null, 7000).phase, "placing");
+    assert.equal(m.snapshot().setup, "shoulders", "the shoulder line is learned again too");
   });
   test("the forward bend is in the list only when allowed", () => {
     assert.ok(!mobility.mobilitySteps(false).some((s) => s.joint === "hip"));
