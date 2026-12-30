@@ -29,7 +29,10 @@ The decisive evidence for H1 must come from real two-person recordings (locked t
 **Regression.** The replay used for the composites gained only bookkeeping for the metric (no change to what it
 measures). Frozen regression after the change: all 12 comparisons identical to the baseline; bench tests 46 pass.
 
-**Regressions found today:** none.
+**Regressions found today:** none in the camera. GitHub CI's dependency audit failed on the Day 1 commit: two
+high-severity advisories for `tar` (Android build tooling only, never served) were published after main passed.
+Fixed in fe713928 (override raised to ^8.1.5; audit 0 high); CI passes again. **`main` still has the old `tar` and
+will fail the same audit on its next CI run** until this fix reaches it.
 
 **Unresolved risks:**
 - H1 (second person in view) stays open: no real two-person recordings yet.
