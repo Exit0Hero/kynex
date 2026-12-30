@@ -10,8 +10,9 @@ import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { must, ok } from "../../lib/api.ts";
 import { cameraErrorText } from "../../lib/camera-errors.ts";
 import { APP_BUILD, useMotionEngine } from "../../lib/engine.ts";
+import { anchorFor } from "../../lib/mobility-camera.ts";
 import { useLang } from "../../lib/lang.ts";
-import { drawPose, fillsScreen, useCamera } from "../../lib/pose.ts";
+import { drawPose, fillsScreen, useCamera, warmPose } from "../../lib/pose.ts";
 import { playSound } from "../../lib/sounds.ts";
 
 type Phase = "live" | "ask" | "stopped";
@@ -121,16 +122,25 @@ function Live({ steps }: { steps: Step[] }) {
     // `camera` is created just below; only its stable video ref is read here.
     [next], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const camera = useCamera(onFrame, engine ?? undefined);
+  const anchor = anchorFor(step.joint);
+  const camera = useCamera(onFrame, engine ?? undefined, undefined, undefined, false, false, anchor);
   const startCamera = camera.start;
   const stopCamera = camera.stop;
-  const ready = engine !== null;
+  // The tracker is set up before the camera opens, so the first picture already has its lines.
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (!ready) return;
+    if (!engine) return;
+    let gone = false;
+    void warmPose(engine.switches).then(() => !gone && setReady(true));
+    return () => void (gone = true);
+  }, [engine]);
+  // What the camera locks on to is read when it starts, so it starts again when the movements move on from the neck.
+  useEffect(() => {
+    if (!ready || run.current.over) return;
     run.current.lastTryAt = performance.now();
     void startCamera("user");
     return () => stopCamera();
-  }, [ready, startCamera, stopCamera]);
+  }, [ready, anchor, startCamera, stopCamera]);
   useEffect(() => {
     if (phase !== "live") stopCamera();
   }, [phase, stopCamera]);
@@ -291,11 +301,12 @@ function stepName(s: Step, en: boolean): string {
 }
 
 function sayText(s: Step, l: mobility.MobilityLive, starting: boolean, en: boolean): string {
-  if (starting) return en ? "Starting the camera…" : "कैमरा शुरू हो रहा है…";
+  if (starting) return en ? "Getting the camera ready. The first time can take up to a minute." : "कैमरा तैयार हो रहा है। पहली बार एक मिनट तक लग सकता है।";
   const side = s.side ?? "left";
   switch (l.block) {
     case "no-person":
-      return en ? "I can't see you. Step into the camera view." : "आप नहीं दिख रहे। कैमरे के सामने आइए।";
+      if (s.joint === "neck") return en ? "Show your head and both shoulders" : "सिर और दोनों कंधे दिखाइए";
+      return en ? "Prop your phone up and step back until your whole body shows" : "फ़ोन को टिकाकर रखिए और पीछे जाइए ताकि पूरा शरीर दिखे";
     case "not-seen":
       return s.joint === "neck" ? (en ? "Show your head and both shoulders" : "सिर और दोनों कंधे दिखाइए") : s.joint === "ankle" ? (en ? "Step back until your knees and feet show" : "पीछे जाइए ताकि घुटने और पैर दिखें") : en ? "Step back until your whole body shows" : "पीछे जाइए ताकि पूरा शरीर दिखे";
     case "face-camera":
@@ -306,13 +317,13 @@ function sayText(s: Step, l: mobility.MobilityLive, starting: boolean, en: boole
     case "other-side":
       return s.side === null ? (en ? "Turn sideways to the camera" : "कैमरे की ओर बगल करके खड़े हों") : en ? `Turn so your ${side} side is toward the camera` : `ऐसे मुड़िए कि ${side === "left" ? "बायाँ" : "दायाँ"} हिस्सा कैमरे की ओर हो`;
     case "stand-straight":
-      return en ? "Stand straight and still" : "सीधे और स्थिर खड़े रहिए";
+      return s.joint === "neck" ? (en ? "Hold your head straight and still" : "सिर सीधा और स्थिर रखिए") : en ? "Stand straight and still" : "सीधे और स्थिर खड़े रहिए";
     case "knees-bent":
       return en ? "Keep your knees straight, bend less if you need to" : "घुटने सीधे रखिए, ज़रूरत हो तो कम झुकिए";
     case "heel-up":
       return en ? "Keep your heel on the floor" : "एड़ी ज़मीन पर रखिए";
   }
-  if (l.phase === "placing") return en ? "Good. Stand still for a moment" : "अच्छा। एक पल स्थिर रहिए";
+  if (l.phase === "placing") return en ? "Good. Hold still for a moment" : "अच्छा। एक पल स्थिर रहिए";
   switch (s.joint) {
     case "neck": {
       const left = l.tries.filter((t) => t.side === "left").length, right = l.tries.length - left;
@@ -369,6 +380,22 @@ function drawLabels(c: HTMLCanvasElement, video: HTMLVideoElement, f: PoseFrame,
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  // The neck line of the approved drawing: middle of the shoulders to middle of the ears, and the ear line that is measured.
+  if (s.joint === "neck" && [7, 8, 11, 12].every((i) => (f.image[i]?.visibility ?? 0) >= 0.5)) {
+    const at = (i: number) => ({ x: ox + (1 - f.image[i]!.x) * vw * scale, y: oy + f.image[i]!.y * vh * scale });
+    const [le, re, ls, rs] = [at(7), at(8), at(11), at(12)] as const;
+    ctx.lineCap = "round";
+    for (const [width, colour] of [[8, "rgb(13 21 32 / 0.6)"], [5, "#35d68a"]] as const) {
+      ctx.lineWidth = width * u;
+      ctx.strokeStyle = colour;
+      ctx.beginPath();
+      ctx.moveTo(le.x, le.y);
+      ctx.lineTo(re.x, re.y);
+      ctx.moveTo((ls.x + rs.x) / 2, (ls.y + rs.y) / 2);
+      ctx.lineTo((le.x + re.x) / 2, (le.y + re.y) / 2);
+      ctx.stroke();
+    }
+  }
   const main = mobility.mainLabelAt(f, s.joint, near);
   if (main && angle !== null) put(main, angle, true);
   for (const l of mobility.liveLabels(f, s.joint === "neck" ? "front" : "side", near)) {

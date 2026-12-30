@@ -154,6 +154,15 @@ describe("mobility measurement (simulated)", () => {
     assert.equal(m.best("left"), null);
     assert.ok(blocks.has("head-turned"));
   });
+  test("a head already tilted is not taken as the start position", () => {
+    for (const [tilted, want] of [[12, "stand-straight"], [3, null]] as const) {
+      const m = new mobility.MobilityMeasurer({ joint: "neck", side: null });
+      let l = m.snapshot();
+      for (let i = 0; i < 60; i++) l = m.update(frame(i * 33, "front", { neck: tilted }));
+      assert.equal(l.block, want);
+      assert.equal(l.phase, want ? "placing" : "ready");
+    }
+  });
   test("M6: an arm past vertical reads above 180", () => {
     near(run({ joint: "shoulder", side: "left" }, { peak: 205 }).m.best("left"), 205, 2, "past vertical");
   });

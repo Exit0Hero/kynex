@@ -1,11 +1,14 @@
 import { getGetMyMobilityQueryKey, useGetMyMobility } from "@kynex/api-client-react";
+import { useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { CvPage, CvTitleBar, useCalm } from "../../components/signup/parts.tsx";
 import { Loading } from "../../components/ui.tsx";
 import { failed, ok } from "../../lib/api.ts";
 import { dateText, dayOf } from "../../lib/format.ts";
+import { useMotionEngine } from "../../lib/engine.ts";
 import { useLang } from "../../lib/lang.ts";
 import { changeText, JOINT_NAME, JOINT_NOTE, mobilityPdfLines, mobilityReport, sideText, type Joint, type ReportRow } from "../../lib/mobility-report.ts";
+import { prewarmResearchPose, warmPose } from "../../lib/pose.ts";
 import { buildPdf, savePdf } from "../../lib/session-pdf.ts";
 import { unlockSounds } from "../../lib/sounds.ts";
 
@@ -17,6 +20,13 @@ export function MobilityPage() {
   const [, navigate] = useLocation();
   const q = useGetMyMobility({ query: { queryKey: getGetMyMobilityQueryKey() } });
   const m = ok(q);
+  // The tracker gets ready while the patient reads, not after they press Start. The camera stays off. With a report on
+  // screen only the files load: the full set-up briefly blocks the page.
+  const engine = useMotionEngine();
+  const reading = m ? !m.tests.some((t) => t.status === "done") : null;
+  useEffect(() => {
+    if (engine && reading !== null) void (reading ? warmPose : prewarmResearchPose)(engine.switches);
+  }, [engine, reading]);
   const back = <CvTitleBar title={en ? "Mobility" : "मोबिलिटी"} en={en} onBack={() => navigate("/account")} />;
   if (!m) {
     return (
@@ -36,8 +46,8 @@ export function MobilityPage() {
 
   if (!report) {
     const tips = en
-      ? ["Stand where the camera sees you from head to feet.", "Wear clothes that show your knees and ankles.", "Keep a chair or wall within reach.", "Move only as far as is comfortable. Never push into pain."]
-      : ["ऐसे खड़े हों कि कैमरा सिर से पैर तक देख सके।", "ऐसे कपड़े पहनिए जिनमें घुटने और टखने दिखें।", "पास में कुर्सी या दीवार रखिए।", "उतना ही हिलिए जितना आराम से हो। दर्द में ज़ोर मत लगाइए।"];
+      ? ["Hold the phone for the neck. For the rest, prop it up and stand back until you show from head to feet.", "Wear clothes that show your knees and ankles.", "Keep a chair or wall within reach.", "Move only as far as is comfortable. Never push into pain."]
+      : ["गर्दन के लिए फ़ोन हाथ में रख सकते हैं। बाकी के लिए फ़ोन टिकाइए और पीछे खड़े हों ताकि सिर से पैर तक दिखें।", "ऐसे कपड़े पहनिए जिनमें घुटने और टखने दिखें।", "पास में कुर्सी या दीवार रखिए।", "उतना ही हिलिए जितना आराम से हो। दर्द में ज़ोर मत लगाइए।"];
     return (
       <CvPage>
         {back}

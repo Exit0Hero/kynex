@@ -100,8 +100,11 @@ function kneeBend(f: PoseFrame, side: Side): number {
 /** Angle above which a try has begun, and the largest believable reading. */
 const START: Record<MobilityJoint, number> = { neck: 10, shoulder: 25, hip: 20, ankle: 10 };
 const LIMIT: Record<MobilityJoint, number> = { neck: 90, shoulder: 240, hip: 165, ankle: 75 };
-/** How far from the start position the first still moment may be. */
-const REST: Record<MobilityJoint, number> = { neck: 15, shoulder: 25, hip: 20, ankle: 15 };
+/**
+ * How far from the start position the first still moment may be. The neck is measured from its start, so a tilted start
+ * would shift both sides by that much (two recorded clips, 31 Dec 2026: 14 degrees); it must be close to upright.
+ */
+const REST: Record<MobilityJoint, number> = { neck: 7, shoulder: 25, hip: 20, ankle: 15 };
 const STILL_MS = 800;
 /** Still = no drift between the two halves of that time, and no more scatter than camera jitter. */
 const STILL_DRIFT = 3;

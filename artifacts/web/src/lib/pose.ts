@@ -80,6 +80,30 @@ export async function prewarmResearchPose(sw:CameraSwitches):Promise<void> {
 
 let lastTs = 0;
 
+/** A drawing of a person that ships with the app: the first picture with a person sets up both parts of the model. */
+const WARM_PICTURE = "/art/ex/squat.jpg";
+const warmed = new Map<PoseLandmarker, true>();
+/**
+ * Loads the model and runs it once before the camera opens (31 Dec 2026, mobility test). The first run sets up the
+ * graphics code and froze the page for seconds with the camera already showing. Never throws: a normal start follows.
+ */
+export async function warmPose(sw: CameraSwitches): Promise<void> {
+  try {
+    if (sw.workerInference && localStorage.getItem("kynex-pose-worker")) return;
+    const model = await loadLandmarker(sw.twoPersonDetection ? 2 : 1);
+    if (warmed.has(model)) return;
+    const picture = new Image();
+    picture.src = WARM_PICTURE;
+    await picture.decode();
+    // Let the screen show its "getting ready" text first.
+    await new Promise((done) => setTimeout(done, 60));
+    if (warmed.has(model)) return;
+    warmed.set(model, true);
+    lastTs = Math.max(performance.now(), lastTs + 1);
+    model.detectForVideo(picture, lastTs, () => {});
+  } catch { /* the camera start reports any real problem */ }
+}
+
 /** `mpTs`: the model's timestamp when the frame clock is on (capture-time stamps); otherwise the current time, as before. */
 function detect(model: PoseLandmarker, video: HTMLVideoElement, t: number, mpTs?: number): PoseFrame[] {
   const ts = Math.max(mpTs ?? performance.now(), lastTs + 1); // MediaPipe needs strictly increasing times

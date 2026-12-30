@@ -45,3 +45,13 @@ Real phones and a goniometer comparison are still needed (PHYSICAL, CLINICAL).
   bends reached at most 0.83 at the 95th percentile (`bench/mobility/replay.ts`).
 - Replay of the saved clips is plausibility only (no reference angles): neck side bends 20-40 deg, side-on arm raises
   136-169 deg. Several clips named "Neck Rotation" really show head tilts or circles.
+
+## First phone try-out (31 Dec 2026): failed, two causes found and fixed
+- **Nothing tracked with the phone held at chest height.** The camera's person lock needs a shoulder and a hip, so every
+  frame was dropped (reproduced: markers in 0 of 86 checks). The neck now locks on the head and shoulders
+  (`lib/mobility-camera.ts`); the other movements keep the whole-body lock, and the camera restarts between them.
+- **Frozen screen after the camera opened.** The model's first run sets up its graphics code: 5.7 s blocked on the laptop.
+  It now runs once on a bundled picture before the camera opens (`warmPose`); picture after 0.6 s, no long freeze.
+- **Tilted start.** Up to 15 degrees was accepted as "straight" and shifted the neck result (two clips, about 14 degrees).
+  The limit is now 7. The earlier replay values for lateral-flexion-3 (21 left) and rotation-9 were wrong for this reason.
+- Evidence: INTEGRATION on a laptop with recorded chest-up footage (one side real, the other mirrored). PHYSICAL: pending.
