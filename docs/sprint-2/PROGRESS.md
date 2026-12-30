@@ -108,3 +108,9 @@ development, take 2 locked); a phone check of `?camia=1` (test account) for late
 **Unresolved risks:** reps right after a loss that hides a rep's end are still discarded with the whole-rep check (6 on
 the inserted-loss set); a fix needs a new approach and your approval. Obstruction during setup loses reps because
 placement restarts. Side-on left/right and same-position takeover remain open.
+
+## Day 5 follow-up (30 Dec 2026): post-interruption segmentation (one bounded attempt, owner-approved)
+Frozen design: end the pre-loss movement (discard unless its return was seen), count a new rep only from a frame seen
+below the start level with identity confirmed. Result: invented 0, interrupted discarded 322 of 324, but clean reps
+lost **7** (target 3): **fails, closed, code removed.** Cause: identity is re-confirmed 130-200 ms after the loss, when
+the patient is already past the start level. D5-1 stays recorded as failed. (`bench/results/2026-12-30-sprint2-day5b/`)
