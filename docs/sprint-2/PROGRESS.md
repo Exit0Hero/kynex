@@ -92,3 +92,19 @@ development, take 2 locked); a phone check of `?camia=1` (test account) for late
   correcting them. Side errors in side-on leg exercises remain unsolved.
 - No real recording has left/right truth; the 2 changed lunge reps are unverified.
 - Same-position identity takeover remains open (H1).
+
+## Day 5 (30 Dec 2026): tracking interruption and recovery
+
+| Item | Baseline | Target (frozen) | Achieved | Tier |
+|---|---|---|---|---|
+| Clean reps lost after short losses (whole-rep check on) | 6 | at most 3, none invented | **not met**: 6 after two attempts; candidate closed | RECORDED VIDEO (inserted losses) |
+| Gap sweep failures | 36 | at most 18 | **0** with the existing switch RR (Sprint 1), alone or with the whole-rep check | SIMULATED |
+| Interruptions: 5 phases x 4 kinds x 16 feature combinations | not measured | invented 0, nothing counted across a leave-and-return | met in every combination | SIMULATED |
+| Uncertain left/right labels giving coaching | not measured | 0 | 0; left/right restore removes 11 false warnings on the arm set | SIMULATED |
+| Palm over lens on the phone | - | 0 reps from covered time, resume within 3 s | **pending (phone)** | PHYSICAL |
+
+**Regressions found:** none. Frozen regression 12 of 12 identical. The closed candidate's code was removed.
+
+**Unresolved risks:** reps right after a loss that hides a rep's end are still discarded with the whole-rep check (6 on
+the inserted-loss set); a fix needs a new approach and your approval. Obstruction during setup loses reps because
+placement restarts. Side-on left/right and same-position takeover remain open.

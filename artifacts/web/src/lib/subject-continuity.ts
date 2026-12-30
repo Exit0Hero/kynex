@@ -128,25 +128,6 @@ export class SubjectContinuity {
   /** Where each distractor was first seen: a distractor still within its own continuity gate of that spot is stationary. */
   private distractorOrigins: Anchor[] = [];
   private reacq: { anchor: Anchor; since: number; n: number; dims: (Dims & { t: number })[] } | null = null;
-  /** Loss recovery (Sprint 2 Day 5, read-only signal): frames with nobody at all since the lock was last accepted. */
-  private missSinceLock = false;
-  /** Loss recovery: more than one person was in view since the lock was last accepted. */
-  private multiSinceLock = false;
-  /** Loss recovery: the current streak began with a same-lock recovery after a no-pose stretch. */
-  private recoveredAfterMiss = false;
-
-  /**
-   * Loss recovery (Sprint 2 Day 5, bench/results/2026-12-30-sprint2-day5/CRITERIA.md, attempt 2; read-only, changes no
-   * decision). "recovering": this frame is withheld only while the SAME lock is re-confirmed after a stretch with nobody
-   * in view (no re-acquisition, readiness, size doubt, hold, or second person since). "settling": the same lock was
-   * re-confirmed that way and the only open doubt is that it has been back for fewer than 3 frames. Otherwise null.
-   */
-  get sameLockRecovery(): "recovering" | "settling" | null {
-    if (!this.anchor || this.reacq || this.sizeDoubt || this.held || this.needsReadiness || this.verifyNext || this.multiSinceLock) return null;
-    if (this.lastReason === "recovering" && this.interrupted && this.missSinceLock) return "recovering";
-    if (this.recoveredAfterMiss && !this.interrupted && !this.softMiss && this.streak < 3) return "settling";
-    return null;
-  }
   private recDims: Dims[] = [];
   private lastAcceptedT: number | null = null;
   /** BG-M: one isolated missing frame seen while the lock was live (the lock is not interrupted by it). */
@@ -364,8 +345,6 @@ export class SubjectContinuity {
       return this.reject("stale-batch");
     }
     if (first && Number.isFinite(first.t)) this.expireDistractors(first.t);
-    if (frames.length === 0 && this.anchor) this.missSinceLock = true;
-    if (frames.length > 1) this.multiSinceLock = true;
     const gapBefore = this.lastAcceptedT;
     const r = this.selectContinuous(frames);
     if (r) {
@@ -576,9 +555,6 @@ export class SubjectContinuity {
     this.lastAcceptedT = f.t;
     // A fresh lock (acquired, recovered, re-acquired) starts a new streak: it is not yet strong continuity.
     this.streak = this.lastReason === "acquired" || this.lastReason === "recovered" || this.lastReason === "reacquired" ? 1 : this.streak + 1;
-    if (this.streak === 1) this.recoveredAfterMiss = this.lastReason === "recovered" && this.missSinceLock && !this.multiSinceLock;
-    this.missSinceLock = false;
-    this.multiSinceLock = false;
     const d = this.dims(f);
     if (d) { this.profile.push(d); if (this.profile.length > PROFILE_N) this.profile.shift(); }
   }
