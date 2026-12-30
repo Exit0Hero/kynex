@@ -1,0 +1,26 @@
+- swap set S1 (arms), LR off: identical
+- swap set S1 (arms), LR on: identical
+- S3 arms alternating, LR off: identical
+- S3 arms alternating, LR on: identical
+- legs alternating, LR off: identical
+- legs alternating, LR on: identical
+- marching without swaps alternating, LR on: identical
+- S3 arms left, LR off: identical
+- S3 arms left, LR on: identical
+- legs left, LR off: identical
+- legs left, LR on: identical
+- marching without swaps left, LR on: identical
+- S4 arms without swaps, LR off: identical
+- S4 arms without swaps, LR on: identical
+- contamination on composites (patients / WR): identical
+- identity scorecard, IA (attempt 2): identical
+- injected losses on 65 clips, WR: identical
+- gap sweep off: identical
+- gap sweep wholeRepIdentity: identical
+- gap sweep reacquiredReference: identical
+- gap sweep WR+RR: identical
+- interruption matrix, 16 combinations: identical
+- assessment study: identical
+- H11 measurement, off: identical
+- H11 measurement, RR: identical
+done

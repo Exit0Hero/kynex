@@ -1557,3 +1557,5 @@ Results: `bench/results/2026-12-30-sprint2-day6/RESULT.md`. Next steps in order,
 3. Repeatability on real people (same person, two days; new recordings kept outside the repository).
 4. Server storage that only adds records, consent wording and care-team access rules.
 5. App screens for the weekly assessment and the physiotherapist's view (mobile and PC mockups first, D-055).
+Sprint 2 closed 30 Dec 2026 (final assessment `docs/sprint-2/FINAL-ASSESSMENT.md`); the steps above are scheduled in the
+Sprint 3 proposal `docs/sprint-3/SPRINT-3-PLAN.md` (awaiting approval), with small-movement measurement (L-1) added.

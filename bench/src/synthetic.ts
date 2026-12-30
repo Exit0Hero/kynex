@@ -50,6 +50,9 @@ export interface ScenarioSpec {
   perturb?: Perturbations;
   /** Shoulder abduction and marching: "alternating" (default, right then left) or "left" (every raise on the left: one-sided). */
   sides?: "alternating" | "left";
+  /** Sprint 2 Day 7 repeatability: every rep peaks at this value (degrees of flexion / abduction) instead of a drawn depth.
+   * The random draws are made as usual, so every other sequence is unchanged. */
+  fixedPeak?: number;
 }
 
 export interface Sequence {
@@ -90,7 +93,8 @@ export function generate(spec: ScenarioSpec): Sequence {
     const cls = u < 0.4 ? "deep" : u < 0.6 ? "nearFull" : u < 0.85 ? "partial" : "small";
     const [lo, hi] = (spec.exercise === "squat" ? SQUAT_FLEX : spec.exercise === "marching" ? MARCH : ABD)[cls];
     const dur = repMs * (0.85 + 0.3 * r());
-    plan.push({ start: t0, dur, peak: lo + (hi - lo) * r(), side: spec.exercise === "squat" ? null : spec.sides === "left" ? "left" : i % 2 === 0 ? "right" : "left" });
+    const drawn = lo + (hi - lo) * r();
+    plan.push({ start: t0, dur, peak: spec.fixedPeak ?? drawn, side: spec.exercise === "squat" ? null : spec.sides === "left" ? "left" : i % 2 === 0 ? "right" : "left" });
     t0 += dur + restMs * (0.8 + 0.4 * r());
   }
   const total = t0 + 1000;

@@ -181,3 +181,35 @@ test("D6-6: left/right difference is reported with its uncertainty", async () =>
   assert.ok(lr.baseline.uncertainty >= 7.5 * Math.SQRT2 - 1e-9);
   assert.equal(lr.baseline.beyondUncertainty, false);
 });
+
+// Day 7, rule L-1 (frozen with a 40 deg squat; that case FAILS, see the limitation test below): a limited range is
+// measured, never classified as correct or safe.
+test("L-1: limited-range squat (50 deg) and arm raise (90 deg) are measured, flagged short of target, and never called correct or safe", async () => {
+  const banned = /^(correct|safe|safety|good|normal|pass|passed|score|ok|quality|verdict)$/i;
+  const bannedValue = /\b(correct|safe|good form|normal|healthy|improv|worse|better)\b/i;
+  const walk = (v: unknown, path: string): string[] => {
+    if (v && typeof v === "object") return Object.entries(v).flatMap(([k, x]) => [...(banned.test(k) && k !== "verdict" ? [`${path}.${k}`] : []), ...walk(x, `${path}.${k}`)]);
+    return typeof v === "string" && bannedValue.test(v) ? [`${path}=${v}`] : [];
+  };
+  for (const [def, frames] of [[squat, squats(50)], [abduction, session(6, 92, (v, k) => (k % 2 ? { abdR: v } : { abdL: v }))]] as const) {
+    const tr = new ExerciseTracker(def, {});
+    for (const f of frames) tr.update(f);
+    const trials = trialsFrom(tr.finish().reps, null);
+    assert.ok(trials.length >= 3, `${def.id}: ${trials.length} trials`);
+    assert.ok(trials.every((t) => t.reachedTarget === false && t.activeRange !== null && t.activeRange > 20), JSON.stringify(trials.map((t) => [t.reachedTarget, t.activeRange])));
+    const base = await record(def, frames, null);
+    const cmp = compareToBaseline(base, await record(def, frames, base));
+    assert.deepEqual(walk(trials, "trials"), []);
+    assert.deepEqual(walk(base, "record"), []);
+    assert.deepEqual(walk(cmp, "comparison"), []);
+    assert.ok(cmp.sides.every((s) => ["beyond-uncertainty", "within-uncertainty", "not-comparable"].includes(s.verdict)));
+  }
+});
+
+test("L-1 limitation (Day 7, failed rule, Sprint 3): a squat to 40 deg or an arm raise to 80 deg leaves no measurement", () => {
+  for (const [def, frames] of [[squat, squats(40)], [abduction, session(6, 80, (v, k) => (k % 2 ? { abdR: v } : { abdL: v }))]] as const) {
+    const tr = new ExerciseTracker(def, {});
+    for (const f of frames) tr.update(f);
+    assert.equal(trialsFrom(tr.finish().reps, null).length, 0, `${def.id}: below half the target range nothing is recorded today`);
+  }
+});
