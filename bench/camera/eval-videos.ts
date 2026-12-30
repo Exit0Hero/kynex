@@ -24,6 +24,7 @@ import { LimbSwapGuard } from "../../lib/motion-experimental/src/limb-swap.ts";
 import { PoseIntegrity } from "../../artifacts/web/src/lib/pose-integrity.ts";
 import { resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { SubjectContinuity } from "../../artifacts/web/src/lib/subject-continuity.ts";
+import { IdentityAnchor } from "../../lib/motion-experimental/src/identity-anchor.ts";
 import { DetectorIdentityHold } from "../../artifacts/web/src/lib/identity-hold.ts";
 import { patientRegion } from "../../artifacts/web/src/lib/hybrid-gate.ts";
 import { DetectorSchedule } from "../src/detector-schedule.ts";
@@ -83,6 +84,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const doubt: number[] = [];
   const tr = new ExerciseTracker(def, { placement: true, resetCycleOnReacquisition: true, framing: head ? "head" : framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, restBeforeFirstRep: process.env.REST_FIRST === "1", unseenPeakFirstRep: process.env.UNSEEN_PEAK === "1", ...(process.env.WR === "2" ? { wholeRepIdentity: true } : {}), ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}) } as never);
   const events: TrackerEvent[] = [];
+  // Sprint 2 candidate A (ANCHOR=1): start-zone identity anchor after the guard; a held frame is never measured.
+  const anchor = process.env.ANCHOR === "1" ? new IdentityAnchor(m.ex, { axis: process.env.ANCHOR_AXIS === "sideways" ? "sideways" : "full" }) : null; let anchorHeld = 0;
   let person = 0, required = 0;
   const need = [...new Set(def.required("left").concat(def.required("right")))];
   // 29 Dec 2026 (bench/results/2026-12-29-whole-rep/RESULT-solo-interruptions.md): INJECT='{"spans":"<baseline.json>",
@@ -114,6 +117,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       // WR=2: the tracker's own wholeRepIdentity option, fed exactly as the app feeds it (pose.ts).
       if (process.env.WR === "2" && (subject.needsVerification || subject.needsReadiness)) raw = Object.assign({ ...raw }, { identityDoubt: true });
     }
+    if (anchor && anchor.update(raw).hold) { anchorHeld++; withheld++; tr.miss(); continue; }
     if (dh) {
       if (sched && sched.decide(fi, raw, { reacquired: !!raw.reacquired || dh.needsReadiness, holding: prevHold })) ran.add(fi);
       prevHold = dh.hold(raw.t, raw);
@@ -175,7 +179,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
     trackerVisiblePct: Math.round(100 * res.visibleRatio),
     durationMs: 1000 * j.frames.length / j.fps,
     predictions: res.reps.map(({ startMs, endMs, full, side, peak, observations }) => ({ startMs, endMs, full, side, peak, turnAtPeak: observations?.turnAtPeak ?? null })),
-    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions, ...(mpHold || wr ? { mpDiscarded, mpHeld: mpHold?.stats.heldFrames ?? 0 } : {}),
+    placed: events.some(e => e.type === "placement" && e.ok), reacquisitions, ...(anchor || process.env.SCORECARD === "1" ? { anchorHeld, anchorSuspensions: anchor?.stats.suspensions ?? 0, measuredFrames: person - withheld, discarded: res.discarded?.length ?? 0 } : {}), ...(mpHold || wr ? { mpDiscarded, mpHeld: mpHold?.stats.heldFrames ?? 0 } : {}),
     flaggedPct: Math.round((100 * clipFlagged) / Math.max(1, person)), withheldPct: Math.round((100 * withheld) / Math.max(1, person)),
     full, partial: res.reps.length - full, uncertain: res.uncertain?.length ?? 0, label: lab, countErr: lab === null ? null : full - lab,
     faults, coverage: res.coverage, coverageSpanMs: Math.round(res.endedAt) - Math.round(res.startedAt), faultEvents: events.filter((e) => e.type === "fault").length, framingEvents: events.filter((e) => e.type === "framing").length,

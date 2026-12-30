@@ -32,6 +32,7 @@ import { patientRegion } from "../../artifacts/web/src/lib/hybrid-gate.ts";
 import { DetectorSchedule } from "../src/detector-schedule.ts";
 import { ReacquisitionReadiness, resetDisplay, type Stamp } from "../../artifacts/web/src/lib/camera-continuity.ts";
 import { scoreSelection, type SourceFrame } from "../src/subject-score.ts";
+import { IdentityAnchor } from "../../lib/motion-experimental/src/identity-anchor.ts";
 import { contamination, type Contamination, type CountedRep, type RaisedFault } from "../sprint-2/contamination.ts";
 
 const [dir, exercise, vArg] = process.argv.slice(2);
@@ -41,7 +42,7 @@ const def = getExercise(process.env.EXERCISE ?? exercise!)!;
 type Pt = [number, number];
 const torso = (f: PoseFrame): Pt => { const i = f.image; return [(i[11]!.x + i[12]!.x + i[23]!.x + i[24]!.x) / 4, (i[11]!.y + i[12]!.y + i[23]!.y + i[24]!.y) / 4]; };
 
-export interface Row { discardedReps?: number; discardedWrongReps?: number; detRunShare?: number | null; scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number; contam?: Contamination; held?: number; recoverMs?: number | null }
+export interface Row { discardedReps?: number; discardedWrongReps?: number; detRunShare?: number | null; scenario: string; V: number; wrong: number; absent: number; unknown: number; avail: number | null; blindMs: number | null; interruptions: number; twoShare: number; estMs: number; reps: number; suspectReps: number; suspectFaults: number; wrongReps?: number; wrongFaults?: number; wrongAngles?: number; contam?: Contamination; anchorHeld?: number; patientFrames?: number; patientMeasured?: number; held?: number; recoverMs?: number | null }
 export interface Trace { k: number; one: boolean; n: number; reason: string; who: ReturnType<typeof scoreSelection>["who"] }
 export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: number[][][]; ke: number; fps: number; k: number; scenario: string; luma?: string[]; det?: PersonBox[][] }, V: number, trace?: Trace[]): Row {
   if (V !== 0 && doc.one.length !== doc.k) throw new Error("One-person replay needs both model outputs");
@@ -80,6 +81,9 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   // wrong frames that reached the tracker as a measured (non-held) frame.
   const wrongTimes: number[] = []; let wrongReps = 0, wrongFaults = 0, wrongAngles = 0;
   // Sprint 2 Day 1: measurement-level contamination (bench/sprint-2/contamination.ts).
+  // Sprint 2 candidate A (ANCHOR=1, V=-4 only): start-zone identity anchor; held frames are never measured and the
+  // first frame after a suspension carries identity doubt (whole-rep check voids a rep spanning the pause).
+  const anchor = V === -4 && process.env.ANCHOR === "1" ? new IdentityAnchor(def.id, { axis: process.env.ANCHOR_AXIS === "sideways" ? "sideways" : "full" }) : null; let anchorResumed = false, anchorHeld = 0;
   const countedReps: CountedRep[] = [], raisedFaults: RaisedFault[] = [], measuredWrongTimes: number[] = [];
   for (let k = 0; k < doc.k; k++) {
     const t = Math.round(k * DT);
@@ -108,7 +112,8 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
     const dhHold = (dh ? dh.hold(t, picked) : false) || mpHeld;
     if (wr && (!picked || sc1.needsVerification || sc1.needsReadiness)) doubtTimes.push(t);
     prevHold = dhHold;
-    const sel = (picked && V !== -3 && sc.held) || dhHold ? null : picked;
+    let sel = (picked && V !== -3 && sc.held) || dhHold ? null : picked;
+    if (sel && anchor) { if (anchor.update(sel).hold) { sel = null; anchorResumed = true; anchorHeld++; if (wr) doubtTimes.push(t); } }
     if (picked && !sel) held++;
     if (process.env.IL_TRACE && sc.holdReason && sc.held) ilReasons[sc.holdReason] = (ilReasons[sc.holdReason] ?? 0) + 1;
     if (gate) { if (!one) gate.ranTwo(t); else if (!sel) gate.refused(t); if (sel) gate.accepted(sel); }
@@ -133,7 +138,8 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
       previous = sel;
       let f = readiness.deliver(smoother.apply(integrity.apply(sel)));
       // WR=2: the tracker's own wholeRepIdentity option, fed exactly as the app feeds it (pose.ts).
-      if (f && V === -4 && process.env.WR === "2" && (sc1.needsVerification || sc1.needsReadiness)) f = Object.assign({ ...f }, { identityDoubt: true });
+      if (f && V === -4 && process.env.WR === "2" && (sc1.needsVerification || sc1.needsReadiness || anchorResumed)) f = Object.assign({ ...f }, { identityDoubt: true });
+      if (f) anchorResumed = false;
       const isWrong = who === "other" || who === "absent";
       if (isWrong && f) { wrongAngles++; measuredWrongTimes.push(sel.t); }
       // 29 Dec 2026 (WRONG_LOG=1): why a wrong-person frame reached measurement: the detector's boxes 3 frames earlier
@@ -167,7 +173,7 @@ export function replay(doc: { truth: SourceFrame[]; two: number[][][]; one: numb
   for (let k = 0; k < doc.k; k++) if (doc.truth[k]!.others.length) lastOther = k;
   const back = lastOther >= 0 && lastOther < doc.k - 1 ? measuredPatientK.find((k) => k > lastOther) : undefined;
   const recoverMs = back === undefined ? null : Math.round((back - lastOther) * DT);
-  return { discardedReps, discardedWrongReps, detRunShare: sched ? sched.stats.runs / sched.stats.frames : dh ? 1 : null, scenario: doc.scenario, V, recoverMs, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles, contam: contamination(countedReps, raisedFaults, measuredWrongTimes), held };
+  return { discardedReps, discardedWrongReps, detRunShare: sched ? sched.stats.runs / sched.stats.frames : dh ? 1 : null, scenario: doc.scenario, V, recoverMs, wrong, absent, unknown, avail: present ? Math.round((100 * delivered) / present) : null, blindMs: firstTwoAfter, interruptions, twoShare: Math.round((100 * two) / doc.k), estMs: Math.round((est / doc.k) * 10) / 10, reps, suspectReps, suspectFaults, wrongReps, wrongFaults, wrongAngles, contam: contamination(countedReps, raisedFaults, measuredWrongTimes), anchorHeld, patientFrames: present, patientMeasured: measuredPatientK.length, held };
 }
 
 if (!process.env.NO_MAIN && (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || process.argv[1]?.endsWith("adaptive-replay.ts"))) {

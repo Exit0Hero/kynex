@@ -1,0 +1,18 @@
+single-person measured frames (65-clip development set, held-out excluded): 12377; other-person measured frames in composites (no substitution): 168; patient frames in composites: 2698; other-person runs: 9
+anchor level = single-person 99th pct 1.495: other-person frames above 62/168 | runs touched 4/9 | composite patient frames above 0/2698
+anchor level = single-person 99.5th pct 1.750: other-person frames above 45/168 | runs touched 3/9 | composite patient frames above 0/2698
+anchor level = single-person 99.9th pct 1.942: other-person frames above 17/168 | runs touched 2/9 | composite patient frames above 0/2698
+anchor level = single-person max 2.033: other-person frames above 14/168 | runs touched 2/9 | composite patient frames above 0/2698
+size   level = single-person 99th pct 0.892: other-person frames above 6/168 | runs touched 0/9 | composite patient frames above 0/2698
+size   level = single-person 99.5th pct 1.021: other-person frames above 6/168 | runs touched 0/9 | composite patient frames above 0/2698
+size   level = single-person 99.9th pct 1.075: other-person frames above 6/168 | runs touched 0/9 | composite patient frames above 0/2698
+size   level = single-person max 1.171: other-person frames above 6/168 | runs touched 0/9 | composite patient frames above 0/2698
+drift  level = single-person 99th pct 0.987: other-person frames above 20/168 | runs touched 0/9 | composite patient frames above 15/2698
+drift  level = single-person 99.5th pct 1.079: other-person frames above 19/168 | runs touched 0/9 | composite patient frames above 15/2698
+drift  level = single-person 99.9th pct 1.317: other-person frames above 19/168 | runs touched 0/9 | composite patient frames above 0/2698
+drift  level = single-person max 1.424: other-person frames above 19/168 | runs touched 0/9 | composite patient frames above 0/2698
+vis    level = single-person 1th pct (low) 0.524: other-person frames below 0/168 | composite patient frames below 0/2698
+vis    level = single-person 0.5th pct (low) 0.516: other-person frames below 0/168 | composite patient frames below 0/2698
+vis    level = single-person 0.1th pct (low) 0.510: other-person frames below 0/168 | composite patient frames below 0/2698
+single-person anchor by exercise: calf-raise p99 1.26 max 1.77; elbow-flexion p99 0.16 max 0.17; forward-lunge p99 1.81 max 2.03; glute-bridge p99 1.82 max 1.90; neck-rotation p99 0.37 max 0.40; neck-side-bend p99 0.06 max 0.07; shoulder-abduction p99 1.15 max 1.17; shoulder-flexion p99 1.22 max 1.40; squat p99 1.47 max 1.51
+other-person anchor by scenario: crossing n=22 median 1.78 max 2.97; crossing-slow n=29 median 1.27 max 1.58; crossing-slow-same n=62 median 1.59 max 2.33; larger n=4 median 0.01 max 0.02; overlap n=51 median 1.21 max 1.83

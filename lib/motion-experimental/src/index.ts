@@ -15,6 +15,7 @@ export { observabilityOf, reliabilityOf, viewOf, VIEW_FRONT_MAX, VIEW_SIDE_MIN, 
 export * from "./limb-swap.ts";
 export * as secondary from "./secondary/index.ts";
 export * from "./joint-jump.ts";
+export * from "./identity-anchor.ts";
 export { ConfidentErrorDetector, SEGMENTS as SUSPECT_SEGMENTS, SEG_ABRUPT, SEG_RETURN, EPISODE_MS, SEGMENT_MAX_DT_MS, type Suspicion, type SuspicionReason } from "./confident-error.ts";
 export { ViewTracker, viewOf as cameraViewOf, viewSupports, frameReliability, VIEW_HOLD_MS, type View as CameraView, type ViewEstimate, type FrameReliability } from "./view.ts";
 export { anatomicalProxies, type Proxy as AnatomicalProxy, type ProxySource } from "./anatomy.ts";

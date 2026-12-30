@@ -29,6 +29,8 @@ export function cameraTestLink(href: string, allowed: boolean): string | null {
   consume("camlr", v => setSwitchOverride("limbSwapRestore", v === "1"));
   // 29 Dec 2026 whole-rep identity check: ?camwr=1 on, ?camwr=0 off.
   consume("camwr", v => setSwitchOverride("wholeRepIdentity", v === "1"));
+  // 30 Dec 2026 Sprint 2 identity anchor (candidate A, attempt 2): ?camia=1 on, ?camia=0 off.
+  consume("camia", v => setSwitchOverride("identityAnchor", v === "1"));
   // 25 Dec 2026 jitter trial: ?cam1p=1 runs the model for one person (the original app's setting); ?cam1p=0 back.
   consume("cam1p", v => setSwitchOverride("twoPersonDetection", v !== "1"));
   consume("camworker", v => {

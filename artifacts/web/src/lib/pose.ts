@@ -15,7 +15,7 @@ import { HybridGate } from "./hybrid-gate.ts";
 import { PersonDetector } from "./person-detector.ts";
 import { researchDrawJoint } from "./research-display.ts";
 import { PoseIntegrity } from "./pose-integrity.ts";
-import { JointJumpGuard, LimbSwapGuard, secondary, type LimbGroup } from "@kynex/motion-experimental";
+import { JointJumpGuard, LimbSwapGuard, IdentityAnchor, secondary, type LimbGroup } from "@kynex/motion-experimental";
 import { createSecondaryClient } from "./secondary/secondary-worker.ts";
 import { loadWithDiagnosis } from "./models/model-assets.ts";
 import { GpuSetupTimeout, gpuSetupWithin } from "./models/gpu-setup.ts";
@@ -166,6 +166,8 @@ export function useCamera(
   researchTracking = false,
   /** Head-and-shoulders framing (test accounts, neck exercises): lock on to the head and shoulders instead of the torso. */
   subjectAnchor: "torso" | "head-shoulders" = "torso",
+  /** The exercise being tracked (switch identityAnchor uses its limit). */
+  exerciseId?: string,
 ) {
   const anchorRef = useRef(subjectAnchor);
   anchorRef.current = subjectAnchor;
@@ -271,6 +273,9 @@ export function useCamera(
           hardenedRecovery: sw.hardenedReacquisition, strictRecovery: research,
         }) : null;
         const integrity = experimental && sw.outlierRejection ? new PoseIntegrity() : null;
+        // Sprint 2 candidate A (test link only): a held frame is never measured; with the whole-rep check the tracker
+        // treats it as missing, so a rep spanning the pause is discarded.
+        const identityAnchor = experimental && sw.identityAnchor && exerciseId ? new IdentityAnchor(exerciseId, { axis: "sideways" }) : null;
         // H13 (28 Dec 2026): limbSwapRestore runs the guard in restore mode (a confident swap is put back, an unclear one hidden).
         const swapGuard = experimental && (sw.limbSwapGuard || sw.limbSwapRestore) && swapGroups?.length ? new LimbSwapGuard({ groups: swapGroups, restore: sw.limbSwapRestore }) : null;
         // P3.1: jointJumpAdaptive selects the adaptive guard (and implies a guard).
@@ -379,6 +384,7 @@ export function useCamera(
           const selected = subject.select(candidates);
           if (research) researchSubject = { candidates: candidates.length, reason: subject.lastReason ?? "unknown", accepted: !!selected };
           if (selected && subject.needsReadiness) readiness.require(); // BG2/BG3: re-acquisition or recovery after >= 1 s
+          if (selected && identityAnchor && identityAnchor.update(selected).hold) { if (diagOn && identityAnchor.stats.heldFrames === 1) diagEvent("identity-anchor", { held: true, limit: identityAnchor.limit }); return null; }
           // 29 Dec 2026 whole-rep identity check (test only): the tracker discards a rep spanning a doubted frame.
           if (selected && sw.wholeRepIdentity && (subject.needsVerification || subject.needsReadiness)) return Object.assign({ ...selected }, { identityDoubt: true });
           const state = selected ? (candidates.length > 1 ? `accepted:${subject.lastDecision}` : "accepted") : candidates.length > 1 ? `withheld:${subject.lastDecision}` : candidates.length === 0 ? "missing" : "withheld";
