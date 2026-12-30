@@ -96,7 +96,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   for (let [fi, a] of j.frames.entries()) {
     if (injWin.length && a.length > 1) { const tt = unpackDiagFrame(a).t; if (injWin.some(([x, y]) => tt >= x && tt < y)) a = [tt]; }
     if (dh && fi >= 3 && det![fi - 3] && (!sched || ran.has(fi - 3))) dh.detector({ t: unpackDiagFrame(j.frames[fi - 3]!.length > 1 ? j.frames[fi - 3]! : a).t, boxes: det![fi - 3]! });
-    if (a.length <= 1) { if (wr && a.length === 1) doubt.push(a[0]!); if (sched && sched.decide(fi, null, { reacquired: false, holding: prevHold })) ran.add(fi); if (subject) subject.select([]); tr.miss(); continue; }
+    if (a.length <= 1) { if (wr && a.length === 1) doubt.push(a[0]!); if (sched && sched.decide(fi, null, { reacquired: false, holding: prevHold })) ran.add(fi); if (subject) subject.select([]); tr.miss("noPose"); continue; }
     person++;
     let raw = unpackDiagFrame(a);
     if (subject) {
@@ -112,6 +112,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       }
       if (chosen && subject.held && process.env.IL_TRACE) ilHolds[subject.holdReason ?? "?"] = (ilHolds[subject.holdReason ?? "?"] ?? 0) + 1;
       if (wr && (!chosen || subject.held || subject.needsVerification || subject.needsReadiness)) doubt.push(raw.t);
+      if (process.env.DOUBT_TRACE === id && (subject.needsVerification || subject.needsReadiness || subject.held)) console.error(`DT ${Math.round(raw.t)} ver=${subject.needsVerification} ready=${subject.needsReadiness} held=${subject.held} reason=${(subject as unknown as { lastReason?: string }).lastReason} flags=${JSON.stringify((({ verifyNext, anchor, interrupted, softMiss, reacq, streak, sizeDoubt }) => ({ verifyNext, anchor: !!anchor, interrupted, softMiss, reacq: !!reacq, streak, sizeDoubt }))(subject as never))}`);
       if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
       // WR=2: the tracker's own wholeRepIdentity option, fed exactly as the app feeds it (pose.ts).

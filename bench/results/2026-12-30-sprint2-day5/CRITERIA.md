@@ -56,3 +56,19 @@ No constant changes. Losses of TRACKING_GAP_MS or longer keep today's gap rules.
 
 At most two attempts. Side-on left/right recognition and the same-position identity takeover stay recorded as open
 risks whatever the result.
+
+## Attempt 2 design (frozen 30 Dec 2026 after attempt 1 failed, before code)
+Rules D5-1 to D5-8 unchanged. Only with `lossRecovery` on (and the whole-rep check on); off = exactly as today.
+- **Same-person re-confirmation counts as part of the loss, not as an identity doubt:** frames the person guard withholds
+  while re-confirming the **same lock** after a no-pose stretch ("recovering": lock interrupted, no re-acquisition, no
+  readiness, no size doubt, no hold, one person in view) are reported to the tracker as no-pose; after the guard's
+  "recovered" decision, the verify flag raised **only** because the person has been back for fewer than 3 frames is not
+  an identity doubt. Every other guard doubt (re-acquisition, readiness, hold, size doubt, two people, known bystander,
+  outside the continuity gate, identity anchor hold) stays an identity doubt that voids the rep from its onset.
+- **Tracker:** such a loss voids a rep if tracking was re-confirmed **after** the rep's first measured sample; if the
+  first measured sample is the re-confirmed frame or later, the rep can count, with its duration measured from that
+  sample (hidden time never credited). Every measured sample of a counted rep is then from the re-confirmed person.
+- **Known cost, recorded before scoring:** a person who replaces the patient **at the same spot** during a loss of
+  under 1.5 s, and passes the continuity gate, could have the first rep after the loss counted (today that one rep is
+  discarded; the following ones already count). This adds exposure to the open same-position takeover risk (H1). It
+  is reported with the result whatever the scores, for the owner's decision.

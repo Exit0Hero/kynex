@@ -326,6 +326,15 @@ export interface TrackerOptions {
    */
   wholeRepIdentity?: boolean;
   /**
+   * Loss recovery (Sprint 2 Day 5, criteria bench/results/2026-12-30-sprint2-day5/CRITERIA.md; switch lossRecovery, off
+   * by default). Only with wholeRepIdentity. A stretch with no pose at all (miss("noPose")) voids a rep only if tracking
+   * returned at or after the rep's first measured sample; a loss that ended before it (a tracked frame after the loss is
+   * not part of the rep) does not, and its hidden time is never credited to the rep's duration. Identity doubts
+   * (re-acquisition, identityDoubt, frames held by a person guard: miss() without "noPose") are unchanged: they void any
+   * rep from its movement onset, so an interrupted rep is never resumed when identity is uncertain.
+   */
+  lossRecovery?: boolean;
+  /**
    * Hold timing (27 Dec 2026, attempt 1, bench/results/2026-12-27-hold-timing/CRITERIA.md): the hold at the top starts
    * and ends where the movement crosses the full level, interpolated between the frames either side, instead of at the
    * first and last frame past it (which reads short by about one frame interval). The hold requirement is unchanged.
@@ -858,6 +867,10 @@ export class ExerciseTracker {
   /** wholeRepIdentity: times of missing frames and identity doubts (bounded, oldest dropped). */
   private identityDoubts: number[] = [];
   private missPending = false;
+  /** lossRecovery: the pending missing stretch included a frame held for identity (not only "no pose"). */
+  private missIdentity = false;
+  /** lossRecovery: stretches with no pose at all, as (middle, time tracking returned). Bounded. */
+  private noPoseLosses: { mid: number; end: number }[] = [];
   private frames = 0;
   private visibleFrames = 0;
   private activeMs = 0;
@@ -1040,8 +1053,11 @@ export class ExerciseTracker {
   }
 
   /** Explicitly missing camera samples break timing evidence without fabricating a pose. */
-  miss(): void {
-    if (this.opts.wholeRepIdentity) this.missPending = true;
+  miss(kind: "identity" | "noPose" = "identity"): void {
+    if (this.opts.wholeRepIdentity) {
+      this.missPending = true;
+      if (kind !== "noPose") this.missIdentity = true;
+    }
     for (const m of this.machines) {
       m.lastInZoneFrame = -1;
       m.lastFormFrame = -1;
@@ -1055,9 +1071,16 @@ export class ExerciseTracker {
     if (this.firstT === null) this.firstT = f.t;
     if (this.opts.wholeRepIdentity) {
       // A missing frame lies between the last frame seen and this one; a doubted or re-acquired frame is this one.
-      if (this.missPending && this.frames > 0) this.identityDoubts.push((this.lastT + f.t) / 2);
+      if (this.missPending && this.frames > 0) {
+        const mid = (this.lastT + f.t) / 2;
+        if (this.opts.lossRecovery && !this.missIdentity) {
+          this.noPoseLosses.push({ mid, end: f.t });
+          if (this.noPoseLosses.length > 1000) this.noPoseLosses.splice(0, this.noPoseLosses.length - 1000);
+        } else this.identityDoubts.push(mid);
+      }
       if (f.identityDoubt || f.reacquired) this.identityDoubts.push(f.t);
       this.missPending = false;
+      this.missIdentity = false;
       if (this.identityDoubts.length > 1000) this.identityDoubts.splice(0, this.identityDoubts.length - 1000);
     }
     const dt = this.frames > 0 ? Math.min(f.t - this.lastT, 200) : 0;
@@ -1889,7 +1912,12 @@ export class ExerciseTracker {
     // Fast reps attempt 3: the minimum duration is checked on the whole movement; a brisk one counts only if both sides
     // moved together (fastBilateral).
     // A piece cut off by the continuous-reps split is timed exactly as before (from its start threshold).
-    const whole = m.splitClose ? dur : t - Math.min(m.moveT, m.startT);
+    // Loss recovery: a no-pose loss inside the approach (after the onset, ended before the first measured sample) is not
+    // credited to the duration; one that ended at or after that sample voids the rep (below).
+    const obsStart = m.samples[0]?.t ?? m.startT;
+    const lr = !!this.opts.wholeRepIdentity && !!this.opts.lossRecovery;
+    const hiddenApproach = lr && this.noPoseLosses.some((x) => x.mid >= Math.min(m.moveT, m.startT) && x.end < obsStart);
+    const whole = m.splitClose ? dur : t - (hiddenApproach ? Math.max(obsStart, Math.min(m.moveT, m.startT)) : Math.min(m.moveT, m.startT));
     let longEnough = whole >= r.minRepMs;
     if (!longEnough && r.fastBilateral && !m.splitClose && whole >= r.fastBilateral.minMs) {
       const cl = m.bil[1] - m.bil[0], cr = m.bil[3] - m.bil[2];
@@ -1903,7 +1931,8 @@ export class ExerciseTracker {
     // Attempt 2 (29 Dec 2026, bench/results/2026-12-29-whole-rep/RESULT-attempt2.md): the span starts where the movement
     // left rest (moveT), not at the start threshold, so a loss on the way into the rep is inside it too.
     const spanStart = Math.min(m.moveT, m.startT);
-    if (this.opts.wholeRepIdentity && m.peakP >= r.enter && this.identityDoubts.some((d) => d >= spanStart && d <= t)) {
+    if (this.opts.wholeRepIdentity && m.peakP >= r.enter && (this.identityDoubts.some((d) => d >= spanStart && d <= t) ||
+      (lr && this.noPoseLosses.some((x) => x.end >= obsStart && x.mid <= t)))) {
       this.discardMovement(m, t, events);
       return;
     }
