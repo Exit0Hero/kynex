@@ -1,5 +1,5 @@
 import { getGetMyMobilityQueryKey, useGetMyMobility } from "@kynex/api-client-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { CvPage, CvTitleBar, useCalm } from "../../components/signup/parts.tsx";
 import { Loading } from "../../components/ui.tsx";
@@ -23,9 +23,11 @@ export function MobilityPage() {
   // The tracker gets ready while the patient reads, not after they press Start. The camera stays off. With a report on
   // screen only the files load: the full set-up briefly blocks the page.
   const engine = useMotionEngine();
+  /** The set-up blocks the page for some seconds, so the button says so instead of ignoring a press. */
+  const [ready, setReady] = useState(false);
   const reading = m ? !m.tests.some((t) => t.status === "done") : null;
   useEffect(() => {
-    if (engine && reading !== null) void (reading ? warmPose : prewarmResearchPose)(engine.switches);
+    if (engine && reading !== null) void (reading ? warmPose : prewarmResearchPose)(engine.switches).finally(() => setReady(true));
   }, [engine, reading]);
   const back = <CvTitleBar title={en ? "Mobility" : "मोबिलिटी"} en={en} onBack={() => navigate("/account")} />;
   if (!m) {
@@ -60,9 +62,10 @@ export function MobilityPage() {
           ))}
         </ul>
         {!m.forwardBend && <p className="nx-sub mt-3">{en ? "Hips need a forward bend. Your physio decides if that is right for you." : "कूल्हों के लिए आगे झुकना पड़ता है। यह आपके लिए ठीक है या नहीं, आपके फ़िज़ियो तय करेंगे।"}</p>}
-        <button type="button" className="nx-pb mt-6 lg:max-w-[420px]" onClick={() => start()}>
-          {en ? "Start the test" : "टेस्ट शुरू करें"}
+        <button type="button" className="nx-pb mt-6 disabled:opacity-60 lg:max-w-[420px]" disabled={!ready} onClick={() => start()}>
+          {ready ? (en ? "Start the test" : "टेस्ट शुरू करें") : en ? "Getting the camera ready…" : "कैमरा तैयार हो रहा है…"}
         </button>
+        {!ready && <p className="nx-sub mt-2">{en ? "The first time can take up to a minute." : "पहली बार एक मिनट तक लग सकता है।"}</p>}
       </CvPage>
     );
   }
