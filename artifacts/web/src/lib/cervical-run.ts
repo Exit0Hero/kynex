@@ -2,7 +2,6 @@ import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import type { PoseFrame } from "@kynex/motion";
 import { cervical } from "@kynex/motion-experimental";
 import type { CervicalData } from "@kynex/api-client-react";
-import { gpuSetupWithin } from "./models/gpu-setup.ts";
 import { loadWithDiagnosis } from "./models/model-assets.ts";
 
 /**
@@ -26,11 +25,17 @@ async function loadFace(): Promise<FaceLandmarker> {
   const { FilesetResolver, FaceLandmarker } = await import("@mediapipe/tasks-vision");
   const files = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
   return loadWithDiagnosis([[FACE_FILE, "task"]], () =>
-    gpuSetupWithin(FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: FACE_FILE, delegate: "GPU" }, runningMode: "VIDEO", numFaces: 1, outputFacialTransformationMatrixes: true })),
+    // On the processor: in the app a look took 25 ms there against 35 ms on the graphics chip, which the body model
+    // needs, and the camera lost a quarter of its pictures (docs/cervical/2026-12-31-crom-results.md, C7).
+    FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: FACE_FILE, delegate: "CPU" }, runningMode: "VIDEO", numFaces: 1, outputFacialTransformationMatrixes: true }),
   );
 }
 
+/** The face model works on 256-dot pictures; a larger one only costs time. */
+const LOOK_SIZE = 320;
+
 export class CervicalRun {
+  private small: HTMLCanvasElement | null = null;
   private readonly engine = new cervical.CervicalEngine(cervical.cervicalConfig("lateral-flexion", { exerciseId: "mobility-neck" }));
   private face: FaceLandmarker | null = null;
   private settled = false;
@@ -64,7 +69,7 @@ export class CervicalRun {
       if (this.face && this.n++ % faceEvery(this.cost, this.gap) === 0) {
         const t = performance.now();
         this.lastTs = Math.max(this.lastTs + 1, Math.round(now));
-        const m = this.face.detectForVideo(video, this.lastTs).facialTransformationMatrixes[0]?.data;
+        const m = this.face.detectForVideo(this.shrink(video), this.lastTs).facialTransformationMatrixes[0]?.data;
         head = m ? cervical.headFromFaceMatrix([...m]) : null;
         this.cost += (performance.now() - t - this.cost) * 0.2;
       }
@@ -74,6 +79,13 @@ export class CervicalRun {
     } catch {
       this.close();
     }
+  }
+  private shrink(video: HTMLVideoElement): HTMLCanvasElement {
+    const c = (this.small ??= document.createElement("canvas")), k = Math.min(1, LOOK_SIZE / Math.max(video.videoWidth, video.videoHeight));
+    const w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
+    if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h });
+    c.getContext("2d", { willReadFrequently: true })!.drawImage(video, 0, 0, w, h);
+    return c;
   }
   /** What to store, or null when nothing was measured. */
   data(timestamp = new Date().toISOString()): CervicalData | null {
