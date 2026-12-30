@@ -642,6 +642,48 @@ paths:
         "401": {$ref: "#/components/responses/SignedOut"}
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/NotFound"}
+  /me/mobility:
+    get:
+      operationId: getMyMobility
+      summary: The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts).
+      tags: [sessions]
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/Mobility"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+    post:
+      operationId: saveMobilityTest
+      summary: Save a finished or stopped mobility test (test accounts).
+      tags: [sessions]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/MobilityInput"}}}}
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/MobilityTest"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /patients/{patientId}/mobility:
+    get:
+      operationId: getPatientMobility
+      summary: A patient's mobility tests, for their physio.
+      tags: [care]
+      parameters: [{name: patientId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/Mobility"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      operationId: setMobilityPermission
+      summary: The physio allows or stops the forward bend in a patient's mobility test.
+      tags: [care]
+      parameters: [{name: patientId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/MobilityPermission"}}}}
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/Mobility"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /symptoms:
     post:
       operationId: reportSymptom
@@ -2252,6 +2294,53 @@ components:
         pain: {type: [integer, "null"], minimum: 0, maximum: 10}
         text: {type: string, maxLength: 1000}
         sessionId: {type: [string, "null"], format: uuid}
+    MobilityResult:
+      type: object
+      additionalProperties: false
+      required: [joint, side, best, tries, missed]
+      properties:
+        joint: {type: string, enum: [neck, shoulder, hip, ankle]}
+        side: {type: [string, "null"], enum: [left, right, null]}
+        best: {type: [number, "null"], minimum: 0, maximum: 240, description: "Degrees, camera estimate; null = not clearly seen"}
+        tries: {type: array, maxItems: 10, items: {type: number, minimum: 0, maximum: 240}}
+        missed: {type: integer, minimum: 0, maximum: 1000}
+    MobilityInput:
+      type: object
+      additionalProperties: false
+      required: [protocol, status, stoppedDuring, painAfter, results, appBuild]
+      properties:
+        protocol: {type: integer, minimum: 1, maximum: 1000}
+        status: {type: string, enum: [done, stopped]}
+        stoppedDuring: {type: [string, "null"], enum: [neck, shoulder, hip, ankle, null]}
+        painAfter: {type: [string, "null"], enum: [better, same, worse, null]}
+        results: {type: array, maxItems: 7, items: {$ref: "#/components/schemas/MobilityResult"}}
+        appBuild: {type: string, maxLength: 200}
+    MobilityTest:
+      type: object
+      additionalProperties: false
+      required: [id, createdAt, protocol, status, stoppedDuring, painAfter, results]
+      properties:
+        id: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        protocol: {type: integer}
+        status: {type: string, enum: [done, stopped]}
+        stoppedDuring: {type: [string, "null"], enum: [neck, shoulder, hip, ankle, null]}
+        painAfter: {type: [string, "null"], enum: [better, same, worse, null]}
+        results: {type: array, items: {$ref: "#/components/schemas/MobilityResult"}}
+    Mobility:
+      type: object
+      additionalProperties: false
+      required: [available, forwardBend, tests]
+      properties:
+        available: {type: boolean, description: "False for real patients while this is on trial"}
+        forwardBend: {type: boolean}
+        tests: {type: array, items: {$ref: "#/components/schemas/MobilityTest"}}
+    MobilityPermission:
+      type: object
+      additionalProperties: false
+      required: [forwardBend]
+      properties:
+        forwardBend: {type: boolean}
     Symptom:
       type: object
       additionalProperties: false

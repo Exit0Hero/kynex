@@ -144,18 +144,20 @@ export function reportLines(r: PdfSession, timeline?:SessionTimeline|null): Line
 const ascii=(v:string)=>v.normalize('NFKD').replace(/\p{M}/gu,'').replace(/[–—−]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/°/g,' deg').replace(/[^\x20-\x7e]/g,'?');
 const literal=(s:string)=>`(${ascii(s).replace(/[\\()]/g,'\\$&')})`;
 function wrap(s:string,max:number):string[]{const out:string[]=[];let rest=ascii(s);while(rest.length>max){let split=rest.lastIndexOf(' ',max);if(split<=0)split=max;out.push(rest.slice(0,split));rest=rest.slice(split).trimStart();}out.push(rest);return out;}
-export function buildSessionPdf(r: PdfSession,timeline?:SessionTimeline|null): Uint8Array {
+export function buildSessionPdf(r: PdfSession,timeline?:SessionTimeline|null): Uint8Array { return buildPdf(reportLines(r,timeline),'Private session report'); }
+/** Plain text lines as a PDF, with the Kynex header and a page footer. */
+export function buildPdf(lines: readonly Line[],footer:string): Uint8Array {
   const pages:string[][]=[];let commands:string[]=[];let y=760;
   const text=(s:string,x:number,y:number,size:number,bold=false,color='0.12 0.19 0.27')=>`BT /${bold?'F2':'F1'} ${size} Tf ${color} rg 1 0 0 1 ${x} ${y} Tm ${literal(s)} Tj ET`;
   function page(){commands=[`0.06 0.15 0.22 rg 0 790 595 52 re f`,text('KYNEX  |  QI Spine',40,810,15,true,'1 1 1')];pages.push(commands);y=760;}
   page();
-  for(const l of reportLines(r,timeline)){
+  for(const l of lines){
     const size=l.style==='title'?22:l.style==='heading'?12:10;const spacing=l.style==='title'?29:l.style==='heading'?17:14;
     const segments=wrap(l.text,l.style==='title'?23:l.style==='heading'?43:52);const height=segments.length*spacing+4;
     if(y-height<45)page();
     for(const s of segments){if(y<55)page();commands.push(text(s,40,y,size,l.style==='title'||l.style==='heading',l.style==='note'?'0.31 0.38 0.44':undefined));y-=spacing;}y-=4;
   }
-  for(let i=0;i<pages.length;i++)pages[i]!.push(text(`Private session report | Page ${i+1} of ${pages.length}`,40,25,9,false,'0.31 0.38 0.44'));
+  for(let i=0;i<pages.length;i++)pages[i]!.push(text(`${footer} | Page ${i+1} of ${pages.length}`,40,25,9,false,'0.31 0.38 0.44'));
   const objects:string[]=['<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
   const kids:number[]=[];for(const p of pages){const id=objects.length+1; const stream=p.join('\n')+'\n';kids.push(id);objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${id+1} 0 R >>`,`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);}
   objects[1]=`<< /Type /Pages /Count ${kids.length} /Kids [${kids.map(id=>`${id} 0 R`).join(' ')}] >>`;
@@ -164,7 +166,10 @@ export function buildSessionPdf(r: PdfSession,timeline?:SessionTimeline|null): U
   return new TextEncoder().encode(file);
 }
 export function downloadSessionPdf(r: PdfSession,timeline?:SessionTimeline|null): void {
-  const bytes=buildSessionPdf(r,timeline);const blob=new Blob([new Uint8Array(bytes)],{type:'application/pdf'});
-  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`Kynex-session-${r.day.replace(/[^0-9-]/g,'')}.pdf`;
+  savePdf(buildSessionPdf(r,timeline),`Kynex-session-${r.day.replace(/[^0-9-]/g,'')}.pdf`);
+}
+export function savePdf(bytes: Uint8Array,name: string): void {
+  const blob=new Blob([new Uint8Array(bytes)],{type:'application/pdf'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;
   try {document.body.appendChild(a);a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }

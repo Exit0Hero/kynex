@@ -1684,3 +1684,11 @@ html[data-text="large"] .nx-sheet:has(.nt-news) { max-height: calc((100dvh - 28p
   .nx-top2 .nx-info.has-msg .nx-key { display: flex; }
   .nx-top2 .nx-info.has-msg > em { display: block; }
 }
+/* mobility test (31 Dec 2026): one instruction card with the stop button under it */
+.nx-mobcard { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+.nx-mobcard .say { padding: 14px 18px; border-radius: 22px; background: rgb(255 255 255 / 0.94); color: var(--color-ink); }
+.nx-mobcard .say b { display: block; font-size: 19px; font-weight: 600; line-height: 1.25; }
+.nx-mobcard .say p { margin-top: 4px; color: var(--color-ink-soft); }
+.nx-mobcard .skip { min-height: 44px; font-weight: 600; color: #b3540d; text-decoration: underline; }
+.nx-mobcard .nx-stopb { position: static; justify-content: center; }
+@media (min-width: 1024px) { .nx-mobcard { left: auto; right: 28px; bottom: 28px; width: 340px; } }

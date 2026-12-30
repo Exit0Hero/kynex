@@ -1149,6 +1149,196 @@ export const AddNoteResponse = zod.object({
 
 
 /**
+ * @summary The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts).
+ */
+export const getMyMobilityResponseTestsItemResultsItemBestMin = 0;
+export const getMyMobilityResponseTestsItemResultsItemBestMax = 240;
+
+export const getMyMobilityResponseTestsItemResultsItemTriesItemMin = 0;
+export const getMyMobilityResponseTestsItemResultsItemTriesItemMax = 240;
+
+export const getMyMobilityResponseTestsItemResultsItemTriesMax = 10;
+
+export const getMyMobilityResponseTestsItemResultsItemMissedMin = 0;
+export const getMyMobilityResponseTestsItemResultsItemMissedMax = 1000;
+
+
+
+export const GetMyMobilityResponse = zod.object({
+  "available": zod.boolean().describe('False for real patients while this is on trial'),
+  "forwardBend": zod.boolean(),
+  "tests": zod.array(zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(getMyMobilityResponseTestsItemResultsItemBestMin).max(getMyMobilityResponseTestsItemResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(getMyMobilityResponseTestsItemResultsItemTriesItemMin).max(getMyMobilityResponseTestsItemResultsItemTriesItemMax)).max(getMyMobilityResponseTestsItemResultsItemTriesMax),
+  "missed": zod.int().min(getMyMobilityResponseTestsItemResultsItemMissedMin).max(getMyMobilityResponseTestsItemResultsItemMissedMax)
+}))
+}))
+})
+
+
+/**
+ * @summary Save a finished or stopped mobility test (test accounts).
+ */
+export const saveMobilityTestBodyProtocolMax = 1000;
+
+export const saveMobilityTestBodyResultsItemBestMin = 0;
+export const saveMobilityTestBodyResultsItemBestMax = 240;
+
+export const saveMobilityTestBodyResultsItemTriesItemMin = 0;
+export const saveMobilityTestBodyResultsItemTriesItemMax = 240;
+
+export const saveMobilityTestBodyResultsItemTriesMax = 10;
+
+export const saveMobilityTestBodyResultsItemMissedMin = 0;
+export const saveMobilityTestBodyResultsItemMissedMax = 1000;
+
+export const saveMobilityTestBodyResultsMax = 7;
+
+export const saveMobilityTestBodyAppBuildMax = 200;
+
+
+
+export const SaveMobilityTestBody = zod.object({
+  "protocol": zod.int().min(1).max(saveMobilityTestBodyProtocolMax),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(saveMobilityTestBodyResultsItemBestMin).max(saveMobilityTestBodyResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(saveMobilityTestBodyResultsItemTriesItemMin).max(saveMobilityTestBodyResultsItemTriesItemMax)).max(saveMobilityTestBodyResultsItemTriesMax),
+  "missed": zod.int().min(saveMobilityTestBodyResultsItemMissedMin).max(saveMobilityTestBodyResultsItemMissedMax)
+})).max(saveMobilityTestBodyResultsMax),
+  "appBuild": zod.string().max(saveMobilityTestBodyAppBuildMax)
+})
+
+export const saveMobilityTestResponseResultsItemBestMin = 0;
+export const saveMobilityTestResponseResultsItemBestMax = 240;
+
+export const saveMobilityTestResponseResultsItemTriesItemMin = 0;
+export const saveMobilityTestResponseResultsItemTriesItemMax = 240;
+
+export const saveMobilityTestResponseResultsItemTriesMax = 10;
+
+export const saveMobilityTestResponseResultsItemMissedMin = 0;
+export const saveMobilityTestResponseResultsItemMissedMax = 1000;
+
+
+
+export const SaveMobilityTestResponse = zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(saveMobilityTestResponseResultsItemBestMin).max(saveMobilityTestResponseResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(saveMobilityTestResponseResultsItemTriesItemMin).max(saveMobilityTestResponseResultsItemTriesItemMax)).max(saveMobilityTestResponseResultsItemTriesMax),
+  "missed": zod.int().min(saveMobilityTestResponseResultsItemMissedMin).max(saveMobilityTestResponseResultsItemMissedMax)
+}))
+})
+
+
+/**
+ * @summary A patient's mobility tests, for their physio.
+ */
+export const GetPatientMobilityParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const getPatientMobilityResponseTestsItemResultsItemBestMin = 0;
+export const getPatientMobilityResponseTestsItemResultsItemBestMax = 240;
+
+export const getPatientMobilityResponseTestsItemResultsItemTriesItemMin = 0;
+export const getPatientMobilityResponseTestsItemResultsItemTriesItemMax = 240;
+
+export const getPatientMobilityResponseTestsItemResultsItemTriesMax = 10;
+
+export const getPatientMobilityResponseTestsItemResultsItemMissedMin = 0;
+export const getPatientMobilityResponseTestsItemResultsItemMissedMax = 1000;
+
+
+
+export const GetPatientMobilityResponse = zod.object({
+  "available": zod.boolean().describe('False for real patients while this is on trial'),
+  "forwardBend": zod.boolean(),
+  "tests": zod.array(zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(getPatientMobilityResponseTestsItemResultsItemBestMin).max(getPatientMobilityResponseTestsItemResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(getPatientMobilityResponseTestsItemResultsItemTriesItemMin).max(getPatientMobilityResponseTestsItemResultsItemTriesItemMax)).max(getPatientMobilityResponseTestsItemResultsItemTriesMax),
+  "missed": zod.int().min(getPatientMobilityResponseTestsItemResultsItemMissedMin).max(getPatientMobilityResponseTestsItemResultsItemMissedMax)
+}))
+}))
+})
+
+
+/**
+ * @summary The physio allows or stops the forward bend in a patient's mobility test.
+ */
+export const SetMobilityPermissionParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const SetMobilityPermissionBody = zod.object({
+  "forwardBend": zod.boolean()
+})
+
+export const setMobilityPermissionResponseTestsItemResultsItemBestMin = 0;
+export const setMobilityPermissionResponseTestsItemResultsItemBestMax = 240;
+
+export const setMobilityPermissionResponseTestsItemResultsItemTriesItemMin = 0;
+export const setMobilityPermissionResponseTestsItemResultsItemTriesItemMax = 240;
+
+export const setMobilityPermissionResponseTestsItemResultsItemTriesMax = 10;
+
+export const setMobilityPermissionResponseTestsItemResultsItemMissedMin = 0;
+export const setMobilityPermissionResponseTestsItemResultsItemMissedMax = 1000;
+
+
+
+export const SetMobilityPermissionResponse = zod.object({
+  "available": zod.boolean().describe('False for real patients while this is on trial'),
+  "forwardBend": zod.boolean(),
+  "tests": zod.array(zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(setMobilityPermissionResponseTestsItemResultsItemBestMin).max(setMobilityPermissionResponseTestsItemResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(setMobilityPermissionResponseTestsItemResultsItemTriesItemMin).max(setMobilityPermissionResponseTestsItemResultsItemTriesItemMax)).max(setMobilityPermissionResponseTestsItemResultsItemTriesMax),
+  "missed": zod.int().min(setMobilityPermissionResponseTestsItemResultsItemMissedMin).max(setMobilityPermissionResponseTestsItemResultsItemMissedMax)
+}))
+}))
+})
+
+
+/**
  * @summary The patient reports a symptom (from home or during a session).
  */
 export const reportSymptomBodyPainMin = 0;

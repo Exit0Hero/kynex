@@ -253,6 +253,7 @@ in order, recorded in the `drizzle.__drizzle_migrations` table), so nothing is t
 | 0018 | 26 Dec 2026 | Shop and subscription | `0018_m9a_shop.sql` | Creates `shop_products`, `product_suggestions`, `basket_items`, `orders`, `order_items`, `subscription_plans`, `subscriptions`, `payments` (see `docs/SHOP.md`). Safe to re-run. Upstream's `0016` |
 | 0019 | 26 Dec 2026 | Notifications | `0019_m9a_notifications.sql` | Creates `push_devices`, `notification_settings`, `notification_choices`, `notifications`. Safe to re-run. Upstream's `0017` |
 | 0020 | 28 Dec 2026 | App updates | `0020_m9b_app_updates.sql` | Creates `app_updates` (when a version was first seen running, when announced) and `app_update_seen` (the newest one each patient read); adds `notification_settings.updates`. Safe to re-run. Upstream's `0018` |
+| 0022 | 31 Dec 2026 | Mobility test | `0022_mobility_tests.sql` | Creates `mobility_tests` (camera mobility results, trial accounts only) and `mobility_permissions` (the physio's yes for the forward bend; no row = off). Safe to re-run. 0021 is on `feat/sprint-3-measurement` |
 
 Not imported from upstream (29 Dec 2026 sync): `0011_m6a_family.sql` (fixed-slot family; superseded by our `0013`) and
 `0014_m9a_family_six.sql` (`family_links.decided_by`, used only by open testing, which this fork does not have).

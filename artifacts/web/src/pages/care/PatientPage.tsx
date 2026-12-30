@@ -15,6 +15,7 @@ import { Link } from "wouter";
 import { AppointmentCard, BookingForm, WaitlistForm, WaitlistRow } from "../../components/Booking.tsx";
 import { AdherenceGrid, LineChart, Stat } from "../../components/Charts.tsx";
 import { PlanEditor, PlanView } from "../../components/PlanEditor.tsx";
+import { MobilityCard } from "../../components/MobilityCard.tsx";
 import { Card, Shell } from "../../components/Shell.tsx";
 import { ATTENTION_TONE, Badge, Button, ErrorText, inputCls, Loading, Notice, Tabs } from "../../components/ui.tsx";
 import { failed, must, ok, useAction } from "../../lib/api.ts";
@@ -114,6 +115,7 @@ function Overview({ o }: { o: PatientOverview }) {
           ))}
         </div>
       )}
+      <MobilityCard patientId={o.patient.id} name={o.patient.displayName} />
       {!o.sessions.length && <Notice>No sessions yet. Results appear here after {o.patient.displayName} does their first session.</Notice>}
     </div>
   );
