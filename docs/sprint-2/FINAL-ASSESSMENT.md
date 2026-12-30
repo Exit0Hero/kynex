@@ -58,7 +58,7 @@ was meant to change).
 | 17 | Assessment: left/right on every trial | SIMULATED | new | 0 errors | 0 of 3,844 | n/a | **pass** |
 | 18 | Assessment: permanent records, comparison, uncertainty | UNIT | new | rules D6-1, D6-4 to D6-6 | all met | n/a | **pass** |
 | 19 | Repeatability: false "change" when nothing changed | SIMULATED | new | at most 5 % | 0.0 to 0.1 % | n/a | **pass** (R-1) |
-| 20 | Limited range measured without a "correct" or "safe" label | UNIT | new | squat to 40 deg measured | 40 deg squat: **not measured** (from about 47 deg it is); no correctness or safety label anywhere | n/a | **fail** (L-1) |
+| 20 | Limited range measured without a "correct" or "safe" label | UNIT | new | squat to 40 deg measured | 40 deg squat: **not measured by the assessment** (from about 47 deg it is; correction 30 Dec below); no correctness or safety label anywhere | n/a | **fail** (L-1) |
 | 21 | Phone: model time / camera-to-result | PHYSICAL | 27-29 ms / 40 ms (one phone, Sprint 1) | at most +5 ms / 50 ms | not re-measured | - | **pending** |
 | 22 | Calf raise on real clips | RECORDED VIDEO | 0 of 6 | at least 5 new labelled clips | none recorded | - | **pending**; stays unusable |
 | 23 | Goniometer comparison | CLINICAL | none | study done | not done | - | **pending** |
@@ -89,9 +89,13 @@ What this means:
 - Every recorded rep is measured, including reps short of the target, and each trial is marked "reached target: no"
   rather than judged. No record, summary, trial or comparison holds any word or field meaning correct, safe, good or
   normal (unit test L-1).
-- **Gap (rule L-1 failed):** a movement smaller than half the exercise's target range leaves no record at all: today a
-  squat needs about 47 deg of knee bend and an arm raise about 89 deg before anything is measured. A patient who can only
-  reach less would get no baseline. Pinned as a known limitation by a unit test; Sprint 3 item.
+- **Gap (rule L-1 failed):** the assessment engine measures only reps, and a movement smaller than half the exercise's
+  target range never becomes a rep: a squat needs about 47 deg of knee bend and an arm raise about 89 deg. A patient who
+  can only reach less gets no baseline. Pinned as a known limitation by a unit test; Sprint 3 item.
+- **Correction (30 Dec, architecture review, SIMULATED probe):** the Day 7 text said nothing is recorded below these
+  points. That was too strong. The tracker keeps a separate "small movement" list (peak and reason only, no start value
+  or confidence) from about 37 deg (squat) and about 72 deg (arm raise); the assessment engine did not read it. Below
+  those points nothing is kept anywhere. L-1 stays failed: the assessment did not measure the frozen cases.
 
 ## 6. GO / NO-GO per feature (recommendation; the owner decides)
 Rule (frozen): GO for patients needs every simulated and video rule passed, no combination worse, **and** its physical

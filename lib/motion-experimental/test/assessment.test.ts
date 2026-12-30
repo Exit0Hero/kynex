@@ -206,7 +206,7 @@ test("L-1: limited-range squat (50 deg) and arm raise (90 deg) are measured, fla
   }
 });
 
-test("L-1 limitation (Day 7, failed rule, Sprint 3): a squat to 40 deg or an arm raise to 80 deg leaves no measurement", () => {
+test("L-1 limitation (Day 7, failed rule, Sprint 3): a squat to 40 deg or an arm raise to 80 deg gives the assessment no trial", () => {
   for (const [def, frames] of [[squat, squats(40)], [abduction, session(6, 80, (v, k) => (k % 2 ? { abdR: v } : { abdL: v }))]] as const) {
     const tr = new ExerciseTracker(def, {});
     for (const f of frames) tr.update(f);

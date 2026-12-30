@@ -128,7 +128,7 @@ tuned. **H11:** 29 of 146 standing references taken while moving today, 3 badly;
 
 ## Day 7 (30 Dec 2026): regression, integration and safety assessment; Sprint 2 closed pending decisions
 Sprint 1 regression 12/12 and Sprint 2 suites 25/25 identical; 65 clips unchanged in all 16 combinations plus SU and CR;
-repeatability R-1 passes (false "change" at most 0.1 %); limited range L-1 fails (nothing recorded below about 47 deg
+repeatability R-1 passes (false "change" at most 0.1 %); limited range L-1 fails (the assessment measures nothing below about 47 deg
 squat / 89 deg arm raise). Every feature NO-GO for patients (no physical test run); IA, WR, LR, RR, SU, DL recommended
 for test accounts only; CR and the assessment engine NO-GO. Report: `docs/sprint-2/FINAL-ASSESSMENT.md`; Sprint 3
 proposal: `docs/sprint-3/SPRINT-3-PLAN.md`. (`bench/results/2026-12-30-sprint2-day7/`)

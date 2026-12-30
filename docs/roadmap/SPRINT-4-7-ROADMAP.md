@@ -1,0 +1,20 @@
+# Kynex roadmap, Sprints 4-7 (proposal, 30 Dec 2026, awaiting approval)
+
+There was no Sprint 4-7 roadmap in the repository before this document; it is new, written to the finalised product
+vision. Architecture: `docs/architecture/`. Each sprint starts only after the owner approves it, re-freezes its
+acceptance criteria before code (outline gates below) and keeps every earlier rule: frozen regressions identical with new
+switches off, failed criteria kept, experimental features off for patients, no clinical thresholds set by engineering,
+Fola the only voice, mobile and PC mockups before any layout change.
+
+| Sprint | Theme | Main deliverables | Depends on | Outline exit gate |
+|---|---|---|---|---|
+| 4 | Data layer, consent and limits | Add-only tables (measurement series, movement limits, assessment records, consents) with no-edit rules; save path for episodes, timeline, safety events, provenance and pain (test accounts, behind a switch); server re-verification of assessment chains; consent scopes with versioned wording (Legal review); physiotherapist screen to set working range and safety limit per exercise (mockups first); neutral coaching line in baseline and reassessment modes (Fola recording or silent text) | Sprint 3 measurement stream and types; physiotherapist definition of limits; Legal wording | migrations reversible on staging; old sessions readable unchanged; no limit written except by a physiotherapist (test); consent withdrawal deletes phone videos (test); regressions identical |
+| 5 | Post-session report v2 and PDF | Extended `SessionReport.tsx` for patient and physiotherapist: replay with consent, frame stepping, synchronised skeleton, angle arcs, start / min / max / active range, rep-by-rep with every movement and its reason, phases, angle graphs with gaps, asymmetry, compensation labels, velocity and consistency, timestamps, pain, limits, confidence on every value; server PDF from the same report document; live-screen test enforcing the clean live interface | Sprint 4 data; report mockups approved (D-055); reference video available for design inspiration | every value shows status and uncertainty; no zero for missing (test); PDF equals the interactive report's numbers (test); no technical numbers on the live screen (test); phone performance unchanged (PHYSICAL) |
+| 6 | Personal baselines, weekly reassessment, recovery intelligence | First-time baseline flow (camera, neutral capture, pain, comfortable movements within limits, measurement, permanent record); 7-day reassessment when the physiotherapist enables it; comparisons with original, previous and history; verdicts (improvement, stable, possible plateau, possible deterioration, insufficient confidence); physiotherapist review flags; patient and physiotherapist dashboards (mockups first); adherence shown separately | Sprints 3-5; study C2 for real minimum detectable change (else verdicts stay "engineering estimate") | baseline never asks to exceed limits (test); limits never raised automatically (test); verdicts reproducible from stored records (test); adherence never feeds a verdict (test) |
+| 7 | Validation and release readiness | Goniometer study C1; test-retest C2; wording review C3; fresh validation and two-person recordings; physical tests on several phones; privacy and retention review; security review; GO / NO-GO per feature; staged release plan (test accounts, then a supervised pilot only with approval) | physiotherapist and owner availability; Sprints 3-6 | each feature's physical rules passed before any patient exposure; angles labelled "indicative" unless C1 supports more (physiotherapist's decision); every open safety risk decided |
+
+## What carries through every sprint
+- Open safety risks stay open until their own validation: H1 (second person), H11 (standing reference; RR needs
+  independent physical validation), H13, H12, H15, H16, and the proposed H17 (partial-rep coaching cue).
+- Failed criteria stay recorded: D5-1, D6-2, L-1.
+- The 11 inactive exercises stay off; start-foot-room 0.90; calf raise unusable until 5 new labelled clips.
