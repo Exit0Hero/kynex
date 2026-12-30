@@ -518,8 +518,9 @@ function imageTurn(f: PoseFrame): number | null {
 }
 
 export const PARTIAL_CUE: LocalisedText = {
-  en: "Good. Try to go a little further next time.",
-  hi: "अच्छा। अगली बार थोड़ा और आगे तक जाइए।",
+  // Safety fix H17 (owner-approved 30 Dec 2026): never ask the patient to go further than is comfortable.
+  en: "Good. Move only as far as is comfortable.",
+  hi: "अच्छा। जितना आराम से हो सके, उतना ही कीजिए।",
 };
 export const HOLD_CUE: LocalisedText = {
   en: "Hold the end position a little longer.",

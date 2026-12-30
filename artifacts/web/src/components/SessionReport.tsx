@@ -317,7 +317,7 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
                 id === "short-hold"
                   ? lang === "en" ? `Hold the end position for ${holdS} seconds before coming back.` : `वापस आने से पहले आख़िरी स्थिति ${holdS} सेकंड रोकिए।`
                   : id === "short-range"
-                    ? lang === "en" ? "Go a little further each time." : "हर बार थोड़ा और आगे जाइए।"
+                    ? lang === "en" ? "Move only as far as is comfortable. Your physio will review your range." : "जितना आराम से हो सके, उतना ही कीजिए। आपके फ़िज़ियो आपकी रेंज देखेंगे।"
                     : def?.faults.find((f) => f.id === id)?.cue[lang];
               return (
                 <li key={id} className="rounded-2xl border border-line p-3">

@@ -29,7 +29,7 @@ export const isHoldPartial = (cue: { en: string } | null | undefined) => cue?.en
 /** The on-screen tip after a partial attempt (the voice says the coach's line). */
 export function partialTip(hold: boolean, lang: "en" | "hi"): string {
   if (hold) return lang === "en" ? "Full range reached: hold the top a little longer." : "पूरी सीमा तक पहुँचे: ऊपर थोड़ा और रुकिए।";
-  return lang === "en" ? "Not the full range: go a little further." : "पूरी सीमा नहीं: थोड़ा और आगे जाइए।";
+  return lang === "en" ? "Not counted. Move only as far as is comfortable." : "गिना नहीं गया। जितना आराम से हो सके, उतना ही कीजिए।";
 }
 
 /** 29 Dec 2026 whole-rep identity check: the on-screen line after a movement discarded because tracking was interrupted.
