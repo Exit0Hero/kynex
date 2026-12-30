@@ -19,6 +19,8 @@ type Step = mobility.MobilityStep;
 /** With no new try for this long, a way on is offered so nobody is left stuck in front of the camera. */
 const STUCK_MS = 25_000;
 const BETWEEN_MS = 2500;
+/** A problem is named only when it lasts this long, so the instruction does not flicker. */
+const BLOCK_SHOWN_MS = 700;
 const EMPTY = new mobility.MobilityMeasurer({ joint: "neck", side: null }).snapshot();
 
 /**
@@ -58,7 +60,7 @@ function Live({ steps }: { steps: Step[] }) {
   const [told, setTold] = useState<boolean | null>(null);
   const [unsent, setUnsent] = useState(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const run = useRef({ at: 0, m: new mobility.MobilityMeasurer(steps[0]!), results: [] as MobilityResult[], key: "", tries: 0, lastTryAt: performance.now(), resumeAt: 0, over: false });
+  const run = useRef({ at: 0, m: new mobility.MobilityMeasurer(steps[0]!), results: [] as MobilityResult[], key: "", tries: 0, lastTryAt: performance.now(), resumeAt: 0, over: false, block: null as mobility.MobilityBlock | null, blockAt: 0 });
   const step = steps[at]!;
   const joints = useMemo(() => [...new Set(steps.map((s) => s.joint))], [steps]);
 
@@ -104,6 +106,11 @@ function Live({ steps }: { steps: Step[] }) {
         setStuck(false);
         playSound(live.phase === "done" ? "done" : "rep");
       } else if (now - r.lastTryAt > STUCK_MS) setStuck(true);
+      if (live.block !== r.block) {
+        r.block = live.block;
+        r.blockAt = now;
+      }
+      if (live.block && now - r.blockAt < BLOCK_SHOWN_MS) return;
       const key = `${live.phase}|${live.block}|${live.side}|${live.tries.length}|${live.missed}`;
       if (key !== r.key) {
         r.key = key;
@@ -129,6 +136,7 @@ function Live({ steps }: { steps: Step[] }) {
   }, [phase, stopCamera]);
   // Keep the screen awake while the camera runs.
   useEffect(() => {
+    if (camera.status === "running") run.current.lastTryAt = performance.now();
     if (camera.status !== "running" || !("wakeLock" in navigator)) return;
     let lock: WakeLockSentinel | null = null;
     navigator.wakeLock.request("screen").then((l) => (lock = l), () => {});
@@ -306,8 +314,13 @@ function sayText(s: Step, l: mobility.MobilityLive, starting: boolean, en: boole
   }
   if (l.phase === "placing") return en ? "Good. Stand still for a moment" : "अच्छा। एक पल स्थिर रहिए";
   switch (s.joint) {
-    case "neck":
+    case "neck": {
+      const left = l.tries.filter((t) => t.side === "left").length, right = l.tries.length - left;
+      // One side finished: ask only for the other.
+      if (left >= mobility.MOBILITY_TRIES) return en ? "Now bring your right ear toward your right shoulder" : "अब दायाँ कान दाएँ कंधे की ओर लाइए";
+      if (right >= mobility.MOBILITY_TRIES) return en ? "Now bring your left ear toward your left shoulder" : "अब बायाँ कान बाएँ कंधे की ओर लाइए";
       return en ? "Bring your ear toward your shoulder, then the other side" : "कान को कंधे की ओर लाइए, फिर दूसरी तरफ़";
+    }
     case "shoulder":
       return en ? `Raise your ${side} arm forward and up, then lower it` : `${side === "left" ? "बायाँ" : "दायाँ"} हाथ आगे से ऊपर उठाइए, फिर नीचे`;
     case "hip":
@@ -334,13 +347,17 @@ function drawLabels(c: HTMLCanvasElement, video: HTMLVideoElement, f: PoseFrame,
   if (!ctx || !vw || !vh) return;
   const scale = covers ? Math.max(c.width / vw, c.height / vh) : Math.min(c.width / vw, c.height / vh);
   const ox = (c.width - vw * scale) / 2, oy = (c.height - vh * scale) / 2;
-  const u = c.width / c.clientWidth;
+  // Labels shrink with a small picture (a wide webcam shown on a phone) and never cover each other.
+  const u = (c.width / c.clientWidth) * Math.min(1, Math.max(0.6, Math.min(vw, vh) * scale / ((c.width / c.clientWidth) * 390)));
+  const drawn: { x: number; y: number; w: number; h: number }[] = [];
   const put = (p: { x: number; y: number }, deg: number, big: boolean) => {
     const w = (big ? 78 : 46) * u, h = (big ? 40 : 24) * u, off = (big ? 66 : 40) * u;
     const jx = ox + (1 - p.x) * vw * scale;
     // Beside the joint, on the side with more room, and always inside the picture.
     const x = Math.min(c.width - w / 2 - 4 * u, Math.max(w / 2 + 4 * u, jx + (jx > c.width / 2 ? -off : off)));
     const y = Math.min(c.height - h, Math.max(h, oy + p.y * vh * scale));
+    if (!big && drawn.some((d) => Math.abs(d.x - x) < (d.w + w) / 2 && Math.abs(d.y - y) < (d.h + h) / 2)) return;
+    drawn.push({ x, y, w, h });
     ctx.fillStyle = big ? "#f48020" : "rgb(28 46 73 / 0.85)";
     ctx.beginPath();
     ctx.roundRect(x - w / 2, y - h / 2, w, h, 9 * u);
@@ -353,11 +370,11 @@ function drawLabels(c: HTMLCanvasElement, video: HTMLVideoElement, f: PoseFrame,
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const main = mobility.mainLabelAt(f, s.joint, near);
+  if (main && angle !== null) put(main, angle, true);
   for (const l of mobility.liveLabels(f, s.joint === "neck" ? "front" : "side", near)) {
     // The big label takes the place of a small one on the same joint.
     if (main && Math.hypot(l.at.x - main.x, l.at.y - main.y) < 0.03) continue;
     put(l.at, l.deg, false);
   }
-  if (main && angle !== null) put(main, angle, true);
   ctx.restore();
 }
