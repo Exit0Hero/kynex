@@ -55,3 +55,17 @@ Real phones and a goniometer comparison are still needed (PHYSICAL, CLINICAL).
 - **Tilted start.** Up to 15 degrees was accepted as "straight" and shifted the neck result (two clips, about 14 degrees).
   The limit is now 7. The earlier replay values for lateral-flexion-3 (21 left) and rotation-9 were wrong for this reason.
 - Evidence: INTEGRATION on a laptop with recorded chest-up footage (one side real, the other mirrored). PHYSICAL: pending.
+
+## Neck method changed: protocol 2 (31 Dec 2026, owner's decision)
+- The neck is a lever on the shoulder line. Shoulder to shoulder is the fixed base; upright, the neck makes a right angle
+  with it on both sides; the movement away from that is the result. Before, the slope of the ear line was compared with
+  the shoulders.
+- The lever turns 0.15 shoulder widths above the middle of the line, about the base of the neck (provisional: the
+  camera's shoulder points are the joints, which lie lower), and ends midway between the ears.
+- The shoulder line is steadied over about 200 ms; the head is not. A tilted or turning phone cancels out (simulated).
+- At the start the line must be within 12 degrees of level; during a try it may move 15 degrees, else the try is lost.
+- One ear may be faint during a bend (never both), and the screen says why a try did not count.
+- The two methods give different numbers for the same movement: 21-22 against 26-28 degrees on the same chest-up clip.
+  Neither has been compared with a hand-held angle tool. Protocol 1 results are never compared with protocol 2.
+- CHANGE_DEG for the neck was chosen for protocol 1 and is still provisional.
+- Evidence: SIMULATED and INTEGRATION (laptop, recorded footage). PHYSICAL: pending.

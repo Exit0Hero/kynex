@@ -4,7 +4,7 @@ import { LM, mobility, type Point3, type PoseFrame } from "../src/index.ts";
 
 // Pass marks M1-M6: docs/mobility/2026-12-31-mobility-baseline-design.md. SIMULATED evidence only.
 type Side = "left" | "right";
-interface Pose { neck?: number; arm?: number; bend?: number; ankle?: number; knee?: number; heel?: number; look?: number }
+interface Pose { neck?: number; arm?: number; bend?: number; ankle?: number; knee?: number; heel?: number; look?: number; ears?: number; roll?: number }
 const R = Math.PI / 180, ASPECT = 9 / 16;
 const polar = (o: { x: number; y: number }, deg: number, len: number, dir: number) => ({ x: o.x + Math.sin(deg * R) * len * dir, y: o.y + Math.cos(deg * R) * len });
 
@@ -21,8 +21,10 @@ function frame(t: number, view: "front" | "side", p: Pose, near: Side = "right",
       put(LM[`${s}Hip`], { x: cx + 0.05 * k, y: 0.55 });
       put(LM[`${s}Knee`], { x: cx + 0.05 * k, y: 0.73 });
       put(LM[`${s}Ankle`], { x: cx + 0.05 * k, y: 0.9 });
-      const n = (p.neck ?? 0) * R; // positive: toward the patient's left (picture right)
-      const c = { x: cx + Math.sin(n) * 0.11, y: 0.3 - Math.cos(n) * 0.11 };
+      // The head turns about the base of the neck, 0.15 shoulder widths above the shoulder line (protocol 2).
+      const lean = (p.neck ?? 0) * R; // positive: toward the patient's left (picture right)
+      const c = { x: cx + Math.sin(lean) * 0.1, y: 0.3 - 0.024 - Math.cos(lean) * 0.1 };
+      const n = (p.ears ?? p.neck ?? 0) * R;
       put(LM[`${s}Ear`], { x: c.x + Math.cos(n) * 0.04 * k, y: c.y + Math.sin(n) * 0.04 * k });
       put(LM.nose, { x: c.x + (p.look ?? 0) * 0.04 * Math.cos(n), y: c.y + (p.look ?? 0) * 0.04 * Math.sin(n) });
     }
@@ -46,6 +48,11 @@ function frame(t: number, view: "front" | "side", p: Pose, near: Side = "right",
       put(LM[`${s}Ear`], { x: sh.x, y: sh.y - 0.1 }, z);
     }
     put(LM.nose, { x: sh.x + 0.05 * dir, y: sh.y - 0.1 });
+  }
+  if (p.roll) for (const q of pts.values()) { // the whole picture turned, as with a tilted phone
+    const a = p.roll * R, x = q.x - 0.28, y = q.y - 0.5;
+    q.x = 0.28 + x * Math.cos(a) - y * Math.sin(a);
+    q.y = 0.5 + x * Math.sin(a) + y * Math.cos(a);
   }
   const image: Point3[] = [], world: Point3[] = [];
   for (let i = 0; i < 33; i++) {
@@ -123,7 +130,7 @@ describe("mobility measurement (simulated)", () => {
     near(run({ joint: "neck", side: null }, { peak: 38, spike: 30 }).m.best("left"), 38, 2, "neck");
   });
   test("M4: a needed joint hidden near the top gives no number", () => {
-    const hide: Record<string, number[]> = { shoulder: [LM.leftElbow, LM.rightElbow], hip: [LM.leftShoulder, LM.rightShoulder], ankle: [LM.leftKnee, LM.rightKnee], neck: [LM.leftEar] };
+    const hide: Record<string, number[]> = { shoulder: [LM.leftElbow, LM.rightElbow], hip: [LM.leftShoulder, LM.rightShoulder], ankle: [LM.leftKnee, LM.rightKnee], neck: [LM.leftShoulder] };
     for (const [step, peak] of [...CASES, [{ joint: "neck", side: null }, 38] as [mobility.MobilityStep, number]]) {
       const { m, blocks } = run(step, { peak, o: (deg) => (deg > peak * 0.7 ? { hide: hide[step.joint] } : {}) });
       assert.equal(m.best(step.joint === "neck" ? "left" : step.side), null, step.joint);
@@ -162,6 +169,25 @@ describe("mobility measurement (simulated)", () => {
       assert.equal(l.block, want);
       assert.equal(l.phase, want ? "placing" : "ready");
     }
+  });
+  test("protocol 2: the neck is a lever on the shoulder line, not the slope of the face", () => {
+    const tilted = run({ joint: "neck", side: null }, { peak: 0, extra: (_d) => ({ neck: 0, ears: 25 }) });
+    assert.equal(tilted.m.snapshot().tries.length, 0, "ears that slope while the neck stays upright are not a neck movement");
+    near(run({ joint: "neck", side: null }, { peak: 35, extra: () => ({ ears: 5 }) }).m.best("left"), 35, 2, "neck moves, face stays level");
+  });
+  test("a tilted or slowly turning phone does not change the neck result", () => {
+    near(run({ joint: "neck", side: null }, { peak: 35, extra: () => ({ roll: 8 }) }).m.best("left"), 35, 2, "tilted phone");
+    near(run({ joint: "neck", side: null }, { peak: 35, extra: (d) => ({ roll: d / 5 }) }).m.best("left"), 35, 2, "turning phone");
+  });
+  test("a lost try says why, and shoulders that tip along do not count", () => {
+    const { m, blocks } = run({ joint: "neck", side: null }, { peak: 35, extra: (d) => ({ roll: d * 0.8 }) });
+    assert.equal(m.best("left"), null);
+    assert.ok(blocks.has("shoulders-still"));
+    assert.equal(m.snapshot().lost[0], "shoulders-still");
+    const uneven = new mobility.MobilityMeasurer({ joint: "neck", side: null });
+    let l = uneven.snapshot();
+    for (let i = 0; i < 40; i++) l = uneven.update(frame(i * 33, "front", { roll: 16 }));
+    assert.equal(l.block, "shoulders-level");
   });
   test("M6: an arm past vertical reads above 180", () => {
     near(run({ joint: "shoulder", side: "left" }, { peak: 205 }).m.best("left"), 205, 2, "past vertical");
