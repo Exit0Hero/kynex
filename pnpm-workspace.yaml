@@ -12,7 +12,8 @@ onlyBuiltDependencies:
 # dev-only tools, never shipped to patients. Force the patched versions. Capacitor only calls
 # tar.extract({ file, cwd }), which tar 8 keeps unchanged. Remove these once both ask for the fixed versions.
 overrides:
-  "@capacitor/cli>tar": "^8.1.3"
+  # 30 Dec 2026: raised to 8.1.5 for GHSA-q6pp-gp3x-fc7h and GHSA-qxp6-2fh7-hvwj (both high, tar <= 8.1.4).
+  "@capacitor/cli>tar": "^8.1.5"
   "cross-spawn@>=7.0.0 <7.1.1": "^7.1.2"
   # GHSA-rwwr-mcmf-whxp in Capacitor's development tooling.
   "plist@<5.0.1": "5.0.1"
