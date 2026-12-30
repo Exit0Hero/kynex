@@ -114,8 +114,8 @@ test("D2-2: a still person gives no trial from episodes", () => {
 
 test("Day 2: not-measurable episodes give no trial and are counted by reason; counted reps stay linked", () => {
   const { trials, notMeasurable } = trialsFromEpisodes([
-    { side: "left", status: "not-measurable", reason: "interrupted: identity doubt", startMs: 0, peakMs: 0, endMs: 900, startValue: null, peakValue: null, activeRange: null, noiseFloor: 2, minReliable: 6, frames: 27, measuredFrames: 10, reachedCountingTarget: null, links: [] },
-    { side: "left", status: "measured", reason: null, startMs: 1000, peakMs: 1500, endMs: 2000, startValue: 5, peakValue: 95, activeRange: 90, noiseFloor: 2, minReliable: 6, frames: 30, measuredFrames: 30, reachedCountingTarget: true, links: ["counted"] },
+    { side: "left", status: "not-measurable", reason: "interrupted: identity doubt", startMs: 0, peakMs: 0, endMs: 900, startValue: null, peakValue: null, activeRange: null, noiseFloor: 2, minReliable: 6, frames: 27, measuredFrames: 10, reachedCountingTarget: null, links: [], visibility: "fully-seen", turnAtPeak: 0, confidence: 0.99, reliable: false, exclusions: ["not measured"] },
+    { side: "left", status: "measured", reason: null, startMs: 1000, peakMs: 1500, endMs: 2000, startValue: 5, peakValue: 95, activeRange: 90, noiseFloor: 2, minReliable: 6, frames: 30, measuredFrames: 30, reachedCountingTarget: true, links: ["counted"], visibility: "fully-seen", turnAtPeak: 0, confidence: 0.99, reliable: true, exclusions: [] },
   ]);
   assert.deepEqual(notMeasurable, { "interrupted: identity doubt": 1 });
   assert.equal(trials.length, 1);
@@ -140,4 +140,62 @@ test("S3-5b: inside the view limit accepted; outside marked not usable with the 
   }
   assert.equal(viewLimitReason("side-bend", 80), null);
   assert.ok(!summarise("elbow-flexion", "deg", trial(80), null)[0]!.reasons.some((r) => /view limit/.test(r)));
+});
+
+// Sprint 3 Day 4 (criteria bench/results/2026-12-31-sprint3-day4/CRITERIA.md), O-1 and O-3: orientation, visibility and
+// confidence come from the tracker itself and an unreliable episode never reaches a recovery comparison.
+function occludedRaises(peak: number, n: number, hideFrom: number, vis: number): PoseFrame[] {
+  // Arm raises on the left; between hideFrom and the end of each raise the left elbow and wrist are scored `vis`.
+  const frames = session(n, peak, (v) => ({ abdL: v }));
+  return frames.map((f) => {
+      const ph = (f.t - 2500) % 3400;
+      if (f.t < 2500 || f.t > 2500 + n * 3400 || ph < hideFrom || ph > 2400) return f;
+      const image = f.image.map((p, j) => (j === 13 || j === 15 ? { ...p, visibility: vis } : p));
+      return { ...f, image };
+    });
+}
+
+test("Day 4 O-1: episodes carry body turn, visibility class and confidence from the tracker", () => {
+  const tr = new ExerciseTracker(abduction, { measurementEpisodes: true });
+  for (const f of raises(60)) tr.update(f);
+  const eps = tr.finish().measurement!.episodes.filter((e) => e.status === "measured");
+  assert.ok(eps.length >= 6);
+  for (const e of eps) {
+    assert.equal(e.visibility, "fully-seen");
+    assert.ok(e.turnAtPeak !== null && Math.abs(e.turnAtPeak) <= 5, `turn ${e.turnAtPeak}`);
+    assert.ok(e.confidence !== null && e.confidence > 0.9);
+    assert.equal(e.reliable, true);
+    assert.deepEqual(e.exclusions, []);
+  }
+});
+
+test("Day 4 O-3: an arm hidden at the peak is classed hidden and gives no trial; partly hidden gives none either", () => {
+  for (const [hideFrom, cls] of [[900, "hidden"], [1700, "partly-seen"]] as const) {
+    const tr = new ExerciseTracker(abduction, { measurementEpisodes: true });
+    for (const f of occludedRaises(60, 4, hideFrom, 0.3)) tr.update(f);
+    const eps = tr.finish().measurement!.episodes.filter((e) => e.side === "left");
+    assert.ok(eps.length >= 3, `${cls}: ${eps.length} episodes`);
+    // Every episode is unreliable; the measured movements carry the expected class (short "too-short" tail fragments
+    // inside the hidden part are classed hidden, which is also excluded).
+    assert.ok(eps.every((e) => e.reliable === false && e.exclusions.length > 0), JSON.stringify(eps.map((e) => [e.visibility, e.exclusions])));
+    const main = eps.filter((e) => e.status === "measured");
+    assert.ok(main.length >= 3 && main.every((e) => e.visibility === cls), JSON.stringify(main.map((e) => e.visibility)));
+    const { trials, excluded } = trialsFromEpisodes(eps);
+    assert.equal(trials.length, 0, cls);
+    assert.ok(Object.values(excluded).reduce((a, b) => a + b, 0) >= 3);
+  }
+});
+
+test("Day 4 O-3: a squat filmed at 60 deg body turn (outside the 0-45 deg SIMULATED limit) gives no trial", () => {
+  const frames = session(4, 50, (v) => ({ kneeFlex: v, turn: 60 }));
+  const tr = new ExerciseTracker(squat, { measurementEpisodes: true });
+  for (const f of frames) tr.update(f);
+  const eps = tr.finish().measurement!.episodes.filter((e) => e.status === "measured");
+  assert.ok(eps.length >= 3, `${eps.length}`);
+  assert.ok(eps.every((e) => !e.reliable && e.exclusions.some((x) => /outside this exercise's measured view limit/.test(x))));
+  assert.equal(trialsFromEpisodes(eps).trials.length, 0);
+});
+
+test("Day 4 O-5: view limits are labelled SIMULATED and not clinically validated", () => {
+  for (const lim of Object.values(VIEW_LIMITS)) { assert.equal(lim.tier, "SIMULATED"); assert.equal(lim.clinicallyValidated, false); }
 });

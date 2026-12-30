@@ -247,6 +247,8 @@ sessionsRouter.post("/sessions/:sessionId/exercises", requireRole("patient"), as
         capture: input.capture ?? null,
         // Approved 24 Dec 2026: confirmed form faults for the recap (camera results only).
         formEvents: input.mode === "camera" ? input.formEvents ?? null : null,
+        // Sprint 3 Day 4: measured movements with orientation, visibility and reliability (test switch only; camera only).
+        measurement: input.mode === "camera" ? input.measurement ?? null : null,
       })
       .onConflictDoNothing()
       .returning({ id: sessionExercises.id });

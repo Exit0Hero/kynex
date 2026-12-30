@@ -13,6 +13,8 @@ import { MovementPattern } from "../lib/movement-pattern.ts";
 import { diagOn, diagEvent, diagTrack, diagDownload } from "../lib/camera-diag.ts";
 import { phase2Motion } from "../lib/phase2-motion.ts";
 import { trackerCameraOptions } from "../lib/tracker-camera-options.ts";
+import { savedMeasurement } from "../lib/measurement-report.ts";
+import type { SessionResult as ExperimentalSessionResult } from "@kynex/motion-experimental";
 import { MAX_OVERLAY_AGE_MS, OverlayLifetime, OverlayPerformance, previewPose } from "../lib/skeleton-overlay.ts";
 import { drawPose, useCamera, type FrameTiming } from "../lib/pose.ts";
 import { cameraErrorText } from "../lib/camera-errors.ts";
@@ -514,6 +516,9 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
             joints: e.joints.filter((j) => j >= 0 && j <= 32).slice(0, 33),
           })),
       ).slice(0, 300);
+      // Sprint 3 Day 4 (O-2): every measured movement with orientation, visibility and reliability, for the report data.
+      // Only when the tracker ran with the measurementEpisodes test switch (off for everyone); nothing shown live.
+      const measurement = savedMeasurement(sets as unknown as { r: ExperimentalSessionResult; goT: number }[], (t) => track.current.rel(t), setOf);
       const faultCounts: Record<string, number> = {};
       for (const { r } of counted) for (const [k, n] of Object.entries(r.faultCounts)) faultCounts[k] = (faultCounts[k] ?? 0) + n;
       // Best range across both sides: the one furthest toward the target.
@@ -562,6 +567,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
           // The checkpoint never keeps the track (save-recovery.ts), so a peek does not encode it.
           track: peek ? null : track.current.encode(),
           ...(formEvents.length ? { formEvents } : {}),
+          ...(measurement ? { measurement } : {}),
           capture: {
             engine: engine.choice,
             engineVersion: engine.version,

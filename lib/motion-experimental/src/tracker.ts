@@ -1,4 +1,5 @@
 import { reliabilityOf } from "./reliability.ts";
+import { viewLimitReason } from "./measurement/view-limits.ts";
 import { EpisodeFinder, linkEpisodes, type MeasureSample, type MovementEpisode, type NotMeasuredReason } from "./measurement/episodes.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
@@ -1089,7 +1090,10 @@ export class ExerciseTracker {
       if (doubt) reason = "identity-doubt";
       else if (!looped) reason = this.status === "placing" || this.status === "calibrating" || this.status === "not-visible" || this.status === "wrong-view" ? this.status : "bridged";
       else if (m.value === null) reason = "no-value";
-      const sample: MeasureSample = { t: f.t, v: reason ? null : m.value, reason, confidence: this.lastVisibility, raw: reason ? null : m.rawValue };
+      // Sprint 3 Day 4 (O-1): this side's lowest required-joint visibility and the tracker's own body turn, per frame.
+      let minVis = 1;
+      for (const i of this.def.required(this.sideFor(m, f))) minVis = Math.min(minVis, f.image[i]?.visibility ?? 0);
+      const sample: MeasureSample = { t: f.t, v: reason ? null : m.value, reason, confidence: this.lastVisibility, raw: reason ? null : m.rawValue, minVis, turn: this.turn ?? null };
       this.streamFrames++;
       if (reason) this.streamReasons[reason] = (this.streamReasons[reason] ?? 0) + 1;
       else this.streamMeasured++;
@@ -2451,6 +2455,11 @@ export class ExerciseTracker {
   private measurementSummary(): MeasurementSummary {
     const episodes = [...this.finders.values()].flatMap((f) => f.snapshot()).sort((a, b) => a.startMs - b.startMs);
     linkEpisodes(episodes, { reps: this.reps, uncertain: this.uncertain, small: this.small });
+    // Sprint 3 Day 4 (O-3): outside the exercise's measured view limit (SIMULATED) = not used for comparisons.
+    for (const e of episodes) {
+      const outside = viewLimitReason(this.def.id, e.turnAtPeak);
+      if (outside) { e.exclusions = [...e.exclusions, outside]; e.reliable = false; }
+    }
     const belowReliable: Partial<Record<Side, number>> = {};
     for (const [s, f] of this.finders) belowReliable[s] = f.belowReliable;
     return { frames: this.streamFrames, measured: this.streamMeasured, notMeasured: { ...this.streamReasons }, episodes, belowReliable };

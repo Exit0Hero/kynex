@@ -1450,6 +1450,39 @@ export const getSessionResponseExercisesItemFormEventsItemJointsItemMax = 32;
 
 export const getSessionResponseExercisesItemFormEventsItemJointsMax = 33;
 
+export const getSessionResponseExercisesItemMeasurementFramesMin = 0;
+export const getSessionResponseExercisesItemMeasurementFramesMax = 1000000;
+
+export const getSessionResponseExercisesItemMeasurementMeasuredFramesMin = 0;
+export const getSessionResponseExercisesItemMeasurementMeasuredFramesMax = 1000000;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemSetMax = 20;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemReasonMax = 60;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemStartMsMin = 0;
+export const getSessionResponseExercisesItemMeasurementEpisodesItemStartMsMax = 7200000;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMin = 0;
+export const getSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMax = 7200000;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemEndMsMin = 0;
+export const getSessionResponseExercisesItemMeasurementEpisodesItemEndMsMax = 7200000;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemLinksMax = 4;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMin = -180;
+export const getSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMax = 180;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMin = 0;
+export const getSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMax = 1;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemExclusionsItemMax = 160;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesItemExclusionsMax = 6;
+
+export const getSessionResponseExercisesItemMeasurementEpisodesMax = 300;
+
 
 
 export const GetSessionResponse = zod.object({
@@ -1682,7 +1715,32 @@ export const GetSessionResponse = zod.object({
   "startMs": zod.int().min(getSessionResponseExercisesItemFormEventsItemStartMsMin).max(getSessionResponseExercisesItemFormEventsItemStartMsMax),
   "endMs": zod.int().min(getSessionResponseExercisesItemFormEventsItemEndMsMin).max(getSessionResponseExercisesItemFormEventsItemEndMsMax),
   "joints": zod.array(zod.int().min(getSessionResponseExercisesItemFormEventsItemJointsItemMin).max(getSessionResponseExercisesItemFormEventsItemJointsItemMax)).max(getSessionResponseExercisesItemFormEventsItemJointsMax)
-}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional()
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional(),
+  "measurement": zod.object({
+  "tier": zod.enum(['SIMULATED']),
+  "clinicallyValidated": zod.literal(false),
+  "frames": zod.int().min(getSessionResponseExercisesItemMeasurementFramesMin).max(getSessionResponseExercisesItemMeasurementFramesMax),
+  "measuredFrames": zod.int().min(getSessionResponseExercisesItemMeasurementMeasuredFramesMin).max(getSessionResponseExercisesItemMeasurementMeasuredFramesMax),
+  "episodes": zod.array(zod.object({
+  "set": zod.int().min(1).max(getSessionResponseExercisesItemMeasurementEpisodesItemSetMax),
+  "side": zod.enum(['left', 'right']),
+  "status": zod.enum(['measured', 'not-measurable']),
+  "reason": zod.string().max(getSessionResponseExercisesItemMeasurementEpisodesItemReasonMax).nullable(),
+  "startMs": zod.int().min(getSessionResponseExercisesItemMeasurementEpisodesItemStartMsMin).max(getSessionResponseExercisesItemMeasurementEpisodesItemStartMsMax),
+  "peakMs": zod.int().min(getSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMin).max(getSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMax),
+  "endMs": zod.int().min(getSessionResponseExercisesItemMeasurementEpisodesItemEndMsMin).max(getSessionResponseExercisesItemMeasurementEpisodesItemEndMsMax),
+  "startValue": zod.number().nullable(),
+  "peakValue": zod.number().nullable(),
+  "activeRange": zod.number().nullable(),
+  "reachedCountingTarget": zod.boolean().nullable(),
+  "links": zod.array(zod.enum(['counted', 'partial', 'unconfirmed', 'small'])).max(getSessionResponseExercisesItemMeasurementEpisodesItemLinksMax),
+  "visibility": zod.enum(['fully-seen', 'partly-seen', 'hidden']),
+  "turnAtPeak": zod.int().min(getSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMin).max(getSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMax).nullable(),
+  "confidence": zod.number().min(getSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMin).max(getSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMax).nullable(),
+  "reliable": zod.boolean(),
+  "exclusions": zod.array(zod.string().max(getSessionResponseExercisesItemMeasurementEpisodesItemExclusionsItemMax)).max(getSessionResponseExercisesItemMeasurementEpisodesItemExclusionsMax)
+}).describe('One movement episode. Times are ms from the track start, like reps; values in the exercise\'s metric units. An unreliable episode is never used for comparisons.')).max(getSessionResponseExercisesItemMeasurementEpisodesMax)
+}).optional().describe('Optional (Sprint 3 Day 4, 31 Dec 2026): every movement the camera measured, counted or not, with camera orientation, joint visibility and confidence, and whether it may be used for recovery comparisons. Sent only while the measurementEpisodes test switch is on (off for everyone). SIMULATED engineering estimates, not clinically validated. Camera only.')
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -1827,6 +1885,39 @@ export const saveSessionExerciseBodyFormEventsItemJointsItemMax = 32;
 export const saveSessionExerciseBodyFormEventsItemJointsMax = 33;
 
 export const saveSessionExerciseBodyFormEventsMax = 300;
+
+export const saveSessionExerciseBodyMeasurementFramesMin = 0;
+export const saveSessionExerciseBodyMeasurementFramesMax = 1000000;
+
+export const saveSessionExerciseBodyMeasurementMeasuredFramesMin = 0;
+export const saveSessionExerciseBodyMeasurementMeasuredFramesMax = 1000000;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemSetMax = 20;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemReasonMax = 60;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemStartMsMin = 0;
+export const saveSessionExerciseBodyMeasurementEpisodesItemStartMsMax = 7200000;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemPeakMsMin = 0;
+export const saveSessionExerciseBodyMeasurementEpisodesItemPeakMsMax = 7200000;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemEndMsMin = 0;
+export const saveSessionExerciseBodyMeasurementEpisodesItemEndMsMax = 7200000;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemLinksMax = 4;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemTurnAtPeakMin = -180;
+export const saveSessionExerciseBodyMeasurementEpisodesItemTurnAtPeakMax = 180;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemConfidenceMin = 0;
+export const saveSessionExerciseBodyMeasurementEpisodesItemConfidenceMax = 1;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemExclusionsItemMax = 160;
+
+export const saveSessionExerciseBodyMeasurementEpisodesItemExclusionsMax = 6;
+
+export const saveSessionExerciseBodyMeasurementEpisodesMax = 300;
 
 
 
@@ -1999,7 +2090,32 @@ export const SaveSessionExerciseBody = zod.object({
   "startMs": zod.int().min(saveSessionExerciseBodyFormEventsItemStartMsMin).max(saveSessionExerciseBodyFormEventsItemStartMsMax),
   "endMs": zod.int().min(saveSessionExerciseBodyFormEventsItemEndMsMin).max(saveSessionExerciseBodyFormEventsItemEndMsMax),
   "joints": zod.array(zod.int().min(saveSessionExerciseBodyFormEventsItemJointsItemMin).max(saveSessionExerciseBodyFormEventsItemJointsItemMax)).max(saveSessionExerciseBodyFormEventsItemJointsMax)
-}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).max(saveSessionExerciseBodyFormEventsMax).optional().describe('Optional (24 Dec 2026): each confirmed form fault, for the video recap. Camera only.')
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).max(saveSessionExerciseBodyFormEventsMax).optional().describe('Optional (24 Dec 2026): each confirmed form fault, for the video recap. Camera only.'),
+  "measurement": zod.object({
+  "tier": zod.enum(['SIMULATED']),
+  "clinicallyValidated": zod.literal(false),
+  "frames": zod.int().min(saveSessionExerciseBodyMeasurementFramesMin).max(saveSessionExerciseBodyMeasurementFramesMax),
+  "measuredFrames": zod.int().min(saveSessionExerciseBodyMeasurementMeasuredFramesMin).max(saveSessionExerciseBodyMeasurementMeasuredFramesMax),
+  "episodes": zod.array(zod.object({
+  "set": zod.int().min(1).max(saveSessionExerciseBodyMeasurementEpisodesItemSetMax),
+  "side": zod.enum(['left', 'right']),
+  "status": zod.enum(['measured', 'not-measurable']),
+  "reason": zod.string().max(saveSessionExerciseBodyMeasurementEpisodesItemReasonMax).nullable(),
+  "startMs": zod.int().min(saveSessionExerciseBodyMeasurementEpisodesItemStartMsMin).max(saveSessionExerciseBodyMeasurementEpisodesItemStartMsMax),
+  "peakMs": zod.int().min(saveSessionExerciseBodyMeasurementEpisodesItemPeakMsMin).max(saveSessionExerciseBodyMeasurementEpisodesItemPeakMsMax),
+  "endMs": zod.int().min(saveSessionExerciseBodyMeasurementEpisodesItemEndMsMin).max(saveSessionExerciseBodyMeasurementEpisodesItemEndMsMax),
+  "startValue": zod.number().nullable(),
+  "peakValue": zod.number().nullable(),
+  "activeRange": zod.number().nullable(),
+  "reachedCountingTarget": zod.boolean().nullable(),
+  "links": zod.array(zod.enum(['counted', 'partial', 'unconfirmed', 'small'])).max(saveSessionExerciseBodyMeasurementEpisodesItemLinksMax),
+  "visibility": zod.enum(['fully-seen', 'partly-seen', 'hidden']),
+  "turnAtPeak": zod.int().min(saveSessionExerciseBodyMeasurementEpisodesItemTurnAtPeakMin).max(saveSessionExerciseBodyMeasurementEpisodesItemTurnAtPeakMax).nullable(),
+  "confidence": zod.number().min(saveSessionExerciseBodyMeasurementEpisodesItemConfidenceMin).max(saveSessionExerciseBodyMeasurementEpisodesItemConfidenceMax).nullable(),
+  "reliable": zod.boolean(),
+  "exclusions": zod.array(zod.string().max(saveSessionExerciseBodyMeasurementEpisodesItemExclusionsItemMax)).max(saveSessionExerciseBodyMeasurementEpisodesItemExclusionsMax)
+}).describe('One movement episode. Times are ms from the track start, like reps; values in the exercise\'s metric units. An unreliable episode is never used for comparisons.')).max(saveSessionExerciseBodyMeasurementEpisodesMax)
+}).optional().describe('Optional (Sprint 3 Day 4, 31 Dec 2026): every movement the camera measured, counted or not, with camera orientation, joint visibility and confidence, and whether it may be used for recovery comparisons. Sent only while the measurementEpisodes test switch is on (off for everyone). SIMULATED engineering estimates, not clinically validated. Camera only.')
 })
 
 export const SaveSessionExerciseResponse = zod.object({
@@ -2108,6 +2224,39 @@ export const finishSessionResponseExercisesItemFormEventsItemJointsItemMin = 0;
 export const finishSessionResponseExercisesItemFormEventsItemJointsItemMax = 32;
 
 export const finishSessionResponseExercisesItemFormEventsItemJointsMax = 33;
+
+export const finishSessionResponseExercisesItemMeasurementFramesMin = 0;
+export const finishSessionResponseExercisesItemMeasurementFramesMax = 1000000;
+
+export const finishSessionResponseExercisesItemMeasurementMeasuredFramesMin = 0;
+export const finishSessionResponseExercisesItemMeasurementMeasuredFramesMax = 1000000;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemSetMax = 20;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemReasonMax = 60;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemStartMsMin = 0;
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemStartMsMax = 7200000;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMin = 0;
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMax = 7200000;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemEndMsMin = 0;
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemEndMsMax = 7200000;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemLinksMax = 4;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMin = -180;
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMax = 180;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMin = 0;
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMax = 1;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemExclusionsItemMax = 160;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesItemExclusionsMax = 6;
+
+export const finishSessionResponseExercisesItemMeasurementEpisodesMax = 300;
 
 
 
@@ -2341,7 +2490,32 @@ export const FinishSessionResponse = zod.object({
   "startMs": zod.int().min(finishSessionResponseExercisesItemFormEventsItemStartMsMin).max(finishSessionResponseExercisesItemFormEventsItemStartMsMax),
   "endMs": zod.int().min(finishSessionResponseExercisesItemFormEventsItemEndMsMin).max(finishSessionResponseExercisesItemFormEventsItemEndMsMax),
   "joints": zod.array(zod.int().min(finishSessionResponseExercisesItemFormEventsItemJointsItemMin).max(finishSessionResponseExercisesItemFormEventsItemJointsItemMax)).max(finishSessionResponseExercisesItemFormEventsItemJointsMax)
-}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional()
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional(),
+  "measurement": zod.object({
+  "tier": zod.enum(['SIMULATED']),
+  "clinicallyValidated": zod.literal(false),
+  "frames": zod.int().min(finishSessionResponseExercisesItemMeasurementFramesMin).max(finishSessionResponseExercisesItemMeasurementFramesMax),
+  "measuredFrames": zod.int().min(finishSessionResponseExercisesItemMeasurementMeasuredFramesMin).max(finishSessionResponseExercisesItemMeasurementMeasuredFramesMax),
+  "episodes": zod.array(zod.object({
+  "set": zod.int().min(1).max(finishSessionResponseExercisesItemMeasurementEpisodesItemSetMax),
+  "side": zod.enum(['left', 'right']),
+  "status": zod.enum(['measured', 'not-measurable']),
+  "reason": zod.string().max(finishSessionResponseExercisesItemMeasurementEpisodesItemReasonMax).nullable(),
+  "startMs": zod.int().min(finishSessionResponseExercisesItemMeasurementEpisodesItemStartMsMin).max(finishSessionResponseExercisesItemMeasurementEpisodesItemStartMsMax),
+  "peakMs": zod.int().min(finishSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMin).max(finishSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMax),
+  "endMs": zod.int().min(finishSessionResponseExercisesItemMeasurementEpisodesItemEndMsMin).max(finishSessionResponseExercisesItemMeasurementEpisodesItemEndMsMax),
+  "startValue": zod.number().nullable(),
+  "peakValue": zod.number().nullable(),
+  "activeRange": zod.number().nullable(),
+  "reachedCountingTarget": zod.boolean().nullable(),
+  "links": zod.array(zod.enum(['counted', 'partial', 'unconfirmed', 'small'])).max(finishSessionResponseExercisesItemMeasurementEpisodesItemLinksMax),
+  "visibility": zod.enum(['fully-seen', 'partly-seen', 'hidden']),
+  "turnAtPeak": zod.int().min(finishSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMin).max(finishSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMax).nullable(),
+  "confidence": zod.number().min(finishSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMin).max(finishSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMax).nullable(),
+  "reliable": zod.boolean(),
+  "exclusions": zod.array(zod.string().max(finishSessionResponseExercisesItemMeasurementEpisodesItemExclusionsItemMax)).max(finishSessionResponseExercisesItemMeasurementEpisodesItemExclusionsMax)
+}).describe('One movement episode. Times are ms from the track start, like reps; values in the exercise\'s metric units. An unreliable episode is never used for comparisons.')).max(finishSessionResponseExercisesItemMeasurementEpisodesMax)
+}).optional().describe('Optional (Sprint 3 Day 4, 31 Dec 2026): every movement the camera measured, counted or not, with camera orientation, joint visibility and confidence, and whether it may be used for recovery comparisons. Sent only while the measurementEpisodes test switch is on (off for everyone). SIMULATED engineering estimates, not clinically validated. Camera only.')
 })),
   "totals": zod.object({
   "repsFull": zod.int(),
@@ -2449,6 +2623,39 @@ export const reviewSessionResponseExercisesItemFormEventsItemJointsItemMin = 0;
 export const reviewSessionResponseExercisesItemFormEventsItemJointsItemMax = 32;
 
 export const reviewSessionResponseExercisesItemFormEventsItemJointsMax = 33;
+
+export const reviewSessionResponseExercisesItemMeasurementFramesMin = 0;
+export const reviewSessionResponseExercisesItemMeasurementFramesMax = 1000000;
+
+export const reviewSessionResponseExercisesItemMeasurementMeasuredFramesMin = 0;
+export const reviewSessionResponseExercisesItemMeasurementMeasuredFramesMax = 1000000;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemSetMax = 20;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemReasonMax = 60;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemStartMsMin = 0;
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemStartMsMax = 7200000;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMin = 0;
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMax = 7200000;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemEndMsMin = 0;
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemEndMsMax = 7200000;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemLinksMax = 4;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMin = -180;
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMax = 180;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMin = 0;
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMax = 1;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemExclusionsItemMax = 160;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesItemExclusionsMax = 6;
+
+export const reviewSessionResponseExercisesItemMeasurementEpisodesMax = 300;
 
 
 
@@ -2682,7 +2889,32 @@ export const ReviewSessionResponse = zod.object({
   "startMs": zod.int().min(reviewSessionResponseExercisesItemFormEventsItemStartMsMin).max(reviewSessionResponseExercisesItemFormEventsItemStartMsMax),
   "endMs": zod.int().min(reviewSessionResponseExercisesItemFormEventsItemEndMsMin).max(reviewSessionResponseExercisesItemFormEventsItemEndMsMax),
   "joints": zod.array(zod.int().min(reviewSessionResponseExercisesItemFormEventsItemJointsItemMin).max(reviewSessionResponseExercisesItemFormEventsItemJointsItemMax)).max(reviewSessionResponseExercisesItemFormEventsItemJointsMax)
-}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional()
+}).describe('A confirmed form fault (camera engine, debounced, reliably seen joints only). Times are ms from the track start, like reps.')).optional(),
+  "measurement": zod.object({
+  "tier": zod.enum(['SIMULATED']),
+  "clinicallyValidated": zod.literal(false),
+  "frames": zod.int().min(reviewSessionResponseExercisesItemMeasurementFramesMin).max(reviewSessionResponseExercisesItemMeasurementFramesMax),
+  "measuredFrames": zod.int().min(reviewSessionResponseExercisesItemMeasurementMeasuredFramesMin).max(reviewSessionResponseExercisesItemMeasurementMeasuredFramesMax),
+  "episodes": zod.array(zod.object({
+  "set": zod.int().min(1).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemSetMax),
+  "side": zod.enum(['left', 'right']),
+  "status": zod.enum(['measured', 'not-measurable']),
+  "reason": zod.string().max(reviewSessionResponseExercisesItemMeasurementEpisodesItemReasonMax).nullable(),
+  "startMs": zod.int().min(reviewSessionResponseExercisesItemMeasurementEpisodesItemStartMsMin).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemStartMsMax),
+  "peakMs": zod.int().min(reviewSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMin).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemPeakMsMax),
+  "endMs": zod.int().min(reviewSessionResponseExercisesItemMeasurementEpisodesItemEndMsMin).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemEndMsMax),
+  "startValue": zod.number().nullable(),
+  "peakValue": zod.number().nullable(),
+  "activeRange": zod.number().nullable(),
+  "reachedCountingTarget": zod.boolean().nullable(),
+  "links": zod.array(zod.enum(['counted', 'partial', 'unconfirmed', 'small'])).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemLinksMax),
+  "visibility": zod.enum(['fully-seen', 'partly-seen', 'hidden']),
+  "turnAtPeak": zod.int().min(reviewSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMin).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemTurnAtPeakMax).nullable(),
+  "confidence": zod.number().min(reviewSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMin).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemConfidenceMax).nullable(),
+  "reliable": zod.boolean(),
+  "exclusions": zod.array(zod.string().max(reviewSessionResponseExercisesItemMeasurementEpisodesItemExclusionsItemMax)).max(reviewSessionResponseExercisesItemMeasurementEpisodesItemExclusionsMax)
+}).describe('One movement episode. Times are ms from the track start, like reps; values in the exercise\'s metric units. An unreliable episode is never used for comparisons.')).max(reviewSessionResponseExercisesItemMeasurementEpisodesMax)
+}).optional().describe('Optional (Sprint 3 Day 4, 31 Dec 2026): every movement the camera measured, counted or not, with camera orientation, joint visibility and confidence, and whether it may be used for recovery comparisons. Sent only while the measurementEpisodes test switch is on (off for everyone). SIMULATED engineering estimates, not clinically validated. Camera only.')
 })),
   "totals": zod.object({
   "repsFull": zod.int(),

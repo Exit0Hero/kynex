@@ -12,25 +12,8 @@ import type { Calibration } from "./calibration.ts";
 /** Peak error of the engine on 2,160 synthetic sequences (30 Dec 2026): SIMULATED, not a clinical accuracy. */
 export const SIMULATED_ENVELOPE = { medianDeg: 1.7, p95Deg: 7.5, tier: "SIMULATED" as const, source: "run-synthetic --filter experimental-refined, 30 Dec 2026" };
 
-/**
- * Sprint 3 Day 3, S3-5 (bench/results/2026-12-31-sprint3-day3/view-sweep.md): body turn (absolute degrees from facing
- * the camera) in which the exercise's peak error stays within 2 deg of its intended view and at least 90 % of reps are
- * found, at low, waist and high camera heights. SIMULATED (orthographic synthetic skeleton, existing noise models).
- * Exercises not listed have no measured limit and are unchanged.
- */
-export const VIEW_LIMITS: Record<string, { minTurn: number; maxTurn: number; tier: "SIMULATED"; source: string }> = {
-  squat: { minTurn: 0, maxTurn: 45, tier: "SIMULATED", source: "view-sweep 31 Dec 2026, seeds 501-520" },
-  "shoulder-abduction": { minTurn: 0, maxTurn: 30, tier: "SIMULATED", source: "view-sweep 31 Dec 2026, seeds 501-520" },
-  marching: { minTurn: 0, maxTurn: 45, tier: "SIMULATED", source: "view-sweep 31 Dec 2026, seeds 501-520" },
-};
-
-/** Reason the session's body turn is outside the exercise's measured view limit, or null (inside, unknown turn, or no limit). */
-export function viewLimitReason(exerciseId: string, turnDeg: number | null): string | null {
-  const lim = VIEW_LIMITS[exerciseId];
-  if (!lim || turnDeg === null || !Number.isFinite(turnDeg)) return null;
-  const a = Math.abs(turnDeg);
-  return a < lim.minTurn || a > lim.maxTurn ? `body turn ${Math.round(a)} deg is outside this exercise's measured view limit (${lim.minTurn}-${lim.maxTurn} deg, ${lim.tier})` : null;
-}
+export { VIEW_LIMITS, viewLimitReason } from "../measurement/view-limits.ts";
+import { viewLimitReason } from "../measurement/view-limits.ts";
 
 export interface Trial {
   side: Side | null;
@@ -60,22 +43,30 @@ export type NotMeasurableCounts = Partial<Record<NonNullable<MovementEpisode["re
  * counted or not; `reachedTarget` is the episode's counting-target fact, nothing more. Episodes that are not measurable
  * give no trial; their reasons are returned for the report. Separate from `trialsFrom`, which is unchanged.
  */
-export function trialsFromEpisodes(episodes: readonly MovementEpisode[]): { trials: Trial[]; notMeasurable: NotMeasurableCounts } {
+export function trialsFromEpisodes(episodes: readonly MovementEpisode[]): { trials: Trial[]; notMeasurable: NotMeasurableCounts; excluded: Record<string, number> } {
   const trials: Trial[] = [];
   const notMeasurable: NotMeasurableCounts = {};
+  // Sprint 3 Day 4 (O-3): a measured episode that is not reliable (not fully seen, outside the view limit) is never a
+  // trial, so no recovery comparison uses it; counted here by its first exclusion reason.
+  const excluded: Record<string, number> = {};
   for (const e of episodes) {
     if (e.status !== "measured" || e.startValue === null || e.peakValue === null || e.activeRange === null) {
       const k = e.reason ?? "too-short";
       notMeasurable[k] = (notMeasurable[k] ?? 0) + 1;
       continue;
     }
+    if (e.reliable === false) {
+      const k = e.exclusions[0] ?? "not reliable";
+      excluded[k] = (excluded[k] ?? 0) + 1;
+      continue;
+    }
     trials.push({
       side: e.side, startMs: e.startMs, start: e.startValue, startSource: "episode-rest", peak: e.peakValue,
-      activeRange: e.activeRange, turnAtPeak: null, confidence: "ok", reachedTarget: e.reachedCountingTarget === true,
+      activeRange: e.activeRange, turnAtPeak: e.turnAtPeak ?? null, confidence: "ok", reachedTarget: e.reachedCountingTarget === true,
       source: "episode", links: [...e.links],
     });
   }
-  return { trials, notMeasurable };
+  return { trials, notMeasurable, excluded };
 }
 
 export interface Stat { median: number; sd: number; min: number; max: number; n: number }

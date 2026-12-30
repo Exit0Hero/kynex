@@ -24,7 +24,15 @@ export interface MeasureSample {
   confidence: number;
   /** The tracker's own unsmoothed metric on this frame (TrackerOptions.peakRefinement), for the episode peak; null otherwise. */
   raw?: number | null;
+  /** Sprint 3 Day 4: lowest visibility of this side's required joints on this frame (0-1); absent = treated as seen. */
+  minVis?: number;
+  /** Sprint 3 Day 4: the tracker's body turn on this frame, degrees; absent or null = unknown. */
+  turn?: number | null;
 }
+
+/** Sprint 3 Day 4: a required joint is clearly seen at this visibility (the tracker's existing minVisibility, per joint). */
+export const CLEARLY_SEEN = 0.5;
+export type VisibilityClass = "fully-seen" | "partly-seen" | "hidden";
 
 export type EpisodeLink = "counted" | "partial" | "unconfirmed" | "small";
 
@@ -52,6 +60,20 @@ export interface MovementEpisode {
   reachedCountingTarget: boolean | null;
   /** Counting records that overlap this episode in time (filled by linkEpisodes). */
   links: EpisodeLink[];
+  /**
+   * Sprint 3 Day 4 (criteria bench/results/2026-12-31-sprint3-day4/CRITERIA.md), from the frames seen since the movement
+   * was detected: fully seen = every frame measured with every required joint clearly seen; hidden = the peak frame not
+   * clearly seen, or fewer than half the frames fully seen; partly seen otherwise.
+   */
+  visibility: VisibilityClass;
+  /** Body turn at the peak frame (the tracker's own turn), degrees; null if unknown. */
+  turnAtPeak: number | null;
+  /** Mean over the episode's frames of the lowest required-joint visibility (0-1). Reported only. */
+  confidence: number | null;
+  /** Whether the episode may be used for recovery comparisons: measured, fully seen and inside the exercise's view limit. */
+  reliable: boolean;
+  /** Why it may not be used (empty when reliable). */
+  exclusions: string[];
 }
 
 export interface EpisodeOptions {
@@ -85,7 +107,7 @@ export class EpisodeFinder {
   private sds: number[] = [];
   private lastSdT = -Infinity;
   private rest: number | null = null;
-  private moving: null | { startT: number; peakT: number; peakV: number; rest: number; lastSeenT: number; frames: number; measured: number; noise: number; emin: number; raw: { t: number; v: number }[] } = null;
+  private moving: null | { startT: number; peakT: number; peakV: number; rest: number; lastSeenT: number; frames: number; measured: number; noise: number; emin: number; raw: { t: number; v: number }[]; seenFrames: number; visSum: number; visN: number; peakSeen: boolean; peakTurn: number | null } = null;
   private lastT: number | null = null;
   /** Candidate movements that never reached the reliable size (not reported individually). */
   belowReliable = 0;
@@ -111,14 +133,17 @@ export class EpisodeFinder {
     const mv = this.moving;
     if (mv) {
       mv.frames++;
+      const mvis = s.minVis ?? 1;
+      mv.visSum += mvis; mv.visN++;
       if (doubt) return this.interrupt("interrupted: identity doubt", s.t);
       if (s.v === null) { if (s.t - mv.lastSeenT > this.o.maxGapMs) this.interrupt("interrupted: not seen", s.t); return; }
       if (s.t - mv.lastSeenT > this.o.maxGapMs || gapSinceLast > this.o.maxGapMs) return this.interrupt("interrupted: not seen", s.t);
       mv.measured++;
       mv.lastSeenT = s.t;
+      if (mvis >= CLEARLY_SEEN) mv.seenFrames++;
       if (s.raw !== undefined && s.raw !== null && Number.isFinite(s.raw)) mv.raw.push({ t: s.t, v: s.raw });
       const d = this.o.direction * (s.v - mv.rest);
-      if (d > this.o.direction * (mv.peakV - mv.rest)) { mv.peakV = s.v; mv.peakT = s.t; }
+      if (d > this.o.direction * (mv.peakV - mv.rest)) { mv.peakV = s.v; mv.peakT = s.t; mv.peakSeen = mvis >= CLEARLY_SEEN; mv.peakTurn = s.turn ?? null; }
       const exc = this.o.direction * (mv.peakV - mv.rest);
       if (d <= Math.max(0.3 * mv.emin, 0.25 * exc) && exc > 0) this.finish(s.t);
       return;
@@ -143,19 +168,28 @@ export class EpisodeFinder {
       // Start: back to the last sample still near rest (within 0.2 of the reliable size).
       let startT = s.t;
       for (let i = this.win.length - 1; i >= 0; i--) { if (this.o.direction * (this.win[i]!.v - this.rest) <= 0.2 * emin) break; startT = this.win[i]!.t; }
-      this.moving = { startT, peakT: s.t, peakV: s.v, rest: this.rest, lastSeenT: s.t, frames: 1, measured: 1, noise: this.noiseFloor, emin, raw: s.raw !== undefined && s.raw !== null && Number.isFinite(s.raw) ? [{ t: s.t, v: s.raw }] : [] };
+      this.moving = { startT, peakT: s.t, peakV: s.v, rest: this.rest, lastSeenT: s.t, frames: 1, measured: 1, noise: this.noiseFloor, emin, raw: s.raw !== undefined && s.raw !== null && Number.isFinite(s.raw) ? [{ t: s.t, v: s.raw }] : [],
+        seenFrames: (s.minVis ?? 1) >= CLEARLY_SEEN ? 1 : 0, visSum: s.minVis ?? 1, visN: 1, peakSeen: (s.minVis ?? 1) >= CLEARLY_SEEN, peakTurn: s.turn ?? null };
     }
   }
 
-  private base(endT: number) {
+  private base(endT: number, measured: boolean) {
     const mv = this.moving!;
-    return { side: this.side, startMs: mv.startT, peakMs: mv.peakT, endMs: endT, noiseFloor: mv.noise, minReliable: mv.emin, frames: mv.frames, measuredFrames: mv.measured, links: [] as EpisodeLink[] };
+    const visibility: VisibilityClass = !mv.peakSeen || mv.seenFrames * 2 < mv.frames ? "hidden" : mv.seenFrames === mv.frames ? "fully-seen" : "partly-seen";
+    const exclusions: string[] = [];
+    if (!measured) exclusions.push("not measured");
+    if (visibility !== "fully-seen") exclusions.push(visibility === "hidden" ? "joints hidden at the peak or for most of the movement" : "joints partly hidden during the movement");
+    return {
+      side: this.side, startMs: mv.startT, peakMs: mv.peakT, endMs: endT, noiseFloor: mv.noise, minReliable: mv.emin, frames: mv.frames, measuredFrames: mv.measured, links: [] as EpisodeLink[],
+      visibility, turnAtPeak: mv.peakTurn === null ? null : Math.round(mv.peakTurn), confidence: mv.visN ? Math.round((100 * mv.visSum) / mv.visN) / 100 : null,
+      reliable: exclusions.length === 0, exclusions,
+    };
   }
 
   private interrupt(reason: "interrupted: not seen" | "interrupted: identity doubt", t: number) {
     const mv = this.moving!;
     if (this.o.direction * (mv.peakV - mv.rest) >= mv.emin)
-      this.episodes.push({ ...this.base(t), status: "not-measurable", reason, startValue: null, peakValue: null, activeRange: null, reachedCountingTarget: null });
+      this.episodes.push({ ...this.base(t, false), status: "not-measurable", reason, startValue: null, peakValue: null, activeRange: null, reachedCountingTarget: null });
     else this.belowReliable++;
     this.moving = null;
     this.win = [];
@@ -167,7 +201,7 @@ export class EpisodeFinder {
     const mv = this.moving!;
     const exc = this.o.direction * (mv.peakV - mv.rest);
     if (exc < mv.emin) this.belowReliable++;
-    else if (t - mv.startT < this.o.minMs) this.episodes.push({ ...this.base(t), status: "not-measurable", reason: "too-short", startValue: null, peakValue: null, activeRange: null, reachedCountingTarget: null });
+    else if (t - mv.startT < this.o.minMs) this.episodes.push({ ...this.base(t, false), status: "not-measurable", reason: "too-short", startValue: null, peakValue: null, activeRange: null, reachedCountingTarget: null });
     else {
       // Attempt 1: the peak from the tracker's own unsmoothed metric, locally quadratic-smoothed (the same method as the
       // tracker's rep peak refinement), when at least 5 unsmoothed samples were seen; else the smoothed peak.
@@ -181,7 +215,7 @@ export class EpisodeFinder {
         if (Number.isFinite(best)) peak = best;
       }
       const p = (peak - this.o.countRest) / (this.o.countTarget - this.o.countRest);
-      this.episodes.push({ ...this.base(t), status: "measured", reason: null, startValue: mv.rest, peakValue: peak, activeRange: this.o.direction * (peak - mv.rest), reachedCountingTarget: p >= this.o.countFull });
+      this.episodes.push({ ...this.base(t, true), status: "measured", reason: null, startValue: mv.rest, peakValue: peak, activeRange: this.o.direction * (peak - mv.rest), reachedCountingTarget: p >= this.o.countFull });
     }
     this.moving = null;
     this.win = [];
@@ -192,7 +226,7 @@ export class EpisodeFinder {
     const out = this.episodes.map((e) => ({ ...e, links: [...e.links] }));
     const mv = this.moving;
     if (mv && this.o.direction * (mv.peakV - mv.rest) >= mv.emin)
-      out.push({ ...this.base(this.lastT ?? mv.lastSeenT), status: "not-measurable", reason: "ended during movement", startValue: null, peakValue: null, activeRange: null, reachedCountingTarget: null });
+      out.push({ ...this.base(this.lastT ?? mv.lastSeenT, false), status: "not-measurable", reason: "ended during movement", startValue: null, peakValue: null, activeRange: null, reachedCountingTarget: null });
     return out;
   }
 }
