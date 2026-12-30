@@ -179,7 +179,7 @@ export interface MobilityLive {
 
 interface Sample { t: number; a: number }
 /** Furthest angle held for HELD_MS: the highest "lowest value" over any such stretch. */
-function heldPeak(s: readonly Sample[]): number | null {
+export function heldPeak(s: readonly Sample[]): number | null {
   let best: number | null = null;
   for (let i = 0; i < s.length; i++) {
     let low = s[i]!.a;
