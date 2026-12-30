@@ -26,3 +26,4 @@ export * as orchestration from "./models/orchestrator.ts";
 export * as fusion from "./models/fusion.ts";
 export * as association from "./models/association.ts";
 export * as measureCompare from "./models/measure-compare.ts";
+export * as mobility from "./mobility/index.ts";

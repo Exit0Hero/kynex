@@ -39,3 +39,9 @@ SIMULATED evidence only.
 - M6 an arm past vertical reads above 180.
 - M7 rep-counting engine unchanged: its existing tests pass and no existing engine file is edited except the export line.
 Real phones and a goniometer comparison are still needed (PHYSICAL, CLINICAL).
+
+## Added after replaying real clips (31 Dec 2026)
+- M8: a turned head gives no neck number. The nose must stay within 0.9 of the way from mid-ears to an ear; real side
+  bends reached at most 0.83 at the 95th percentile (`bench/mobility/replay.ts`).
+- Replay of the saved clips is plausibility only (no reference angles): neck side bends 20-40 deg, side-on arm raises
+  136-169 deg. Several clips named "Neck Rotation" really show head tilts or circles.
