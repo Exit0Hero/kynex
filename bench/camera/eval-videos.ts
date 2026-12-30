@@ -34,6 +34,7 @@ import { existsSync } from "node:fs";
 // twoPersonDetection + continuitySelection, outlierRejection on, limbSwapGuard and jointJumpGuard off). "subject" uses
 // every person in the file (extra poses exist only in files extracted with NUM_POSES > 1); a withheld frame is a miss. Reports the share of frames in which the jump/swap guards flagged anything (stability, separate
 // from counting).
+const LOSS_RECOVERY = !!(process.env.OPTS && JSON.parse(process.env.OPTS).lossRecovery);
 const GUARDS = new Set((process.env.GUARDS ?? "subject,integrity").split(",").filter((g) => g && g !== "none"));
 let flaggedFrames = 0, guardedFrames = 0;
 
@@ -112,11 +113,13 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
       }
       if (chosen && subject.held && process.env.IL_TRACE) ilHolds[subject.holdReason ?? "?"] = (ilHolds[subject.holdReason ?? "?"] ?? 0) + 1;
       if (wr && (!chosen || subject.held || subject.needsVerification || subject.needsReadiness)) doubt.push(raw.t);
-      if (process.env.DOUBT_TRACE === id && (subject.needsVerification || subject.needsReadiness || subject.held)) console.error(`DT ${Math.round(raw.t)} ver=${subject.needsVerification} ready=${subject.needsReadiness} held=${subject.held} reason=${(subject as unknown as { lastReason?: string }).lastReason} flags=${JSON.stringify((({ verifyNext, anchor, interrupted, softMiss, reacq, streak, sizeDoubt }) => ({ verifyNext, anchor: !!anchor, interrupted, softMiss, reacq: !!reacq, streak, sizeDoubt }))(subject as never))}`);
-      if (!chosen || subject.held) { withheld++; tr.miss(); continue; } // IL: a held frame is never measured
+      if (process.env.DOUBT_TRACE === id && (subject.needsVerification || subject.needsReadiness || subject.held)) console.error(`DT ${Math.round(raw.t)} ver=${subject.needsVerification} ready=${subject.needsReadiness} held=${subject.held} reason=${(subject as unknown as { lastReason?: string }).lastReason} slr=${subject.sameLockRecovery} flags=${JSON.stringify((({ verifyNext, anchor, interrupted, softMiss, reacq, streak, sizeDoubt }) => ({ verifyNext, anchor: !!anchor, interrupted, softMiss, reacq: !!reacq, streak, sizeDoubt }))(subject as never))}`);
+      // Loss recovery attempt 2 (Sprint 2 Day 5): a frame withheld only while the same lock is re-confirmed after a no-pose
+      // stretch is part of that loss for the tracker; every other withheld frame is an identity doubt as before.
+      if (!chosen || subject.held) { withheld++; tr.miss(LOSS_RECOVERY && subject.sameLockRecovery === "recovering" ? "noPose" : "identity"); continue; } // IL: a held frame is never measured
       raw = subject.needsReadiness ? { ...chosen, reacquired: true } : chosen;
       // WR=2: the tracker's own wholeRepIdentity option, fed exactly as the app feeds it (pose.ts).
-      if (process.env.WR === "2" && (subject.needsVerification || subject.needsReadiness)) raw = Object.assign({ ...raw }, { identityDoubt: true });
+      if (process.env.WR === "2" && (subject.needsVerification || subject.needsReadiness) && !(LOSS_RECOVERY && subject.sameLockRecovery === "settling")) raw = Object.assign({ ...raw }, { identityDoubt: true });
     }
     if (anchor && anchor.update(raw).hold) { anchorHeld++; withheld++; tr.miss(); continue; }
     if (dh) {

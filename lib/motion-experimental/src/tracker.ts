@@ -327,9 +327,9 @@ export interface TrackerOptions {
   wholeRepIdentity?: boolean;
   /**
    * Loss recovery (Sprint 2 Day 5, criteria bench/results/2026-12-30-sprint2-day5/CRITERIA.md; switch lossRecovery, off
-   * by default). Only with wholeRepIdentity. A stretch with no pose at all (miss("noPose")) voids a rep only if tracking
-   * returned at or after the rep's first measured sample; a loss that ended before it (a tracked frame after the loss is
-   * not part of the rep) does not, and its hidden time is never credited to the rep's duration. Identity doubts
+   * by default). Only with wholeRepIdentity. A stretch with no pose at all (miss("noPose"), including frames withheld
+   * only while the same person is re-confirmed) voids a rep only if tracking returned after the rep's first measured
+   * sample (attempt 2); otherwise it does not, and its hidden time is never credited to the rep's duration. Identity doubts
    * (re-acquisition, identityDoubt, frames held by a person guard: miss() without "noPose") are unchanged: they void any
    * rep from its movement onset, so an interrupted rep is never resumed when identity is uncertain.
    */
@@ -1916,7 +1916,7 @@ export class ExerciseTracker {
     // credited to the duration; one that ended at or after that sample voids the rep (below).
     const obsStart = m.samples[0]?.t ?? m.startT;
     const lr = !!this.opts.wholeRepIdentity && !!this.opts.lossRecovery;
-    const hiddenApproach = lr && this.noPoseLosses.some((x) => x.mid >= Math.min(m.moveT, m.startT) && x.end < obsStart);
+    const hiddenApproach = lr && this.noPoseLosses.some((x) => x.mid >= Math.min(m.moveT, m.startT) && x.end <= obsStart);
     const whole = m.splitClose ? dur : t - (hiddenApproach ? Math.max(obsStart, Math.min(m.moveT, m.startT)) : Math.min(m.moveT, m.startT));
     let longEnough = whole >= r.minRepMs;
     if (!longEnough && r.fastBilateral && !m.splitClose && whole >= r.fastBilateral.minMs) {
@@ -1932,7 +1932,7 @@ export class ExerciseTracker {
     // left rest (moveT), not at the start threshold, so a loss on the way into the rep is inside it too.
     const spanStart = Math.min(m.moveT, m.startT);
     if (this.opts.wholeRepIdentity && m.peakP >= r.enter && (this.identityDoubts.some((d) => d >= spanStart && d <= t) ||
-      (lr && this.noPoseLosses.some((x) => x.end >= obsStart && x.mid <= t)))) {
+      (lr && this.noPoseLosses.some((x) => x.end > obsStart && x.mid <= t)))) {
       this.discardMovement(m, t, events);
       return;
     }
