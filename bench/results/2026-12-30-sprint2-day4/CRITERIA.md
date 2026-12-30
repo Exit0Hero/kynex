@@ -31,3 +31,20 @@ bench stays byte-identical.
 At most two attempts for any change made after a failure (H13 has used 1). If the restore fails on legs it stays off,
 and any fix is narrowly scoped, frozen first, and scored on these same rules. Phone check with a known leading leg and
 the owner's approval stay required before any patient use.
+
+## Attempt 2 design (frozen 30 Dec 2026 after attempt 1 failed, before code)
+Same rules D4-1 to D4-7, unchanged, plus Sprint 1's S3 (8 cells), S4 (identical without swaps) and S5 (at most 12
+"can't see" pauses) re-run with attempt 2, since the restore itself changes.
+
+**Change (restore mode only; the hide-only guard is untouched):** a body anchor that the guard never edits: hips for
+the legs, shoulders for the arms. Lateral position u = position along the anchor's own right-to-left axis
+(aspect-corrected, torso lengths). A labelling is "anchor-consistent" when the left chain's mean u is greater than the
+right chain's.
+- On a confident exchange: exchange back **only if the result is anchor-consistent**. If the frame as it stands is
+  consistent and the exchange-back is not, the frame is accepted as it is and becomes the new reference (this is the
+  end of an exchange the guard missed at its start).
+- If the anchor cannot decide (anchor width below ANCHOR_MIN_WIDTH = 0.25 torso lengths, as in side views, or the
+  two chains less than 0.1 torso lengths apart along the axis): no exchange back; the group is marked not observed for
+  that frame (identity uncertain), as the ambiguous case already is.
+- Constants are set from body proportions (front-on hips about 0.4 torso lengths wide, shoulders about 0.8; 0.25 is
+  a turn of about 50 degrees), not tuned on results.

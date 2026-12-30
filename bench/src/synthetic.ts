@@ -18,6 +18,8 @@ export type Speed = "slow" | "normal" | "fast";
 export const REP_MS: Record<ScenarioSpec["exercise"], Record<Speed, number>> = {
   squat: { slow: 4500, normal: 2800, fast: 1800 },
   "shoulder-abduction": { slow: 4000, normal: 2400, fast: 1400 },
+  // Standing march (Sprint 2 Day 4): one knee lift; the app's minRepMs is 400.
+  marching: { slow: 2400, normal: 1400, fast: 800 },
 };
 const REST_MS: Record<Speed, number> = { slow: 1200, normal: 800, fast: 600 };
 
@@ -38,7 +40,7 @@ export interface Perturbations {
 }
 
 export interface ScenarioSpec {
-  exercise: "squat" | "shoulder-abduction";
+  exercise: "squat" | "shoulder-abduction" | "marching";
   fps: number;
   speed: Speed;
   seed: number;
@@ -46,7 +48,7 @@ export interface ScenarioSpec {
   /** Override the nominal rep duration (ms), e.g. to probe the shortest rep that counts. */
   repMs?: number;
   perturb?: Perturbations;
-  /** Shoulder abduction only: "alternating" (default, right then left) or "left" (every raise on the left: one-sided). */
+  /** Shoulder abduction and marching: "alternating" (default, right then left) or "left" (every raise on the left: one-sided). */
   sides?: "alternating" | "left";
 }
 
@@ -60,13 +62,17 @@ export interface Sequence {
 const SQUAT_FLEX: Record<"deep" | "nearFull" | "partial" | "small", [number, number]> = {
   deep: [85, 95], nearFull: [72, 78], partial: [48, 58], small: [12, 25],
 };
+/** Marching hip flexion (rest 12, target 75: full from 65.6, partial from 43.5). */
+const MARCH: Record<"deep" | "nearFull" | "partial" | "small", [number, number]> = {
+  deep: [72, 82], nearFull: [66, 70], partial: [47, 58], small: [15, 30],
+};
 const ABD: Record<"deep" | "nearFull" | "partial" | "small", [number, number]> = {
   deep: [145, 160], nearFull: [135, 140], partial: [95, 115], small: [40, 55],
 };
 
 /** Exercise definitions' rep rules (rest/target, full 0.85, partial 0.5), duplicated here as the labelling rule. */
 function kindOf(exercise: ScenarioSpec["exercise"], peakValue: number): RepKind {
-  const [rest, target] = exercise === "squat" ? [168, 100] : [30, 150];
+  const [rest, target] = exercise === "squat" ? [168, 100] : exercise === "marching" ? [12, 75] : [30, 150];
   const p = (peakValue - rest) / (target - rest);
   return p >= 0.85 ? "full" : p >= 0.5 ? "partial" : "none";
 }
@@ -82,7 +88,7 @@ export function generate(spec: ScenarioSpec): Sequence {
   for (let i = 0; i < n; i++) {
     const u = r();
     const cls = u < 0.4 ? "deep" : u < 0.6 ? "nearFull" : u < 0.85 ? "partial" : "small";
-    const [lo, hi] = (spec.exercise === "squat" ? SQUAT_FLEX : ABD)[cls];
+    const [lo, hi] = (spec.exercise === "squat" ? SQUAT_FLEX : spec.exercise === "marching" ? MARCH : ABD)[cls];
     const dur = repMs * (0.85 + 0.3 * r());
     plan.push({ start: t0, dur, peak: lo + (hi - lo) * r(), side: spec.exercise === "squat" ? null : spec.sides === "left" ? "left" : i % 2 === 0 ? "right" : "left" });
     t0 += dur + restMs * (0.8 + 0.4 * r());
@@ -97,7 +103,7 @@ export function generate(spec: ScenarioSpec): Sequence {
       if (spec.exercise === "squat") { l = v; rr = v; }
       else if (q.side === "left") l = v; else rr = v;
     }
-    return spec.exercise === "squat" ? { p: { kneeFlex: l }, l, rr } : { p: { abdL: l, abdR: rr }, l, rr };
+    return spec.exercise === "squat" ? { p: { kneeFlex: l }, l, rr } : spec.exercise === "marching" ? { p: { hipFlexL: l, hipFlexR: rr }, l, rr } : { p: { abdL: l, abdR: rr }, l, rr };
   };
 
   // Frame times: nominal grid with jitter and drops, strictly increasing.
@@ -120,6 +126,7 @@ export function generate(spec: ScenarioSpec): Sequence {
       const q = cands.splice(Math.floor(r() * cands.length), 1)[0]!;
       const mid = q.start + q.dur / 2;
       const joints = spec.exercise === "squat" ? [LM.leftAnkle, LM.rightAnkle, LM.leftHeel, LM.rightHeel, LM.leftFootIndex, LM.rightFootIndex]
+        : spec.exercise === "marching" ? (q.side === "left" ? [LM.leftKnee, LM.leftAnkle, LM.leftHeel] : [LM.rightKnee, LM.rightAnkle, LM.rightHeel])
         : q.side === "left" ? [LM.leftWrist, LM.leftIndex, LM.leftElbow] : [LM.rightWrist, LM.rightIndex, LM.rightElbow];
       occl.push({ a: mid - P.occlusion.durationMs / 2, b: mid + P.occlusion.durationMs / 2, joints, dir: r() < 0.5 ? -1 : 1 });
     }
@@ -151,7 +158,7 @@ export function generate(spec: ScenarioSpec): Sequence {
       }
     }
     if (P.depthSpikes && r() < P.depthSpikes.rate) {
-      const pool = spec.exercise === "squat" ? [LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle] : [LM.leftElbow, LM.rightElbow, LM.leftWrist, LM.rightWrist];
+      const pool = spec.exercise !== "shoulder-abduction" ? [LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle] : [LM.leftElbow, LM.rightElbow, LM.leftWrist, LM.rightWrist];
       const j = pool[Math.floor(r() * pool.length)]!;
       f.world[j] = { ...f.world[j]!, z: f.world[j]!.z + (r() < 0.5 ? -1 : 1) * P.depthSpikes.size };
     }
@@ -201,6 +208,8 @@ function peakValueOf(exercise: ScenarioSpec["exercise"], peak: number): number {
 /** Perturbations outside the default suite (the filter study's suite stays as it was run). */
 export const EXTRA_PERTURBATIONS: Record<string, Perturbations> = {
   swaps: { noise: 0.004, swaps: { perSecond: 0.5, minFrames: 2, maxFrames: 8, group: "both" } },
+  // Sprint 2 Day 4: leg chains only (leg exercises).
+  "leg-swaps": { noise: 0.004, swaps: { perSecond: 0.5, minFrames: 2, maxFrames: 8, group: "legs" } },
 };
 
 export const PERTURBATIONS: Record<string, Perturbations> = {

@@ -19,6 +19,9 @@ export interface PoseParams {
   /** Lift of each ankle above floor, metres. */
   liftL?: number;
   liftR?: number;
+  /** Hip flexion per leg, degrees (marching: the thigh swings forward toward the camera, the shin hangs). Absent = 0. */
+  hipFlexL?: number;
+  hipFlexR?: number;
   /** Head yaw, degrees. */
   headYaw?: number;
   /** Whole-body turn about the vertical axis, degrees (90 = side-on to the camera). */
@@ -73,6 +76,12 @@ export function makeFrame(t: number, o: PoseParams = {}): PoseFrame {
     const hp = w[LM[`${side}Hip`]]!;
     const kn = p(hp.x, hp.y + thigh * Math.cos(half), -thigh * Math.sin(half));
     const an = p(hp.x, kn.y + shin * Math.cos(half) - lift, 0);
+    const hf = ((side === "left" ? o.hipFlexL : o.hipFlexR) ?? 0) * RAD;
+    if (hf) {
+      const kh = p(hp.x, hp.y + thigh * Math.cos(hf), -thigh * Math.sin(hf));
+      kn.x = kh.x; kn.y = kh.y; kn.z = kh.z;
+      an.x = kh.x; an.y = kh.y + shin; an.z = kh.z;
+    }
     w[LM[`${side}Knee`]] = kn;
     w[LM[`${side}Ankle`]] = an;
     w[LM[`${side}Heel`]] = p(an.x, an.y + 0.05, 0.05);
