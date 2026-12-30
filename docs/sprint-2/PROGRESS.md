@@ -71,3 +71,24 @@ scorecard now never processes held-out clips. The decisive locked test for this 
 
 **Waiting on you:** approval to merge PR #66; palm-over-lens test; helper session for two-person recordings (take 1
 development, take 2 locked); a phone check of `?camia=1` (test account) for latency.
+
+## Day 4 (30 Dec 2026): left/right accuracy
+
+| Item | Baseline | Target (frozen) | Achieved | Tier |
+|---|---|---|---|---|
+| Hotfix PR #66 merged to main (owner-approved) | main failed audit | main CI green, staging updated | merged 341683d2; main CI passes; staging redeploy started | - |
+| Hotfix synced into Sprint 2 | - | nothing lost | merged main into the branch; files identical to before | - |
+| Held-out clips | locked | owner: mark exposed | marked previously evaluated in `bench/sprint-2/SPLITS.md`; fresh recordings needed | - |
+| Leg exercises in simulation | never tested | add march, one-sided and alternating | added; existing output identical | SIMULATED |
+| Left/right restore, attempt 1 (28 Dec version) on legs | side errors 2.3-2.6 % off | no cell worse than off | **fails**: one cell 0 -> 27.1 % (wrong first reference inverts the session) | SIMULATED |
+| Left/right restore, attempt 2 (hip/shoulder check) | as above | as above | **passes every rule**: leg side errors -> 0.0 %, false reps 43 -> 0, recall up, fast rows kept | SIMULATED |
+| Real clips, attempt 2 | 25 of 28 exact, error 5 | no worse | same; 2 lunge reps change side, unverified | RECORDED VIDEO |
+| Phone check, leading leg known | - | before test accounts | **pending (phone)** | PHYSICAL |
+
+**Regressions found:** none. Frozen regression 12 of 12 identical; `pnpm check` passes.
+
+**Unresolved risks:**
+- Side-on exercises (lunges): the check cannot tell left from right there, so it marks frames unsure instead of
+  correcting them. Side errors in side-on leg exercises remain unsolved.
+- No real recording has left/right truth; the 2 changed lunge reps are unverified.
+- Same-position identity takeover remains open (H1).

@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARM_PAIRS, LimbSwapGuard } from "../src/limb-swap.ts";
+import { ARM_PAIRS, LEG_PAIRS, LimbSwapGuard } from "../src/limb-swap.ts";
 import type { PoseFrame } from "../src/types.ts";
 import { makeFrame } from "./synthetic.ts";
 
@@ -68,4 +68,45 @@ test("S7: per-frame cost is small", () => {
   for (const f of frames) g.apply(f);
   const ms = (performance.now() - s) / frames.length;
   assert.ok(ms <= 0.05, `${ms.toFixed(4)} ms per frame`);
+});
+
+// Sprint 2 Day 4, restore attempt 2 (bench/results/2026-12-30-sprint2-day4/CRITERIA.md): the exchange back must agree
+// with the hips (legs) or shoulders (arms).
+const swapLegs = (f: PoseFrame): PoseFrame => {
+  const image = f.image.slice(), world = f.world.slice();
+  for (const [l, r] of LEG_PAIRS) { [image[l], image[r]] = [image[r]!, image[l]!]; [world[l], world[r]] = [world[r]!, world[l]!]; }
+  return { ...f, image, world };
+};
+const march = (t: number) => makeFrame(t, { hipFlexL: 70 });
+
+test("attempt 2: a session that starts with the legs exchanged is not inverted when the exchange ends", () => {
+  const g = new LimbSwapGuard({ groups: ["legs"], restore: true });
+  for (let k = 0; k < 4; k++) g.apply(swapLegs(march(k * 42))); // the first reference is wrong
+  const truth = march(4 * 42);
+  const d = g.apply(truth);
+  assert.deepEqual(d.restored, []);
+  assert.deepEqual(d.swapped, []);
+  assert.deepEqual(d.frame.image, truth.image, "the correct frame is kept as it is");
+  const next = march(5 * 42);
+  assert.deepEqual(g.apply(next).frame.image, next.image, "and later frames are not exchanged either");
+});
+
+test("attempt 2: a real leg exchange after a correct reference is still exchanged back", () => {
+  const g = new LimbSwapGuard({ groups: ["legs"], restore: true });
+  g.apply(march(0));
+  const truth = march(42);
+  const d = g.apply(swapLegs(truth));
+  assert.deepEqual(d.restored, ["legs"]);
+  assert.deepEqual(d.frame.image, truth.image);
+});
+
+test("attempt 2: side-on (hips overlap), a confident exchange is marked not observed instead of exchanged back", () => {
+  const g = new LimbSwapGuard({ groups: ["arms"], restore: true });
+  // Turned 80 degrees: shoulders about 0.14 torso lengths wide, below ANCHOR_MIN_WIDTH; at 60-70 degrees it still decides.
+  const side = (t: number) => makeFrame(t, { abdL: 150, abdR: 20, turn: 80 });
+  g.apply(side(0));
+  const d = g.apply(swapArms(side(33)));
+  assert.deepEqual(d.restored, []);
+  assert.deepEqual(d.swapped, ["arms"]);
+  for (const [l, r] of ARM_PAIRS) { assert.equal(d.frame.image[l]!.visibility, 0); assert.equal(d.frame.image[r]!.visibility, 0); }
 });

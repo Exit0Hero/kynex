@@ -38,6 +38,15 @@ export const MAX_REF_AGE_MS = 300;
  */
 export const MAX_EPISODE_MS = 1000;
 const VIS = 0.5;
+/**
+ * Sprint 2 Day 4, restore attempt 2 (criteria bench/results/2026-12-30-sprint2-day4/CRITERIA.md): the exchange back
+ * must agree with a body anchor the guard never edits (hips for legs, shoulders for arms). Below this anchor width (torso
+ * lengths; front-on hips about 0.4, shoulders about 0.8; 0.25 is a turn of about 50 degrees) the anchor cannot decide.
+ */
+export const ANCHOR_MIN_WIDTH = 0.25;
+/** The two chains must be at least this far apart along the anchor axis (torso lengths) for the anchor to decide. */
+export const ANCHOR_MIN_SPREAD = 0.1;
+const ANCHOR: Record<"arms" | "legs", readonly [number, number]> = { arms: [11, 12], legs: [23, 24] };
 
 export type LimbGroup = "arms" | "legs";
 
@@ -49,6 +58,29 @@ function torso(f: PoseFrame): number | null {
   const ax = f.aspect || 1;
   const t = Math.hypot(((a!.x + b!.x - c!.x - d!.x) / 2) * ax, (a!.y + b!.y - c!.y - d!.y) / 2);
   return t > 1e-3 ? t : null;
+}
+
+/**
+ * Which labelling the anchor supports: +1 the chains as labelled (left chain further along the anchor's right-to-left
+ * axis), -1 the exchanged labelling, 0 undecided (anchor too narrow, chains too close along it, or points missing).
+ */
+function anchorSide(img: readonly Point3[], pairs: readonly (readonly [number, number])[], anchor: readonly [number, number], scale: number, ax: number): -1 | 0 | 1 {
+  const L = img[anchor[0]], R = img[anchor[1]];
+  if (!ok(L) || !ok(R)) return 0;
+  const vx = (L.x - R.x) * ax, vy = L.y - R.y;
+  const w = Math.hypot(vx, vy);
+  if (w / scale < ANCHOR_MIN_WIDTH) return 0;
+  let uL = 0, uR = 0, n = 0;
+  for (const [l, r] of pairs) {
+    const a = img[l], b = img[r];
+    if (!ok(a) || !ok(b)) continue;
+    uL += (a.x * ax * vx + a.y * vy) / w;
+    uR += (b.x * ax * vx + b.y * vy) / w;
+    n++;
+  }
+  if (n < 2) return 0;
+  const spread = (uL - uR) / n / scale;
+  return Math.abs(spread) < ANCHOR_MIN_SPREAD ? 0 : spread > 0 ? 1 : -1;
 }
 
 export interface SwapDecision {
@@ -166,6 +198,18 @@ export class LimbSwapGuard {
           confident = sep >= MIN_SEPARATION[group] && straight > MIN_JUMP[group] && crossed < SWAP_RATIO * straight;
           ambiguous = !confident && straight > MIN_JUMP[group] && crossed < straight;
         }
+      }
+      if (confident) {
+        // Attempt 2: exchange back only when the result agrees with the anchor. +1 = the frame as it stands already
+        // agrees (the end of an exchange missed at its start: accept it and make it the reference), 0 = cannot decide.
+        const side = anchorSide(image, pairs, ANCHOR[group], scale!, ax);
+        if (side === 0) {
+          swapped.push(group);
+          this.counts[group]++;
+          this.inEpisode.add(group);
+          continue; // identity uncertain: keep the last trusted reference
+        }
+        if (side > 0) confident = false;
       }
       if (confident) {
         if (image === f.image) { image = image.slice(); world = world.slice(); }
