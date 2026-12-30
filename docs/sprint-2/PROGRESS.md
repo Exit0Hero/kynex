@@ -114,3 +114,14 @@ Frozen design: end the pre-loss movement (discard unless its return was seen), c
 below the start level with identity confirmed. Result: invented 0, interrupted discarded 322 of 324, but clean reps
 lost **7** (target 3): **fails, closed, code removed.** Cause: identity is re-confirmed 130-200 ms after the loss, when
 the patient is already past the start level. D5-1 stays recorded as failed. (`bench/results/2026-12-30-sprint2-day5b/`)
+
+## Day 6 (30 Dec 2026): weekly biomechanical assessment foundations (engineering only)
+Built in `lib/motion-experimental/src/assessment/`, not in the app: repeatable weekly protocol, still-window
+calibration, start / peak / active range per side (partial reps included), uncertainty and view reliability, permanent
+chained records, comparison with the original baseline ("beyond / within measurement uncertainty / not comparable").
+Architecture: `docs/sprint-2/ASSESSMENT-ENGINE.md`; added to `CAMERA_ROADMAP.md`. Passed: D6-1, D6-3 to D6-7 (side
+errors 0 of 3,844; regression 12/12; synthetic unchanged). **Failed: D6-2 p95** (8.75 deg against 7.5; the arm raise
+with partial hiding reaches about 17 deg), so the single uncertainty band is too narrow for the arm raise; recorded, not
+tuned. **H11:** 29 of 146 standing references taken while moving today, 3 badly; 0 with the built switch
+`reacquiredReference` (off). **Clinical validation pending:** no goniometer or physiotherapist session.
+(`bench/results/2026-12-30-sprint2-day6/`)

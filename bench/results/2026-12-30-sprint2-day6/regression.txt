@@ -1,0 +1,15 @@
+# Regression against the Sprint 1 baseline (471ffd50), tree 701e0fc0, 2026-12-30T10:24:53Z
+- 65 real clips (patient setting): identical (exact 28/36, total |count error| 24)
+- 65 real clips (whole-rep check on): identical to da03898
+- form sweep (ROM/form): identical
+- tracking-gap sweep: identical
+- tracking-gap sweep with whole-rep check: identical
+- occlusion sweep: identical
+- 120-condition matrix: identical
+- 120-condition matrix, whole-rep on: identical
+- 2,160 synthetic (patient): identical
+- 2,160 synthetic (whole-rep on): identical
+- composites (identity, 4 sets): identical
+- composites: lost (alone/background/reflection): none
+- original engine on 65 clips: identical to da03898's original
+done

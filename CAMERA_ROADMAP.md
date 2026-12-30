@@ -1544,3 +1544,16 @@ branches and PR heads audited by patch equivalence, file comparison and running 
   (`bench/camera/identity.ts`).
 - Owner decisions open: image-plane measurement for form checks (conflicts with the 14 Dec "evaluation only" record);
   a live range meter on the camera screen (D-055 mockups first).
+
+## Weekly Biomechanical Baseline and Progress Assessment Engine (added to the roadmap 30 Dec 2026, Sprint 2 Day 6)
+Owner's direction (30 Dec): a weekly, repeatable assessment per exercise; the first one kept for good as the baseline;
+each week compared with it. Architecture and plain-English description: `docs/sprint-2/ASSESSMENT-ENGINE.md`.
+Engineering foundations built in `lib/motion-experimental/src/assessment/` (protocol, calibration, start/peak/active
+range per side, uncertainty, permanent chained records, comparison), **not wired into the app, SIMULATED only.**
+Results: `bench/results/2026-12-30-sprint2-day6/RESULT.md`. Next steps in order, each with its own frozen criteria:
+1. Goniometer study with a physiotherapist (CLINICAL tier). **Pending: no clinical-grade accuracy is claimed until it
+   is done.**
+2. Per-exercise uncertainty bands (Day 6: the single 7.5 deg band is too narrow for the arm raise).
+3. Repeatability on real people (same person, two days; new recordings kept outside the repository).
+4. Server storage that only adds records, consent wording and care-team access rules.
+5. App screens for the weekly assessment and the physiotherapist's view (mobile and PC mockups first, D-055).

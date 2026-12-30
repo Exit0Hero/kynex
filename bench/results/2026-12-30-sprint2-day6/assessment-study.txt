@@ -1,0 +1,32 @@
+sequences 864, trials 5778 (no start value: 0)
+D6-2 peak error vs generator truth: n 5778, median 1.63 deg, p95 8.75 deg (frozen envelope 1.7 / 7.5)
+D6-2 active range != |peak - start| as recorded: 0
+D6-3 trial side errors: 0 of 3844; summaries on a wrong or missing side: 0 of 1152
+
+by run and frame rate (median / p95 deg, n):
+  shoulder-abduction 15fps: 1.59 / 11.06 (994)
+  shoulder-abduction 30fps: 1.47 / 11.27 (928)
+  shoulder-abduction-left 15fps: 1.60 / 11.89 (995)
+  shoulder-abduction-left 30fps: 1.37 / 10.56 (927)
+  squat 15fps: 1.63 / 6.63 (973)
+  squat 30fps: 2.11 / 7.17 (961)
+
+by exercise and perturbation (median / p95 deg, n):
+  shoulder-abduction clean: 0.03 / 0.56 (320)
+  shoulder-abduction combined: 2.83 / 17.38 (320)
+  shoulder-abduction irregular: 1.81 / 5.61 (320)
+  shoulder-abduction noise: 1.65 / 5.10 (322)
+  shoulder-abduction occlusion: 2.33 / 17.26 (321)
+  shoulder-abduction spikes: 1.58 / 4.57 (319)
+  shoulder-abduction-left clean: 0.03 / 0.56 (320)
+  shoulder-abduction-left combined: 2.87 / 17.79 (321)
+  shoulder-abduction-left irregular: 1.69 / 4.84 (318)
+  shoulder-abduction-left noise: 1.60 / 4.69 (321)
+  shoulder-abduction-left occlusion: 2.43 / 16.93 (322)
+  shoulder-abduction-left spikes: 1.69 / 4.94 (320)
+  squat clean: 0.01 / 0.13 (324)
+  squat combined: 3.04 / 9.17 (323)
+  squat irregular: 2.12 / 5.57 (321)
+  squat noise: 2.06 / 5.60 (322)
+  squat occlusion: 2.35 / 6.09 (323)
+  squat spikes: 2.27 / 7.86 (321)

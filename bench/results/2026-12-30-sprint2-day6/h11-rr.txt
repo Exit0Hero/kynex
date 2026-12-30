@@ -1,0 +1,1 @@
+switches {"reacquiredReference":true}; exercises with a standing reference run 4; runs 196; fresh references captured 98; captured while moving 0; off the true standing reference by more than the steadiness tolerance 0; earlier references re-adopted 48
