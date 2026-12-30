@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  calibrate, compareToBaseline, makeRecord, protocolFor, protocolHash, summarise, trialsFromEpisodes,
+  calibrate, compareToBaseline, makeRecord, protocolFor, protocolHash, summarise, trialsFromEpisodes, VIEW_LIMITS, viewLimitReason,
   type AssessmentRecord, type RecordContent,
 } from "../src/assessment/index.ts";
 import { getExercise } from "../src/exercises/index.ts";
@@ -123,4 +123,21 @@ test("Day 2: not-measurable episodes give no trial and are counted by reason; co
   assert.deepEqual(trials[0]!.links, ["counted"]);
   const { reps, trials: big } = episodeTrials(squat, squats(90));
   assert.ok(reps.length >= 3 && big.filter((t) => t.links!.includes("counted")).length === reps.length, `${reps.length} reps`);
+});
+
+// Sprint 3 Day 3, S3-5b (criteria bench/results/2026-12-31-sprint3-day3/CRITERIA.md): the weekly assessment refuses a
+// session outside the exercise's measured view limit; exercises without a limit are unchanged.
+test("S3-5b: inside the view limit accepted; outside marked not usable with the view-limit reason; no limit = unchanged", () => {
+  const trial = (turn: number | null) => [{ side: null, startMs: 0, start: 170, startSource: "rep-rest" as const, peak: 90, activeRange: 80, turnAtPeak: turn, confidence: "ok" as const, reachedTarget: true }];
+  for (const [id, lim] of Object.entries(VIEW_LIMITS)) {
+    const inside = summarise(id, "deg", trial(lim.maxTurn - 5), null)[0]!;
+    assert.ok(!inside.reasons.some((r) => /view limit/.test(r)), `${id} inside: ${inside.reasons}`);
+    const out = summarise(id, "deg", trial(lim.maxTurn + 15), null)[0]!;
+    assert.equal(out.usable, false, id);
+    assert.ok(out.reasons.some((r) => /outside this exercise's measured view limit/.test(r)), `${id}: ${out.reasons}`);
+    assert.equal(viewLimitReason(id, -(lim.maxTurn + 15)) !== null, true, "sign of the turn does not matter");
+    assert.equal(viewLimitReason(id, null), null, "unknown turn is not refused by this rule");
+  }
+  assert.equal(viewLimitReason("side-bend", 80), null);
+  assert.ok(!summarise("elbow-flexion", "deg", trial(80), null)[0]!.reasons.some((r) => /view limit/.test(r)));
 });

@@ -1,0 +1,929 @@
+{
+ "cells": {
+  "squat|0|low|noise": {
+   "p95": 5.612432432961782,
+   "median": 1.850649040930648,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|0|low|combined": {
+   "p95": 9.321311644866142,
+   "median": 2.8253900954235007,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "squat|0|waist|noise": {
+   "p95": 5.532877511888415,
+   "median": 1.9061083266193037,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|0|waist|combined": {
+   "p95": 9.244437164594146,
+   "median": 2.949004482653663,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|0|high|noise": {
+   "p95": 5.2890481892934815,
+   "median": 1.7837836945867451,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|0|high|combined": {
+   "p95": 8.395420957280706,
+   "median": 2.6589226937157235,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|15|low|noise": {
+   "p95": 5.380722499460887,
+   "median": 1.9567490309424755,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|15|low|combined": {
+   "p95": 9.097397172187073,
+   "median": 3.1141219557195683,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "squat|15|waist|noise": {
+   "p95": 5.3034033580576505,
+   "median": 1.870781562184547,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|15|waist|combined": {
+   "p95": 8.990107514482816,
+   "median": 3.140025783866534,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "squat|15|high|noise": {
+   "p95": 5.135613351803684,
+   "median": 1.7425042819811836,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|15|high|combined": {
+   "p95": 7.908047822659299,
+   "median": 2.940441699854105,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "squat|30|low|noise": {
+   "p95": 5.041536206209884,
+   "median": 1.7532296519969606,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|30|low|combined": {
+   "p95": 9.039086746424658,
+   "median": 2.916467170906671,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|30|waist|noise": {
+   "p95": 5.073336054272573,
+   "median": 1.758365511494361,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|30|waist|combined": {
+   "p95": 9.082353284151154,
+   "median": 2.8207361506757707,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|30|high|noise": {
+   "p95": 4.922399765470431,
+   "median": 1.599404320856891,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|30|high|combined": {
+   "p95": 8.48934205496927,
+   "median": 2.9984908589592436,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|45|low|noise": {
+   "p95": 4.504979401227715,
+   "median": 1.6655170130277526,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|45|low|combined": {
+   "p95": 9.354066907918337,
+   "median": 2.855216461238328,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|45|waist|noise": {
+   "p95": 4.634591084598469,
+   "median": 1.5548354089484775,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|45|waist|combined": {
+   "p95": 9.095396686041298,
+   "median": 2.7600949677319875,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|45|high|noise": {
+   "p95": 4.343453036396696,
+   "median": 1.4864584339536009,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|45|high|combined": {
+   "p95": 8.826889194383767,
+   "median": 2.8891725838622477,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|60|low|noise": {
+   "p95": 7.158855960214552,
+   "median": 3.90595352034579,
+   "found": 0.9107806691449815,
+   "labelled": 269,
+   "matched": 245
+  },
+  "squat|60|low|combined": {
+   "p95": 10.8718504124149,
+   "median": 4.258028196735026,
+   "found": 0.9182156133828996,
+   "labelled": 269,
+   "matched": 247
+  },
+  "squat|60|waist|noise": {
+   "p95": 10.055717689330834,
+   "median": 6.6059484681318565,
+   "found": 0.862453531598513,
+   "labelled": 269,
+   "matched": 232
+  },
+  "squat|60|waist|combined": {
+   "p95": 13.330315732032844,
+   "median": 5.955489365529928,
+   "found": 0.8884758364312267,
+   "labelled": 269,
+   "matched": 239
+  },
+  "squat|60|high|noise": {
+   "p95": 5.592307423237145,
+   "median": 2.4148450486171527,
+   "found": 0.9330855018587361,
+   "labelled": 269,
+   "matched": 251
+  },
+  "squat|60|high|combined": {
+   "p95": 9.976444019377197,
+   "median": 3.2199688337884567,
+   "found": 0.9219330855018587,
+   "labelled": 269,
+   "matched": 248
+  },
+  "squat|75|low|noise": {
+   "p95": 4.435704893976194,
+   "median": 1.5544154592578252,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "squat|75|low|combined": {
+   "p95": 10.541600392096186,
+   "median": 2.798258381787008,
+   "found": 0.9814126394052045,
+   "labelled": 269,
+   "matched": 264
+  },
+  "squat|75|waist|noise": {
+   "p95": 3.7964463160932667,
+   "median": 1.3315002217550216,
+   "found": 0.9851301115241635,
+   "labelled": 269,
+   "matched": 265
+  },
+  "squat|75|waist|combined": {
+   "p95": 9.05944854095253,
+   "median": 2.2426111463864373,
+   "found": 0.9479553903345725,
+   "labelled": 269,
+   "matched": 255
+  },
+  "squat|75|high|noise": {
+   "p95": 5.763684113498044,
+   "median": 2.6285600461117014,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "squat|75|high|combined": {
+   "p95": 11.931827658144044,
+   "median": 3.667224333206846,
+   "found": 0.9888475836431226,
+   "labelled": 269,
+   "matched": 266
+  },
+  "squat|90|low|noise": {
+   "p95": 6.0774298067070305,
+   "median": 2.970066280811153,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "squat|90|low|combined": {
+   "p95": 12.199618998381823,
+   "median": 3.8715368668098336,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|90|waist|noise": {
+   "p95": 4.17730066348534,
+   "median": 1.3380424055931428,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "squat|90|waist|combined": {
+   "p95": 10.027160777439917,
+   "median": 2.577314248725486,
+   "found": 0.9814126394052045,
+   "labelled": 269,
+   "matched": 264
+  },
+  "squat|90|high|noise": {
+   "p95": 7.457681937533707,
+   "median": 4.289653015732142,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "squat|90|high|combined": {
+   "p95": 13.367857673306816,
+   "median": 5.046564396394487,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|0|low|noise": {
+   "p95": 4.463707952775337,
+   "median": 1.677563951796941,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "shoulder-abduction|0|low|combined": {
+   "p95": 15.275939953839185,
+   "median": 2.835035924782005,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|0|waist|noise": {
+   "p95": 4.5950336642971195,
+   "median": 1.6482193096848619,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "shoulder-abduction|0|waist|combined": {
+   "p95": 15.425380418477033,
+   "median": 2.740785464626981,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "shoulder-abduction|0|high|noise": {
+   "p95": 5.077620016527902,
+   "median": 1.6810117314761612,
+   "found": 0.9851301115241635,
+   "labelled": 269,
+   "matched": 265
+  },
+  "shoulder-abduction|0|high|combined": {
+   "p95": 15.80415974068606,
+   "median": 2.7528246433858783,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|15|low|noise": {
+   "p95": 4.940386915375711,
+   "median": 1.7071146834384905,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|15|low|combined": {
+   "p95": 14.832669528345349,
+   "median": 2.9666660198693364,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|15|waist|noise": {
+   "p95": 4.939062555560611,
+   "median": 1.7526441710112408,
+   "found": 0.9925650557620818,
+   "labelled": 269,
+   "matched": 267
+  },
+  "shoulder-abduction|15|waist|combined": {
+   "p95": 15.010927190582635,
+   "median": 2.663759069129952,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "shoulder-abduction|15|high|noise": {
+   "p95": 5.280963800626537,
+   "median": 1.8580784658247467,
+   "found": 0.9888475836431226,
+   "labelled": 269,
+   "matched": 266
+  },
+  "shoulder-abduction|15|high|combined": {
+   "p95": 14.449612822571595,
+   "median": 2.9884459899906233,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "shoulder-abduction|30|low|noise": {
+   "p95": 6.41108557829665,
+   "median": 2.0955395892226534,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|30|low|combined": {
+   "p95": 12.761835794768103,
+   "median": 3.519640597543088,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|30|waist|noise": {
+   "p95": 6.3402304291959695,
+   "median": 2.101433559767372,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|30|waist|combined": {
+   "p95": 12.477712838541038,
+   "median": 3.3065527207420615,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|30|high|noise": {
+   "p95": 6.1394831320346555,
+   "median": 2.0646050713017132,
+   "found": 0.9888475836431226,
+   "labelled": 269,
+   "matched": 266
+  },
+  "shoulder-abduction|30|high|combined": {
+   "p95": 12.295716985120634,
+   "median": 3.272875050723087,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "shoulder-abduction|45|low|noise": {
+   "p95": 7.709862333929948,
+   "median": 2.2454961669446902,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|45|low|combined": {
+   "p95": 11.027596107136617,
+   "median": 3.744111132920466,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|45|waist|noise": {
+   "p95": 7.740616149028625,
+   "median": 2.2892690428080584,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|45|waist|combined": {
+   "p95": 11.4040562266987,
+   "median": 3.7522109771994963,
+   "found": 0.9962825278810409,
+   "labelled": 269,
+   "matched": 268
+  },
+  "shoulder-abduction|45|high|noise": {
+   "p95": 7.557849987897569,
+   "median": 2.3620849649406352,
+   "found": 0.9888475836431226,
+   "labelled": 269,
+   "matched": 266
+  },
+  "shoulder-abduction|45|high|combined": {
+   "p95": 11.25973629836028,
+   "median": 3.6292790017752736,
+   "found": 1,
+   "labelled": 269,
+   "matched": 269
+  },
+  "shoulder-abduction|60|low|noise": {
+   "p95": 16.08437984032949,
+   "median": 2.5243142977811885,
+   "found": 0.03345724907063197,
+   "labelled": 269,
+   "matched": 9
+  },
+  "shoulder-abduction|60|low|combined": {
+   "p95": 18.28271674297588,
+   "median": 7.519830599381919,
+   "found": 0.06319702602230483,
+   "labelled": 269,
+   "matched": 17
+  },
+  "shoulder-abduction|60|waist|noise": {
+   "p95": 9.084435994091194,
+   "median": 2.70406058751729,
+   "found": 0.01858736059479554,
+   "labelled": 269,
+   "matched": 5
+  },
+  "shoulder-abduction|60|waist|combined": {
+   "p95": 9.484967963217258,
+   "median": 8.604206803807386,
+   "found": 0.011152416356877323,
+   "labelled": 269,
+   "matched": 3
+  },
+  "shoulder-abduction|60|high|noise": {
+   "p95": 14.31942870513285,
+   "median": 3.678555433423753,
+   "found": 0.055762081784386616,
+   "labelled": 269,
+   "matched": 15
+  },
+  "shoulder-abduction|60|high|combined": {
+   "p95": 13.854241789328455,
+   "median": 4.441327022366437,
+   "found": 0.11895910780669144,
+   "labelled": 269,
+   "matched": 32
+  },
+  "shoulder-abduction|75|low|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|75|low|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|75|waist|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|75|waist|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|75|high|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|75|high|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|90|low|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|90|low|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|90|waist|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|90|waist|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|90|high|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "shoulder-abduction|90|high|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 269,
+   "matched": 0
+  },
+  "marching|0|low|noise": {
+   "p95": 7.023521887746213,
+   "median": 2.3326347215292316,
+   "found": 0.9819494584837545,
+   "labelled": 277,
+   "matched": 272
+  },
+  "marching|0|low|combined": {
+   "p95": 8.516735393212272,
+   "median": 2.9357136094728986,
+   "found": 0.9711191335740073,
+   "labelled": 277,
+   "matched": 269
+  },
+  "marching|0|waist|noise": {
+   "p95": 7.655212935279181,
+   "median": 2.628086299545025,
+   "found": 0.9747292418772563,
+   "labelled": 277,
+   "matched": 270
+  },
+  "marching|0|waist|combined": {
+   "p95": 9.37052968520699,
+   "median": 3.227170574313405,
+   "found": 0.9747292418772563,
+   "labelled": 277,
+   "matched": 270
+  },
+  "marching|0|high|noise": {
+   "p95": 7.645007835878701,
+   "median": 2.9759950307234035,
+   "found": 0.9819494584837545,
+   "labelled": 277,
+   "matched": 272
+  },
+  "marching|0|high|combined": {
+   "p95": 10.087893096911692,
+   "median": 3.5104624135377094,
+   "found": 0.9819494584837545,
+   "labelled": 277,
+   "matched": 272
+  },
+  "marching|15|low|noise": {
+   "p95": 6.595642578515481,
+   "median": 2.2231481968809135,
+   "found": 0.9891696750902527,
+   "labelled": 277,
+   "matched": 274
+  },
+  "marching|15|low|combined": {
+   "p95": 8.30282197650569,
+   "median": 3.1777624020382973,
+   "found": 0.9675090252707581,
+   "labelled": 277,
+   "matched": 268
+  },
+  "marching|15|waist|noise": {
+   "p95": 7.366318941156052,
+   "median": 2.6239031254831957,
+   "found": 0.9819494584837545,
+   "labelled": 277,
+   "matched": 272
+  },
+  "marching|15|waist|combined": {
+   "p95": 9.260577684034004,
+   "median": 3.0862818459248444,
+   "found": 0.9675090252707581,
+   "labelled": 277,
+   "matched": 268
+  },
+  "marching|15|high|noise": {
+   "p95": 7.685743259923463,
+   "median": 2.8704537948200652,
+   "found": 0.9855595667870036,
+   "labelled": 277,
+   "matched": 273
+  },
+  "marching|15|high|combined": {
+   "p95": 9.875143371889521,
+   "median": 3.631617707951662,
+   "found": 0.9747292418772563,
+   "labelled": 277,
+   "matched": 270
+  },
+  "marching|30|low|noise": {
+   "p95": 6.075833011081286,
+   "median": 2.0898400342600283,
+   "found": 0.9927797833935018,
+   "labelled": 277,
+   "matched": 275
+  },
+  "marching|30|low|combined": {
+   "p95": 7.734096456390617,
+   "median": 3.0232669225073465,
+   "found": 0.9638989169675091,
+   "labelled": 277,
+   "matched": 267
+  },
+  "marching|30|waist|noise": {
+   "p95": 6.960300643577234,
+   "median": 2.4686265888042414,
+   "found": 0.9927797833935018,
+   "labelled": 277,
+   "matched": 275
+  },
+  "marching|30|waist|combined": {
+   "p95": 8.713526682462629,
+   "median": 3.301854331775516,
+   "found": 0.9638989169675091,
+   "labelled": 277,
+   "matched": 267
+  },
+  "marching|30|high|noise": {
+   "p95": 7.5515751340787105,
+   "median": 2.719655571483912,
+   "found": 0.9855595667870036,
+   "labelled": 277,
+   "matched": 273
+  },
+  "marching|30|high|combined": {
+   "p95": 9.464170527840196,
+   "median": 3.6812373686751414,
+   "found": 0.9638989169675091,
+   "labelled": 277,
+   "matched": 267
+  },
+  "marching|45|low|noise": {
+   "p95": 5.614802929779984,
+   "median": 2.0110092463158153,
+   "found": 0.9927797833935018,
+   "labelled": 277,
+   "matched": 275
+  },
+  "marching|45|low|combined": {
+   "p95": 7.656067650503886,
+   "median": 2.6898219076803116,
+   "found": 0.9602888086642599,
+   "labelled": 277,
+   "matched": 266
+  },
+  "marching|45|waist|noise": {
+   "p95": 6.391978940866153,
+   "median": 2.1116862228317217,
+   "found": 0.9927797833935018,
+   "labelled": 277,
+   "matched": 275
+  },
+  "marching|45|waist|combined": {
+   "p95": 8.485571677619006,
+   "median": 2.995939372810824,
+   "found": 0.9602888086642599,
+   "labelled": 277,
+   "matched": 266
+  },
+  "marching|45|high|noise": {
+   "p95": 6.853374844109652,
+   "median": 2.4694691170541745,
+   "found": 0.9927797833935018,
+   "labelled": 277,
+   "matched": 275
+  },
+  "marching|45|high|combined": {
+   "p95": 9.41056196084314,
+   "median": 3.1516897589312407,
+   "found": 0.9602888086642599,
+   "labelled": 277,
+   "matched": 266
+  },
+  "marching|60|low|noise": {
+   "p95": 14.417031616181966,
+   "median": 3.342602644171393,
+   "found": 0.05054151624548736,
+   "labelled": 277,
+   "matched": 14
+  },
+  "marching|60|low|combined": {
+   "p95": 12.381566245460888,
+   "median": 3.5677042661705087,
+   "found": 0.09386281588447654,
+   "labelled": 277,
+   "matched": 26
+  },
+  "marching|60|waist|noise": {
+   "p95": 17.188952857948188,
+   "median": 7.993111533542113,
+   "found": 0.010830324909747292,
+   "labelled": 277,
+   "matched": 3
+  },
+  "marching|60|waist|combined": {
+   "p95": 16.95223130533502,
+   "median": 2.8164405145669065,
+   "found": 0.04693140794223827,
+   "labelled": 277,
+   "matched": 13
+  },
+  "marching|60|high|noise": {
+   "p95": 10.22357984858256,
+   "median": 4.7996524483446805,
+   "found": 0.05776173285198556,
+   "labelled": 277,
+   "matched": 16
+  },
+  "marching|60|high|combined": {
+   "p95": 12.465428748387211,
+   "median": 4.156168164643034,
+   "found": 0.1371841155234657,
+   "labelled": 277,
+   "matched": 38
+  },
+  "marching|75|low|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|75|low|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|75|waist|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|75|waist|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|75|high|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|75|high|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|90|low|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|90|low|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|90|waist|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|90|waist|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|90|high|noise": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  },
+  "marching|90|high|combined": {
+   "p95": null,
+   "median": null,
+   "found": 0,
+   "labelled": 277,
+   "matched": 0
+  }
+ },
+ "limits": {
+  "squat": {
+   "intended": 0,
+   "turns": [
+    0,
+    15,
+    30,
+    45
+   ],
+   "min": 0,
+   "max": 45,
+   "refused": []
+  },
+  "shoulder-abduction": {
+   "intended": 0,
+   "turns": [
+    0,
+    15,
+    30
+   ],
+   "min": 0,
+   "max": 30,
+   "refused": [
+    75,
+    90
+   ]
+  },
+  "marching": {
+   "intended": 0,
+   "turns": [
+    0,
+    15,
+    30,
+    45
+   ],
+   "min": 0,
+   "max": 45,
+   "refused": [
+    75,
+    90
+   ]
+  }
+ }
+}
