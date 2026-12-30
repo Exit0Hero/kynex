@@ -8,7 +8,7 @@ import { LM } from "../landmarks.ts";
 import type { PoseFrame } from "../types.ts";
 import { heldPeak, neckLever } from "../mobility/index.ts";
 import { compensationsOf, DEFAULT_LIMITS, type CompensationKind, type CompensationLimits, type CompensationReading } from "./compensation.ts";
-import { confidenceFor, worst, type CervicalMethod, type Confidence, type ConfidenceResult } from "./confidence.ts";
+import { confidenceFor, PROVEN, worst, type CervicalMethod, type Confidence, type ConfidenceResult } from "./confidence.ts";
 import { averageQuat, between, frontalOf, headTurnHint, inverse, median, mul, sagittalOf, shoulderHeights, shoulderWidth, toAngles, torsoOf, unmirror, unmirrorQuat, type Angles, type Quat } from "./orientation.ts";
 
 export const CROM_VERSION = "crom-1.0.0";
@@ -32,11 +32,16 @@ export interface CervicalConfig {
   returnToNeutral: boolean;
   returnDeg: number;
   limits: CompensationLimits;
+  /**
+   * Furthest a resting head may be from straight and still be taken as neutral. A held stretch must not become the
+   * starting point (two real recordings, 31 Dec 2026). A physio raises it for a patient who cannot sit straighter.
+   */
+  neutralLimit: Angles;
   /** The camera source is mirrored (not just the display). */
   mirroredSource: boolean;
 }
 export const cervicalConfig = (movement: CervicalMovement, o: Partial<CervicalConfig> = {}): CervicalConfig => ({
-  exerciseId: `cervical-${movement}`, movement, target: {}, startDeg: 8, completeDeg: 15, maxDeg: null, holdMs: 0, maxSpeed: null, returnToNeutral: true, returnDeg: 5, limits: DEFAULT_LIMITS, mirroredSource: false, ...o,
+  exerciseId: `cervical-${movement}`, movement, target: {}, startDeg: 8, completeDeg: 15, maxDeg: null, holdMs: 0, maxSpeed: null, returnToNeutral: true, returnDeg: 5, limits: DEFAULT_LIMITS, neutralLimit: { roll: 12, pitch: 30, yaw: 20 }, mirroredSource: false, ...o,
 });
 
 /** Extra input beside the pose: the head from the face model when it ran on this frame, and the picture's quality. */
@@ -67,7 +72,7 @@ export interface CervicalLive {
   method: CervicalMethod;
   /** Degrees from neutral, signed (left, flexion +); null when not measurable now. */
   angle: number | null;
-  problem: "not-seen" | "no-method" | "unsteady" | "moved" | null;
+  problem: "not-seen" | "no-method" | "unsteady" | "not-straight" | "moved" | null;
 }
 export interface CervicalROMResult {
   exerciseId: string;
@@ -99,6 +104,8 @@ const CALIBRATION_MS = 2500, CALIBRATION_USABLE = 0.8, CALIBRATION_SPREAD = 3;
 const GAP_MS = 400, LOST_MS = 3000, MOVED_MS = 1000;
 /** The body may be this far from the view a flat method needs before it stops measuring. */
 const FRONT_MAX = 35, SIDE_MIN = 55;
+/** Beyond these no neck goes: something was measured wrongly, so there is no number. */
+const POSSIBLE: Record<CervicalMovement, number> = { "lateral-flexion": 70, rotation: 110, "flexion-extension": 100 };
 
 interface Sample { t: number; signal: number; threeD: Angles | null; flat: number | null; eyeEar: number | null; q: Quat | null; lever: number | null; torso: { roll: number; pitch: number | null; yaw: number }; heights: { left: number; right: number } | null; ahead: number | null; width: number; turn: number; hint: number | null; seen: number; light?: "good" | "poor"; blur?: "good" | "poor" }
 interface Neutral { signal: number; q: Quat | null; flat: number | null; eyeEar: number | null; lever: number | null; torso: { roll: number; pitch: number | null; yaw: number }; heights: Sample["heights"]; ahead: number | null; width: number; turn: number; hint: number | null; spread: number }
@@ -219,6 +226,10 @@ export class CervicalEngine {
       this.pool.splice(0, Math.ceil(this.pool.length / 3));
       return wait("unsteady", method);
     }
+    // Straight against the shoulders or against the picture: uneven shoulders and a tilted phone are both fine.
+    const limit = this.config.neutralLimit, torsoRoll = median(good.map((s) => s.torso.roll))!;
+    const rest = use3D && q ? toAngles(q) : { roll: method === "2D_FRONTAL" ? median(good.map((s) => s.signal))! : 0, pitch: 0, yaw: 0 };
+    if (Math.min(Math.abs(rest.roll), Math.abs(rest.roll + torsoRoll)) > limit.roll || Math.abs(rest.pitch) > limit.pitch || Math.abs(rest.yaw) > limit.yaw) return wait("not-straight", method);
     if (span < CALIBRATION_MS * 0.95 || good.length < 8) return wait(null, method);
     const heights = good.flatMap((s) => (s.heights ? [s.heights] : []));
     this.neutral = {
@@ -323,14 +334,20 @@ export class CervicalEngine {
     const turn = at((s) => s.turn) ?? 0;
     const confidence = confidenceFor({
       method: this.method, validPercent, visibility: at((s) => s.seen) ?? 0,
-      viewError: this.method === "2D_SAGITTAL" ? 90 - turn : this.method === "2D_FRONTAL" ? turn : null,
+      viewError: this.method === "2D_SAGITTAL" ? 90 - turn : turn,
       outOfPlane: this.method === "2D_SAGITTAL" ? null : offAxisDegrees,
-      eyeEar: lateral && n.eyeEar !== null ? (() => { const v = at((s) => (s.eyeEar === null ? null : wrap(s.eyeEar - n.eyeEar!))); return v === null ? null : Math.abs(v); })() : null,
-      methods: flatPeak === null ? null : Math.abs(flatPeak - at((s) => s.signal * o.sign)!),
+      proven: PROVEN.includes(`${this.method}/${c.movement}`),
+      eyeEar: this.method === "2D_FRONTAL" && n.eyeEar !== null ? (() => { const v = at((s) => (s.eyeEar === null ? null : wrap(s.eyeEar - n.eyeEar!))); return v === null ? null : Math.abs(v); })() : null,
+      methods: flatPeak === null ? null : // The ear line is known to read low, so only a flat reading above the 3D one is a warning.
+        Math.max(0, flatPeak - at((s) => s.signal * o.sign)!),
       scatter: median(steps) ?? 0, calibrationSpread: n.spread, calibrationValid: this.valid,
       trunkSeen: c.movement !== "flexion-extension" || compensation.torsoPitch !== null,
       light: top.some((s) => s.light === "poor") ? "poor" : undefined, blur: top.filter((s) => s.blur === "poor").length > top.length / 2 ? "poor" : undefined,
     });
+    if (peak > POSSIBLE[c.movement]) {
+      confidence.level = "unavailable";
+      confidence.reasons.push("not-possible");
+    }
     const known = confidence.level !== "unavailable";
     const rom = known ? Math.round(peak * 10) / 10 : null;
     const threshold = Math.max(c.startDeg, Math.min(c.completeDeg, peak));

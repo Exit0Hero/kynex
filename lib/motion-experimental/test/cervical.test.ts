@@ -87,6 +87,15 @@ for (const face of [false, true]) {
       near(r.by("left").peakROMDegrees, 20, 3, "ROM");
       near(r.by("left").neutralAngleDegrees, 8, 3, "neutral is reported separately");
     });
+    test("a held stretch is not taken as neutral, unless the physio allows it for this person", () => {
+      const held = { neck: { roll: -25 } };
+      const r = play("lateral-flexion", { face, base: held, shot: (k) => ({ neck: { roll: -25 + 50 * k } }) });
+      assert.equal(r.reps.length, 0);
+      const e = new cervical.CervicalEngine(cervical.cervicalConfig("lateral-flexion")), own = new cervical.CervicalEngine(cervical.cervicalConfig("lateral-flexion", { neutralLimit: { roll: 30, pitch: 30, yaw: 20 } }));
+      for (let i = 0; i < 100; i++) { const x = shoot(i * 33, held), extra = face ? { head: cervical.headFromFaceMatrix(x.face) } : {}; e.update(x.frame, extra); own.update(x.frame, extra); }
+      assert.equal(e.snapshot().problem, "not-straight");
+      assert.equal(own.snapshot().phase, "ready");
+    });
     test("shallow and restricted movement: detected, measured, target not reached", () => {
       const r = play("lateral-flexion", { face, reps: 3, config: { target: { left: 35, right: 20 } }, shot: lat(25) }).by("left");
       assert.equal(r.detectedRepetitions, 3);
@@ -185,6 +194,16 @@ describe("cervical rotation, flexion and extension", () => {
   test("a turned head lowers the confidence of a flat side bend", () => {
     const r = play("lateral-flexion", { shot: (k) => ({ neck: { roll: 25 * k, yaw: 40 * k } }) }).by("left");
     assert.ok(["low", "unavailable"].includes(r.confidenceLevel), r.confidenceLevel);
+  });
+  test("only the side bend with the face model may be compared over time", () => {
+    const good = play("lateral-flexion", { face: true, shot: lat(30) }).by("left");
+    assert.equal(good.confidenceLevel, "high", good.confidenceReasons.join());
+    assert.equal(good.longitudinalComparisonEligible, true);
+    for (const r of [play("lateral-flexion", { shot: lat(30) }).by("left"), play("rotation", { face: true, shot: (k) => ({ neck: { yaw: 50 * k } }) }).by("left"), play("flexion-extension", { face: true, shot: (k) => ({ neck: { pitch: 30 * k } }) }).by("flexion"), play("flexion-extension", { base: SIDE, shot: (k) => ({ facing: 90, neck: { pitch: 30 * k } }) }).by("flexion")]) {
+      assert.notEqual(r.peakROMDegrees, null);
+      assert.equal(r.confidenceLevel, "low");
+      assert.equal(r.longitudinalComparisonEligible, false);
+    }
   });
   test("part of the face hidden: unavailable, never a guess", () => {
     const hide = [LM.leftEar];

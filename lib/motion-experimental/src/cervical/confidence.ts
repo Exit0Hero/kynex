@@ -22,9 +22,17 @@ export interface ConfidenceInput {
   calibrationValid: boolean;
   /** The trunk's own movement in the measured plane could be seen. */
   trunkSeen: boolean;
+  /** False = this method has not passed a known-angle check on real pictures for this movement (see PROVEN). */
+  proven: boolean;
   light?: "good" | "poor";
   blur?: "good" | "poor";
 }
+/**
+ * Only the face model's side bend passed a known-angle check on real pictures (docs/cervical/2026-12-31-crom-results.md).
+ * The ear line reads low on real tilted heads; the shoulders' turn partly follows the head; nodding was never checked.
+ * Everything else stays at low confidence, out of any comparison over time, until it is measured against an instrument.
+ */
+export const PROVEN: readonly string[] = ["3D_HEAD_TORSO/lateral-flexion"];
 export interface ConfidenceResult { level: Confidence; reasons: string[] }
 
 export function confidenceFor(i: ConfidenceInput): ConfidenceResult {
@@ -49,6 +57,7 @@ export function confidenceFor(i: ConfidenceInput): ConfidenceResult {
   grade(i.methods, 6, 10, Infinity, "methods-disagree");
   grade(i.scatter, 1.5, 3, 8, "unsteady");
   grade(i.calibrationSpread, 1.5, 3, 5, "calibration");
+  if (!i.proven) at("low", "method-not-proven");
   if (!i.trunkSeen) at("low", "trunk-not-seen");
   if (i.light === "poor") at("low", "poor-light");
   if (i.blur === "poor") at("low", "blurred");
