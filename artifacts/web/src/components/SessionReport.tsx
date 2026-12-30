@@ -11,6 +11,8 @@ import { getVideo, outlineAt, playbackSegments, type StoredVideo } from "../lib/
 import { clock, momentAt, momentsOf, seekFor, type Moment } from "../lib/recap.ts";
 import { RepChart } from "./Charts.tsx";
 import { FigurePlayer, type Mark } from "./Figure.tsx";
+import { MeasurementDetail } from "./MeasurementDetail.tsx";
+import type { SavedMeasurement } from "../lib/measurement-report.ts";
 import { Badge, Button, feelingWord } from "./ui.tsx";
 import { unconfirmedLines } from "../lib/unconfirmed.ts";
 
@@ -171,6 +173,9 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
   const raw = ok(trackQ);
   const track = useMemo(() => (raw ? decodeTrack(raw) : null), [raw]);
   const marks = useMemo(() => marksOf(e, lang), [e, lang]);
+  // Report v2 (approved 31 Dec 2026): only for sessions that saved the Sprint 3 measurement block (test switch).
+  const measurement = e.mode === "camera" ? ((e as { measurement?: SavedMeasurement }).measurement ?? null) : null;
+  const detail = measurement && track ? <MeasurementDetail e={e} m={measurement} track={track} marks={marks} /> : null;
   const problems = marks.map((m, i) => ({ m, i })).filter(({ m }) => m.tone === "problem");
   const def = findExercise(e.exercise.slug);
   const lowerIsBetter = e.target.goal !== null && e.target.rest !== null && e.target.goal < e.target.rest;
@@ -279,9 +284,10 @@ function ExerciseResult({ e, lang, viewer, showCapture = false }: { e: ReportExe
         </ul>
       )}
 
+      {detail}
       {viewer === "doctor" && track && (
         <>
-          <FigurePlayer track={track} marks={marks} autoPlay={false} title={lang === "en" ? "Movement replay (joint positions only, no video)" : "गति का रीप्ले"} />
+          {!detail && <FigurePlayer track={track} marks={marks} autoPlay={false} title={lang === "en" ? "Movement replay (joint positions only, no video)" : "गति का रीप्ले"} />}
           {e.reps.length > 0 && (
             <RepChart
               reps={e.reps.map((r, i) => ({
