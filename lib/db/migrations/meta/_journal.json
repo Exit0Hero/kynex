@@ -155,6 +155,13 @@
       "when": 1798700001000,
       "tag": "0022_mobility_tests",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798710001000,
+      "tag": "0023_cervical_rom",
+      "breakpoints": true
     }
   ]
 }

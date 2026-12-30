@@ -2315,6 +2315,57 @@ components:
         painAfter: {type: [string, "null"], enum: [better, same, worse, null]}
         results: {type: array, maxItems: 7, items: {$ref: "#/components/schemas/MobilityResult"}}
         appBuild: {type: string, maxLength: 200}
+        cervical: {$ref: "#/components/schemas/CervicalData"}
+    CervicalResult:
+      type: object
+      additionalProperties: false
+      description: "Neck range of motion, research only and not clinically validated. Null = not measured, never zero."
+      required: [exerciseId, movementType, direction, neutralAngleDegrees, peakROMDegrees, averagePeakROMDegrees, prescribedROMDegrees, targetAchievementPercent, detectedRepetitions, completedRepetitions, measurementMethod, confidenceLevel, confidenceReasons, validFramePercentage, torsoCompensationDegrees, shoulderCompensationDetected, offAxisMovementDegrees, neckLeverDegrees, calibrationValid, longitudinalComparisonEligible, timestamp, algorithmVersion]
+      properties:
+        exerciseId: {type: string, maxLength: 80}
+        movementType: {type: string, enum: [lateral-flexion, rotation, flexion-extension]}
+        direction: {type: string, enum: [left, right, flexion, extension]}
+        neutralAngleDegrees: {type: [number, "null"], minimum: -180, maximum: 180}
+        peakROMDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        averagePeakROMDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        prescribedROMDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        targetAchievementPercent: {type: [number, "null"], minimum: 0, maximum: 10000}
+        detectedRepetitions: {type: integer, minimum: 0, maximum: 1000}
+        completedRepetitions: {type: integer, minimum: 0, maximum: 1000}
+        measurementMethod: {type: string, enum: [3D_HEAD_TORSO, 2D_FRONTAL, 2D_SAGITTAL, UNAVAILABLE]}
+        confidenceLevel: {type: string, enum: [high, moderate, low, unavailable]}
+        confidenceReasons: {type: array, maxItems: 30, items: {type: string, maxLength: 60}}
+        validFramePercentage: {type: number, minimum: 0, maximum: 100}
+        torsoCompensationDegrees: {type: [number, "null"], minimum: -180, maximum: 180}
+        shoulderCompensationDetected: {type: [boolean, "null"], description: "Null = the hips were not seen, so it could not be judged"}
+        offAxisMovementDegrees: {type: [number, "null"], minimum: -180, maximum: 180}
+        neckLeverDegrees: {type: [number, "null"], minimum: 0, maximum: 180, description: "The angle on the approved screen; a different measure, never compared with peakROMDegrees"}
+        calibrationValid: {type: boolean}
+        longitudinalComparisonEligible: {type: boolean}
+        timestamp: {type: string, format: date-time}
+        algorithmVersion: {type: string, maxLength: 40}
+    CervicalRepetition:
+      type: object
+      additionalProperties: false
+      required: [direction, startedAtMs, endedAtMs, romDegrees, neckLeverDegrees, completed, compensations, validFramePercentage, confidenceLevel, confidenceReasons]
+      properties:
+        direction: {type: string, enum: [left, right, flexion, extension]}
+        startedAtMs: {type: integer, minimum: 0, maximum: 86400000, description: From the start of the measurement}
+        endedAtMs: {type: integer, minimum: 0, maximum: 86400000}
+        romDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        neckLeverDegrees: {type: [number, "null"], minimum: 0, maximum: 180}
+        completed: {type: boolean}
+        compensations: {type: array, maxItems: 12, items: {type: string, maxLength: 40}}
+        validFramePercentage: {type: number, minimum: 0, maximum: 100}
+        confidenceLevel: {type: string, enum: [high, moderate, low, unavailable]}
+        confidenceReasons: {type: array, maxItems: 30, items: {type: string, maxLength: 60}}
+    CervicalData:
+      type: object
+      additionalProperties: false
+      required: [results, repetitions]
+      properties:
+        results: {type: array, maxItems: 6, items: {$ref: "#/components/schemas/CervicalResult"}}
+        repetitions: {type: array, maxItems: 40, items: {$ref: "#/components/schemas/CervicalRepetition"}}
     MobilityTest:
       type: object
       additionalProperties: false
@@ -2327,6 +2378,7 @@ components:
         stoppedDuring: {type: [string, "null"], enum: [neck, shoulder, hip, ankle, null]}
         painAfter: {type: [string, "null"], enum: [better, same, worse, null]}
         results: {type: array, items: {$ref: "#/components/schemas/MobilityResult"}}
+        cervical: {$ref: "#/components/schemas/CervicalData"}
     Mobility:
       type: object
       additionalProperties: false

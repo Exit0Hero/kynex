@@ -31,6 +31,8 @@ export const mobilityTests = pgTable(
     /** better, same or worse; null when not asked. */
     painAfter: text("pain_after"),
     results: jsonb("results").$type<MobilityResultRow[]>().notNull(),
+    /** Research neck measurement (docs/cervical/), checked by the API contract; null = not measured. */
+    cervical: jsonb("cervical").$type<Record<string, unknown>>(),
     /** Web build that measured it. */
     appBuild: text("app_build").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

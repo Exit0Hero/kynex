@@ -10,6 +10,7 @@ import { VoiceMark } from "../../components/VoiceMark.tsx";
 import { must, ok } from "../../lib/api.ts";
 import { cameraErrorText } from "../../lib/camera-errors.ts";
 import { APP_BUILD, useMotionEngine } from "../../lib/engine.ts";
+import { CervicalRun } from "../../lib/cervical-run.ts";
 import { anchorFor } from "../../lib/mobility-camera.ts";
 import { useLang } from "../../lib/lang.ts";
 import { NeckOverlay } from "../../lib/neck-overlay.ts";
@@ -67,6 +68,14 @@ function Live({ steps }: { steps: Step[] }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const run = useRef({ at: 0, m: new mobility.MobilityMeasurer(steps[0]!), results: [] as MobilityResult[], key: "", tries: 0, lastTryAt: performance.now(), resumeAt: 0, over: false, block: null as mobility.MobilityBlock | null, blockAt: 0, lost: 0, lostAt: -Infinity, setup: null as mobility.MobilityLive["setup"] });
   const neckOverlay = useRef(new NeckOverlay());
+  /** Research only (switch cervicalRom, off): measured beside the test, never shown. */
+  const research = useRef<CervicalRun | null>(null);
+  const researchOn = (engine?.switches.cervicalRom ?? false) && steps.some((s) => s.joint === "neck");
+  useEffect(() => {
+    if (!researchOn) return;
+    const r = (research.current = new CervicalRun());
+    return () => r.close();
+  }, [researchOn]);
   const step = steps[at]!;
   const joints = useMemo(() => [...new Set(steps.map((s) => s.joint))], [steps]);
 
@@ -108,6 +117,7 @@ function Live({ steps }: { steps: Step[] }) {
       const waiting = now < r.resumeAt;
       const live = waiting ? r.m.snapshot() : r.m.update(frame, frame?.t ?? now);
       if (!waiting) setBetween(false);
+      if (s.joint === "neck") research.current?.frame(frame, video, frame?.t ?? now);
       // The neck has its own drawing: dots on the face would look as if the face were measured.
       drawPose(c, video, s.joint === "neck" ? null : frame, { mirror: true, focus: mobility.mobilityJoints(s.joint, r.m.measuredSide), state: live.angle !== null ? "good" : "idle", fill: covers });
       if (frame && s.joint === "neck") drawNeck(neckOverlay.current, c, video, frame, live, r.m.neckFrame, covers, now);
@@ -179,8 +189,9 @@ function Live({ steps }: { steps: Step[] }) {
 
   async function save(o: Pick<MobilityInput, "status" | "stoppedDuring" | "painAfter">): Promise<boolean> {
     setBusy(true);
+    const cervical = research.current?.data();
     try {
-      await must(saveMobilityTest({ protocol: mobility.MOBILITY_PROTOCOL, results: run.current.results, appBuild: APP_BUILD.slice(0, 200), ...o }));
+      await must(saveMobilityTest({ protocol: mobility.MOBILITY_PROTOCOL, results: run.current.results, appBuild: APP_BUILD.slice(0, 200), ...(cervical ? { cervical } : {}), ...o }));
       await qc.invalidateQueries({ queryKey: getGetMyMobilityQueryKey() });
       return true;
     } catch {

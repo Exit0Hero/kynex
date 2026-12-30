@@ -1022,6 +1022,207 @@ export const MobilityInputPainAfter = {
   worse: 'worse',
 } as const;
 
+export type CervicalResultMovementType = typeof CervicalResultMovementType[keyof typeof CervicalResultMovementType];
+
+
+export const CervicalResultMovementType = {
+  'lateral-flexion': 'lateral-flexion',
+  rotation: 'rotation',
+  'flexion-extension': 'flexion-extension',
+} as const;
+
+export type CervicalResultDirection = typeof CervicalResultDirection[keyof typeof CervicalResultDirection];
+
+
+export const CervicalResultDirection = {
+  left: 'left',
+  right: 'right',
+  flexion: 'flexion',
+  extension: 'extension',
+} as const;
+
+export type CervicalResultMeasurementMethod = typeof CervicalResultMeasurementMethod[keyof typeof CervicalResultMeasurementMethod];
+
+
+export const CervicalResultMeasurementMethod = {
+  '3D_HEAD_TORSO': '3D_HEAD_TORSO',
+  '2D_FRONTAL': '2D_FRONTAL',
+  '2D_SAGITTAL': '2D_SAGITTAL',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+
+export type CervicalResultConfidenceLevel = typeof CervicalResultConfidenceLevel[keyof typeof CervicalResultConfidenceLevel];
+
+
+export const CervicalResultConfidenceLevel = {
+  high: 'high',
+  moderate: 'moderate',
+  low: 'low',
+  unavailable: 'unavailable',
+} as const;
+
+/**
+ * Neck range of motion, research only and not clinically validated. Null = not measured, never zero.
+ */
+export interface CervicalResult {
+  /** @maxLength 80 */
+  exerciseId: string;
+  movementType: CervicalResultMovementType;
+  direction: CervicalResultDirection;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  neutralAngleDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  peakROMDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  averagePeakROMDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  prescribedROMDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     * @nullable
+     */
+  targetAchievementPercent: number | null;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  detectedRepetitions: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  completedRepetitions: number;
+  measurementMethod: CervicalResultMeasurementMethod;
+  confidenceLevel: CervicalResultConfidenceLevel;
+  /**
+     * @maxItems 30
+     * @items.maxLength 60
+     */
+  confidenceReasons: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  validFramePercentage: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  torsoCompensationDegrees: number | null;
+  /**
+     * Null = the hips were not seen, so it could not be judged
+     * @nullable
+     */
+  shoulderCompensationDetected: boolean | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  offAxisMovementDegrees: number | null;
+  /**
+     * The angle on the approved screen; a different measure, never compared with peakROMDegrees
+     * @minimum 0
+     * @maximum 180
+     * @nullable
+     */
+  neckLeverDegrees: number | null;
+  calibrationValid: boolean;
+  longitudinalComparisonEligible: boolean;
+  timestamp: string;
+  /** @maxLength 40 */
+  algorithmVersion: string;
+}
+
+export type CervicalRepetitionDirection = typeof CervicalRepetitionDirection[keyof typeof CervicalRepetitionDirection];
+
+
+export const CervicalRepetitionDirection = {
+  left: 'left',
+  right: 'right',
+  flexion: 'flexion',
+  extension: 'extension',
+} as const;
+
+export type CervicalRepetitionConfidenceLevel = typeof CervicalRepetitionConfidenceLevel[keyof typeof CervicalRepetitionConfidenceLevel];
+
+
+export const CervicalRepetitionConfidenceLevel = {
+  high: 'high',
+  moderate: 'moderate',
+  low: 'low',
+  unavailable: 'unavailable',
+} as const;
+
+export interface CervicalRepetition {
+  direction: CervicalRepetitionDirection;
+  /**
+     * From the start of the measurement
+     * @minimum 0
+     * @maximum 86400000
+     */
+  startedAtMs: number;
+  /**
+     * @minimum 0
+     * @maximum 86400000
+     */
+  endedAtMs: number;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  romDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 180
+     * @nullable
+     */
+  neckLeverDegrees: number | null;
+  completed: boolean;
+  /**
+     * @maxItems 12
+     * @items.maxLength 40
+     */
+  compensations: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  validFramePercentage: number;
+  confidenceLevel: CervicalRepetitionConfidenceLevel;
+  /**
+     * @maxItems 30
+     * @items.maxLength 60
+     */
+  confidenceReasons: string[];
+}
+
+export interface CervicalData {
+  /** @maxItems 6 */
+  results: CervicalResult[];
+  /** @maxItems 40 */
+  repetitions: CervicalRepetition[];
+}
+
 export interface MobilityInput {
   /**
      * @minimum 1
@@ -1037,6 +1238,7 @@ export interface MobilityInput {
   results: MobilityResult[];
   /** @maxLength 200 */
   appBuild: string;
+  cervical?: CervicalData;
 }
 
 export type MobilityTestStatus = typeof MobilityTestStatus[keyof typeof MobilityTestStatus];
@@ -1082,6 +1284,7 @@ export interface MobilityTest {
   /** @nullable */
   painAfter: MobilityTestPainAfter;
   results: MobilityResult[];
+  cervical?: CervicalData;
 }
 
 export interface Mobility {

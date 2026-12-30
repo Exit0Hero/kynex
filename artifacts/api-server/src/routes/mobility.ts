@@ -26,6 +26,7 @@ const dto = (t: typeof mobilityTests.$inferSelect) => ({
   stoppedDuring: t.stoppedDuring,
   painAfter: t.painAfter,
   results: t.results,
+  ...(t.cervical ? { cervical: t.cervical } : {}),
 });
 async function allowed(patientId: string): Promise<boolean> {
   const { db } = await getDb();
@@ -62,6 +63,15 @@ mobilityRouter.post("/me/mobility", requireRole("patient"), async (req, res) => 
     t.results.every((r) => (r.joint === "hip") === (r.side === null) && (r.best === null ? r.tries.length === 0 : r.tries.length > 0 && Math.abs(Math.max(...r.tries) - r.best) <= 1)) &&
     (t.status === "stopped") === (t.stoppedDuring !== null);
   if (!wellFormed) return void res.status(400).json({ error: "The mobility test could not be read. Please try again." });
+  // A measurement may never claim more than it is: a number needs a method and confidence, comparison needs both and a valid neutral.
+  const honest = (t.cervical?.results ?? []).every(
+    (r) =>
+      (r.peakROMDegrees === null) === (r.confidenceLevel === "unavailable") &&
+      (r.peakROMDegrees === null || r.measurementMethod !== "UNAVAILABLE") &&
+      r.completedRepetitions <= r.detectedRepetitions &&
+      (!r.longitudinalComparisonEligible || (r.calibrationValid && (r.confidenceLevel === "high" || r.confidenceLevel === "moderate"))),
+  );
+  if (!honest) return void res.status(400).json({ error: "The mobility test could not be read. Please try again." });
   // Permission may be taken away during a test. The hip result is then left out, never the rest: a pain report must arrive.
   const results = (await allowed(me.id)) ? t.results : t.results.filter((r) => r.joint !== "hip");
   const { db } = await getDb();
@@ -69,7 +79,7 @@ mobilityRouter.post("/me/mobility", requireRole("patient"), async (req, res) => 
   const row = await db.transaction(async (tx) => {
     const [saved] = await tx
       .insert(mobilityTests)
-      .values({ clinicId: me.clinicId, patientId: me.id, protocol: t.protocol, status: t.status, stoppedDuring: t.stoppedDuring, painAfter: t.painAfter, results, appBuild: t.appBuild })
+      .values({ clinicId: me.clinicId, patientId: me.id, protocol: t.protocol, status: t.status, stoppedDuring: t.stoppedDuring, painAfter: t.painAfter, results, cervical: (t.cervical as Record<string, unknown> | undefined) ?? null, appBuild: t.appBuild })
       .returning();
     if (told) await tx.insert(symptomReports).values({ clinicId: me.clinicId, patientId: me.id, sessionId: null, source: "home", pain: null, text: told });
     return saved!;

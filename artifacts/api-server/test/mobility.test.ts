@@ -71,6 +71,18 @@ describe("mobility tests", () => {
     const o = (await (await call("GET", `/patients/${id}`, d)).json()) as { symptoms: { text: string }[] };
     assert.ok(o.symptoms.some((s) => s.text.includes("Stop, it hurts") && s.text.includes("shoulder")));
   });
+  test("the research neck measurement is kept with the test, left out when absent, and refused when it claims too much", async () => {
+    const p = await patient("+919999900001");
+    const result = { exerciseId: "mobility-neck", movementType: "lateral-flexion", direction: "left", neutralAngleDegrees: 1.2, peakROMDegrees: 31.4, averagePeakROMDegrees: 30.1, prescribedROMDegrees: null, targetAchievementPercent: null, detectedRepetitions: 2, completedRepetitions: 2, measurementMethod: "3D_HEAD_TORSO", confidenceLevel: "high", confidenceReasons: [], validFramePercentage: 98, torsoCompensationDegrees: 2.1, shoulderCompensationDetected: null, offAxisMovementDegrees: 4, neckLeverDegrees: 22.3, calibrationValid: true, longitudinalComparisonEligible: true, timestamp: "2026-12-31T10:00:00.000Z", algorithmVersion: "crom-1.0.0" };
+    const cervical = { results: [result], repetitions: [{ direction: "left", startedAtMs: 4000, endedAtMs: 7000, romDegrees: 31.4, neckLeverDegrees: 22.3, completed: true, compensations: [], validFramePercentage: 98, confidenceLevel: "high", confidenceReasons: [] }] };
+    assert.equal((await call("POST", "/me/mobility", p, input({ cervical }))).status, 200);
+    const newest = async () => (await mobility(await call("GET", "/me/mobility", p))).tests[0] as unknown as { cervical?: unknown };
+    assert.deepEqual((await newest()).cervical, cervical);
+    assert.equal((await call("POST", "/me/mobility", p, input())).status, 200);
+    assert.equal("cervical" in (await newest()), false);
+    for (const o of [{ peakROMDegrees: null }, { measurementMethod: "UNAVAILABLE" }, { confidenceLevel: "low" }, { calibrationValid: false }, { detectedRepetitions: 1 }, { peakROMDegrees: 150 }, { algorithmVersion: undefined }])
+      assert.equal((await call("POST", "/me/mobility", p, input({ cervical: { ...cervical, results: [{ ...result, ...o }] } }))).status, 400, JSON.stringify(o));
+  });
   test("malformed results are refused", async () => {
     const p = await patient("+919999900001");
     for (const o of [

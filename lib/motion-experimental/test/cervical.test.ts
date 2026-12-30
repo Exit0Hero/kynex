@@ -205,6 +205,15 @@ describe("cervical rotation, flexion and extension", () => {
       assert.equal(r.longitudinalComparisonEligible, false);
     }
   });
+  test("a slow phone, face model on every fifth picture at 20 a second: same answer", () => {
+    const e = new cervical.CervicalEngine(cervical.cervicalConfig("lateral-flexion"));
+    for (let i = 0; i < 20 * 14; i++) {
+      const s = i / 20 - 4, x = s < 0 ? 0 : Math.max(0, 1 - Math.abs((s % 5) - 2) / 2), got = shoot(i * 50, { neck: { roll: 30 * Math.min(1, x * 1.3) } });
+      e.update(got.frame, i % 5 ? {} : { head: cervical.headFromFaceMatrix(got.face) });
+    }
+    assert.equal(e.repetitions.length, 2);
+    for (const r of e.repetitions) near(r.romDegrees, 30, 3, "ROM");
+  });
   test("part of the face hidden: unavailable, never a guess", () => {
     const hide = [LM.leftEar];
     assert.equal(play("lateral-flexion", { base: { hide }, shot: lat(30, { hide }) }).by("left").peakROMDegrees, null);
