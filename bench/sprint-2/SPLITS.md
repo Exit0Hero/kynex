@@ -8,7 +8,7 @@ All recordings stay outside Git (`C:/Users/kanch/kynex-lab/data/`); only labels 
 ## Existing data
 | Set | Location (outside Git) | Split | Use in Sprint 2 |
 |---|---|---|---|
-| 65 single-person clips | `poses-gpu-full`, labels `bench/results/2026-12-20-drive-dataset/labels.tsv`, split column in `map-all.tsv` | dev 22, val 16, test 10, neg 13 = development; **heldout 8 = locked validation** | over-suspension and counting regression for every item |
+| 65 single-person clips | `poses-gpu-full`, labels `bench/results/2026-12-20-drive-dataset/labels.tsv`, split column in the Sprint 1 baseline list `baselines/sprint-1-471ffd50/ref/map-all.tsv` | dev 22, val 16, test 10, neg 13 = development; heldout 8 = **previously evaluated (exposed)**, see below | over-suspension and counting regression for every item |
 | Identity composites | `identity-2026-12-25/{walker,same-ex}`, `hybrid-2026-12-25/{A-ke60,B-ke60}` | **development only** (made-up overlays, already seen many times) | identity development |
 | Hybrid composites, other entries | `hybrid-2026-12-25/{A-ke61,A-ke62}` | development only | identity robustness (different entry frames) |
 | Phone diagnostics 24-29 Dec | `diag-*`, `phone*`, `phone-wr-2026-12-29` | development only (no hand labels) | timing and stability |
@@ -26,3 +26,17 @@ All recordings stay outside Git (`C:/Users/kanch/kynex-lab/data/`); only labels 
 ## Privacy
 Recordings never leave the laptop and are never uploaded. No face crops, no identity signatures and no biometric
 template are saved; any per-session identity signal lives in memory only for the session (owner constraint).
+
+## The 8 held-out clips are exposed (owner decision, 30 Dec 2026)
+The 8 Sprint 1 held-out clips (dr-lunges-5, dr-squat-2, -3, -10, -11, -12, -13, dr-calf-raises-11) were run with
+Sprint 1 candidates and, on 30 Dec, compared with the identity anchor on (`IDENTITY-ATTEMPTS.md`). They are now
+**marked as previously evaluated**. They stay out of development scoring (the scorecard never processes them) and may
+still be reported, but **they no longer count as independent validation for final acceptance**.
+
+**Fresh independent validation recordings are required before final acceptance of any Sprint 2 feature:**
+- new single-person phone recordings of the exercises in use (at least 5 per exercise touched by a feature, starting
+  with squat, forward lunge, calf raise, shoulder abduction, elbow flexion), plus clips with no exercise;
+- labelled by hand from frame strips **before** any engine output is produced;
+- stored outside Git, never uploaded, never looked at with engine output until the frozen Day 7 run;
+- the two-person take-2 recordings remain the locked set for identity.
+The Sprint 1 baseline files are not changed; this note is the record.
