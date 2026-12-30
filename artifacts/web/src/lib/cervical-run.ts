@@ -13,13 +13,13 @@ import { loadWithDiagnosis } from "./models/model-assets.ts";
 const FACE_FILE = "/models/regional/face_landmarker.task";
 /** The face model may take this share of the time between camera pictures. */
 const SHARE = 0.1;
-/** Fewer than one look in five pictures would miss the top of a movement. */
-const MOST = 5;
+/** Fewer than five looks a second would miss the top of a movement and leave too few for the neutral position. */
+const LONGEST_MS = 200;
 
 /** Look at the face on every nth picture, from what one look costs and how far apart the pictures are. */
 export function faceEvery(costMs: number, gapMs: number): number {
   if (!(costMs >= 0) || !(gapMs > 0)) return 3;
-  return Math.min(MOST, Math.max(2, Math.ceil(costMs / (SHARE * gapMs))));
+  return Math.max(1, Math.min(Math.floor(LONGEST_MS / gapMs), Math.max(2, Math.ceil(costMs / (SHARE * gapMs)))));
 }
 
 async function loadFace(): Promise<FaceLandmarker> {

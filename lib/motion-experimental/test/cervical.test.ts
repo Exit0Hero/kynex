@@ -214,6 +214,11 @@ describe("cervical rotation, flexion and extension", () => {
     assert.equal(e.repetitions.length, 2);
     for (const r of e.repetitions) near(r.romDegrees, 30, 3, "ROM");
   });
+  test("a very slow phone still waits for the face model instead of settling for the ear line", () => {
+    const e = new cervical.CervicalEngine(cervical.cervicalConfig("lateral-flexion"));
+    for (let i = 0; i < 60; i++) { const got = shoot(i * 90); e.update(got.frame, i % 5 ? {} : { head: cervical.headFromFaceMatrix(got.face) }); }
+    assert.notEqual(e.snapshot().method, "2D_FRONTAL");
+  });
   test("part of the face hidden: unavailable, never a guess", () => {
     const hide = [LM.leftEar];
     assert.equal(play("lateral-flexion", { base: { hide }, shot: lat(30, { hide }) }).by("left").peakROMDegrees, null);

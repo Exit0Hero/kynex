@@ -119,7 +119,7 @@ export class CervicalEngine {
   private method: CervicalMethod = "UNAVAILABLE";
   private neutral: Neutral | null = null;
   private valid = false;
-  private pool: { t: number; s: Sample | null; flat: Sample | null }[] = [];
+  private pool: { t: number; tried: boolean; s: Sample | null; flat: Sample | null }[] = [];
   private open: Open | null = null;
   private armed = false;
   private lastGood: number | null = null;
@@ -208,13 +208,14 @@ export class CervicalEngine {
   private calibrate(f: PoseFrame | null, head: Quat | null, extra: CervicalExtra, now: number): CervicalLive {
     const flat = this.flatMethod();
     const threeD = f && extra.head !== undefined ? this.sample(f, "3D_HEAD_TORSO", head, extra) : null;
-    this.pool.push({ t: now, s: threeD, flat: f && flat !== "UNAVAILABLE" ? this.sample(f, flat, head, extra) : null });
+    this.pool.push({ t: now, tried: extra.head !== undefined, s: threeD, flat: f && flat !== "UNAVAILABLE" ? this.sample(f, flat, head, extra) : null });
     while (this.pool.length && now - this.pool[0]!.t > CALIBRATION_MS) this.pool.shift();
     const span = now - this.pool[0]!.t;
     const wait = (problem: CervicalLive["problem"], method: CervicalMethod = "UNAVAILABLE"): CervicalLive => ({ phase: "calibrating", progress: Math.min(1, span / (CALIBRATION_MS * 0.95)), method, angle: null, problem });
-    // 3D needs a face on a steady share of the time (it may run on every fifth frame); otherwise the flat method.
+    // 3D when the face was found on most looks, however few looks a slow phone manages; the flat method only without a face.
     const faces = this.pool.flatMap((p) => (p.s ? [p.s] : [])), flats = this.pool.flatMap((p) => (p.flat ? [p.flat] : []));
-    const use3D = faces.length >= 8 && faces.length >= this.pool.length * 0.15;
+    const looks = this.pool.filter((p) => p.tried).length;
+    const use3D = faces.length >= 3 && faces.length >= looks * 0.6;
     const method: CervicalMethod = use3D ? "3D_HEAD_TORSO" : flat;
     if (method === "UNAVAILABLE") return wait(f ? "no-method" : "not-seen");
     const good = use3D ? faces : flats;
