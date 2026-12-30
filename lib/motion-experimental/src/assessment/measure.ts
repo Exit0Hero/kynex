@@ -4,6 +4,7 @@
  * uncertainty band uses the engine's SIMULATED error envelope until a goniometer study exists.
  */
 import type { RepRecord } from "../tracker.ts";
+import type { EpisodeLink, MovementEpisode } from "../measurement/episodes.ts";
 import { reliabilityOf, type MeasurementReliability } from "../reliability.ts";
 import type { Side } from "../landmarks.ts";
 import type { Calibration } from "./calibration.ts";
@@ -16,7 +17,7 @@ export interface Trial {
   startMs: number;
   /** Starting value: the rep's own resting value, else the calibration start for that side; null if neither exists. */
   start: number | null;
-  startSource: "rep-rest" | "calibration" | null;
+  startSource: "rep-rest" | "calibration" | "episode-rest" | null;
   peak: number;
   /** |peak - start|, null without a start. */
   activeRange: number | null;
@@ -24,6 +25,37 @@ export interface Trial {
   confidence: "ok" | "low";
   /** Whether the rep reached the exercise's target. Partial reps are measured too: a limited range is what a baseline records. */
   reachedTarget: boolean;
+  /** Where the trial came from (Sprint 3 Day 2). Absent on trials from counted reps (unchanged Sprint 2 shape). */
+  source?: "episode";
+  /** For episode trials: the counting records that overlap it in time (counted, partial, unconfirmed, small), or none. */
+  links?: EpisodeLink[];
+}
+
+/** Episodes that could not be measured, by reason (Sprint 3 Day 2): reported, never turned into trials. */
+export type NotMeasurableCounts = Partial<Record<NonNullable<MovementEpisode["reason"]>, number>>;
+
+/**
+ * Sprint 3 Day 2 (criteria bench/results/2026-12-31-sprint3-day2/CRITERIA.md): trials from movement episodes, so a
+ * movement too small to count still gives the assessment a measurement. Every measured episode becomes a trial,
+ * counted or not; `reachedTarget` is the episode's counting-target fact, nothing more. Episodes that are not measurable
+ * give no trial; their reasons are returned for the report. Separate from `trialsFrom`, which is unchanged.
+ */
+export function trialsFromEpisodes(episodes: readonly MovementEpisode[]): { trials: Trial[]; notMeasurable: NotMeasurableCounts } {
+  const trials: Trial[] = [];
+  const notMeasurable: NotMeasurableCounts = {};
+  for (const e of episodes) {
+    if (e.status !== "measured" || e.startValue === null || e.peakValue === null || e.activeRange === null) {
+      const k = e.reason ?? "too-short";
+      notMeasurable[k] = (notMeasurable[k] ?? 0) + 1;
+      continue;
+    }
+    trials.push({
+      side: e.side, startMs: e.startMs, start: e.startValue, startSource: "episode-rest", peak: e.peakValue,
+      activeRange: e.activeRange, turnAtPeak: null, confidence: "ok", reachedTarget: e.reachedCountingTarget === true,
+      source: "episode", links: [...e.links],
+    });
+  }
+  return { trials, notMeasurable };
 }
 
 export interface Stat { median: number; sd: number; min: number; max: number; n: number }
