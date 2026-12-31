@@ -11,7 +11,7 @@
  */
 
 /** Why a frame has no measurement. */
-import { localQuadratic, REFINE_HALF_WIDTH_MS } from "../tracker.ts";
+import { localQuadratic, REFINE_HALF_WIDTH_MS } from "../quadratic.ts";
 
 export type NotMeasuredReason = "placing" | "calibrating" | "not-visible" | "wrong-view" | "bridged" | "no-value" | "identity-doubt";
 
