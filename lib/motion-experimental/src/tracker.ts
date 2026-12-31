@@ -1,7 +1,7 @@
 import { reliabilityOf } from "./reliability.ts";
 import { viewLimitReason } from "./measurement/view-limits.ts";
-import { JointSteadier, RobustEpisodeFinder } from "./measurement/robust.ts";
-import { EpisodeFinder, linkEpisodes, type MeasureSample, type MovementEpisode, type NotMeasuredReason } from "./measurement/episodes.ts";
+import { JointSteadier, RobustEpisodeFinder, smoothHalfMs } from "./measurement/robust.ts";
+import { EpisodeFinder, type EpisodeOptions, linkEpisodes, type MeasureSample, type MovementEpisode, type NotMeasuredReason } from "./measurement/episodes.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./geometry.ts";
@@ -1089,7 +1089,7 @@ export class ExerciseTracker {
 
   /** Sprint 3 Day 1: one measurement-stream sample per side from what the tracker measured on this frame (read only). */
   private observe(f: PoseFrame): void {
-    const held: { side: Side; view: Side; sample: MeasureSample; baseline: number | null }[] = [];
+    const held: { side: Side; sample: MeasureSample }[] = [];
     const rule = this.repRule;
     const doubt = !!(f.identityDoubt || f.reacquired);
     const looped = this.metricLoopT === f.t;
@@ -1109,24 +1109,38 @@ export class ExerciseTracker {
       if (!rule) continue;
       let fd = this.finders.get(m.side);
       if (!fd) {
-        fd = new (this.opts.robustEpisodes ? RobustEpisodeFinder : EpisodeFinder)(m.side, { direction: rule.target >= rule.rest ? 1 : -1, minMs: rule.minRepMs ?? 400, countRest: rule.rest, countTarget: rule.target, countFull: rule.full ?? 0.85,
-          restOver: this.opts.robustEpisodes ? (from, to) => { const p = this.steadier?.still(from, to); const v = p ? this.def.metric.compute(p, m.side, { baseline: this.baseline.get(m.side) ?? null }) : null; return v !== null && Number.isFinite(v) ? v : null; } : null });
+        const o: EpisodeOptions = { direction: rule.target >= rule.rest ? 1 : -1, minMs: rule.minRepMs ?? 400, countRest: rule.rest, countTarget: rule.target, countFull: rule.full ?? 0.85,
+          restOver: this.opts.robustEpisodes ? (from, to) => { const p = this.steadier?.still(from, to, m.side); return p ? this.steadyValue(p, m.side) : null; } : null,
+          peakNear: this.opts.robustEpisodes ? (t, half) => {
+            const vs = (this.steadier?.timesNear(t, 150) ?? []).map((x) => { const p = this.steadier!.fitAt(x, half); return p ? this.steadyValue(p, m.side) : null; });
+            return vs.length && vs.every((v) => v !== null) ? (rule.target >= rule.rest ? Math.max(...vs as number[]) : Math.min(...vs as number[])) : null;
+          } : null };
+        fd = this.opts.robustEpisodes ? new RobustEpisodeFinder(m.side, o, this.machines.length > 1) : new EpisodeFinder(m.side, o);
         this.finders.set(m.side, fd);
       }
-      if (this.opts.robustEpisodes) held.push({ side: m.side, view: this.sideFor(m, f), sample, baseline: this.baseline.get(m.side) ?? null });
+      if (this.opts.robustEpisodes) held.push({ side: m.side, sample });
       else fd.push(sample);
     }
     if (!this.opts.robustEpisodes || !held.length) return;
     // Sprint 3C: the same metric on joints steadied before the angle is worked out; a frame that was not measured stays so.
     this.steadier ??= new JointSteadier((_, average, fit, sides) => {
       for (const h of sides) {
-        const at = (p: PoseFrame) => { const v = h.sample.reason ? null : this.def.metric.compute(p, h.view, { baseline: h.baseline }); return v !== null && Number.isFinite(v) ? v : null; };
+        const at = (p: PoseFrame) => (h.sample.reason ? null : this.steadyValue(p, h.side));
         this.finders.get(h.side)!.push({ ...h.sample, v: at(average) ?? h.sample.v, raw: at(fit) });
       }
-    });
+    }, smoothHalfMs(rule?.minRepMs ?? 400));
     this.steadier.push(f, held, doubt);
   }
-  private steadier: JointSteadier<{ side: Side; view: Side; sample: MeasureSample; baseline: number | null }[]> | null = null;
+  /** Sprint 3C: the exercise's metric on steadied joints. An exercise done with both sides together, seen from the front with
+   * both sides clear, uses the average of the two: "the nearer side" flips from frame to frame there. */
+  private steadyValue(p: PoseFrame, side: Side): number | null {
+    const one = (s: Side) => { const v = this.def.metric.compute(p, s, { baseline: this.baseline.get(side) ?? null }); return v !== null && Number.isFinite(v) ? v : null; };
+    if (this.def.laterality !== "bilateral") return one(side);
+    const clear = (["left", "right"] as const).every((s) => this.def.required(s).every((i) => (p.image[i]?.visibility ?? 0) >= 0.5));
+    if (clear && Math.abs(this.turn ?? 0) <= 30) { const l = one("left"), r = one("right"); if (l !== null && r !== null) return (l + r) / 2; }
+    return one(this.opts.side ?? nearSide(p));
+  }
+  private steadier: JointSteadier<{ side: Side; sample: MeasureSample }[]> | null = null;
 
   private updateCore(f: PoseFrame): TrackerEvent[] {
     const events: TrackerEvent[] = [];

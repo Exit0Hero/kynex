@@ -6,7 +6,13 @@ const get = (f: string): Row[] => (existsSync(`${D}/${f}.json`) ? JSON.parse(rea
 const q = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))]! : NaN; };
 const sum = (r: Row[], k: string) => r.reduce((a, x) => a + x[k], 0), pc = (a: number, b: number) => (100 * a) / Math.max(1, b);
 const out = [`# Sprint 3C study, seeds ${title} (SIMULATED)`, "", "| Rule | Case | Result | Limit | |", "|---|---|---|---|---|"];
-const row = (r: string, c: string, v: string, l: string, b: boolean | null) => out.push(`| ${r} | ${c} | ${v} | ${l} | ${b === null ? "reported" : b ? "pass" : "**FAIL**"} |`);
+const row = (r: string, c: string, v: string, l: string, b: boolean | null) => out.push(`| ${r} | ${c} | ${v} | ${l} | ${missing(c, r) ? "**NO DATA**" : b === null ? "reported" : b ? "pass" : "**FAIL**"} |`);
+/** A rule judged on an empty file is not a pass. */
+function missing(c: string, r: string): boolean {
+  const part = r === "3C-1" || r === "3C-2" ? "still" : r === "3C-3" ? "detect" : r === "3C-4" ? "views" : r === "3C-5" ? "repeat" : "";
+  const ex = EX.filter((e) => c.startsWith(e));
+  return !!part && (ex.length ? ex : r === "3C-3" ? EX.slice(0, 2) : EX).some((e) => !get(`${part}-${e}`).length);
+}
 const unseen = get("still-squat").some((r) => U.includes(r.set));
 for (const e of EX) {
   const s = get(`still-${e}`), st = s.filter((r) => r.rule === "still"), a = (10 * sum(st, "eps")) / sum(st, "min"), d = s.filter((r) => r.rule === "doubt");

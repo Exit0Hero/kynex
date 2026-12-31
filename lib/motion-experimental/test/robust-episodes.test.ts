@@ -33,7 +33,7 @@ test("the limit comes from this person's own spread", () => {
   run(fd, 10_000, 0, 1000);
   const s = fd.standingStill;
   assert.equal(s.accepted, true);
-  assert.ok(Math.abs(s.limit! - STILL_SDS * s.spread!) < 1e-9);
+  assert.ok(Math.abs(s.first! - STILL_SDS * s.spread!) < 1e-9 && s.limit! >= s.first!);
   assert.ok(fd.minReliable >= s.limit!);
 });
 
@@ -52,7 +52,7 @@ test("a joint that jumps for one frame and comes straight back is recognised; a 
 
 test("steadying drops the jump, never shows a hidden joint, and does not mix people across a doubt", () => {
   const got = new Map<number, PoseFrame>();
-  const st = new JointSteadier<null>((f, average) => { got.set(f.t, average); });
+  const st = new JointSteadier<null>((f, average) => { got.set(f.t, average); }, 300);
   const N = 40, clean = makeFrame(0, {}), elbow = 13, wrist = 15;
   for (let i = 0; i < N; i++) {
     const f = makeFrame(i * 33, {});

@@ -16,15 +16,17 @@
 import type { Point3, PoseFrame } from "../types.ts";
 import { CLEARLY_SEEN, EpisodeFinder, type EpisodeOptions, type MeasureSample } from "./episodes.ts";
 
-/** Half-width of the centred average used to find movements, ms: under half of the quickest real march (about 700 ms). */
-export const SMOOTH_HALF_MS = 300;
+/** Half-width of the centred average used to find movements, ms: just under half the exercise's shortest movement, from 300
+ * (the quickest real march takes about 700 ms) to 400. */
+export const smoothHalfMs = (minMs: number) => Math.min(400, Math.max(300, 0.45 * minMs));
 /** Half-width of the curve fit (peak), ms. */
 export const FIT_HALF_MS = 170;
 /** A movement shorter than this above half its size cannot be measured at 15 frames per second (fewer than 5 frames). */
 export const MIN_HALF_HEIGHT_MS = 300;
 /** Frames kept for the resting position, ms. */
-const HISTORY_MS = 1500;
-const REACH_MS = Math.max(SMOOTH_HALF_MS, FIT_HALF_MS);
+const HISTORY_MS = 3500;
+/** Still seconds this recent are averaged for the start value, ms. */
+const STILL_MEMORY_MS = 8000;
 /** Out and straight back by this far in one frame (metres): faster than a limb can turn round, whatever the frame rate. */
 export const JOINT_JUMP_M = 0.1;
 /** Standing still needed before a personal limit is accepted, ms, and the largest swing that still counts as standing still. */
@@ -33,6 +35,8 @@ export const STILL_MAX_SWING = 12;
 /** The personal limit is this many times the person's own spread (SD) while standing still. The spread is used rather than
  * the largest swing because one 8-second maximum is itself a matter of luck. */
 export const STILL_SDS = 4;
+/** Limbs watched separately give noise two chances at every moment, so each needs a stricter limit. */
+export const STILL_SDS_TWO_SIDES = 5;
 
 const dist = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** True where a joint left its place for one frame and came straight back. */
@@ -56,24 +60,57 @@ function quadWeights(us: readonly number[]): number[] {
 export class JointSteadier<T> {
   private buf: { f: PoseFrame; tag: T; fresh: boolean }[] = [];
   private next = 0;
+  private readonly half: number;
   private readonly out: (f: PoseFrame, average: PoseFrame, fit: PoseFrame, tag: T) => void;
-  constructor(out: (f: PoseFrame, average: PoseFrame, fit: PoseFrame, tag: T) => void) { this.out = out; }
+  constructor(out: (f: PoseFrame, average: PoseFrame, fit: PoseFrame, tag: T) => void, half: number) { this.out = out; this.half = half; }
 
   /** `fresh`: nothing before this frame may be mixed with it (identity doubt or a re-acquired person). */
-  push(f: PoseFrame, tag: T, fresh: boolean): void { this.buf.push({ f, tag, fresh }); this.drain(false); }
+  push(f: PoseFrame, tag: T, fresh: boolean): void { if (fresh) this.stills.clear(); this.buf.push({ f, tag, fresh }); this.drain(false); }
   flush(): void { this.drain(true); }
 
   private drain(all: boolean): void {
     const last = this.buf.at(-1);
     if (!last) return;
-    while (this.next < this.buf.length && (all || last.f.t - this.buf[this.next]!.f.t > REACH_MS)) {
+    while (this.next < this.buf.length && (all || last.f.t - this.buf[this.next]!.f.t > Math.max(this.half, FIT_HALF_MS))) {
       this.emit(this.next++);
       while (this.next > 0 && this.buf.length > 1 && (this.buf[this.next]?.f.t ?? last.f.t) - this.buf[0]!.f.t > HISTORY_MS) { this.buf.shift(); this.next--; }
     }
   }
 
-  /** The joints averaged over a stretch in which the person was still; null with fewer than 8 frames there. */
-  still(from: number, to: number): PoseFrame | null {
+  /** The joints at time t from a curve fitted over +-half ms; null when that stretch is no longer held or was not all measured. */
+  fitAt(t: number, half: number): PoseFrame | null {
+    const i = this.buf.findIndex((x) => x.f.t === t);
+    if (i < 0 || this.buf[0]!.f.t > t - half) return null;
+    return this.around(i, half, half).fit;
+  }
+  timesNear(t: number, within: number): number[] { return this.buf.filter((x) => Math.abs(x.f.t - t) <= within).map((x) => x.f.t); }
+
+  /** Per side: while one limb is still the other may be moving, so each side remembers its own still seconds. */
+  private stills = new Map<string, { t: number; f: PoseFrame }[]>();
+  /** The joints averaged over the still seconds of the last 8 s (a still second alone leaves 1-2 degrees of noise bias). */
+  still(from: number, to: number, side: string): PoseFrame | null {
+    const now = this.stillSecond(from, to);
+    if (!now) return null;
+    let mem = this.stills.get(side);
+    if (!mem) this.stills.set(side, (mem = []));
+    if (to - (mem.at(-1)?.t ?? -Infinity) >= 450) mem.push({ t: to, f: now });
+    while (to - mem[0]!.t > STILL_MEMORY_MS) mem.shift();
+    return this.mean(mem.map((x) => x.f));
+  }
+  private mean(fs: PoseFrame[]): PoseFrame {
+    const c = fs.at(-1)!, o = { image: [] as Point3[], world: [] as Point3[] };
+    for (const space of ["image", "world"] as const) c[space].forEach((p, j) => {
+      const use = fs.filter((f) => (f.image[j]?.visibility ?? 0) > 0 && (f[space][j]!.visibility ?? 1) > 0);
+      if (!(p.visibility ?? 1) || !use.length) { o[space].push(p); return; }
+      let x = 0, y = 0, z = 0;
+      for (const f of use) { x += f[space][j]!.x; y += f[space][j]!.y; z += f[space][j]!.z; }
+      o[space].push({ ...p, x: x / use.length, y: y / use.length, z: z / use.length });
+    });
+    return { ...c, ...o };
+  }
+
+  /** One still stretch; null with fewer than 8 frames there. */
+  private stillSecond(from: number, to: number): PoseFrame | null {
     let a = this.buf.findIndex((x) => x.f.t >= from), b = a;
     if (a < 0) return null;
     for (let k = a; k < this.buf.length && this.buf[k]!.f.t <= to; k++) { if (k > a && this.buf[k]!.fresh) a = k; b = k; }
@@ -93,11 +130,17 @@ export class JointSteadier<T> {
   }
 
   private emit(i: number): void {
+    const c = this.buf[i]!, { avg, fit } = this.around(i, this.half, FIT_HALF_MS);
+    this.out(c.f, avg, fit, c.tag);
+  }
+
+  private around(i: number, half: number, fitHalf: number): { avg: PoseFrame; fit: PoseFrame } {
+    const reach = Math.max(half, fitHalf);
     const c = this.buf[i]!, t = c.f.t;
     let a = i, b = i;
     const joined = (k: number) => !this.buf[k]!.fresh && this.buf[k]!.f.t - this.buf[k - 1]!.f.t <= 300;
-    while (a > 0 && joined(a) && t - this.buf[a - 1]!.f.t <= REACH_MS) a--;
-    while (b < this.buf.length - 1 && joined(b + 1) && this.buf[b + 1]!.f.t - t <= REACH_MS) b++;
+    while (a > 0 && joined(a) && t - this.buf[a - 1]!.f.t <= reach) a--;
+    while (b < this.buf.length - 1 && joined(b + 1) && this.buf[b + 1]!.f.t - t <= reach) b++;
     const run = this.buf.slice(a, b + 1).map((x) => ({ t: x.f.t, p: x.f.unsmoothed ?? x.f }));
     const mid = i - a, base = run[mid]!.p;
     const avg = { image: [] as Point3[], world: [] as Point3[] }, fit = { image: [] as Point3[], world: [] as Point3[] };
@@ -111,10 +154,10 @@ export class JointSteadier<T> {
         use.push(k);
       }
       if (!use.length) use.push(mid);
-      const near = use.map((k) => Math.max(0, 1 - (Math.abs(run[k]!.t - t) / (SMOOTH_HALF_MS + 1)) ** 2));
+      const near = use.map((k) => Math.max(0, 1 - (Math.abs(run[k]!.t - t) / (half + 1)) ** 2));
       const total = near.reduce((x, y) => x + y, 0);
       const wa = total > 0 ? near.map((w) => w / total) : use.map(() => 1 / use.length);
-      const close = use.map((k) => Math.abs(run[k]!.t - t) <= FIT_HALF_MS), cw = quadWeights(use.filter((_, n) => close[n]).map((k) => (run[k]!.t - t) / FIT_HALF_MS));
+      const close = use.map((k) => Math.abs(run[k]!.t - t) <= fitHalf), cw = quadWeights(use.filter((_, n) => close[n]).map((k) => (run[k]!.t - t) / fitHalf));
       let ci = 0;
       const wf = close.some(Boolean) ? close.map((c) => (c ? cw[ci++]! : 0)) : wa;
       for (const [w, o] of [[wa, avg], [wf, fit]] as const) for (const space of ["image", "world"] as const) {
@@ -123,19 +166,24 @@ export class JointSteadier<T> {
         o[space].push({ ...base[space][j]!, x, y, z });
       }
     }
-    this.out(c.f, { ...c.f, ...avg }, { ...c.f, ...fit }, c.tag);
+    return { avg: { ...c.f, ...avg }, fit: { ...c.f, ...fit } };
   }
 }
 
-export interface Stillness { accepted: boolean; spread: number | null; limit: number | null }
+export interface Stillness { accepted: boolean; spread: number | null; limit: number | null; /** The limit from the standing-still step alone. */ first: number | null }
 
 /** Episode finder on steadied values, with the person's own standing-still limit. */
 export class RobustEpisodeFinder extends EpisodeFinder {
   private still: { t: number; v: number }[] = [];
-  private stillness: Stillness = { accepted: false, spread: null, limit: null };
+  private stillness: Stillness = { accepted: false, spread: null, limit: null, first: null };
+  private later = { n: 0, ss: 0 };
 
-  constructor(side: "left" | "right", o: EpisodeOptions) {
-    super(side, { noiseFloorMin: 1, ...o, minHalfHeightMs: Math.max(MIN_HALF_HEIGHT_MS, o.minMs / 2) });
+  private readonly dir: 1 | -1;
+  private readonly margin: number;
+  constructor(side: "left" | "right", o: EpisodeOptions, twoSides = false) {
+    super(side, { noiseFloorMin: 1, minExcursion: 4, ...o, minHalfHeightMs: Math.max(MIN_HALF_HEIGHT_MS, o.minMs / 2) });
+    this.dir = o.direction;
+    this.margin = twoSides ? STILL_SDS_TWO_SIDES : STILL_SDS;
   }
 
   get standingStill(): Stillness { return { ...this.stillness }; }
@@ -144,6 +192,12 @@ export class RobustEpisodeFinder extends EpisodeFinder {
   override push(s: MeasureSample): void {
     if (!this.stillness.accepted && s.v !== null && s.reason === null) this.learnStillness(s.t, s.v);
     super.push(s);
+    // Eight seconds can come out calm by luck: while the limb stays still its spread keeps being learned; it only raises the limit.
+    if (this.stillness.accepted && s.v !== null && s.reason === null && !this.isMoving && this.restLevel !== null) {
+      this.later.n++; this.later.ss += (s.v - this.restLevel) ** 2;
+      if (this.later.n > 900) { this.later.n /= 2; this.later.ss /= 2; }
+      if (this.later.n >= 150) this.stillness.limit = Math.max(this.stillness.first!, this.margin * Math.sqrt(this.later.ss / this.later.n));
+    }
   }
 
   private learnStillness(t: number, v: number): void {
@@ -154,8 +208,11 @@ export class RobustEpisodeFinder extends EpisodeFinder {
     const xs = this.still.map((x) => x.v).sort((x, y) => x - y), mid = xs[xs.length >> 1]!;
     const swing = Math.max(xs.at(-1)! - mid, mid - xs[0]!);
     if (swing > STILL_MAX_SWING) return;
-    const mean = xs.reduce((x, y) => x + y, 0) / xs.length, spread = Math.sqrt(xs.reduce((x, y) => x + (y - mean) ** 2, 0) / xs.length);
-    this.stillness = { accepted: true, spread, limit: STILL_SDS * spread };
+    const mean = xs.reduce((x, y) => x + y, 0) / xs.length, sd = Math.sqrt(xs.reduce((x, y) => x + (y - mean) ** 2, 0) / xs.length);
+    // A hanging arm cannot swing below zero, so its swings are larger one way than an even spread suggests: the larger of the two.
+    const up = xs.map((x) => this.dir * (x - mid)).filter((d) => d > 0), one = up.length ? Math.sqrt(up.reduce((x, d) => x + d * d, 0) / up.length) : 0;
+    const spread = Math.max(sd, one);
+    this.stillness = { accepted: true, spread, limit: this.margin * spread, first: this.margin * spread };
   }
 
   protected override extraExclusions(): string[] { return this.stillness.accepted ? [] : ["no standing-still step before the movement"]; }

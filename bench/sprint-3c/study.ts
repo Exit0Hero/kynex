@@ -18,9 +18,17 @@ const UNSEEN: Record<string, { fps: number; perturb: Perturbations }> = {
   U1: { fps: 24, perturb: { noise: 0.0045, depthSpikes: { rate: 0.05, size: 0.18 }, intervals: { jitter: 0.4, drop: 0.12 } } },
   U2: { fps: 20, perturb: { noise: 0.0055, depthSpikes: { rate: 0.015, size: 0.35 }, occlusion: { count: 3, durationMs: 600, visibility: 0.35, drift: 0.03 } } },
 };
+/** Attempt 2 development conditions: mixed frame rates (values differ from the held-out U1 and U2). */
+const MIXED: Record<string, { fps: number; perturb: Perturbations }> = {
+  D1: { fps: 20, perturb: PERTURBATIONS.combined! },
+  D2: { fps: 24, perturb: { noise: 0.005, depthSpikes: { rate: 0.04, size: 0.22 }, intervals: { jitter: 0.5, drop: 0.1 } } },
+  D3: { fps: 15, perturb: { noise: 0.005, depthSpikes: { rate: 0.03, size: 0.25 } } },
+};
+const mixed = flags.includes("mixed");
 type Case = { set: string; fps: number; perturb: Perturbations };
 const cases = (sets: string[], fps: number[]): Case[] => [
   ...sets.flatMap((set) => fps.map((f) => ({ set, fps: f, perturb: PERTURBATIONS[set]! }))),
+  ...(mixed ? Object.entries(MIXED).map(([set, u]) => ({ set, ...u })) : []),
   ...(unseen ? Object.entries(UNSEEN).map(([set, u]) => ({ set, ...u })) : []),
 ];
 const ALL = Object.keys(PERTURBATIONS);

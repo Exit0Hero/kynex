@@ -94,6 +94,8 @@ export interface EpisodeOptions {
   minHalfHeightMs?: number;
   /** Sprint 3C: the resting value measured from the joints averaged over this still stretch (null = not available). */
   restOver?: ((fromMs: number, toMs: number) => number | null) | null;
+  /** Sprint 3C: the peak near this time from a curve fitted to the joints over +-halfMs (null = not available). */
+  peakNear?: ((t: number, halfMs: number) => number | null) | null;
 }
 
 const sd = (xs: number[]) => {
@@ -107,6 +109,8 @@ const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const n
  * long (never under minHalfHeightMs). Noise is both small and brief; a real quick movement is large. */
 export const SMALLEST_HALF_HEIGHT_MS = 750;
 
+/** Sprint 3C: the peak is fitted over this share of the time spent above half the size, either way (never under 170 ms). */
+export const PEAK_FIT_SHARE = 0.3;
 /** Sprint 3C: still seconds this recent set the level movements are found from, ms (posture can drift over longer). */
 export const REST_LEVEL_MS = 8000;
 
@@ -136,7 +140,7 @@ export class EpisodeFinder {
 
   constructor(side: "left" | "right", o: EpisodeOptions) {
     this.side = side;
-    this.o = { noiseFloorMin: 2, minExcursion: 5, noiseK: 3, maxGapMs: 300, minHalfHeightMs: 0, restOver: null, ...o };
+    this.o = { noiseFloorMin: 2, minExcursion: 5, noiseK: 3, maxGapMs: 300, minHalfHeightMs: 0, restOver: null, peakNear: null, ...o };
   }
 
   /** Current noise floor: the median of 1-second window SDs seen while not moving, at least noiseFloorMin
@@ -146,6 +150,9 @@ export class EpisodeFinder {
     return Math.max(this.o.noiseFloorMin, med(this.sds));
   }
   get minReliable(): number { return Math.max(this.o.noiseK * this.noiseFloor, this.o.minExcursion); }
+
+  protected get isMoving(): boolean { return this.moving !== null; }
+  protected get restLevel(): number | null { return this.rest; }
 
   push(s: MeasureSample): void {
     const doubt = s.reason === "identity-doubt";
@@ -254,6 +261,7 @@ export class EpisodeFinder {
           if (Number.isFinite(v) && (Number.isNaN(best) || this.o.direction * (v - best) > 0)) best = v;
         if (Number.isFinite(best)) peak = best;
       }
+      if (this.o.peakNear) peak = this.o.peakNear(mv.peakT, Math.min(400, Math.max(170, PEAK_FIT_SHARE * halfHeightMs(mv.path, exc)))) ?? peak;
       const start = this.fineRest ?? mv.rest;
       const p = (peak - this.o.countRest) / (this.o.countTarget - this.o.countRest);
       this.episodes.push({ ...this.base(t, true), status: "measured", reason: null, startValue: start, peakValue: peak, activeRange: this.o.direction * (peak - start), reachedCountingTarget: p >= this.o.countFull });

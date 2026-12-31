@@ -7,5 +7,5 @@ mkdir -p "$O"
 for ex in squat shoulder-abduction marching; do for part in views repeat still detect; do echo "$part $ex $R $* > $O/$part-$ex.json"; done
   c=9; [ $ex = shoulder-abduction ] && c=46; [ $ex = marching ] && c=35; echo "repeat $ex $R change=$c $* > $O/change-$ex.json"; done > "$O/jobs"
 echo "arm shoulder-abduction $R $* > $O/arm.json" >> "$O/jobs"
-xargs -P 16 -I{} bash -c 'node bench/sprint-3c/study.ts {}' < "$O/jobs"
+xargs -P 14 -I{} bash -c 'node bench/sprint-3c/study.ts {}' < "$O/jobs"
 node bench/sprint-3c/report.ts "$O" "$R $*"
