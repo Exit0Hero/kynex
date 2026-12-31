@@ -56,6 +56,20 @@ export interface FormEvent {
   joints: number[];
 }
 
+/** Sprint 3 Day 4 (31 Dec 2026): measured movement episodes with orientation, visibility, confidence and reliability. Test switch only; SIMULATED. */
+export interface MeasurementBlock {
+  tier: "SIMULATED";
+  clinicallyValidated: false;
+  frames: number;
+  measuredFrames: number;
+  episodes: {
+    set: number; side: "left" | "right"; status: "measured" | "not-measurable"; reason: string | null;
+    startMs: number; peakMs: number; endMs: number; startValue: number | null; peakValue: number | null; activeRange: number | null;
+    reachedCountingTarget: boolean | null; links: ("counted" | "partial" | "unconfirmed" | "small")[];
+    visibility: "fully-seen" | "partly-seen" | "hidden"; turnAtPeak: number | null; confidence: number | null; reliable: boolean; exclusions: string[];
+  }[];
+}
+
 /** A rep as saved: the camera engine's record, plus which set it belongs to. Times are ms from the track start. */
 export interface SavedRep {
   set: number;
@@ -228,6 +242,7 @@ export const sessionExercises = pgTable(
     capture: jsonb("capture").$type<CaptureInfo>(),
     /** Confirmed form faults for the video recap (24 Dec 2026); null for older results and manual mode. */
     formEvents: jsonb("form_events").$type<FormEvent[]>(),
+    measurement: jsonb("measurement").$type<MeasurementBlock>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("session_exercises_session_idx").on(t.sessionId)],

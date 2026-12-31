@@ -122,6 +122,7 @@ export async function sessionReport(sessionId: string, clinicId: string) {
       durationSeconds: r.durationSeconds,
       capture: r.capture ?? null,
       ...(r.formEvents?.length ? { formEvents: r.formEvents } : {}),
+      ...(r.measurement ? { measurement: r.measurement } : {}),
     });
   }
 

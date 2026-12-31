@@ -20,10 +20,10 @@ const both = (t: { en: string; hi: string }, what: string) => {
 const inactive = new Set(videoMovedExercises.map((e) => e.id));
 const active = EXERCISES.filter((e) => !inactive.has(e.id));
 
-test("range not reached: the engine's cue and the on-screen tip say go further (English and Hindi)", () => {
+test("range not reached: the engine's cue and the on-screen tip say not counted, only as far as is comfortable (H17; English and Hindi)", () => {
   assert.equal(isHoldPartial(PARTIAL_CUE), false);
   both(PARTIAL_CUE, "partial cue");
-  assert.equal(partialTip(false, "en"), "Not the full range: go a little further.");
+  assert.equal(partialTip(false, "en"), "Not counted. Move only as far as is comfortable.");
   assert.ok(DEVANAGARI.test(partialTip(false, "hi")));
 });
 

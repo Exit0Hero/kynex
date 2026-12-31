@@ -1953,6 +1953,130 @@ export interface FormEvent {
   joints: number[];
 }
 
+export type MeasurementBlockTier = typeof MeasurementBlockTier[keyof typeof MeasurementBlockTier];
+
+
+export const MeasurementBlockTier = {
+  SIMULATED: 'SIMULATED',
+} as const;
+
+export type MeasuredEpisodeSide = typeof MeasuredEpisodeSide[keyof typeof MeasuredEpisodeSide];
+
+
+export const MeasuredEpisodeSide = {
+  left: 'left',
+  right: 'right',
+} as const;
+
+export type MeasuredEpisodeStatus = typeof MeasuredEpisodeStatus[keyof typeof MeasuredEpisodeStatus];
+
+
+export const MeasuredEpisodeStatus = {
+  measured: 'measured',
+  'not-measurable': 'not-measurable',
+} as const;
+
+export type MeasuredEpisodeLinksItem = typeof MeasuredEpisodeLinksItem[keyof typeof MeasuredEpisodeLinksItem];
+
+
+export const MeasuredEpisodeLinksItem = {
+  counted: 'counted',
+  partial: 'partial',
+  unconfirmed: 'unconfirmed',
+  small: 'small',
+} as const;
+
+export type MeasuredEpisodeVisibility = typeof MeasuredEpisodeVisibility[keyof typeof MeasuredEpisodeVisibility];
+
+
+export const MeasuredEpisodeVisibility = {
+  'fully-seen': 'fully-seen',
+  'partly-seen': 'partly-seen',
+  hidden: 'hidden',
+} as const;
+
+/**
+ * One movement episode. Times are ms from the track start, like reps; values in the exercise's metric units. An unreliable episode is never used for comparisons.
+ */
+export interface MeasuredEpisode {
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  set: number;
+  side: MeasuredEpisodeSide;
+  status: MeasuredEpisodeStatus;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  reason: string | null;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  startMs: number;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  peakMs: number;
+  /**
+     * @minimum 0
+     * @maximum 7200000
+     */
+  endMs: number;
+  /** @nullable */
+  startValue: number | null;
+  /** @nullable */
+  peakValue: number | null;
+  /** @nullable */
+  activeRange: number | null;
+  /** @nullable */
+  reachedCountingTarget: boolean | null;
+  /** @maxItems 4 */
+  links: MeasuredEpisodeLinksItem[];
+  visibility: MeasuredEpisodeVisibility;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  turnAtPeak: number | null;
+  /**
+     * @minimum 0
+     * @maximum 1
+     * @nullable
+     */
+  confidence: number | null;
+  reliable: boolean;
+  /**
+     * @maxItems 6
+     * @items.maxLength 160
+     */
+  exclusions: string[];
+}
+
+/**
+ * Optional (Sprint 3 Day 4, 31 Dec 2026): every movement the camera measured, counted or not, with camera orientation, joint visibility and confidence, and whether it may be used for recovery comparisons. Sent only while the measurementEpisodes test switch is on (off for everyone). SIMULATED engineering estimates, not clinically validated. Camera only.
+ */
+export interface MeasurementBlock {
+  tier: MeasurementBlockTier;
+  clinicallyValidated: false;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  frames: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  measuredFrames: number;
+  /** @maxItems 300 */
+  episodes: MeasuredEpisode[];
+}
+
 export interface SessionExerciseInput {
   /** @nullable */
   itemId: string | null;
@@ -2020,6 +2144,7 @@ export interface SessionExerciseInput {
      * @maxItems 300
      */
   formEvents?: FormEvent[];
+  measurement?: MeasurementBlock;
 }
 
 export interface SavedExercise {
@@ -2214,6 +2339,7 @@ export interface ReportExercise {
   durationSeconds: number;
   capture: CaptureInfo | null;
   formEvents?: FormEvent[];
+  measurement?: MeasurementBlock;
 }
 
 export type SessionReportCheckIn = {

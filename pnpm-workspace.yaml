@@ -17,3 +17,7 @@ overrides:
   "cross-spawn@>=7.0.0 <7.1.1": "^7.1.2"
   # GHSA-rwwr-mcmf-whxp in Capacitor's development tooling.
   "plist@<5.0.1": "5.0.1"
+  # 31 Dec 2026: two high issues in ws (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr; asked for by @google/genai) and one
+  # in js-yaml (GHSA-2xrw-5p2q-h55j; asked for by Orval, a development tool). Same release lines, patched versions.
+  "ws@>=8.0.0 <8.23.2": "^8.23.4"
+  "js-yaml@>=4.0.0 <4.3.3": "^4.3.3"

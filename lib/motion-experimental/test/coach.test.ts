@@ -72,7 +72,7 @@ test("a rep that isn't complete doesn't count: the coach says why and asks for i
   const c = new VoiceCoach();
   const rep = { faults: [] as string[] } as RepRecord;
   c.hear([{ type: "partial", rep, cue: PARTIAL_CUE }], 0, () => 0);
-  assert.equal(c.take(0, false)?.text.en, "Not complete. Go a little further, and do that one again.");
+  assert.equal(c.take(0, false)?.text.en, "Let's try that once more. Go only as far as feels comfortable."); // H17 safety fix
   c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 3000, () => 0);
   assert.equal(c.take(3000, false)?.text.en, "Not complete. Hold the top a little longer, and do that one again.");
 });
@@ -110,7 +110,7 @@ test("the same 'not complete' reason is said once, not after every rep", () => {
   c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 6000, () => 0);
   assert.equal(c.take(6000, false), null, "repeat within 20 s is not spoken");
   c.hear([{ type: "partial", rep, cue: PARTIAL_CUE }], 9000, () => 0);
-  assert.match(c.take(9000, false)!.text.en, /further/, "a different reason is still said");
+  assert.match(c.take(9000, false)!.text.en, /only as far as feels comfortable/, "a different reason is still said (H17 wording)");
   c.hear([{ type: "partial", rep, cue: HOLD_CUE }], 25000, () => 0);
   assert.match(c.take(25000, false)!.text.en, /Hold the top/, "said again after 20 s");
 });

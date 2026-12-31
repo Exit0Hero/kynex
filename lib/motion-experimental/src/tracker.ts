@@ -1,4 +1,6 @@
 import { reliabilityOf } from "./reliability.ts";
+import { viewLimitReason } from "./measurement/view-limits.ts";
+import { EpisodeFinder, linkEpisodes, type MeasureSample, type MovementEpisode, type NotMeasuredReason } from "./measurement/episodes.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./geometry.ts";
@@ -210,6 +212,9 @@ export interface SessionResult {
   discarded?: DiscardedMovement[];
   /** Movements that started but did not become an attempt (see SmallMovement). At most 200 kept. */
   small?: SmallMovement[];
+  /** Sprint 3 (switch measurementEpisodes, off by default): the independent measurement stream summary and its movement
+   * episodes, including movements below the counting threshold. Absent when the switch is off. */
+  measurement?: MeasurementSummary;
   holds: HoldRecord[];
   /** Best range of motion per side (metric units). */
   best: Partial<Record<Side, number>>;
@@ -245,6 +250,16 @@ export interface AssessmentCoverage {
 
 /** Longest frame-to-frame interval still counted as tracked time (the same cap as activeMs). */
 const COVERAGE_FRAME_MS = 200;
+
+/** Sprint 3 Day 1: summary of the measurement stream (counts per reason) and the movement episodes. */
+export interface MeasurementSummary {
+  frames: number;
+  measured: number;
+  notMeasured: Partial<Record<NotMeasuredReason, number>>;
+  episodes: MovementEpisode[];
+  /** Candidate movements smaller than the reliable size, per side (reported as a count only). */
+  belowReliable: Partial<Record<Side, number>>;
+}
 
 export interface TrackerOptions {
   /** Side for unilateral exercises. Defaults to the side closest to the camera. */
@@ -349,6 +364,13 @@ export interface TrackerOptions {
    * stretch (>= 300 ms, >= 3 frames, smallest range, range <= 1.0) of rest frames in the 1500 ms before the movement.
    */
   repLocalReference?: boolean | "steadiest";
+  /** Sprint 3 Day 1 (criteria bench/results/2026-12-30-sprint3-day1/CRITERIA.md): record the tracker's own per-frame
+   * metric as a measurement stream and find movement episodes independently of counting. Off by default; counting and
+   * every other output are unchanged when off (and when on). */
+  measurementEpisodes?: boolean;
+  /** Sprint 3 Day 6 (bench/results/2026-12-31-sprint3-day6/CRITERIA.md): with measurementEpisodes on, receives each
+   * measurement-stream sample (read only, for the measurement series). Absent by default: nothing changes. */
+  onMeasureSample?: (side: Side, sample: Readonly<MeasureSample>) => void;
   squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
@@ -518,8 +540,9 @@ function imageTurn(f: PoseFrame): number | null {
 }
 
 export const PARTIAL_CUE: LocalisedText = {
-  en: "Good. Try to go a little further next time.",
-  hi: "अच्छा। अगली बार थोड़ा और आगे तक जाइए।",
+  // Safety fix H17 (owner-approved 30 Dec 2026): never ask the patient to go further than is comfortable.
+  en: "Good. Move only as far as is comfortable.",
+  hi: "अच्छा। जितना आराम से हो सके, उतना ही कीजिए।",
 };
 export const HOLD_CUE: LocalisedText = {
   en: "Hold the end position a little longer.",
@@ -836,6 +859,12 @@ export class ExerciseTracker {
   private firstCycleWatch = false;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
   private machines: SideMachine[] = [];
+  /** Sprint 3 measurement stream: frame time at which the metric loop last ran, finders per side, counts. */
+  private metricLoopT = -Infinity;
+  private finders = new Map<Side, EpisodeFinder>();
+  private streamFrames = 0;
+  private streamMeasured = 0;
+  private streamReasons: Partial<Record<NotMeasuredReason, number>> = {};
   private lockedSide: Side | null;
   private baseline = new Map<Side, number>();
   private baselineSamples = new Map<Side, number[]>();
@@ -1049,6 +1078,40 @@ export class ExerciseTracker {
   }
 
   update(f: PoseFrame): TrackerEvent[] {
+    const events = this.updateCore(f);
+    if (this.opts.measurementEpisodes && f.t === this.lastT) this.observe(f);
+    return events;
+  }
+
+  /** Sprint 3 Day 1: one measurement-stream sample per side from what the tracker measured on this frame (read only). */
+  private observe(f: PoseFrame): void {
+    const rule = this.repRule;
+    const doubt = !!(f.identityDoubt || f.reacquired);
+    const looped = this.metricLoopT === f.t;
+    for (const m of this.machines) {
+      let reason: NotMeasuredReason | null = null;
+      if (doubt) reason = "identity-doubt";
+      else if (!looped) reason = this.status === "placing" || this.status === "calibrating" || this.status === "not-visible" || this.status === "wrong-view" ? this.status : "bridged";
+      else if (m.value === null) reason = "no-value";
+      // Sprint 3 Day 4 (O-1): this side's lowest required-joint visibility and the tracker's own body turn, per frame.
+      let minVis = 1;
+      for (const i of this.def.required(this.sideFor(m, f))) minVis = Math.min(minVis, f.image[i]?.visibility ?? 0);
+      const sample: MeasureSample = { t: f.t, v: reason ? null : m.value, reason, confidence: this.lastVisibility, raw: reason ? null : m.rawValue, minVis, turn: this.turn ?? null };
+      this.streamFrames++;
+      if (reason) this.streamReasons[reason] = (this.streamReasons[reason] ?? 0) + 1;
+      else this.streamMeasured++;
+      this.opts.onMeasureSample?.(m.side, sample);
+      if (!rule) continue;
+      let fd = this.finders.get(m.side);
+      if (!fd) {
+        fd = new EpisodeFinder(m.side, { direction: rule.target >= rule.rest ? 1 : -1, minMs: rule.minRepMs ?? 400, countRest: rule.rest, countTarget: rule.target, countFull: rule.full ?? 0.85 });
+        this.finders.set(m.side, fd);
+      }
+      fd.push(sample);
+    }
+  }
+
+  private updateCore(f: PoseFrame): TrackerEvent[] {
     const events: TrackerEvent[] = [];
     // Never let a duplicated or delayed camera result rewind a live movement.
     if (!Number.isFinite(f.t) || (this.frames > 0 && f.t <= this.lastT)) return events;
@@ -1256,6 +1319,7 @@ export class ExerciseTracker {
     // view, the wrong view or being out of place all count as a tracking gap.
     let anyActive = false;
     let anyHolding = false;
+    this.metricLoopT = f.t;
     for (const m of this.machines) {
       const side = this.sideFor(m, f);
       let v = this.def.metric.compute(f, side, { baseline: this.baseline.get(m.side) ?? null });
@@ -2392,6 +2456,19 @@ export class ExerciseTracker {
     return { ...r, reps: [...r.reps], holds: [...r.holds], uncertain: [...r.uncertain], small: [...(r.small ?? [])], faultEpisodes: r.faultEpisodes.map((e) => ({ ...e, joints: [...e.joints] })) };
   }
 
+  private measurementSummary(): MeasurementSummary {
+    const episodes = [...this.finders.values()].flatMap((f) => f.snapshot()).sort((a, b) => a.startMs - b.startMs);
+    linkEpisodes(episodes, { reps: this.reps, uncertain: this.uncertain, small: this.small });
+    // Sprint 3 Day 4 (O-3): outside the exercise's measured view limit (SIMULATED) = not used for comparisons.
+    for (const e of episodes) {
+      const outside = viewLimitReason(this.def.id, e.turnAtPeak);
+      if (outside) { e.exclusions = [...e.exclusions, outside]; e.reliable = false; }
+    }
+    const belowReliable: Partial<Record<Side, number>> = {};
+    for (const [s, f] of this.finders) belowReliable[s] = f.belowReliable;
+    return { frames: this.streamFrames, measured: this.streamMeasured, notMeasured: { ...this.streamReasons }, episodes, belowReliable };
+  }
+
   private result(): SessionResult {
     const best: Partial<Record<Side, number>> = {};
     const mean: Partial<Record<Side, number>> = {};
@@ -2412,6 +2489,7 @@ export class ExerciseTracker {
       uncertain: this.uncertain,
       ...(this.opts.wholeRepIdentity ? { discarded: [...this.discarded] } : {}),
       small: this.small,
+      ...(this.opts.measurementEpisodes ? { measurement: this.measurementSummary() } : {}),
       startedAt: this.firstT ?? 0,
       endedAt: this.lastT,
       sides: this.machines.map((m) => m.side),

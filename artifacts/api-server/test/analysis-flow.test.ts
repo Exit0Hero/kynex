@@ -124,6 +124,31 @@ test("Recap (24 Dec 2026): confirmed form faults are saved with a camera result 
   assert.equal(bad.status, 400);
 });
 
+test("Sprint 3 Day 4 (31 Dec 2026): the measurement block (orientation, visibility, reliability) is saved with a camera result and read back; manual results and old payloads never keep one", async () => {
+  const today = api.GetTodayResponse.parse(await json(await call("GET", "/me/today", "patient1")));
+  const ep = { set: 1, side: "left", status: "measured", reason: null, startMs: 1200, peakMs: 1800, endMs: 2500, startValue: 31.2, peakValue: 61.0, activeRange: 29.8, reachedCountingTarget: false, links: [], visibility: "fully-seen", turnAtPeak: 3, confidence: 0.97, reliable: true, exclusions: [] };
+  const hidden = { ...ep, startMs: 4000, peakMs: 4600, endMs: 5200, visibility: "hidden", reliable: false, exclusions: ["joints hidden at the peak or for most of the movement"] };
+  const measurement = { tier: "SIMULATED", clinicallyValidated: false, frames: 300, measuredFrames: 290, episodes: [ep, hidden] };
+  const base = { itemId: today.plan!.items[0]!.id, exerciseSlug: "squat", status: "done", setsDone: 1, repsFull: 0, repsPartial: 0, holdsDone: 0, best: null, quality: null, feeling: "ok", reps: [], holds: [], faultCounts: {}, visibleRatio: null, videoOnPhone: false, durationSeconds: 10, track: null };
+  const s = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+  await json(await call("POST", `/sessions/${s.id}/exercises`, "patient1", { ...base, mode: "camera", measurement }));
+  const r = api.FinishSessionResponse.parse(await json(await call("POST", `/sessions/${s.id}/finish`, "patient1", { painAfter: 2, status: "completed" })));
+  assert.deepEqual((r.exercises[0] as { measurement?: unknown }).measurement, measurement, "read back exactly as saved, unreliable episode marked");
+  const s2 = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+  await json(await call("POST", `/sessions/${s2.id}/exercises`, "patient1", { ...base, mode: "manual", measurement }));
+  const r2 = api.FinishSessionResponse.parse(await json(await call("POST", `/sessions/${s2.id}/finish`, "patient1", { painAfter: 2, status: "completed" })));
+  assert.equal((r2.exercises[0] as { measurement?: unknown }).measurement, undefined, "manual: never kept");
+  const s3 = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+  await json(await call("POST", `/sessions/${s3.id}/exercises`, "patient1", { ...base, mode: "camera" }));
+  const r3 = api.FinishSessionResponse.parse(await json(await call("POST", `/sessions/${s3.id}/finish`, "patient1", { painAfter: 2, status: "completed" })));
+  assert.equal((r3.exercises[0] as { measurement?: unknown }).measurement, undefined, "old payload: unchanged report");
+  // A block that claims clinical validation, or an unknown visibility class, is refused.
+  for (const badBlock of [{ ...measurement, clinicallyValidated: true }, { ...measurement, episodes: [{ ...ep, visibility: "seen" }] }]) {
+    const s4 = api.StartSessionResponse.parse(await json(await call("POST", "/sessions", "patient1", { pain: 2, redFlags: [] })));
+    assert.equal((await call("POST", `/sessions/${s4.id}/exercises`, "patient1", { ...base, mode: "camera", measurement: badBlock })).status, 400);
+  }
+});
+
 test("26 Dec 2026: each unconfirmed camera movement is saved with time, range and reason and read back; over 100 is refused", async () => {
   const today = api.GetTodayResponse.parse(await json(await call("GET", "/me/today", "patient1")));
   const unconfirmed = [{ startMs: 18000, endMs: 19400, side: "left", peak: 61.5, progress: 0.62, reason: "no forward step seen (feet together at the bottom)" }];

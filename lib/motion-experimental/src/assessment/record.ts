@@ -22,6 +22,10 @@ export interface RecordContent {
   calibration: Pick<Calibration, "accepted" | "reasons" | "sides" | "turnDeg" | "view" | "shoulderToTorso">;
   summaries: SideSummary[];
   evidence: { tier: "SIMULATED" | "RECORDED VIDEO" | "PHYSICAL" | "CLINICAL"; clinicallyValidated: false };
+  /** Sprint 3 Day 6: pain reported by the person (0-10) before and after; null = not given. Absent on older records. */
+  pain?: { before: number | null; after: number | null };
+  /** Sprint 3 Day 6: the prescribed limits in force (their version id), null = no limit set. Absent on older records. */
+  limitVersionId?: string | null;
 }
 
 export interface AssessmentRecord extends RecordContent {

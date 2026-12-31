@@ -31,6 +31,8 @@ export function cameraTestLink(href: string, allowed: boolean): string | null {
   consume("camwr", v => setSwitchOverride("wholeRepIdentity", v === "1"));
   // 30 Dec 2026 Sprint 2 identity anchor (candidate A, attempt 2): ?camia=1 on, ?camia=0 off.
   consume("camia", v => setSwitchOverride("identityAnchor", v === "1"));
+  // 31 Dec 2026 Sprint 3 Day 4 measurement episodes (report data only): ?camme=1 on, ?camme=0 off.
+  consume("camme", v => setSwitchOverride("measurementEpisodes", v === "1"));
   // 25 Dec 2026 jitter trial: ?cam1p=1 runs the model for one person (the original app's setting); ?cam1p=0 back.
   consume("cam1p", v => setSwitchOverride("twoPersonDetection", v !== "1"));
   consume("camworker", v => {

@@ -149,6 +149,11 @@ export interface CameraSwitches {
    * stored. Suspends measuring when the measured body moves sideways from the start spot beyond the exercise's limit.
    * Off everywhere, test accounts included; test link only (?camia=1). Never on for patients without approval. */
   identityAnchor: boolean;
+  /** Sprint 3 Day 4 (31 Dec 2026, bench/results/2026-12-31-sprint3-day4/): the tracker measures every movement (counted or
+   * not) with camera orientation, joint visibility and confidence, and the saved result carries them for the report
+   * (TrackerOptions.measurementEpisodes). SIMULATED only. Off everywhere, test accounts included; test link only
+   * (?camme=1). Never on for patients without approval. No live screen change. */
+  measurementEpisodes: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -186,6 +191,7 @@ export const SWITCH_KEYS = [
   "limbSwapRestore",
   "wholeRepIdentity",
   "identityAnchor",
+  "measurementEpisodes",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -223,6 +229,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   limbSwapRestore: false,
   wholeRepIdentity: false,
   identityAnchor: false,
+  measurementEpisodes: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -267,6 +274,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   limbSwapRestore: false,
   wholeRepIdentity: false,
   identityAnchor: false,
+  measurementEpisodes: false,
 });
 
 /**
@@ -310,7 +318,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "limbSwapRestore" | "wholeRepIdentity" | "identityAnchor", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "limbSwapRestore" | "wholeRepIdentity" | "identityAnchor" | "measurementEpisodes", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
@@ -365,6 +373,7 @@ export function switchesLabel(s: CameraSwitches): string {
     limbSwapRestore: "LR",
     wholeRepIdentity: "WR",
     identityAnchor: "IA",
+    measurementEpisodes: "ME",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }
