@@ -1,5 +1,8 @@
 # Simplification: result (31 Dec 2026)
 
+> **Correction, same day:** 13 of the "36 clips" contain nothing to count and all were right, which flatters the totals. On the 22 clips with movements: 14 exact today, 16 with the
+> foot rule. Separate scorecards: `bench/results/2026-12-31-scorecards/RESULT.md`.
+
 Rules were frozen first (`CRITERIA.md`). Full tables: `attempt1.md`, `attempt2.md`. Reproduce: `bench/camera/simplify.ts`.
 Tier: RECORDED VIDEO and recorded phone sessions, all seen before. **Nothing was changed in the app.**
 

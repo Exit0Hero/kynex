@@ -6,6 +6,8 @@ Status: tools ready; **no recordings and no human counts exist yet**. Until then
 1. Two people who have not seen any app's result each open `bench/human-count/index.html` in Chrome, choose the 36 clips, and count alone.
 2. Each saves a small file of counts. The videos never leave the computer.
 3. A third person, ideally the physiotherapist, settles the clips where they differ.
+   Each movement is marked **complete** or **partial/wrong**, so movements seen and complete movements get separate scores. The physiotherapist approves the
+   exercise card first. The ready pack is outside the repository: `kynex-lab/data/human-count-pack` (36 clips, and the owner's nine apart).
 4. `node bench/human-count/score.ts A.tsv B.tsv agreed.tsv current=results.tsv ...` prints both people's agreement and each app's score.
 
 This replaces Claude's counts. It does not make the clips independent: we developed on them.
@@ -23,7 +25,7 @@ This replaces Claude's counts. It does not make the clips independent: we develo
 | Angles | a physiotherapist's goniometer at held positions, on a subset |
 
 **Rules**
-- Written consent for recording, storage place, who may watch, and deletion date. The owner approves the wording. No patients.
+- Written consent (`CONSENT-DRAFT.md`, not approved yet) for recording, storage place, who may watch, and deletion date. The owner approves the wording. No patients.
 - Stored outside the repository, never uploaded. File names carry a number, not a name.
 - Sealed: nobody tunes on it. Each build is frozen and named first, then run once. Every result is published, including failures.
 - A clip the app refuses to start counts as missed. It is never left out.
