@@ -944,6 +944,360 @@ export interface SymptomInput {
   sessionId: string | null;
 }
 
+export type MobilityResultJoint = typeof MobilityResultJoint[keyof typeof MobilityResultJoint];
+
+
+export const MobilityResultJoint = {
+  neck: 'neck',
+  shoulder: 'shoulder',
+  hip: 'hip',
+  ankle: 'ankle',
+} as const;
+
+/**
+ * @nullable
+ */
+export type MobilityResultSide = typeof MobilityResultSide[keyof typeof MobilityResultSide] | null;
+
+
+export const MobilityResultSide = {
+  left: 'left',
+  right: 'right',
+} as const;
+
+export interface MobilityResult {
+  joint: MobilityResultJoint;
+  /** @nullable */
+  side: MobilityResultSide;
+  /**
+     * Degrees, camera estimate; null = not clearly seen
+     * @minimum 0
+     * @maximum 240
+     * @nullable
+     */
+  best: number | null;
+  /**
+     * @maxItems 10
+     * @items.minimum 0
+     * @items.maximum 240
+     */
+  tries: number[];
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  missed: number;
+}
+
+export type MobilityInputStatus = typeof MobilityInputStatus[keyof typeof MobilityInputStatus];
+
+
+export const MobilityInputStatus = {
+  done: 'done',
+  stopped: 'stopped',
+} as const;
+
+/**
+ * @nullable
+ */
+export type MobilityInputStoppedDuring = typeof MobilityInputStoppedDuring[keyof typeof MobilityInputStoppedDuring] | null;
+
+
+export const MobilityInputStoppedDuring = {
+  neck: 'neck',
+  shoulder: 'shoulder',
+  hip: 'hip',
+  ankle: 'ankle',
+} as const;
+
+/**
+ * @nullable
+ */
+export type MobilityInputPainAfter = typeof MobilityInputPainAfter[keyof typeof MobilityInputPainAfter] | null;
+
+
+export const MobilityInputPainAfter = {
+  better: 'better',
+  same: 'same',
+  worse: 'worse',
+} as const;
+
+export type CervicalResultMovementType = typeof CervicalResultMovementType[keyof typeof CervicalResultMovementType];
+
+
+export const CervicalResultMovementType = {
+  'lateral-flexion': 'lateral-flexion',
+  rotation: 'rotation',
+  'flexion-extension': 'flexion-extension',
+} as const;
+
+export type CervicalResultDirection = typeof CervicalResultDirection[keyof typeof CervicalResultDirection];
+
+
+export const CervicalResultDirection = {
+  left: 'left',
+  right: 'right',
+  flexion: 'flexion',
+  extension: 'extension',
+} as const;
+
+export type CervicalResultMeasurementMethod = typeof CervicalResultMeasurementMethod[keyof typeof CervicalResultMeasurementMethod];
+
+
+export const CervicalResultMeasurementMethod = {
+  '3D_HEAD_TORSO': '3D_HEAD_TORSO',
+  '2D_FRONTAL': '2D_FRONTAL',
+  '2D_SAGITTAL': '2D_SAGITTAL',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+
+export type CervicalResultConfidenceLevel = typeof CervicalResultConfidenceLevel[keyof typeof CervicalResultConfidenceLevel];
+
+
+export const CervicalResultConfidenceLevel = {
+  high: 'high',
+  moderate: 'moderate',
+  low: 'low',
+  unavailable: 'unavailable',
+} as const;
+
+/**
+ * Neck range of motion, research only and not clinically validated. Null = not measured, never zero.
+ */
+export interface CervicalResult {
+  /** @maxLength 80 */
+  exerciseId: string;
+  movementType: CervicalResultMovementType;
+  direction: CervicalResultDirection;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  neutralAngleDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  peakROMDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  averagePeakROMDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  prescribedROMDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     * @nullable
+     */
+  targetAchievementPercent: number | null;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  detectedRepetitions: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  completedRepetitions: number;
+  measurementMethod: CervicalResultMeasurementMethod;
+  confidenceLevel: CervicalResultConfidenceLevel;
+  /**
+     * @maxItems 30
+     * @items.maxLength 60
+     */
+  confidenceReasons: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  validFramePercentage: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  torsoCompensationDegrees: number | null;
+  /**
+     * Null = the hips were not seen, so it could not be judged
+     * @nullable
+     */
+  shoulderCompensationDetected: boolean | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  offAxisMovementDegrees: number | null;
+  /**
+     * The angle on the approved screen; a different measure, never compared with peakROMDegrees
+     * @minimum 0
+     * @maximum 180
+     * @nullable
+     */
+  neckLeverDegrees: number | null;
+  calibrationValid: boolean;
+  longitudinalComparisonEligible: boolean;
+  timestamp: string;
+  /** @maxLength 40 */
+  algorithmVersion: string;
+}
+
+export type CervicalRepetitionDirection = typeof CervicalRepetitionDirection[keyof typeof CervicalRepetitionDirection];
+
+
+export const CervicalRepetitionDirection = {
+  left: 'left',
+  right: 'right',
+  flexion: 'flexion',
+  extension: 'extension',
+} as const;
+
+export type CervicalRepetitionConfidenceLevel = typeof CervicalRepetitionConfidenceLevel[keyof typeof CervicalRepetitionConfidenceLevel];
+
+
+export const CervicalRepetitionConfidenceLevel = {
+  high: 'high',
+  moderate: 'moderate',
+  low: 'low',
+  unavailable: 'unavailable',
+} as const;
+
+export interface CervicalRepetition {
+  direction: CervicalRepetitionDirection;
+  /**
+     * From the start of the measurement
+     * @minimum 0
+     * @maximum 86400000
+     */
+  startedAtMs: number;
+  /**
+     * @minimum 0
+     * @maximum 86400000
+     */
+  endedAtMs: number;
+  /**
+     * @minimum 0
+     * @maximum 110
+     * @nullable
+     */
+  romDegrees: number | null;
+  /**
+     * @minimum 0
+     * @maximum 180
+     * @nullable
+     */
+  neckLeverDegrees: number | null;
+  completed: boolean;
+  /**
+     * @maxItems 12
+     * @items.maxLength 40
+     */
+  compensations: string[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  validFramePercentage: number;
+  confidenceLevel: CervicalRepetitionConfidenceLevel;
+  /**
+     * @maxItems 30
+     * @items.maxLength 60
+     */
+  confidenceReasons: string[];
+}
+
+export interface CervicalData {
+  /** @maxItems 6 */
+  results: CervicalResult[];
+  /** @maxItems 40 */
+  repetitions: CervicalRepetition[];
+}
+
+export interface MobilityInput {
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  protocol: number;
+  status: MobilityInputStatus;
+  /** @nullable */
+  stoppedDuring: MobilityInputStoppedDuring;
+  /** @nullable */
+  painAfter: MobilityInputPainAfter;
+  /** @maxItems 7 */
+  results: MobilityResult[];
+  /** @maxLength 200 */
+  appBuild: string;
+  cervical?: CervicalData;
+}
+
+export type MobilityTestStatus = typeof MobilityTestStatus[keyof typeof MobilityTestStatus];
+
+
+export const MobilityTestStatus = {
+  done: 'done',
+  stopped: 'stopped',
+} as const;
+
+/**
+ * @nullable
+ */
+export type MobilityTestStoppedDuring = typeof MobilityTestStoppedDuring[keyof typeof MobilityTestStoppedDuring] | null;
+
+
+export const MobilityTestStoppedDuring = {
+  neck: 'neck',
+  shoulder: 'shoulder',
+  hip: 'hip',
+  ankle: 'ankle',
+} as const;
+
+/**
+ * @nullable
+ */
+export type MobilityTestPainAfter = typeof MobilityTestPainAfter[keyof typeof MobilityTestPainAfter] | null;
+
+
+export const MobilityTestPainAfter = {
+  better: 'better',
+  same: 'same',
+  worse: 'worse',
+} as const;
+
+export interface MobilityTest {
+  id: string;
+  createdAt: string;
+  protocol: number;
+  status: MobilityTestStatus;
+  /** @nullable */
+  stoppedDuring: MobilityTestStoppedDuring;
+  /** @nullable */
+  painAfter: MobilityTestPainAfter;
+  results: MobilityResult[];
+  cervical?: CervicalData;
+}
+
+export interface Mobility {
+  /** False for real patients while this is on trial */
+  available: boolean;
+  forwardBend: boolean;
+  tests: MobilityTest[];
+}
+
+export interface MobilityPermission {
+  forwardBend: boolean;
+}
+
 export type SymptomSource = typeof SymptomSource[keyof typeof SymptomSource];
 
 
@@ -6707,6 +7061,497 @@ export const useAddNote = <TError = InvalidResponse | SignedOutResponse | NotAll
         TContext
       > => {
       return useMutation(getAddNoteMutationOptions(options), queryClient);
+    }
+
+export type getMyMobilityResponse200 = {
+  data: Mobility
+  status: 200
+}
+
+export type getMyMobilityResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getMyMobilityResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getMyMobilityResponseSuccess = (getMyMobilityResponse200) & {
+  headers: Headers;
+};
+export type getMyMobilityResponseError = (getMyMobilityResponse401 | getMyMobilityResponse403) & {
+  headers: Headers;
+};
+
+export type getMyMobilityResponse = (getMyMobilityResponseSuccess | getMyMobilityResponseError)
+
+export const getGetMyMobilityUrl = () => {
+
+
+
+
+  return `/api/me/mobility`
+}
+
+/**
+ * @summary The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts).
+ */
+export const getMyMobility = async ( options?: RequestInit): Promise<getMyMobilityResponse> => {
+
+  const res = await fetch(getGetMyMobilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getMyMobilityResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getMyMobilityResponse
+}
+
+
+
+
+
+export const getGetMyMobilityQueryKey = () => {
+    return [
+    `/api/me/mobility`
+    ] as const;
+    }
+
+
+export const getGetMyMobilityQueryOptions = <TData = Awaited<ReturnType<typeof getMyMobility>>, TError = SignedOutResponse | NotAllowedResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMobility>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyMobilityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyMobility>>> = ({ signal }) => getMyMobility({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyMobility>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyMobilityQueryResult = NonNullable<Awaited<ReturnType<typeof getMyMobility>>>
+export type GetMyMobilityQueryError = SignedOutResponse | NotAllowedResponse
+
+
+/** @summary The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts). */
+export function useGetMyMobility<TData = Awaited<ReturnType<typeof getMyMobility>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMobility>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMobility>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMobility>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts). */
+export function useGetMyMobility<TData = Awaited<ReturnType<typeof getMyMobility>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMobility>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMobility>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMobility>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts). */
+export function useGetMyMobility<TData = Awaited<ReturnType<typeof getMyMobility>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMobility>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts). */
+export function useGetMyMobility<TData = Awaited<ReturnType<typeof getMyMobility>>, TError = SignedOutResponse | NotAllowedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMobility>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyMobilityQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type saveMobilityTestResponse200 = {
+  data: MobilityTest
+  status: 200
+}
+
+export type saveMobilityTestResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type saveMobilityTestResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type saveMobilityTestResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type saveMobilityTestResponseSuccess = (saveMobilityTestResponse200) & {
+  headers: Headers;
+};
+export type saveMobilityTestResponseError = (saveMobilityTestResponse400 | saveMobilityTestResponse401 | saveMobilityTestResponse403) & {
+  headers: Headers;
+};
+
+export type saveMobilityTestResponse = (saveMobilityTestResponseSuccess | saveMobilityTestResponseError)
+
+export const getSaveMobilityTestUrl = () => {
+
+
+
+
+  return `/api/me/mobility`
+}
+
+/**
+ * @summary Save a finished or stopped mobility test (test accounts).
+ */
+export const saveMobilityTest = async (mobilityInput: MobilityInput, options?: RequestInit): Promise<saveMobilityTestResponse> => {
+
+  const res = await fetch(getSaveMobilityTestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mobilityInput)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: saveMobilityTestResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as saveMobilityTestResponse
+}
+
+
+
+
+
+export const getSaveMobilityTestMutationKey = () => ['saveMobilityTest'] as const;
+
+export const getSaveMobilityTestMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMobilityTest>>, TError,SaveMobilityTestMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMobilityTest>>, TError,SaveMobilityTestMutationVariables, TContext> => {
+
+const mutationKey = getSaveMobilityTestMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMobilityTest>>, SaveMobilityTestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveMobilityTest(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMobilityTestMutationResult = NonNullable<Awaited<ReturnType<typeof saveMobilityTest>>>
+    export type SaveMobilityTestMutationBody = MobilityInput
+    export type SaveMobilityTestMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse
+    export type SaveMobilityTestMutationVariables = {data: MobilityInput}
+
+    /** @summary Save a finished or stopped mobility test (test accounts). */
+export const useSaveMobilityTest = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMobilityTest>>, TError,SaveMobilityTestMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMobilityTest>>,
+        TError,
+        SaveMobilityTestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveMobilityTestMutationOptions(options), queryClient);
+    }
+
+export type getPatientMobilityResponse200 = {
+  data: Mobility
+  status: 200
+}
+
+export type getPatientMobilityResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type getPatientMobilityResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type getPatientMobilityResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getPatientMobilityResponseSuccess = (getPatientMobilityResponse200) & {
+  headers: Headers;
+};
+export type getPatientMobilityResponseError = (getPatientMobilityResponse401 | getPatientMobilityResponse403 | getPatientMobilityResponse404) & {
+  headers: Headers;
+};
+
+export type getPatientMobilityResponse = (getPatientMobilityResponseSuccess | getPatientMobilityResponseError)
+
+export const getGetPatientMobilityUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/mobility`
+}
+
+/**
+ * @summary A patient's mobility tests, for their physio.
+ */
+export const getPatientMobility = async (patientId: string, options?: RequestInit): Promise<getPatientMobilityResponse> => {
+
+  const res = await fetch(getGetPatientMobilityUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getPatientMobilityResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getPatientMobilityResponse
+}
+
+
+
+
+
+export const getGetPatientMobilityQueryKey = (patientId: string,) => {
+    return [
+    `/api/patients/${patientId}/mobility`
+    ] as const;
+    }
+
+
+export const getGetPatientMobilityQueryOptions = <TData = Awaited<ReturnType<typeof getPatientMobility>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse>(patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPatientMobility>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPatientMobilityQueryKey(patientId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPatientMobility>>> = ({ signal }) => getPatientMobility(patientId, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: patientId !== null && patientId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPatientMobility>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPatientMobilityQueryResult = NonNullable<Awaited<ReturnType<typeof getPatientMobility>>>
+export type GetPatientMobilityQueryError = SignedOutResponse | NotAllowedResponse | NotFoundResponse
+
+
+/** @summary A patient's mobility tests, for their physio. */
+export function useGetPatientMobility<TData = Awaited<ReturnType<typeof getPatientMobility>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse>(
+ patientId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPatientMobility>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPatientMobility>>,
+          TError,
+          Awaited<ReturnType<typeof getPatientMobility>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A patient's mobility tests, for their physio. */
+export function useGetPatientMobility<TData = Awaited<ReturnType<typeof getPatientMobility>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPatientMobility>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPatientMobility>>,
+          TError,
+          Awaited<ReturnType<typeof getPatientMobility>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A patient's mobility tests, for their physio. */
+export function useGetPatientMobility<TData = Awaited<ReturnType<typeof getPatientMobility>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPatientMobility>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A patient's mobility tests, for their physio. */
+export function useGetPatientMobility<TData = Awaited<ReturnType<typeof getPatientMobility>>, TError = SignedOutResponse | NotAllowedResponse | NotFoundResponse>(
+ patientId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPatientMobility>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPatientMobilityQueryOptions(patientId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type setMobilityPermissionResponse200 = {
+  data: Mobility
+  status: 200
+}
+
+export type setMobilityPermissionResponse400 = {
+  data: InvalidResponse
+  status: 400
+}
+
+export type setMobilityPermissionResponse401 = {
+  data: SignedOutResponse
+  status: 401
+}
+
+export type setMobilityPermissionResponse403 = {
+  data: NotAllowedResponse
+  status: 403
+}
+
+export type setMobilityPermissionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setMobilityPermissionResponseSuccess = (setMobilityPermissionResponse200) & {
+  headers: Headers;
+};
+export type setMobilityPermissionResponseError = (setMobilityPermissionResponse400 | setMobilityPermissionResponse401 | setMobilityPermissionResponse403 | setMobilityPermissionResponse404) & {
+  headers: Headers;
+};
+
+export type setMobilityPermissionResponse = (setMobilityPermissionResponseSuccess | setMobilityPermissionResponseError)
+
+export const getSetMobilityPermissionUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/mobility`
+}
+
+/**
+ * @summary The physio allows or stops the forward bend in a patient's mobility test.
+ */
+export const setMobilityPermission = async (patientId: string,
+    mobilityPermission: MobilityPermission, options?: RequestInit): Promise<setMobilityPermissionResponse> => {
+
+  const res = await fetch(getSetMobilityPermissionUrl(patientId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mobilityPermission)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setMobilityPermissionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as setMobilityPermissionResponse
+}
+
+
+
+
+
+export const getSetMobilityPermissionMutationKey = () => ['setMobilityPermission'] as const;
+
+export const getSetMobilityPermissionMutationOptions = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMobilityPermission>>, TError,SetMobilityPermissionMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof setMobilityPermission>>, TError,SetMobilityPermissionMutationVariables, TContext> => {
+
+const mutationKey = getSetMobilityPermissionMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMobilityPermission>>, SetMobilityPermissionMutationVariables> = (props) => {
+          const {patientId,data} = props ?? {};
+
+          return  setMobilityPermission(patientId,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMobilityPermissionMutationResult = NonNullable<Awaited<ReturnType<typeof setMobilityPermission>>>
+    export type SetMobilityPermissionMutationBody = MobilityPermission
+    export type SetMobilityPermissionMutationError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse
+    export type SetMobilityPermissionMutationVariables = {patientId: string;data: MobilityPermission}
+
+    /** @summary The physio allows or stops the forward bend in a patient's mobility test. */
+export const useSetMobilityPermission = <TError = InvalidResponse | SignedOutResponse | NotAllowedResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMobilityPermission>>, TError,SetMobilityPermissionMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setMobilityPermission>>,
+        TError,
+        SetMobilityPermissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetMobilityPermissionMutationOptions(options), queryClient);
     }
 
 export type reportSymptomResponse200 = {

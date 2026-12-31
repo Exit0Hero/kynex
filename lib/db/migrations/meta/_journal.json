@@ -148,6 +148,20 @@
       "when": 1798451796748,
       "tag": "0020_m9b_app_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798700001000,
+      "tag": "0022_mobility_tests",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798710001000,
+      "tag": "0023_cervical_rom",
+      "breakpoints": true
     }
   ]
 }

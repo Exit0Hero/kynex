@@ -1149,6 +1149,726 @@ export const AddNoteResponse = zod.object({
 
 
 /**
+ * @summary The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts).
+ */
+export const getMyMobilityResponseTestsItemResultsItemBestMin = 0;
+export const getMyMobilityResponseTestsItemResultsItemBestMax = 240;
+
+export const getMyMobilityResponseTestsItemResultsItemTriesItemMin = 0;
+export const getMyMobilityResponseTestsItemResultsItemTriesItemMax = 240;
+
+export const getMyMobilityResponseTestsItemResultsItemTriesMax = 10;
+
+export const getMyMobilityResponseTestsItemResultsItemMissedMin = 0;
+export const getMyMobilityResponseTestsItemResultsItemMissedMax = 1000;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemExerciseIdMax = 80;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMin = -180;
+export const getMyMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMax = 180;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMax = 110;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMax = 110;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMax = 110;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMax = 10000;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMax = 1000;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMax = 1000;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsItemMax = 60;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsMax = 30;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMax = 100;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMin = -180;
+export const getMyMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMax = 180;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMin = -180;
+export const getMyMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMax = 180;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMin = 0;
+export const getMyMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMax = 180;
+
+export const getMyMobilityResponseTestsItemCervicalResultsItemAlgorithmVersionMax = 40;
+
+export const getMyMobilityResponseTestsItemCervicalResultsMax = 6;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMin = 0;
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMax = 86400000;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMin = 0;
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMax = 86400000;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMin = 0;
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMax = 110;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMin = 0;
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMax = 180;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemCompensationsItemMax = 40;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemCompensationsMax = 12;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMin = 0;
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMax = 100;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsItemMax = 60;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsMax = 30;
+
+export const getMyMobilityResponseTestsItemCervicalRepetitionsMax = 40;
+
+
+
+export const GetMyMobilityResponse = zod.object({
+  "available": zod.boolean().describe('False for real patients while this is on trial'),
+  "forwardBend": zod.boolean(),
+  "tests": zod.array(zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(getMyMobilityResponseTestsItemResultsItemBestMin).max(getMyMobilityResponseTestsItemResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(getMyMobilityResponseTestsItemResultsItemTriesItemMin).max(getMyMobilityResponseTestsItemResultsItemTriesItemMax)).max(getMyMobilityResponseTestsItemResultsItemTriesMax),
+  "missed": zod.int().min(getMyMobilityResponseTestsItemResultsItemMissedMin).max(getMyMobilityResponseTestsItemResultsItemMissedMax)
+})),
+  "cervical": zod.object({
+  "results": zod.array(zod.object({
+  "exerciseId": zod.string().max(getMyMobilityResponseTestsItemCervicalResultsItemExerciseIdMax),
+  "movementType": zod.enum(['lateral-flexion', 'rotation', 'flexion-extension']),
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "neutralAngleDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMin).max(getMyMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMax).nullable(),
+  "peakROMDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMin).max(getMyMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMax).nullable(),
+  "averagePeakROMDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMin).max(getMyMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMax).nullable(),
+  "prescribedROMDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMin).max(getMyMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMax).nullable(),
+  "targetAchievementPercent": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMin).max(getMyMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMax).nullable(),
+  "detectedRepetitions": zod.int().min(getMyMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMin).max(getMyMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMax),
+  "completedRepetitions": zod.int().min(getMyMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMin).max(getMyMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMax),
+  "measurementMethod": zod.enum(['3D_HEAD_TORSO', '2D_FRONTAL', '2D_SAGITTAL', 'UNAVAILABLE']),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(getMyMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsItemMax)).max(getMyMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsMax),
+  "validFramePercentage": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMin).max(getMyMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMax),
+  "torsoCompensationDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMin).max(getMyMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMax).nullable(),
+  "shoulderCompensationDetected": zod.boolean().nullable().describe('Null = the hips were not seen, so it could not be judged'),
+  "offAxisMovementDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMin).max(getMyMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMin).max(getMyMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMax).nullable().describe('The angle on the approved screen; a different measure, never compared with peakROMDegrees'),
+  "calibrationValid": zod.boolean(),
+  "longitudinalComparisonEligible": zod.boolean(),
+  "timestamp": zod.iso.datetime({"offset":true}),
+  "algorithmVersion": zod.string().max(getMyMobilityResponseTestsItemCervicalResultsItemAlgorithmVersionMax)
+}).describe('Neck range of motion, research only and not clinically validated. Null = not measured, never zero.')).max(getMyMobilityResponseTestsItemCervicalResultsMax),
+  "repetitions": zod.array(zod.object({
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "startedAtMs": zod.int().min(getMyMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMin).max(getMyMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMax).describe('From the start of the measurement'),
+  "endedAtMs": zod.int().min(getMyMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMin).max(getMyMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMax),
+  "romDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMin).max(getMyMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(getMyMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMin).max(getMyMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMax).nullable(),
+  "completed": zod.boolean(),
+  "compensations": zod.array(zod.string().max(getMyMobilityResponseTestsItemCervicalRepetitionsItemCompensationsItemMax)).max(getMyMobilityResponseTestsItemCervicalRepetitionsItemCompensationsMax),
+  "validFramePercentage": zod.number().min(getMyMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMin).max(getMyMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMax),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(getMyMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsItemMax)).max(getMyMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsMax)
+})).max(getMyMobilityResponseTestsItemCervicalRepetitionsMax)
+}).optional()
+}))
+})
+
+
+/**
+ * @summary Save a finished or stopped mobility test (test accounts).
+ */
+export const saveMobilityTestBodyProtocolMax = 1000;
+
+export const saveMobilityTestBodyResultsItemBestMin = 0;
+export const saveMobilityTestBodyResultsItemBestMax = 240;
+
+export const saveMobilityTestBodyResultsItemTriesItemMin = 0;
+export const saveMobilityTestBodyResultsItemTriesItemMax = 240;
+
+export const saveMobilityTestBodyResultsItemTriesMax = 10;
+
+export const saveMobilityTestBodyResultsItemMissedMin = 0;
+export const saveMobilityTestBodyResultsItemMissedMax = 1000;
+
+export const saveMobilityTestBodyResultsMax = 7;
+
+export const saveMobilityTestBodyAppBuildMax = 200;
+
+export const saveMobilityTestBodyCervicalResultsItemExerciseIdMax = 80;
+
+export const saveMobilityTestBodyCervicalResultsItemNeutralAngleDegreesMin = -180;
+export const saveMobilityTestBodyCervicalResultsItemNeutralAngleDegreesMax = 180;
+
+export const saveMobilityTestBodyCervicalResultsItemPeakROMDegreesMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemPeakROMDegreesMax = 110;
+
+export const saveMobilityTestBodyCervicalResultsItemAveragePeakROMDegreesMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemAveragePeakROMDegreesMax = 110;
+
+export const saveMobilityTestBodyCervicalResultsItemPrescribedROMDegreesMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemPrescribedROMDegreesMax = 110;
+
+export const saveMobilityTestBodyCervicalResultsItemTargetAchievementPercentMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemTargetAchievementPercentMax = 10000;
+
+export const saveMobilityTestBodyCervicalResultsItemDetectedRepetitionsMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemDetectedRepetitionsMax = 1000;
+
+export const saveMobilityTestBodyCervicalResultsItemCompletedRepetitionsMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemCompletedRepetitionsMax = 1000;
+
+export const saveMobilityTestBodyCervicalResultsItemConfidenceReasonsItemMax = 60;
+
+export const saveMobilityTestBodyCervicalResultsItemConfidenceReasonsMax = 30;
+
+export const saveMobilityTestBodyCervicalResultsItemValidFramePercentageMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemValidFramePercentageMax = 100;
+
+export const saveMobilityTestBodyCervicalResultsItemTorsoCompensationDegreesMin = -180;
+export const saveMobilityTestBodyCervicalResultsItemTorsoCompensationDegreesMax = 180;
+
+export const saveMobilityTestBodyCervicalResultsItemOffAxisMovementDegreesMin = -180;
+export const saveMobilityTestBodyCervicalResultsItemOffAxisMovementDegreesMax = 180;
+
+export const saveMobilityTestBodyCervicalResultsItemNeckLeverDegreesMin = 0;
+export const saveMobilityTestBodyCervicalResultsItemNeckLeverDegreesMax = 180;
+
+export const saveMobilityTestBodyCervicalResultsItemAlgorithmVersionMax = 40;
+
+export const saveMobilityTestBodyCervicalResultsMax = 6;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemStartedAtMsMin = 0;
+export const saveMobilityTestBodyCervicalRepetitionsItemStartedAtMsMax = 86400000;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemEndedAtMsMin = 0;
+export const saveMobilityTestBodyCervicalRepetitionsItemEndedAtMsMax = 86400000;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemRomDegreesMin = 0;
+export const saveMobilityTestBodyCervicalRepetitionsItemRomDegreesMax = 110;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemNeckLeverDegreesMin = 0;
+export const saveMobilityTestBodyCervicalRepetitionsItemNeckLeverDegreesMax = 180;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemCompensationsItemMax = 40;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemCompensationsMax = 12;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemValidFramePercentageMin = 0;
+export const saveMobilityTestBodyCervicalRepetitionsItemValidFramePercentageMax = 100;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemConfidenceReasonsItemMax = 60;
+
+export const saveMobilityTestBodyCervicalRepetitionsItemConfidenceReasonsMax = 30;
+
+export const saveMobilityTestBodyCervicalRepetitionsMax = 40;
+
+
+
+export const SaveMobilityTestBody = zod.object({
+  "protocol": zod.int().min(1).max(saveMobilityTestBodyProtocolMax),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(saveMobilityTestBodyResultsItemBestMin).max(saveMobilityTestBodyResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(saveMobilityTestBodyResultsItemTriesItemMin).max(saveMobilityTestBodyResultsItemTriesItemMax)).max(saveMobilityTestBodyResultsItemTriesMax),
+  "missed": zod.int().min(saveMobilityTestBodyResultsItemMissedMin).max(saveMobilityTestBodyResultsItemMissedMax)
+})).max(saveMobilityTestBodyResultsMax),
+  "appBuild": zod.string().max(saveMobilityTestBodyAppBuildMax),
+  "cervical": zod.object({
+  "results": zod.array(zod.object({
+  "exerciseId": zod.string().max(saveMobilityTestBodyCervicalResultsItemExerciseIdMax),
+  "movementType": zod.enum(['lateral-flexion', 'rotation', 'flexion-extension']),
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "neutralAngleDegrees": zod.number().min(saveMobilityTestBodyCervicalResultsItemNeutralAngleDegreesMin).max(saveMobilityTestBodyCervicalResultsItemNeutralAngleDegreesMax).nullable(),
+  "peakROMDegrees": zod.number().min(saveMobilityTestBodyCervicalResultsItemPeakROMDegreesMin).max(saveMobilityTestBodyCervicalResultsItemPeakROMDegreesMax).nullable(),
+  "averagePeakROMDegrees": zod.number().min(saveMobilityTestBodyCervicalResultsItemAveragePeakROMDegreesMin).max(saveMobilityTestBodyCervicalResultsItemAveragePeakROMDegreesMax).nullable(),
+  "prescribedROMDegrees": zod.number().min(saveMobilityTestBodyCervicalResultsItemPrescribedROMDegreesMin).max(saveMobilityTestBodyCervicalResultsItemPrescribedROMDegreesMax).nullable(),
+  "targetAchievementPercent": zod.number().min(saveMobilityTestBodyCervicalResultsItemTargetAchievementPercentMin).max(saveMobilityTestBodyCervicalResultsItemTargetAchievementPercentMax).nullable(),
+  "detectedRepetitions": zod.int().min(saveMobilityTestBodyCervicalResultsItemDetectedRepetitionsMin).max(saveMobilityTestBodyCervicalResultsItemDetectedRepetitionsMax),
+  "completedRepetitions": zod.int().min(saveMobilityTestBodyCervicalResultsItemCompletedRepetitionsMin).max(saveMobilityTestBodyCervicalResultsItemCompletedRepetitionsMax),
+  "measurementMethod": zod.enum(['3D_HEAD_TORSO', '2D_FRONTAL', '2D_SAGITTAL', 'UNAVAILABLE']),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(saveMobilityTestBodyCervicalResultsItemConfidenceReasonsItemMax)).max(saveMobilityTestBodyCervicalResultsItemConfidenceReasonsMax),
+  "validFramePercentage": zod.number().min(saveMobilityTestBodyCervicalResultsItemValidFramePercentageMin).max(saveMobilityTestBodyCervicalResultsItemValidFramePercentageMax),
+  "torsoCompensationDegrees": zod.number().min(saveMobilityTestBodyCervicalResultsItemTorsoCompensationDegreesMin).max(saveMobilityTestBodyCervicalResultsItemTorsoCompensationDegreesMax).nullable(),
+  "shoulderCompensationDetected": zod.boolean().nullable().describe('Null = the hips were not seen, so it could not be judged'),
+  "offAxisMovementDegrees": zod.number().min(saveMobilityTestBodyCervicalResultsItemOffAxisMovementDegreesMin).max(saveMobilityTestBodyCervicalResultsItemOffAxisMovementDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(saveMobilityTestBodyCervicalResultsItemNeckLeverDegreesMin).max(saveMobilityTestBodyCervicalResultsItemNeckLeverDegreesMax).nullable().describe('The angle on the approved screen; a different measure, never compared with peakROMDegrees'),
+  "calibrationValid": zod.boolean(),
+  "longitudinalComparisonEligible": zod.boolean(),
+  "timestamp": zod.iso.datetime({"offset":true}),
+  "algorithmVersion": zod.string().max(saveMobilityTestBodyCervicalResultsItemAlgorithmVersionMax)
+}).describe('Neck range of motion, research only and not clinically validated. Null = not measured, never zero.')).max(saveMobilityTestBodyCervicalResultsMax),
+  "repetitions": zod.array(zod.object({
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "startedAtMs": zod.int().min(saveMobilityTestBodyCervicalRepetitionsItemStartedAtMsMin).max(saveMobilityTestBodyCervicalRepetitionsItemStartedAtMsMax).describe('From the start of the measurement'),
+  "endedAtMs": zod.int().min(saveMobilityTestBodyCervicalRepetitionsItemEndedAtMsMin).max(saveMobilityTestBodyCervicalRepetitionsItemEndedAtMsMax),
+  "romDegrees": zod.number().min(saveMobilityTestBodyCervicalRepetitionsItemRomDegreesMin).max(saveMobilityTestBodyCervicalRepetitionsItemRomDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(saveMobilityTestBodyCervicalRepetitionsItemNeckLeverDegreesMin).max(saveMobilityTestBodyCervicalRepetitionsItemNeckLeverDegreesMax).nullable(),
+  "completed": zod.boolean(),
+  "compensations": zod.array(zod.string().max(saveMobilityTestBodyCervicalRepetitionsItemCompensationsItemMax)).max(saveMobilityTestBodyCervicalRepetitionsItemCompensationsMax),
+  "validFramePercentage": zod.number().min(saveMobilityTestBodyCervicalRepetitionsItemValidFramePercentageMin).max(saveMobilityTestBodyCervicalRepetitionsItemValidFramePercentageMax),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(saveMobilityTestBodyCervicalRepetitionsItemConfidenceReasonsItemMax)).max(saveMobilityTestBodyCervicalRepetitionsItemConfidenceReasonsMax)
+})).max(saveMobilityTestBodyCervicalRepetitionsMax)
+}).optional()
+})
+
+export const saveMobilityTestResponseResultsItemBestMin = 0;
+export const saveMobilityTestResponseResultsItemBestMax = 240;
+
+export const saveMobilityTestResponseResultsItemTriesItemMin = 0;
+export const saveMobilityTestResponseResultsItemTriesItemMax = 240;
+
+export const saveMobilityTestResponseResultsItemTriesMax = 10;
+
+export const saveMobilityTestResponseResultsItemMissedMin = 0;
+export const saveMobilityTestResponseResultsItemMissedMax = 1000;
+
+export const saveMobilityTestResponseCervicalResultsItemExerciseIdMax = 80;
+
+export const saveMobilityTestResponseCervicalResultsItemNeutralAngleDegreesMin = -180;
+export const saveMobilityTestResponseCervicalResultsItemNeutralAngleDegreesMax = 180;
+
+export const saveMobilityTestResponseCervicalResultsItemPeakROMDegreesMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemPeakROMDegreesMax = 110;
+
+export const saveMobilityTestResponseCervicalResultsItemAveragePeakROMDegreesMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemAveragePeakROMDegreesMax = 110;
+
+export const saveMobilityTestResponseCervicalResultsItemPrescribedROMDegreesMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemPrescribedROMDegreesMax = 110;
+
+export const saveMobilityTestResponseCervicalResultsItemTargetAchievementPercentMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemTargetAchievementPercentMax = 10000;
+
+export const saveMobilityTestResponseCervicalResultsItemDetectedRepetitionsMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemDetectedRepetitionsMax = 1000;
+
+export const saveMobilityTestResponseCervicalResultsItemCompletedRepetitionsMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemCompletedRepetitionsMax = 1000;
+
+export const saveMobilityTestResponseCervicalResultsItemConfidenceReasonsItemMax = 60;
+
+export const saveMobilityTestResponseCervicalResultsItemConfidenceReasonsMax = 30;
+
+export const saveMobilityTestResponseCervicalResultsItemValidFramePercentageMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemValidFramePercentageMax = 100;
+
+export const saveMobilityTestResponseCervicalResultsItemTorsoCompensationDegreesMin = -180;
+export const saveMobilityTestResponseCervicalResultsItemTorsoCompensationDegreesMax = 180;
+
+export const saveMobilityTestResponseCervicalResultsItemOffAxisMovementDegreesMin = -180;
+export const saveMobilityTestResponseCervicalResultsItemOffAxisMovementDegreesMax = 180;
+
+export const saveMobilityTestResponseCervicalResultsItemNeckLeverDegreesMin = 0;
+export const saveMobilityTestResponseCervicalResultsItemNeckLeverDegreesMax = 180;
+
+export const saveMobilityTestResponseCervicalResultsItemAlgorithmVersionMax = 40;
+
+export const saveMobilityTestResponseCervicalResultsMax = 6;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemStartedAtMsMin = 0;
+export const saveMobilityTestResponseCervicalRepetitionsItemStartedAtMsMax = 86400000;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemEndedAtMsMin = 0;
+export const saveMobilityTestResponseCervicalRepetitionsItemEndedAtMsMax = 86400000;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemRomDegreesMin = 0;
+export const saveMobilityTestResponseCervicalRepetitionsItemRomDegreesMax = 110;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemNeckLeverDegreesMin = 0;
+export const saveMobilityTestResponseCervicalRepetitionsItemNeckLeverDegreesMax = 180;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemCompensationsItemMax = 40;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemCompensationsMax = 12;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemValidFramePercentageMin = 0;
+export const saveMobilityTestResponseCervicalRepetitionsItemValidFramePercentageMax = 100;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemConfidenceReasonsItemMax = 60;
+
+export const saveMobilityTestResponseCervicalRepetitionsItemConfidenceReasonsMax = 30;
+
+export const saveMobilityTestResponseCervicalRepetitionsMax = 40;
+
+
+
+export const SaveMobilityTestResponse = zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(saveMobilityTestResponseResultsItemBestMin).max(saveMobilityTestResponseResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(saveMobilityTestResponseResultsItemTriesItemMin).max(saveMobilityTestResponseResultsItemTriesItemMax)).max(saveMobilityTestResponseResultsItemTriesMax),
+  "missed": zod.int().min(saveMobilityTestResponseResultsItemMissedMin).max(saveMobilityTestResponseResultsItemMissedMax)
+})),
+  "cervical": zod.object({
+  "results": zod.array(zod.object({
+  "exerciseId": zod.string().max(saveMobilityTestResponseCervicalResultsItemExerciseIdMax),
+  "movementType": zod.enum(['lateral-flexion', 'rotation', 'flexion-extension']),
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "neutralAngleDegrees": zod.number().min(saveMobilityTestResponseCervicalResultsItemNeutralAngleDegreesMin).max(saveMobilityTestResponseCervicalResultsItemNeutralAngleDegreesMax).nullable(),
+  "peakROMDegrees": zod.number().min(saveMobilityTestResponseCervicalResultsItemPeakROMDegreesMin).max(saveMobilityTestResponseCervicalResultsItemPeakROMDegreesMax).nullable(),
+  "averagePeakROMDegrees": zod.number().min(saveMobilityTestResponseCervicalResultsItemAveragePeakROMDegreesMin).max(saveMobilityTestResponseCervicalResultsItemAveragePeakROMDegreesMax).nullable(),
+  "prescribedROMDegrees": zod.number().min(saveMobilityTestResponseCervicalResultsItemPrescribedROMDegreesMin).max(saveMobilityTestResponseCervicalResultsItemPrescribedROMDegreesMax).nullable(),
+  "targetAchievementPercent": zod.number().min(saveMobilityTestResponseCervicalResultsItemTargetAchievementPercentMin).max(saveMobilityTestResponseCervicalResultsItemTargetAchievementPercentMax).nullable(),
+  "detectedRepetitions": zod.int().min(saveMobilityTestResponseCervicalResultsItemDetectedRepetitionsMin).max(saveMobilityTestResponseCervicalResultsItemDetectedRepetitionsMax),
+  "completedRepetitions": zod.int().min(saveMobilityTestResponseCervicalResultsItemCompletedRepetitionsMin).max(saveMobilityTestResponseCervicalResultsItemCompletedRepetitionsMax),
+  "measurementMethod": zod.enum(['3D_HEAD_TORSO', '2D_FRONTAL', '2D_SAGITTAL', 'UNAVAILABLE']),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(saveMobilityTestResponseCervicalResultsItemConfidenceReasonsItemMax)).max(saveMobilityTestResponseCervicalResultsItemConfidenceReasonsMax),
+  "validFramePercentage": zod.number().min(saveMobilityTestResponseCervicalResultsItemValidFramePercentageMin).max(saveMobilityTestResponseCervicalResultsItemValidFramePercentageMax),
+  "torsoCompensationDegrees": zod.number().min(saveMobilityTestResponseCervicalResultsItemTorsoCompensationDegreesMin).max(saveMobilityTestResponseCervicalResultsItemTorsoCompensationDegreesMax).nullable(),
+  "shoulderCompensationDetected": zod.boolean().nullable().describe('Null = the hips were not seen, so it could not be judged'),
+  "offAxisMovementDegrees": zod.number().min(saveMobilityTestResponseCervicalResultsItemOffAxisMovementDegreesMin).max(saveMobilityTestResponseCervicalResultsItemOffAxisMovementDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(saveMobilityTestResponseCervicalResultsItemNeckLeverDegreesMin).max(saveMobilityTestResponseCervicalResultsItemNeckLeverDegreesMax).nullable().describe('The angle on the approved screen; a different measure, never compared with peakROMDegrees'),
+  "calibrationValid": zod.boolean(),
+  "longitudinalComparisonEligible": zod.boolean(),
+  "timestamp": zod.iso.datetime({"offset":true}),
+  "algorithmVersion": zod.string().max(saveMobilityTestResponseCervicalResultsItemAlgorithmVersionMax)
+}).describe('Neck range of motion, research only and not clinically validated. Null = not measured, never zero.')).max(saveMobilityTestResponseCervicalResultsMax),
+  "repetitions": zod.array(zod.object({
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "startedAtMs": zod.int().min(saveMobilityTestResponseCervicalRepetitionsItemStartedAtMsMin).max(saveMobilityTestResponseCervicalRepetitionsItemStartedAtMsMax).describe('From the start of the measurement'),
+  "endedAtMs": zod.int().min(saveMobilityTestResponseCervicalRepetitionsItemEndedAtMsMin).max(saveMobilityTestResponseCervicalRepetitionsItemEndedAtMsMax),
+  "romDegrees": zod.number().min(saveMobilityTestResponseCervicalRepetitionsItemRomDegreesMin).max(saveMobilityTestResponseCervicalRepetitionsItemRomDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(saveMobilityTestResponseCervicalRepetitionsItemNeckLeverDegreesMin).max(saveMobilityTestResponseCervicalRepetitionsItemNeckLeverDegreesMax).nullable(),
+  "completed": zod.boolean(),
+  "compensations": zod.array(zod.string().max(saveMobilityTestResponseCervicalRepetitionsItemCompensationsItemMax)).max(saveMobilityTestResponseCervicalRepetitionsItemCompensationsMax),
+  "validFramePercentage": zod.number().min(saveMobilityTestResponseCervicalRepetitionsItemValidFramePercentageMin).max(saveMobilityTestResponseCervicalRepetitionsItemValidFramePercentageMax),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(saveMobilityTestResponseCervicalRepetitionsItemConfidenceReasonsItemMax)).max(saveMobilityTestResponseCervicalRepetitionsItemConfidenceReasonsMax)
+})).max(saveMobilityTestResponseCervicalRepetitionsMax)
+}).optional()
+})
+
+
+/**
+ * @summary A patient's mobility tests, for their physio.
+ */
+export const GetPatientMobilityParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const getPatientMobilityResponseTestsItemResultsItemBestMin = 0;
+export const getPatientMobilityResponseTestsItemResultsItemBestMax = 240;
+
+export const getPatientMobilityResponseTestsItemResultsItemTriesItemMin = 0;
+export const getPatientMobilityResponseTestsItemResultsItemTriesItemMax = 240;
+
+export const getPatientMobilityResponseTestsItemResultsItemTriesMax = 10;
+
+export const getPatientMobilityResponseTestsItemResultsItemMissedMin = 0;
+export const getPatientMobilityResponseTestsItemResultsItemMissedMax = 1000;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemExerciseIdMax = 80;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMin = -180;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMax = 180;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMax = 110;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMax = 110;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMax = 110;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMax = 10000;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMax = 1000;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMax = 1000;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsItemMax = 60;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsMax = 30;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMax = 100;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMin = -180;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMax = 180;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMin = -180;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMax = 180;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMax = 180;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsItemAlgorithmVersionMax = 40;
+
+export const getPatientMobilityResponseTestsItemCervicalResultsMax = 6;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMax = 86400000;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMax = 86400000;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMax = 110;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMax = 180;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemCompensationsItemMax = 40;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemCompensationsMax = 12;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMin = 0;
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMax = 100;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsItemMax = 60;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsMax = 30;
+
+export const getPatientMobilityResponseTestsItemCervicalRepetitionsMax = 40;
+
+
+
+export const GetPatientMobilityResponse = zod.object({
+  "available": zod.boolean().describe('False for real patients while this is on trial'),
+  "forwardBend": zod.boolean(),
+  "tests": zod.array(zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(getPatientMobilityResponseTestsItemResultsItemBestMin).max(getPatientMobilityResponseTestsItemResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(getPatientMobilityResponseTestsItemResultsItemTriesItemMin).max(getPatientMobilityResponseTestsItemResultsItemTriesItemMax)).max(getPatientMobilityResponseTestsItemResultsItemTriesMax),
+  "missed": zod.int().min(getPatientMobilityResponseTestsItemResultsItemMissedMin).max(getPatientMobilityResponseTestsItemResultsItemMissedMax)
+})),
+  "cervical": zod.object({
+  "results": zod.array(zod.object({
+  "exerciseId": zod.string().max(getPatientMobilityResponseTestsItemCervicalResultsItemExerciseIdMax),
+  "movementType": zod.enum(['lateral-flexion', 'rotation', 'flexion-extension']),
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "neutralAngleDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemNeutralAngleDegreesMax).nullable(),
+  "peakROMDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemPeakROMDegreesMax).nullable(),
+  "averagePeakROMDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMax).nullable(),
+  "prescribedROMDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemPrescribedROMDegreesMax).nullable(),
+  "targetAchievementPercent": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemTargetAchievementPercentMax).nullable(),
+  "detectedRepetitions": zod.int().min(getPatientMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemDetectedRepetitionsMax),
+  "completedRepetitions": zod.int().min(getPatientMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemCompletedRepetitionsMax),
+  "measurementMethod": zod.enum(['3D_HEAD_TORSO', '2D_FRONTAL', '2D_SAGITTAL', 'UNAVAILABLE']),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(getPatientMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsItemMax)).max(getPatientMobilityResponseTestsItemCervicalResultsItemConfidenceReasonsMax),
+  "validFramePercentage": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemValidFramePercentageMax),
+  "torsoCompensationDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMax).nullable(),
+  "shoulderCompensationDetected": zod.boolean().nullable().describe('Null = the hips were not seen, so it could not be judged'),
+  "offAxisMovementDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMin).max(getPatientMobilityResponseTestsItemCervicalResultsItemNeckLeverDegreesMax).nullable().describe('The angle on the approved screen; a different measure, never compared with peakROMDegrees'),
+  "calibrationValid": zod.boolean(),
+  "longitudinalComparisonEligible": zod.boolean(),
+  "timestamp": zod.iso.datetime({"offset":true}),
+  "algorithmVersion": zod.string().max(getPatientMobilityResponseTestsItemCervicalResultsItemAlgorithmVersionMax)
+}).describe('Neck range of motion, research only and not clinically validated. Null = not measured, never zero.')).max(getPatientMobilityResponseTestsItemCervicalResultsMax),
+  "repetitions": zod.array(zod.object({
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "startedAtMs": zod.int().min(getPatientMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMin).max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemStartedAtMsMax).describe('From the start of the measurement'),
+  "endedAtMs": zod.int().min(getPatientMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMin).max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemEndedAtMsMax),
+  "romDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMin).max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemRomDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(getPatientMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMin).max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMax).nullable(),
+  "completed": zod.boolean(),
+  "compensations": zod.array(zod.string().max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemCompensationsItemMax)).max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemCompensationsMax),
+  "validFramePercentage": zod.number().min(getPatientMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMin).max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemValidFramePercentageMax),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsItemMax)).max(getPatientMobilityResponseTestsItemCervicalRepetitionsItemConfidenceReasonsMax)
+})).max(getPatientMobilityResponseTestsItemCervicalRepetitionsMax)
+}).optional()
+}))
+})
+
+
+/**
+ * @summary The physio allows or stops the forward bend in a patient's mobility test.
+ */
+export const SetMobilityPermissionParams = zod.object({
+  "patientId": zod.uuid()
+})
+
+export const SetMobilityPermissionBody = zod.object({
+  "forwardBend": zod.boolean()
+})
+
+export const setMobilityPermissionResponseTestsItemResultsItemBestMin = 0;
+export const setMobilityPermissionResponseTestsItemResultsItemBestMax = 240;
+
+export const setMobilityPermissionResponseTestsItemResultsItemTriesItemMin = 0;
+export const setMobilityPermissionResponseTestsItemResultsItemTriesItemMax = 240;
+
+export const setMobilityPermissionResponseTestsItemResultsItemTriesMax = 10;
+
+export const setMobilityPermissionResponseTestsItemResultsItemMissedMin = 0;
+export const setMobilityPermissionResponseTestsItemResultsItemMissedMax = 1000;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemExerciseIdMax = 80;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemNeutralAngleDegreesMin = -180;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemNeutralAngleDegreesMax = 180;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemPeakROMDegreesMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemPeakROMDegreesMax = 110;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMax = 110;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemPrescribedROMDegreesMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemPrescribedROMDegreesMax = 110;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemTargetAchievementPercentMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemTargetAchievementPercentMax = 10000;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemDetectedRepetitionsMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemDetectedRepetitionsMax = 1000;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemCompletedRepetitionsMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemCompletedRepetitionsMax = 1000;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemConfidenceReasonsItemMax = 60;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemConfidenceReasonsMax = 30;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemValidFramePercentageMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemValidFramePercentageMax = 100;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMin = -180;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMax = 180;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMin = -180;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMax = 180;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemNeckLeverDegreesMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemNeckLeverDegreesMax = 180;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsItemAlgorithmVersionMax = 40;
+
+export const setMobilityPermissionResponseTestsItemCervicalResultsMax = 6;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemStartedAtMsMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemStartedAtMsMax = 86400000;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemEndedAtMsMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemEndedAtMsMax = 86400000;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemRomDegreesMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemRomDegreesMax = 110;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMax = 180;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemCompensationsItemMax = 40;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemCompensationsMax = 12;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemValidFramePercentageMin = 0;
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemValidFramePercentageMax = 100;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemConfidenceReasonsItemMax = 60;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsItemConfidenceReasonsMax = 30;
+
+export const setMobilityPermissionResponseTestsItemCervicalRepetitionsMax = 40;
+
+
+
+export const SetMobilityPermissionResponse = zod.object({
+  "available": zod.boolean().describe('False for real patients while this is on trial'),
+  "forwardBend": zod.boolean(),
+  "tests": zod.array(zod.object({
+  "id": zod.uuid(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "protocol": zod.int(),
+  "status": zod.enum(['done', 'stopped']),
+  "stoppedDuring": zod.union([zod.literal('neck'),zod.literal('shoulder'),zod.literal('hip'),zod.literal('ankle'),zod.literal(null)]).nullable(),
+  "painAfter": zod.union([zod.literal('better'),zod.literal('same'),zod.literal('worse'),zod.literal(null)]).nullable(),
+  "results": zod.array(zod.object({
+  "joint": zod.enum(['neck', 'shoulder', 'hip', 'ankle']),
+  "side": zod.union([zod.literal('left'),zod.literal('right'),zod.literal(null)]).nullable(),
+  "best": zod.number().min(setMobilityPermissionResponseTestsItemResultsItemBestMin).max(setMobilityPermissionResponseTestsItemResultsItemBestMax).nullable().describe('Degrees, camera estimate; null = not clearly seen'),
+  "tries": zod.array(zod.number().min(setMobilityPermissionResponseTestsItemResultsItemTriesItemMin).max(setMobilityPermissionResponseTestsItemResultsItemTriesItemMax)).max(setMobilityPermissionResponseTestsItemResultsItemTriesMax),
+  "missed": zod.int().min(setMobilityPermissionResponseTestsItemResultsItemMissedMin).max(setMobilityPermissionResponseTestsItemResultsItemMissedMax)
+})),
+  "cervical": zod.object({
+  "results": zod.array(zod.object({
+  "exerciseId": zod.string().max(setMobilityPermissionResponseTestsItemCervicalResultsItemExerciseIdMax),
+  "movementType": zod.enum(['lateral-flexion', 'rotation', 'flexion-extension']),
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "neutralAngleDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemNeutralAngleDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemNeutralAngleDegreesMax).nullable(),
+  "peakROMDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemPeakROMDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemPeakROMDegreesMax).nullable(),
+  "averagePeakROMDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemAveragePeakROMDegreesMax).nullable(),
+  "prescribedROMDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemPrescribedROMDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemPrescribedROMDegreesMax).nullable(),
+  "targetAchievementPercent": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemTargetAchievementPercentMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemTargetAchievementPercentMax).nullable(),
+  "detectedRepetitions": zod.int().min(setMobilityPermissionResponseTestsItemCervicalResultsItemDetectedRepetitionsMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemDetectedRepetitionsMax),
+  "completedRepetitions": zod.int().min(setMobilityPermissionResponseTestsItemCervicalResultsItemCompletedRepetitionsMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemCompletedRepetitionsMax),
+  "measurementMethod": zod.enum(['3D_HEAD_TORSO', '2D_FRONTAL', '2D_SAGITTAL', 'UNAVAILABLE']),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(setMobilityPermissionResponseTestsItemCervicalResultsItemConfidenceReasonsItemMax)).max(setMobilityPermissionResponseTestsItemCervicalResultsItemConfidenceReasonsMax),
+  "validFramePercentage": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemValidFramePercentageMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemValidFramePercentageMax),
+  "torsoCompensationDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemTorsoCompensationDegreesMax).nullable(),
+  "shoulderCompensationDetected": zod.boolean().nullable().describe('Null = the hips were not seen, so it could not be judged'),
+  "offAxisMovementDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemOffAxisMovementDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalResultsItemNeckLeverDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalResultsItemNeckLeverDegreesMax).nullable().describe('The angle on the approved screen; a different measure, never compared with peakROMDegrees'),
+  "calibrationValid": zod.boolean(),
+  "longitudinalComparisonEligible": zod.boolean(),
+  "timestamp": zod.iso.datetime({"offset":true}),
+  "algorithmVersion": zod.string().max(setMobilityPermissionResponseTestsItemCervicalResultsItemAlgorithmVersionMax)
+}).describe('Neck range of motion, research only and not clinically validated. Null = not measured, never zero.')).max(setMobilityPermissionResponseTestsItemCervicalResultsMax),
+  "repetitions": zod.array(zod.object({
+  "direction": zod.enum(['left', 'right', 'flexion', 'extension']),
+  "startedAtMs": zod.int().min(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemStartedAtMsMin).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemStartedAtMsMax).describe('From the start of the measurement'),
+  "endedAtMs": zod.int().min(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemEndedAtMsMin).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemEndedAtMsMax),
+  "romDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemRomDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemRomDegreesMax).nullable(),
+  "neckLeverDegrees": zod.number().min(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMin).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemNeckLeverDegreesMax).nullable(),
+  "completed": zod.boolean(),
+  "compensations": zod.array(zod.string().max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemCompensationsItemMax)).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemCompensationsMax),
+  "validFramePercentage": zod.number().min(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemValidFramePercentageMin).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemValidFramePercentageMax),
+  "confidenceLevel": zod.enum(['high', 'moderate', 'low', 'unavailable']),
+  "confidenceReasons": zod.array(zod.string().max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemConfidenceReasonsItemMax)).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsItemConfidenceReasonsMax)
+})).max(setMobilityPermissionResponseTestsItemCervicalRepetitionsMax)
+}).optional()
+}))
+})
+
+
+/**
  * @summary The patient reports a symptom (from home or during a session).
  */
 export const reportSymptomBodyPainMin = 0;

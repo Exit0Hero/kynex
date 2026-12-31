@@ -25,6 +25,8 @@ import { permissionsDone } from "./lib/permissions.ts";
 import { bindDiagnostics } from "./lib/camera-diag.ts";
 import { cameraTestLink } from "./lib/camera-test-link.ts";
 import { PermissionsStatus } from "./pages/patient/PermissionsStatus.tsx";
+import { MobilityPage } from "./pages/patient/MobilityPage.tsx";
+import { MobilityTestPage } from "./pages/patient/MobilityTestPage.tsx";
 import { MovementTestsPage } from "./pages/patient/MovementTests.tsx";
 import { DetailedPage } from "./pages/patient/DetailedAssessment.tsx";
 import { QuestionnairePage } from "./pages/patient/QuestionnairePage.tsx";
@@ -192,6 +194,9 @@ function PatientRoutes({ me }: { me: Me }) {
       {patient && <Route path="/visit">{<CentreVisitPage me={user} />}</Route>}
       {patient && <Route path="/visits">{<PatientVisits me={user} />}</Route>}
       {patient && <Route path="/settings">{<SettingsPage me={user} />}</Route>}
+      {/* Mobility test and baseline report: test accounts only until the owner has checked it on a phone. */}
+      {patient && user.testAccount && <Route path="/mobility">{<MobilityPage />}</Route>}
+      {patient && user.testAccount && <Route path="/mobility/test">{<MobilityTestPage />}</Route>}
       {patient && user.testAccount && (
         <Route path="/lab">
           <Suspense fallback={<p className="grid min-h-dvh place-items-center text-ink-soft">Loading Movement Lab…</p>}>

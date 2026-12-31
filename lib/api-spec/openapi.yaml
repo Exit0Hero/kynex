@@ -642,6 +642,48 @@ paths:
         "401": {$ref: "#/components/responses/SignedOut"}
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/NotFound"}
+  /me/mobility:
+    get:
+      operationId: getMyMobility
+      summary: The patient's own mobility tests, newest first, and whether the physio allows the forward bend (test accounts).
+      tags: [sessions]
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/Mobility"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+    post:
+      operationId: saveMobilityTest
+      summary: Save a finished or stopped mobility test (test accounts).
+      tags: [sessions]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/MobilityInput"}}}}
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/MobilityTest"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+  /patients/{patientId}/mobility:
+    get:
+      operationId: getPatientMobility
+      summary: A patient's mobility tests, for their physio.
+      tags: [care]
+      parameters: [{name: patientId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/Mobility"}}}}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      operationId: setMobilityPermission
+      summary: The physio allows or stops the forward bend in a patient's mobility test.
+      tags: [care]
+      parameters: [{name: patientId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/MobilityPermission"}}}}
+      responses:
+        "200": {description: Mobility, content: {application/json: {schema: {$ref: "#/components/schemas/Mobility"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/SignedOut"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /symptoms:
     post:
       operationId: reportSymptom
@@ -2252,6 +2294,105 @@ components:
         pain: {type: [integer, "null"], minimum: 0, maximum: 10}
         text: {type: string, maxLength: 1000}
         sessionId: {type: [string, "null"], format: uuid}
+    MobilityResult:
+      type: object
+      additionalProperties: false
+      required: [joint, side, best, tries, missed]
+      properties:
+        joint: {type: string, enum: [neck, shoulder, hip, ankle]}
+        side: {type: [string, "null"], enum: [left, right, null]}
+        best: {type: [number, "null"], minimum: 0, maximum: 240, description: "Degrees, camera estimate; null = not clearly seen"}
+        tries: {type: array, maxItems: 10, items: {type: number, minimum: 0, maximum: 240}}
+        missed: {type: integer, minimum: 0, maximum: 1000}
+    MobilityInput:
+      type: object
+      additionalProperties: false
+      required: [protocol, status, stoppedDuring, painAfter, results, appBuild]
+      properties:
+        protocol: {type: integer, minimum: 1, maximum: 1000}
+        status: {type: string, enum: [done, stopped]}
+        stoppedDuring: {type: [string, "null"], enum: [neck, shoulder, hip, ankle, null]}
+        painAfter: {type: [string, "null"], enum: [better, same, worse, null]}
+        results: {type: array, maxItems: 7, items: {$ref: "#/components/schemas/MobilityResult"}}
+        appBuild: {type: string, maxLength: 200}
+        cervical: {$ref: "#/components/schemas/CervicalData"}
+    CervicalResult:
+      type: object
+      additionalProperties: false
+      description: "Neck range of motion, research only and not clinically validated. Null = not measured, never zero."
+      required: [exerciseId, movementType, direction, neutralAngleDegrees, peakROMDegrees, averagePeakROMDegrees, prescribedROMDegrees, targetAchievementPercent, detectedRepetitions, completedRepetitions, measurementMethod, confidenceLevel, confidenceReasons, validFramePercentage, torsoCompensationDegrees, shoulderCompensationDetected, offAxisMovementDegrees, neckLeverDegrees, calibrationValid, longitudinalComparisonEligible, timestamp, algorithmVersion]
+      properties:
+        exerciseId: {type: string, maxLength: 80}
+        movementType: {type: string, enum: [lateral-flexion, rotation, flexion-extension]}
+        direction: {type: string, enum: [left, right, flexion, extension]}
+        neutralAngleDegrees: {type: [number, "null"], minimum: -180, maximum: 180}
+        peakROMDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        averagePeakROMDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        prescribedROMDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        targetAchievementPercent: {type: [number, "null"], minimum: 0, maximum: 10000}
+        detectedRepetitions: {type: integer, minimum: 0, maximum: 1000}
+        completedRepetitions: {type: integer, minimum: 0, maximum: 1000}
+        measurementMethod: {type: string, enum: [3D_HEAD_TORSO, 2D_FRONTAL, 2D_SAGITTAL, UNAVAILABLE]}
+        confidenceLevel: {type: string, enum: [high, moderate, low, unavailable]}
+        confidenceReasons: {type: array, maxItems: 30, items: {type: string, maxLength: 60}}
+        validFramePercentage: {type: number, minimum: 0, maximum: 100}
+        torsoCompensationDegrees: {type: [number, "null"], minimum: -180, maximum: 180}
+        shoulderCompensationDetected: {type: [boolean, "null"], description: "Null = the hips were not seen, so it could not be judged"}
+        offAxisMovementDegrees: {type: [number, "null"], minimum: -180, maximum: 180}
+        neckLeverDegrees: {type: [number, "null"], minimum: 0, maximum: 180, description: "The angle on the approved screen; a different measure, never compared with peakROMDegrees"}
+        calibrationValid: {type: boolean}
+        longitudinalComparisonEligible: {type: boolean}
+        timestamp: {type: string, format: date-time}
+        algorithmVersion: {type: string, maxLength: 40}
+    CervicalRepetition:
+      type: object
+      additionalProperties: false
+      required: [direction, startedAtMs, endedAtMs, romDegrees, neckLeverDegrees, completed, compensations, validFramePercentage, confidenceLevel, confidenceReasons]
+      properties:
+        direction: {type: string, enum: [left, right, flexion, extension]}
+        startedAtMs: {type: integer, minimum: 0, maximum: 86400000, description: From the start of the measurement}
+        endedAtMs: {type: integer, minimum: 0, maximum: 86400000}
+        romDegrees: {type: [number, "null"], minimum: 0, maximum: 110}
+        neckLeverDegrees: {type: [number, "null"], minimum: 0, maximum: 180}
+        completed: {type: boolean}
+        compensations: {type: array, maxItems: 12, items: {type: string, maxLength: 40}}
+        validFramePercentage: {type: number, minimum: 0, maximum: 100}
+        confidenceLevel: {type: string, enum: [high, moderate, low, unavailable]}
+        confidenceReasons: {type: array, maxItems: 30, items: {type: string, maxLength: 60}}
+    CervicalData:
+      type: object
+      additionalProperties: false
+      required: [results, repetitions]
+      properties:
+        results: {type: array, maxItems: 6, items: {$ref: "#/components/schemas/CervicalResult"}}
+        repetitions: {type: array, maxItems: 40, items: {$ref: "#/components/schemas/CervicalRepetition"}}
+    MobilityTest:
+      type: object
+      additionalProperties: false
+      required: [id, createdAt, protocol, status, stoppedDuring, painAfter, results]
+      properties:
+        id: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        protocol: {type: integer}
+        status: {type: string, enum: [done, stopped]}
+        stoppedDuring: {type: [string, "null"], enum: [neck, shoulder, hip, ankle, null]}
+        painAfter: {type: [string, "null"], enum: [better, same, worse, null]}
+        results: {type: array, items: {$ref: "#/components/schemas/MobilityResult"}}
+        cervical: {$ref: "#/components/schemas/CervicalData"}
+    Mobility:
+      type: object
+      additionalProperties: false
+      required: [available, forwardBend, tests]
+      properties:
+        available: {type: boolean, description: "False for real patients while this is on trial"}
+        forwardBend: {type: boolean}
+        tests: {type: array, items: {$ref: "#/components/schemas/MobilityTest"}}
+    MobilityPermission:
+      type: object
+      additionalProperties: false
+      required: [forwardBend]
+      properties:
+        forwardBend: {type: boolean}
     Symptom:
       type: object
       additionalProperties: false

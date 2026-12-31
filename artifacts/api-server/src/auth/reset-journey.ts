@@ -17,6 +17,8 @@ const {
   notificationSettings,
   patientNotes,
   payments,
+  mobilityPermissions,
+  mobilityTests,
   prescriptions,
   productSuggestions,
   pushDevices,
@@ -49,7 +51,7 @@ export function isTestAccount(mobile: string | null | undefined): boolean {
  */
 export async function resetPatientJourney(patientId: string): Promise<void> {
   const { db } = await getDb();
-  for (const table of [productSuggestions, prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
+  for (const table of [mobilityTests, mobilityPermissions, productSuggestions, prescriptions, sessions, symptomReports, patientNotes, appointments, waitlist, activity]) {
     await db.delete(table).where(eq(table.patientId, patientId));
   }
   // AI rows first: messages and memories hang off conversations, which hang off the patient.

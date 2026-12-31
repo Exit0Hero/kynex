@@ -15,6 +15,7 @@ import { careRouter } from "./routes/care.ts";
 import { familyRouter } from "./routes/family.ts";
 import { healthRouter } from "./routes/health.ts";
 import { libraryRouter } from "./routes/library.ts";
+import { mobilityRouter } from "./routes/mobility.ts";
 import { notificationsRouter } from "./routes/notifications.ts";
 import { overviewRouter } from "./routes/overview.ts";
 import { placesRouter } from "./routes/places.ts";
@@ -54,6 +55,7 @@ export function createApp(): Express {
   api.use(adminRouter);
   api.use(libraryRouter);
   api.use(careRouter);
+  api.use(mobilityRouter);
   api.use(sessionsRouter);
   api.use(bookingsRouter);
   api.use(overviewRouter);

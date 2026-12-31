@@ -674,6 +674,14 @@ export function AccountPage({ me }: { me: Me }) {
           <Link href="/lab" className="btn-secondary self-start" data-testid="open-movement-lab">{en ? "Open Movement Lab" : "मूवमेंट लैब खोलें"}</Link>
         </section>
       )}
+      {me.testAccount && (
+        <section className="card flex flex-col gap-2 p-4">
+          <p className="eyebrow">{en ? "Test account · on trial" : "टेस्ट अकाउंट · ट्रायल"}</p>
+          <p className="font-semibold">{en ? "Mobility test" : "मोबिलिटी टेस्ट"}</p>
+          <p className="text-xs text-ink-soft">{en ? "How far your neck, shoulders, hips and ankles move. Camera estimate, not a clinical measurement." : "गर्दन, कंधे, कूल्हे और टखने कितना हिलते हैं। कैमरे का अनुमान, क्लिनिकल माप नहीं।"}</p>
+          <Link href="/mobility" className="btn-secondary self-start" data-testid="open-mobility">{en ? "Open mobility test" : "मोबिलिटी टेस्ट खोलें"}</Link>
+        </section>
+      )}
       {me.testAccount && <StartAgainCard en={en} />}
       <SignOutButton className="btn-secondary gap-2 !text-bad disabled:opacity-50" label={en ? "Sign out" : "साइन आउट"} />
     </Shell>
