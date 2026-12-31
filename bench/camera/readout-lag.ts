@@ -26,6 +26,7 @@ const [dir, mapPath] = process.argv.slice(2) as [string, string];
 const map = new Map(readFileSync(mapPath, "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split("\t") as [string, string]));
 const FILTERS: Record<string, () => { apply(f: PoseFrame): PoseFrame }> = {
   "measurement filter (live today)": () => new PoseSmoother(),
+  "light filter (candidate, beta 12)": () => new PoseSmoother({ minCutoff: 1.2, beta: 12 }),
   "no second filter": () => new PoseSmoother({ passThrough: true }),
 };
 const rows: { ex: string; name: string; lag: number; gap: number[]; still: number[]; fast: number }[] = []; const joints: { meas: number[]; draw: number[] } = { meas: [], draw: [] };
@@ -52,6 +53,6 @@ for (const file of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sor
 console.log(`# Readout lag on real recordings (${clips} clips whose main angle moves 20 deg or more; delay is what the filter adds, not camera or model time)\n`);
 console.log("| Angle | Exercise | Clips | Delay, middle ms | Trails while moving, middle / 95th / worst deg | Frame-to-frame change while still, middle deg |\n|---|---|---|---|---|---|");
 for (const name of Object.keys(FILTERS)) for (const ex of ["all", ...new Set(rows.map((r) => r.ex))]) { const q = rows.filter((r) => r.name === name && (ex === "all" || r.ex === ex)), g = q.flatMap((r) => r.gap), s = q.flatMap((r) => r.still);
-  if (name === "no second filter" && ex !== "all") continue;
+  if (name !== "measurement filter (live today)" && ex !== "all") continue;
   console.log(`| ${name} | ${ex} | ${q.length} | ${pct(q.map((r) => r.lag), 0.5)} | ${pct(g, 0.5).toFixed(1)} / ${pct(g, 0.95).toFixed(1)} / ${Math.max(...g).toFixed(1)} | ${pct(s, 0.5).toFixed(2)} |`); }
 console.log(`\nFastest-moving joint in the picture, middle delay: measurement filter ${pct(joints.meas, 0.5)} ms, drawing filter ${pct(joints.draw, 0.5)} ms.`);

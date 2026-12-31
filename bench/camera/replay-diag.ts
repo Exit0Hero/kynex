@@ -29,7 +29,7 @@ const run = (doc.runs as { frames: { start: number; pf?: number[] | null }[]; ev
 const t0 = run.frames[0]!.start;
 const def = getExercise(exercise)!;
 const tracker = new ExerciseTracker(def, {
-  placement: true, framing: framingFor(def), startFootRoom: START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true,
+  placement: true, framing: framingFor(def), startFootRoom: process.env.FOOT_ROOM ? Number(process.env.FOOT_ROOM) : START_FOOT_ROOM, peakRefinement: true, resetCycleOnReacquisition: true,
   ...(brief ? { briefGapResume: true } : {}),
   // OPTS='{"holdInterpolation":true}' adds tracker options (offline evaluation of switches that are off for patients).
   ...(process.env.OPTS ? JSON.parse(process.env.OPTS) : {}),
@@ -38,7 +38,7 @@ const subject = new SubjectContinuity({ multiple: "continuity", ...(brief ? { br
 const integrity = new PoseIntegrity();
 // Patients run with repPeakRefinement on (EXPERIMENTAL_SWITCHES), so the smoother keeps the unsmoothed landmarks the
 // refinement reads (pose.ts). Without this the replay counted the same reps but read peaks lower than the phone (27 Dec).
-const smoother = new PoseSmoother({ keepUnsmoothed: true } as never);
+const smoother = new PoseSmoother({ keepUnsmoothed: true, ...(process.env.SMOOTH ? JSON.parse(process.env.SMOOTH) : {}) } as never);
 const readiness = new ReacquisitionReadiness(false);
 const reps: string[] = [];
 let briefResumes = 0;

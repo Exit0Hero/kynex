@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Count the movements</title>
+<style>
+body{font:17px/1.5 system-ui,sans-serif;margin:0;background:#f7f8fa;color:#1c2733}main{max-width:920px;margin:auto;padding:20px}
+video{width:100%;max-height:56vh;background:#000;border-radius:10px}button,input,select{font:inherit;padding:10px 16px;border-radius:8px;border:1px solid #9aa7b4;background:#fff;color:inherit}
+button.main{background:#0b5cab;border-color:#0b5cab;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #f2a900}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+#n{font-size:44px;font-weight:700;min-width:2ch;text-align:center}.note{color:#51606f}label{display:inline-flex;gap:8px;align-items:center}
+</style>
+<main><h1>Count the movements</h1>
+<p>Videos stay on this computer. Count alone, and do not look at any app's result or at the other person's counts first.</p>
+<div id="setup"><div class="row"><label>Your initials <input id="who" size="6" maxlength="6"></label><label>Videos <input id="files" type="file" accept="video/*" multiple></label><button class="main" id="go">Start</button></div>
+<p class="note">A movement counts when it goes from the starting position, out, and back to the start. Press the button (or the space bar) each time the person is <b>back at the start</b>. Leave out movements cut off by the beginning or end of the video.</p></div>
+<div id="work" hidden><p id="where" class="note"></p><video id="v" controls playsinline></video>
+<div class="row"><button class="main" id="add">Back at the start (space)</button><span id="n" aria-live="polite">0</span><button id="undo">Undo last</button><button id="again">Restart this video</button></div>
+<div class="row"><label>How sure are you? <select id="sure"><option>sure</option><option>not sure</option><option>cannot count</option></select></label><label>Note <input id="note" size="28"></label><button class="main" id="next">Save and next</button></div></div>
+<div id="done" hidden><p>All counted. Save your file and send only that file, not the videos.</p><button class="main" id="save">Save my counts</button></div></main>
+<script>
+const $=i=>document.getElementById(i);let files=[],k=0,marks=[],rows=[];const show=()=>$("n").textContent=marks.length;
+function open(){if(k>=files.length){$("work").hidden=true;$("done").hidden=false;return}marks=[];show();$("sure").value="sure";$("note").value="";$("where").textContent=`Video ${k+1} of ${files.length}`;if($("v").src)URL.revokeObjectURL($("v").src);$("v").src=URL.createObjectURL(files[k]);$("v").muted=true}
+$("go").onclick=()=>{files=[...$("files").files];if(!$("who").value.trim()||!files.length){alert("Enter your initials and choose the videos.");return}
+for(let i=files.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[files[i],files[j]]=[files[j],files[i]]}$("setup").hidden=true;$("work").hidden=false;open()};
+const add=()=>{marks.push($("v").currentTime);show()};$("add").onclick=add;$("undo").onclick=()=>{marks.pop();show()};$("again").onclick=()=>{marks=[];show();$("v").currentTime=0;$("v").play()};
+addEventListener("keydown",e=>{if(e.code==="Space"&&!$("work").hidden&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();add()}});$("add").onmouseup=()=>$("add").blur();
+$("next").onclick=()=>{if(!$("v").ended&&!confirm("The video has not played to the end. Save anyway?"))return;const clean=s=>s.replace(/[\t\r\n]/g," ");rows.push([clean(files[k].name.replace(/\.[^.]+$/,"")),$("sure").value==="cannot count"?"":marks.length,$("sure").value,[...marks].sort((a,b)=>a-b).map(t=>t.toFixed(2)).join(","),clean($("note").value)]);k++;open()};
+$("save").onclick=()=>{const t="# clip\tcount\tsure\ttimes_s\tnote\n"+rows.map(r=>r.join("\t")).join("\n")+"\n",a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/tab-separated-values"}));a.download=`counts-${$("who").value.trim().replace(/\W/g,"")}.tsv`;a.click()};
+addEventListener("beforeunload",e=>{if(rows.length&&$("done").hidden)e.preventDefault()});
+</script></html>

@@ -1,5 +1,8 @@
 # Camera direction review (31 Dec 2026)
 
+> **Later the same day** ([result](../../bench/results/2026-12-31-simplification/RESULT.md)): 8 of the 12 refused squats were refused wrongly and 4 rightly.
+> A light filter removes the delay but loses movements, so it was not adopted for counting. This review also left out the owner's own nine recordings.
+
 ## Verdict
 **Keep the pose model and the counter. Stop adding layers. Remove the double smoothing, then prove the live camera on real
 people against the other implementation.**
