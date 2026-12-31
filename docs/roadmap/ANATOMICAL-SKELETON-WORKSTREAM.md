@@ -44,5 +44,5 @@ its own frozen criteria. `lib/motion/` stays frozen.
 ## Status
 | Step | State |
 |---|---|
-| 1 Concepts and animated prototypes | next, after Sprint 3 Day 7 |
+| 1 Concepts and animated prototypes | prototypes A, B and C made 31 Dec 2026, kept outside the repository (they contain private recordings); **waiting for the owner's choice** |
 | 2-4 | not started; need the approved design |
