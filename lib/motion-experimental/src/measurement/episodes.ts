@@ -90,6 +90,10 @@ export interface EpisodeOptions {
   noiseK?: number;
   /** Longest run of unmeasured frames inside a movement before it is "interrupted: not seen", ms. */
   maxGapMs?: number;
+  /** Sprint 3C: a movement must stay above half its size this long, ms (0 = not asked, as in Sprint 3). */
+  minHalfHeightMs?: number;
+  /** Sprint 3C: the resting value measured from the joints averaged over this still stretch (null = not available). */
+  restOver?: ((fromMs: number, toMs: number) => number | null) | null;
 }
 
 const sd = (xs: number[]) => {
@@ -99,6 +103,20 @@ const sd = (xs: number[]) => {
 };
 const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n % 2 ? s[n >> 1]! : (s[n / 2 - 1]! + s[n / 2]!) / 2; };
 
+/** Sprint 3C: a movement of the smallest reported size must stay above half its size this long, ms; twice the size, half as
+ * long (never under minHalfHeightMs). Noise is both small and brief; a real quick movement is large. */
+export const SMALLEST_HALF_HEIGHT_MS = 750;
+
+/** Sprint 3C: still seconds this recent set the level movements are found from, ms (posture can drift over longer). */
+export const REST_LEVEL_MS = 8000;
+
+/** Longest unbroken time a movement stayed at or above half its size, ms. */
+export function halfHeightMs(path: readonly { t: number; v: number }[], size: number): number {
+  let best = 0, from: number | null = null;
+  for (const x of path) { if (x.v >= size / 2) { from ??= x.t; best = Math.max(best, x.t - from); } else from = null; }
+  return best;
+}
+
 /** Finds movement episodes on one side's measurement stream. */
 export class EpisodeFinder {
   readonly side: "left" | "right";
@@ -107,7 +125,10 @@ export class EpisodeFinder {
   private sds: number[] = [];
   private lastSdT = -Infinity;
   private rest: number | null = null;
-  private moving: null | { startT: number; peakT: number; peakV: number; rest: number; lastSeenT: number; frames: number; measured: number; noise: number; emin: number; raw: { t: number; v: number }[]; seenFrames: number; visSum: number; visN: number; peakSeen: boolean; peakTurn: number | null } = null;
+  private rests: { t: number; v: number }[] = [];
+  private fineRest: number | null = null;
+  private fineT = -Infinity;
+  private moving: null | { startT: number; peakT: number; peakV: number; rest: number; lastSeenT: number; frames: number; measured: number; noise: number; emin: number; raw: { t: number; v: number }[]; path: { t: number; v: number }[]; seenFrames: number; visSum: number; visN: number; peakSeen: boolean; peakTurn: number | null } = null;
   private lastT: number | null = null;
   /** Candidate movements that never reached the reliable size (not reported individually). */
   belowReliable = 0;
@@ -115,7 +136,7 @@ export class EpisodeFinder {
 
   constructor(side: "left" | "right", o: EpisodeOptions) {
     this.side = side;
-    this.o = { noiseFloorMin: 2, minExcursion: 5, noiseK: 3, maxGapMs: 300, ...o };
+    this.o = { noiseFloorMin: 2, minExcursion: 5, noiseK: 3, maxGapMs: 300, minHalfHeightMs: 0, restOver: null, ...o };
   }
 
   /** Current noise floor: the median of 1-second window SDs seen while not moving, at least noiseFloorMin
@@ -143,6 +164,7 @@ export class EpisodeFinder {
       if (mvis >= CLEARLY_SEEN) mv.seenFrames++;
       if (s.raw !== undefined && s.raw !== null && Number.isFinite(s.raw)) mv.raw.push({ t: s.t, v: s.raw });
       const d = this.o.direction * (s.v - mv.rest);
+      if (this.o.minHalfHeightMs) mv.path.push({ t: s.t, v: d });
       if (d > this.o.direction * (mv.peakV - mv.rest)) { mv.peakV = s.v; mv.peakT = s.t; mv.peakSeen = mvis >= CLEARLY_SEEN; mv.peakTurn = s.turn ?? null; }
       const exc = this.o.direction * (mv.peakV - mv.rest);
       if (d <= Math.max(0.3 * mv.emin, 0.25 * exc) && exc > 0) this.finish(s.t);
@@ -150,7 +172,7 @@ export class EpisodeFinder {
     }
     if (s.v === null || doubt || gapSinceLast > this.o.maxGapMs) {
       // Identity doubt or a loss: the resting value is re-established from a fresh still second.
-      if (doubt || gapSinceLast > this.o.maxGapMs) { this.win = []; this.rest = null; }
+      if (doubt || gapSinceLast > this.o.maxGapMs) { this.win = []; this.rest = null; this.fineRest = null; this.rests = []; }
       return;
     }
     this.win.push({ t: s.t, v: s.v });
@@ -159,7 +181,16 @@ export class EpisodeFinder {
     if (span >= 800 && this.win.length >= 8) {
       const w = sd(this.win.map((x) => x.v));
       if (s.t - this.lastSdT >= 500) { this.sds.push(w); this.lastSdT = s.t; if (this.sds.length > 600) this.sds.shift(); }
-      if (w <= 1.5 * this.noiseFloor) this.rest = med(this.win.map((x) => x.v));
+      if (w <= 1.5 * this.noiseFloor) {
+        this.rest = med(this.win.map((x) => x.v));
+        if (this.o.minHalfHeightMs) {
+          // One still second can sit low by chance: the level movements are found from is the median of the last still seconds.
+          if (s.t - (this.rests.at(-1)?.t ?? -Infinity) >= 500) this.rests.push({ t: s.t, v: this.rest });
+          while (this.rests.length && s.t - this.rests[0]!.t > REST_LEVEL_MS) this.rests.shift();
+          if (this.rests.length) this.rest = med(this.rests.map((x) => x.v));
+        }
+        if (this.o.restOver && s.t - this.fineT >= 200) { this.fineRest = this.o.restOver(this.win[0]!.t, s.t) ?? this.fineRest; this.fineT = s.t; }
+      }
     }
     if (this.rest === null) return;
     const emin = this.minReliable;
@@ -169,6 +200,7 @@ export class EpisodeFinder {
       let startT = s.t;
       for (let i = this.win.length - 1; i >= 0; i--) { if (this.o.direction * (this.win[i]!.v - this.rest) <= 0.2 * emin) break; startT = this.win[i]!.t; }
       this.moving = { startT, peakT: s.t, peakV: s.v, rest: this.rest, lastSeenT: s.t, frames: 1, measured: 1, noise: this.noiseFloor, emin, raw: s.raw !== undefined && s.raw !== null && Number.isFinite(s.raw) ? [{ t: s.t, v: s.raw }] : [],
+        path: this.o.minHalfHeightMs ? this.win.filter((x) => x.t >= startT).map((x) => ({ t: x.t, v: this.o.direction * (x.v - this.rest!) })) : [],
         seenFrames: (s.minVis ?? 1) >= CLEARLY_SEEN ? 1 : 0, visSum: s.minVis ?? 1, visN: 1, peakSeen: (s.minVis ?? 1) >= CLEARLY_SEEN, peakTurn: s.turn ?? null };
     }
   }
@@ -178,6 +210,7 @@ export class EpisodeFinder {
     const visibility: VisibilityClass = !mv.peakSeen || mv.seenFrames * 2 < mv.frames ? "hidden" : mv.seenFrames === mv.frames ? "fully-seen" : "partly-seen";
     const exclusions: string[] = [];
     if (!measured) exclusions.push("not measured");
+    exclusions.push(...this.extraExclusions());
     if (visibility !== "fully-seen") exclusions.push(visibility === "hidden" ? "joints hidden at the peak or for most of the movement" : "joints partly hidden during the movement");
     return {
       side: this.side, startMs: mv.startT, peakMs: mv.peakT, endMs: endT, noiseFloor: mv.noise, minReliable: mv.emin, frames: mv.frames, measuredFrames: mv.measured, links: [] as EpisodeLink[],
@@ -185,6 +218,9 @@ export class EpisodeFinder {
       reliable: exclusions.length === 0, exclusions,
     };
   }
+
+  /** Sprint 3C: further reasons a movement may not be used for comparisons (none here). */
+  protected extraExclusions(): string[] { return []; }
 
   private interrupt(reason: "interrupted: not seen" | "interrupted: identity doubt", t: number) {
     const mv = this.moving!;
@@ -195,27 +231,32 @@ export class EpisodeFinder {
     this.win = [];
     // After a doubt or a loss the resting value may not be this person's: a fresh still second is needed first.
     this.rest = null;
+    this.fineRest = null;
+    this.rests = [];
   }
 
   private finish(t: number) {
     const mv = this.moving!;
     const exc = this.o.direction * (mv.peakV - mv.rest);
     if (exc < mv.emin) this.belowReliable++;
+    else if (this.o.minHalfHeightMs && halfHeightMs(mv.path, exc) < Math.max(this.o.minHalfHeightMs, (SMALLEST_HALF_HEIGHT_MS * mv.emin) / exc)) this.belowReliable++;
     else if (t - mv.startT < this.o.minMs) this.episodes.push({ ...this.base(t, false), status: "not-measurable", reason: "too-short", startValue: null, peakValue: null, activeRange: null, reachedCountingTarget: null });
     else {
       // Attempt 1: the peak from the tracker's own unsmoothed metric, locally quadratic-smoothed (the same method as the
       // tracker's rep peak refinement), when at least 5 unsmoothed samples were seen; else the smoothed peak.
+      // Sprint 3C: a slower movement turns more slowly, so its peak is fitted over a fifth of its time above half its size.
       let peak = mv.peakV;
       if (mv.raw.length >= 5) {
         const dts = mv.raw.slice(1).map((x, i) => x.t - mv.raw[i]!.t).sort((a, b) => a - b);
         const dt = dts[dts.length >> 1] ?? 33;
         let best = NaN;
-        for (const v of localQuadratic(mv.raw, Math.max(REFINE_HALF_WIDTH_MS, 2.5 * dt)))
+        for (const v of localQuadratic(mv.raw, Math.max(REFINE_HALF_WIDTH_MS, 2.5 * dt, this.o.minHalfHeightMs ? 0.2 * halfHeightMs(mv.path, exc) : 0)))
           if (Number.isFinite(v) && (Number.isNaN(best) || this.o.direction * (v - best) > 0)) best = v;
         if (Number.isFinite(best)) peak = best;
       }
+      const start = this.fineRest ?? mv.rest;
       const p = (peak - this.o.countRest) / (this.o.countTarget - this.o.countRest);
-      this.episodes.push({ ...this.base(t, true), status: "measured", reason: null, startValue: mv.rest, peakValue: peak, activeRange: this.o.direction * (peak - mv.rest), reachedCountingTarget: p >= this.o.countFull });
+      this.episodes.push({ ...this.base(t, true), status: "measured", reason: null, startValue: start, peakValue: peak, activeRange: this.o.direction * (peak - start), reachedCountingTarget: p >= this.o.countFull });
     }
     this.moving = null;
     this.win = [];

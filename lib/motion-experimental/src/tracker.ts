@@ -1,5 +1,6 @@
 import { reliabilityOf } from "./reliability.ts";
 import { viewLimitReason } from "./measurement/view-limits.ts";
+import { JointSteadier, RobustEpisodeFinder } from "./measurement/robust.ts";
 import { EpisodeFinder, linkEpisodes, type MeasureSample, type MovementEpisode, type NotMeasuredReason } from "./measurement/episodes.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
@@ -368,6 +369,9 @@ export interface TrackerOptions {
    * metric as a measurement stream and find movement episodes independently of counting. Off by default; counting and
    * every other output are unchanged when off (and when on). */
   measurementEpisodes?: boolean;
+  /** Sprint 3C (docs/sprint-3c/): with measurementEpisodes on, find movements with noise handling and the person's own
+   * standing-still limit (measurement/robust.ts). Off by default; not clinically validated. */
+  robustEpisodes?: boolean;
   /** Sprint 3 Day 6 (bench/results/2026-12-31-sprint3-day6/CRITERIA.md): with measurementEpisodes on, receives each
    * measurement-stream sample (read only, for the measurement series). Absent by default: nothing changes. */
   onMeasureSample?: (side: Side, sample: Readonly<MeasureSample>) => void;
@@ -1085,6 +1089,7 @@ export class ExerciseTracker {
 
   /** Sprint 3 Day 1: one measurement-stream sample per side from what the tracker measured on this frame (read only). */
   private observe(f: PoseFrame): void {
+    const held: { side: Side; view: Side; sample: MeasureSample; baseline: number | null }[] = [];
     const rule = this.repRule;
     const doubt = !!(f.identityDoubt || f.reacquired);
     const looped = this.metricLoopT === f.t;
@@ -1104,12 +1109,24 @@ export class ExerciseTracker {
       if (!rule) continue;
       let fd = this.finders.get(m.side);
       if (!fd) {
-        fd = new EpisodeFinder(m.side, { direction: rule.target >= rule.rest ? 1 : -1, minMs: rule.minRepMs ?? 400, countRest: rule.rest, countTarget: rule.target, countFull: rule.full ?? 0.85 });
+        fd = new (this.opts.robustEpisodes ? RobustEpisodeFinder : EpisodeFinder)(m.side, { direction: rule.target >= rule.rest ? 1 : -1, minMs: rule.minRepMs ?? 400, countRest: rule.rest, countTarget: rule.target, countFull: rule.full ?? 0.85,
+          restOver: this.opts.robustEpisodes ? (from, to) => { const p = this.steadier?.still(from, to); const v = p ? this.def.metric.compute(p, m.side, { baseline: this.baseline.get(m.side) ?? null }) : null; return v !== null && Number.isFinite(v) ? v : null; } : null });
         this.finders.set(m.side, fd);
       }
-      fd.push(sample);
+      if (this.opts.robustEpisodes) held.push({ side: m.side, view: this.sideFor(m, f), sample, baseline: this.baseline.get(m.side) ?? null });
+      else fd.push(sample);
     }
+    if (!this.opts.robustEpisodes || !held.length) return;
+    // Sprint 3C: the same metric on joints steadied before the angle is worked out; a frame that was not measured stays so.
+    this.steadier ??= new JointSteadier((_, average, fit, sides) => {
+      for (const h of sides) {
+        const at = (p: PoseFrame) => { const v = h.sample.reason ? null : this.def.metric.compute(p, h.view, { baseline: h.baseline }); return v !== null && Number.isFinite(v) ? v : null; };
+        this.finders.get(h.side)!.push({ ...h.sample, v: at(average) ?? h.sample.v, raw: at(fit) });
+      }
+    });
+    this.steadier.push(f, held, doubt);
   }
+  private steadier: JointSteadier<{ side: Side; view: Side; sample: MeasureSample; baseline: number | null }[]> | null = null;
 
   private updateCore(f: PoseFrame): TrackerEvent[] {
     const events: TrackerEvent[] = [];
@@ -2399,6 +2416,7 @@ export class ExerciseTracker {
   }
 
   finish(): SessionResult {
+    this.steadier?.flush();
     // Fast reps attempt 3: a return still waiting for its confirming frame when the exercise ends is complete.
     if (this.repRule) for (const m of this.machines) {
       if (m.phase === "active" && m.returnT !== null) {

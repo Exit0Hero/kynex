@@ -68,6 +68,8 @@ export interface ScenarioSpec {
   turn?: number;
   /** Sprint 3 Day 3: camera height; the skeleton is pitched by the camera's angle before disturbances (absent or waist = unchanged). */
   cameraHeight?: keyof typeof CAMERA_HEIGHTS;
+  /** Sprint 3C: standing still before the first movement, ms (absent = 1500, unchanged). */
+  leadMs?: number;
 }
 
 export interface Sequence {
@@ -99,7 +101,7 @@ export function generate(spec: ScenarioSpec): Sequence {
   const r = rng(spec.seed * 7919 + spec.fps * 31 + REP_MS[spec.exercise][spec.speed]);
   const n = spec.reps ?? 8;
   const repMs = spec.repMs ?? REP_MS[spec.exercise][spec.speed], restMs = REST_MS[spec.speed];
-  const lead = 1500;
+  const lead = spec.leadMs ?? 1500;
   type Plan = { start: number; dur: number; peak: number; side: "left" | "right" | null };
   const plan: Plan[] = [];
   let t0 = lead;
