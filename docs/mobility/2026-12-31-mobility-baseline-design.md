@@ -81,3 +81,20 @@ Real phones and a goniometer comparison are still needed (PHYSICAL, CLINICAL).
   whole body was squeezed onto the face for about 7 s, shoulders at mouth height (3 of 3 runs; 0 of 3 after the fix).
   Results saved from builds f46a61bb and 2c5bbcfa may be affected; e2ef8994 had the same warm-up.
 - Evidence: SIMULATED and INTEGRATION (laptop, recorded footage, six of six tries). PHYSICAL: pending.
+
+## Protocol 4: shoulders kept still (owner, 31 December 2026)
+
+Owner: a little shoulder movement is normal and belongs in the calculation; too much must bring "Keep your shoulders still.
+Move only your neck", and people are always reminded.
+
+- **Always:** the reminder stands under the instruction during the neck test.
+- **A little** is taken out of the angle. Tilt: the neck is read against the shoulder line of that moment. Lift: a shrug makes
+  the neck look shorter than a bend of that size explains; beyond 0.10 neck lengths this is taken out.
+- **Too much** (over 7 degrees of tilt or 0.20 neck lengths for 0.2 s): the reminder becomes the main message, with rings on
+  the shoulders and a short vibration where the phone can. It stays at least 1.8 s and until the shoulders are back. The try still counts.
+- **Far too much** (over 15 degrees, or 0.40 neck lengths): the try does not count and the screen says why.
+- Shoulders sliding sideways are not judged: a phone moving in the hand looks the same.
+
+Limits come from recordings (`bench/mobility/shoulders.ts`): clean bends tilt under 5 degrees and rise at most 0.10. They are
+engineering values, not clinical ones. Evidence: simulated tests; replay, where the warnings outside a bend were people really
+lifting their arms and shoulders; laptop with a recorded clip. Not yet on a phone.

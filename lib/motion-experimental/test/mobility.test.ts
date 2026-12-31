@@ -4,7 +4,7 @@ import { LM, mobility, type Point3, type PoseFrame } from "../src/index.ts";
 
 // Pass marks M1-M6: docs/mobility/2026-12-31-mobility-baseline-design.md. SIMULATED evidence only.
 type Side = "left" | "right";
-interface Pose { neck?: number; arm?: number; bend?: number; ankle?: number; knee?: number; heel?: number; look?: number; ears?: number; roll?: number; uneven?: number }
+interface Pose { neck?: number; arm?: number; bend?: number; ankle?: number; knee?: number; heel?: number; look?: number; ears?: number; roll?: number; uneven?: number; rise?: number }
 const R = Math.PI / 180, ASPECT = 9 / 16;
 const polar = (o: { x: number; y: number }, deg: number, len: number, dir: number) => ({ x: o.x + Math.sin(deg * R) * len * dir, y: o.y + Math.cos(deg * R) * len });
 
@@ -16,7 +16,7 @@ function frame(t: number, view: "front" | "side", p: Pose, near: Side = "right",
     const cx = 0.28;
     for (const [s, k] of [["left", 1], ["right", -1]] as const) {
       const un = (p.uneven ?? 0) * R; // positive: the patient's left shoulder is lower
-      put(LM[`${s}Shoulder`], { x: cx + Math.cos(un) * 0.08 * k, y: 0.3 + Math.sin(un) * 0.08 * k });
+      put(LM[`${s}Shoulder`], { x: cx + Math.cos(un) * 0.08 * k, y: 0.3 + Math.sin(un) * 0.08 * k - (p.rise ?? 0) });
       put(LM[`${s}Elbow`], { x: cx + 0.1 * k, y: 0.43 });
       put(LM[`${s}Wrist`], { x: cx + 0.1 * k, y: 0.55 });
       put(LM[`${s}Hip`], { x: cx + 0.05 * k, y: 0.55 });
@@ -190,6 +190,54 @@ describe("mobility measurement (simulated)", () => {
     let l = uneven.snapshot();
     for (let i = 0; i < 40; i++) l = uneven.update(frame(i * 33, "front", { roll: 36 }));
     assert.equal(l.block, "shoulders-level");
+  });
+  /** Largest angle, warnings and lost tries when the shoulders do something during three 35 degree bends. */
+  const along = (extra: (deg: number) => Pose) => {
+    const step = { joint: "neck", side: null } as const, m = new mobility.MobilityMeasurer(step);
+    let warned = 0, after = false;
+    for (let i = 0; i < 30 * 15.5; i++) {
+      const s = i / 30 - 2.6, c = s < 0 ? -1 : s % 4.3, k = c < 0 ? 0 : c < 1.5 ? c / 1.5 : c < 2.1 ? 1 : c < 3.6 ? 1 - (c - 2.1) / 1.5 : 0, deg = 35 * (0.5 - Math.cos(Math.PI * k) / 2);
+      const l = m.update(frame((i * 1000) / 30, "front", { neck: deg, ...extra(deg) }));
+      if (l.shouldersMoving) warned++;
+      after = l.shouldersMoving;
+    }
+    return { best: m.best("left"), warned, after, tries: m.snapshot().tries.length, lost: m.snapshot().lost };
+  };
+  test("protocol 4: a little shoulder movement is taken out of the angle, without a warning", () => {
+    const still = along(() => ({}));
+    assert.deepEqual([still.warned, still.tries], [0, 3]);
+    // Shoulders tilting 5 degrees along with a head 35 degrees from upright: the neck itself did 30.
+    const tilt = along((d) => ({ uneven: d / 7 }));
+    near(tilt.best, 30, 2, "tilt");
+    assert.equal(tilt.warned, 0);
+    const lift = along((d) => ({ rise: (d / 35) * 0.014 }));
+    near(lift.best, 35, 5, "lift");
+    assert.equal(lift.warned, 0);
+  });
+  test("protocol 4: shoulders moving too much bring the warning at once; it goes when they are back", () => {
+    for (const extra of [(d: number) => ({ uneven: d / 3.5 }), (d: number) => ({ rise: (d / 35) * 0.028 })]) {
+      const r = along(extra);
+      assert.ok(r.warned > 20, `warned on ${r.warned} pictures`);
+      assert.equal(r.after, false);
+      assert.equal(r.tries, 3, "still counted: this much is taken out of the angle");
+    }
+    near(along((d) => ({ rise: (d / 35) * 0.028 })).best, 35, 6, "lifted shoulders do not add to the neck");
+  });
+  test("protocol 4: far too much does not count, and says why", () => {
+    for (const extra of [(d: number) => ({ uneven: d / 1.9 }), (d: number) => ({ rise: (d / 35) * 0.06 })]) {
+      const r = along(extra);
+      assert.equal(r.tries, 0);
+      assert.equal(r.lost[0], "shoulders-still");
+      assert.ok(r.warned > 0);
+    }
+  });
+  test("protocol 4: a phone moving in the hand is not shoulder movement", () => {
+    const m = new mobility.MobilityMeasurer({ joint: "neck", side: null });
+    for (let i = 0; i < 300; i++) {
+      const f = frame(i * 33, "front", { roll: i < 90 ? 0 : Math.min(9, (i - 90) / 20) });
+      for (const p of f.image) { p.y += i < 90 ? 0 : 0.05 * Math.sin(i / 20); }
+      assert.equal(m.update(f).shouldersMoving, false);
+    }
   });
   test("protocol 3: uneven shoulders are learned as they are and do not change the neck result", () => {
     for (const uneven of [-12, -6, 6, 12]) {

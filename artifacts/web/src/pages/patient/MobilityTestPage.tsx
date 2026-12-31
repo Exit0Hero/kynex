@@ -26,6 +26,8 @@ const BETWEEN_MS = 2500;
 const BLOCK_SHOWN_MS = 700;
 /** How long the reason a try did not count stays on screen. */
 const LOST_SHOWN_MS = 3500;
+/** "Keep your shoulders still" stays at least this long, so it can be read. */
+const WARN_SHOWN_MS = 1800;
 const EMPTY = new mobility.MobilityMeasurer({ joint: "neck", side: null }).snapshot();
 
 /**
@@ -60,13 +62,14 @@ function Live({ steps }: { steps: Step[] }) {
   const [state, setState] = useState(EMPTY);
   const [between, setBetween] = useState(false);
   const [stuck, setStuck] = useState(false);
+  const [shoulders, setShoulders] = useState(false);
   const [lostWhy, setLostWhy] = useState<mobility.MobilityBlock | null>(null);
   const [fill, setFill] = useState(steps[0]!.joint !== "neck");
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<boolean | null>(null);
   const [unsent, setUnsent] = useState(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const run = useRef({ at: 0, m: new mobility.MobilityMeasurer(steps[0]!), results: [] as MobilityResult[], key: "", tries: 0, lastTryAt: performance.now(), resumeAt: 0, over: false, block: null as mobility.MobilityBlock | null, blockAt: 0, lost: 0, lostAt: -Infinity, setup: null as mobility.MobilityLive["setup"] });
+  const run = useRef({ at: 0, m: new mobility.MobilityMeasurer(steps[0]!), results: [] as MobilityResult[], key: "", tries: 0, lastTryAt: performance.now(), resumeAt: 0, over: false, block: null as mobility.MobilityBlock | null, blockAt: 0, lost: 0, lostAt: -Infinity, setup: null as mobility.MobilityLive["setup"], warnUntil: 0, warned: false });
   const neckOverlay = useRef(new NeckOverlay());
   /** Research only (switch cervicalRom, off): measured beside the test, never shown. */
   const research = useRef<CervicalRun | null>(null);
@@ -97,6 +100,9 @@ function Live({ steps }: { steps: Step[] }) {
     r.lost = 0;
     r.lostAt = -Infinity;
     setLostWhy(null);
+    r.warnUntil = 0;
+    r.warned = false;
+    setShoulders(false);
     r.resumeAt = performance.now() + BETWEEN_MS;
     r.lastTryAt = r.resumeAt;
     setAt(r.at);
@@ -126,6 +132,13 @@ function Live({ steps }: { steps: Step[] }) {
         // A light touch when the shoulder line is set, where the phone can.
         if (r.setup === "shoulders") navigator.vibrate?.(30);
         r.setup = live.setup;
+      }
+      if (live.shouldersMoving) r.warnUntil = now + WARN_SHOWN_MS;
+      const warn = now < r.warnUntil && live.phase !== "done";
+      if (warn !== r.warned) {
+        r.warned = warn;
+        if (warn) navigator.vibrate?.([40, 60, 40]);
+        setShoulders(warn);
       }
       if (live.tries.length !== r.tries) {
         r.tries = live.tries.length;
@@ -269,8 +282,9 @@ function Live({ steps }: { steps: Step[] }) {
       {phase === "live" && !broken && (
         <div className="nx-mobcard">
           <div className="say" aria-live="polite">
-            <b>{between ? (en ? `Well done. Next: ${stepName(step, en).toLowerCase()}` : `बहुत अच्छे। अब: ${stepName(step, en)}`) : sayText(step, state, camera.status !== "running", en)}</b>
-            {!between && lostWhy && <p>{en ? "That one did not count." : "यह वाला नहीं गिना गया।"} {sayText(step, { ...state, block: lostWhy }, false, en)}</p>}
+            <b>{between ? (en ? `Well done. Next: ${stepName(step, en).toLowerCase()}` : `बहुत अच्छे। अब: ${stepName(step, en)}`) : shoulders ? KEEP_STILL(en) : sayText(step, state, camera.status !== "running", en)}</b>
+            {!between && lostWhy && <p>{en ? "That one did not count." : "यह वाला नहीं गिना गया।"} {!(shoulders && lostWhy === "shoulders-still") && sayText(step, { ...state, block: lostWhy }, false, en)}</p>}
+            {!between && step.joint === "neck" && !shoulders && !lostWhy && !state.block && state.setup === null && camera.status === "running" && <p>{KEEP_STILL(en)}</p>}
             {!between && <p>{progress(step, state, en)}</p>}
             {stuck && (
               <button type="button" className="skip" onClick={next}>
@@ -336,6 +350,8 @@ function stepName(s: Step, en: boolean): string {
   return `${side} ${s.joint === "shoulder" ? (en ? "shoulder" : "कंधा") : en ? "ankle" : "टखना"}`;
 }
 
+const KEEP_STILL = (en: boolean) => (en ? "Keep your shoulders still. Move only your neck" : "कंधे स्थिर रखिए। सिर्फ़ गर्दन हिलाइए");
+
 function sayText(s: Step, l: mobility.MobilityLive, starting: boolean, en: boolean): string {
   if (starting) return en ? "Getting the camera ready. The first time can take up to a minute." : "कैमरा तैयार हो रहा है। पहली बार एक मिनट तक लग सकता है।";
   const side = s.side ?? "left";
@@ -352,7 +368,7 @@ function sayText(s: Step, l: mobility.MobilityLive, starting: boolean, en: boole
     case "shoulders-level":
       return en ? "Hold the phone upright" : "फ़ोन सीधा खड़ा पकड़िए";
     case "shoulders-still":
-      return en ? "Keep your shoulders still. Move only your neck" : "कंधे स्थिर रखिए। सिर्फ़ गर्दन हिलाइए";
+      return KEEP_STILL(en);
     case "turn-side":
     case "other-side":
       return s.side === null ? (en ? "Turn sideways to the camera" : "कैमरे की ओर बगल करके खड़े हों") : en ? `Turn so your ${side} side is toward the camera` : `ऐसे मुड़िए कि ${side === "left" ? "बायाँ" : "दायाँ"} हिस्सा कैमरे की ओर हो`;

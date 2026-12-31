@@ -9,9 +9,10 @@ import type { PoseFrame } from "../types.ts";
 
 /**
  * 2 (31 Dec 2026): the neck is a lever on the shoulder line; before, the tilt of the ear line. 3 (same day): each
- * person's own shoulder line is learned first and need not be level. Different versions are never compared.
+ * person's own shoulder line is learned first and need not be level. 4 (same day): shoulders that come up toward the
+ * head are taken out of the angle. Different versions are never compared.
  */
-export const MOBILITY_PROTOCOL = 3;
+export const MOBILITY_PROTOCOL = 4;
 export type MobilityJoint = "neck" | "shoulder" | "hip" | "ankle";
 /** One movement in front of the camera. The neck gives both sides; the forward bend has no side. */
 export interface MobilityStep { joint: MobilityJoint; side: Side | null }
@@ -92,6 +93,12 @@ export function neckLever(f: PoseFrame, line?: number): NeckLever | null {
   const hx = head.x - base.x, hy = head.y - base.y;
   return { left, right, middle, base, head, line: slope, angle: Math.atan2(hx * ux + hy * uy, hx * uy - hy * ux) * RAD };
 }
+/** The lever's length and how far the nose is below the ears along it, in shoulder widths. */
+function neckShape(f: PoseFrame): { length: number; nose: number } {
+  const n = neckLever(f)!, w = Math.hypot(n.left.x - n.right.x, n.left.y - n.right.y), nose = img(f, LM.nose);
+  const l = img(f, LM.leftEar), r = img(f, LM.rightEar), e = Math.hypot(l.x - r.x, l.y - r.y) || 1;
+  return { length: Math.hypot(n.head.x - n.base.x, n.head.y - n.base.y) / w, nose: Math.abs((nose.x - n.head.x) * (l.y - r.y) - (nose.y - n.head.y) * (l.x - r.x)) / (e * w) };
+}
 /** The neck is measured with both shoulders and the nose clear; an ear turned from view may be faint, never both. */
 function neckSeen(f: PoseFrame): boolean {
   const ears = [visibility(f, [LM.leftEar]), visibility(f, [LM.rightEar])];
@@ -106,6 +113,18 @@ const SHOULDERS_LEVEL = 30, SHOULDERS_MS = 1200;
 const LINE_DRIFT = 1.5, LINE_SPREAD = 3, SHOULDERS_TRAVEL = 0.08;
 /** During a try the shoulders may move this much from the person's own line. */
 const SHOULDERS_MOVE = 15;
+/**
+ * Shoulders pulled up make the neck look shorter, so the lever reads too much. How far they came up is what the length of
+ * the lever lacks for a bend of that size, in neck lengths (a phone that moves cannot cause it). Real clean bends stay
+ * within RISE_FREE (bench/mobility/shoulders.ts); the rest is taken out of the angle, and past RISE_MOVE the try is refused.
+ */
+const RISE_FREE = 0.1, RISE_MOVE = 0.4;
+/** Looking down shortens the neck too: the nose then drops below the ears by more than this (shoulder widths). */
+const NOD = 0.08;
+/** The person is told to keep the shoulders still from here, long before a try is lost, and until they are back. */
+const WARN = { tilt: 7, rise: 0.2 }, WARN_OFF = { tilt: 5, rise: 0.14 }, WARN_MS = 200;
+/** With the head upright, the line the warning compares with follows slowly: a phone settling in the hand is no shoulder movement. */
+const WARN_LINE_MS = 3000;
 /** The shoulder line is steadied over about this long; the head is not, so the movement is not delayed. */
 const LINE_MS = 200;
 
@@ -175,6 +194,8 @@ export interface MobilityLive {
   /** Neck: what is being learned before the first try, and how far along (0..1). */
   setup: "shoulders" | "head" | null;
   hold: number;
+  /** Neck: the shoulders are moving along more than a little; ask the person to keep them still. */
+  shouldersMoving: boolean;
 }
 
 interface Sample { t: number; a: number }
@@ -212,8 +233,10 @@ export class MobilityMeasurer {
   /** Neck: this person's own shoulder line, and the steady moments it is being learned from. */
   private level: number | null = null;
   private steady: { t: number; line: number; x: number; y: number; width: number }[] = [];
-  private still: { t: number; a: number; foot: number; knee: number }[] = [];
-  private rest: { angle: number; foot: number } | null = null;
+  private still: { t: number; a: number; foot: number; knee: number; length: number; nose: number }[] = [];
+  private rest: { angle: number; foot: number; length: number; nose: number } | null = null;
+  /** Neck: shoulder movement for the warning. */
+  private warn = { on: false, since: null as number | null, line: 0, at: 0 };
   private dir: 1 | -1 = 1;
   private bodySide: Side = "left";
   private moving: { side: Side | null; samples: Sample[]; lastGood: number } | null = null;
@@ -250,7 +273,7 @@ export class MobilityMeasurer {
     return this.step.joint === "neck" ? this.count("left") >= MOBILITY_TRIES && this.count("right") >= MOBILITY_TRIES : this.count(this.step.side) >= MOBILITY_TRIES;
   }
   private state(phase: MobilityLive["phase"], block: MobilityBlock | null, angle: number | null, side: Side | null): MobilityLive {
-    return { phase: this.finished ? "done" : phase, block, angle, side, tries: [...this.tries], missed: this.lostWhy.length, lost: [...this.lostWhy], ...this.setup() };
+    return { phase: this.finished ? "done" : phase, block, angle, side, tries: [...this.tries], missed: this.lostWhy.length, lost: [...this.lostWhy], ...this.setup(), shouldersMoving: this.warn.on };
   }
 
   private setup(): Pick<MobilityLive, "setup" | "hold"> {
@@ -258,6 +281,16 @@ export class MobilityMeasurer {
     const s = this.level === null ? this.steady : this.still;
     const need = (this.level === null ? SHOULDERS_MS : STILL_MS) * 0.85;
     return { setup: this.level === null ? "shoulders" : "head", hold: s.length ? Math.min(1, (s[s.length - 1]!.t - s[0]!.t) / need) : 0 };
+  }
+  /** Warns after a short moment, so a jitter does not, and stays until the shoulders are clearly back. */
+  private watchShoulders(tilt: number, rise: number, t: number) {
+    const limit = this.warn.on ? WARN_OFF : WARN;
+    const moving = tilt > limit.tilt || rise > limit.rise;
+    if (!moving) this.warn = { ...this.warn, on: false, since: null };
+    else {
+      this.warn.since ??= t;
+      if (t - this.warn.since >= WARN_MS) this.warn.on = true;
+    }
   }
   /** Learns the person's own shoulder line; true once it is known. */
   private learnShoulders(f: PoseFrame): boolean {
@@ -308,6 +341,7 @@ export class MobilityMeasurer {
   update(f: PoseFrame | null, now: number = f?.t ?? 0): MobilityLive {
     if (this.live.phase === "done") return this.live;
     const block: MobilityBlock | null = f ? this.blockOf(f) : "no-person";
+    if (block) this.warn = { ...this.warn, on: block === "shoulders-still", since: null };
     if (block || !f) return (this.live = this.lost(block, now));
     this.lastUsable = now;
     const { joint } = this.step;
@@ -321,7 +355,7 @@ export class MobilityMeasurer {
 
     if (!this.rest) {
       const knee = joint === "hip" ? kneeBend(f, this.bodySide) : 0;
-      this.still.push({ t: f.t, a: r.angle, foot: r.foot, knee });
+      this.still.push({ t: f.t, a: r.angle, foot: r.foot, knee, ...(joint === "neck" ? neckShape(f) : { length: 1, nose: 0 }) });
       while (this.still.length && f.t - this.still[0]!.t > STILL_MS) this.still.shift();
       const as = this.still.map((s) => s.a);
       const mean = average(as);
@@ -331,7 +365,8 @@ export class MobilityMeasurer {
       if (f.t - this.still[0]!.t >= STILL_MS * 0.85 && as.length >= 5 && isStill(as)) {
         // Only the neck is measured from its start: nobody's resting right angle is exactly 90. The other three
         // are measured against the body itself, so a stooped start is not hidden.
-        this.rest = { angle: joint === "neck" ? mean : 0, foot: average(this.still.map((s) => s.foot)) };
+        this.rest = { angle: joint === "neck" ? mean : 0, foot: average(this.still.map((s) => s.foot)), length: average(this.still.map((s) => s.length)), nose: average(this.still.map((s) => s.nose)) };
+        this.warn = { on: false, since: null, line: this.line?.deg ?? 0, at: f.t };
         return (this.live = this.state("ready", null, 0, null));
       }
       return (this.live = this.state("placing", null, null, null));
@@ -339,7 +374,17 @@ export class MobilityMeasurer {
 
     if (joint === "hip" && kneeBend(f, this.bodySide) > KNEE_BEND) return (this.live = this.lost("knees-bent", now));
     if (joint === "ankle" && r.foot - this.rest.foot < -HEEL_LIFT) return (this.live = this.lost("heel-up", now));
-    const signed = r.angle - this.rest.angle;
+    let signed = r.angle - this.rest.angle;
+    if (joint === "neck") {
+      const shape = neckShape(f), d = signed / RAD, x = (Math.sin(d) * shape.length) / this.rest.length, y = (Math.cos(d) * shape.length) / this.rest.length;
+      const rise = Math.sqrt(1 - Math.min(1, x * x)) - y, shrug = shape.nose - this.rest.nose > NOD ? 0 : rise;
+      const line = this.line?.deg ?? this.warn.line;
+      if (Math.abs(signed) < START.neck && !this.warn.on) this.warn.line += (1 - Math.exp(-Math.max(0, f.t - this.warn.at) / WARN_LINE_MS)) * wrap(line - this.warn.line);
+      this.warn.at = f.t;
+      this.watchShoulders(Math.abs(wrap(line - this.warn.line)), shrug, f.t);
+      if (shrug > RISE_MOVE) return (this.live = this.lost("shoulders-still", now));
+      if (shrug > RISE_FREE) signed = Math.atan2(x, y + shrug - RISE_FREE) * RAD;
+    }
     const side: Side | null = joint === "neck" ? (signed >= 0 ? "left" : "right") : this.step.side;
     const a = joint === "neck" ? Math.abs(signed) : signed;
     if (a > LIMIT[joint]) return (this.live = this.lost("not-seen", now));

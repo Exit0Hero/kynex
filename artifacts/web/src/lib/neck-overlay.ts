@@ -64,6 +64,11 @@ export class NeckOverlay {
       if (t < 1) this.ring(ctx, p, (14 + 34 * grow) * u, white(0.6 * (1 - t)), 2 * u);
       this.dot(ctx, p, (13 - 6 * grow) * u, u);
     }
+    // Shoulders moving along: two calm rings show where the movement is.
+    if (live.shouldersMoving) {
+      const k = this.calm ? 0.5 : (now % 900) / 900;
+      for (const p of [left, right]) this.ring(ctx, p, (14 + 26 * k) * u, white(0.95 * (1 - k)), 4 * u);
+    }
     if (t < 1) return;
     this.lever(ctx, v, mid);
   }
