@@ -52,3 +52,7 @@ lunges-8 (4 valid, but 4 extra unsure), own-ex-7 (close-up: 1 of 4), own-ex-2 (5
 ## Foot rule
 Behind a test link (`?camnf=1`) on `feat/narrow-foot-rule` 61d75fba, off for everyone, test accounts included. It recovers squat-12 (3) and squat-13 (5) and changes no
 other recording's counts. Phone test: `docs/validation/FOOT-RULE-PHONE-TEST.md`, **not run**.
+
+**Checked in the real app** (INTEGRATION, desktop Chrome with squat-12 as the camera, 42 seconds each, real session): off, it says "Your feet are too close to the bottom of
+the picture" and counts 0. On, it starts and counts both squats made after "go"; one squat fell inside the start countdown, as designed. This is not a phone test.
+The practice page never applies the foot rule, so it cannot be used for this test.
