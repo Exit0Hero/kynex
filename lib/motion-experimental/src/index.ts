@@ -27,4 +27,6 @@ export * as fusion from "./models/fusion.ts";
 export * as association from "./models/association.ts";
 export * as measureCompare from "./models/measure-compare.ts";
 export { EpisodeFinder, linkEpisodes, type EpisodeLink, type MeasureSample, type MovementEpisode, type NotMeasuredReason } from "./measurement/episodes.ts";
+export { encodeSeries, decodeSeries, SeriesRecorder, SERIES_FLAG, NOT_MEASURED, SERIES_MAX_ABS, type SeriesChannel, type SeriesFrame, type EncodedSeries } from "./measurement/series.ts";
+export { TimelineRecorder, TIMELINE_KINDS, type TimelineEvent, type TimelineKind } from "./measurement/timeline.ts";
 export * as assessment from "./assessment/index.ts";

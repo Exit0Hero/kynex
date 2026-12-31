@@ -368,6 +368,9 @@ export interface TrackerOptions {
    * metric as a measurement stream and find movement episodes independently of counting. Off by default; counting and
    * every other output are unchanged when off (and when on). */
   measurementEpisodes?: boolean;
+  /** Sprint 3 Day 6 (bench/results/2026-12-31-sprint3-day6/CRITERIA.md): with measurementEpisodes on, receives each
+   * measurement-stream sample (read only, for the measurement series). Absent by default: nothing changes. */
+  onMeasureSample?: (side: Side, sample: Readonly<MeasureSample>) => void;
   squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
@@ -1097,6 +1100,7 @@ export class ExerciseTracker {
       this.streamFrames++;
       if (reason) this.streamReasons[reason] = (this.streamReasons[reason] ?? 0) + 1;
       else this.streamMeasured++;
+      this.opts.onMeasureSample?.(m.side, sample);
       if (!rule) continue;
       let fd = this.finders.get(m.side);
       if (!fd) {
