@@ -1,7 +1,7 @@
 import type { PlanItem, SavedRep, SessionExerciseInput } from "@kynex/api-client-react";
 import { boxFor, getDemo, getVideoExercise, type FaultRule, VoiceCoach, type ExerciseDefinition, type LocalisedText, type PoseFrame, type SessionResult, type Side, type TrackerSnapshot, type VideoExercise } from "@kynex/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { START_FOOT_ROOM, STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
+import { STEPPING_TEST_LIMIT, toSavedAnalysis, framingInstruction, framingLabel, VoiceCoach as RoutedCoach, type FramingIssue, type RangeLevel, type RepAnalysis as ExperimentalAnalysis } from "@kynex/motion-experimental";
 import { APP_BUILD, type MotionEngine, useMotionEngine } from "../lib/engine.ts";
 import { carryPosition, mergeCarry, type CameraCarry } from "../lib/manual-carry.ts";
 import { keyPoints } from "../lib/keypoints.ts";
@@ -47,6 +47,7 @@ import { withFinalCount } from "../lib/closing-line.ts";
 import { ViewHint, VIEW_HINT_TEXT } from "../lib/view-hint.ts";
 import { RestTimer } from "../lib/rest-timer.ts";
 import { acceptedRepsOf, discardedTip, isHoldPartial, isSuccessSound, markOf, NO_MARK, partialTip, repFeedback, setCountOf, setTargetOf, SWITCH_TEXT, type CountMark } from "../lib/rep-feedback.ts";
+import { footRule } from "../lib/foot-rule.ts";
 import { RoomHint, roomIssueOf } from "../lib/step-room.ts";
 import { afterStart, faultCountsAfterStart, holdInProgress, shownHoldSeconds, StartGate, START_TEXT, WAIT_HOLD_TEXT, type StartStage } from "../lib/start-gate.ts";
 import { savedStatusOf, setsDoneOf } from "../lib/set-completion.ts";
@@ -409,7 +410,7 @@ function CameraRunWith({ def, item, facing, lang, voiceOn, setVoiceOn, onFinish,
         ...({ framing: framingFor(def) } as object),
         ...(side ? { side } : {}),
         // Start-only foot room (12 Dec 2026, experimental engine only): the feet must have room below them before the first start.
-        ...(routed ? ({ startFootRoom: START_FOOT_ROOM } as object) : {}),
+        ...(routed ? (footRule(def as never, engine.switches.narrowFootRule) as object) : {}),
         // FIX-10: the clinician's range level (the experimental engine applies it; the original has no such option).
         ...(routed && rangeLevel ? ({ range: rangeLevel } as object) : {}),
         ...(def.kind !== "reps" ? { overrides: { hold: { targetSeconds: holdSeconds } } } : {}),
