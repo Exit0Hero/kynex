@@ -60,7 +60,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".pf.json.gz")).sort()
   const subject = GUARDS.has("subject") ? new SubjectContinuity({ multiple: "continuity", anchor: head ? "head-shoulders" : "torso", hardenedRecovery: process.env.HARDENED === "1", poseAwareIdentity: process.env.POSE_AWARE === "1", identityLock: process.env.IL === "1" }) : null;
   let withheld = 0, reacquisitions = 0; const ilHolds: Record<string, number> = {};
   let previous: Stamp | null = null;
-  const sm = new PoseSmoother({ keepUnsmoothed: true } as never);
+  const sm = new PoseSmoother({ keepUnsmoothed: true, ...(process.env.SMOOTH ? JSON.parse(process.env.SMOOTH) : {}) } as never);
   const integrity = GUARDS.has("integrity") ? new PoseIntegrity() : null;
   const swapGroups = def.laterality !== "bilateral" ? (["arms", "legs"] as const) : [];
   // H13 (28 Dec 2026): GUARDS=...,swaprestore runs the guard in restore mode (switch limbSwapRestore).
