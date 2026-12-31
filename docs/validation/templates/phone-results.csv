@@ -1,0 +1,1 @@
+run,date,phone_model,os_version,browser,app_commit,skeleton(today/D),test,attempt,person_code,room_temp_c,lux,start_battery_pct,end_battery_pct,start_temp_c,max_temp_c,value_median,value_p95,unit,pass(yes/no/not done),what_happened,diag_file
