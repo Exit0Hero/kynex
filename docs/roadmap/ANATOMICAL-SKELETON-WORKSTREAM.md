@@ -45,4 +45,5 @@ its own frozen criteria. `lib/motion/` stays frozen.
 | Step | State |
 |---|---|
 | 1 Concepts and animated prototypes | prototypes A, B and C made 31 Dec 2026; **D "Living structure"** added the same day at the owner's request (A's connected structure, B's jointed parts, C's guidance). All four move side by side on real tracked movement, phone and computer sizes, kept outside the repository (they contain private recordings); **waiting for the owner's choice** |
+| 1 Concept E "Porcelain" | added 2 Jan 2027: sculpted 3D bones on the same tracked points, solid limbs, frosted trunk, plus a quiet version where unused body parts step back. Source in `docs/design/skeleton-porcelain/`; movement data and clips stay private. Laptop (Intel graphics), phone-size picture at double resolution: 3.6 ms a frame in the middle, 4.7 ms at the 95th percentile, skeleton layer only. **Not measured on a phone**, where it would share the graphics chip with the pose model. **Waiting for the owner's choice** |
 | 2-4 | not started; need the approved design |
