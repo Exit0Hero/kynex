@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+// Test tool only. Not part of Kynex: own package, no internet permission, never shipped.
+android {
+    namespace = 'org.example.cameraratetest'
+    compileSdk = 37
+    defaultConfig { applicationId 'org.example.cameraratetest'; minSdk 28; targetSdk 37; versionCode 1; versionName '1' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress += 'task' }
+}
+// The same pose model file the app uses.
+def models = tasks.register('copyModel', Copy) { from "$rootDir/../../artifacts/web/public/models/pose_landmarker_full.task"; into "$projectDir/src/main/assets" }
+tasks.named('preBuild') { dependsOn models }
+dependencies {
+    implementation 'com.google.guava:guava:33.3.1-android'
+    implementation 'androidx.activity:activity:1.13.0'
+    implementation 'androidx.camera:camera-camera2:1.6.2'
+    implementation 'androidx.camera:camera-lifecycle:1.6.2'
+    implementation 'com.google.mediapipe:tasks-vision:1.2.3'
+}
