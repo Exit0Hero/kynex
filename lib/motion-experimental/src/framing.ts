@@ -93,16 +93,6 @@ export function footRoomIssue(f: PoseFrame, points: number[], room: number, view
   return low.length ? { missing: low, edges: ["bottom"], view, room: true } : null;
 }
 
-/**
- * Start-only toe check (final attempt, 1 Jan 2027; bench/results/2027-01-01-toe-check on feat/sprint-3c-corrective): both toe
- * points must be scored as present by the model (PRESENCE_MIN, a separate output from the position) and lie inside the
- * picture, with no slack. The ankles alone read as in view when the feet are cut off. Null when both are seen.
- */
-export function toesIssue(f: PoseFrame, view: "front" | "side"): FramingIssue | null {
-  const unseen = [LM.leftFootIndex, LM.rightFootIndex].filter((i) => { const p = f.image[i]; return !p || (p.presence ?? 1) < PRESENCE_MIN || p.y > 1; });
-  return unseen.length ? { missing: unseen, edges: ["bottom"], view } : null;
-}
-
 /** Null when every point is in frame; otherwise what is out and where. */
 export function framingIssue(f: PoseFrame, points: number[], position: Position, view: "front" | "side"): FramingIssue | null {
   const missing: number[] = [];

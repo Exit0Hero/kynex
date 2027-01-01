@@ -1,6 +1,6 @@
 import { reliabilityOf } from "./reliability.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
-import { countingPoints, footRoomIssue, toesIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
+import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./geometry.ts";
 import { idx, LM, type Side } from "./landmarks.ts";
 import {
@@ -302,8 +302,6 @@ export interface TrackerOptions {
   sideModeUnassessed?: boolean;
   /** Start-only foot room (framing.ts START_FOOT_ROOM): first placement needs the counting ankles at or above this image y. */
   startFootRoom?: number;
-  /** Start-only toe check (framing.ts toesIssue): first placement also needs both toes seen and inside the picture. Off by default. */
-  startToesSeen?: boolean;
   /**
    * What must be inside the box: "full" (head to feet; seated: head to knees) or "upper" (head to
    * hips, for upper-body exercises, so the phone can stand closer). Defaults to "full".
@@ -892,7 +890,6 @@ export class ExerciseTracker {
   /** Camera sprint C: placed at least once (re-placement uses REPLACE_IN_MS). */
   private everPlaced = false;
   private footRoom: number | null = null;
-  private toesSeen = false;
   /** Camera sprint C: time of the previous frame seen by the placement gate. */
   private placeLastT: number | null = null;
   private outSince: number | null = null;
@@ -942,7 +939,6 @@ export class ExerciseTracker {
     this.sideOpen = def.laterality === "unilateral" && def.view === "side" && !options.side;
     this.placed = !options.placement;
     this.footRoom = options.startFootRoom ?? null;
-    this.toesSeen = options.startToesSeen === true;
     this.framing = options.framing ?? "full";
     this.countPts = countingPoints(def, this.framing);
     this.formPts = formPoints(def, this.countPts);
@@ -1317,9 +1313,7 @@ export class ExerciseTracker {
     const pos = this.def.position;
     const inFrame = framingIssue(f, this.countPts, pos, this.def.view);
     // Foot room is checked before the first placement only: an active set is never interrupted by it.
-    const starting = !this.placed && !this.everPlaced;
-    const issue = inFrame ?? (starting && this.footRoom !== null ? footRoomIssue(f, this.countPts, this.footRoom, this.def.view) : null)
-      ?? (starting && this.toesSeen && this.countPts.includes(LM.leftAnkle) ? toesIssue(f, this.def.view) : null);
+    const issue = inFrame ?? (!this.placed && !this.everPlaced && this.footRoom !== null ? footRoomIssue(f, this.countPts, this.footRoom, this.def.view) : null);
     this.framingNow = issue;
     this.formUnseen = this.formPts.filter((i) => outAt(f, i, pos) !== null);
     const gapBefore = this.placeLastT === null ? 0 : f.t - this.placeLastT;
