@@ -43,3 +43,12 @@ This replaces Claude's counts. It does not make the clips independent: we develo
 **Decision rule, fixed now:** starting and counting come first (clips exact, then missed plus invented). The better one wins if its
 delay is no more than 50 ms worse. If each wins one part, take the better capture and the better counter. If they differ by fewer
 than 5 of 100 clips, call it a tie and keep the simpler one.
+
+## Checked 2 Jan 2027, after the extraction audit
+- All 45 videos in the pack are byte-identical to their originals (SHA-256), so the counters see the right clips.
+- The camera's results from **clean** readings are ready in `kynex-lab/data/human-count-scoring`, kept outside the pack so that the
+  counters cannot see them: `camera-downloaded.tsv` (36) and `camera-owner.tsv` (9).
+- Still needed: the physiotherapist's approval of the exercise card, then two people, about 90 minutes each.
+- Scoring, once both files are back:
+  `node bench/human-count/score.ts A.tsv B.tsv - camera=<path>/camera-downloaded.tsv`, and the same with the owner's nine.
+- These counts replace Claude's labels as the reference. The engine is not tuned on the result.
