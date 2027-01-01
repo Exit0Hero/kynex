@@ -1,0 +1,27 @@
+# Development set, 2 Jan 2027. Labelled by Claude from picture strips (2-4 pictures a second) BEFORE running the engine on them for this purpose. Not independent, not for any accuracy claim.
+# A movement = start position, out, and back to the start, fully inside the clip. The strips cut the sides off wide videos.
+# Exception: the engine's count of 13 for lunges-13 was already known from the 2 Jan audit.
+# id	movements	note	(fit = a patient camera could reasonably see this; hard = cropped, edited, drawn or another version of the exercise)
+dr-squat-5	5	fit; front view, band at the knees; bottoms about 1.7, 6.5, 11.5, 16.5, 21.5 s
+dr-squat-6	5	hard; from behind and below, feet out of the picture; bottoms about 1, 3, 5.3, 7.5, 9.7 s; a 6th not finished
+dr-squat-9	2	hard; feet out of the picture at first, jumps at the top; a 3rd not finished
+dr-lunges-3	2	hard; hips and thighs only
+dr-lunges-4	3	hard; no head; starts at the bottom; a 4th not quite finished
+dr-lunges-6	2	hard; drawn anatomy figure, not a person
+dr-lunges-9	1	hard; walks in behind a plant, one lunge at about 15-18 s, half out of the picture
+dr-lunges-10	1	hard; no head; one slow split lunge
+dr-lunges-11	1	hard; no head; bottom about 6.5 s; a 2nd not finished
+dr-lunges-13	13	fit; side view, step forward and back; about 2.2 s each
+dr-shoulder-abduction-2	6	hard; seated, elbow bent, to shoulder height only, edited between two views
+dr-shoulder-abduction-3	3	hard; goes up as a curl and press, comes down sideways; edited between two views
+dr-shoulder-flexion-2	3	hard; seated, one arm with a weight, edited between two views
+dr-shoulder-flexion-3	2	hard; seated, both hands on a stick, edited; approximate
+dr-glute-bridges-1	3	hard; filmed from the head end; tops about 2.5, 6.3, 10.6 s
+dr-glute-bridges-3	4	hard; head and feet partly out; person with an artificial leg; a 5th not finished
+dr-glute-bridges-4	2	fit; side view, slow; tops about 5 and 16 s
+dr-glute-bridges-5	0	fit; already up for the whole clip, never lowered
+dr-glute-bridges-7	1	fit; one long lift about 5-31 s with arm movements during the hold
+dr-glute-bridges-8	6	hard; extreme close-up, second person behind
+dr-glute-bridges-9	1	hard; upper body only
+dr-glute-bridges-10	4	hard; titles, edited; a 5th not lowered
+dr-glute-bridges-11	2	hard; titles and talking first; lifts at about 36-55 and 58-62 s; a 3rd not finished

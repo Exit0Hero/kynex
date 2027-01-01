@@ -49,6 +49,5 @@ than 5 of 100 clips, call it a tie and keep the simpler one.
 - The camera's results from **clean** readings are ready in `kynex-lab/data/human-count-scoring`, kept outside the pack so that the
   counters cannot see them: `camera-downloaded.tsv` (36) and `camera-owner.tsv` (9).
 - Still needed: the physiotherapist's approval of the exercise card, then two people, about 90 minutes each.
-- Scoring, once both files are back:
-  `node bench/human-count/score.ts A.tsv B.tsv - camera=<path>/camera-downloaded.tsv`, and the same with the owner's nine.
+- Scoring, once both files are back: `bench/human-count/validate.ts`, see `DATA-SPLIT.md`. Rules fixed first: `bench/human-count/RULES-2027-01-02.md`.
 - These counts replace Claude's labels as the reference. The engine is not tuned on the result.
