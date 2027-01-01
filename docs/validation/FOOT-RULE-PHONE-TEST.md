@@ -38,3 +38,7 @@ PHYSICAL evidence: one Android phone, one person, build 61d75fba. Positions are 
 **Cause:** the narrower rule looks only at the ankles. The model still reports ankles just inside the edge when the feet are cut off.
 **Decision:** the switch stays off everywhere. Not for production, patients or wider testing.
 Camera to screen in runs 2, 5, 6 and 7: 40-42 ms middle, 63-75 ms 95th.
+
+## Attempt 2 (toe check), 1 Jan 2027: FAILED on saved recordings, no phone test. Closed
+
+It still started in 7 of 48 videos with part of the feet cut off (`bench/results/2027-01-01-toe-check/RESULT.md`). The 90 % rule stays for everyone. No further attempts.

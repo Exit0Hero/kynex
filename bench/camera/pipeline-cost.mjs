@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FrameSource, LOAD_IN_PAGE, sha256 } from "./frame-source.ts";
 
 const require = createRequire(join(process.env.PLAYWRIGHT_DIR ?? process.cwd(), "x.js"));
 const { chromium } = require("playwright-core");
@@ -25,10 +26,11 @@ const VISION = readdirSync(pnpm).filter((d) => d.startsWith("@mediapipe+tasks-vi
 const [listPath, maxArg] = process.argv.slice(2);
 const MAX = Number(maxArg ?? 300);
 const rows = readFileSync(listPath, "utf8").replace(/^\uFEFF/, "").split("\n").filter(Boolean).map((l) => l.trim().split("\t"));
+const source = new FrameSource(); // unique address per video + hash of every picture the page got (1 Jan 2027)
 let frames = null;
 const b = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: [...(process.env.CHROME_ARGS ?? "").split(" ").filter(Boolean), "--enable-precise-memory-info"] });
 const p = await (await b.newContext()).newPage();
-await p.route("http://kx.local/**", (r) => {
+await p.route("https://kx.local/**", (r) => {
   const u = new URL(r.request().url());
   const send = (path, type) => r.fulfill({ body: readFileSync(path), contentType: type });
   if (u.pathname === "/") return r.fulfill({ body: "<!doctype html><title>kx</title>", contentType: "text/html" });
@@ -36,11 +38,12 @@ await p.route("http://kx.local/**", (r) => {
   if (u.pathname === "/model.task") return send(MODEL, "application/octet-stream");
   if (u.pathname === "/det.tflite") return send(process.env.DET_TFLITE, "application/octet-stream");
   if (u.pathname.startsWith("/wasm/")) return send(join(WASM, u.pathname.slice(6)), u.pathname.endsWith(".wasm") ? "application/wasm" : "text/javascript");
-  const m = u.pathname.match(/^\/f\/(f\d+\.jpg)$/);
-  if (m && frames) return send(join(frames, m[1]), "image/jpeg");
+  const picture = source.serve(u.pathname);
+  if (picture) return r.fulfill({ body: picture, contentType: "image/jpeg", headers: { "cache-control": "no-store" } });
   return r.fulfill({ status: 404, body: "" });
 });
-await p.goto("http://kx.local/");
+await p.goto("https://kx.local/");
+await p.evaluate(LOAD_IN_PAGE);
 console.log("clip\tmode\tframes\tpose p50/p95/p99 ms\tdet p50/p95/p99 ms\tmain-thread p50/p95/p99/max ms\tthroughput fps\theap MB\tlandmarks same as pose-only");
 try {
   for (const [id, path] of rows) {
@@ -48,12 +51,14 @@ try {
     frames = mkdtempSync(join(tmpdir(), "kx-cost-"));
     try {
       execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", path, "-vf", "fps=15", "-frames:v", String(MAX), "-q:v", "3", join(frames, "f%05d.jpg")]);
-      const n = readdirSync(frames).filter((f) => f.endsWith(".jpg")).length;
-      const res = await p.evaluate(async ([n, modes]) => {
+      const names = readdirSync(frames).filter((f) => f.endsWith(".jpg")).sort(), n = names.length;
+      source.open(frames, sha256(readFileSync(path)));
+      const res = await p.evaluate(async ([urls, modes]) => {
+        const n = urls.length, pics = [];
         const v = await import("/vision.mjs");
         const fs = await v.FilesetResolver.forVisionTasks("/wasm");
         const imgs = [];
-        for (let i = 0; i < n; i++) { const im = new Image(); im.src = `/f/f${String(i + 1).padStart(5, "0")}.jpg`; await im.decode(); imgs.push(await createImageBitmap(im)); }
+        for (let i = 0; i < n; i++) { const { img: im, sha } = await window.__loadFrame(urls[i]); pics.push([sha, im.naturalWidth, im.naturalHeight]); imgs.push(await createImageBitmap(im)); }
         const od = await v.ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: "/det.tflite", delegate: "CPU" }, runningMode: "IMAGE", scoreThreshold: 0.25, maxResults: 10, categoryAllowlist: ["person"] });
         const out = {};
         let ref = null;
@@ -75,9 +80,10 @@ try {
           out[mode] = { n, pose: [q(pose, 0.5), q(pose, 0.95), q(pose, 0.99)], det: det.length ? [q(det, 0.5), q(det, 0.95), q(det, 0.99)] : null, main: [q(main, 0.5), q(main, 0.95), q(main, 0.99), q(main, 1)], fps: Math.round(10000 * main.length / main.reduce((x, y) => x + y, 0)) / 10, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, same };
         }
         od.close(); imgs.forEach((x) => x.close());
-        return out;
-      }, [n, (process.env.MODES ?? "pose,pose+det,pose+P6").split(",")]);
-      for (const [mode, r] of Object.entries(res)) console.log(`${id}\t${mode}\t${r.n}\t${r.pose.join("/")}\t${r.det ? r.det.join("/") : "-"}\t${r.main.join("/")}\t${r.fps}\t${r.heap}\t${r.same ?? "(reference)"}`);
+        return { out, pics };
+      }, [names.map((f) => source.url(f)), (process.env.MODES ?? "pose,pose+det,pose+P6").split(",")]);
+      names.forEach((f, i) => source.check(f, ...res.pics[i]));
+      for (const [mode, r] of Object.entries(res.out)) console.log(`${id}\t${mode}\t${r.n}\t${r.pose.join("/")}\t${r.det ? r.det.join("/") : "-"}\t${r.main.join("/")}\t${r.fps}\t${r.heap}\t${r.same ?? "(reference)"}`);
     } finally { rmSync(frames, { recursive: true, force: true }); frames = null; }
   }
 } finally { await b.close(); }
