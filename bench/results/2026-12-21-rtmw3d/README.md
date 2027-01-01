@@ -58,6 +58,9 @@ stock footage):
 RTMW3D's 133 keypoints were converted to the engine's 33 (`bench/camera/rtmw3d_to_pf.py`, verified by a MediaPipe
 round trip) and replayed through the unchanged patient engine (tuned for MediaPipe).
 
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): the MediaPipe column below came from a faulty extraction. With each video's own pictures and today's engine, MediaPipe Full has a total error of 2 on these 11 clips, and finds the person in lunges (7) in 100 % of frames. The verdict (RTMW3D is not the primary model) is stronger, not weaker.
+
+
 | Clip (label) | MediaPipe Full | RTMW3D |
 |---|---|---|
 | Squat (7) (6) | 5 | **6** |

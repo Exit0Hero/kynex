@@ -90,6 +90,9 @@ framed patient: MediaPipe already crops a 256 px region around the person and tr
 in this run: the person is found in 100 % of frames of every dev, val and held-out clip at native size. The only
 case where a tighter crop could help is a small, distant person, which the framing check already refuses.
 
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): squat (3) at 360 px counts 5, not 4, with its own pictures (360 px total error 25, not 26). The reasons for keeping the full picture are unchanged: the person is found less often in the negative clips (47 % and 46 % against 63 %) and lunges (5) still loses reps.
+
+
 ## 4. Other priorities in this phase
 
 - **MoveNet Lightning / Thunder as a selective verifier**: measured today on the same 36 labelled clips

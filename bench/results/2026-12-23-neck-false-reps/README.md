@@ -49,6 +49,9 @@ removing real turns. The app's exercise screen, with its steps and count, is wha
 ## B. Face Landmarker (item 3)
 Face found, all frames (`extract-batch.mjs TASK=face`, GPU, 3.8 MB model, offline):
 - **full-body Drive clips: 0-2 % on 5 of 16** (face too small);
+
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): it is 4 of 16. For rotation (10) the tool had shown another video's pictures; with its own, the face is found in 99 %, not 0 % (and in rotation (11) in 100 %, not 51 %). The owner's clips, on which the decision rests, are unchanged.
+
 - **owner's chest-up turns: 16-60 % of frames within a turn to the right**: it loses the face at the top of a turn,
   exactly where a check is needed.
 

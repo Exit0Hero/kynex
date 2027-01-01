@@ -93,6 +93,9 @@ the shipped drawing path. Median of per-clip ratios, torso lengths. Raw rows: `b
   two-person mode gives 27 / 36 with total error 26. Two clips differ: squat-12 (2 against 0, label 3) and squat-3
   (5 against 4, label 6). Indicative only (truncated clips).
 
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): squat-12's 2 reps in one-person mode came from another video's pictures; with its own it counts 0. The 40-second totals are 25 (one person) against 26 (two). The full-length totals used for the decision (24 against 25) are unchanged.
+
+
 ### Attempt 1 (MediaPipe's own smoothing settings, drawing only): FAILS. Switch not added; nothing wired
 
 | | Development | Held-out | Required |

@@ -16,6 +16,9 @@ http://localhost:5199 <clips.tsv>`, `python3 bench/models/agree-clips.py`.
 Calf-raise clips are excluded from the agreement table: 13 of 14 show cropped legs, hands or other exercises, where neither model
 is meaningful (including them raises disagreement above 0.25 torso from 1.4 % to 4.6 % of joint-frames, all in those clips).
 
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): the MediaPipe points used here were made on another computer with the faulty extraction tool and no longer exist. Mixed-up pictures could only make the two models agree less, so the reason for not adding MoveNet (they agree too often to help) is not weakened. Do not quote the exact percentages.
+
+
 | | joint-frames | > 0.25 torso apart | median distance (torso lengths) | p95 |
 |---|---|---|---|---|
 | Lightning | 66,271 | 1.42 % | 0.038-0.057 by joint | 0.110-0.145 |
