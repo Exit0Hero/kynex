@@ -3,6 +3,9 @@
 Rules: `CRITERIA.md` (written before running). All rows: `tables.md`. Tool: `bench/camera/movement-audit.ts`. Evidence: RECORDED VIDEO, clean readings,
 frozen engine. Development data; the downloaded clips were labelled by Claude. **Nothing was changed or tuned. Patient use: NO-GO.**
 
+> **Correction, later on 2 Jan:** looking at the pictures, only 8 of the 17 start and view refusals are real losses (squat-12, squat-13). The other 9 were right to be refused or
+> come from unsuitable clips. The numbers below stay as measured. See `bench/results/2027-01-02-start-and-view/RESULT.md`.
+
 ## Answer
 | Recordings with movements | Movements | Counted | Seen, but rejected | Missed | Clips exact |
 |---|---|---|---|---|---|
@@ -51,7 +54,7 @@ In the four wrong versions the engine counted 8 of 25 movements as complete.
 ## What follows
 1. The biggest loss is the **start and view rules**, not filtering, the model or the counter's middle.
 2. The missing ability is **"is this person doing the prescribed exercise now?"**, separate from "was it far enough?" and "is the picture good enough to measure?".
-   Today one rule answers all three and its refusal looks like a zero. Research: `docs/research-2027/`.
+   Today one rule answers all three and its refusal looks like a zero. Research: `docs/reviews/2027-01-02-movement-recognition-approaches.md`.
 3. Nothing changes now. The engine stays frozen until two people have counted the clips.
 
 ## Reporting rule from today
