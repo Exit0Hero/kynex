@@ -1,5 +1,7 @@
 # Concept E on a phone: test and limits, fixed 2 Jan 2027 before any phone run
 
+> The foot check uses the same server, at `/foot`: see `bench/results/2027-01-02-foot-picture/RESULT.md`.
+
 **Question:** can a phone draw the Porcelain skeleton without slowing the camera's work?
 
 `phone-test.html` runs the live camera and the app's pose model, and draws either today's skeleton or E on top. Order: today, E, E, today (1 minute each), then

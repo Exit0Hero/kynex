@@ -53,3 +53,5 @@ For **A**: 5 people new to the app, feet deliberately too low. At least 4 correc
 For **D**: at known angles of 0, 20, 40, 60 and 90 degrees, sets at 40 or more are never interrupted, sets at 20 or less are never counted as side views, and nothing exact today gets worse.
 
 **Missing today:** no development recording shows visible feet at 0.91-0.95, a calf raise or an ordinary arm raise. See `docs/validation/DEVELOPMENT-RECORDING-GUIDE.md`.
+
+**Update, 2 Jan 2027:** B was built and measured in `bench/` only. See [the result](../2027-01-02-foot-picture/RESULT.md).
