@@ -1,5 +1,7 @@
 # Concept E on a phone: test and limits, fixed 2 Jan 2027 before any phone run
 
+> **Paused by the owner, 2 Jan 2027.** Do not run this test; the redesign is on hold.
+
 > The foot check uses the same server, at `/foot`: see `bench/results/2027-01-02-foot-picture/RESULT.md`.
 
 **Question:** can a phone draw the Porcelain skeleton without slowing the camera's work?
