@@ -1,0 +1,6 @@
+// Genuine repetitions changed between two runs, per person. node losses.mjs before.jsonl after.jsonl
+import { readFileSync } from "node:fs";
+const OK = { squats: ["squat", "squats-foam-pad", "ball-squats"], "squat, arms up": ["squat", "squats-foam-pad", "ball-squats"], lunges: ["forward-lunge"], marching: ["marching"], "side leg raise": ["hip-abduction"], "side step": ["side-walking"], "star arms and step": ["side-walking", "shoulder-abduction"], "arms out to the side": ["shoulder-abduction"], lateral_shoulder_raises: ["shoulder-abduction"], dumbbell_shoulder_press: ["shoulder-abduction"], jumping_jacks: ["shoulder-abduction"], bicep_curls: ["elbow-flexion"], dumbbell_rows: ["rows-medium-band"] };
+const [A, B] = process.argv.slice(2).map((f) => readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l))); let a0 = 0, b0 = 0;
+for (const r of A) for (const e of OK[r.movement] ?? []) { const q = B.find((x) => x.movement === r.movement && x.who === r.who)?.counts[e] ?? [0, 0, 0], p = r.counts[e] ?? [0, 0, 0]; a0 += p[0] + p[1]; b0 += q[0] + q[1]; if (p[0] !== q[0] || p[1] !== q[1]) console.log(r.movement, r.who, e, p.join("/"), ">", q.join("/")); }
+console.log("genuine, counted and shallow:", a0, ">", b0);

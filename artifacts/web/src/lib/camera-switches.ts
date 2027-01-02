@@ -145,10 +145,23 @@ export interface CameraSwitches {
    * (no missing frame, no person-guard doubt or re-acquisition during it); otherwise it is recorded as uncertain and not
    * counted (TrackerOptions.wholeRepIdentity). On for test accounts (owner, 29 Dec); off for patients; ?camwr=0/1 overrides. */
   wholeRepIdentity: boolean;
+  /** Lunge counted at any camera angle, with one foot clearly ahead (TrackerOptions.lungeAnyView). Off for everyone; ?camlu=1. */
+  lungeAnyView: boolean;
+  /** A marching step needs one standing leg (TrackerOptions.marchOneLeg). Off for everyone; ?cammo=1. */
+  marchOneLeg: boolean;
+  /** Refuse a repetition of another movement (TrackerOptions.rightMovement). Test accounts only; ?camrm=1. */
+  rightMovement: boolean;
+  /** The same question for the other exercises (TrackerOptions.exerciseIdentity). Test accounts only; ?camei=1. */
+  exerciseIdentity: boolean;
   /** Sprint 2 candidate A, attempt 2 (30 Dec 2026): start-zone identity anchor, sideways distance; no model, nothing
    * stored. Suspends measuring when the measured body moves sideways from the start spot beyond the exercise's limit.
    * Off everywhere, test accounts included; test link only (?camia=1). Never on for patients without approval. */
   identityAnchor: boolean;
+  /** Sprint 3 Day 4 (31 Dec 2026, bench/results/2026-12-31-sprint3-day4/): the tracker measures every movement (counted or
+   * not) with camera orientation, joint visibility and confidence, and the saved result carries them for the report
+   * (TrackerOptions.measurementEpisodes). SIMULATED only. Off everywhere, test accounts included; test link only
+   * (?camme=1). Never on for patients without approval. No live screen change. */
+  measurementEpisodes: boolean;
 }
 
 export const SWITCH_KEYS = [
@@ -185,7 +198,12 @@ export const SWITCH_KEYS = [
   "sideModeUnassessed",
   "limbSwapRestore",
   "wholeRepIdentity",
+  "lungeAnyView",
+  "marchOneLeg",
+  "rightMovement",
+  "exerciseIdentity",
   "identityAnchor",
+  "measurementEpisodes",
 ] as const satisfies readonly (keyof CameraSwitches)[];
 
 export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -222,7 +240,12 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   sideModeUnassessed: false,
   limbSwapRestore: false,
   wholeRepIdentity: false,
+  lungeAnyView: false,
+  marchOneLeg: false,
+  rightMovement: false,
+  exerciseIdentity: false,
   identityAnchor: false,
+  measurementEpisodes: false,
 });
 
 export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
@@ -266,16 +289,21 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   sideModeUnassessed: false,
   limbSwapRestore: false,
   wholeRepIdentity: false,
+  lungeAnyView: false,
+  marchOneLeg: false,
+  rightMovement: false,
+  exerciseIdentity: false,
   identityAnchor: false,
+  measurementEpisodes: false,
 });
 
 /**
  * Stage 1 (owner approval 24 Dec 2026, docs/camera-evidence/2026-12-24_leg-identity-activation-plan.md): defaults for
  * test and clinic-demo accounts only, applied under any saved device override. Real patients keep EXPERIMENTAL_SWITCHES.
  */
-export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, wholeRepIdentity: true });
+export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, wholeRepIdentity: true, lungeAnyView: true, marchOneLeg: true, rightMovement: true, exerciseIdentity: true });
 // 29 Dec 2026 (owner: "enable it only for authorized test accounts"): whole-rep identity check on for test accounts;
-// patients unchanged until the owner's final approval.
+// patients unchanged until the owner's final approval. 2 Jan 2027, same terms: lungeAnyView, marchOneLeg, rightMovement and exerciseIdentity.
 
 /** Overrides for a test account's session: the stage 1 defaults, then any saved device override. */
 export function testAccountOverrides(saved: Partial<CameraSwitches> = savedOverrides()): Partial<CameraSwitches> {
@@ -310,7 +338,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "limbSwapRestore" | "wholeRepIdentity" | "identityAnchor", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "limbSwapRestore" | "wholeRepIdentity" | "lungeAnyView" | "marchOneLeg" | "rightMovement" | "exerciseIdentity" | "identityAnchor" | "measurementEpisodes", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
@@ -364,7 +392,12 @@ export function switchesLabel(s: CameraSwitches): string {
     sideModeUnassessed: "SU",
     limbSwapRestore: "LR",
     wholeRepIdentity: "WR",
+    lungeAnyView: "LU",
+    marchOneLeg: "MO",
+    rightMovement: "RM",
+    exerciseIdentity: "EI",
     identityAnchor: "IA",
+    measurementEpisodes: "ME",
   };
   return SWITCH_KEYS.map((k) => `${code[k]}${s[k] ? 1 : 0}`).join(" ");
 }

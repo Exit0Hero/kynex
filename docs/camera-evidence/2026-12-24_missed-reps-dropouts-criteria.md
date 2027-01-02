@@ -147,6 +147,9 @@ shipped setting (`data/poses-conf-0.5b`), so both ran under the same machine loa
 - **A-1 fail, A-2 fail** (14 frames show a person before they appear), A-3 within limits, A-4 pass.
 - **Noise floor**: the two runs of the *same* setting differ by 1 exact clip and 111 frames. Model time depends on
   machine load (41.8 ms with three runs in parallel, 27.3 ms with two). Differences of that size are not results.
+
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): the "noise floor" was a fault in the extraction tool, which showed some videos' pictures in place of others'. With each video's own pictures the twin run equals the first run in every number (29 / 23, 0 extra empty frames).
+
 - Side observation, not adopted: lower tracking thresholds cut two-candidate frames by about two thirds. MediaPipe keeps
   tracking instead of re-detecting. This is untested on the phone and is not a frozen criterion.
 

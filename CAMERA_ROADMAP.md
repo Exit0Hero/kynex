@@ -1,5 +1,9 @@
 # Kynex movement intelligence: camera roadmap
 
+> **Current strategy (owner, 31 Dec 2026): simplification first, real recordings first.** Sprints 2, 3 and 3C and the skeleton concepts are frozen.
+> No new processing layer without a demonstrated real-world benefit. Plan: [docs/reviews/2026-12-31-simplification-plan.md](docs/reviews/2026-12-31-simplification-plan.md).
+> Patient use remains NO-GO.
+
 Goal: TrueMotion-equivalent movement intelligence inside Kynex, by independent engineering, ending in validated performance.
 `lib/motion` (original engine) is the reference baseline and is not changed; changes go to `lib/motion-experimental`, one per
 commit, behind the test-account engine switch. A task is complete only when its acceptance criteria are met by evidence.

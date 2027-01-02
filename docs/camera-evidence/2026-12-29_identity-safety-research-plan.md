@@ -63,3 +63,5 @@ association, pose-based continuity and spatial tracking need a second source of 
    don't overlap.
 2. Freeze criteria for the best one or two signals with measurement-level span commit (section 2).
 3. Validate on real two-person recordings once they exist.
+
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): the EfficientDet hold row: 3 clips pause wrongly, not 9; 26/36, error 38, not 23/36, error 47. Still failed.

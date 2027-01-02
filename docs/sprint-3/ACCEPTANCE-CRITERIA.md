@@ -29,6 +29,8 @@ coverage checks use **seeds 501-540, never used for tuning**.
 | S3-8 | Repeatability and MDC | SEM and MDC95 for squat, arm raise and marching (full and limited people); false "change" at most 5 % per exercise; all five weekly verdicts covered by unit tests; every verdict labelled "engineering estimate" | SIMULATED, UNIT |
 | S3-9 | Personal baseline controller | No "further / more / deeper" cue and no rep target in baseline mode (test); prescribed limits read-only to the engine (no write path, test); "no limit set" raises no limit event; a restricted movement makes a baseline; pain before stored; record chain verifies | UNIT |
 | S3-10 | Timestamped data | Series round trip exact to 0.1 unit; the "not measured" marker survives (missing is not zero); every timeline kind produced in synthetic session tests; at most 30 KB per minute at 30 fps with 2 channels | UNIT |
+| S3-11 | Recording rate (owner's addition, 30 Dec) | Benchmark 10 / 15 / 20 / 30 per second, grid and native timing, against every processed frame; measures, rules SR-1 to SR-7, SK-1, SK-2 and the decision rule frozen in `bench/results/2026-12-30-sprint3-sampling/CRITERIA.md`; battery pending physical | SIMULATED, RECORDED VIDEO, PHYSICAL (battery) |
+| S3-12 | Clinical validation not deferred (owner's addition, 30 Dec) | Goniometer comparison (C1) and real-person repeatability (C2) start as soon as a physiotherapist, a goniometer and volunteers are available, during Sprint 3 if possible; until then every row depending on them is marked PENDING, never passed | PHYSICAL, CLINICAL |
 
 ## Pending, never marked passed by engineering
 Physical tests P1-P11; goniometer study C1; test-retest C2; wording review C3; physiotherapist limits C4; fresh

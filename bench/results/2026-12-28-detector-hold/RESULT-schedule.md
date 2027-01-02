@@ -37,3 +37,6 @@ rules). They stay bench-only; nothing is in the app.
 | P15 + triggers | 28 / 32 (15 %) | 24 / 42 (18 %) |
 Fewer runs mean slightly fewer false pauses, but no schedule meets the error limit, and the composite safety limit
 fails for all of them.
+
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): the EfficientDet column used boxes from the wrong video on 23 clips. Corrected: every frame 26 / 38, P6 27 / 35, P6 + triggers 27 / 35, P15 + triggers 27 / 34. No schedule reaches 28 exact or error 24, and the composite limit is unaffected: still FAIL.
+

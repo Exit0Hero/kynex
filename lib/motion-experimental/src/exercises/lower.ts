@@ -1,4 +1,4 @@
-import { angle2, dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2 } from "../geometry.ts";
+import { angle2, dist2, facing, fromVertical, img, imgToCm, mid2, nearSide, torso2, wld } from "../geometry.ts";
 import { idx, LM, otherSide, type Side } from "../landmarks.ts";
 import type { ExerciseDefinition, PoseFrame } from "../types.ts";
 import {
@@ -200,6 +200,25 @@ export const marching: ExerciseDefinition = {
   calibration: "draft",
 };
 
+/**
+ * Marching with TrackerOptions.marchOneLeg: how far the lifted ankle is above the standing ankle in the picture, in leg
+ * lengths; 0 when the other thigh is raised too (sitting, squatting). Needs half the lift the thigh angle implies.
+ */
+export const oneLegLift = {
+  label: "one-leg lift",
+  reference: (f: PoseFrame): number | null => {
+    const d = Math.max(...(["left", "right"] as const).map((s) => img(f, LM[`${s}Ankle`]).y - img(f, LM[`${s}Hip`]).y));
+    return d > 0.02 ? d : null;
+  },
+  measure: (f: PoseFrame, leg: number, s?: "left" | "right"): number | null => {
+    if (!s) return null;
+    const o = otherSide(s), a = joint(f, s, "Shoulder", "Hip", "Knee"), b = joint(f, o, "Shoulder", "Hip", "Knee");
+    if (a === null || b === null || !(leg > 0)) return null;
+    return 180 - b > 0.5 * (180 - a) ? 0 : (img(f, LM[`${o}Ankle`]).y - img(f, LM[`${s}Ankle`]).y) / leg;
+  },
+  required: (flex: number): number => 0.25 * (1 - Math.cos((Math.max(0, Math.min(90, flex)) * Math.PI) / 180)),
+};
+
 export const hipExtension: ExerciseDefinition = {
   id: "hip-extension",
   name: t("Standing hip extension", "खड़े होकर पैर पीछे ले जाना"),
@@ -252,6 +271,25 @@ function leadSide(f: PoseFrame): "left" | "right" | null {
   const l = img(f, LM.leftAnkle).x * dir, r = img(f, LM.rightAnkle).x * dir;
   if (Math.abs(l - r) < 0.15 * torso2(f)) return null;
   return l > r ? "left" : "right";
+}
+
+/**
+ * TrackerOptions.lungeAnyView: the leg that is clearly AHEAD of the other, at any camera angle; null when the feet are
+ * side by side, however wide (a squat, picking something up). Ahead = along the direction the hips face in the model's
+ * 3D points (half a trunk length), or, seen from the front or back, one ankle clearly lower in the picture (a quarter).
+ */
+export function aheadSide(f: PoseFrame): "left" | "right" | null {
+  const w = (i: number) => wld(f, i), lh = w(LM.leftHip), rh = w(LM.rightHip), la = w(LM.leftAnkle), ra = w(LM.rightAnkle);
+  const lx = lh.x - rh.x, lz = lh.z - rh.z, hips = Math.hypot(lx, lz), a = w(LM.leftShoulder), b = w(LM.rightShoulder);
+  const trunk = Math.hypot((a.x + b.x - lh.x - rh.x) / 2, (a.y + b.y - lh.y - rh.y) / 2, (a.z + b.z - lh.z - rh.z) / 2);
+  if (!(hips > 0) || !(trunk > 0)) return null;
+  const ahead = ((la.x - ra.x) * lz - (la.z - ra.z) * lx) / hips / trunk;
+  if (Math.abs(ahead) >= 0.5) return ahead > 0 ? "left" : "right";
+  // Side-on, ankles at different heights only mean one foot is further from the camera.
+  if (Math.abs(lz) >= Math.abs(lx)) return null;
+  const lower = (img(f, LM.leftAnkle).y - img(f, LM.rightAnkle).y) / torso2(f);
+  if (!(Math.abs(lower) >= 0.25)) return null;
+  return lower > 0 === lx > 0 ? "left" : "right";
 }
 
 export const forwardLunge: ExerciseDefinition = {

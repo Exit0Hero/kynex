@@ -27,6 +27,8 @@ const engine = (args.get("engine") ?? "experimental") as "original" | "experimen
 const swapGuard = args.get("swap-guard") === "1";
 const swapRestore = args.get("swap-restore") === "1";
 const wholeRep = args.get("whole-rep") === "1";
+// Sprint 3: extra tracker options as JSON (e.g. {"measurementEpisodes":true}); absent = unchanged.
+const trackerOptions = args.get("tracker-opts") ? (JSON.parse(args.get("tracker-opts")!) as Record<string, unknown>) : undefined;
 const sides = (args.get("sides") ?? "alternating") as "alternating" | "left";
 const ALL_P = { ...PERTURBATIONS, ...EXTRA_PERTURBATIONS };
 // experimental-refined: the engine's smoother keeping unsmoothed landmarks + tracker rep peak refinement.
@@ -43,7 +45,7 @@ for (const exercise of list("exercise", "squat,shoulder-abduction") as ScenarioS
         const scores: SequenceScore[] = [];
         for (const seed of seeds) {
           const seq = generate({ exercise, fps, speed, seed, perturb: ALL_P[perturb], ...(sides === "left" ? { sides } : {}) });
-          const out = runPipeline(exercise, seq.frames, { filter: makeFilter(), peakRefinement: refine, engine, swapGuard, swapRestore, wholeRep });
+          const out = runPipeline(exercise, seq.frames, { filter: makeFilter(), peakRefinement: refine, engine, swapGuard, swapRestore, wholeRep, ...(trackerOptions ? { trackerOptions } : {}) });
           scores.push(scoreSequence(out, seq.labels));
         }
         rows.push({ key: `${exercise} ${perturb} ${speed} ${fps}fps`, scores });

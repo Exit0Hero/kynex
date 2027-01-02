@@ -1,0 +1,9 @@
+{
+ "frozen": "2 Jan 2027",
+ "cameraAttemptsSha256": "9154ecad8e8b68d0905204ffd7b2bc6430c63b13e1cc4ba519deb298c95dadf0",
+ "rulesSha256": "2a64a26b77dfa2c4ec550d627c79f4ce1f72481b14ffd34876ff85120051f402",
+ "engineTrees": {
+  "lib/motion-experimental/src": "f15da995727b69fdf6f9e83bbf53cad83ae7b382",
+  "artifacts/web/src/lib": "f9c9b9937157528565838b2b65faf428ef3bde75"
+ }
+}

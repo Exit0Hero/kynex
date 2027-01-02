@@ -209,6 +209,16 @@ export interface RepRule {
    * never the rep itself. Return null when the side cannot be told on a frame.
    */
   attributeSide?: (f: PoseFrame) => Side | null;
+  /** Checks that refuse another movement (TrackerOptions.rightMovement, lungeAnyView, marchOneLeg). */
+  proofs?: readonly RepProof[];
+}
+
+/** Is this the right movement? Asked on every picture of the deep part; most must not say no (exercises/right-movement.ts). */
+export interface RepProof {
+  /** The reason given when the answer is no. */
+  label: string;
+  /** true = right, false = another movement, null = cannot tell on this picture. */
+  test: (f: PoseFrame, side: Side) => boolean | null;
 }
 
 export interface RepCorroboration {
@@ -217,7 +227,7 @@ export interface RepCorroboration {
   /** Value on a resting frame (null = not measurable on this frame). */
   reference: (f: PoseFrame) => number | null;
   /** Value on a frame of the rep, given the resting reference (null = not measurable). */
-  measure: (f: PoseFrame, reference: number) => number | null;
+  measure: (f: PoseFrame, reference: number, side?: Side) => number | null;
   /** Minimum of the rep's largest measure for the given metric peak. */
   required: (peak: number) => number;
 }

@@ -1,0 +1,12 @@
+// Genuine and wrong counts from matrix-ulred.ts / confusion.ts output. node tally.mjs before.jsonl after.jsonl
+// SAME: not counted as wrong, because the body movement is the same (fixed in CRITERIA.md before the code). Seated recordings hold up to 3 real stand-ups.
+import { readFileSync } from "node:fs";
+const SQ = ["squat", "squats-foam-pad", "ball-squats", "sit-to-stand"], G = { ArmRaise: ["shoulder-abduction"], SeatedArmRaise: ["shoulder-abduction"], BicepCurls: ["elbow-flexion"], CalfRaise: ["calf-raise"], ForwardArmRaise: ["shoulder-flexion"], FullFrontalSidewaysStep: ["side-walking"], SidewaysStep: ["side-walking"], KneeRaise: ["marching"], KneeRaiseWithOpHandTouch: ["marching"], SeatedHipMarch: ["marching"], LegExtensionBackward: ["hip-extension"], MiniSquat: ["squat", "squats-foam-pad"], SitToStand: ["sit-to-stand"], SeatedLegStretch: ["seated-knee-extension"], SeatedUpperBodyTwist: ["trunk-rotation"], SidewaysBend: ["side-bend"], SidewaysLegLift: ["hip-abduction"] };
+const SAME = { ArmRaise: ["lats-light-band", "lower-traps-wall-band"], SeatedArmRaise: ["lats-light-band", "lower-traps-wall-band"], ForwardArmRaise: ["lats-light-band"], MiniSquat: [...SQ, "lats-light-band"], SitToStand: SQ };
+const files = process.argv.slice(2).map((f) => readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l))), gen = {}, wrong = {}, tot = files.map(() => [0, 0]), sp = {};
+files.forEach((rows, i) => rows.forEach((r) => Object.entries(r.counts).forEach(([e, c]) => {
+  let [f, s] = c; if (G[r.movement]?.includes(e)) { const g = (gen[`${r.movement} > ${e}`] ??= files.map(() => [0, 0]))[i]; g[0] += f; g[1] += s; return; }
+  if (SAME[r.movement]?.includes(e)) return; if (r.movement.startsWith("Seated") && SQ.includes(e)) { const a = Math.min(3, f); f -= a; s = Math.max(0, s - (3 - a)); }
+  (wrong[e] ??= files.map(() => [0, 0]))[i][0] += f; wrong[e][i][1] += s; tot[i][0] += f; tot[i][1] += s; if (/^KneeRaise/.test(r.movement) && ["sit-to-stand", "hamstring-curl", "hip-extension"].includes(e)) (sp.I3 ??= files.map(() => 0))[i] += f + s;
+})));
+const show = (x) => x.map((v) => v.join("+")).join("  ->  "); console.log("GENUINE counted+shallow"); for (const [k, v] of Object.entries(gen)) console.log(" ", k, show(v)); console.log("WRONG by exercise"); for (const [k, v] of Object.entries(wrong).sort((a, b) => b[1][0][0] - a[1][0][0])) console.log(" ", k, show(v)); console.log("WRONG total", show(tot), " knee raises as sit-to-stand / curl / hip extension", sp.I3?.join(" -> "));

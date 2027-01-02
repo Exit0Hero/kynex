@@ -1,0 +1,24 @@
+dr-calf-raises-1 17/150
+dr-glute-bridges-6 92/100
+dr-glute-bridges-9 107/189
+dr-istockphoto-2158033945-640-adpp-is 162/380
+dr-istockphoto-2242199418-640-adpp-is 123/123
+dr-lunges-1 165/439
+dr-lunges-11 59/227
+dr-lunges-12 227/310
+dr-lunges-13 206/449
+dr-lunges-5 185/187
+dr-lunges-6 150/150
+dr-lunges-7 182/182
+dr-lunges-8 187/298
+dr-neck-lateral-flexion-5 1/586
+dr-neck-rotation-1 3/229
+dr-neck-rotation-10 2/166
+dr-neck-rotation-11 2/202
+dr-shoulder-abduction-3 473/864
+dr-shoulder-abduction-4 44/90
+dr-shoulder-abduction-5 161/240
+dr-shoulder-abduction-6 26/240
+dr-shoulder-flexion-4 74/724
+dr-shoulder-flexion-5 156/257
+exactly equal 46 of 69; pictures with different boxes 2804 of 24016; without proof 0

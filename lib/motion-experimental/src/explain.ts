@@ -121,8 +121,8 @@ export function explainExercise(
     const holdTxt = reps.holdMs ? L(t(` Hold the end position for ${(reps.holdMs / 1000).toFixed(1)} s.`, ` अंतिम स्थिति ${(reps.holdMs / 1000).toFixed(1)} सेकंड रोकें।`)) : "";
     counting =
       lang === "en"
-        ? `One rep = move from about ${n(reps.rest)} to ${n(reps.target)} and back. Reaching ${at(full)} or more counts as a full rep; ${at(partial)} or more counts as a partial rep (the app tells you to go further).${holdTxt}${perSide}`
-        : `एक बार = लगभग ${n(reps.rest)} से ${n(reps.target)} तक जाना और वापस आना। ${at(full)} या उससे ज़्यादा = पूरा; ${at(partial)} या उससे ज़्यादा = आधा (ऐप आगे जाने को कहेगा)।${holdTxt}${perSide}`;
+        ? `One rep = move from about ${n(reps.rest)} to ${n(reps.target)} and back. Reaching ${at(full)} or more counts as a full rep; ${at(partial)} or more counts as a partial rep (the app asks you to try again, only as far as is comfortable).${holdTxt}${perSide}`
+        : `एक बार = लगभग ${n(reps.rest)} से ${n(reps.target)} तक जाना और वापस आना। ${at(full)} या उससे ज़्यादा = पूरा; ${at(partial)} या उससे ज़्यादा = आधा (ऐप फिर से करने को कहेगा, जितना आराम से हो सके)।${holdTxt}${perSide}`;
   } else if (hold) {
     const cmp = hold.comparator === "gte" ? (lang === "en" ? "at least" : "कम से कम") : lang === "en" ? "at most" : "ज़्यादा से ज़्यादा";
     counting =

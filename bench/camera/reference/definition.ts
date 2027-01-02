@@ -1,0 +1,12 @@
+// Is the engine measuring the joint the exercise is named after? Every number below is computed from the SAME laboratory markers (UL-RED), so a difference is a fault of the definition, not of the camera.
+//   node definition.ts <ref-ulred folder> S01,S02,...      standing = reading while standing still; peaks at the top of each movement
+import { getExercise } from "../../../lib/motion-experimental/src/exercises/index.ts"; import { LM } from "../../../lib/motion-experimental/src/landmarks.ts"; import { markers, picture, ready } from "../confusion/ulred.ts"; import { anatomical } from "../../../lib/motion-experimental/src/exercises/anatomy.ts";
+const [dir, who] = process.argv.slice(2), med = (x: number[]) => [...x].sort((a, b) => a - b)[x.length >> 1]!, N = (x: number) => (Number.isFinite(x) ? x.toFixed(0) : "-"); void LM; const KNEE = new Set(["squat", "sit-to-stand", "seated-knee-extension"]);
+const CASES: [string, string, number][] = [["KneeRaise", "marching", 0], ["LegExtensionBackward", "hip-extension", 90], ["SidewaysLegLift", "hip-abduction", 0], ["ArmRaise", "shoulder-abduction", 0], ["ForwardArmRaise", "shoulder-flexion", 90], ["MiniSquat", "squat", 0], ["SitToStand", "sit-to-stand", 90], ["SeatedLegStretch", "seated-knee-extension", 90]];
+console.log("movement | standing: engine, anatomical | top: engine, anatomical | difference at the top, median [min..max] over people and sides");
+for (const [m, id, turn] of CASES) { const d = getExercise(id)!, st: number[][] = [[], []], tp: number[][] = [[], []];
+  for (const s of who!.split(",")) { const fr = picture(ready(markers(dir!, s, `${m}R3`), d.position), turn); if (!fr.length) continue;
+    for (const side of ["left", "right"] as const) { const base = d.metric.baselineOf?.(fr[10]!, side) ?? null, e = fr.map((f) => d.metric.compute(f, side, { baseline: base }) ?? NaN), a0 = anatomical(id, fr[10]!, side), a = fr.map((f) => anatomical(id, f, side) ?? NaN); if (a0 === null) continue;
+      st[0]!.push(e[10]!); st[1]!.push(a0); const dir2 = d.reps!.target > d.reps!.rest ? 1 : -1, k = e.reduce((b, x, i) => (x * dir2 > e[b]! * dir2 ? i : b), 10); tp[0]!.push(e[k]!); tp[1]!.push(a[k]!); } }
+  if (KNEE.has(id)) for (const q of [st[1]!, tp[1]!]) q.forEach((x, i) => { q[i] = 180 - x; }); // the engine writes a straight knee as 180
+  const df = tp[0]!.map((x, i) => x - tp[1]![i]!); console.log(`${id} | ${N(med(st[0]!))}, ${N(med(st[1]!))} | ${N(med(tp[0]!))}, ${N(med(tp[1]!))} | ${N(med(df))} [${N(Math.min(...df))}..${N(Math.max(...df))}] n=${df.length}`); }

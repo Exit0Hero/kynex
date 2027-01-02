@@ -1,0 +1,8 @@
+// Step 2: squat sets as the camera would see them (portrait, feet as low as filmed) and the same set with 10 % more floor added below. node make-sets.mjs <overview dir> <clips dir> <out dir> [ids]
+import { execFileSync } from "node:child_process"; import { existsSync, mkdirSync, writeFileSync } from "node:fs"; import { join } from "node:path"; import { fileURLToPath } from "node:url";
+const [ov, clips, out, ids = ""] = process.argv.slice(2), want = ids.split(",").filter(Boolean); mkdirSync(out, { recursive: true });
+const rows = execFileSync("node", [fileURLToPath(new URL("pick.mjs", import.meta.url)), ov], { encoding: "utf8" }).trim().split("\n").map(JSON.parse), list = [];
+for (const r of rows) { if ((want.length && !want.includes(r.id))) continue; const sets = []; for (const t of r.downs) { const s = sets.at(-1); if (s && t - s.at(-1) < 8) s.push(t); else sets.push([t]); }
+  sets.filter((s) => s.length >= 6).forEach((s, i) => { const a = Math.max(0, s[0] - 4), len = s.at(-1) + 3.5 - a, x = Math.round(Math.min(740, Math.max(0, (r.stand?.x ?? r.x) * 1280 - 270)) / 2) * 2, src = join(clips, `${r.id}.mp4`);
+    for (const [v, f] of [["filmed", `crop=540:720:${x}:0`], ["inside", `crop=540:720:${x}:0,pad=540:792:0:0,fillborders=bottom=72:mode=smear`]]) { const o = join(out, `${r.id}-${i + 1}__${v}.mp4`).replaceAll("\\", "/"); if (!existsSync(o)) execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", String(a), "-i", src, "-t", String(len), "-an", "-vf", f, "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p", o]); list.push(`${r.id}-${i + 1}__${v}\t${o}`); } console.log(r.id, i + 1, "downs found", s.length, "from", a); }); }
+for (const k of [0, 1, 2, 3]) writeFileSync(join(out, `list-${k}.tsv`), list.filter((_, i) => i % 4 === k).join("\n"));

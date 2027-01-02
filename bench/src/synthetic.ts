@@ -37,7 +37,18 @@ export interface Perturbations {
    * second, episode length in frames. Swaps elbows-to-hands or knees-to-feet, image and world, visibility unchanged.
    */
   swaps?: { perSecond: number; minFrames: number; maxFrames: number; group: "arms" | "legs" | "both" };
+  /**
+   * Sprint 3 Day 3 (bench/results/2026-12-31-sprint3-day3/CRITERIA.md): which parts of the disturbances are applied.
+   * Every random draw is still made in the same order (common random numbers); absent = everything applied, identical
+   * to before. depth: z noise and depth spikes; torso: x/y noise on shoulders and hips; hidden: occlusion windows;
+   * other: x/y noise on every other joint, image-plane noise and frame timing (jitter and drops).
+   */
+  components?: { depth?: boolean; torso?: boolean; hidden?: boolean; other?: boolean };
 }
+
+/** Sprint 3 Day 3: camera heights (camera 2.5 m from a body centre 1.0 m high); pitch in degrees, positive looking down. */
+export const CAMERA_HEIGHTS = { low: 0.3, waist: 1.0, high: 1.9 } as const;
+export const cameraPitch = (h: keyof typeof CAMERA_HEIGHTS) => (Math.atan2(CAMERA_HEIGHTS[h] - 1.0, 2.5) * 180) / Math.PI;
 
 export interface ScenarioSpec {
   exercise: "squat" | "shoulder-abduction" | "marching";
@@ -53,6 +64,12 @@ export interface ScenarioSpec {
   /** Sprint 2 Day 7 repeatability: every rep peaks at this value (degrees of flexion / abduction) instead of a drawn depth.
    * The random draws are made as usual, so every other sequence is unchanged. */
   fixedPeak?: number;
+  /** Sprint 3 Day 3: whole-body turn about the vertical axis, degrees (absent = 0, unchanged). */
+  turn?: number;
+  /** Sprint 3 Day 3: camera height; the skeleton is pitched by the camera's angle before disturbances (absent or waist = unchanged). */
+  cameraHeight?: keyof typeof CAMERA_HEIGHTS;
+  /** Sprint 3C: standing still before the first movement, ms (absent = 1500, unchanged). */
+  leadMs?: number;
 }
 
 export interface Sequence {
@@ -84,7 +101,7 @@ export function generate(spec: ScenarioSpec): Sequence {
   const r = rng(spec.seed * 7919 + spec.fps * 31 + REP_MS[spec.exercise][spec.speed]);
   const n = spec.reps ?? 8;
   const repMs = spec.repMs ?? REP_MS[spec.exercise][spec.speed], restMs = REST_MS[spec.speed];
-  const lead = 1500;
+  const lead = spec.leadMs ?? 1500;
   type Plan = { start: number; dur: number; peak: number; side: "left" | "right" | null };
   const plan: Plan[] = [];
   let t0 = lead;
@@ -112,11 +129,14 @@ export function generate(spec: ScenarioSpec): Sequence {
 
   // Frame times: nominal grid with jitter and drops, strictly increasing.
   const P = spec.perturb ?? {};
+  const C = { depth: P.components?.depth ?? true, torso: P.components?.torso ?? true, hidden: P.components?.hidden ?? true, other: P.components?.other ?? true };
   const dt = 1000 / spec.fps;
   const times: number[] = [];
   for (let k = 0, last = -Infinity; k * dt <= total; k++) {
-    if (P.intervals && r() < P.intervals.drop) continue;
-    const j = P.intervals ? (r() * 2 - 1) * P.intervals.jitter * dt * 0.5 : 0;
+    const dropped = P.intervals ? r() < P.intervals.drop : false;
+    if (dropped && C.other) continue;
+    const jr = P.intervals && !dropped ? (r() * 2 - 1) * P.intervals.jitter * dt * 0.5 : 0;
+    const j = C.other ? jr : 0;
     const t = Math.max(k * dt + j, last + 1);
     times.push(t);
     last = t;
@@ -152,22 +172,35 @@ export function generate(spec: ScenarioSpec): Sequence {
   const LEGS: [number, number][] = [[25, 26], [27, 28], [29, 30], [31, 32]];
   for (const t of times) {
     const { p, l, rr } = paramsAt(t);
-    const f = makeFrame(t, p);
+    const f = makeFrame(t, spec.turn ? { ...p, turn: spec.turn } : p);
+    if (spec.cameraHeight && spec.cameraHeight !== "waist") {
+      const a = (cameraPitch(spec.cameraHeight) * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
+      for (let i = 0; i < 33; i++) {
+        const w = f.world[i]!;
+        const y = w.y * c - w.z * sn, z = w.y * sn + w.z * c;
+        f.world[i] = { ...w, y, z };
+        f.image[i] = { ...f.image[i]!, x: 0.5 + w.x / 2.4, y: 0.55 + y / 2.4, z };
+      }
+    }
     truth.push({ t, v: spec.exercise === "squat" ? 180 - l : Math.max(l, rr) });
     if (P.noise) {
       for (let i = 0; i < 33; i++) {
         const im = f.image[i]!, w = f.world[i]!;
-        f.image[i] = { ...im, x: im.x + noisy(`ix${i}`, P.noise), y: im.y + noisy(`iy${i}`, P.noise) };
-        f.world[i] = { ...w, x: w.x + noisy(`wx${i}`, P.noise * 2.4), y: w.y + noisy(`wy${i}`, P.noise * 2.4), z: w.z + noisy(`wz${i}`, P.noise * 4.8) };
+        const ix = noisy(`ix${i}`, P.noise), iy = noisy(`iy${i}`, P.noise);
+        const wx = noisy(`wx${i}`, P.noise * 2.4), wy = noisy(`wy${i}`, P.noise * 2.4), wz = noisy(`wz${i}`, P.noise * 4.8);
+        const xy = i === LM.leftShoulder || i === LM.rightShoulder || i === LM.leftHip || i === LM.rightHip ? C.torso : C.other;
+        f.image[i] = C.other ? { ...im, x: im.x + ix, y: im.y + iy } : im;
+        f.world[i] = { ...w, x: w.x + (xy ? wx : 0), y: w.y + (xy ? wy : 0), z: w.z + (C.depth ? wz : 0) };
       }
     }
     if (P.depthSpikes && r() < P.depthSpikes.rate) {
       const pool = spec.exercise !== "shoulder-abduction" ? [LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle] : [LM.leftElbow, LM.rightElbow, LM.leftWrist, LM.rightWrist];
       const j = pool[Math.floor(r() * pool.length)]!;
-      f.world[j] = { ...f.world[j]!, z: f.world[j]!.z + (r() < 0.5 ? -1 : 1) * P.depthSpikes.size };
+      const sz = (r() < 0.5 ? -1 : 1) * P.depthSpikes.size;
+      if (C.depth) f.world[j] = { ...f.world[j]!, z: f.world[j]!.z + sz };
     }
     for (const o of occl) {
-      if (t < o.a || t > o.b || !P.occlusion) continue;
+      if (t < o.a || t > o.b || !P.occlusion || !C.hidden) continue;
       const k = Math.min(1, (t - o.a) / Math.max(1, (o.b - o.a) / 2)); // drift grows over the first half, then holds
       for (const j of o.joints) {
         const im = f.image[j]!, w = f.world[j]!;

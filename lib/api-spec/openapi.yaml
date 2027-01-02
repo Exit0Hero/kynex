@@ -2644,6 +2644,41 @@ components:
         track: {oneOf: [{$ref: "#/components/schemas/MotionTrack"}, {type: "null"}]}
         capture: {$ref: "#/components/schemas/CaptureInfo"}
         formEvents: {type: array, maxItems: 300, items: {$ref: "#/components/schemas/FormEvent"}, description: "Optional (24 Dec 2026): each confirmed form fault, for the video recap. Camera only."}
+        measurement: {$ref: "#/components/schemas/MeasurementBlock"}
+    MeasurementBlock:
+      type: object
+      additionalProperties: false
+      description: "Optional (Sprint 3 Day 4, 31 Dec 2026): every movement the camera measured, counted or not, with camera orientation, joint visibility and confidence, and whether it may be used for recovery comparisons. Sent only while the measurementEpisodes test switch is on (off for everyone). SIMULATED engineering estimates, not clinically validated. Camera only."
+      required: [tier, clinicallyValidated, frames, measuredFrames, episodes]
+      properties:
+        tier: {type: string, enum: [SIMULATED]}
+        clinicallyValidated: {type: boolean, enum: [false]}
+        frames: {type: integer, minimum: 0, maximum: 1000000}
+        measuredFrames: {type: integer, minimum: 0, maximum: 1000000}
+        episodes: {type: array, maxItems: 300, items: {$ref: "#/components/schemas/MeasuredEpisode"}}
+    MeasuredEpisode:
+      type: object
+      additionalProperties: false
+      description: One movement episode. Times are ms from the track start, like reps; values in the exercise's metric units. An unreliable episode is never used for comparisons.
+      required: [set, side, status, reason, startMs, peakMs, endMs, startValue, peakValue, activeRange, reachedCountingTarget, links, visibility, turnAtPeak, confidence, reliable, exclusions]
+      properties:
+        set: {type: integer, minimum: 1, maximum: 20}
+        side: {type: string, enum: [left, right]}
+        status: {type: string, enum: [measured, not-measurable]}
+        reason: {type: [string, "null"], maxLength: 60}
+        startMs: {type: integer, minimum: 0, maximum: 7200000}
+        peakMs: {type: integer, minimum: 0, maximum: 7200000}
+        endMs: {type: integer, minimum: 0, maximum: 7200000}
+        startValue: {type: [number, "null"]}
+        peakValue: {type: [number, "null"]}
+        activeRange: {type: [number, "null"]}
+        reachedCountingTarget: {type: [boolean, "null"]}
+        links: {type: array, maxItems: 4, items: {type: string, enum: [counted, partial, unconfirmed, small]}}
+        visibility: {type: string, enum: [fully-seen, partly-seen, hidden]}
+        turnAtPeak: {type: [integer, "null"], minimum: -180, maximum: 180}
+        confidence: {type: [number, "null"], minimum: 0, maximum: 1}
+        reliable: {type: boolean}
+        exclusions: {type: array, maxItems: 6, items: {type: string, maxLength: 160}}
     FormEvent:
       type: object
       additionalProperties: false
@@ -2777,6 +2812,7 @@ components:
         durationSeconds: {type: integer}
         capture: {oneOf: [{$ref: "#/components/schemas/CaptureInfo"}, {type: "null"}]}
         formEvents: {type: array, items: {$ref: "#/components/schemas/FormEvent"}}
+        measurement: {$ref: "#/components/schemas/MeasurementBlock"}
     SessionReport:
       type: object
       additionalProperties: false

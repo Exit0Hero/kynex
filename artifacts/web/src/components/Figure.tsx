@@ -48,6 +48,10 @@ export function FigurePlayer({
   autoPlay = true,
   compact = false,
   title,
+  seek,
+  onTime,
+  overlay,
+  frameStep = false,
 }: {
   track: DecodedTrack;
   marks: Mark[];
@@ -57,6 +61,14 @@ export function FigurePlayer({
   autoPlay?: boolean;
   compact?: boolean;
   title?: string;
+  /** Report v2: jump to this moment (and pause) whenever `n` changes. */
+  seek?: { ms: number; n: number };
+  /** Report v2: told the current moment as it plays. */
+  onTime?: (ms: number) => void;
+  /** Report v2: drawn over the figure (joint-angle labels). */
+  overlay?: React.ReactNode;
+  /** Report v2: show one-frame back / forward buttons. */
+  frameStep?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const total = (track.frames / track.fps) * 1000;
@@ -69,6 +81,13 @@ export function FigurePlayer({
   const drag = useRef<{ x: number; yaw: number } | null>(null);
 
   useEffect(() => setT(from), [from, to]);
+  useEffect(() => {
+    if (!seek) return;
+    setPlaying(false);
+    setT(Math.max(from, Math.min(to, seek.ms)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seek?.n]);
+  useEffect(() => onTime?.(t), [t, onTime]);
 
   // Play: advance time with the screen's refresh, looping over the chosen stretch.
   useEffect(() => {
@@ -276,7 +295,8 @@ export function FigurePlayer({
             {active.label}
           </p>
         )}
-        <p className="absolute right-3 top-3 rounded-full bg-white/80 px-2 py-0.5 text-xs text-ink-soft">Drag to turn</p>
+        {!overlay && <p className="absolute right-3 top-3 rounded-full bg-white/80 px-2 py-0.5 text-xs text-ink-soft">Drag to turn</p>}
+        {overlay}
       </div>
 
       {/* Timeline: each rep or hold as a block; red = form problem. */}
@@ -315,6 +335,12 @@ export function FigurePlayer({
           aria-label="Position in the recording"
           className="min-w-24 flex-1 accent-brand-700"
         />
+        {frameStep && (
+          <>
+            <button type="button" aria-label="One frame back" onClick={() => { setPlaying(false); setT((v) => Math.max(from, v - 1000 / track.fps)); }} className="rounded-lg border border-line px-2 py-1">‹ Frame</button>
+            <button type="button" aria-label="One frame forward" onClick={() => { setPlaying(false); setT((v) => Math.min(to, v + 1000 / track.fps)); }} className="rounded-lg border border-line px-2 py-1">Frame ›</button>
+          </>
+        )}
         <span className="tabular-nums text-ink-soft">{(t / 1000).toFixed(1)} s</span>
         <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Speed" className="rounded-lg border border-line px-2 py-1">
           <option value={0.25}>¼×</option>

@@ -12,7 +12,7 @@
     "start": "pnpm --filter @kynex/api-server start",
     "codegen": "pnpm --filter @kynex/api-spec codegen",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
+    "test": "pnpm -r test && pnpm bench:test",
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "bench:test": "node --test \"bench/test/**/*.test.ts\"",
     "bench:typecheck": "node ./lib/motion-experimental/node_modules/typescript/bin/tsc -p bench",

@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skeleton phone test</title>
+<style>body{margin:0;background:#f6f8fc;color:#1f3350;font:17px/1.45 "Plus Jakarta Sans",system-ui,sans-serif}#stage{position:fixed;inset:0;transform:scaleX(-1);display:none;background:#2a3548}#stage>*{position:absolute;inset:0;width:100%;height:100%}#v{object-fit:contain}
+#cue{position:fixed;top:0;left:0;right:0;padding:12px;background:#fffffff0;text-align:center;font-weight:600}#s{padding:84px 20px 20px;position:relative}button{font:inherit;font-weight:600;background:#d8641a;color:#fff;border:0;border-radius:14px;padding:14px 22px}table{border-collapse:collapse;font-size:13px;background:#fff}td,th{border:1px solid #cbd4e0;padding:4px 6px}</style></head>
+<body><div id="stage"><video id="v" playsinline muted></video><canvas id="flat"></canvas><canvas id="solid"></canvas></div><div id="cue">Skeleton phone test</div>
+<div id="s"><p>About 10 minutes. Unplug the phone, stand it upright 3 m away, and keep your whole body in the picture. Move gently or rest.</p><button id="go">Start</button></div>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script><script src="/skeleton.js"></script><script type="module">
+// DESIGN TEST ONLY. Not part of the app. Rules: PHONE-TEST.md. Live camera, one-person pose model, and either today's drawing or concept E on top.
+// Only timing summaries are sent to the laptop: no picture and no body point.
+import { make, FOCUS } from "/bones.js";
+const P = new URLSearchParams(location.search), SEC = +(P.get("sec") ?? 60), HEAT = +(P.get("heat") ?? 300), $ = (i) => document.getElementById(i), v = $("v");
+const IDX = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32], ZI = [11, 12, 23, 24, 25, 26, 27, 28];
+const q = (a, p) => { const x = [...a].sort((m, n) => m - n); return x.length ? Math.round(10 * x[Math.min(x.length - 1, Math.floor(p * x.length))]) / 10 : null; };
+const R = window.__result = { ua: navigator.userAgent, at: new Date().toISOString(), parts: [] };
+const battery = await navigator.getBattery?.().catch(() => null), level = () => (battery ? [battery.level, battery.charging] : null);
+const send = () => fetch("/result", { method: "POST", body: JSON.stringify(R) }).then((r) => r.ok, () => false);
+$("go").onclick = async () => {
+  try {
+    $("s").style.display = "none"; $("stage").style.display = "block"; $("cue").textContent = "Loading";
+    await navigator.wakeLock?.request("screen").catch(() => null);
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } }, audio: false });
+    v.srcObject = stream; await v.play();
+    const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs"), fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    const model = await PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: 1 });
+    const solid = make($("solid")), flat = Skeleton.today(); let ts = 0;
+    const run = (kind, sec, label) => new Promise((done) => {
+      const r = { kind, sec, model: [], draw: [], late: [], n: 0, seen: 0, screen: 0, minutes: [], from: level() }, t0 = performance.now(), warm = 5000; let first = true, over = false;
+      $("solid").style.display = kind === "E" ? "" : "none";
+      const paint = () => { if (over) return; if (performance.now() - t0 > warm) r.screen++; requestAnimationFrame(paint); }; requestAnimationFrame(paint);
+      const frame = (now, meta) => {
+        const el = performance.now() - t0 - warm; $("cue").textContent = `${label}: ${Math.max(0, Math.ceil(sec - el / 1000))} s left`;
+        const w = innerWidth, h = innerHeight, dpr = Math.min(2, devicePixelRatio || 1), A = v.videoWidth / v.videoHeight, a = performance.now(); ts = Math.max(now, ts + 1);
+        let pose = null; model.detectForVideo(v, ts, (o) => { if (o.landmarks.length) pose = { i: o.landmarks[0].map((p) => ({ ...p })), w: o.worldLandmarks[0].map((p) => ({ ...p })) }; });
+        const b = performance.now(), g = $("flat"); if (g.width !== Math.round(w * dpr) || g.height !== Math.round(h * dpr)) { g.width = Math.round(w * dpr); g.height = Math.round(h * dpr); }
+        const x = g.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+        if (pose) {
+          const s = Math.min(w / A, h), map = (px, py) => ({ x: w / 2 + (px - 0.5) * A * s, y: h / 2 + (py - 0.5) * s }); map.s = s;
+          const f = { t: ts, p: IDX.flatMap((k) => [pose.i[k].x, pose.i[k].y]), c: IDX.map((k) => (pose.i[k].visibility > 0.5 ? 2 : pose.i[k].visibility > 0.3 ? 1 : 0)), z: ZI.map((k) => pose.w[k].z), v: [null, null], f: [], fj: [] };
+          const m = (k, j) => (pose.i[k][j] + pose.i[k + 1][j]) / 2, unit = Math.max(20, Math.hypot((m(11, "x") - m(23, "x")) * A, m(11, "y") - m(23, "y")) * s);
+          if (kind === "E") solid.draw(f, map, { w, h, dpr, unit, now, focus: FOCUS.squat, reset: first }); else flat.draw(x, f, map, { w, h, move: "squat", example: false, measured: false, reset: first });
+          first = false;
+        }
+        const c = performance.now();
+        if (el > 0) { r.n++; if (pose) r.seen++; r.model.push(b - a); r.draw.push(c - b); if (meta?.captureTime <= a) r.late.push(c - meta.captureTime); const k = Math.floor(el / 60000); r.minutes[k] = (r.minutes[k] ?? 0) + 1; }
+        if (el < sec * 1000) v.requestVideoFrameCallback(frame);
+        else { over = true; const e = el / 1000; R.parts.push({ kind, sec, resultsPerS: +(r.n / e).toFixed(1), screenPerS: +(r.screen / e).toFixed(1), seenPct: Math.round((100 * r.seen) / r.n), modelMs: [q(r.model, .5), q(r.model, .95)], drawMs: [q(r.draw, .5), q(r.draw, .95)], lateMs: [q(r.late, .5), q(r.late, .95)], perMinute: r.minutes, battery: [r.from, level()] }); done(); }
+      };
+      v.requestVideoFrameCallback(frame);
+    });
+    const order = ["today", "E", "E", "today"];
+    for (const [i, k] of order.entries()) { await run(k, SEC, `Part ${i + 1} of ${HEAT ? 5 : 4}`); send(); }
+    if (HEAT) await run("E", HEAT, "Part 5 of 5");
+    stream.getTracks().forEach((t) => t.stop()); R.done = true; const ok = await send();
+    $("stage").style.display = "none"; $("s").style.display = ""; $("cue").textContent = "Done";
+    $("s").innerHTML = `<p>${ok ? "The timings are on the laptop." : "Sending failed: please take a screenshot."}</p><table><tr><th>Drawing</th><th>Results/s</th><th>Model ms</th><th>Drawing ms</th><th>Camera to drawn ms</th><th>Per minute</th></tr>${R.parts.map((p) => `<tr><td>${p.kind}</td><td>${p.resultsPerS}</td><td>${p.modelMs.join(" / ")}</td><td>${p.drawMs.join(" / ")}</td><td>${p.lateMs.join(" / ")}</td><td>${p.perMinute.join(", ")}</td></tr>`).join("")}</table>`;
+  } catch (e) { R.error = String(e?.stack ?? e); send(); $("cue").textContent = "Stopped: " + e; }
+};
+if (P.has("auto")) $("go").click(); // laptop rehearsal only
+</script></body></html>

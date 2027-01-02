@@ -5,3 +5,4 @@ export * from "./calibration.ts";
 export * from "./measure.ts";
 export * from "./record.ts";
 export * from "./compare.ts";
+export * from "./baseline-session.ts";

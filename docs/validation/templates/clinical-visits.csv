@@ -1,0 +1,1 @@
+participant_code,visit,date,consent_signed(yes),consent_video(yes/no),age_band,sex,height_cm,weight_kg,skin_tone_scale,complaint_area,screening_passed,pain_before_0_10,pain_after_0_10,inclinometer_check_0,inclinometer_check_90,treatment_changed_since_last_visit,stopped_early_reason

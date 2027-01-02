@@ -22,6 +22,9 @@ recording exists**, so none of this is validation of real two-person safety.
 -12, -13; dr-shoulder-flexion-5 3 → 0; dr-squat-8 6 → 3), where NanoDet paused 2. Per-clip holds:
 `efficientdet-real-clip-holds.txt`.
 
+> **Correction, 2 Jan 2027** (`bench/results/2027-01-01-extraction-integrity/AUDIT.md`): the boxes of 23 of the 69 real clips (2,804 of 24,016 pictures) came from another video. With each video's own pictures: **26 of 36 exact, error 38; 60 of 63 unchanged (95.2 %)**; 3 clips paused wrongly, not 9 (squat-1 1 → 0, squat-7 5 → 0, squat-8 6 → 3), and no lunge. Every DH-3 limit is still missed, and DH-2 (22, limit 19) came from a safe tool, so the verdict stays FAIL. "Much worse than NanoDet on real clips" is withdrawn: the two are close.
+
+
 ## 2. The 22 wrong-person frames (WRONG_LOG in `adaptive-replay.ts`)
 | Scenario | Frames | Cause |
 |---|---|---|

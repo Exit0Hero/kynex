@@ -1,8 +1,18 @@
+import { localQuadratic, REFINE_HALF_WIDTH_MS } from "./quadratic.ts";
+export { localQuadratic, REFINE_HALF_WIDTH_MS };
 import { reliabilityOf } from "./reliability.ts";
+import { viewLimitReason } from "./measurement/view-limits.ts";
+import { JointSteadier, RobustEpisodeFinder, smoothHalfMs } from "./measurement/robust.ts";
+import { EpisodeFinder, type EpisodeOptions, linkEpisodes, type MeasureSample, type MovementEpisode, type NotMeasuredReason } from "./measurement/episodes.ts";
 import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts";
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./geometry.ts";
 import { idx, LM, type Side } from "./landmarks.ts";
+import { aheadSide, oneLegLift } from "./exercises/lower.ts";
+import { joint } from "./exercises/helpers.ts";
+import { ElbowDepth } from "./elbow-depth.ts";
+import { anatomical } from "./exercises/anatomy.ts";
+import { lungeProof, marchProof, proofsFor, identityProofsFor, hipRise, HOLD_PROOFS } from "./exercises/right-movement.ts";
 import {
   type Assessed,
   confidenceOf,
@@ -85,6 +95,10 @@ export interface RepRecord {
 export type RepClassification = "completed" | "completed-deviation" | "partial" | "uncertain";
 
 export interface RepObservations {
+  /** Lunge with lungeAnyView: the front knee's own deepest angle (degrees); null when it was not seen well enough. */
+  /** exerciseIdentity: the joint angle the exercise is named after, in the body's own planes. Report only; not clinically validated. */
+  jointAngle?: number;
+  frontKnee?: number | null;
   /**
    * FIX-11: possible use of external support (wall, door, chair) from hand and arm positions. "possible" is an
    * observation, never proof that weight was taken through the hands; "unknown" when the hands were not seen.
@@ -210,6 +224,9 @@ export interface SessionResult {
   discarded?: DiscardedMovement[];
   /** Movements that started but did not become an attempt (see SmallMovement). At most 200 kept. */
   small?: SmallMovement[];
+  /** Sprint 3 (switch measurementEpisodes, off by default): the independent measurement stream summary and its movement
+   * episodes, including movements below the counting threshold. Absent when the switch is off. */
+  measurement?: MeasurementSummary;
   holds: HoldRecord[];
   /** Best range of motion per side (metric units). */
   best: Partial<Record<Side, number>>;
@@ -245,6 +262,16 @@ export interface AssessmentCoverage {
 
 /** Longest frame-to-frame interval still counted as tracked time (the same cap as activeMs). */
 const COVERAGE_FRAME_MS = 200;
+
+/** Sprint 3 Day 1: summary of the measurement stream (counts per reason) and the movement episodes. */
+export interface MeasurementSummary {
+  frames: number;
+  measured: number;
+  notMeasured: Partial<Record<NotMeasuredReason, number>>;
+  episodes: MovementEpisode[];
+  /** Candidate movements smaller than the reliable size, per side (reported as a count only). */
+  belowReliable: Partial<Record<Side, number>>;
+}
 
 export interface TrackerOptions {
   /** Side for unilateral exercises. Defaults to the side closest to the camera. */
@@ -315,6 +342,20 @@ export interface TrackerOptions {
    */
   peakRefinement?: boolean;
   /**
+   * Forward lunge counted at any camera angle (2 Jan 2027, bench/results/2027-01-02-lunge-march/; default off). The
+   * angle check stopped counting although the knee angle was read well. The lunge keeps its own proof (hips drop, one
+   * foot ahead), and form is still not judged below SIDE_MIN_TURN.
+   */
+  lungeAnyView?: boolean;
+  /** Marching needs one leg standing while the other lifts (same folder; default off), so sitting down is not a step. */
+  marchOneLeg?: boolean;
+  /** Refuse a repetition that is clearly another movement (exercises/right-movement.ts). Off by default. */
+  rightMovement?: boolean;
+  /** The same question for the other exercises, and a personal resting angle for sit-to-stand and marching. Off for everyone. */
+  exerciseIdentity?: boolean;
+  /** Elbow curls only: put back the depth the pose model loses (elbow-depth.ts). FAILED its limits on 2 Jan 2027: stays off for everyone. */
+  elbowDepth?: boolean;
+  /**
    * Whole-rep identity check (29 Dec 2026, bench/results/2026-12-29-whole-rep/, attempt 1 passed its frozen criteria
    * on recordings; default off until the owner's phone check). A rep that would be counted is counted only if, between
    * its start and its end, no camera frame was missing (miss()) and no frame was re-acquired or flagged
@@ -349,6 +390,16 @@ export interface TrackerOptions {
    * stretch (>= 300 ms, >= 3 frames, smallest range, range <= 1.0) of rest frames in the 1500 ms before the movement.
    */
   repLocalReference?: boolean | "steadiest";
+  /** Sprint 3 Day 1 (criteria bench/results/2026-12-30-sprint3-day1/CRITERIA.md): record the tracker's own per-frame
+   * metric as a measurement stream and find movement episodes independently of counting. Off by default; counting and
+   * every other output are unchanged when off (and when on). */
+  measurementEpisodes?: boolean;
+  /** Sprint 3C (docs/sprint-3c/): with measurementEpisodes on, find movements with noise handling and the person's own
+   * standing-still limit (measurement/robust.ts). Off by default; not clinically validated. */
+  robustEpisodes?: boolean;
+  /** Sprint 3 Day 6 (bench/results/2026-12-31-sprint3-day6/CRITERIA.md): with measurementEpisodes on, receives each
+   * measurement-stream sample (read only, for the measurement series). Absent by default: nothing changes. */
+  onMeasureSample?: (side: Side, sample: Readonly<MeasureSample>) => void;
   squatOnset?: boolean;
   /**
    * Measurement-side continuity (camera switch measurementSideContinuity; off by default). For both-sided exercises
@@ -371,35 +422,7 @@ export interface TrackerOptions {
 export const SIDE_MARGIN = 0.1;
 export const SIDE_SWITCH_MS = 500;
 
-/** Half-width of the local quadratic fit used by rep peak refinement: at least this, and at least 2.5 frame intervals. */
-export const REFINE_HALF_WIDTH_MS = 100;
 
-/**
- * Local quadratic (Savitzky-Golay-like) smoothing for unevenly timed samples: each value is replaced by the constant term
- * of a least-squares quadratic fitted to the samples within +-halfWidth ms. Zero phase; preserves peaks far better than a
- * causal low-pass. Falls back to a linear fit, then the mean, when a window has too few samples.
- */
-export function localQuadratic(s: readonly { t: number; v: number }[], halfWidth: number): number[] {
-  return s.map((c) => {
-    const w = s.filter((x) => Math.abs(x.t - c.t) <= halfWidth);
-    const n = w.length;
-    if (n < 3) return w.reduce((a, x) => a + x.v, 0) / n;
-    // Normal equations in u = (t - tc) / halfWidth.
-    let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
-    for (const x of w) {
-      const u = (x.t - c.t) / halfWidth;
-      const u2 = u * u;
-      s0 += 1; s1 += u; s2 += u2; s3 += u2 * u; s4 += u2 * u2;
-      y0 += x.v; y1 += x.v * u; y2 += x.v * u2;
-    }
-    const det3 = (a: number[]) => a[0]! * (a[4]! * a[8]! - a[5]! * a[7]!) - a[1]! * (a[3]! * a[8]! - a[5]! * a[6]!) + a[2]! * (a[3]! * a[7]! - a[4]! * a[6]!);
-    const D = det3([s0, s1, s2, s1, s2, s3, s2, s3, s4]);
-    if (n >= 5 && Math.abs(D) > 1e-9) return det3([y0, s1, s2, y1, s2, s3, y2, s3, s4]) / D;
-    const d2 = s0 * s2 - s1 * s1;
-    if (Math.abs(d2) > 1e-9) return (y0 * s2 - s1 * y1) / d2;
-    return y0 / s0;
-  });
-}
 
 /** How much of the body the camera must see. */
 export type Framing = "full" | "upper" | "head";
@@ -518,8 +541,9 @@ function imageTurn(f: PoseFrame): number | null {
 }
 
 export const PARTIAL_CUE: LocalisedText = {
-  en: "Good. Try to go a little further next time.",
-  hi: "अच्छा। अगली बार थोड़ा और आगे तक जाइए।",
+  // Safety fix H17 (owner-approved 30 Dec 2026): never ask the patient to go further than is comfortable.
+  en: "Good. Move only as far as is comfortable.",
+  hi: "अच्छा। जितना आराम से हो सके, उतना ही कीजिए।",
 };
 export const HOLD_CUE: LocalisedText = {
   en: "Hold the end position a little longer.",
@@ -720,6 +744,12 @@ class SideMachine {
   obs: FrameObservation[] = [];
   /** FIX-15: side votes with their progress (RepRule.attributeSide). */
   sideVotes: { p: number; s: Side | null }[] = [];
+  /** RepRule.proofs: per check, pictures of the deep part that said yes and no. */
+  proof: [number, number][] = [];
+  /** lungeAnyView: both knee angles through the movement (unsmoothed where kept), for the front knee's own depth. */
+  /** exerciseIdentity: [progress, true joint angle] at the deepest picture (exercises/anatomy.ts). */
+  jointAt: [number, number] = [-Infinity, NaN];
+  knees: { t: number; left: number; right: number }[] = [];
   readonly side: Side;
 
   constructor(side: Side) {
@@ -753,6 +783,9 @@ class SideMachine {
     this.steadyHi = -Infinity;
     this.obs = [];
     this.sideVotes = [];
+    this.proof = [];
+    this.jointAt = [-Infinity, NaN];
+    this.knees = [];
   }
 
   /** Faults active right now (past the persistence gate). */
@@ -764,8 +797,8 @@ class SideMachine {
 }
 
 /** FIX-15: the side that led at the top of the rep (frames within PEAK_WINDOW of the peak); null if not told apart. */
-function votedSide(votes: { p: number; s: Side | null }[], peakP: number): Side | null {
-  const top = votes.filter((v) => v.p >= peakP - PEAK_WINDOW && v.s !== null);
+function votedSide(votes: { p: number; s: Side | null }[], peakP: number, all = false): Side | null {
+  const top = votes.filter((v) => (all || v.p >= peakP - PEAK_WINDOW) && v.s !== null);
   if (!top.length) return null;
   const left = top.filter((v) => v.s === "left").length;
   return left * 2 === top.length ? null : left * 2 > top.length ? "left" : "right";
@@ -830,12 +863,19 @@ export class ExerciseTracker {
   private sideMode = false;
   private sideModeSince: number | null = null;
   private near: Side = "left";
-  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">) | null;
+  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady" | "proofs">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady" | "proofs">) | null;
+  private elbow: ElbowDepth | null = null;
   readonly holdRule: HoldRule | null;
   /** FP attempt 2: the first cycle after the first placement is still to be judged. */
   private firstCycleWatch = false;
   private readonly opts: Required<Pick<TrackerOptions, "baselineMs" | "minVisibility">> & TrackerOptions;
   private machines: SideMachine[] = [];
+  /** Sprint 3 measurement stream: frame time at which the metric loop last ran, finders per side, counts. */
+  private metricLoopT = -Infinity;
+  private finders = new Map<Side, EpisodeFinder>();
+  private streamFrames = 0;
+  private streamMeasured = 0;
+  private streamReasons: Partial<Record<NotMeasuredReason, number>> = {};
   private lockedSide: Side | null;
   private baseline = new Map<Side, number>();
   private baselineSamples = new Map<Side, number[]>();
@@ -913,6 +953,7 @@ export class ExerciseTracker {
         }
       : null;
     this.opts = { baselineMs: 1500, minVisibility: 0.5, ...options };
+    if (options.elbowDepth && def.id === "elbow-flexion") this.elbow = new ElbowDepth();
     this.repRule = def.reps
       ? {
           enter: 0.35,
@@ -925,6 +966,16 @@ export class ExerciseTracker {
           plantedFeet: 0,
           trackedCycle: false,
           ...def.reps,
+          ...(options.marchOneLeg && def.id === "marching" ? { corroborate: oneLegLift, minRepMs: 250 } : {}),
+          ...(options.lungeAnyView && def.id === "forward-lunge" ? { attributeSide: aheadSide } : {}),
+          ...(options.exerciseIdentity && def.id === "sit-to-stand" ? { restAdapt: 20, corroborate: hipRise } : {}),
+          ...(options.exerciseIdentity && def.id === "marching" ? { restAdapt: 20 } : {}),
+          proofs: [
+            ...(options.marchOneLeg && def.id === "marching" ? [marchProof] : []),
+            ...(options.lungeAnyView && def.id === "forward-lunge" ? [lungeProof] : []),
+            ...(options.rightMovement ? proofsFor(def) : []),
+            ...(options.exerciseIdentity ? identityProofsFor(def) : []),
+          ],
           ...options.overrides?.reps,
         }
       : null;
@@ -1049,6 +1100,68 @@ export class ExerciseTracker {
   }
 
   update(f: PoseFrame): TrackerEvent[] {
+    if (this.elbow) f = this.elbow.apply(f);
+    const events = this.updateCore(f);
+    if (this.opts.measurementEpisodes && f.t === this.lastT) this.observe(f);
+    return events;
+  }
+
+  /** Sprint 3 Day 1: one measurement-stream sample per side from what the tracker measured on this frame (read only). */
+  private observe(f: PoseFrame): void {
+    const held: { side: Side; sample: MeasureSample }[] = [];
+    const rule = this.repRule;
+    const doubt = !!(f.identityDoubt || f.reacquired);
+    const looped = this.metricLoopT === f.t;
+    for (const m of this.machines) {
+      let reason: NotMeasuredReason | null = null;
+      if (doubt) reason = "identity-doubt";
+      else if (!looped) reason = this.status === "placing" || this.status === "calibrating" || this.status === "not-visible" || this.status === "wrong-view" ? this.status : "bridged";
+      else if (m.value === null) reason = "no-value";
+      // Sprint 3 Day 4 (O-1): this side's lowest required-joint visibility and the tracker's own body turn, per frame.
+      let minVis = 1;
+      for (const i of this.def.required(this.sideFor(m, f))) minVis = Math.min(minVis, f.image[i]?.visibility ?? 0);
+      const sample: MeasureSample = { t: f.t, v: reason ? null : m.value, reason, confidence: this.lastVisibility, raw: reason ? null : m.rawValue, minVis, turn: this.turn ?? null };
+      this.streamFrames++;
+      if (reason) this.streamReasons[reason] = (this.streamReasons[reason] ?? 0) + 1;
+      else this.streamMeasured++;
+      this.opts.onMeasureSample?.(m.side, sample);
+      if (!rule) continue;
+      let fd = this.finders.get(m.side);
+      if (!fd) {
+        const o: EpisodeOptions = { direction: rule.target >= rule.rest ? 1 : -1, minMs: rule.minRepMs ?? 400, countRest: rule.rest, countTarget: rule.target, countFull: rule.full ?? 0.85,
+          restOver: this.opts.robustEpisodes ? (from, to) => { const p = this.steadier?.still(from, to, m.side); return p ? this.steadyValue(p, m.side) : null; } : null,
+          peakNear: this.opts.robustEpisodes ? (t, half) => {
+            const vs = (this.steadier?.timesNear(t, 150) ?? []).map((x) => { const p = this.steadier!.fitAt(x, half); return p ? this.steadyValue(p, m.side) : null; });
+            return vs.length && vs.every((v) => v !== null) ? (rule.target >= rule.rest ? Math.max(...vs as number[]) : Math.min(...vs as number[])) : null;
+          } : null };
+        fd = this.opts.robustEpisodes ? new RobustEpisodeFinder(m.side, o, this.machines.length > 1) : new EpisodeFinder(m.side, o);
+        this.finders.set(m.side, fd);
+      }
+      if (this.opts.robustEpisodes) held.push({ side: m.side, sample });
+      else fd.push(sample);
+    }
+    if (!this.opts.robustEpisodes || !held.length) return;
+    // Sprint 3C: the same metric on joints steadied before the angle is worked out; a frame that was not measured stays so.
+    this.steadier ??= new JointSteadier((_, average, fit, sides) => {
+      for (const h of sides) {
+        const at = (p: PoseFrame) => (h.sample.reason ? null : this.steadyValue(p, h.side));
+        this.finders.get(h.side)!.push({ ...h.sample, v: at(average) ?? h.sample.v, raw: at(fit) });
+      }
+    }, smoothHalfMs(rule?.minRepMs ?? 400));
+    this.steadier.push(f, held, doubt);
+  }
+  /** Sprint 3C: the exercise's metric on steadied joints. An exercise done with both sides together, seen from the front with
+   * both sides clear, uses the average of the two: "the nearer side" flips from frame to frame there. */
+  private steadyValue(p: PoseFrame, side: Side): number | null {
+    const one = (s: Side) => { const v = this.def.metric.compute(p, s, { baseline: this.baseline.get(side) ?? null }); return v !== null && Number.isFinite(v) ? v : null; };
+    if (this.def.laterality !== "bilateral") return one(side);
+    const clear = (["left", "right"] as const).every((s) => this.def.required(s).every((i) => (p.image[i]?.visibility ?? 0) >= 0.5));
+    if (clear && Math.abs(this.turn ?? 0) <= 30) { const l = one("left"), r = one("right"); if (l !== null && r !== null) return (l + r) / 2; }
+    return one(this.opts.side ?? nearSide(p));
+  }
+  private steadier: JointSteadier<{ side: Side; sample: MeasureSample }[]> | null = null;
+
+  private updateCore(f: PoseFrame): TrackerEvent[] {
     const events: TrackerEvent[] = [];
     // Never let a duplicated or delayed camera result rewind a live movement.
     if (!Number.isFinite(f.t) || (this.frames > 0 && f.t <= this.lastT)) return events;
@@ -1162,7 +1275,7 @@ export class ExerciseTracker {
 
     // Orientation gate: a side-on exercise measured from the front (or vice versa) gives nonsense numbers.
     this.turn = this.def.viewTurn === "trunk" ? trunkTurn(f) : bodyTurn(f);
-    if (this.turn !== null && !this.sideDef) {
+    if (this.turn !== null && !this.sideDef && !(this.opts.lungeAnyView && this.def.id === "forward-lunge")) {
       const wrong = this.def.view === "side" ? this.turn < SIDE_MIN_TURN : this.turn > FRONT_MAX_TURN;
       if (wrong) {
         this.rightViewSince = null;
@@ -1256,6 +1369,7 @@ export class ExerciseTracker {
     // view, the wrong view or being out of place all count as a tracking gap.
     let anyActive = false;
     let anyHolding = false;
+    this.metricLoopT = f.t;
     for (const m of this.machines) {
       const side = this.sideFor(m, f);
       let v = this.def.metric.compute(f, side, { baseline: this.baseline.get(m.side) ?? null });
@@ -1282,7 +1396,7 @@ export class ExerciseTracker {
         if (m.phase === "active") anyActive = true;
       }
       if (this.holdRule) {
-        if (this.stepHold(m, f.t, events)) anyHolding = true;
+        if (this.stepHold(m, f.t, events, f)) anyHolding = true;
       }
     }
     if (anyActive || anyHolding) this.activeMs += dt;
@@ -1723,6 +1837,12 @@ export class ExerciseTracker {
       m.samples.push(this.sampleOf(m, f, t, v, p));
       if (m.rawValue !== null) m.rawS.push({ t, v: m.rawValue });
       if (r.attributeSide) m.sideVotes.push({ p, s: r.attributeSide(f) });
+      if (this.opts.lungeAnyView && this.attributed) {
+        const g = f.unsmoothed ? { ...f, image: f.unsmoothed.image, world: f.unsmoothed.world } : f;
+        m.knees.push({ t, left: joint(g, "left", "Hip", "Knee", "Ankle") ?? NaN, right: joint(g, "right", "Hip", "Knee", "Ankle") ?? NaN });
+      }
+      if (this.opts.exerciseIdentity && p > m.jointAt[0]) { const a = anatomical(this.def.id, f, this.sideFor(m, f)); if (a !== null) m.jointAt = [p, a]; }
+      if (p >= r.partial) r.proofs?.forEach((q, i) => { const a = q.test(f, this.sideFor(m, f)); if (a !== null) (m.proof[i] ??= [0, 0])[a ? 0 : 1]++; });
       if (r.fastBilateral) {
         const [a, b] = r.fastBilateral.perSide(f);
         if (a !== null && Number.isFinite(a)) { m.bil[0] = Math.min(m.bil[0], a); m.bil[1] = Math.max(m.bil[1], a); }
@@ -1733,7 +1853,7 @@ export class ExerciseTracker {
       if (this.def.metric.observe) m.obs.push(this.def.metric.observe(f, this.sideFor(m, f), { baseline: this.baseline.get(m.side) ?? null }));
       const ref = this.corrReference(m);
       if (r.corroborate && ref !== null) {
-        const c = r.corroborate.measure(f, ref);
+        const c = r.corroborate.measure(f, ref, this.sideFor(m, f));
         if (c !== null && Number.isFinite(c)) m.corrS.push({ p, c });
       }
       const sv = r.steady?.value(f);
@@ -1933,13 +2053,20 @@ export class ExerciseTracker {
         ? { label: r.corroborate.label, value: corrTop === null ? null : Math.round(corrTop * 1000) / 1000, required: Math.round(r.corroborate.required(m.peakV) * 1000) / 1000, ok: false }
         : undefined;
       if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
-      const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
+      // lungeAnyView: the step must be seen on at least half of the deep part of the movement. A one-picture left / right
+      // swap makes a false deepest point with the ankles crossing, so that moment alone is not asked.
+      const deep = this.opts.lungeAnyView ? m.sideVotes.filter((v) => v.p >= r.partial) : [];
+      const stepVote = this.opts.lungeAnyView ? votedSide(deep, Infinity, true) : votedSide(m.sideVotes, m.peakP);
+      const noStep = this.attributed && (this.opts.lungeAnyView
+        ? !deep.length || deep.filter((v) => v.s !== null).length * 2 < deep.length
+        : stepVote === null);
+      const wrong = r.proofs?.find((_, i) => m.proof[i] && m.proof[i]![1] > m.proof[i]![0]);
       const unsteady = r.steady && m.steadyHi - m.steadyLo > r.steady.maxRange;
-      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
+      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : wrong ? wrong.label : unsteady ? `${r.steady!.label} changed during the rep` : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
-      const side = this.attributed ? votedSide(m.sideVotes, m.peakP) : this.def.laterality === "bilateral" ? null : m.side;
+      const side = this.attributed ? stepVote : this.def.laterality === "bilateral" ? null : m.side;
       const unassessed = [...m.checkSeenMs].filter(([id, [seen, unseen]]) => unseen > seen ||
         (this.opts.formNeedsSight && !m.faultsInRep.has(id) && !m.checkRun.get(id)?.enough)).map(([id]) => id);
       for (const id of this.notRunHere()) if (!unassessed.includes(id)) unassessed.push(id);
@@ -1963,6 +2090,13 @@ export class ExerciseTracker {
         ...(uncertainReason !== null ? { uncertainReason } : {}),
       };
       if (m.obs.length) rep.observations = aggregateObservations(m.obs);
+      // The count follows whichever knee bends more, which from the front is often the back one. Depth belongs to the front knee.
+      if (this.opts.lungeAnyView && this.attributed && side) {
+        const S = m.knees.map((k) => ({ t: k.t, v: k[side] })).filter((k) => Number.isFinite(k.v));
+        const fit = S.length >= 5 && S.length * 2 >= m.knees.length ? localQuadratic(S, REFINE_HALF_WIDTH_MS).filter(Number.isFinite) : [];
+        rep.observations = { ...rep.observations, frontKnee: fit.length ? Math.round(Math.min(...fit)) : null };
+      }
+      if (this.opts.exerciseIdentity && Number.isFinite(m.jointAt[1])) rep.observations = { ...rep.observations, jointAngle: Math.round(m.jointAt[1]) };
       rep.observations = { ...rep.observations, turnAtPeak: m.peakTurn === null ? null : Math.round(m.peakTurn) };
       if (uncertainReason !== null) {
         rep.index = this.uncertain.length + 1;
@@ -2184,12 +2318,13 @@ export class ExerciseTracker {
   }
 
   /** Returns true while the side is in the hold zone. */
-  private stepHold(m: SideMachine, t: number, events: TrackerEvent[]): boolean {
+  private stepHold(m: SideMachine, t: number, events: TrackerEvent[], f?: PoseFrame): boolean {
     const h = this.holdRule!;
     const v = m.value!;
     // FIX-13: entering needs the threshold; once holding, only passing `release` (hysteresis) leaves the zone.
     const edge = m.holdStart !== null ? (h.release ?? h.threshold) : h.threshold;
-    const inZone = h.comparator === "gte" ? v >= edge : v <= edge;
+    const right = this.opts.exerciseIdentity && f ? HOLD_PROOFS[this.def.id]?.test(f, m.side) : null;
+    const inZone = (h.comparator === "gte" ? v >= edge : v <= edge) && right !== false;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
     if (inZone) {
@@ -2335,6 +2470,7 @@ export class ExerciseTracker {
   }
 
   finish(): SessionResult {
+    this.steadier?.flush();
     // Fast reps attempt 3: a return still waiting for its confirming frame when the exercise ends is complete.
     if (this.repRule) for (const m of this.machines) {
       if (m.phase === "active" && m.returnT !== null) {
@@ -2392,6 +2528,19 @@ export class ExerciseTracker {
     return { ...r, reps: [...r.reps], holds: [...r.holds], uncertain: [...r.uncertain], small: [...(r.small ?? [])], faultEpisodes: r.faultEpisodes.map((e) => ({ ...e, joints: [...e.joints] })) };
   }
 
+  private measurementSummary(): MeasurementSummary {
+    const episodes = [...this.finders.values()].flatMap((f) => f.snapshot()).sort((a, b) => a.startMs - b.startMs);
+    linkEpisodes(episodes, { reps: this.reps, uncertain: this.uncertain, small: this.small });
+    // Sprint 3 Day 4 (O-3): outside the exercise's measured view limit (SIMULATED) = not used for comparisons.
+    for (const e of episodes) {
+      const outside = viewLimitReason(this.def.id, e.turnAtPeak);
+      if (outside) { e.exclusions = [...e.exclusions, outside]; e.reliable = false; }
+    }
+    const belowReliable: Partial<Record<Side, number>> = {};
+    for (const [s, f] of this.finders) belowReliable[s] = f.belowReliable;
+    return { frames: this.streamFrames, measured: this.streamMeasured, notMeasured: { ...this.streamReasons }, episodes, belowReliable };
+  }
+
   private result(): SessionResult {
     const best: Partial<Record<Side, number>> = {};
     const mean: Partial<Record<Side, number>> = {};
@@ -2412,6 +2561,7 @@ export class ExerciseTracker {
       uncertain: this.uncertain,
       ...(this.opts.wholeRepIdentity ? { discarded: [...this.discarded] } : {}),
       small: this.small,
+      ...(this.opts.measurementEpisodes ? { measurement: this.measurementSummary() } : {}),
       startedAt: this.firstT ?? 0,
       endedAt: this.lastT,
       sides: this.machines.map((m) => m.side),
