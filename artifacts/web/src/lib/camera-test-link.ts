@@ -31,6 +31,7 @@ export function cameraTestLink(href: string, allowed: boolean): string | null {
   consume("camwr", v => setSwitchOverride("wholeRepIdentity", v === "1"));
   consume("camlu", v => setSwitchOverride("lungeAnyView", v === "1"));
   consume("cammo", v => setSwitchOverride("marchOneLeg", v === "1"));
+  consume("camrm", v => setSwitchOverride("rightMovement", v === "1"));
   // 30 Dec 2026 Sprint 2 identity anchor (candidate A, attempt 2): ?camia=1 on, ?camia=0 off.
   consume("camia", v => setSwitchOverride("identityAnchor", v === "1"));
   // 31 Dec 2026 Sprint 3 Day 4 measurement episodes (report data only): ?camme=1 on, ?camme=0 off.

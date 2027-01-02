@@ -149,6 +149,8 @@ export interface CameraSwitches {
   lungeAnyView: boolean;
   /** A marching step needs one standing leg (TrackerOptions.marchOneLeg). Off for everyone; ?cammo=1. */
   marchOneLeg: boolean;
+  /** Refuse a repetition of another movement (TrackerOptions.rightMovement). Test accounts only; ?camrm=1. */
+  rightMovement: boolean;
   /** Sprint 2 candidate A, attempt 2 (30 Dec 2026): start-zone identity anchor, sideways distance; no model, nothing
    * stored. Suspends measuring when the measured body moves sideways from the start spot beyond the exercise's limit.
    * Off everywhere, test accounts included; test link only (?camia=1). Never on for patients without approval. */
@@ -196,6 +198,7 @@ export const SWITCH_KEYS = [
   "wholeRepIdentity",
   "lungeAnyView",
   "marchOneLeg",
+  "rightMovement",
   "identityAnchor",
   "measurementEpisodes",
 ] as const satisfies readonly (keyof CameraSwitches)[];
@@ -236,6 +239,7 @@ export const ORIGINAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   wholeRepIdentity: false,
   lungeAnyView: false,
   marchOneLeg: false,
+  rightMovement: false,
   identityAnchor: false,
   measurementEpisodes: false,
 });
@@ -283,6 +287,7 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
   wholeRepIdentity: false,
   lungeAnyView: false,
   marchOneLeg: false,
+  rightMovement: false,
   identityAnchor: false,
   measurementEpisodes: false,
 });
@@ -291,9 +296,9 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
  * Stage 1 (owner approval 24 Dec 2026, docs/camera-evidence/2026-12-24_leg-identity-activation-plan.md): defaults for
  * test and clinic-demo accounts only, applied under any saved device override. Real patients keep EXPERIMENTAL_SWITCHES.
  */
-export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, wholeRepIdentity: true, lungeAnyView: true, marchOneLeg: true });
+export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, wholeRepIdentity: true, lungeAnyView: true, marchOneLeg: true, rightMovement: true });
 // 29 Dec 2026 (owner: "enable it only for authorized test accounts"): whole-rep identity check on for test accounts;
-// patients unchanged until the owner's final approval. 2 Jan 2027, same terms: lungeAnyView and marchOneLeg.
+// patients unchanged until the owner's final approval. 2 Jan 2027, same terms: lungeAnyView, marchOneLeg and rightMovement.
 
 /** Overrides for a test account's session: the stage 1 defaults, then any saved device override. */
 export function testAccountOverrides(saved: Partial<CameraSwitches> = savedOverrides()): Partial<CameraSwitches> {
@@ -328,7 +333,7 @@ export function resolveSwitches(choice: "original" | "experimental", overrides: 
 
 /** Test accounts: turn one research switch on or off on this device (stored explicitly, so "off" also overrides a
  * test-account default such as leg identity), keeping any other saved override. */
-export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "limbSwapRestore" | "wholeRepIdentity" | "lungeAnyView" | "marchOneLeg" | "identityAnchor" | "measurementEpisodes", on: boolean): void {
+export function setSwitchOverride(key: "displayStabiliser" | "displayLegIdentity" | "cameraFps30" | "asyncQuality" | "hardenedReacquisition" | "eagerFrames" | "hybridDetector" | "twoPersonDetection" | "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "limbSwapRestore" | "wholeRepIdentity" | "lungeAnyView" | "marchOneLeg" | "rightMovement" | "identityAnchor" | "measurementEpisodes", on: boolean): void {
   try {
     const o = parseOverrides(localStorage.getItem(SWITCHES_STORAGE_KEY));
     o[key] = on;
@@ -384,6 +389,7 @@ export function switchesLabel(s: CameraSwitches): string {
     wholeRepIdentity: "WR",
     lungeAnyView: "LU",
     marchOneLeg: "MO",
+    rightMovement: "RM",
     identityAnchor: "IA",
     measurementEpisodes: "ME",
   };
