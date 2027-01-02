@@ -9,6 +9,8 @@ import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIs
 import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./geometry.ts";
 import { idx, LM, type Side } from "./landmarks.ts";
 import { aheadSide, oneLegLift } from "./exercises/lower.ts";
+import { joint } from "./exercises/helpers.ts";
+import { lungeProof, marchProof, proofsFor } from "./exercises/right-movement.ts";
 import {
   type Assessed,
   confidenceOf,
@@ -91,6 +93,8 @@ export interface RepRecord {
 export type RepClassification = "completed" | "completed-deviation" | "partial" | "uncertain";
 
 export interface RepObservations {
+  /** Lunge with lungeAnyView: the front knee's own deepest angle (degrees); null when it was not seen well enough. */
+  frontKnee?: number | null;
   /**
    * FIX-11: possible use of external support (wall, door, chair) from hand and arm positions. "possible" is an
    * observation, never proof that weight was taken through the hands; "unknown" when the hands were not seen.
@@ -341,6 +345,8 @@ export interface TrackerOptions {
   lungeAnyView?: boolean;
   /** Marching needs one leg standing while the other lifts (same folder; default off), so sitting down is not a step. */
   marchOneLeg?: boolean;
+  /** Refuse a repetition that is clearly another movement (exercises/right-movement.ts). Off by default. */
+  rightMovement?: boolean;
   /**
    * Whole-rep identity check (29 Dec 2026, bench/results/2026-12-29-whole-rep/, attempt 1 passed its frozen criteria
    * on recordings; default off until the owner's phone check). A rep that would be counted is counted only if, between
@@ -730,6 +736,10 @@ class SideMachine {
   obs: FrameObservation[] = [];
   /** FIX-15: side votes with their progress (RepRule.attributeSide). */
   sideVotes: { p: number; s: Side | null }[] = [];
+  /** RepRule.proofs: per check, pictures of the deep part that said yes and no. */
+  proof: [number, number][] = [];
+  /** lungeAnyView: both knee angles through the movement (unsmoothed where kept), for the front knee's own depth. */
+  knees: { t: number; left: number; right: number }[] = [];
   readonly side: Side;
 
   constructor(side: Side) {
@@ -763,6 +773,8 @@ class SideMachine {
     this.steadyHi = -Infinity;
     this.obs = [];
     this.sideVotes = [];
+    this.proof = [];
+    this.knees = [];
   }
 
   /** Faults active right now (past the persistence gate). */
@@ -840,7 +852,7 @@ export class ExerciseTracker {
   private sideMode = false;
   private sideModeSince: number | null = null;
   private near: Side = "left";
-  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady">) | null;
+  readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady" | "proofs">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady" | "proofs">) | null;
   readonly holdRule: HoldRule | null;
   /** FP attempt 2: the first cycle after the first placement is still to be judged. */
   private firstCycleWatch = false;
@@ -941,8 +953,13 @@ export class ExerciseTracker {
           plantedFeet: 0,
           trackedCycle: false,
           ...def.reps,
-          ...(options.marchOneLeg && def.id === "marching" ? { corroborate: oneLegLift } : {}),
+          ...(options.marchOneLeg && def.id === "marching" ? { corroborate: oneLegLift, minRepMs: 250 } : {}),
           ...(options.lungeAnyView && def.id === "forward-lunge" ? { attributeSide: aheadSide } : {}),
+          proofs: [
+            ...(options.marchOneLeg && def.id === "marching" ? [marchProof] : []),
+            ...(options.lungeAnyView && def.id === "forward-lunge" ? [lungeProof] : []),
+            ...(options.rightMovement ? proofsFor(def) : []),
+          ],
           ...options.overrides?.reps,
         }
       : null;
@@ -1803,6 +1820,11 @@ export class ExerciseTracker {
       m.samples.push(this.sampleOf(m, f, t, v, p));
       if (m.rawValue !== null) m.rawS.push({ t, v: m.rawValue });
       if (r.attributeSide) m.sideVotes.push({ p, s: r.attributeSide(f) });
+      if (this.opts.lungeAnyView && this.attributed) {
+        const g = f.unsmoothed ? { ...f, image: f.unsmoothed.image, world: f.unsmoothed.world } : f;
+        m.knees.push({ t, left: joint(g, "left", "Hip", "Knee", "Ankle") ?? NaN, right: joint(g, "right", "Hip", "Knee", "Ankle") ?? NaN });
+      }
+      if (p >= r.partial) r.proofs?.forEach((q, i) => { const a = q.test(f, this.sideFor(m, f)); if (a !== null) (m.proof[i] ??= [0, 0])[a ? 0 : 1]++; });
       if (r.fastBilateral) {
         const [a, b] = r.fastBilateral.perSide(f);
         if (a !== null && Number.isFinite(a)) { m.bil[0] = Math.min(m.bil[0], a); m.bil[1] = Math.max(m.bil[1], a); }
@@ -2020,8 +2042,9 @@ export class ExerciseTracker {
       const noStep = this.attributed && (this.opts.lungeAnyView
         ? !deep.length || deep.filter((v) => v.s !== null).length * 2 < deep.length
         : stepVote === null);
+      const wrong = r.proofs?.find((_, i) => m.proof[i] && m.proof[i]![1] > m.proof[i]![0]);
       const unsteady = r.steady && m.steadyHi - m.steadyLo > r.steady.maxRange;
-      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
+      const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : wrong ? wrong.label : unsteady ? `${r.steady!.label} changed during the rep` : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
@@ -2049,6 +2072,12 @@ export class ExerciseTracker {
         ...(uncertainReason !== null ? { uncertainReason } : {}),
       };
       if (m.obs.length) rep.observations = aggregateObservations(m.obs);
+      // The count follows whichever knee bends more, which from the front is often the back one. Depth belongs to the front knee.
+      if (this.opts.lungeAnyView && this.attributed && side) {
+        const S = m.knees.map((k) => ({ t: k.t, v: k[side] })).filter((k) => Number.isFinite(k.v));
+        const fit = S.length >= 5 && S.length * 2 >= m.knees.length ? localQuadratic(S, REFINE_HALF_WIDTH_MS).filter(Number.isFinite) : [];
+        rep.observations = { ...rep.observations, frontKnee: fit.length ? Math.round(Math.min(...fit)) : null };
+      }
       rep.observations = { ...rep.observations, turnAtPeak: m.peakTurn === null ? null : Math.round(m.peakTurn) };
       if (uncertainReason !== null) {
         rep.index = this.uncertain.length + 1;

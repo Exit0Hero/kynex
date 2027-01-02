@@ -291,9 +291,9 @@ export const EXPERIMENTAL_SWITCHES: Readonly<CameraSwitches> = Object.freeze({
  * Stage 1 (owner approval 24 Dec 2026, docs/camera-evidence/2026-12-24_leg-identity-activation-plan.md): defaults for
  * test and clinic-demo accounts only, applied under any saved device override. Real patients keep EXPERIMENTAL_SWITCHES.
  */
-export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, wholeRepIdentity: true });
+export const TEST_ACCOUNT_DEFAULTS: Readonly<Partial<CameraSwitches>> = Object.freeze({ displayLegIdentity: true, asyncQuality: true, wholeRepIdentity: true, lungeAnyView: true, marchOneLeg: true });
 // 29 Dec 2026 (owner: "enable it only for authorized test accounts"): whole-rep identity check on for test accounts;
-// patients unchanged until the owner's final approval.
+// patients unchanged until the owner's final approval. 2 Jan 2027, same terms: lungeAnyView and marchOneLeg.
 
 /** Overrides for a test account's session: the stage 1 defaults, then any saved device override. */
 export function testAccountOverrides(saved: Partial<CameraSwitches> = savedOverrides()): Partial<CameraSwitches> {

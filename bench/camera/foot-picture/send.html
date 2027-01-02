@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Send test files</title>
+<style>body{font:18px/1.5 system-ui;margin:24px;color:#1f3350;background:#f6f8fc}input{font-size:18px;margin:16px 0;display:block}</style>
+<h1>Send the camera-rate files</h1><p>Choose all files that start with <b>camera-rate-</b> in Downloads.</p><input type="file" multiple id="f"><div id="o"></div>
+<script>document.getElementById("f").onchange=async(e)=>{for(const f of e.target.files){const p=document.createElement("p"),name=f.name.replace(/ /g,"");p.textContent=f.name+": sending";document.getElementById("o").append(p);const ok=await fetch("/send/"+encodeURIComponent(name),{method:"POST",body:f}).then(r=>r.ok,()=>false);p.textContent=f.name+(ok?": arrived on the laptop":": not accepted");}};</script>
