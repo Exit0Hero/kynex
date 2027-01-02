@@ -5,11 +5,11 @@ import { EXPERIMENTAL_SWITCHES, ORIGINAL_SWITCHES, parseOverrides, resolveSwitch
 test("defaults reproduce the previous bundles exactly", () => {
   assert.deepEqual(resolveSwitches("original"), {
     subjectContinuity: false, twoPersonDetection: false, outlierRejection: false, measurementSmoothing: true,
-    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false, wholeRepIdentity: false, lungeAnyView: false, marchOneLeg: false, rightMovement: false, identityAnchor: false, measurementEpisodes: false,
+    displaySmoothing: false, cameraFrameScheduling: false, workerInference: false, captureTimestamps: false, continuitySelection: false, repPeakRefinement: false, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false, wholeRepIdentity: false, lungeAnyView: false, marchOneLeg: false, rightMovement: false, exerciseIdentity: false, identityAnchor: false, measurementEpisodes: false,
   });
   assert.deepEqual(resolveSwitches("experimental"), {
     subjectContinuity: true, twoPersonDetection: false, outlierRejection: true, measurementSmoothing: true,
-    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: true, repPeakRefinement: true, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false, wholeRepIdentity: false, lungeAnyView: false, marchOneLeg: false, rightMovement: false, identityAnchor: false, measurementEpisodes: false,
+    displaySmoothing: true, cameraFrameScheduling: true, workerInference: true, captureTimestamps: false, continuitySelection: true, repPeakRefinement: true, limbSwapGuard: false, jointJumpGuard: false, measurementSideContinuity: false, jointJumpAdaptive: false, secondaryVerification: false, secondaryLightning: false, secondaryThunder: false, secondaryAudit: false, secondaryRelativeBudgets: false, secondaryRobustIdentity: false, jointJumpSecondaryAssisted: false, displayStabiliser: false, displayLegIdentity: false, cameraFps30: false, asyncQuality: false, hardenedReacquisition: false, eagerFrames: false, hybridDetector: false, calfStandingReference: false, reacquiredReference: false, sideModeUnassessed: false, limbSwapRestore: false, wholeRepIdentity: false, lungeAnyView: false, marchOneLeg: false, rightMovement: false, exerciseIdentity: false, identityAnchor: false, measurementEpisodes: false,
   });
 });
 
@@ -31,8 +31,8 @@ test("malformed overrides are ignored, never thrown", () => {
 });
 
 test("label is stable and complete", () => {
-  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P0 OR1 MS1 DS1 CF1 WI1 CT0 CS1 PR1 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0 WR0 LU0 MO0 RM0 IA0 ME0");
-  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0 WR0 LU0 MO0 RM0 IA0 ME0");
+  assert.equal(switchesLabel(resolveSwitches("experimental")), "SC1 2P0 OR1 MS1 DS1 CF1 WI1 CT0 CS1 PR1 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0 WR0 LU0 MO0 RM0 EI0 IA0 ME0");
+  assert.equal(switchesLabel(resolveSwitches("original")), "SC0 2P0 OR0 MS1 DS0 CF0 WI0 CT0 CS0 PR0 LS0 JJ0 MC0 JA0 SV0 SL0 ST0 SA0 SR0 SI0 JS0 DT0 LI0 F30 AQ0 HR0 EF0 HY0 CR0 RR0 SU0 LR0 WR0 LU0 MO0 RM0 EI0 IA0 ME0");
 });
 
 test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts only; a device 'off' still wins", async () => {
@@ -43,12 +43,12 @@ test("stage 1 (24 Dec 2026): leg identity is on by default for test accounts onl
   assert.equal(resolveSwitches("experimental", testAccountOverrides({ displayLegIdentity: false })).displayLegIdentity, false);
   // Only leg identity, the async quality check and the whole-rep identity check differ from the patient defaults.
   const t = resolveSwitches("experimental", testAccountOverrides({}));
-  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality" && k !== "wholeRepIdentity" && k !== "lungeAnyView" && k !== "marchOneLeg" && k !== "rightMovement") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
+  for (const k of SWITCH_KEYS) if (k !== "displayLegIdentity" && k !== "asyncQuality" && k !== "wholeRepIdentity" && k !== "lungeAnyView" && k !== "marchOneLeg" && k !== "rightMovement" && k !== "exerciseIdentity") assert.equal(t[k], EXPERIMENTAL_SWITCHES[k], k);
   assert.equal(EXPERIMENTAL_SWITCHES.wholeRepIdentity, false, "29 Dec: whole-rep identity check, patients unchanged");
   assert.equal(ORIGINAL_SWITCHES.wholeRepIdentity, false);
   assert.equal(t.wholeRepIdentity, true, "29 Dec: whole-rep identity check on for test accounts");
   assert.equal(resolveSwitches("experimental", testAccountOverrides({ wholeRepIdentity: false })).wholeRepIdentity, false, "?camwr=0 still wins");
-  for (const k of ["lungeAnyView", "marchOneLeg", "rightMovement"] as const) {
+  for (const k of ["lungeAnyView", "marchOneLeg", "rightMovement", "exerciseIdentity"] as const) {
     assert.equal(EXPERIMENTAL_SWITCHES[k], false, `2 Jan 2027: ${k}, patients unchanged`);
     assert.equal(ORIGINAL_SWITCHES[k], false);
     assert.equal(t[k], true, `2 Jan 2027: ${k} on for test accounts`);
