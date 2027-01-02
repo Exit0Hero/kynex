@@ -18,13 +18,13 @@ export function read(file: string): Markers[] {
   }
   return out;
 }
-const TASKS: [string, string, string, number[]][] = [["m01", "deep squat", "squat", [0]], ["m03", "inline lunge", "forward-lunge", [0, 90, -90]], ["m05", "sit to stand", "sit-to-stand", [0]], ["m06", "standing straight leg raise", "hip-flexion", [0]], ["m07", "shoulder abduction", "shoulder-abduction", [0]], ["m08", "shoulder extension", "shoulder-extension", [90, -90]], ["m09", "shoulder rotation", "shoulder-external-rotation", [0]]];
+const TASKS: [string, string, string, number[]][] = [["m01", "deep squat", "squat", [0]], ["m03", "inline lunge", "forward-lunge", [0, 90, -90]], ["m05", "sit to stand", "sit-to-stand", [90, -90]], ["m07", "shoulder abduction", "shoulder-abduction", [0]]];
 if (process.argv[1]?.endsWith("prmd.ts")) {
   const root = process.argv[2]!;
   for (const [m, name, id, turns] of TASKS) { let d: ReturnType<typeof getExercise>; try { d = getExercise(id); } catch { d = undefined as never; } if (!d) { console.log(`${name}: no exercise called ${id}`); continue; }
     for (const [lab, sub, ext] of [["done properly", "Movements/Vicon/Positions", ""], ["done wrongly ", "Incorrect Movements/Vicon/Positions", "_inc"]] as const) { const T = { people: 0, rep: 0, full: 0, clean: 0 }, F: Record<string, number> = {}; if (!existsSync(`${root}/${sub}`)) { console.log("missing", sub); continue; }
       for (const f of readdirSync(`${root}/${sub}`).filter((x) => x.startsWith(m) && x.endsWith(`positions${ext}.txt`))) { const ms = read(`${root}/${sub}/${f}`); if (!ms.length) continue; T.people++; let best: { rep: number; full: number; clean: number; f: Record<string, number> } | null = null;
-        for (const turn of turns) { const c = count(prepare(picture(ready(ms, d.setup?.position ?? "standing"), turn) as never), d, { rightMovement: true, exerciseIdentity: true }), full = c.full as unknown as { faults: string[] }[], g: Record<string, number> = {}; for (const r of full) for (const x of r.faults) g[x] = (g[x] ?? 0) + 1; const b = { rep: full.length + c.shallow.length, full: full.length, clean: full.filter((r) => !r.faults.length).length, f: g }; if (!best || b.rep > best.rep) best = b; }
+        for (const turn of turns) { const c = count(prepare(picture(ready(ms, d.position), turn) as never), d, { rightMovement: true, exerciseIdentity: true }), full = c.full as unknown as { faults: string[] }[], g: Record<string, number> = {}; for (const r of full) for (const x of r.faults) g[x] = (g[x] ?? 0) + 1; const b = { rep: full.length + c.shallow.length, full: full.length, clean: full.filter((r) => !r.faults.length).length, f: g }; if (!best || b.rep > best.rep) best = b; }
         T.rep += best!.rep; T.full += best!.full; T.clean += best!.clean; for (const [k, v] of Object.entries(best!.f)) F[k] = (F[k] ?? 0) + v; }
       console.log(`${name} (${id}), ${lab}: ${T.people} people, about ${T.people * 10} repetitions | recognised ${T.rep} | full ${T.full} | full with no fault ${T.clean} | faults ${JSON.stringify(F)}`); } }
 }
