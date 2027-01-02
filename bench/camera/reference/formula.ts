@@ -5,7 +5,7 @@ const [dir, who, verbose] = process.argv.slice(2), avg = (x: number[]) => x.redu
 console.log("angle | task | people | mean abs | rms | bias | 95% | shape rms | range error | error at the top tenth | follows lab (r)");
 for (const [a, A] of Object.entries(ANGLES)) if (A.lab) for (const task of A.tasks) {
   const all: number[] = [], raised: number[] = [], shape: number[] = [], range: number[] = [], top: number[] = [], rr: number[] = []; let n = 0;
-  for (const person of who!.split(",")) { const L = lab(dir!, person, task, 0); if (!L) continue; n++; const mine: number[] = [];
+  for (const person of who!.split(",")) { const L = lab(dir!, person, task, 0, person === "4162" ? "4279" : person); if (!L) continue; n++; const mine: number[] = [];
     for (const s of ["left", "right"] as const) { const o: number[] = [], z: number[] = []; L.frames.forEach((f, i) => { const x = A.ours(f, s), y = L.angles[i]![A.lab!(s)]! * 57.2958; if (Number.isFinite(x) && Number.isFinite(y)) { o.push(x); z.push(y); if (a.startsWith("side") && y > 15 && Math.abs(L.angles[i]![A.lab!(s).replace("Abduction_Adduction", "Flexion_Extension")]! * 57.2958) < 25) raised.push(Math.abs(x - y)); } });
       if (o.length < 50) continue; const d = o.map((x, i) => x - z[i]!), m = avg(d), mo = avg(o), mz = avg(z), h = q(z, 0.9); all.push(...d); mine.push(...d); shape.push(...d.map((x) => x - m)); range.push(q(o, 0.98) - q(o, 0.02) - q(z, 0.98) + q(z, 0.02)); top.push(avg(d.filter((_, i) => z[i]! >= h)));
       rr.push(avg(o.map((x, i) => (x - mo) * (z[i]! - mz))) / Math.sqrt(avg(o.map((x) => (x - mo) ** 2)) * avg(z.map((x) => (x - mz) ** 2)))); }

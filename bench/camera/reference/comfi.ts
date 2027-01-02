@@ -11,10 +11,11 @@ export function camera(dir: string, person: string, cam: number) {
   return { R: yamlRows(e), t: e.match(/translation_vector: \[([^\]]+)\]/)![1]!.split(",").map(Number), fx: K[0]!, cx: K[2]!, fy: K[4]!, cy: K[5]! };
 }
 export type Lab = { frames: PoseFrame[]; angles: Record<string, number>[]; facing: number[] };
+/** view: whose camera to place the person in (marker-only use; person 4162 has no single camera file). */
 /** facing: degrees between the person's front and the camera (0 = facing it, 90 = side-on, + = the person's left side nearer). */
-export function lab(dir: string, person: string, task: string, cam: number): Lab | null {
+export function lab(dir: string, person: string, task: string, cam: number, view = person): Lab | null {
   const d = `${dir}/mocap/aligned/${person}/${task}`; if (!existsSync(`${d}/joint_center_positions.csv`) || !existsSync(`${d}/joint_angles.csv`)) return null;
-  const C = camera(dir, person, cam), facing: number[] = [];
+  const C = camera(dir, view, cam), facing: number[] = [];
   const toCam = (r: Record<string, number>, n: string): V => { const p = ["X", "Y", "Z"].map((a, k) => r[`${n}_${a}`]! / 1000 - C.t[k]!), q = [0, 1, 2].map((k) => C.R[0]![k]! * p[0]! + C.R[1]![k]! * p[1]! + C.R[2]![k]! * p[2]!); return { x: q[0]!, y: q[1]!, z: q[2]! }; };
   const frames = csv(`${d}/joint_center_positions.csv`).map((r, k) => {
     const g = (n: string) => toCam(r, n), nk = g("Neck"), lh = g("Left_Hip"), rh = g("Right_Hip"), w: V[] = Array.from({ length: 33 }, () => ({ x: nk.x, y: nk.y - 0.15, z: nk.z }));

@@ -10,7 +10,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME, headless: 
 await p.route("https://kx.local/**", (r) => {
   const u = new URL(r.request().url()).pathname, send = (f, t) => r.fulfill({ body: readFileSync(f), contentType: t });
   if (u === "/") return r.fulfill({ body: "<!doctype html>", contentType: "text/html" });
-  if (u === "/vision.mjs") return send(VISION, "text/javascript"); if (u === "/model.task") return send(join(WEB, "models/pose_landmarker_full.task"), "application/octet-stream");
+  if (u === "/vision.mjs") return send(VISION, "text/javascript"); if (u === "/model.task") return send(process.env.MODEL ?? join(WEB, "models/pose_landmarker_full.task"), "application/octet-stream");
   if (u.startsWith("/wasm/")) return send(join(WEB, "mediapipe/wasm", u.slice(6)), u.endsWith(".wasm") ? "application/wasm" : "text/javascript");
   const pic = source.serve(u); return pic ? r.fulfill({ body: pic, contentType: "image/jpeg", headers: { "cache-control": "no-store" } }) : r.fulfill({ status: 404, body: "" });
 });
