@@ -13,7 +13,7 @@ export function prehab(dir: string, from = 0, to = Infinity, turnDeg = 0): PoseF
   }
   return out;
 }
-/** Seconds of each movement, by eye from stick-figure strips before any counter was run. Same routine for everyone. Subjects 07-12 are kept unseen. */
+/** Seconds of each movement, by eye from stick-figure strips before any counter was run. Same routine for everyone. */
 export const ROUTINE: Record<string, Record<string, [number, number]>> = {
   subject_00: { "arms out to the side": [32, 47], punches: [88, 120], "side leg raise": [130, 164], marching: [168, 195.5], standing: [196, 229], "step and punch": [261, 290], "foot behind": [303, 327], "squat, arms up": [341, 364], "side step": [369, 401], "star arms and step": [408, 437] },
   subject_01: { "arms out to the side": [25, 43], punches: [72, 101], "side leg raise": [102, 130], marching: [136, 159], standing: [159, 184], "step and punch": [185, 209], "foot behind": [213, 250], "squat, arms up": [256, 278], "side step": [282, 310], "star arms and step": [317, 355] },
@@ -22,4 +22,11 @@ export const ROUTINE: Record<string, Record<string, [number, number]>> = {
   subject_04: { "arms out to the side": [22, 40], punches: [57, 83], "side leg raise": [83, 117], marching: [117, 144.5], standing: [145, 166], "step and punch": [167, 199], "foot behind": [205, 241], "squat, arms up": [244, 271], "side step": [272, 303], "star arms and step": [304, 349] },
   subject_05: { "arms out to the side": [27, 48], punches: [75, 105], "side leg raise": [105, 142], marching: [142, 168.5], standing: [170, 188], "step and punch": [189, 215], "foot behind": [215, 248], "squat, arms up": [250, 272], "side step": [277, 310], "star arms and step": [315, 351] },
   subject_06: { "arms out to the side": [27, 48], punches: [75, 110], "side leg raise": [113, 143], marching: [144, 164], standing: [166, 195], "step and punch": [196, 234], "foot behind": [242, 274], "squat, arms up": [275, 298], "side step": [303, 328], "star arms and step": [332, 366] },
+  // Labelled and run once, after the rule was frozen in a28eefd6. No longer unseen.
+  subject_07: { "arms out to the side": [19, 36], punches: [55, 78], "side leg raise": [78, 97.5], marching: [97, 117], standing: [117, 129], "step and punch": [130, 155], "foot behind": [155, 177], "squat, arms up": [178, 200], "side step": [203, 220], "star arms and step": [223, 257] },
+  subject_08: { "arms out to the side": [28, 45], punches: [70, 99], "side leg raise": [103, 138], marching: [138.5, 165.5], standing: [167, 195], "step and punch": [211, 226], "squat, arms up": [269, 294], "side step": [311, 334], "star arms and step": [340, 370] },
+  subject_09: { "arms out to the side": [22, 36], punches: [56, 86], "side leg raise": [92, 114], marching: [114.5, 140], standing: [140, 160], "step and punch": [164, 190], "foot behind": [193, 214], "squat, arms up": [223, 243], "side step": [248, 273], "star arms and step": [274, 311] },
+  subject_10: { "arms out to the side": [25, 40], punches: [67, 106], "side leg raise": [110, 141], marching: [141, 168], standing: [170, 193], "step and punch": [195, 234], "squat, arms up": [298, 321], "side step": [324, 350], "star arms and step": [352, 388] },
+  subject_11: { "arms out to the side": [32, 46], punches: [73, 105], "side leg raise": [106, 137], marching: [141, 167], standing: [168, 190], "step and punch": [192, 250], "squat, arms up": [310, 338] },
+  subject_12: { "arms out to the side": [31, 46], punches: [73, 105], "side leg raise": [106, 137.5], marching: [138, 168], standing: [168, 190], "step and punch": [197, 231], "squat, arms up": [287, 314], "side step": [330, 358] },
 };

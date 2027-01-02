@@ -46,3 +46,27 @@ test("lungeAnyView: lunges towards the camera count; squats never do, from any a
   }
   for (const turn of [0, 30, 45, 60, 80]) assert.equal(count("forward-lunge", wave(5, 2500, (h) => ({ kneeFlex: 100 * h, turn })), { lungeAnyView: true }).length, 0, `squat at ${turn}`);
 });
+
+test("marching is not a lunge; quick steps are no longer dropped", () => {
+  const steps = wave(8, 1400, (h, k) => ({ hipFlexL: k % 2 ? 0 : 80 * h, hipFlexR: k % 2 ? 80 * h : 0 }));
+  assert.equal(count("forward-lunge", steps, { lungeAnyView: true }).length, 0);
+  const quick = wave(8, 480, (h, k) => ({ hipFlexL: k % 2 ? 0 : 80 * h, hipFlexR: k % 2 ? 80 * h : 0 }));
+  assert.equal(count("marching", quick).length, 0, "today: too quick");
+  assert.equal(count("marching", quick, { marchOneLeg: true }).length, 8);
+});
+
+test("lungeAnyView reports the front knee's own depth, whichever knee bends more", () => {
+  const tr = new ExerciseTracker(getExercise("forward-lunge")!, { placement: true, lungeAnyView: true });
+  for (const f of lunges(["left", "right"])) tr.update(f);
+  const reps = tr.finish().reps;
+  assert.equal(reps.length, 2);
+  for (const r of reps) assert.ok(typeof r.observations?.frontKnee === "number" && r.observations.frontKnee > 30 && r.observations.frontKnee < 140, String(r.observations?.frontKnee));
+});
+
+test("rightMovement: off by default; refuses a lunge as a squat and keeps every squat", () => {
+  const sq = wave(5, 2500, (h) => ({ kneeFlex: 100 * h }));
+  assert.equal(count("squat", sq).length, count("squat", sq, { rightMovement: true }).length);
+  assert.ok(count("squat", sq).length >= 4);
+  const l = seenFrom(lunges(["left", "right", "left", "right"]), 75), today = count("squat", l).length;
+  assert.ok(count("squat", l, { rightMovement: true }).length === 0, `today ${today}`);
+});
