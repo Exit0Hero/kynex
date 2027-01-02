@@ -33,12 +33,18 @@ export function limb(f: PoseFrame, side: Side, from: "Shoulder" | "Hip", to: "El
   return { forward: Math.atan2(fw, d) * DEG, out: Math.atan2(l, d) * DEG, total: Math.acos(Math.max(-1, Math.min(1, d))) * DEG };
 }
 
+/** How far a thigh is lifted out to its own side, measured from the line of the hips as a laboratory does (a hip that hikes is not leg lift). */
+export function hipSide(f: PoseFrame, side: Side): number | null {
+  const line = unit(sub(wld(f, LM.leftHip), wld(f, LM.rightHip))), v = unit(sub(wldS(f, side, "Knee"), wldS(f, side, "Hip")));
+  return line && v ? Math.asin(Math.max(-1, Math.min(1, dot(line, v) * (side === "left" ? 1 : -1)))) * DEG : null;
+}
+
 export function anatomical(id: string, f: PoseFrame, side: Side): number | null {
   const hip = () => limb(f, side, "Hip", "Knee"), arm = () => limb(f, side, "Shoulder", "Elbow"), knee = (s: Side) => { const k = joint(f, s, "Hip", "Knee", "Ankle"); return k === null ? null : 180 - k; };
   switch (id) {
     case "marching": case "straight-leg-raise": return hip()?.forward ?? null;
     case "hip-extension": { const h = hip(); return h ? -h.forward : null; }
-    case "hip-abduction": return hip()?.out ?? null;
+    case "hip-abduction": return hipSide(f, side);
     case "shoulder-abduction": case "shoulder-flexion": case "lower-traps-wall-band": return arm()?.total ?? null;
     case "squat": case "squats-foam-pad": { const a = knee("left"), b = knee("right"); return a === null || b === null ? null : (a + b) / 2; }
     case "sit-to-stand": case "ball-squats": case "seated-knee-extension": case "hamstring-curl": case "forward-lunge": return knee(side);

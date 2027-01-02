@@ -10,6 +10,7 @@ import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./ge
 import { idx, LM, type Side } from "./landmarks.ts";
 import { aheadSide, oneLegLift } from "./exercises/lower.ts";
 import { joint } from "./exercises/helpers.ts";
+import { ElbowDepth } from "./elbow-depth.ts";
 import { anatomical } from "./exercises/anatomy.ts";
 import { lungeProof, marchProof, proofsFor, identityProofsFor, hipRise, HOLD_PROOFS } from "./exercises/right-movement.ts";
 import {
@@ -352,6 +353,8 @@ export interface TrackerOptions {
   rightMovement?: boolean;
   /** The same question for the other exercises, and a personal resting angle for sit-to-stand and marching. Off for everyone. */
   exerciseIdentity?: boolean;
+  /** Elbow curls only: put back the depth the pose model loses (elbow-depth.ts). FAILED its limits on 2 Jan 2027: stays off for everyone. */
+  elbowDepth?: boolean;
   /**
    * Whole-rep identity check (29 Dec 2026, bench/results/2026-12-29-whole-rep/, attempt 1 passed its frozen criteria
    * on recordings; default off until the owner's phone check). A rep that would be counted is counted only if, between
@@ -861,6 +864,7 @@ export class ExerciseTracker {
   private sideModeSince: number | null = null;
   private near: Side = "left";
   readonly repRule: (Required<Omit<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady" | "proofs">> & Pick<RepRule, "corroborate" | "attributeSide" | "fastBilateral" | "steady" | "proofs">) | null;
+  private elbow: ElbowDepth | null = null;
   readonly holdRule: HoldRule | null;
   /** FP attempt 2: the first cycle after the first placement is still to be judged. */
   private firstCycleWatch = false;
@@ -949,6 +953,7 @@ export class ExerciseTracker {
         }
       : null;
     this.opts = { baselineMs: 1500, minVisibility: 0.5, ...options };
+    if (options.elbowDepth && def.id === "elbow-flexion") this.elbow = new ElbowDepth();
     this.repRule = def.reps
       ? {
           enter: 0.35,
@@ -1095,6 +1100,7 @@ export class ExerciseTracker {
   }
 
   update(f: PoseFrame): TrackerEvent[] {
+    if (this.elbow) f = this.elbow.apply(f);
     const events = this.updateCore(f);
     if (this.opts.measurementEpisodes && f.t === this.lastT) this.observe(f);
     return events;
