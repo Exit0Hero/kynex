@@ -774,8 +774,8 @@ class SideMachine {
 }
 
 /** FIX-15: the side that led at the top of the rep (frames within PEAK_WINDOW of the peak); null if not told apart. */
-function votedSide(votes: { p: number; s: Side | null }[], peakP: number): Side | null {
-  const top = votes.filter((v) => v.p >= peakP - PEAK_WINDOW && v.s !== null);
+function votedSide(votes: { p: number; s: Side | null }[], peakP: number, all = false): Side | null {
+  const top = votes.filter((v) => (all || v.p >= peakP - PEAK_WINDOW) && v.s !== null);
   if (!top.length) return null;
   const left = top.filter((v) => v.s === "left").length;
   return left * 2 === top.length ? null : left * 2 > top.length ? "left" : "right";
@@ -2013,13 +2013,19 @@ export class ExerciseTracker {
         ? { label: r.corroborate.label, value: corrTop === null ? null : Math.round(corrTop * 1000) / 1000, required: Math.round(r.corroborate.required(m.peakV) * 1000) / 1000, ok: false }
         : undefined;
       if (corr) corr.ok = corr.value !== null && corr.value >= corr.required;
-      const noStep = this.attributed && votedSide(m.sideVotes, m.peakP) === null;
+      // lungeAnyView: the step must be seen on at least half of the deep part of the movement. A one-picture left / right
+      // swap makes a false deepest point with the ankles crossing, so that moment alone is not asked.
+      const deep = this.opts.lungeAnyView ? m.sideVotes.filter((v) => v.p >= r.partial) : [];
+      const stepVote = this.opts.lungeAnyView ? votedSide(deep, Infinity, true) : votedSide(m.sideVotes, m.peakP);
+      const noStep = this.attributed && (this.opts.lungeAnyView
+        ? !deep.length || deep.filter((v) => v.s !== null).length * 2 < deep.length
+        : stepVote === null);
       const unsteady = r.steady && m.steadyHi - m.steadyLo > r.steady.maxRange;
       const uncertainReason = forceUncertain !== undefined ? forceUncertain : noStep ? "no forward step seen (feet together at the bottom)" : corr && !corr.ok ? (corr.value === null ? `${corr.label} not measurable` : `${corr.label} too small for the measured angle`) : unsteady ? `${r.steady!.label} changed during the rep` : null;
       const full = completed && uncertainReason === null;
       const secondary: Record<string, number> = {};
       for (const [k, acc] of m.secondary) if (Number.isFinite(acc.value)) secondary[k] = acc.value;
-      const side = this.attributed ? votedSide(m.sideVotes, m.peakP) : this.def.laterality === "bilateral" ? null : m.side;
+      const side = this.attributed ? stepVote : this.def.laterality === "bilateral" ? null : m.side;
       const unassessed = [...m.checkSeenMs].filter(([id, [seen, unseen]]) => unseen > seen ||
         (this.opts.formNeedsSight && !m.faultsInRep.has(id) && !m.checkRun.get(id)?.enough)).map(([id]) => id);
       for (const id of this.notRunHere()) if (!unassessed.includes(id)) unassessed.push(id);

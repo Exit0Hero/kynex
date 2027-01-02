@@ -23,3 +23,8 @@ By-eye counts are made from pictures before the engine result of that set is rea
 | M2 | Genuine marching or knee lifts: every step today's engine counts is still counted |
 | M3 | Simulated marching, 15 and 30 pictures a second, low to high lifts, turned 0 to 45 degrees: nothing lost |
 | M4 | Unseen stretches: M1 again |
+
+## Changes made on development recordings, before any unseen recording was opened
+1. First version failed L2: it counted squats as lunges, as today's engine also does once the person is turned. Version 2 asks for one foot ahead of the hips.
+2. Two faults in version 2 were then corrected: the "lower ankle" proof was also used side-on, where it is not valid; and the step was judged only at the deepest picture, which a left / right swap can fake. It is now judged over the deep half.
+This is one correction more than the usual two attempts. The rule is frozen from this commit.

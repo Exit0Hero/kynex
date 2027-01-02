@@ -284,6 +284,8 @@ export function aheadSide(f: PoseFrame): "left" | "right" | null {
   if (!(hips > 0) || !(trunk > 0)) return null;
   const ahead = ((la.x - ra.x) * lz - (la.z - ra.z) * lx) / hips / trunk;
   if (Math.abs(ahead) >= 0.5) return ahead > 0 ? "left" : "right";
+  // Side-on, ankles at different heights only mean one foot is further from the camera.
+  if (Math.abs(lz) >= Math.abs(lx)) return null;
   const lower = (img(f, LM.leftAnkle).y - img(f, LM.rightAnkle).y) / torso2(f);
   if (!(Math.abs(lower) >= 0.25)) return null;
   return lower > 0 === lx > 0 ? "left" : "right";

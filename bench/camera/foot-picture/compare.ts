@@ -14,6 +14,6 @@ function run(rows: any[], extra: object) {
   const s = tr.finish(); return { full: s.reps.filter((r) => r.full), part: s.reps.filter((r) => !r.full).length, why };
 }
 for (const f of files) {
-  const b0 = readFileSync(f), j = JSON.parse((f.endsWith(".gz") ? gunzipSync(b0) : b0).toString()), rows = Array.isArray(j) ? j : j.frames.map((a: any) => Array.isArray(a) ? { pf: a.length > 1 ? a : null } : a), a = run(rows, {}), b = run(rows, { [opt!]: true });
+  const b0 = readFileSync(f), j = JSON.parse((f.endsWith(".gz") ? gunzipSync(b0) : b0).toString()), runs = j.runs ?? (j.run ? [j.run] : null), rows = Array.isArray(j) ? j : runs ? runs[Number(process.env.RUN ?? runs.length - 1)].frames.map((a: any) => ({ pf: a.pf ?? null })) : j.frames.map((a: any) => Array.isArray(a) ? { pf: a.length > 1 ? a : null } : a), a = run(rows, {}), b = run(rows, { [opt!]: true });
   console.log(`${f.split(/[\\/]/).pop()!.replace(/\..*/, "")}\ttoday ${a.full.length}/${a.part}/${a.why.length}\tnew ${b.full.length}/${b.part}/${b.why.length}\t${b.full.map((r) => (r.startMs / 1000).toFixed(1) + (r.side?.[0] ?? "")).join(" ")}${process.env.WHY ? "\n   " + b.why.join("; ") : ""}`);
 }
