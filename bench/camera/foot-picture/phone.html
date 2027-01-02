@@ -2,35 +2,43 @@
 <style>body{margin:0;background:#f6f8fc;color:#1f3350;font:18px/1.45 "Plus Jakarta Sans",system-ui,sans-serif}#stage{position:fixed;inset:0;background:#2a3548;display:none}#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
 #cue{position:fixed;top:0;left:0;right:0;padding:12px;background:#fffffff0;text-align:center;font-weight:600;font-size:24px;z-index:2}#ask{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:16px;display:none;z-index:2;text-align:center}#s{padding:110px 20px 20px}button{font:inherit;font-weight:600;background:#d8641a;color:#fff;border:0;border-radius:14px;padding:14px 20px;margin:4px}table{border-collapse:collapse;font-size:13px;background:#fff}td,th{border:1px solid #cbd4e0;padding:4px 6px}</style></head>
 <body><div id="stage"><video id="v" playsinline muted></video><canvas id="c"></canvas></div><div id="cue">Foot check phone test</div><div id="ask"><p id="q"></p><button data-a="whole">Yes, both whole shoes</button><button data-a="cut">No, part was cut off</button><button data-a="unsure">Not sure</button></div>
-<div id="s"><p>About 5 minutes, with a helper. Stand the phone upright, 3 m away. The screen tells you where to stand. After each step, answer from what you saw on the screen.</p><button id="go">Start</button></div>
+<div id="s"><p>You need a helper. Stand the phone upright, 3 m away. The screen tells you where to stand. After each step the <b>helper</b> answers from what was on the screen. The page never shows its own opinion.</p>
+<p><b>First, once (about 10 minutes):</b> normal light, shoes on.</p><button data-run="full">Full test</button>
+<p><b>Then four short repeats (about 2 minutes each):</b></p><button data-run="dim light">Dim light</button><button data-run="other shoes">Other shoes</button><button data-run="bare feet">Bare feet</button><button data-run="other floor">Other floor</button></div>
 <script type="module">
 // TEST ONLY, not part of the app. Limits: bench/results/2027-01-02-foot-picture/CRITERIA.md (P4, P5). Sends numbers only: no picture, no body point.
 import { outlineReader, footRows } from "/outline-reader.js"; import { wholeFoot } from "/rule.js";
 const P = new URLSearchParams(location.search), SEC = +(P.get("sec") ?? 12), MOVE = +(P.get("move") ?? 12), $ = (i) => document.getElementById(i), v = $("v"), q = (a, p) => { const x = [...a].sort((m, n) => m - n); return x.length ? +x[Math.min(x.length - 1, Math.floor(p * x.length))].toFixed(1) : null; };
-const R = { test: "foot-check", ua: navigator.userAgent, at: new Date().toISOString(), timing: [], steps: [] }, send = () => fetch("/result", { method: "POST", body: JSON.stringify(R) }).then((r) => r.ok, () => false);
+const R = { test: "foot-check", run: "full", heat: [], ua: navigator.userAgent, at: new Date().toISOString(), timing: [], steps: [] }, send = () => fetch("/result", { method: "POST", body: JSON.stringify(R) }).then((r) => r.ok, () => false);
 const STEPS = [["Stand well inside the picture", "whole"], ["Come closer until your shoes are JUST above the bottom edge", "whole"], ["Closer, until your toes are cut off", "cut"], ["Closer again, until both feet are out", "cut"], ["Go back until your shoes are JUST inside again", "whole"], ["Turn side-on, shoes JUST inside", "whole"], ["Side-on, toes or heels cut off", "cut"]];
+const SHORT = [STEPS[1], STEPS[2], STEPS[4], STEPS[3]], HEAT = +(P.get("heat") ?? 300);
 let beepCtx; const beep = () => { const o = beepCtx.createOscillator(), g = beepCtx.createGain(); g.gain.value = .2; o.connect(g).connect(beepCtx.destination); o.start(); o.stop(beepCtx.currentTime + .2); };
-$("go").onclick = async () => {
+async function go(kind) {
   try {
+    R.run = kind;
     beepCtx = new AudioContext(); $("s").style.display = "none"; $("stage").style.display = "block"; $("cue").textContent = "Loading"; await navigator.wakeLock?.request("screen").catch(() => null);
     v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } }, audio: false }); await v.play();
     const { FilesetResolver, PoseLandmarker } = await import("/vision_bundle.mjs"), fs = await FilesetResolver.forVisionTasks("/mediapipe/wasm"), canvas = new OffscreenCanvas(16, 16), read = outlineReader(), base = { baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate: "GPU" }, runningMode: "VIDEO", numPoses: 1 };
     let ts = 0; const plain = await PoseLandmarker.createFromOptions(fs, base), lined = await PoseLandmarker.createFromOptions(fs, { ...base, canvas, outputSegmentationMasks: true });
-    const run = (lm, sec, each) => new Promise((ok, no) => { const ms = [], t0 = performance.now(); const f = (now) => { try { ts = Math.max(now, ts + 1); const a = performance.now(); let o = null; lm.detectForVideo(v, ts, (r) => { const L = r.landmarks[0]; if (!L) return; o = { L: L.map((p) => ({ ...p })) }; if (r.segmentationMasks?.[0]) o.feet = footRows(read(r.segmentationMasks[0], canvas), L); }); const e = (performance.now() - t0) / 1000; if (e > 1) ms.push(performance.now() - a); each?.(o, e, now); if (e < sec) v.requestVideoFrameCallback(f); else ok(ms); } catch (x) { no(x); } }; v.requestVideoFrameCallback(f); });
+    const run = (lm, sec, each) => new Promise((ok, no) => { const ms = [], t0 = performance.now(); ms.delay = []; const f = (now, meta) => { try { ts = Math.max(now, ts + 1); const a = performance.now(); let o = null; lm.detectForVideo(v, ts, (r) => { const L = r.landmarks[0]; if (!L) return; o = { L: L.map((p) => ({ ...p })) }; if (r.segmentationMasks?.[0]) o.feet = footRows(read(r.segmentationMasks[0], canvas), L); }); const e = (performance.now() - t0) / 1000; if (e > 1) { ms.push(performance.now() - a); if (meta.captureTime) ms.delay.push(performance.now() - meta.captureTime); } each?.(o, e, now); if (e < sec) v.requestVideoFrameCallback(f); else ok(ms); } catch (x) { no(x); } }; v.requestVideoFrameCallback(f); });
     const H = () => v.videoHeight, judge = (o) => !!o?.feet && [0, 1].every((k) => wholeFoot(o.feet[k], H(), o.L[27 + k].y));
-    $("cue").textContent = "Stand well inside the picture"; await run(plain, MOVE);
-    for (const k of ["plain", "outline", "outline", "plain"]) { $("cue").textContent = "Stand still: measuring speed"; const ms = await run(k === "plain" ? plain : lined, SEC); R.timing.push({ k, n: ms.length, ms: [q(ms, .5), q(ms, .95)] }); }
-    const x = $("c").getContext("2d"), draw = (ok) => { $("c").width = 100; $("c").height = 100; x.fillStyle = ok ? "#1f9d6b" : "#d8641a"; x.fillRect(0, 98, 100, 2); };
-    for (const [text, want] of STEPS) {
-      beep(); await run(lined, MOVE, (o, e) => { $("cue").textContent = `${text} (${Math.ceil(MOVE - e)})`; draw(judge(o)); }); beep();
+    $("cue").textContent = "Stand well inside the picture"; await run(plain, MOVE); await run(lined, 2);
+    if (kind === "full") for (const k of ["plain", "outline", "outline", "plain"]) { $("cue").textContent = "Stand still: measuring speed"; const ms = await run(k === "plain" ? plain : lined, SEC); R.timing.push({ k, n: ms.length, ms: [q(ms, .5), q(ms, .95)], cameraToResult: ms.delay.length ? [q(ms.delay, .5), q(ms.delay, .95)] : null }); }
+    
+    for (const [text, want] of kind === "full" ? STEPS : SHORT) {
+      beep(); await run(lined, MOVE, (o, e) => { $("cue").textContent = `${text} (${Math.ceil(MOVE - e)})`; }); beep();
       let n = 0, whole = 0, line = 0, since = null, start = null; const ank = [];
-      await run(lined, SEC, (o, e) => { $("cue").textContent = "Hold still"; const ok = judge(o); n++; if (ok) whole++; draw(ok); if (o) { const y = Math.max(o.L[27].y, o.L[28].y); ank.push(y); if (y <= .9) line++; } since = ok ? since ?? e : null; if (since !== null && e - since >= 1) start ??= e; });
+      await run(lined, SEC, (o, e) => { $("cue").textContent = "Hold still"; const ok = judge(o); n++; if (ok) whole++; if (o) { const y = Math.max(o.L[27].y, o.L[28].y); ank.push(y); if (y <= .9) line++; } since = ok ? since ?? e : null; if (since !== null && e - since >= 1) start ??= e; });
       beep(); $("cue").textContent = "Step finished"; $("q").textContent = "Were both whole shoes in the picture?"; $("ask").style.display = "block"; const seen = P.has("auto") ? "auto" : await new Promise((ok) => { for (const b of $("ask").querySelectorAll("button")) b.onclick = () => ok(b.dataset.a); }); $("ask").style.display = "none";
       R.steps.push({ text, want, seen, pictures: n, wholePct: Math.round(100 * whole / n), todayPct: Math.round(100 * line / n), wouldStartAt: start && +start.toFixed(1), ankle: q(ank.map((a) => a * 100), .5) }); send();
     }
+    if (kind === "full") { // worst case: in the app the check would run only until the first start
+      const mins = Math.max(2, Math.round(HEAT / 60)); for (let m = 0; m < mins; m++) { const t = performance.now(), ms = await run(lined, HEAT / mins, (o, e) => { $("cue").textContent = `Heat check: stay in the picture, sit if you like (${Math.ceil(HEAT - (m * HEAT) / mins - e)})`; }); R.heat.push({ perSecond: +(ms.length / ((performance.now() - t) / 1000 - 1)).toFixed(1), ms: [q(ms, .5), q(ms, .95)] }); send(); }
+    }
     R.done = true; const ok = await send(); v.srcObject.getTracks().forEach((t) => t.stop()); $("stage").style.display = "none"; $("s").style.display = ""; $("cue").textContent = "Done";
-    $("s").innerHTML = `<p>${ok ? "The numbers are on the laptop." : "Sending failed: please take a screenshot."}</p><table><tr><th>Step</th><th>You saw</th><th>New check would start</th><th>Ankle height %</th></tr>${R.steps.map((r) => `<tr><td>${r.text}</td><td>${r.seen}</td><td>${r.wouldStartAt === null ? "no" : r.wouldStartAt + " s"}</td><td>${r.ankle}</td></tr>`).join("")}</table><p>${R.timing.map((t) => `${t.k} ${t.ms[0]} ms`).join(", ")}</p>`;
+    $("s").innerHTML = `<p>${ok ? "The numbers are on the laptop." : "Sending failed: please take a screenshot."}</p><table><tr><th>Step</th><th>You saw</th><th>New check would start</th><th>Ankle height %</th></tr>${R.steps.map((r) => `<tr><td>${r.text}</td><td>${r.seen}</td><td>${r.wouldStartAt === null ? "no" : r.wouldStartAt + " s"}</td><td>${r.ankle}</td></tr>`).join("")}</table><p>${R.timing.map((t) => `${t.k} ${t.ms[0]} ms`).join(", ")} ${R.heat.map((h) => h.perSecond).join(", ")}</p><button onclick="location.reload()">Next test</button>`;
   } catch (e) { R.error = String(e?.stack ?? e); send(); $("cue").textContent = "Stopped: " + e; }
-};
-if (P.has("auto")) $("go").click();
+}
+for (const b of document.querySelectorAll("[data-run]")) b.onclick = () => go(b.dataset.run);
+if (P.has("auto")) go(P.get("auto") || "full");
 </script></body></html>
