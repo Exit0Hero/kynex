@@ -8,6 +8,7 @@ import { RANGE_FACTOR, type FrameObservation, type RangeLevel } from "./types.ts
 import { countingPoints, footRoomIssue, type FramingIssue, formPoints, framingIssue, outAt, sameIssue } from "./framing.ts";
 import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./geometry.ts";
 import { idx, LM, type Side } from "./landmarks.ts";
+import { aheadSide, oneLegLift } from "./exercises/lower.ts";
 import {
   type Assessed,
   confidenceOf,
@@ -332,6 +333,14 @@ export interface TrackerOptions {
    * reported peak and the hold time use it; whether a rep is counted at all, and when, is unchanged.
    */
   peakRefinement?: boolean;
+  /**
+   * Forward lunge counted at any camera angle (2 Jan 2027, bench/results/2027-01-02-lunge-march/; default off). The
+   * angle check stopped counting although the knee angle was read well. The lunge keeps its own proof (hips drop, one
+   * foot ahead), and form is still not judged below SIDE_MIN_TURN.
+   */
+  lungeAnyView?: boolean;
+  /** Marching needs one leg standing while the other lifts (same folder; default off), so sitting down is not a step. */
+  marchOneLeg?: boolean;
   /**
    * Whole-rep identity check (29 Dec 2026, bench/results/2026-12-29-whole-rep/, attempt 1 passed its frozen criteria
    * on recordings; default off until the owner's phone check). A rep that would be counted is counted only if, between
@@ -932,6 +941,8 @@ export class ExerciseTracker {
           plantedFeet: 0,
           trackedCycle: false,
           ...def.reps,
+          ...(options.marchOneLeg && def.id === "marching" ? { corroborate: oneLegLift } : {}),
+          ...(options.lungeAnyView && def.id === "forward-lunge" ? { attributeSide: aheadSide } : {}),
           ...options.overrides?.reps,
         }
       : null;
@@ -1230,7 +1241,7 @@ export class ExerciseTracker {
 
     // Orientation gate: a side-on exercise measured from the front (or vice versa) gives nonsense numbers.
     this.turn = this.def.viewTurn === "trunk" ? trunkTurn(f) : bodyTurn(f);
-    if (this.turn !== null && !this.sideDef) {
+    if (this.turn !== null && !this.sideDef && !(this.opts.lungeAnyView && this.def.id === "forward-lunge")) {
       const wrong = this.def.view === "side" ? this.turn < SIDE_MIN_TURN : this.turn > FRONT_MAX_TURN;
       if (wrong) {
         this.rightViewSince = null;
@@ -1802,7 +1813,7 @@ export class ExerciseTracker {
       if (this.def.metric.observe) m.obs.push(this.def.metric.observe(f, this.sideFor(m, f), { baseline: this.baseline.get(m.side) ?? null }));
       const ref = this.corrReference(m);
       if (r.corroborate && ref !== null) {
-        const c = r.corroborate.measure(f, ref);
+        const c = r.corroborate.measure(f, ref, this.sideFor(m, f));
         if (c !== null && Number.isFinite(c)) m.corrS.push({ p, c });
       }
       const sv = r.steady?.value(f);
