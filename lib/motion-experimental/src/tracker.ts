@@ -10,7 +10,7 @@ import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./ge
 import { idx, LM, type Side } from "./landmarks.ts";
 import { aheadSide, oneLegLift } from "./exercises/lower.ts";
 import { joint } from "./exercises/helpers.ts";
-import { lungeProof, marchProof, proofsFor } from "./exercises/right-movement.ts";
+import { lungeProof, marchProof, proofsFor, identityProofsFor, hipRise, HOLD_PROOFS } from "./exercises/right-movement.ts";
 import {
   type Assessed,
   confidenceOf,
@@ -347,6 +347,8 @@ export interface TrackerOptions {
   marchOneLeg?: boolean;
   /** Refuse a repetition that is clearly another movement (exercises/right-movement.ts). Off by default. */
   rightMovement?: boolean;
+  /** The same question for the other exercises, and a personal resting angle for sit-to-stand and marching. Off for everyone. */
+  exerciseIdentity?: boolean;
   /**
    * Whole-rep identity check (29 Dec 2026, bench/results/2026-12-29-whole-rep/, attempt 1 passed its frozen criteria
    * on recordings; default off until the owner's phone check). A rep that would be counted is counted only if, between
@@ -955,10 +957,13 @@ export class ExerciseTracker {
           ...def.reps,
           ...(options.marchOneLeg && def.id === "marching" ? { corroborate: oneLegLift, minRepMs: 250 } : {}),
           ...(options.lungeAnyView && def.id === "forward-lunge" ? { attributeSide: aheadSide } : {}),
+          ...(options.exerciseIdentity && def.id === "sit-to-stand" ? { restAdapt: 20, corroborate: hipRise } : {}),
+          ...(options.exerciseIdentity && def.id === "marching" ? { restAdapt: 20 } : {}),
           proofs: [
             ...(options.marchOneLeg && def.id === "marching" ? [marchProof] : []),
             ...(options.lungeAnyView && def.id === "forward-lunge" ? [lungeProof] : []),
             ...(options.rightMovement ? proofsFor(def) : []),
+            ...(options.exerciseIdentity ? identityProofsFor(def) : []),
           ],
           ...options.overrides?.reps,
         }
@@ -1379,7 +1384,7 @@ export class ExerciseTracker {
         if (m.phase === "active") anyActive = true;
       }
       if (this.holdRule) {
-        if (this.stepHold(m, f.t, events)) anyHolding = true;
+        if (this.stepHold(m, f.t, events, f)) anyHolding = true;
       }
     }
     if (anyActive || anyHolding) this.activeMs += dt;
@@ -2299,12 +2304,13 @@ export class ExerciseTracker {
   }
 
   /** Returns true while the side is in the hold zone. */
-  private stepHold(m: SideMachine, t: number, events: TrackerEvent[]): boolean {
+  private stepHold(m: SideMachine, t: number, events: TrackerEvent[], f?: PoseFrame): boolean {
     const h = this.holdRule!;
     const v = m.value!;
     // FIX-13: entering needs the threshold; once holding, only passing `release` (hysteresis) leaves the zone.
     const edge = m.holdStart !== null ? (h.release ?? h.threshold) : h.threshold;
-    const inZone = h.comparator === "gte" ? v >= edge : v <= edge;
+    const right = this.opts.exerciseIdentity && f ? HOLD_PROOFS[this.def.id]?.test(f, m.side) : null;
+    const inZone = (h.comparator === "gte" ? v >= edge : v <= edge) && right !== false;
     m.progress = Math.max(0, Math.min(1, m.holdStart === null ? 0 : m.holdAccMs / (h.targetSeconds * 1000)));
 
     if (inZone) {

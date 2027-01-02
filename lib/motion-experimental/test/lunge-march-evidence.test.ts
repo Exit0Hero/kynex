@@ -7,6 +7,7 @@ import { ExerciseTracker, type TrackerOptions } from "../src/tracker.ts";
 import type { PoseFrame } from "../src/types.ts";
 import { makeFrame } from "./synthetic.ts";
 import { lunges } from "./lunge-synthetic.ts";
+import { limb } from "../src/exercises/anatomy.ts";
 
 const count = (id: string, frames: PoseFrame[], o: TrackerOptions = {}) => {
   const tr = new ExerciseTracker(getExercise(id)!, { placement: true, ...o });
@@ -69,4 +70,24 @@ test("rightMovement: off by default; refuses a lunge as a squat and keeps every 
   assert.ok(count("squat", sq).length >= 4);
   const l = seenFrom(lunges(["left", "right", "left", "right"]), 75), today = count("squat", l).length;
   assert.ok(count("squat", l, { rightMovement: true }).length === 0, `today ${today}`);
+});
+
+test("exerciseIdentity: off by default; knee raises are not hamstring curls or sit-to-stands; steps and squats are kept", () => {
+  const steps = wave(8, 1400, (h, k) => ({ hipFlexL: k % 2 ? 0 : 80 * h, hipFlexR: k % 2 ? 80 * h : 0 })), squats = wave(5, 2500, (h) => ({ kneeFlex: 100 * h }));
+  for (const id of ["hamstring-curl", "sit-to-stand", "hip-extension", "seated-knee-extension"]) {
+    const on = count(id, steps, { rightMovement: true, exerciseIdentity: true }).length;
+    assert.equal(on, 0, id);
+    assert.deepEqual(count(id, steps, { exerciseIdentity: false }).length, count(id, steps).length, `${id}: off changes nothing`);
+  }
+  assert.equal(count("marching", steps, { marchOneLeg: true, exerciseIdentity: true }).length, 8);
+  assert.equal(count("squat", squats, { rightMovement: true, exerciseIdentity: true }).length, count("squat", squats).length);
+});
+
+test("anatomical angles: a raised thigh is flexion, a raised arm is elevation, whichever way the person faces", () => {
+  for (const turn of [0, 60]) {
+    const f = makeFrame(0, { hipFlexL: 70, turn });
+    assert.ok(Math.abs(limb(f, "left", "Hip", "Knee")!.forward - 70) < 8, `turn ${turn}: ${limb(f, "left", "Hip", "Knee")!.forward}`);
+    assert.ok(Math.abs(limb(f, "right", "Hip", "Knee")!.forward) < 8);
+  }
+  assert.ok(limb(makeFrame(0, { abdL: 80 }), "left", "Shoulder", "Elbow")!.out > 60);
 });

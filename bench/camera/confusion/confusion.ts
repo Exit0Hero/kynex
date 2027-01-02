@@ -20,7 +20,7 @@ export function prepare(raws: (PoseFrame | null)[]): (PoseFrame | null)[] {
 export function count(frames: (PoseFrame | null)[], def: (typeof EXERCISES)[number], more: object = {}) {
   const tr = new ExerciseTracker(def, { placement: true, framing: framingFor(def), resetCycleOnReacquisition: true, peakRefinement: true, lungeAnyView: true, marchOneLeg: true, wholeRepIdentity: true, ...more } as never); let unsure = 0;
   for (const f of frames) { if (!f) { tr.miss(); continue; } for (const e of tr.update(f) as any[]) if (e.type === "uncertain") unsure++; }
-  const s = tr.finish(); return { full: s.reps.filter((r) => r.full), shallow: s.reps.filter((r) => !r.full), unsure, hold: (s as any).holdMs ?? (s as any).bestHoldMs };
+  const s = tr.finish(); return { full: s.reps.filter((r) => r.full), shallow: s.reps.filter((r) => !r.full), unsure, hold: (s.holds as { seconds: number }[]).reduce((a, h) => a + h.seconds, 0) };
 }
 if (process.argv[1]?.endsWith("confusion.ts")) {
   const defs = EXERCISES.filter((e) => e.kind === "reps" && (!only || only === "all" || only.split(",").includes(e.id))), show = (movement: string, who: string, fr: (PoseFrame | null)[]) => { const p = prepare(fr), counts: Record<string, number[]> = {}; for (const d of defs) { const c = count(p, d, extra); if (c.full.length + c.shallow.length + c.unsure) counts[d.id] = [c.full.length, c.shallow.length, c.unsure]; } console.log(JSON.stringify({ movement, who, counts })); };
