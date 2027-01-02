@@ -91,3 +91,9 @@ test("anatomical angles: a raised thigh is flexion, a raised arm is elevation, w
   }
   assert.ok(limb(makeFrame(0, { abdL: 80 }), "left", "Shoulder", "Elbow")!.out > 60);
 });
+
+test("exerciseIdentity reports the true joint angle beside the counter's number, and only then", () => {
+  const steps = wave(4, 1400, (h, k) => ({ hipFlexL: k % 2 ? 0 : 80 * h, hipFlexR: k % 2 ? 80 * h : 0 }));
+  for (const r of count("marching", steps, { marchOneLeg: true, exerciseIdentity: true })) assert.ok(Math.abs(Number(r.observations!.jointAngle) - 80) < 10, String(r.observations!.jointAngle));
+  assert.equal(count("marching", steps, { marchOneLeg: true })[0]!.observations?.jointAngle, undefined);
+});

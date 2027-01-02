@@ -5,7 +5,7 @@ import { joint } from "./helpers.ts";
 
 /**
  * The joint angle an exercise is NAMED after, in the body's own planes (degrees, 0 = standing straight), next to what the
- * counter measures. Reported only (RepObservations.anatomical); it never counts, refuses or changes a repetition.
+ * counter measures. Reported only (observations.jointAngle, with TrackerOptions.exerciseIdentity); it never counts, refuses or changes a repetition.
  * Trunk axis: middle of the hips to middle of the shoulders. Left-right axis: the line of the hips, made square to it.
  * Positive is the exercise's own direction. Not a clinical measurement: see bench/results/2027-01-02-measurement-audit.
  */

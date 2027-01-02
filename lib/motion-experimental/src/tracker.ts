@@ -10,6 +10,7 @@ import { bodyTurn, hiddenLandmarks, nearSide, trunkTurn, visibility } from "./ge
 import { idx, LM, type Side } from "./landmarks.ts";
 import { aheadSide, oneLegLift } from "./exercises/lower.ts";
 import { joint } from "./exercises/helpers.ts";
+import { anatomical } from "./exercises/anatomy.ts";
 import { lungeProof, marchProof, proofsFor, identityProofsFor, hipRise, HOLD_PROOFS } from "./exercises/right-movement.ts";
 import {
   type Assessed,
@@ -94,6 +95,8 @@ export type RepClassification = "completed" | "completed-deviation" | "partial" 
 
 export interface RepObservations {
   /** Lunge with lungeAnyView: the front knee's own deepest angle (degrees); null when it was not seen well enough. */
+  /** exerciseIdentity: the joint angle the exercise is named after, in the body's own planes. Report only; not clinically validated. */
+  jointAngle?: number;
   frontKnee?: number | null;
   /**
    * FIX-11: possible use of external support (wall, door, chair) from hand and arm positions. "possible" is an
@@ -741,6 +744,8 @@ class SideMachine {
   /** RepRule.proofs: per check, pictures of the deep part that said yes and no. */
   proof: [number, number][] = [];
   /** lungeAnyView: both knee angles through the movement (unsmoothed where kept), for the front knee's own depth. */
+  /** exerciseIdentity: [progress, true joint angle] at the deepest picture (exercises/anatomy.ts). */
+  jointAt: [number, number] = [-Infinity, NaN];
   knees: { t: number; left: number; right: number }[] = [];
   readonly side: Side;
 
@@ -776,6 +781,7 @@ class SideMachine {
     this.obs = [];
     this.sideVotes = [];
     this.proof = [];
+    this.jointAt = [-Infinity, NaN];
     this.knees = [];
   }
 
@@ -1829,6 +1835,7 @@ export class ExerciseTracker {
         const g = f.unsmoothed ? { ...f, image: f.unsmoothed.image, world: f.unsmoothed.world } : f;
         m.knees.push({ t, left: joint(g, "left", "Hip", "Knee", "Ankle") ?? NaN, right: joint(g, "right", "Hip", "Knee", "Ankle") ?? NaN });
       }
+      if (this.opts.exerciseIdentity && p > m.jointAt[0]) { const a = anatomical(this.def.id, f, this.sideFor(m, f)); if (a !== null) m.jointAt = [p, a]; }
       if (p >= r.partial) r.proofs?.forEach((q, i) => { const a = q.test(f, this.sideFor(m, f)); if (a !== null) (m.proof[i] ??= [0, 0])[a ? 0 : 1]++; });
       if (r.fastBilateral) {
         const [a, b] = r.fastBilateral.perSide(f);
@@ -2083,6 +2090,7 @@ export class ExerciseTracker {
         const fit = S.length >= 5 && S.length * 2 >= m.knees.length ? localQuadratic(S, REFINE_HALF_WIDTH_MS).filter(Number.isFinite) : [];
         rep.observations = { ...rep.observations, frontKnee: fit.length ? Math.round(Math.min(...fit)) : null };
       }
+      if (this.opts.exerciseIdentity && Number.isFinite(m.jointAt[1])) rep.observations = { ...rep.observations, jointAngle: Math.round(m.jointAt[1]) };
       rep.observations = { ...rep.observations, turnAtPeak: m.peakTurn === null ? null : Math.round(m.peakTurn) };
       if (uncertainReason !== null) {
         rep.index = this.uncertain.length + 1;
