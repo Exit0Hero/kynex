@@ -1,0 +1,10 @@
+// Step 1: from a whole-session clip, the first still standing 3 s with both feet in the picture, and the squat sets. node pick.mjs <overview dir> -> JSON lines
+import { readdirSync, readFileSync } from "node:fs"; import { join } from "node:path";
+const dir = process.argv[2];
+for (const f of readdirSync(dir).filter((x) => x.endsWith(".foot.json"))) {
+  const R = JSON.parse(readFileSync(join(dir, f), "utf8")), id = f.replace(".foot.json", ""), P = (r, k) => ({ x: r.pf[2 + k * 5], y: r.pf[3 + k * 5], p: r.pf[6 + k * 5] }), A = R.find((r) => r.pf)?.pf[1], ang = (r, a, b, c) => { const [p, q, s] = [a, b, c].map((k) => P(r, k)), u = [(p.x - q.x) * A, p.y - q.y], w = [(s.x - q.x) * A, s.y - q.y]; return Math.acos((u[0] * w[0] + u[1] * w[1]) / (Math.hypot(...u) * Math.hypot(...w))) * 180 / Math.PI; };
+  const ok = (r) => r.pf && [11, 23, 25, 27, 28].every((k) => P(r, k).p > 0.5 && P(r, k).y < 1) && ang(r, 23, 25, 27) > 160 && ang(r, 24, 26, 28) > 160, max = (r, a, b) => Math.max(P(r, a).y, P(r, b).y), med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+  let stand = null; for (let i = 0; i < R.length && !stand; i++) { const w = R.slice(i).filter((r) => r.t - R[i].t <= 3000); if (w.length < 8 || !w.every(ok)) continue; const a = w.map((r) => max(r, 27, 28)), x = w.map((r) => (P(r, 23).x + P(r, 24).x) / 2); if (Math.max(...a) - Math.min(...a) < 0.02 && Math.max(...x) - Math.min(...x) < 0.02 && med(w.map((r) => max(r, 31, 32))) <= 0.98) stand = { from: R[i].t / 1000, x: +med(x).toFixed(3), knee: +med(w.map((r) => max(r, 25, 26))).toFixed(3), ankle: +med(a).toFixed(3), toe: +med(w.map((r) => max(r, 31, 32))).toFixed(3) }; }
+  const hips = R.map((r) => (r.pf ? (P(r, 23).y + P(r, 24).y) / 2 : null)), base = med(hips.filter(Boolean)), low = []; let down = false; hips.forEach((h, i) => { if (h === null || P(R[i], 27).p < 0.5) return; if (!down && h > base + 0.07) { down = true; low.push(R[i].t / 1000); } else if (down && h < base + 0.03) down = false; });
+  console.log(JSON.stringify({ id, x: +med(R.filter((r) => r.pf).map((r) => (P(r, 23).x + P(r, 24).x) / 2)).toFixed(3), stand, base: base && +base.toFixed(3), downs: low }));
+}
