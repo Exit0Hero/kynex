@@ -4,8 +4,8 @@ import type { CameraSwitches } from "./camera-switches.ts";
 /** Identical measurement options for practice and prescribed sessions.
  * Placement, clinical prescription, range and session bookkeeping remain the caller's responsibility. */
 export function trackerCameraOptions(
-  switches: Pick<CameraSwitches, "repPeakRefinement" | "measurementSideContinuity" | "jointJumpAdaptive"> & Partial<Pick<CameraSwitches, "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "wholeRepIdentity" | "measurementEpisodes">>,
-): Pick<TrackerOptions, "resetCycleOnReacquisition" | "peakRefinement" | "sideContinuity" | "suspectGraceMs" | "repLocalReference" | "reacquiredReference" | "sideModeUnassessed" | "wholeRepIdentity" | "measurementEpisodes"> {
+  switches: Pick<CameraSwitches, "repPeakRefinement" | "measurementSideContinuity" | "jointJumpAdaptive"> & Partial<Pick<CameraSwitches, "calfStandingReference" | "reacquiredReference" | "sideModeUnassessed" | "wholeRepIdentity" | "measurementEpisodes" | "lungeAnyView" | "marchOneLeg">>,
+): Pick<TrackerOptions, "resetCycleOnReacquisition" | "peakRefinement" | "sideContinuity" | "suspectGraceMs" | "repLocalReference" | "reacquiredReference" | "sideModeUnassessed" | "wholeRepIdentity" | "measurementEpisodes" | "lungeAnyView" | "marchOneLeg"> {
   return {
     resetCycleOnReacquisition: true,
     ...(switches.repPeakRefinement ? { peakRefinement: true } : {}),
@@ -16,5 +16,7 @@ export function trackerCameraOptions(
     ...(switches.sideModeUnassessed ? { sideModeUnassessed: true } : {}),
     ...(switches.wholeRepIdentity ? { wholeRepIdentity: true } : {}),
     ...(switches.measurementEpisodes ? { measurementEpisodes: true } : {}),
+    ...(switches.lungeAnyView ? { lungeAnyView: true } : {}),
+    ...(switches.marchOneLeg ? { marchOneLeg: true } : {}),
   };
 }

@@ -210,7 +210,8 @@ export const oneLegLift = {
     const d = Math.max(...(["left", "right"] as const).map((s) => img(f, LM[`${s}Ankle`]).y - img(f, LM[`${s}Hip`]).y));
     return d > 0.02 ? d : null;
   },
-  measure: (f: PoseFrame, leg: number, s: "left" | "right"): number | null => {
+  measure: (f: PoseFrame, leg: number, s?: "left" | "right"): number | null => {
+    if (!s) return null;
     const o = otherSide(s), a = joint(f, s, "Shoulder", "Hip", "Knee"), b = joint(f, o, "Shoulder", "Hip", "Knee");
     if (a === null || b === null || !(leg > 0)) return null;
     return 180 - b > 0.5 * (180 - a) ? 0 : (img(f, LM[`${o}Ankle`]).y - img(f, LM[`${s}Ankle`]).y) / leg;

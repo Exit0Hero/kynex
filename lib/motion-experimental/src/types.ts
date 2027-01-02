@@ -217,7 +217,7 @@ export interface RepCorroboration {
   /** Value on a resting frame (null = not measurable on this frame). */
   reference: (f: PoseFrame) => number | null;
   /** Value on a frame of the rep, given the resting reference (null = not measurable). */
-  measure: (f: PoseFrame, reference: number, side: Side) => number | null;
+  measure: (f: PoseFrame, reference: number, side?: Side) => number | null;
   /** Minimum of the rep's largest measure for the given metric peak. */
   required: (peak: number) => number;
 }
